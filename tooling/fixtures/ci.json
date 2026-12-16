@@ -1,0 +1,18 @@
+[
+  ["CI_TRIGGER", "ci/on/push/branches/1", "!master"],
+  ["CI_TRIGGER", "ci/on/push/tags/0", "*"],
+  ["CI_MATRIX", "ci/env/MATRIX", "pr"],
+  ["CI_ACTION", "ci/jobs/foundation/steps/0/uses", "actions/checkout@main"],
+  ["CI_POLICY", "ci/jobs/browser/strategy/matrix/shard/1"],
+  ["CI_ACTION", "ci/jobs/supply/uses", "./other.yml"],
+  [
+    "CI_POLICY",
+    "ci/jobs/foundation/permissions",
+    {
+      "packages": "read"
+    }
+  ],
+  ["CI_POLICY", "ci/jobs/gate/steps/0/if", "false"],
+  ["CI_POLICY", "ci/jobs/browser/steps/7/continue-on-error", true],
+  ["CI_POLICY", "ci/jobs/gate/steps/6/run", "echo ok"]
+]

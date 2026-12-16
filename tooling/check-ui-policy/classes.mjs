@@ -1,0 +1,385 @@
+import { posix } from 'node:path'
+import { fields, unwrap } from '../conflicts/scope.mjs'
+import { json, parse, visit } from '../deps/source.mjs'
+
+const layoutEntries = ['Stack', 'Inline', 'Grid', 'Box']
+const uiHelpers = ['cn', ...layoutEntries]
+export function verifyExports(text) {
+  const entry = 'packages/ui/src/index.ts'
+  const api = json('packages/ui/package.json').exports
+  if (api['.'] !== './src/index.ts' || api['./cn'] !== './src/cn.ts')
+    throw Error('UI-EXPORT packages/ui/package.json')
+  const { program } = parse(entry, text)
+  for (const name of uiHelpers) {
+    const from = name === 'cn' ? './cn' : './layout'
+    const declarations = program.body.filter(
+      (n) =>
+        n.type === 'ExportNamedDeclaration' &&
+        n.source?.value === from &&
+        n.exportKind !== 'type' &&
+        n.specifiers.some(
+          (s) =>
+            s.local?.name === name &&
+            s.exported.name === name &&
+            s.exportKind !== 'type',
+        ),
+    )
+    if (declarations.length !== 1)
+      throw Error('UI-EXPORT ' + entry + ' ' + name)
+  }
+}
+
+const { spacing } = json('packages/tokens/src/tokens.json')
+if (!spacing?.length || !spacing.every(Number.isSafeInteger))
+  throw Error('Invalid layout token source')
+export const layout = new Set([
+  ...spacing.map((n) => 'gap-' + n),
+  'flex',
+  'grid',
+  'flex-col',
+  'flex-wrap',
+  'items-center',
+  'justify-between',
+  'min-w-0',
+  'w-full',
+])
+const product = (a, b) => {
+  if (a.length * b.length > 256) throw Error('UI-BUDGET')
+  return a.flatMap((left) => b.map((right) => [...left, ...right]))
+}
+const combine = (parts) => parts.reduce(product, [[]])
+function reject(id = 'UI-DYNAMIC') {
+  throw Error(id)
+}
+
+const object = (n) => fields(n) ?? reject()
+
+export function classes(
+  { program, file, report },
+  {
+    declaration,
+    parent: parentOf,
+    constant: lookup,
+    spread,
+    imported: resolve,
+  },
+) {
+  const internal = file.startsWith('packages/ui/')
+  const helpers = new Map([
+    ['@aster/ui', uiHelpers],
+    ['@aster/ui/cn', ['cn']],
+  ])
+  if (posix.dirname(file) === 'packages/ui/src') helpers.set('./cn', ['cn'])
+  if (internal) helpers.set('class-variance-authority', ['cva'])
+  const imported = (n) => resolve(n, helpers)
+  const variants = new Map()
+  const combinations = []
+  const tokens = new Set()
+  const layoutProps = new Set()
+  visit(program, (n, parent) => {
+    if (
+      file === 'packages/ui/src/layout.tsx' &&
+      n.type === 'FunctionDeclaration' &&
+      parent.type === 'ExportNamedDeclaration' &&
+      layoutEntries.includes(n.id.name)
+    ) {
+      for (const prop of n.params[0]?.properties ?? [])
+        if (prop.key?.name === 'className' && prop.value?.type === 'Identifier')
+          layoutProps.add(prop.value.start)
+    }
+    if (n.type !== 'ImportDeclaration' || n.importKind === 'type') return
+    if (
+      !internal &&
+      ['class-variance-authority', 'clsx', 'tailwind-merge'].includes(
+        n.source.value,
+      )
+    )
+      report(n, 'UI-VARIANT', 'Use UI primitives')
+  })
+  const escaped = new Set()
+  const constant = (n) => (escaped.has(declaration(n)) ? undefined : lookup(n))
+  // A const declaration freezes the binding only. Admit aggregate values
+  // exclusively when every use is a read in a checked context.
+  visit(program, (n, parent) => {
+    if (n.type !== 'Identifier') return
+    const id = declaration(n)
+    if (
+      id === n.start ||
+      !['ObjectExpression', 'ArrayExpression'].includes(lookup(n)?.type)
+    )
+      return
+    if (parent.type === 'JSXSpreadAttribute') return
+    if (parent.type === 'CallExpression' && imported(parent.callee) === 'cn')
+      return
+    if (parent.type === 'MemberExpression' && parent.object === n) {
+      const consumer = parentOf(parent)
+      if (
+        consumer.type === 'JSXExpressionContainer' ||
+        (consumer.type === 'CallExpression' &&
+          imported(consumer.callee) === 'cn')
+      )
+        return
+    }
+    escaped.add(id)
+  })
+  const options = expand({
+    declaration,
+    layoutProps,
+    constant,
+    imported,
+    variants,
+  })
+  function inspect(n, rows, implicit = []) {
+    for (const row of rows) {
+      const groups = new Map()
+      for (const token of [...implicit, ...row]) {
+        tokens.add(token)
+        if (!internal && !layout.has(token)) reject('UI-TOKEN')
+        const group = token.match(
+          /^(?:(?:inline-)?flex|grid|block|hidden|inline-block)$/,
+        )
+          ? 'display'
+          : token.match(/^(gap(?:-[xy])?|items|justify|p[xy]?|m[xy]?)-/)?.[1]
+        if (group) {
+          if (groups.has(group) && groups.get(group) !== token)
+            reject('UI-CONFLICT')
+          groups.set(group, token)
+        }
+      }
+      combinations.push({ node: n, row })
+    }
+  }
+  function check(n, fn) {
+    try {
+      fn()
+    } catch (e) {
+      if (!e.message.startsWith('UI-')) throw e
+      report(
+        n,
+        e.message,
+        'Use static, non-conflicting classes on approved layout elements',
+      )
+    }
+  }
+
+  visit(program, (n, parent) => {
+    if (n.type !== 'CallExpression' || imported(n.callee) !== 'cva') return
+    check(n, () => {
+      if (!internal || parent.type !== 'VariableDeclarator')
+        reject('UI-VARIANT')
+      const variant = defineVariant(n, options)
+      variants.set(parent.id.start, variant)
+      inspect(n, variant.rows)
+    })
+  })
+  function prop(n, name, value, receiver) {
+    if (
+      [
+        'style',
+        'class',
+        'classNames',
+        'styles',
+        'slotProps',
+        'slotStyles',
+        'dangerouslySetInnerHTML',
+        'render',
+        'css',
+        'sx',
+      ].includes(name)
+    )
+      reject('UI-STYLE')
+    if (name !== 'className') return
+    const primitive = imported(receiver)
+    if (
+      !internal &&
+      !['div', 'main', 'section', 'nav', 'header', 'footer', 'aside'].includes(
+        lookup(receiver)?.value ?? receiver.name,
+      ) &&
+      !layoutEntries.includes(primitive)
+    )
+      reject('UI-RECEIVER')
+    inspect(
+      n,
+      options(value),
+      {
+        Stack: ['flex', 'flex-col'],
+        Grid: ['grid'],
+        Inline: ['flex', 'flex-wrap'],
+      }[primitive],
+    )
+  }
+  visit(program, (n) => {
+    if (n.type === 'JSXOpeningElement')
+      for (const attr of n.attributes)
+        check(attr, () => {
+          if (attr.type === 'JSXSpreadAttribute') {
+            const obj = spread(attr.argument)
+            if (obj?.type !== 'ObjectExpression') reject('UI-SPREAD')
+            for (const [name, value] of object(obj))
+              prop(attr, name, value, n.name)
+          } else
+            prop(
+              attr,
+              attr.name.name,
+              attr.value?.expression ?? attr.value,
+              n.name,
+            )
+        })
+    if (n.type === 'CallExpression' && imported(n.callee) === 'cn')
+      check(n, () => inspect(n, options(n)))
+  })
+  return { tokens, combinations }
+}
+
+function expand({ declaration, layoutProps, constant, imported, variants }) {
+  function options(node, depth = 0, stringOnly = false) {
+    const n = unwrap(node)
+    if (depth > 24) reject('UI-BUDGET')
+    const recurse = (x) => options(x, depth + 1, stringOnly)
+    if (
+      stringOnly &&
+      (['ArrayExpression', 'ObjectExpression', 'LogicalExpression'].includes(
+        n?.type,
+      ) ||
+        (n?.type === 'Literal' && typeof n.value !== 'string'))
+    )
+      reject()
+    if (n?.type === 'Literal') {
+      if (typeof n.value === 'string')
+        return [n.value.split(/\s+/).filter(Boolean)]
+      if (n.value === null || typeof n.value === 'boolean') return [[]]
+    }
+    if (n?.type === 'Identifier') {
+      if (!stringOnly && layoutProps.has(declaration(n))) return [[]]
+      if (constant(n)) return recurse(constant(n))
+    }
+    if (n?.type === 'TemplateLiteral') {
+      const parts = n.quasis.map((q) => q.value.cooked)
+      n.expressions.forEach((x, i) => {
+        if (
+          (i > 0 && !parts[i]) ||
+          (parts[i] && !/\s$/.test(parts[i])) ||
+          (parts[i + 1] && !/^\s/.test(parts[i + 1]))
+        )
+          reject()
+      })
+      return combine(
+        parts.flatMap((value, i) => {
+          const part = recurse({ type: 'Literal', value })
+          return i === n.expressions.length
+            ? [part]
+            : [part, options(n.expressions[i], depth + 1, true)]
+        }),
+      )
+    }
+    if (n?.type === 'ConditionalExpression') {
+      const branches = [...recurse(n.consequent), ...recurse(n.alternate)]
+      if (branches.length > 256) reject('UI-BUDGET')
+      return branches
+    }
+    if (n?.type === 'LogicalExpression')
+      return [
+        ...(n.operator === '&&' ? [[]] : recurse(n.left)),
+        ...recurse(n.right),
+      ]
+    if (n?.type === 'ArrayExpression') return combine(n.elements.map(recurse))
+    if (n?.type === 'ObjectExpression')
+      return combine(
+        [...object(n).keys()].map((value) => [
+          [],
+          ...recurse({ type: 'Literal', value }),
+        ]),
+      )
+    if (
+      n?.type === 'MemberExpression' &&
+      n.object.type === 'Identifier' &&
+      constant(n.object)
+    ) {
+      const table = object(constant(n.object))
+      if (!table.size) reject()
+      return [...table.values()].flatMap(recurse)
+    }
+    if (n?.type === 'CallExpression') {
+      if (imported(n.callee) === 'cn')
+        return combine(n.arguments.map((arg) => options(arg, depth + 1)))
+      if (
+        n.callee.type === 'Identifier' &&
+        variants.has(declaration(n.callee))
+      ) {
+        const { params, rows } = variants.get(declaration(n.callee))
+        if (n.arguments.length > 1) reject('UI-VARIANT')
+        for (const [name, v] of object(
+          n.arguments[0] ?? { type: 'ObjectExpression', properties: [] },
+        )) {
+          if (
+            !params.has(name) ||
+            !(
+              (v.type === 'Identifier' && v.name === name) ||
+              params.get(name).has(String(v.value))
+            )
+          )
+            reject('UI-VARIANT')
+        }
+        return rows
+      }
+    }
+    reject()
+  }
+
+  return options
+}
+function defineVariant(n, options) {
+  const [base, config] = n.arguments
+  const settings = config ? object(config) : new Map()
+  const params = new Map()
+  let variants = [{ condition: {}, classes: options(base) }]
+  if (settings.has('variants')) {
+    for (const [name, values] of object(settings.get('variants'))) {
+      const choices = object(values)
+      if (!choices.size || variants.length * choices.size > 256)
+        reject('UI-BUDGET')
+      params.set(name, choices)
+      variants = variants.flatMap((v) =>
+        [...choices].map(([value, classes]) => ({
+          condition: { ...v.condition, [name]: value },
+          classes: product(v.classes, options(classes)),
+        })),
+      )
+    }
+  }
+  if (
+    settings.has('compoundVariants') &&
+    !settings.get('compoundVariants').elements
+  )
+    reject('UI-VARIANT')
+  for (const compound of settings.get('compoundVariants')?.elements ?? []) {
+    const data = object(compound)
+    const matches = [...data].filter(
+      ([k]) => !['class', 'className'].includes(k),
+    )
+    for (const [name, val] of matches) {
+      if (
+        !(val.elements ?? [val]).every((item) =>
+          params.get(name)?.has(String(item.value)),
+        )
+      )
+        reject('UI-VARIANT')
+    }
+    for (const v of variants) {
+      if (
+        matches.every(([name, val]) =>
+          (val.elements ?? [val]).some(
+            (item) => String(item.value) === v.condition[name],
+          ),
+        )
+      )
+        v.classes = product(
+          v.classes,
+          options(data.get('class') ?? data.get('className')),
+        )
+    }
+  }
+  const rows = variants.flatMap((v) => v.classes)
+  if (!rows.length || rows.length > 256) reject('UI-BUDGET')
+  return { rows, params }
+}

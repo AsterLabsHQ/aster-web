@@ -1,0 +1,8 @@
+* @dearyangyu
+/.github/ @dearyangyu
+/package.json @dearyangyu
+/pnpm-lock.yaml @dearyangyu
+/pnpm-workspace.yaml @dearyangyu
+/tooling/ @dearyangyu
+/packages/ui/ @dearyangyu
+**/AGENTS.md @dearyangyu

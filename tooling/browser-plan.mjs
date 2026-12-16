@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict'
+import { globSync, readFileSync } from 'node:fs'
+import { pnpm } from './run.mjs'
+const engines = ['chromium', 'firefox', 'webkit']
+const shell = [
+  'deep link /s/a/p/b/v/c?record=001',
+  'deep link /s/a/p/b/v/c?ticket=private',
+  'deep link /s/a/p/b/v/c?record=1&record=2',
+  'deep link /missing',
+  'missing runtime configuration stops startup',
+  'reload after missing configuration',
+  'reload after offline import',
+  'a missing lazy chunk preserves the tab',
+  'offline import',
+  'module execution error',
+  'route render error',
+  'global render error',
+  'route exit discards pending work',
+  'production CSP',
+]
+const smoke = 'dark-compact-zh-CN'
+const cells = ['dark', 'light'].flatMap((theme) =>
+  ['compact', 'comfortable'].flatMap((density) =>
+    ['en', 'zh-CN'].map((locale) => [theme, density, locale].join('-')),
+  ),
+)
+const baselines = engines.flatMap((engine) =>
+  cells.flatMap((cell) =>
+    ['shell', 'dialog'].map(
+      (subject) => engine + '/' + subject + '-' + cell + '.png',
+    ),
+  ),
+)
+function checkFiles(files) {
+  const missing = baselines.filter((file) => !files.includes(file))
+  assert(!missing.length, 'CI_BASELINE ' + missing.join(', '))
+  assert.deepEqual(
+    files.toSorted(),
+    baselines.toSorted(),
+    'CI_BASELINE unexpected',
+  )
+}
+export function preflight() {
+  const cwd = 'tests/browser/baselines'
+  const files = globSync('**/*.png', { cwd }).map((path) =>
+    path.replaceAll('\\', '/'),
+  )
+  checkFiles(files)
+  for (const file of files) {
+    const png = readFileSync(cwd + '/' + file)
+    assert(
+      png.length > 32 &&
+        png.subarray(0, 8).toString('hex') === '89504e470d0a1a0a',
+      'CI_BASELINE ' + file,
+    )
+  }
+}
+function plan(matrix) {
+  assert(['full', 'pr'].includes(matrix), 'CI_MATRIX mode')
+  const expected = [
+    'chromium/network.spec.ts/production shell requests only its closure',
+  ]
+  for (const engine of engines) {
+    const all = matrix === 'full' || engine === 'chromium'
+    if (all)
+      expected.push(...shell.map((title) => engine + '/shell.spec.ts/' + title))
+    for (const cell of all ? cells : [smoke])
+      expected.push(
+        engine + '/visual.spec.ts/' + cell + (cell === smoke ? ' @smoke' : ''),
+      )
+  }
+  return expected
+}
+export function eventMatrix(event, ref) {
+  assert(
+    ['schedule', 'workflow_dispatch', 'push', 'pull_request'].includes(event),
+    'CI_EVENT name',
+  )
+  if (event === 'push') assert(['branch', 'tag'].includes(ref), 'CI_EVENT ref')
+  return ['schedule', 'workflow_dispatch'].includes(event) || ref === 'tag'
+    ? 'full'
+    : 'pr'
+}
+function checkIds(expected, actual) {
+  assert(actual.length > 0, 'CI_EMPTY report')
+  assert(new Set(actual).size === actual.length, 'CI_DUPLICATE test')
+  assert.deepEqual(actual.toSorted(), expected.toSorted(), 'CI_MISSING test')
+}
+const pairwise = new Set([
+  'dark-compact-zh-CN',
+  'dark-comfortable-en',
+  'light-compact-en',
+  'light-comfortable-zh-CN',
+])
+function comparisons(matrix, engine, spec) {
+  if (
+    spec.file !== 'visual.spec.ts' ||
+    (matrix !== 'full' && engine !== 'chromium')
+  )
+    return []
+  const cell = spec.title.split(' ')[0]
+  return (
+    matrix === 'full' || pairwise.has(cell) ? ['shell', 'dialog'] : ['dialog']
+  ).map((subject) => engine + '/' + subject + '-' + cell + '.png')
+}
+function ids(report, shard, matrix) {
+  assert.deepEqual(report.errors, [], 'CI_REPORT errors')
+  assert.equal(report.config?.updateSnapshots, 'none', 'CI_REPORT snapshots')
+  assert.deepEqual(
+    report.config.shard,
+    shard ? { current: shard, total: 2 } : null,
+    'CI_SHARD number',
+  )
+  const entries = []
+  for (const suite of report.suites) {
+    assert(!suite.suites?.length && suite.specs.length, 'CI_REPORT suite')
+    for (const spec of suite.specs) {
+      assert(
+        spec.ok && spec.file === suite.file && spec.tests.length,
+        'CI_REPORT spec',
+      )
+      for (const test of spec.tests) {
+        const id = [test.projectName, spec.file, spec.title].join('/')
+        assert(
+          test.projectId === test.projectName &&
+            test.expectedStatus === 'passed',
+          'CI_TEST ' + id,
+        )
+        if (shard)
+          assert(
+            test.status === 'expected' &&
+              test.results.length === 1 &&
+              test.results[0].status === 'passed' &&
+              test.results[0].retry === 0 &&
+              !Object.hasOwn(test.results[0], 'error') &&
+              test.results[0].errors.length === 0,
+            'CI_TEST ' + id,
+          )
+        if (shard) {
+          const actual = test.annotations
+            .filter((a) => a.type === 'comparison')
+            .map((a) => a.description)
+          assert.deepEqual(
+            actual.toSorted(),
+            comparisons(matrix, test.projectName, spec).sort(),
+            'CI_COMPARISON ' + id,
+          )
+        }
+        entries.push(id)
+      }
+    }
+  }
+  assert(entries.length, 'CI_EMPTY report')
+  if (shard)
+    assert(
+      report.stats.expected === entries.length &&
+        report.stats.flaky === 0 &&
+        report.stats.skipped === 0 &&
+        report.stats.unexpected === 0,
+      'CI_REPORT stats',
+    )
+  return entries
+}
+function listing(matrix) {
+  const env = { ...process.env, MATRIX: matrix }
+  delete env.SHARD_OUTPUT
+  const result = JSON.parse(
+    pnpm(['exec', 'playwright', 'test', '--list', '--reporter=json'], { env }),
+  )
+  checkIds(plan(matrix), ids(result))
+  return result
+}
+function compare(expected, reports, matrix) {
+  assert.equal(reports.length, 2, 'CI_SHARD count')
+  checkIds(
+    expected,
+    reports.flatMap((r, i) => ids(r, i + 1, matrix)),
+  )
+}
+export function verifyShards(dir, matrix) {
+  listing(matrix)
+  const files = globSync('*.json', { cwd: dir }).sort()
+  assert.deepEqual(files, ['1.json', '2.json'], 'CI_SHARD files')
+  compare(
+    plan(matrix),
+    files.map((file) => JSON.parse(readFileSync(dir + '/' + file, 'utf8'))),
+    matrix,
+  )
+  console.log('Accounted for', plan(matrix).length, 'test IDs')
+}
+export function fixtures() {
+  checkFiles(baselines)
+  assert.throws(
+    () => checkFiles(baselines.slice(1)),
+    /CI_BASELINE chromium\/shell-dark-compact-en.png/,
+  )
+  for (const [event, ref, mode] of [
+    ['push', 'branch', 'pr'],
+    ['pull_request', 'branch', 'pr'],
+    ['push', 'tag', 'full'],
+    ['schedule', 'branch', 'full'],
+    ['workflow_dispatch', 'branch', 'full'],
+  ])
+    assert.equal(eventMatrix(event, ref), mode)
+  for (const mode of ['pr', 'full']) {
+    const r = listing(mode)
+    assert.throws(
+      () => checkIds(plan(mode), ids({ ...r, suites: r.suites.slice(1) })),
+      /CI_MISSING test/,
+    )
+    assert.throws(() => ids({ ...r, errors: [{}] }), /CI_REPORT errors/)
+    assert.throws(() => ids({ ...r, suites: [] }), /CI_EMPTY report/)
+    assert.throws(
+      () => ids({ ...r, config: { ...r.config, updateSnapshots: 'all' } }),
+      /CI_REPORT snapshots/,
+    )
+    const expected = plan(mode)
+    const reports = [1, 2].map((current) => ({
+      errors: [],
+      config: { updateSnapshots: 'none', shard: { current, total: 2 } },
+      stats: { expected: 0, flaky: 0, skipped: 0, unexpected: 0 },
+      suites: [],
+    }))
+    const visual = []
+    let index = 0
+    for (const suite of r.suites)
+      for (const spec of suite.specs) {
+        const report = reports[index++ % 2]
+        report.suites.push({ file: suite.file, specs: [spec] })
+        for (const test of spec.tests) {
+          report.stats.expected++
+          test.status = 'expected'
+          test.results = [{ status: 'passed', retry: 0, errors: [] }]
+          const engine = test.projectName,
+            cell = spec.title.split(' ')[0]
+          const include =
+            spec.file === 'visual.spec.ts' &&
+            (mode === 'full' || engine === 'chromium')
+          test.annotations = include
+            ? baselines
+                .filter(
+                  (path) =>
+                    path.startsWith(engine + '/') &&
+                    path.endsWith('-' + cell + '.png') &&
+                    (mode === 'full' ||
+                      path.includes('/dialog-') ||
+                      pairwise.has(cell)),
+                )
+                .map((description) => ({ type: 'comparison', description }))
+            : []
+          if (test.annotations.length)
+            visual.push({
+              test,
+              report,
+              id: [test.projectName, spec.file, spec.title].join('/'),
+            })
+        }
+      }
+    const shots = visual.flatMap(({ test }) =>
+      test.annotations.map((a) => a.description),
+    )
+    assert.equal(shots.length, mode === 'full' ? 48 : 12)
+    if (mode === 'full') checkFiles(shots)
+    const verify = () => compare(expected, reports, mode)
+    verify()
+    const [a, b] = visual.filter((v) => v.report === reports[0])
+    const failAt = (id) => (e) => e.message.split('\n')[0] === id
+    const original = a.test.annotations
+    const other = b.test.annotations
+    a.test.annotations = other
+    b.test.annotations = original
+    assert.throws(verify, failAt('CI_COMPARISON ' + a.id))
+    b.test.annotations = other
+    for (const wrong of [b.test.annotations, [], [...original, ...original]]) {
+      a.test.annotations = wrong
+      assert.throws(verify, failAt('CI_COMPARISON ' + a.id))
+      a.test.annotations = original
+      verify()
+    }
+    assert.throws(
+      () => compare(expected, reports.slice(1), mode),
+      /CI_SHARD count/,
+    )
+    assert.throws(
+      () => compare(expected, reports.toReversed(), mode),
+      /CI_SHARD number/,
+    )
+    reports[0].stats.flaky++
+    assert.throws(verify, /CI_REPORT stats/)
+    reports[0].stats.flaky--
+    assert.throws(
+      () => checkIds(expected, [...expected, expected[0]]),
+      /CI_DUPLICATE test/,
+    )
+    for (const patch of [{ error: {} }, { retry: 1 }]) {
+      const [result] = a.test.results
+      a.test.results = [{ ...result, ...patch }]
+      assert.throws(verify, failAt('CI_TEST ' + a.id))
+      a.test.results = [result]
+    }
+    a.test.results[0].status = 'skipped'
+    assert.throws(verify, failAt('CI_TEST ' + a.id))
+    console.log(mode, expected.length, 'required browser cases')
+  }
+}

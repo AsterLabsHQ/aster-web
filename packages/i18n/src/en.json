@@ -1,0 +1,22 @@
+{
+  "brand": "Aster",
+  "title": "Workspace",
+  "intro": "Use a project link to open your workspace.",
+  "about": "About Aster",
+  "description": "Your workspace is protected. Opening a project requires a verified session.",
+  "close": "Close",
+  "dark": "Dark mode",
+  "light": "Light mode",
+  "compact": "Compact",
+  "comfortable": "Comfortable",
+  "loading": "Loading workspace…",
+  "forbidden": "403 · You need a verified session to open this workspace.",
+  "notFound": "404 · Page not found.",
+  "badLink": "400 · Invalid workspace link.",
+  "config": "Runtime configuration unavailable.",
+  "loadFailure": "The workspace could not load. Save your drafts before reloading.",
+  "reload": "Reload page",
+  "failure": "The workspace could not open.",
+  "label": "Workspace name",
+  "invalid": "Enter a workspace name."
+}

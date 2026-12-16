@@ -1,0 +1,25 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "pnpm-workspace.yaml",
+    "tsconfig*.json",
+    "packages/*/src/**",
+    "domains/*/src/**",
+    "apps/*/src/**",
+    "tooling/budgets.json",
+    "tooling/deps/**"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "storybook-static/**"],
+      "env": ["NODE_ENV"],
+      "passThroughEnv": [
+        "NODE_OPTIONS",
+        "STORYBOOK_DISABLE_TELEMETRY",
+        "RAYON_NUM_THREADS",
+        "GOMAXPROCS"
+      ]
+    }
+  }
+}

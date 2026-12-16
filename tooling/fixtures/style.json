@@ -1,0 +1,81 @@
+{
+  "domains/alpha/src/writers.tsx": {
+    "UI-STYLE Object.assign({},{className:\"data\"})": "^Object.assign(document.body,{className:\"text-red-500\"})",
+    "UI-STYLE const el={}; Object.defineProperty(el,\"name\",{})": "function f(el){^Object.defineProperty(el,\"name\",{})}",
+    "UI-STYLE const el={}; Object.assign(el,{id:\"x\"})": [
+      "const el={}; const a=el; ^Object.assign(a,{id:\"x\"})",
+      "const write=^Object.assign;write(el,{id:\"x\"})",
+      "^Object[key](node,{name:\"x\"})",
+      "^Reflect.set(node,\"className\",\"bad\")"
+    ],
+    "UI-STYLE const copy={...data}": "^Object.defineProperties(node,{style:{}})",
+    "UI-STYLE const Object={assign(){}};Object.assign()": "^Object.assign.call(null,document.body,{})"
+  },
+  "domains/alpha/src/interpolation.tsx": {
+    "prefix": "import {cn} from \"@aster/ui/cn\"\n",
+    "UI-DYNAMIC <div className={`${cn([\"flex\",\"gap-2\"])}`}/>": "<div ^className={`${[\"flex\",\"gap-2\"]}`}/>",
+    "UI-DYNAMIC <div className={`${enabled?\"flex\":\"\"}`}/>": "<div ^className={`${enabled && \"flex\"}`}/>",
+    "UI-DYNAMIC <div className={`${enabled?\"flex\":\"grid\"}`}/>": "<div ^className={`${enabled ? \"flex\" : false}`}/>",
+    "UI-DYNAMIC function render(){return <div className={cn(\"grid\")}/>}": "function render(){function cn(s:string){return s+\" text-red-500\"} return <div ^className={cn(\"grid\")}/>}",
+    "UI-DYNAMIC <div className={`${\"flex\"} ${\"gap-2\"}`}/>": "<div ^className={`${\"flex\"}${\"gap-2\"}`}/>",
+    "UI-DYNAMIC function f(){const cn=x=>x}; <div className={cn(\"grid\")}/>": "function f(cn){return <div ^className={cn(\"grid\")}/>}",
+    "UI-DYNAMIC import {cn as join} from \"@aster/ui\"; <div className={join(\"grid\")}/>": "import {cn as join} from \"./barrel\"; <div ^className={join(\"grid\")}/>",
+    "UI-SPREAD const p={id:\"x\"}; <div {...p}/>": "const p={id:\"x\"}; mutate(p); <div ^{...p}/>"
+  },
+  "domains/alpha/src/layout.tsx": {
+    "prefix": "import {cn, Stack as Row,Button} from \"@aster/ui\"\n",
+    "UI-TOKEN <div className=\"grid\"/>": "<div ^className=\"text-red-500\"/>",
+    "UI-TOKEN <div className=\"gap-2\"/>": "<div ^className=\"gap-[3px]\"/>",
+    "UI-TOKEN <div className=\"gap-4\"/>": "<div ^className=\"[&_button]:gap-4\"/>",
+    "UI-TOKEN <div className={ok ? \"flex\" : \"grid\"}/>": "<div ^className={^cn(ok?\"grid\":\"text-red-500\")}/>",
+    "UI-TOKEN <Row className={cn([\"flex\", ready && \"gap-2\"], {\"items-center\": aligned})}/>": "<div ^className={^cn({\"bold\":ok})}/>",
+    "UI-TOKEN <div className={cn(\"flex\", compact ? \"gap-2\" : \"gap-4\")} />": "<div ^className={^cn([\"flex\",ready&&\"gap-99\"])}/>",
+    "UI-DYNAMIC const layout={x:\"flex\",y:\"grid\"} as const; <div className={layout[key]}/>": "<div ^className={\"gap-\"+n}/>",
+    "UI-DYNAMIC <div className={`flex ${on?\"gap-2\":\"gap-4\"}`}/>": "<div ^className={`gap-${n}`}/>",
+    "UI-DYNAMIC <div className={cn({\"flex\":true})}/>": "<div ^className={^cn({[name]:true})}/>",
+    "UI-DYNAMIC import * as UI from \"@aster/ui\"; <UI.Box className={UI.cn(\"grid\")}/>": "<div ^className={join(names)}/>",
+    "UI-RECEIVER <Button disabled/>": "<Button ^className=\"flex\"/>",
+    "UI-RECEIVER <Row className=\"gap-2\"/>": "<Box ^className=\"flex\"/>",
+    "UI-STYLE <div className=\"flex\"/>": "<div ^style={{color:\"red\"}}/>",
+    "UI-STYLE <Button {...{disabled:true}}/>": "<Button ^{...{classNames:{}}}/>",
+    "UI-STYLE <div/>": "^<style>{\"a{}\"}</style>",
+    "UI-STYLE const Style='div' as const; <Style/>": "const Style='style' as const; ^<Style>{'a{}'}</Style>",
+    "UI-STYLE const Tag='section' as const; <Tag/>": "const Tag='link' as const; ^<Tag/>",
+    "UI-STYLE <header/>": "^<link rel=\"stylesheet\" href=\"/custom.css\"/>",
+    "UI-STYLE const {id:s}=el": "const {^[key]:s}=el; s.color=\"red\"",
+    "UI-STYLE el.id=\"x\"": "^el[\"sty\"+\"le\"].color=\"red\"",
+    "UI-STYLE const map={};map[key].add(\"x\")": "^el[key].add(\"red\")",
+    "UI-STYLE const map={};map[key]=\"x\"": "^el[key]=\"red\"",
+    "UI-STYLE const map={};const values=map[key];values.add(\"x\")": "const classes=^el[key]; classes.add(\"red\")",
+    "UI-STYLE import {Heading} from \"@aster/ui\"": "^import \"./paint.css\"",
+    "UI-SPREAD const x={disabled:true}; <Button {...x}/>": "<Button ^{...props}/>",
+    "UI-CONFLICT <div className={cn(\"grid\",ok&&\"gap-2\")}/>": "<div ^className={^cn(\"grid\",ok && \"flex\")}/>",
+    "UI-CONFLICT <Row className=\"gap-2\"/>": "<Row ^className=\"grid\"/>",
+    "UI-VARIANT import {Inline} from \"@aster/ui\"": "^import {cva} from \"class-variance-authority\"",
+    "UI-BUDGET <div className={cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>": "<div ^className={^cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>"
+  },
+  "domains/alpha/src/map.tsx": {
+    "prefix": "const map={a:\"grid\"};\n",
+    "UI-DYNAMIC <div className={map[x]}/>": "map.a=value; <div ^className={map[x]}/>"
+  },
+  "domains/alpha/src/shadowing.tsx": {
+    "prefix": "import {Stack} from \"@aster/ui\";\n",
+    "UI-RECEIVER <Stack className=\"gap-2\"/>": "function render(Stack){return (<Stack ^className=\"flex\"/>)}"
+  },
+  "domains/alpha/src/alias.tsx": {
+    "prefix": "import {Button as Stack} from \"@aster/ui\"\n",
+    "UI-RECEIVER <Stack disabled/>": "<Stack ^className=\"flex\"/>"
+  },
+  "packages/ui/src/layout.tsx": {
+    "prefix": "export function Box({className}) {\n",
+    "UI-DYNAMIC return <div className={className}/>}": "function local(className) {return (<div ^className={className}/>)}}"
+  },
+  "packages/ui/src/control.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-CONFLICT const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}})": [
+      "const b=^cva(\"\",{variants:{kind:{a:\"flex grid\"}}})",
+      "const b=^cva(\"flex\",{variants:{kind:{a:\"flex\"}},compoundVariants:[{kind:\"a\",className:\"grid\"}]})"
+    ],
+    "UI-VARIANT const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div className={b({kind:\"a\"})}/>": "const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div ^className={b({kind:\"x\"})}/>"
+  }
+}

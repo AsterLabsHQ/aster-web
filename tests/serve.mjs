@@ -1,0 +1,17 @@
+import { preview } from 'vite'
+import { production } from '../tooling/chunks.mjs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+const headers = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; style-src 'self'; frame-src 'none'; media-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+}
+export default async function serve() {
+  mkdirSync('artifacts', { recursive: true })
+  writeFileSync('artifacts/shell.json', JSON.stringify(production()))
+  const server = await preview({
+    root: 'apps/web',
+    configFile: false,
+    preview: { headers, host: '127.0.0.1', port: 4173, strictPort: true },
+  })
+  return () => server.close()
+}

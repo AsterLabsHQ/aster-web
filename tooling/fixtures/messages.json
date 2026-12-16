@@ -1,0 +1,28 @@
+{
+  "test.tsx": {
+    "setup": "import {useMessages} from \"@aster/i18n\"; const t=useMessages();",
+    "I18N-LITERAL <input type=\"submit\" value={t(\"x\")}/>": "<input type=\"submit\" value=^\"Save\"/>",
+    "I18N-LITERAL <div>{[...t(\"x\")]}</div>": "<div>{[...^\"Text\"]}</div>",
+    "I18N-LITERAL <div>{t(\"x\")}</div>": [
+      "<div>{(()=>^\"Text\")()}</div>",
+      "function f(t){return <b>{t(^\"Text\")}</b>}",
+      "<div>{String(^\"Text\")}</div>"
+    ],
+    "I18N-LITERAL <div data-note=\"x\"/>": "<div note=^\"Text\"/>",
+    "I18N-LITERAL <div {...{id:\"x\"}}/>": [
+      "<div {...{note:^\"Text\"}}/>",
+      "<div ^{...props}/>"
+    ],
+    "I18N-LITERAL const p={id:\"x\"};<div {...p}/>": "const p={hint:^\"Text\"};<div {...p}/>",
+    "I18N-LITERAL <div>{[...[t(\"x\")]]}</div>": "<div>{[...[^\"Text\" as const]]}</div>",
+    "I18N-LITERAL const x=t(\"x\");<b>{x}</b>": "const x=^\"Text\";<b>{x}</b>",
+    "I18N-LITERAL <h1>{t(\"x\")}</h1>": "<h1>^Text</h1>",
+    "I18N-LITERAL <input placeholder={t(\"x\")}/>": "<input placeholder=^\"Text\"/>",
+    "I18N-LITERAL <b>{ok && t(\"x\")}</b>": "<b>{ok && ^\"Text\"}</b>",
+    "I18N-LITERAL <div>{t(\"x\") || other}</div>": "<div>{^\"Text\" || other}</div>",
+    "I18N-LITERAL <div>{text ?? t(\"x\")}</div>": "<div>{text ?? ^\"Text\"}</div>",
+    "I18N-LITERAL <div aria-description={t(\"x\")}/>": "<div aria-description=^\"Text\"/>",
+    "I18N-LITERAL <div>{`${t(\"x\")}`}</div>": "<div>{`${^\"Text\"}`}</div>",
+    "I18N-LITERAL <div>{value + t(\"x\")}</div>": "<div>{value + ^\"Text\"}</div>"
+  }
+}

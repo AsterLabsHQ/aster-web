@@ -1,0 +1,39 @@
+import { defineConfig } from '@playwright/test'
+const full = process.env.MATRIX === 'full'
+export default defineConfig({
+  testDir: 'tests/browser',
+  globalSetup: './tests/serve.mjs',
+  fullyParallel: true,
+  workers: 1,
+  updateSnapshots: 'none',
+  forbidOnly: true,
+  reporter:
+    process.env.SHARD_OUTPUT !== undefined
+      ? [['json', { outputFile: process.env.SHARD_OUTPUT }]]
+      : 'list',
+  use: {
+    baseURL: 'http://127.0.0.1:4173',
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    viewport: { width: 800, height: 600 },
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  },
+  snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
+  expect: {
+    toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.012 },
+  },
+  projects: (['chromium', 'firefox', 'webkit'] as const)
+    .filter(
+      (name) => name === 'chromium' || full || process.env.MATRIX === 'pr',
+    )
+    .map((browserName) => ({
+      name: browserName,
+      use: { browserName },
+      ...(browserName === 'chromium'
+        ? {}
+        : { testIgnore: '**/network.spec.ts' }),
+      ...(!full && browserName !== 'chromium' ? { grep: /@smoke/ } : {}),
+    })),
+})

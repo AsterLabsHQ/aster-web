@@ -1,0 +1,326 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+function assetPaths() {
+  const { initial, deferred } = JSON.parse(
+    readFileSync('artifacts/shell.json', 'utf8'),
+  ) as { initial: string[]; deferred: string[] }
+  function script(files: string[]) {
+    const scripts = files.filter((file) => file.endsWith('.js'))
+    const [path] = scripts
+    if (path === undefined || path === '' || scripts.length !== 1)
+      throw Error('Expected one script per phase')
+    return '/' + path
+  }
+  return { entry: script(initial), home: script(deferred) }
+}
+const configPath = '/runtime-config.json'
+
+async function response(page: Page, path: string, status: number) {
+  const result = await page.waitForResponse(path)
+  expect(result.status(), path).toBe(status)
+  // A rejected module may be discarded after headers, before a body is consumed.
+  if (result.ok()) expect(await result.finished(), path).toBeNull()
+}
+
+async function prepare(
+  page: Page,
+  options: {
+    missing?: boolean
+    locale?: 'zh-CN'
+    hold?: Promise<void>
+  } = {},
+) {
+  const { home } = assetPaths()
+  const requests = { documents: 0, configs: 0, home: 0 }
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) requests.documents++
+    if (new URL(request.url()).pathname === home) requests.home++
+  })
+  await page.route(configPath, async (route) => {
+    requests.configs++
+    if (options.hold) await options.hold
+    if (options.missing === true && requests.documents === 1)
+      await route.fulfill({ status: 404 })
+    else
+      await route.fulfill({
+        json: { locale: options.locale ?? 'en', deployment: 'private' },
+      })
+  })
+  return requests
+}
+
+async function open(page: Page, path = '/', configStatus = 200) {
+  await Promise.all([
+    response(page, path, 200),
+    response(page, configPath, configStatus),
+    page.goto(path, { waitUntil: 'commit' }),
+  ])
+}
+
+for (const [path, status] of [
+  ['/s/a/p/b/v/c?record=001', '403'],
+  ['/s/a/p/b/v/c?ticket=private', '400'],
+  ['/s/a/p/b/v/c?record=1&record=2', '400'],
+  ['/missing', '404'],
+] as const) {
+  test('deep link ' + path, async ({ page }) => {
+    const logs: string[] = []
+    page.on('console', (entry) => logs.push(entry.text()))
+    const requests = await prepare(
+      page,
+      status === '404' ? { locale: 'zh-CN' } : {},
+    )
+    await open(page, path)
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText(status)
+    await expect(page).toHaveTitle(await alert.innerText())
+    if (status === '404') await expect(page).toHaveTitle('404 · 找不到此页面。')
+    if (status === '400') expect(new URL(page.url()).search).toBe('')
+    expect(requests).toEqual({ documents: 1, configs: 1, home: 0 })
+    expect(logs.join(' ')).not.toContain('ticket=private')
+  })
+}
+
+async function offline(page: Page) {
+  const { home } = assetPaths()
+  await page.route(home, (route) => route.abort('internetdisconnected'), {
+    times: 1,
+  })
+  const [request] = await Promise.all([
+    page.waitForEvent(
+      'requestfailed',
+      (r) => new URL(r.url()).pathname === home,
+    ),
+    open(page),
+  ])
+  expect(request.failure()?.errorText).toBeTruthy()
+}
+
+test('missing runtime configuration stops startup', async ({ page }) => {
+  const requests = await prepare(page, { missing: true })
+  await open(page, '/', 404)
+  await expect(page.getByRole('alert')).toHaveText(
+    'Runtime configuration unavailable.',
+  )
+  await expect(page).toHaveTitle('Runtime configuration unavailable.')
+  await expect(page.getByRole('heading')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
+  expect(requests).toEqual({ documents: 1, configs: 1, home: 0 })
+})
+
+for (const cause of ['missing configuration', 'offline import']) {
+  test('reload after ' + cause, async ({ page }) => {
+    const missing = cause === 'missing configuration'
+    const requests = await prepare(page, { missing })
+    const failures: string[] = []
+    page.on('requestfailed', (r) => failures.push(new URL(r.url()).pathname))
+    if (missing) await open(page, '/', 404)
+    else await offline(page)
+    await expect(page.getByRole('alert')).toBeVisible()
+    expect(requests).toEqual({
+      documents: 1,
+      configs: 1,
+      home: missing ? 0 : 1,
+    })
+    const { home } = assetPaths()
+    await Promise.all([
+      response(page, '/', 200),
+      response(page, configPath, 200),
+      response(page, home, 200),
+      page.getByRole('button', { name: 'Reload page' }).click(),
+    ])
+    await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
+    await expect(page).toHaveTitle('Aster')
+    expect(requests).toEqual({
+      documents: 2,
+      configs: 2,
+      home: missing ? 1 : 2,
+    })
+    expect(failures.filter((path) => path === home)).toEqual(
+      missing ? [] : [home],
+    )
+  })
+}
+
+for (const failure of [
+  'a missing lazy chunk preserves the tab',
+  'offline import',
+  'module execution error',
+  'route render error',
+  'global render error',
+]) {
+  test(failure, async ({ page }) => {
+    const logs: string[] = []
+    page.on('pageerror', (e) => logs.push(e.message))
+    page.on('console', (e) => logs.push(e.text()))
+    await page.addInitScript(() => {
+      const log = console.error
+      console.error = (...args: unknown[]) => {
+        log(
+          JSON.stringify(args, (_key, value: unknown) =>
+            value instanceof Error ? value.message : value,
+          ),
+        )
+      }
+    })
+    const { entry, home } = assetPaths()
+    let release!: () => void
+    const hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const global = failure === 'global render error'
+    const requests = await prepare(page, global ? { hold } : {})
+    if (global) {
+      // Hold configuration so the failing render occurs outside the router.
+      await page.route(
+        entry,
+        (r) =>
+          r.fulfill({
+            contentType: 'text/javascript',
+            body:
+              `document.createElement=new Proxy(document.createElement,{
+          apply(target,receiver,args){
+            if(args[0]==='output') throw Error('sensitive-render')
+            return Reflect.apply(target,receiver,args)
+          }
+        });\n` + readFileSync('apps/web/dist' + entry, 'utf8'),
+          }),
+        { times: 1 },
+      )
+    } else if (failure !== 'offline import') {
+      await page.route(
+        home,
+        (r) => {
+          if (failure === 'a missing lazy chunk preserves the tab')
+            return r.fulfill({ status: 404 })
+          const body =
+            failure === 'route render error'
+              ? "export function Home(){throw Error('sensitive-render')}"
+              : "throw Error('sensitive-execution')"
+          return r.fulfill({ body, contentType: 'text/javascript' })
+        },
+        { times: 1 },
+      )
+    }
+    const render = failure.includes('render')
+    const message = render
+      ? 'The workspace could not open.'
+      : 'The workspace could not load. Save your drafts before reloading.'
+    try {
+      if (global) await page.goto('/')
+      else if (failure === 'offline import') await offline(page)
+      else
+        await Promise.all([
+          open(page),
+          response(
+            page,
+            home,
+            failure === 'a missing lazy chunk preserves the tab' ? 404 : 200,
+          ),
+        ])
+      await expect(page.getByRole('alert')).toHaveText(message)
+      await expect(page).toHaveTitle(message)
+    } finally {
+      release()
+    }
+    expect(requests.documents).toBe(1)
+    if (!global) expect(requests.home).toBe(1)
+    await expect
+      .poll(() => logs.join(' '))
+      .toContain(JSON.stringify([{ code: render ? 'failure' : 'loadFailure' }]))
+    expect(logs.join(' ')).not.toContain('sensitive-')
+    if (failure === 'route render error') {
+      // A route error must leave the enclosing router operational.
+      await page.evaluate(() => {
+        history.pushState(null, '', '/missing')
+      })
+      await expect(page.getByRole('alert')).toContainText('404')
+      await page.evaluate(() => {
+        history.pushState(null, '', '/')
+      })
+      await expect(page.getByRole('alert')).toHaveText(message)
+    }
+    await expect(
+      page.getByRole('button', { name: 'Reload page' }),
+    ).toBeVisible()
+  })
+}
+
+test('route exit discards pending work', async ({ page }) => {
+  await prepare(page)
+  const home = assetPaths().home
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const request = page.waitForRequest(home)
+  await page.route(
+    home,
+    async (r) => {
+      await hold
+      await r.continue()
+    },
+    { times: 1 },
+  )
+  const navigate = async (path: string) =>
+    page.evaluate((next) => {
+      history.pushState(null, '', next)
+    }, path)
+  const missing = async () => {
+    await navigate('/missing')
+    await expect(page.getByRole('alert')).toContainText('404')
+    await expect(page).toHaveTitle('404 · Page not found.')
+  }
+  try {
+    await open(page)
+    await request
+    await expect(page.getByRole('status')).toBeVisible()
+    await missing()
+  } finally {
+    release()
+  }
+  const response = await (await request).response()
+  expect(response?.ok()).toBe(true)
+  await response?.finished()
+  await expect(page).toHaveTitle('404 · Page not found.')
+  await expect(page.getByRole('heading')).toHaveCount(0)
+  for (let i = 0; i < 10; i++) {
+    await navigate('/')
+    await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
+    await expect(page).toHaveTitle('Aster')
+    await page.getByRole('button', { name: 'Dark mode' }).click()
+    await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible()
+    await missing()
+    await expect(page.getByRole('heading')).toHaveCount(0)
+  }
+})
+
+test('production CSP', async ({ page }) => {
+  await prepare(page)
+  await page.addInitScript(() => {
+    const violations: string[] = []
+    Object.defineProperty(window, 'violations', { value: violations })
+    document.addEventListener('securitypolicyviolation', (e) =>
+      violations.push(e.effectiveDirective + ' ' + e.blockedURI),
+    )
+  })
+  const response = await page.goto('/')
+  const csp = await response?.headerValue('content-security-policy')
+  expect(csp).toContain("default-src 'self'")
+  expect(csp).toContain("script-src 'self'")
+  expect(csp).not.toContain("'unsafe-eval'")
+  expect(csp).not.toContain("'unsafe-inline'")
+  const trigger = page.getByRole('button', { name: 'About Aster' })
+  await page.getByRole('button', { name: 'Dark mode' }).click()
+  await page.getByRole('button', { name: 'Compact' }).click()
+  await trigger.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { violations: string[] }).violations,
+    ),
+  ).toEqual([])
+})

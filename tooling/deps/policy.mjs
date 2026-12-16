@@ -1,0 +1,200 @@
+import { capabilities } from './capabilities.mjs'
+import { posix } from 'node:path'
+import { key } from '../conflicts/scope.mjs'
+import { parse, visit } from './source.mjs'
+
+const ui = ['@aster/ui', '@aster/ui/cn', '@aster/i18n', 'react']
+const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
+const model = ['@aster/fields', '@aster/view-model', 'zod']
+const render = ['@aster/grid', '@aster/timeline']
+const matrix = {
+  web: [
+    ...ui,
+    '@aster/ui/styles.css',
+    '@aster/tokens',
+    '@aster/platform',
+    '@aster/identity',
+    '@aster/platform/browser',
+    'react-dom/client',
+    '@tanstack/react-router',
+    'zod',
+  ],
+  storybook: [
+    ...ui,
+    '@aster/ui/styles.css',
+    'storybook/test',
+    '@storybook/react-vite',
+    '@storybook/react',
+    'react-dom',
+    'axe-core',
+  ],
+  domain: [...ui, ...foundations],
+  data: ['@aster/platform', '@tanstack/react-query'],
+  platform: ['@tanstack/react-query', 'zod', 'react'],
+  transport: ['zod'],
+  i18n: ['react', 'i18next', 'react-i18next'],
+  ui: [
+    'react',
+    'react-dom',
+    'class-variance-authority',
+    'clsx',
+    'tailwind-merge',
+    '@aster/tokens',
+    '@aster/ui/cn',
+  ],
+  tokens: [],
+  grid: ['react', '@aster/ui', '@aster/tokens'],
+  timeline: ['react', '@aster/ui', '@aster/tokens'],
+  'plugin-sdk': ['zod'],
+  model,
+  worker: model,
+  fields: model,
+  'view-model': model,
+}
+const loaders = new Map([['apps/web/src/router.tsx', ['./home', './home.tsx']]])
+const exceptions = {
+  date: ['react-aria-components', '@internationalized/date'],
+  tree: ['react-aria-components'],
+  'split-pane': ['react-resizable-panels'],
+  candidates: ['@tanstack/react-virtual'],
+  icons: ['lucide-react'],
+}
+const testInput =
+  /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
+const heavy =
+  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
+
+function layer(file) {
+  const [area, name] = file.split('/')
+  if (area === 'tooling') return 'tooling'
+  if (/\.worker\.|\/workers?\//.test(file)) return 'worker'
+  if (area === 'domains') {
+    if (file.includes('/data/')) return 'data'
+    if (file.includes('/model/')) return 'model'
+    return 'domain'
+  }
+  return name
+}
+
+export function edge(file, spec, dynamic = false, types = false) {
+  const owner = layer(file)
+  if (owner === 'tooling') {
+    if (/^@aster\/|\.\.\/(?:apps|domains|packages)\//.test(spec))
+      return 'ARCH-TOOLING'
+    return
+  }
+  if (spec.includes('\\') || spec.includes('?') || spec.includes('#'))
+    return 'ARCH-ALIAS'
+  if (testInput.test(spec) && owner !== 'storybook') return 'ARCH-TEST'
+  if (dynamic && !loaders.get(file)?.includes(spec)) return 'ARCH-LOADER'
+  if (/^\.{1,2}\//.test(spec)) {
+    const to = posix.join(posix.dirname(file), spec)
+    if (!to.startsWith(file.split('/').slice(0, 2).join('/') + '/src/'))
+      return 'ARCH-ESCAPE'
+    if (/\.css$/.test(to) && !['ui', 'tokens'].includes(owner))
+      return 'ARCH-CSS'
+    const capability = to.match(
+      /^packages\/ui\/src\/(date|tree)(?:\/|\.|$)/,
+    )?.[1]
+    if (
+      owner === 'ui' &&
+      capability &&
+      !file.startsWith('packages/ui/src/' + capability + '/') &&
+      !types
+    )
+      return 'ARCH-HEAVY'
+    if (!dynamic && !types && /^apps\/web\/src\/home(?:\.|$)/.test(to))
+      return 'ARCH-HEAVY'
+    if (['worker', 'model'].includes(owner) && layer(to) !== owner)
+      return 'ARCH-PURE'
+    if (owner === 'data' && !['data', 'model'].includes(layer(to)))
+      return 'ARCH-EDGE'
+    if (['data', 'domain'].includes(owner) && ['worker'].includes(layer(to)))
+      return 'ARCH-WORKER'
+    return
+  }
+  if (spec !== posix.normalize(spec)) return 'ARCH-ALIAS'
+  if (
+    owner === 'web' &&
+    file === 'apps/web/src/composition.ts' &&
+    spec === '@aster/transport'
+  )
+    return
+  if (owner === 'ui') {
+    if (spec.startsWith('@base-ui/react/') || spec === '@base-ui/react') return
+    if (exceptions[file.split('/')[3].split('.')[0]]?.includes(spec)) return
+  }
+  if (types && owner === 'domain' && render.includes(spec)) return
+  if (types && ['timeline', 'grid'].includes(owner) && model.includes(spec))
+    return
+  if (heavy.test(spec)) return 'ARCH-HEAVY'
+  if (
+    spec.startsWith('@aster/') &&
+    spec.split('/').length > 2 &&
+    !matrix[owner]?.includes(spec)
+  )
+    return 'ARCH-DEEP'
+  if (!matrix[owner]?.includes(spec)) return 'ARCH-EDGE'
+}
+
+export function scan(file, text, receivers) {
+  const source = parse(file, text)
+  const { program, comments, report, diagnostics } = source
+  const owner = layer(file)
+  if (owner !== 'tooling') capabilities(source, owner, receivers)
+  for (const comment of comments)
+    if (
+      /oxlint-disable|eslint-disable|@ts-(?:ignore|expect-error|nocheck)|@vite-ignore/.test(
+        comment.value,
+      )
+    )
+      report(comment, 'ARCH-SUPPRESSION', 'Remove the suppression')
+  visit(program, (n) => {
+    const dynamic = n.type === 'ImportExpression'
+    if (
+      dynamic ||
+      ([
+        'ImportDeclaration',
+        'ExportNamedDeclaration',
+        'ExportAllDeclaration',
+        'TSImportType',
+      ].includes(n.type) &&
+        (n.source || n.argument))
+    ) {
+      const spec = (n.source ?? n.argument)?.value
+      if (typeof spec !== 'string')
+        return report(n, 'ARCH-DYNAMIC', 'Use a registered literal import')
+      const id = edge(
+        file,
+        spec,
+        dynamic,
+        n.importKind === 'type' ||
+          n.exportKind === 'type' ||
+          n.type === 'TSImportType',
+      )
+      if (id) report(n, id, 'Import only approved entries: ' + spec)
+    }
+    if (owner === 'tooling') return
+    if (
+      n.type === 'CallExpression' &&
+      n.callee.type === 'MemberExpression' &&
+      key(n.callee) === 'glob'
+    )
+      report(n, 'ARCH-DYNAMIC', 'Register individual literal imports')
+    if (n.type === 'TSImportEqualsDeclaration')
+      report(n, 'ARCH-DYNAMIC', 'Use ESM')
+  })
+  return diagnostics
+}
+
+export function aliases(file, text) {
+  const { program, diagnostics, report } = parse(file, text)
+  visit(program, (n) => {
+    if (
+      (n.type === 'Property' && key(n) === 'alias') ||
+      (n.type === 'MemberExpression' && key(n) === 'alias')
+    )
+      report(n, 'ARCH-ALIAS', 'Resolve through package exports')
+  })
+  return diagnostics
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@aster/conflicts",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@typescript-eslint/parser": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-better-tailwindcss": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:conflicts"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "shell": {
+    "entry": "index.html",
+    "onReady": ["src/home.tsx"],
+    "jsKiB": 280,
+    "cssKiB": 75,
+    "entries": {
+      "apps/web": [
+        "react",
+        "react/jsx-runtime",
+        "react/compiler-runtime",
+        "react-dom/client",
+        "@tanstack/react-router",
+        "zod"
+      ],
+      "packages/ui": [
+        "@base-ui/react/dialog",
+        "@base-ui/react/button",
+        "@base-ui/react/input",
+        "class-variance-authority",
+        "clsx",
+        "tailwind-merge"
+      ],
+      "packages/platform": ["@tanstack/react-query"],
+      "packages/i18n": ["react-i18next", "i18next"]
+    }
+  },
+  "unverified": {
+    "login": 200,
+    "gridDom": 450,
+    "gridCanvas": 450,
+    "board": 420,
+    "detail": 380,
+    "timeline": 600,
+    "calendar": 560,
+    "metrics": 750,
+    "overview": 500,
+    "designer": 650,
+    "media": 420
+  },
+  "unverifiedIncrements": {
+    "chart": 350,
+    "layoutWorker": 550,
+    "date": 150,
+    "editor": 300,
+    "collaboration": 150,
+    "annotations": 180,
+    "hls": 200
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@aster/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@aster/i18n": "workspace:*",
+    "@aster/identity": "workspace:*",
+    "@aster/platform": "workspace:*",
+    "@aster/transport": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@tanstack/react-router": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  }
+}

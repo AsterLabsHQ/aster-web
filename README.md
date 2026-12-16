@@ -1,0 +1,36 @@
+# Aster Web
+
+This repository contains the foundation of a client-rendered workspace. The shell renders localized controls and protects project links. There is no sign-in flow or demo principal.
+
+## Local development
+
+Use Node 22.17.1. Enable Corepack and let the root manifest select pnpm. Set `NODE_OPTIONS=--max-old-space-size=2048`. Run heavy tasks individually.
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+The development server supplies a non-secret runtime configuration. Test the production bundle separately.
+
+```sh
+pnpm exec playwright install chromium firefox webkit --only-shell
+pnpm run typecheck
+pnpm run test:unit
+pnpm run check:css
+pnpm run check:i18n
+pnpm run check:chunks
+pnpm run test:components
+pnpm run test:e2e:shell
+pnpm run test:lazy-network
+pnpm run test:visual
+```
+
+The CSS gate builds Web and Storybook and probes their linked styles in Chromium. The localization gate reads the resulting story index, compares the router inventory and runs marked translations through a separate Chromium test build. Browser tests serve Web from its production output, with the config request intercepted in the test harness. Visual comparisons use local Noto Sans SC, a fixed viewport, locale, time zone and device scale. Review each changed screenshot before accepting it. The baseline environment is Windows. Set `MATRIX=pr` for Chromium plus other-engine smoke tests or `MATRIX=full` for the scheduled and release matrix. CI requires all 48 images before sharding and disables snapshot updates. The CI inventory compares both modes with independently specified case lists and checks screenshot evidence per case across both shards.
+
+See [the gate list](AGENTS.md) for all commands and [the design summary](docs/architecture.md) for package ownership. Only CI can supply the job and shard results required by `pnpm run ci:required`.
+
+## Build output
+
+`pnpm run build` writes static files to `apps/web/dist`. The host must serve these files at the origin root and return `index.html` as the SPA fallback for navigation to client routes. At startup the app fetches `/runtime-config.json` from the same origin. Return HTTP 200 with `Content-Type: application/json`, a `deployment` of `cloud` or `private` and a `locale` of `en` or `zh-CN`. Keep secrets out of this file.

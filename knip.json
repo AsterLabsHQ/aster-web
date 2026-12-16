@@ -1,0 +1,12 @@
+{
+  "ignore": ["tooling/deps/fixtures/**"],
+  "workspaces": {
+    ".": {
+      "ignoreDependencies": [
+        "oxlint",
+        "oxlint-tsgolint",
+        "@fontsource/noto-sans-sc"
+      ]
+    }
+  }
+}

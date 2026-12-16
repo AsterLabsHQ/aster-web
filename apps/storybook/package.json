@@ -1,0 +1,24 @@
+{
+  "name": "@aster/storybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "storybook build --quiet --disable-telemetry"
+  },
+  "devDependencies": {
+    "@aster/i18n": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@storybook/addon-a11y": "catalog:",
+    "@storybook/addon-vitest": "catalog:",
+    "@storybook/react-vite": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "storybook": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

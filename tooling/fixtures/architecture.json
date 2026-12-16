@@ -1,0 +1,147 @@
+{
+  "domains/alpha/src/index.tsx": {
+    "ARCH-NETWORK class FontFace{}; void new FontFace()": "void new ^FontFace(\"Probe\",\"url(/open/ping)\").load()",
+    "ARCH-NETWORK <form {...{id:\"save\"}}/>": "^<form {...{action:\"/open/ping\"}}/>",
+    "ARCH-NETWORK <button {...{type:\"submit\"}}/>": "^<button {...{formAction:\"/open/ping\"}}/>",
+    "ARCH-NETWORK const p={id:\"x\"}; <form {...p}/>": [
+      "const p={action:\"/x\"}; ^<form {...p}/>",
+      "const p={id:\"x\"}; p.action=\"/\"; ^<form {...p}/>"
+    ],
+    "ARCH-NETWORK function f(p){return <form id={p.id}/>}": "function f(p){return ^<form {...p}/>}",
+    "ARCH-NETWORK const x = 42": "void new ^BroadcastChannel(\"test\")",
+    "ARCH-NETWORK const s=\"ñé🧪\";void s": "const s=\"ñé🧪\";void ^navigator",
+    "ARCH-NETWORK const x = 0": [
+      "const x = ^Proxy",
+      "const x = ^eval",
+      "const x = ^Function",
+      "const x = ^location"
+    ],
+    "ARCH-NETWORK const el={}; Object.assign(el,{title:\"x\"})": "function f(el){^Object.assign(el,{src:\"x\"})}",
+    "ARCH-NETWORK Object.assign({},{id:\"x\"})": "^Object.assign(^document.body,{className:\"text-red-500\"})",
+    "ARCH-NETWORK Object.defineProperty({},\"id\",{})": "function f(el){^Object.defineProperty(el,\"src\",{})}",
+    "ARCH-NETWORK const view={}; view.title=\"x\"": "function f(view){^view.src=\"/open/ping\"}",
+    "ARCH-NETWORK const f=Math.abs": [
+      "const f=^Reflect.set",
+      "const f=^Object.assign",
+      "const f=^Object[\"assign\"]",
+      "const f=^window[`fe${\"tch\"}`]"
+    ],
+    "ARCH-NETWORK function f(el){return el.id}": "function f(el){^Reflect.set(el,\"src\",\"/\")}",
+    "ARCH-NETWORK const fetch=()=>0;fetch(\"/\")": "declare const fetch: (u:string)=>void;^fetch(\"/\")",
+    "ARCH-NETWORK function local(fetch){fetch(\"/\")}": "^fetch(\"/open/ping\")",
+    "ARCH-NETWORK const doc={title:\"x\"};doc.title": [
+      "^Reflect.get(^Reflect.get(^document, `defaultView`)!, `fetch`)(\"/open/ping\")",
+      "^document[`defaultView`]![`fetch`]()"
+    ],
+    "ARCH-NETWORK class Image{}; new Image()": "^new ^Image().src=\"/open/ping\"",
+    "ARCH-NETWORK const local={}; const k=\"test\";local[k]": "const k=\"fe\"+\"tch\";^window[k](\"/\")",
+    "ARCH-NETWORK <span/>": "^<img src=\"/open/ping\"/>",
+    "ARCH-NETWORK <input type=\"text\"/>": "^<input type=\"image\" src=\"/open/ping\"/>",
+    "ARCH-NETWORK <svg><path/></svg>": [
+      "<svg>^<use href=\"/open/ping\"/></svg>",
+      "<svg>^<path stroke=\"url(/open/ping)\"/></svg>",
+      "<svg>^<path {...{stroke:\"url(/open/ping)\"}}/></svg>"
+    ],
+    "ARCH-NETWORK const client={read(){}};client.read()": [
+      "const host=^globalThis; ^host['fe'+'tch']('/')",
+      "const {fetch: read}=^window",
+      "const k=\"fetch\";^globalThis[k](\"/\")",
+      "const k=\"fetch\";^self.window[k](\"/\")",
+      "const f = ^globalThis.fetch",
+      "^navigator[\"sendBeacon\"](\"/\")",
+      "new ^WebSocket(\"/\")",
+      "new ^EventSource(\"/\")",
+      "new ^XMLHttpRequest()"
+    ],
+    "ARCH-NETWORK <div id=\"x\"/>": "^<div stroke=\"currentColor\"/>",
+    "ARCH-NETWORK <svg/>": "^<svg viewBox=\"0 0 40 40\"/>",
+    "ARCH-EDGE import {x} from \"@aster/platform\"": "^import {x} from \"@aster/identity\"",
+    "ARCH-EDGE import {Button} from \"@aster/ui\"": "^import {Button} from \"@base-ui/react\"",
+    "ARCH-EDGE import {useState} from \"react\"": "^import {jsx} from \"react/jsx-runtime\"",
+    "ARCH-ESCAPE import \"./local\"": "^import \"../../beta/src/index\"",
+    "ARCH-ALIAS import \"./local\"": "^import \"./local?worker\"",
+    "ARCH-DEEP import \"@aster/platform\"": "^import \"@aster/platform/browser\"",
+    "ARCH-CSS import \"./local\"": "^import \"./local.css\""
+  },
+  "domains/alpha/src/data/load.ts": {
+    "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
+    "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
+  },
+  "apps/web/src/router.tsx": {
+    "ARCH-DEEP import * as A from \"@aster/identity\"": "^import * as A from \"@aster/identity/data\"",
+    "ARCH-DYNAMIC import(\"./home\")": [
+      "^import(String(1))",
+      "^import.meta.glob(\"./*.ts\")"
+    ],
+    "ARCH-LOADER import(\"./home\")": "^import(\"./designer\")",
+    "ARCH-TEST import \"./local\"": "^import \"./local.test.ts\"",
+    "ARCH-HEAVY import(\"./home\")": "^import \"./home\"",
+    "ARCH-HEAVY import {x} from \"@aster/ui\"": "^import \"echarts\"",
+    "ARCH-WORKER const client={read(){}};client.read()": "new ^Worker(\"./task.js\")"
+  },
+  "packages/platform/src/browser.ts": {
+    "ARCH-NETWORK window.addEventListener(\"load\",()=>{})": "^fetch(\"/\")"
+  },
+  "packages/ui/src/index.ts": {
+    "ARCH-ALIAS import \"@base-ui/react\"": "^import \"@base-ui/react/../../plugin\"",
+    "ARCH-HEAVY export {cn} from \"./cn\"": [
+      "^export * from \"@aster/ui/date\"",
+      "^export * from \"./tree\""
+    ],
+    "ARCH-EDGE import \"@base-ui/react\"": "^import \"react-aria-components\""
+  },
+  "apps/storybook/src/controls.tsx": {
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\""
+  },
+  "packages/platform/src/session.ts": {
+    "ARCH-EDGE import \"@tanstack/react-query\"": "^import \"@aster/identity\""
+  },
+  "packages/grid/src/index.ts": {
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\""
+  },
+  "packages/plugin-sdk/src/index.ts": {
+    "ARCH-EDGE import \"zod\"": "^import \"@aster/platform\""
+  },
+  "packages/ui/src/split-pane/index.ts": {
+    "ARCH-EDGE import \"react-resizable-panels\"": "^import \"react-aria-components\""
+  },
+  "packages/ui/src/candidates/index.ts": {
+    "ARCH-EDGE import \"@tanstack/react-virtual\"": "^import \"react-resizable-panels\""
+  },
+  "packages/ui/src/tree/index.ts": {
+    "ARCH-EDGE import \"react-aria-components\"": "^import \"@internationalized/date\""
+  },
+  "packages/ui/src/date/index.ts": {
+    "ARCH-EDGE import \"@internationalized/date\"": "^import \"react-day-picker\""
+  },
+  "packages/fields/src/index.ts": {
+    "ARCH-PURE const client={read(){}};client.read()": "^document.body"
+  },
+  "packages/grid/src/row.worker.ts": {
+    "ARCH-PURE const client={read(){}};client.read()": "^window.location",
+    "ARCH-EDGE import \"@aster/fields\"": "^import \"@aster/ui\""
+  },
+  "tooling/task.mjs": {
+    "ARCH-TOOLING import \"node:fs\"": "^import \"@aster/identity\""
+  },
+  "tooling/check.mjs": {
+    "ARCH-SUPPRESSION // clean": [
+      "^// oxlint-disable",
+      "^// eslint-disable",
+      "^// @ts-ignore",
+      "^// @ts-expect-error",
+      "^// @ts-nocheck",
+      "^// @vite-ignore"
+    ]
+  },
+  "packages/ui/src/controls.tsx": {
+    "ARCH-NETWORK export function Brand(){return <svg><path stroke=\"currentColor\"/></svg>}": [
+      "export function Brand(){return <svg>^<path stroke=\"url(/open/ping)\"/></svg>}",
+      "export function Other(){return <svg>^<path stroke=\"currentColor\"/></svg>}",
+      "export function Brand(){return <svg>^<path stroke={\"currentColor\"}/></svg>}",
+      "export function Brand(){return <svg>^<path {...{stroke:\"currentColor\"}}/></svg>}",
+      "export function Brand(){return <svg>^<path strokeWidth=\"url(/open/ping)\"/></svg>}",
+      "export function Brand(){return <svg>^<path d=\"url(/open/ping)\"/></svg>}"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "brand": "Aster",
+  "title": "工作区",
+  "intro": "通过项目链接打开工作区。",
+  "about": "关于 Aster",
+  "description": "工作区已受保护。请先验证会话，再打开项目。",
+  "close": "关闭",
+  "dark": "深色模式",
+  "light": "浅色模式",
+  "compact": "紧凑",
+  "comfortable": "舒适",
+  "loading": "正在加载工作区…",
+  "forbidden": "403 · 请先验证会话，再打开工作区。",
+  "notFound": "404 · 找不到此页面。",
+  "badLink": "400 · 工作区链接无效。",
+  "config": "无法读取运行配置。",
+  "loadFailure": "无法加载工作区。请保存草稿后再刷新页面。",
+  "reload": "刷新页面",
+  "failure": "无法打开工作区。",
+  "label": "工作区名称",
+  "invalid": "请输入工作区名称。"
+}
