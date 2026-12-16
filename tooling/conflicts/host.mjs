@@ -169,7 +169,9 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
             const expected = props.isUnion() && field(type, name)
             if (
               expected &&
-              value?.isLiteral() &&
+              value &&
+              (value.isLiteral() ||
+                value.flags & ts.TypeFlags.BooleanLiteral) &&
               !checker.isTypeAssignableTo(value, expected)
             )
               continue candidates

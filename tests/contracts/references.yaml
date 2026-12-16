@@ -9,7 +9,7 @@
             description: Invalid request
             content:
               application/json:
-                { schema: &error { $ref: '#/components/schemas/Error' } }
+                { schema: &error { $ref: &err '#/components/schemas/Error' } }
         summary: Read
       parameters: &refs [{ $ref: '#/components/parameters/id' }]
   spec.components.parameters: &parameters
@@ -44,7 +44,7 @@
       description: Example
       content:
         application/json:
-          schema: { type: object }
+          schema: &free { type: object }
           example: &sample
             description: ''
             $ref: '#/missing'
@@ -83,17 +83,12 @@
   spec.components.securitySchemes:
     &schemes { Undeclared: { type: apiKey, name: probe, in: header } }
   reject:
-    - [SECURITY, components.securitySchemes, null, /security/0/Undeclared]
+    [[SECURITY, &key components.securitySchemes, null, /security/0/Undeclared]]
 - prefix: spec
   ping.security: *secure
   spec.components.securitySchemes: *schemes
   reject:
-    - [
-        SECURITY,
-        components.securitySchemes,
-        null,
-        /paths/~1open~1ping/get/security/0/Undeclared,
-      ]
+    [[SECURITY, *key, null, /paths/~1open~1ping/get/security/0/Undeclared]]
 - prefix: schemas.Error.properties.message
   schemas.Error.properties.message:
     { type: string, pattern: '^[A-Z]', minLength: 1, format: uuid }
@@ -106,11 +101,7 @@
   schemas.Message:
     type: object
     oneOf: [*error]
-    discriminator:
-      propertyName: code
-      mapping:
-        a: '#/components/schemas/Error'
-        b: '#/components/schemas/Error'
+    discriminator: { propertyName: code, mapping: { a: *err, b: *err } }
   result: { $ref: '#/components/schemas/Message' }
   reject:
     - [LINK, paths./open/ping.get.responses.200.links.next.operationId, missing]
@@ -162,8 +153,7 @@
     properties: { name: { type: string } }
     allOf: [{ $ref: '#/components/schemas/RequireName' }]
   schemas.Second: *named
-  reject:
-    - [REQUIRED, Second.properties.name, null, /RequireName/required/0]
+  reject: [[REQUIRED, Second.properties.name, null, /RequireName/required/0]]
 - prefix: schemas.Sample
   schemas.Base: { properties: { name: { type: string } } }
   schemas.Sample:
@@ -254,16 +244,13 @@
 - prefix: schemas.Item
   result: &item { $ref: '#/components/schemas/Item' }
   schemas.Item:
-    $ref: '#/components/schemas/Error'
+    $ref: *err
     properties:
       child:
         type: object
         oneOf: [*error]
-        discriminator:
-          propertyName: code
-          mapping: { a: '#/components/schemas/Error' }
-        properties:
-          flag: { type: integer, enum: [1] }
+        discriminator: { propertyName: code, mapping: { a: *err } }
+        properties: { flag: { type: integer, enum: [1] } }
   reject:
     - [REFERENCE, properties.child.discriminator.mapping.a, '#/missing']
     - [DISCRIMINATOR, properties.child.discriminator.propertyName, coed]
@@ -292,7 +279,7 @@
   ping.responses.200.links:
     prior: { operationRef: '#/paths/~1open~1ping/get' }
   reject:
-    - [LINK, operationRef, '#/components/schemas/Error']
+    - [LINK, operationRef, *err]
     - [LINK, operationRef, external.yaml#/paths/~1item/get]
 - prefix: schemas.Item
   result: *item
@@ -329,22 +316,23 @@
   event.additionalProperties: true
   event.$defs: { Check: &check { properties: { id: {} } } }
   event.allOf:
-    - properties:
-        extra: &x { properties: { x: &text { type: string } } }
+    - properties: { extra: &x { properties: { x: &text { type: string } } } }
     - { unevaluatedProperties: true }
   event.$defs.Y: &y { properties: { y: *text } }
+  event.properties.arr:
+    { oneOf: [{ items: *x }, { items: *check }, { items: *y }] }
   event.$defs.Pattern: &pattern { patternProperties: { ^y: *text } }
   event.properties.rows:
     &tuple { prefixItems: [*check], minItems: 1, items: false }
-  event.properties.list:
-    allOf: [{ items: *x }, { unevaluatedItems: true }]
+  event.properties.list: { allOf: [{ items: *x }, { unevaluatedItems: true }] }
   event.properties.tuple:
-    allOf: [{ items: &need { required: [id] } }, *tuple]
+    { allOf: [{ items: &need { required: [id] } }, *tuple] }
   event.properties.fixed:
     allOf:
       - { additionalProperties: *need }
       - { properties: { x: *check }, additionalProperties: false }
   reject:
+    - [UNSUPPORTED, properties.arr.oneOf.1, { type: array }]
     - [UNSUPPORTED, dependencies, { id: { required: [di] } }]
     - [UNSUPPORTED, dependencies, { id: { $ref: '#/$defs/Check' } }]
     - [UNSUPPORTED, properties.rows.contains, { required: [id] }]
@@ -354,22 +342,34 @@
     - [UNSUPPORTED, properties.list.allOf.1.unevaluatedItems, *y]
     - [REQUIRED, properties.tuple.allOf.0.items.required.0, di]
     - [REQUIRED, properties.fixed.allOf.0.additionalProperties.required.0, di]
-- prefix: schemas.Probe
-  schemas.Probe:
-    oneOf:
-      - properties: { kind: { const: map }, data: *x }
-        required: [kind]
-      - properties: { kind: { const: doc }, data: *y }
-        required: [kind]
+- prefix: event.properties.mix
+  policy.events: []
+  event.properties.mix: { anyOf: [*x, *free] }
+  reject: [[UNSUPPORTED, [policy, events], [ping], /anyOf/1]]
+- prefix: schemas.Error.properties.details
+  policy.events: []
+  schemas.Error.properties.details.anyOf: [*x, *y]
+  reject: [[UNSUPPORTED, anyOf.1, *free]]
+- prefix: schemas.Envelope.properties
+  document: UNSUPPORTED
+  result: { $ref: '#/components/schemas/Envelope' }
   reject:
-    - [
-        UNSUPPORTED,
-        &data oneOf.0.properties.data,
-        { type: object },
-        &at /oneOf/1/properties/data,
-      ]
-    - [UNSUPPORTED, *data, { type: object, additionalProperties: *text }, *at]
-    - [UNSUPPORTED, *data, { type: [object, 'null'] }, *at]
+    - [&p tag.oneOf.0.properties.data, *free, &at /tag/oneOf/1/properties/data]
+    - [closedTag.oneOf.1.properties.data, *free]
+    - [*p, &dict { type: object, additionalProperties: *text }, *at]
+    - [*p, { type: [object, 'null'] }, *at]
+    - [&second tag.oneOf.1.properties.data, { minProperties: 1 }, *at]
+    - [*second, { description: Arbitrary JSON payload }, *at]
+    - [refine.oneOf.1.properties.data, *dict]
+    - [opt.then.properties.data, *dict]
+    - [dep.dependentSchemas.flag.properties.data, *dict]
+    - [opt.properties.data, *free, /opt/then/properties/data]
+    - [dep.properties.data, *free, /dep/dependentSchemas/flag/properties/data]
+    - [mapOf.oneOf.0.properties.data, *free, /mapOf/oneOf/1/properties/data]
+    - [mapOf.oneOf.1.properties.data.additionalProperties, *free]
+    - [selection.items, *free, &contains /selection/contains]
+    - [selection.items, null, *contains]
+    - [selection.items, *dict, *contains]
 - prefix: schemas
   schemas.A: &a { properties: { a: *text }, required: [a] }
   schemas.B: &b { properties: { b: *text }, required: [b] }
@@ -390,8 +390,7 @@
   accept:
     references: [Test.oneOf, *variants]
     inline: [Other.anyOf, *inline]
-  reject:
-    - [DISCRIMINATOR, Test.discriminator.propertyName, a]
+  reject: [[DISCRIMINATOR, Test.discriminator.propertyName, a]]
 - prefix: spec
   policy.operations.byKey: { browser: false }
   spec.paths./items/{a}/sub:
@@ -400,9 +399,7 @@
     get:
       operationId: byKey
       summary: Read
-      responses:
-        '200': { description: OK }
-        '400': *failed
+      responses: { '200': { description: OK }, '400': *failed }
   accept:
     info-license: [info.license]
     operation-summary: [paths./open/ping.get.summary]

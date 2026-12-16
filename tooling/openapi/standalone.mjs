@@ -1,5 +1,6 @@
 import standalone from 'ajv/dist/standalone/index.js'
-import { children, fail, pointer, validator } from './schema.mjs'
+import * as model from './schema.mjs'
+const { children, fail, named, pointer, validator } = model
 
 // Inline each use independently. Keep the referenced constraint separate so
 // additionalProperties stays local and outer unevaluatedProperties sees annotations.
@@ -34,28 +35,36 @@ export function resolveSchema(root, document, components) {
 }
 
 // Resolve overlapping constraints at the actual property name or array index.
-function plan(node) {
-  const fields = []
-  if (typeof node === 'boolean') return fields
-  const { properties, patternProperties: patterns } = node
-  const closed =
-    node.additionalProperties === false || node.unevaluatedProperties === false
-  if (properties || patterns || closed) fields.push(['object'])
-  for (const { keyword: k, key, schema } of children(node)) {
-    const field = (filter) => fields.push([k, filter, plan(schema)])
-    if (/^(allOf|anyOf|oneOf|if|then|else|dependentSchemas|not)$/.test(k))
-      fields.push(...plan(schema))
-    else if (k === 'additionalProperties' && typeof schema === 'object')
-      field([Object.keys(properties ?? {}), Object.keys(patterns ?? {})])
-    else if (k === 'items') field(node.prefixItems?.length ?? 0)
-    else if (/^(properties|patternProperties|prefixItems|contains)$/.test(k))
-      field(key)
+function plan(root, predicate) {
+  const schemas = new Map()
+  model.collectSchemas(schemas, '#', root)
+  const { records, lists } = model.projection(schemas, '#')('#')
+  function visit(path) {
+    const fields = []
+    const node = schemas.get(path)
+    const { properties = {}, patternProperties = {} } = node
+    if (records.has(path) && named(node)) fields.push(['object'])
+    for (const { keyword: k, key, schema, suffix } of children(node)) {
+      const nested = () => visit(path + suffix)
+      const field = (filter) => fields.push([k, filter, nested()])
+      if (/^(allOf|anyOf|oneOf|if|then|else|dependentSchemas)$/.test(k))
+        fields.push(...nested())
+      else if (lists.has(path) && k === 'contains') field(predicate(schema))
+      else if (lists.has(path) && k === 'items')
+        field(node.prefixItems?.length ?? 0)
+      else if (lists.has(path) && k === 'prefixItems') field(key)
+      else if (!records.has(path)) continue
+      else if (k === 'additionalProperties' && typeof schema === 'object')
+        field([Object.keys(properties), Object.keys(patternProperties)])
+      else if (k === 'properties' || k === 'patternProperties') field(key)
+    }
+    return fields
   }
-  return fields
+  return visit('#')
 }
 
 // With a request path, return the first undeclared pointer instead of copying.
-function project(value, fields, path) {
+function project(value, fields, predicates, path) {
   const read = path === undefined
   if (!fields.length || value === null || typeof value !== 'object')
     return read ? value : undefined
@@ -67,7 +76,9 @@ function project(value, fields, path) {
     const matches = fields.filter(([k, name]) => {
       if (array) {
         if (k === 'prefixItems') return key === name
-        return k === 'contains' || (k === 'items' && Number(key) >= name)
+        return k === 'contains'
+          ? predicates[name](child)
+          : k === 'items' && Number(key) >= name
       }
       if (k === 'additionalProperties')
         return !name[0].includes(key) && !name[1].some(matchesPattern)
@@ -78,11 +89,9 @@ function project(value, fields, path) {
       if (!read) return path + pointer(key)
       continue
     }
-    const next = project(
-      child,
-      matches.flatMap(([, , nested]) => nested),
-      read ? undefined : path + pointer(key),
-    )
+    const nested = matches.flatMap(([, , fields]) => fields)
+    const at = read ? undefined : path + pointer(key)
+    const next = project(child, nested, predicates, at)
     if (read) output.push([key, next])
     else if (next !== undefined) return next
   }
@@ -90,7 +99,6 @@ function project(value, fields, path) {
 }
 
 export function moduleSource(schema, request = false) {
-  const fields = JSON.stringify(plan(schema))
   const ajv = validator({
     code: { source: true, esm: true },
     ownProperties: true,
@@ -98,7 +106,16 @@ export function moduleSource(schema, request = false) {
   })
   const imports = new Set()
   ajv.addSchema(schema, 'root')
-  const source = standalone(ajv, { original: 'root' }).replace(
+  const ids = { original: 'root' }
+  const tests = []
+  function predicate(child) {
+    const name = 'match' + tests.length
+    ajv.addSchema(child, name)
+    ids[name] = name
+    return tests.push(name) - 1
+  }
+  const fields = JSON.stringify(plan(schema, predicate))
+  const source = standalone(ajv, ids).replace(
     /require\("ajv(?:\/dist\/runtime\/(equal|ucs2length)|-formats\/dist\/formats)"\)\.(default|fullFormats)/g,
     (_, helper, member) => {
       imports.add(helper ?? member)
@@ -114,11 +131,11 @@ export function moduleSource(schema, request = false) {
   const api = request
     ? `export function validate(value) {
  if (!original(value)) { validate.errors=original.errors; return false }
- const instancePath=project(value,fields,'')
+ const instancePath=project(value,fields,predicates,'')
  validate.errors=instancePath===undefined ? null : [{keyword:'undeclared',instancePath}]
  return !validate.errors
 }`
-    : 'export {original as validate}\nexport const strip=value=>project(value,fields)'
+    : 'export {original as validate}\nexport const strip=value=>project(value,fields,predicates)'
   const walk = [pointer, project].map((fn) => fn.toString()).join('\n')
-  return `${header}${source}\n${walk}\nconst fields=${fields}\n${api}\n`
+  return `${header}${source}\n${walk}\nconst predicates=[${tests.join(',')}],fields=${fields}\n${api}\n`
 }

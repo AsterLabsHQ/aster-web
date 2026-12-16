@@ -40,6 +40,48 @@ const single =
 const inherited = /^(if|then|else|allOf|dependentSchemas)$/
 const position =
   /^(properties|patternProperties|additionalProperties|prefixItems|items|contains)$/
+export const named = (v) =>
+  v.properties ||
+  v.patternProperties ||
+  v.additionalProperties === false ||
+  v.unevaluatedProperties === false
+const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const extend = (s, g) => new Set([...s, ...g])
+function effective(schemas, inputs, base) {
+  // Distribute each choice over the enclosing conjunction, including other choices.
+  function expand(parts, index = 0) {
+    const path = [...parts][index]
+    if (path === undefined) return [parts]
+    const v = schemas.get(path)
+    let sets = [parts]
+    const branch = (options) => {
+      sets = sets.flatMap((s) => options.map((g) => extend(s, g)))
+    }
+    if (v.$ref) parts.add(base + v.$ref.slice(1))
+    v.allOf?.forEach((_, i) => parts.add(path + '/allOf/' + i))
+    for (const k of ['oneOf', 'anyOf'])
+      if (v[k]) branch(v[k].map((_, i) => [path + pointer(k) + pointer(i)]))
+    for (const key of Object.keys(v.dependentSchemas ?? {}))
+      branch([[], [path + '/dependentSchemas' + pointer(key)]])
+    if (v.if !== undefined) {
+      const yes = v.then === undefined ? [] : [path + '/if', path + '/then']
+      const no = v.else === undefined ? [] : [path + '/else']
+      branch(no.length ? [yes, no] : [no, yes])
+    }
+    return sets.flatMap((s) => expand(s, index + 1))
+  }
+
+  const sets = inputs.flatMap((s) => expand(s))
+  function allowed(type, test) {
+    const admits = (v) =>
+      v &&
+      (!v.type || v.type.includes(type)) &&
+      (v.const === undefined || test(v.const)) &&
+      (!v.enum || v.enum.some(test))
+    return sets.filter((set) => [...set].every((p) => admits(schemas.get(p))))
+  }
+  return [allowed('object', object), allowed('array', Array.isArray)]
+}
 export function* children(value) {
   if (typeof value === 'boolean') return
   for (const [keyword, member] of Object.entries(value)) {
@@ -65,14 +107,93 @@ export function collectSchemas(schemas, path, value) {
     collectSchemas(schemas, path + suffix, schema)
 }
 
+const sorted = (set) => [...set].sort((a, b) => a.localeCompare(b))
+// Include constraints from other conjuncts only where they apply locally.
+function covering(schemas, parts, { keyword, key, suffix }) {
+  const paths = new Set()
+  for (const path of parts) {
+    const schema = schemas.get(path)
+    const direct = schemas.has(path + suffix)
+    if (direct) paths.add(path + suffix)
+    if (keyword === 'prefixItems' && !direct && schema.items !== undefined)
+      paths.add(path + '/items')
+    if (keyword !== 'properties') continue
+    const patterns = Object.keys(schema.patternProperties ?? {})
+    const matches = patterns.filter((p) => new RegExp(p, 'u').test(key))
+    for (const p of matches) paths.add(path + '/patternProperties' + pointer(p))
+    if (!direct && !matches.length && schema.additionalProperties)
+      paths.add(path + '/additionalProperties')
+  }
+  return paths
+}
+
+export function projection(schemas, base) {
+  const compared = new Set(),
+    records = new Set(),
+    lists = new Set()
+  function alternatives(inputs, origin) {
+    const distinct = new Map(inputs.map((s) => [JSON.stringify(sorted(s)), s]))
+    const id = JSON.stringify(sorted(distinct.keys()))
+    if (compared.has(id)) return
+    compared.add(id)
+    const [objects, arrays] = effective(schemas, [...distinct.values()], base)
+    const slots = new Map()
+    let shape, wildcard
+    const dictionary = (v) => typeof v.additionalProperties === 'object'
+    for (const parts of objects) {
+      const paths = [...parts]
+      const values = paths.map((p) => schemas.get(p))
+      const map = values.some(dictionary)
+      const kind = values.some(named) ? 'named' : map ? 'dictionary' : 'free'
+      // A branch-local wildcard would admit undeclared keys in every named branch.
+      if (shape && (shape !== kind || wildcard !== map)) {
+        const index = values.findLastIndex(
+          map && !wildcard ? dictionary : named,
+        )
+        const at = paths[index] ?? paths.at(-1) ?? origin
+        fail('UNSUPPORTED', at, 'Separate object shapes')
+      }
+      shape = kind
+      wildcard = map
+    }
+    for (const sets of [objects, arrays]) {
+      const allowed = sets === objects ? records : lists
+      for (const path of new Set(sets.flatMap((s) => [...s]))) {
+        allowed.add(path)
+        for (const field of children(schemas.get(path)))
+          if (position.test(field.keyword)) slots.set(field.suffix, field)
+      }
+    }
+    if (slots.delete('/contains')) slots.set('/items', { suffix: '/items' })
+    for (const [slot, field] of slots) {
+      const variants = /^\/(items|prefixItems)/.test(slot) ? arrays : objects
+      let missing
+      const next = variants.flatMap((parts) => {
+        const children = covering(schemas, parts, field)
+        if (slot !== '/items') return children.size ? [children] : []
+        if (!children.size) missing ??= [...parts].at(-1)
+        const predicates = covering(schemas, parts, { suffix: '/contains' })
+        let sets = [children]
+        for (const p of predicates)
+          sets = sets.flatMap((s) => [s, extend(s, [p])])
+        return sets
+      })
+      if (next.length) alternatives(next, missing)
+    }
+  }
+
+  return (path) => {
+    alternatives([new Set([path])])
+    return { records, lists }
+  }
+}
 export function validateSchemas(schemas, targets) {
   const ajv = targets ? validator() : validator({ keywords: [] })
   const base = targets ? '#' : schemas.keys().next().value
   const nested = new Set(),
     roots = new Set(),
     seen = new Set(),
-    groups = new Set(),
-    compared = new Set()
+    groups = new Set()
   const reference = (ref) =>
     typeof ref === 'string' && ref.startsWith('#/') ? base + ref.slice(1) : null
   for (const [path, value] of schemas) {
@@ -107,61 +228,6 @@ export function validateSchemas(schemas, targets) {
   }
   const declares = (parts, key) =>
     [...parts].some((p) => Object.hasOwn(schemas.get(p).properties ?? {}, key))
-  // Include constraints from other conjuncts only where they apply locally.
-  function covering(parts, { keyword, key, suffix }) {
-    const paths = new Set()
-    for (const path of parts) {
-      const schema = schemas.get(path)
-      const direct = schemas.has(path + suffix)
-      if (direct) paths.add(path + suffix)
-      if (keyword === 'prefixItems' && !direct && schema.items !== undefined)
-        paths.add(path + '/items')
-      if (keyword !== 'properties') continue
-      const patterns = Object.keys(schema.patternProperties ?? {})
-      const matches = patterns.filter((p) => new RegExp(p, 'u').test(key))
-      for (const p of matches)
-        paths.add(path + '/patternProperties' + pointer(p))
-      if (!direct && !matches.length && schema.additionalProperties)
-        paths.add(path + '/additionalProperties')
-    }
-    return paths
-  }
-  const sorted = (set) => [...set].sort((a, b) => a.localeCompare(b))
-  function alternatives(variants) {
-    if (variants.length < 2) return
-    const id = JSON.stringify(variants.map(sorted))
-    if (compared.has(id)) return
-    compared.add(id)
-    const slots = new Map()
-    let declared
-    for (const paths of variants) {
-      let named, free, dictionary
-      for (const path of positive(paths, true)) {
-        const value = schemas.get(path)
-        const { type, additionalProperties: map } = value
-        const constrained = value.required || value.dependentRequired
-        if (typeof map === 'object') dictionary = path
-        else if (value.properties || value.patternProperties) named = path
-        else if (
-          map ||
-          (value && !Object.keys(value).length) ||
-          ([type].flat().includes('object') && !constrained && map !== false)
-        )
-          free = path
-        for (const field of children(value))
-          if (position.test(field.keyword)) slots.set(field.suffix, field)
-      }
-      const at = dictionary ?? named ?? free
-      if (!at) continue
-      if (declared !== undefined && declared !== (at === named))
-        fail('UNSUPPORTED', at, 'Separate declared and free objects')
-      declared = at === named
-    }
-    for (const field of slots.values())
-      alternatives(
-        variants.map((v) => covering(v, field)).filter((v) => v.size),
-      )
-  }
   // Only positive constraints propagate outwards. A branch sees those constraints
   // at the current position and at every corresponding nested position.
   function check(parts, outer = new Set(), context = new Set()) {
@@ -180,29 +246,21 @@ export function validateSchemas(schemas, targets) {
       const value = schemas.get(path)
       if (value.prefixItems) tuple = true
       if (value.items === false) finite = true
-      if (
-        value.additionalProperties === false &&
-        value.properties &&
-        !value.patternProperties
-      )
-        fixed = true
+      const closed = value.additionalProperties === false
+      if (closed && value.properties && !value.patternProperties) fixed = true
       if (value.contains !== undefined) contains = path + '/contains'
-      const choices = { oneOf: [], anyOf: [] }
+      const choices = []
       for (const field of children(value)) {
         const { keyword, suffix } = field
         const child = path + suffix
         if (!nested.has(child) || parts.has(child)) continue
         if (['oneOf', 'anyOf', 'not'].includes(keyword)) {
           if (!outer.has(path)) branches.push(child)
-          if (keyword !== 'not') choices[keyword].push(child)
+          if (keyword !== 'not') choices.push(child)
         } else slots.set(suffix, field)
       }
       if (outer.has(path)) continue
       const { required, dependentRequired, discriminator } = value
-      for (const group of Object.values(choices))
-        alternatives(group.map((choice) => new Set([choice])))
-      if (value.then && value.else)
-        alternatives([new Set([path + '/then']), new Set([path + '/else'])])
       required?.forEach((key, i) => requireName(key, path + '/required/' + i))
       for (const [key, names] of Object.entries(dependentRequired ?? {})) {
         const at = path + '/dependentRequired' + pointer(key)
@@ -213,9 +271,9 @@ export function validateSchemas(schemas, targets) {
         const { propertyName: key, mapping } = discriminator
         const at = path + '/discriminator/propertyName'
         const targets = Object.values(mapping ?? {}).map(reference)
-        targets.push(...choices.oneOf, ...choices.anyOf)
+        targets.push(...choices)
         for (const target of targets.length ? targets : [path]) {
-          const partsAtUse = new Set([...parts, target])
+          const partsAtUse = extend(parts, [target])
           if (!schemas.has(target) || !declares(positive(partsAtUse), key))
             fail('DISCRIMINATOR', at, 'Declare ' + key + ' in ' + target)
         }
@@ -229,15 +287,15 @@ export function validateSchemas(schemas, targets) {
       // A closed conjunct leaves no wildcard values beyond the concrete slots.
       if (slot === '/items' && tuple && finite) continue
       if (slot === '/additionalProperties' && fixed) continue
-      const positions = covering(parts, field)
-      const names = covering(context, field)
+      const positions = covering(schemas, parts, field)
+      const names = covering(schemas, context, field)
       if (slot === '/contains')
         for (const p of parts)
           if (schemas.has(p + '/items')) names.add(p + '/items')
       check(positive(positions), new Set(), positive(names, true))
     }
     for (const branch of branches)
-      check(positive(new Set([...parts, branch])), parts, context)
+      check(positive(extend(parts, [branch])), parts, context)
   }
   // Standalone callers precede referenced constraints. Revisit shared targets
   // for each distinct set of enclosing declarations, stopping recursive groups.
@@ -256,6 +314,7 @@ export function validateSchemas(schemas, targets) {
     if (!seen.has(path)) check(positive(new Set([path])))
   for (const path of new Set([...(targets ?? []), ...roots]))
     checked(path, () => ajv.compile(schemas.get(path)))
+  return projection(schemas, base)
 }
 
 const rules = {
@@ -276,33 +335,27 @@ const rules = {
 }
 
 async function inspect(api) {
-  const schemas = new Map()
-  const targets = new Set()
-  const operations = []
-  const links = []
-  const direct = new Map()
-  const instances = new Set()
-  const refs = new Map()
-  const aliases = new Map()
+  const schemas = new Map(),
+    targets = new Set(),
+    operations = [],
+    links = [],
+    direct = new Map(),
+    instances = new Set(),
+    refs = new Map(),
+    aliases = new Map()
   const registry = () => ({
     any(value, { type, location }) {
       if (!value || typeof value !== 'object') return
-      if (
-        type.properties.description &&
-        typeof value.description === 'string' &&
-        !value.description.trim()
-      )
-        fail(
-          'DESCRIPTION',
-          location.child('description').pointer,
-          'Supply the complete description',
-        )
+      const meta = type.properties
+      const text = value.description
+      if (meta.description && typeof text === 'string' && !text.trim()) {
+        const at = location.child('description').pointer
+        fail('DESCRIPTION', at, 'Supply the complete description')
+      }
+      const data =
+        type.name === 'Schema' ? ['examples', 'default', 'const', 'enum'] : []
       for (const key of Object.keys(value))
-        if (
-          type.properties[key]?.isExample ||
-          (type.name === 'Schema' &&
-            ['examples', 'default', 'const', 'enum'].includes(key))
-        )
+        if (meta[key]?.isExample || data.includes(key))
           instances.add(location.child(key).pointer)
     },
     Paths(paths) {
@@ -319,16 +372,10 @@ async function inspect(api) {
       for (const raw of Object.values(data.responses ?? {}))
         for (const link of Object.values(resolve(raw).node?.links ?? {}))
           used.add(resolve(link).node)
-      operations.push({
-        resolve,
-        parameters,
-        links: used,
-        data,
-        item,
-        method,
-        path: direct.get(item),
-        location: location.pointer + '/operationId',
-      })
+      const entry = { resolve, data, item, method, parameters, links: used }
+      const path = direct.get(item)
+      const at = location.pointer + '/operationId'
+      operations.push({ ...entry, path, location: at })
     },
     Link(value, { location }) {
       links.push([location.pointer, value])
@@ -348,21 +395,15 @@ async function inspect(api) {
     ref(value, { location, type, parent, key }) {
       const path = location.pointer
       refs.set(path, value.$ref)
-      if (!value.$ref.startsWith('#/'))
-        fail(
-          'REFERENCE',
-          (aliases.get(path)?.path ?? path) + '/$ref',
-          'Use a local JSON Pointer',
-        )
+      if (!value.$ref.startsWith('#/')) {
+        const at = aliases.get(path)?.path ?? path
+        fail('REFERENCE', at + '/$ref', 'Use a local JSON Pointer')
+      }
       if (type.name === 'Schema') {
         if (typeof parent === 'object' && typeof parent[key] !== 'string')
           collectSchemas(schemas, path, value)
         targets.add(value.$ref)
-      } else if (
-        type.name === 'PathItem' &&
-        parent &&
-        path.startsWith('#/paths/')
-      )
+      } else if (parent && type.name === 'PathItem' && /^#\/paths\//.test(path))
         fail('REFERENCE', path + '/$ref', 'Inline the public path')
     },
   })
@@ -372,12 +413,10 @@ async function inspect(api) {
     if (!value || typeof value !== 'object') return
     for (const { schema, suffix } of children(value))
       split(schema, path + suffix)
-    if (
-      value.$ref &&
-      Object.keys(value).length > 1 &&
-      (value.allOf === undefined ||
-        (Array.isArray(value.allOf) && value.allOf.length))
-    ) {
+    const listable =
+      value.allOf === undefined ||
+      (Array.isArray(value.allOf) && value.allOf.length)
+    if (value.$ref && listable && Object.keys(value).length > 1) {
       const list = (value.allOf ??= [])
       aliases.set(path + '/allOf/' + list.length, { value, path })
       list.push({ $ref: value.$ref })
@@ -389,15 +428,14 @@ async function inspect(api) {
       if (type.name === 'Schema') split(value, location.pointer)
     },
   })
+  const plugin = {
+    id: 'aster',
+    rules: { oas3: { registry } },
+    preprocessors: { oas3: { siblings } },
+  }
   const config = await createConfig({
     extends: ['recommended-strict'],
-    plugins: [
-      {
-        id: 'aster',
-        rules: { oas3: { registry } },
-        preprocessors: { oas3: { siblings } },
-      },
-    ],
+    plugins: [plugin],
     preprocessors: { 'aster/siblings': 'on' },
     rules,
     resolve: { doNotResolveExamples: true },
@@ -424,29 +462,21 @@ async function inspect(api) {
     const raw = issue.location[0].pointer
     const path = aliases.get(raw)?.path ?? raw
     const id = issue.ruleId
-    if (id === 'no-unresolved-refs')
-      fail(
-        'REFERENCE',
-        path.includes('/discriminator/mapping/') ? path : path + '/$ref',
-        issue.message,
-      )
+    if (id === 'no-unresolved-refs') {
+      const mapping = path.includes('/discriminator/mapping/')
+      fail('REFERENCE', mapping ? path : path + '/$ref', issue.message)
+    }
     if (id === 'operation-operationId') fail('ID', path, issue.message)
     if (id === 'path-parameters-defined')
       fail('PARAMETER', path.replace(/\/(name|parameters)$/, ''), issue.message)
     if (id === 'no-identical-paths') fail('PATH', path, issue.message)
-    if (
-      id === 'struct' &&
-      path.endsWith('/type') &&
-      schemas.has(path.slice(0, -5))
+    const parent = path.slice(0, -5)
+    if (id === 'struct' && path.endsWith('/type') && schemas.has(parent))
+      fail('SCHEMA', parent, issue.message)
+    const details = issues.map((i) =>
+      [i.ruleId, i.location[0].pointer, i.message].join(' '),
     )
-      fail('SCHEMA', path.slice(0, -5), issue.message)
-    fail(
-      'OPENAPI',
-      path,
-      issues
-        .map((i) => i.ruleId + ' ' + i.location[0].pointer + ' ' + i.message)
-        .join('\n'),
-    )
+    fail('OPENAPI', path, details.join('\n'))
   }
   for (const [path, link] of links) {
     const byId = Object.hasOwn(link, 'operationId')
@@ -463,10 +493,8 @@ async function inspect(api) {
         fail('UNSUPPORTED', path + pointer(field), 'Use parameter links only')
     for (const [name, expression] of Object.entries(link.parameters ?? {})) {
       const at = path + '/parameters' + pointer(name)
-      const matches = [...target.parameters].filter(
-        (p) => p === name || p.slice(p.indexOf('.') + 1) === name,
-      )
-      if (matches.length !== 1)
+      const matches = (p) => p === name || p.slice(p.indexOf('.') + 1) === name
+      if ([...target.parameters].filter(matches).length !== 1)
         fail('LINK', at, 'Identify a unique target parameter')
       if (
         typeof expression !== 'string' ||
@@ -474,14 +502,12 @@ async function inspect(api) {
       )
         fail('UNSUPPORTED', at, 'Use a request parameter expression')
       const callers = operations.filter((op) => op.links.has(link))
-      if (
-        !callers.length ||
-        callers.some((op) => !op.parameters.has(expression.slice(9)))
-      )
+      const source = expression.slice(9)
+      if (!callers.length || callers.some((op) => !op.parameters.has(source)))
         fail('LINK', at, 'Declare the source request parameter')
     }
   }
-  validateSchemas(schemas, targets)
+  const projectable = validateSchemas(schemas, targets)
   function excludedPathMatcher(path) {
     if (!instances.size) return false
     let here = '#'
@@ -489,17 +515,14 @@ async function inspect(api) {
       here = (refs.get(here) ?? here) + '/' + segment
     return instances.has(here) || instances.has(path)
   }
-  return { operations, excludedPathMatcher }
+  return { operations, excludedPathMatcher, projectable }
 }
 
 export async function validateSnapshot(bytes) {
   const lineCounter = new LineCounter()
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  const doc = parseDocument(text, {
-    strict: true,
-    uniqueKeys: true,
-    lineCounter,
-  })
+  const options = { strict: true, uniqueKeys: true, lineCounter }
+  const doc = parseDocument(text, options)
   const error = doc.errors[0] ?? doc.warnings[0]
   if (error)
     fail('YAML', 'openapi.yaml:' + error.linePos?.[0]?.line, error.message)
@@ -510,11 +533,8 @@ export async function validateSnapshot(bytes) {
       const path = [...ancestors, pair]
         .filter(isPair)
         .reduce((p, item) => p + pointer(item.key.value), '#')
-      fail(
-        'DESCRIPTION',
-        path + ':' + lineCounter.linePos(pair.key.range[0]).line,
-        'Check for a truncated description',
-      )
+      const line = lineCounter.linePos(pair.key.range[0]).line
+      fail('DESCRIPTION', path + ':' + line, 'Check the description')
     },
   })
   let api
@@ -526,7 +546,7 @@ export async function validateSnapshot(bytes) {
   }
   if (api?.swagger !== undefined || !/^3\.1\.\d+$/.test(api?.openapi))
     fail('VERSION', '#/openapi', 'Expected OpenAPI 3.1')
-  const { operations, excludedPathMatcher } = await inspect(api)
+  const { operations, excludedPathMatcher, projectable } = await inspect(api)
   try {
     await SwaggerParser.validate(structuredClone(api), {
       resolve: { external: false },
@@ -536,5 +556,5 @@ export async function validateSnapshot(bytes) {
     const path = error.details?.[0]?.instancePath ?? ''
     fail('OPENAPI', '#' + path, error.message)
   }
-  return { api, operations }
+  return { api, operations, projectable }
 }

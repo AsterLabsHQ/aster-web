@@ -8,7 +8,11 @@ Use the shared scope, property key and TypeScript expression helpers in `conflic
 
 Review assignment destructuring of DOM values separately from declarations and direct member accesses.
 
+JSX union branch pruning matches literal discriminant values rather than excess-property absence; use an explicit literal discriminant when mixing custom and DOM-typed union branches.
+
 Check the union of source-required utilities and recognized linked CSS utilities against computed style references. Exclude the approved inline preview templates and Storybook's own `sb-*` classes in the preview.
+
+Linked CSS discovery covers top-level and @layer single-class, unquoted [aria-invalid=true] and [data-disabled] rules; review @media-wrapped or pseudo-class utilities not referenced in source separately.
 
 Oxlint compares the applied configuration with `tests/lint/effective.json`. The paired inputs live in `tests/lint/pairs.json`. Type-dependent additions target TypeScript projects. The pseudo-locale check in `tests/i18n/pseudo.mjs` uses the built story index and the route inventory. It checks rendered DOM and accessible text at sampled Chromium states, including the anonymous protected page and dialog. Canvas pixels and untriggered interactions need separate tests. Review additional states, interaction paths and assistive technology behavior independently.
 

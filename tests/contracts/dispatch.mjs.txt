@@ -107,6 +107,37 @@ try {
   async function compositions() {
     const row = { a: 'yes', b: 'ok' }
     for (const body of [
+      { typed: 1 },
+      { typed: false },
+      { typedRow: { data: 'ok' } },
+      { typed: { hello: 'world' } },
+      { typed: [{ hello: 'world' }] },
+      { typedRow: { data: { hello: 'world' } } },
+      { negatedKey: { hello: 'world' } },
+      { negatedKey: { forbidden: false } },
+      { nonempty: { hello: 'world' } },
+      { nonempty: { a: 2 } },
+      { secret: { a: 'ok' } },
+      { negativeMap: { a: 'ok' } },
+      { elseOnly: { a: 'ok' } },
+      { constrained: { b: 'ok' } },
+      { constrained: { a: 'one' } },
+      { conditional: { b: 'ok' } },
+      { conditional: { a: 'one' } },
+      { minimum: { a: '' } },
+      { minimum: { a: 'one' } },
+      { tag: { kind: 'map', data: { a: 'ok' } } },
+      { closedTag: { kind: 'map', data: {} } },
+      { tag: { kind: 'doc', data: { a: 'ok' } } },
+      { mapOf: { kind: 'doc', data: { k: { a: 'ok' } } } },
+      { mapOf: { kind: 'map', data: { k: { a: 'ok' } } } },
+      { refine: { kind: 'doc', data: { a: 'ok' } } },
+      { refine: { kind: 'map', data: { a: 'ok' } } },
+      { opt: { flag: false, data: { a: 'ok' } } },
+      { opt: { flag: true, data: { a: 'ok' } } },
+      { dep: { data: { a: 'ok' } } },
+      { dep: { flag: false, data: { a: 'ok' } } },
+      { selection: [{ special: 'yes' }, { other: 'keep-me' }] },
       { forbid: { row } },
       { requireC: { row, c: 'ok' } },
       { alternative: { flag: 'a', row: { a: 'a' } } },
@@ -125,6 +156,8 @@ try {
     ])
       await success(body, body)
     for (const [body, pointer, kind = response] of [
+      [{ negatedKey: { forbidden: true } }, '/negatedKey'],
+      [{ nonempty: {} }, '/nonempty'],
       [{ forbid: { row: { a: 'deny', b: 'yes' } } }, '/forbid'],
       [{ requireC: { row } }, '/requireC'],
       [{ exclusive: { row: { a: 'a' } } }, '/exclusive'],
@@ -210,6 +243,26 @@ try {
     assert.throws(() => events.ping(reply), kind(pointer))
   }
   for (const [body, expected, pointer] of [
+    [
+      { elseOnly: { a: 'ok', probe: 'yes' } },
+      { elseOnly: { a: 'ok' } },
+      '/elseOnly/probe',
+    ],
+    [
+      { secret: { a: 'ok', secret: 'undeclared' } },
+      { secret: { a: 'ok' } },
+      '/secret/secret',
+    ],
+    [
+      { negativeMap: { a: 'ok', rogue: 'leaked' } },
+      { negativeMap: { a: 'ok' } },
+      '/negativeMap/rogue',
+    ],
+    [
+      { selection: [{ special: 'yes' }, { other: 'keep-me', special: 3 }] },
+      { selection: [{ special: 'yes' }, { other: 'keep-me' }] },
+      '/selection/1/special',
+    ],
     [{ future: true }, {}, '/future'],
     [{ sibling: more }, validPart('sibling'), '/sibling/future'],
     [

@@ -18,14 +18,18 @@ function pair(file, ok, bad, id = 'ARCH-DOM') {
 
 const web = 'apps/web/src/cases.tsx',
   ui = 'packages/ui/src/cases.tsx'
+const field = (props, attrs) =>
+  `function field(C:(p:${props})=>null){return <C ${attrs}/>}`
+const dom =
+  '({kind:"input"}&Pick<HTMLInputElement,"value">)|({kind:"button"}&Pick<HTMLButtonElement,"disabled">)'
+const custom = '{kind:"input",value:string}|' + dom.replace('input', 'other')
 const direct = 'kind="input" ^value="ok"'
-for (const attrs of [direct, '^{...{kind:"input",value:"ok"}}']) {
-  const field = `function field(C:(p:({kind:"input"}&Pick<HTMLInputElement,"value">)|({kind:"button"}&Pick<HTMLButtonElement,"disabled">))=>null){return <C ${attrs}/>}`
-  const custom = field
-    .replace('(p:', '(p:{kind:"input",value:string}|')
-    .replace('({kind:"input"', '({kind:"other"')
-  pair(ui, custom.replace('^', ''), field)
-}
+for (const attrs of [direct, '^{...{kind:"input",value:"ok"}}'])
+  pair(ui, field(custom, attrs.replace('^', '')), field(dom, attrs))
+const flag = (attrs) =>
+  `function f(C:(p:{custom:true,value:string}|({custom:false}&Pick<HTMLInputElement,"value">))=>null){return <C ${attrs}/>}`
+for (const attr of ['custom={true}', 'custom'])
+  pair(ui, flag(attr + ' value="ok"'), flag('custom={false} ^value="ok"'))
 const native = (ok, ...mutations) =>
   mutations.forEach((bad) => pair(web, ok, bad, 'ARCH-NETWORK'))
 native(
@@ -53,6 +57,8 @@ native(
   'function C(){return null};^<C {...{asChild:true}}/>',
 )
 
+const safe =
+  'function f(el:{focus():void,title:string}){el.focus();return el.title}'
 for (const code of [
   'type F = { el:^HTMLElement }',
   'type F = (el:^HTMLElement)=>void',
@@ -77,16 +83,9 @@ for (const code of [
   'function f(C:(p:Pick<^HTMLElement,"lang">)=>null){return <C ^lang="en"/>}',
   'function f(C:(p:Pick<^HTMLElement,"lang">)=>null){return <C ^{...{lang:"en"}}/>}',
 ])
-  pair(
-    web,
-    'function f(el:{focus():void,title:string}){el.focus();return el.title}',
-    code,
-  )
-pair(
-  'domains/identity/src/host.ts',
-  'type T={title:string}',
-  'type T=^HTMLElement',
-)
+  pair(web, safe, code)
+const domain = 'domains/identity/src/host.ts'
+pair(domain, 'type T={title:string}', 'type T=^HTMLElement')
 for (const code of [
   '<div ref={el=>{^el?.setAttribute("style","width:32px")}}/>',
   '<div ref={el=>{^el?.attributeStyleMap.set("width","32px")}}/>',
@@ -101,9 +100,8 @@ for (const code of [
   'function f(el:Pick<HTMLElement,"setAttributeNS">){^el.setAttributeNS(null,"style","top:0")}',
 ])
   pair(ui, '<div ref={el=>{el?.focus()}}/>', code)
-for (const { file, variable, min, max } of json(
-  'tooling/check-ui-policy/geometry.json',
-)) {
+const geometry = json('tooling/check-ui-policy/geometry.json')
+for (const { file, variable, min, max } of geometry) {
   const setter = 'function f(el:HTMLElement){^el.style.setProperty'
   const call = (x) => setter + '("' + variable + '",`${' + x + '}px`)}'
   const good = (x) => call(x).replace('^', '')

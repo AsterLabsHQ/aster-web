@@ -1,16 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { fail, pointer, validateSnapshot } from './schema.mjs'
-import {
-  compare,
-  label,
-  json,
-  ordered,
-  readBundle,
-  sha256,
-  canonical,
-} from './bundle.mjs'
+import * as io from './bundle.mjs'
+const { label, compare, ordered, readBundle, sha256, canonical } = io
 
+const errorPath = '#/components/schemas/Error'
 const operationsPath = 'operations.json#/operations'
 const eventsPath = 'operations.json#/events'
 const server = z.strictObject({ browser: z.literal(false) })
@@ -33,15 +27,13 @@ const operation = z.strictObject({
   ),
   response: z.enum(['json', 'empty', 'binary', 'text', 'stream', 'redirect']),
 })
+const grant = z.discriminatedUnion('browser', [server, operation])
 const grants = z.strictObject({
-  operations: z.record(
-    label,
-    z.discriminatedUnion('browser', [server, operation]),
-  ),
+  operations: z.record(label, grant),
   events: z.array(label),
 })
 
-function browserOperation(api, target, policy) {
+function browserOperation(api, target, policy, projectable) {
   const { path, method, item, data, resolve } = target
   const location = operationsPath + pointer(data.operationId)
   const endpoint = '#/paths' + pointer(path)
@@ -49,6 +41,7 @@ function browserOperation(api, target, policy) {
   const responses = entry + '/responses'
   const jsonType = 'application/json'
   const rule = 'ERROR-RESPONSES'
+  const post = method === 'post'
   if (!Object.keys(data.responses).some((key) => /^4(\d\d|XX)$/.test(key)))
     fail(rule, responses, 'Declare at least one 4xx response')
   for (const [status, raw] of Object.entries(data.responses)) {
@@ -62,34 +55,31 @@ function browserOperation(api, target, policy) {
     if (Object.keys(content).length !== 1)
       fail(rule, at + '/content', 'Use only application/json')
     const { schema } = content[jsonType]
-    if (
-      resolve(schema).location?.pointer !== '#/components/schemas/Error' ||
-      Object.keys(schema).length !== 1
-    )
+    const ref = resolve(schema).location?.pointer
+    if (ref !== errorPath || Object.keys(schema).length !== 1)
       fail(rule, media + '/schema', 'Reference the public Error schema')
   }
   function unsupported(where) {
     fail('UNSUPPORTED', where, 'Implement and test before browser exposure')
   }
-  if (!['get', 'post'].includes(method)) unsupported(entry)
+  if (!post && method !== 'get') unsupported(entry)
   if (!/^\/open\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(path))
     unsupported(endpoint)
-  if (policy.csrf !== (method === 'post')) unsupported(location + '/csrf')
+  if (policy.csrf !== post) unsupported(location + '/csrf')
   if (policy.response !== 'json') unsupported(location + '/response')
+  const servers = data.servers ?? item.servers ?? api.servers
   if (
     item.parameters?.length ||
     data.parameters?.length ||
-    (method === 'get' ? data.requestBody : !data.requestBody?.required) ||
+    (post ? !data.requestBody?.required : data.requestBody) ||
     data.callbacks ||
     (data.security ?? api.security)?.length ||
-    !isDeepStrictEqual(data.servers ?? item.servers ?? api.servers, [
-      { url: '/' },
-    ])
+    !isDeepStrictEqual(servers, [{ url: '/' }])
   )
     unsupported(entry)
   if (
     policy.preconditions.length ||
-    policy.idempotency !== (method === 'post') ||
+    policy.idempotency !== post ||
     Object.keys(policy.conflicts).length
   )
     unsupported(location)
@@ -101,32 +91,31 @@ function browserOperation(api, target, policy) {
   }
   const schema = body(data.responses[200]?.content, responses)
   const request = data.requestBody && body(data.requestBody.content, entry)
+  const suffix = '/content/application~1json/schema'
+  projectable(responses + '/200' + suffix)
+  if (post) projectable(entry + '/requestBody' + suffix)
   const verb = method.toUpperCase()
   return { ...policy, method: verb, path, statuses: [200], schema, request }
 }
 
 function checkError(schema) {
-  const path = '#/components/schemas/Error'
-  if (
-    schema?.type !== 'object' ||
-    !isDeepStrictEqual(schema.required?.toSorted(compare), ['code', 'message'])
-  )
-    fail('ERROR', path, 'Expect an object requiring code and message')
-  for (const [key, type] of Object.entries({
-    code: 'string',
-    message: 'string',
-    requestId: 'string',
-    details: 'object',
-  }))
+  const required = schema?.required?.toSorted(compare)
+  const fields = ['code', 'message']
+  if (schema?.type !== 'object' || !isDeepStrictEqual(required, fields))
+    fail('ERROR', errorPath, 'Require code and message')
+  for (const key of [...fields, 'requestId', 'details']) {
+    const type = key === 'details' ? 'object' : 'string'
     if (schema.properties?.[key]?.type !== type)
-      fail('ERROR', path + '/properties/' + key, 'Expected ' + type)
+      fail('ERROR', errorPath + '/properties/' + key, 'Expected ' + type)
+  }
 }
 
 export async function validateArtifact(read) {
-  const { bytes, ...bundle } = readBundle(read)
-  const { api, operations } = await validateSnapshot(bytes)
+  const { bytes, policy, ...bundle } = readBundle(read, grants)
+  const { operations: registry, events } = policy
+  const { api, operations, projectable } = await validateSnapshot(bytes)
   checkError(api.components?.schemas?.Error)
-  const { operations: registry, events } = json(read, 'operations.json', grants)
+  projectable(errorPath)
   ordered(events, eventsPath)
   const catalog = new Map(bundle.events.events.map((e) => [e.name, e]))
   const browserEvents = events.map((name, i) => {
@@ -146,7 +135,7 @@ export async function validateArtifact(read) {
     ids.add(id)
     if (registry[id].browser) {
       if (!path) fail('EXPOSURE', location, 'Expose only direct paths')
-      browser[id] = browserOperation(api, endpoint, registry[id])
+      browser[id] = browserOperation(api, endpoint, registry[id], projectable)
     }
   }
   for (const id of Object.keys(registry))
@@ -196,18 +185,13 @@ export function compareBase(previous, next) {
       ? delta !== Number(changed)
       : delta < 0 || (changed ? delta === 0 : delta === 1)
   )
-    fail(
-      'VERSION',
-      'events.json#/version',
-      'Match catalog changes across releases',
-    )
+    fail('VERSION', 'events.json#/version', 'Match catalog changes')
   const before = inventory(previous)
   const after = inventory(next)
   const hash = (value) =>
     value === undefined ? null : sha256(canonical(value))
-  for (const path of [...new Set([...before.keys(), ...after.keys()])].sort(
-    compare,
-  )) {
+  const paths = new Set([...before.keys(), ...after.keys()])
+  for (const path of [...paths].sort(compare)) {
     const left = before.get(path)
     const right = after.get(path)
     if (!isDeepStrictEqual(left, right))

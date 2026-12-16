@@ -22,15 +22,13 @@ Envelope:
     empty: { type: object, properties: {} }
     conjunction:
       allOf:
-        - &rowA
-          properties:
-            { row: &a { properties: { a: &string { type: string } } } }
+        - &rowA { properties: { row: &a { properties: { a: *text } } } }
         - properties: { row: { patternProperties: { '^b': *text } } }
     alternative:
       oneOf:
         - properties: { flag: { const: a }, row: *a }
         - properties:
-            { flag: { const: b }, row: &b { properties: { b: *string } } }
+            { flag: { const: b }, row: &b { properties: { b: *text } } }
     conditioned:
       allOf:
         - properties:
@@ -82,12 +80,11 @@ Envelope:
       allOf: [{ type: object, properties: { y: *text } }]
     member:
       properties: { y: *text }
-      allOf: [{ type: object, properties: *x, additionalProperties: false }]
+      allOf:
+        [&fixed { type: object, properties: *x, additionalProperties: false }]
     repeated:
       allOf:
-        - &local
-          properties:
-            child: { type: object, properties: *x, additionalProperties: false }
+        - &local { properties: { child: *fixed } }
         - &open { properties: { child: { type: object, properties: *x } } }
     reversed:
       allOf:
@@ -106,7 +103,7 @@ Envelope:
       properties: { child: &shared { $ref: '#/components/schemas/Shared' } }
       additionalProperties: false
     consumer:
-      properties: { first: *shared, second: *closed, third: *sealed }
+      { properties: { first: *shared, second: *closed, third: *sealed } }
     overlap:
       allOf:
         - { items: *shared }
@@ -120,7 +117,7 @@ Envelope:
     distinct: { type: array, uniqueItems: true, items: *free }
     keyed: { type: object, additionalProperties: *text }
     secure: { type: object, additionalProperties: *sealed }
-    noKeys: { type: object, additionalProperties: false }
+    noKeys: &none { type: object, additionalProperties: false }
     noEvaluated: { type: object, unevaluatedProperties: false }
     combined:
       allOf:
@@ -137,3 +134,65 @@ Envelope:
       allOf:
         - properties: { rows: { items: { properties: *x } } }
         - properties: { rows: { items: { properties: { y: *text } } } }
+    negatedKey:
+      type: object
+      not:
+        type: object
+        required: [forbidden]
+        properties: { forbidden: { const: true } }
+    nonempty: { type: object, not: *none }
+    secret:
+      type: object
+      properties: &oneField { a: &word { type: string } }
+      not:
+        type: object
+        required: [a, secret]
+        properties: { a: { const: deny }, secret: *word }
+    negativeMap:
+      type: object
+      properties: *oneField
+      not: { type: object, additionalProperties: { type: number } }
+    constrained:
+      properties: &both { a: *word, b: *word }
+      oneOf:
+        - &one
+          type: object
+          properties: { a: { const: one } }
+          required: [a]
+        - &without { type: object, not: { required: [a] } }
+    conditional:
+      { properties: *both, if: { required: [a] }, then: *one, else: *without }
+    elseOnly:
+      { properties: *oneField, if: { properties: { probe: *word } }, else: *a }
+    minimum:
+      properties: *both
+      anyOf:
+        - { type: object, properties: { a: { minLength: 1 } } }
+        - { type: object, minProperties: 1 }
+    opt:
+      properties: &outer
+        flag: { type: boolean }
+        data: &doc { type: object, properties: *oneField }
+      if: { properties: { flag: { const: true } } }
+      then: &detail { properties: { data: *doc } }
+    dep: { properties: *outer, dependentSchemas: { flag: *detail } }
+    refine:
+      properties: { kind: *word, data: *doc }
+      oneOf:
+        - properties: { kind: { const: doc } }
+        - properties: { kind: { const: map }, data: *doc }
+    selection:
+      type: array
+      items: { type: object, properties: { other: *word } }
+      contains:
+        { type: object, properties: { special: *word }, required: [special] }
+    typed:
+      anyOf:
+        - { allOf: [*free, { items: *doc }] }
+        - { type: array, items: *free }
+        - { const: 1, properties: *oneField }
+        - { enum: [false], properties: *oneField }
+    typedRow:
+      oneOf:
+        - allOf: [{ properties: { data: *word } }, { properties: { data: *a } }]
+        - { properties: { data: *free } }
