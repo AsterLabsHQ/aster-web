@@ -1,0 +1,40 @@
+/* Generated from generate.mjs */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-outline: var(--outline);
+  --color-brand: var(--brand);
+  --color-inverse: var(--inverse);
+  --color-danger: var(--danger);
+  --color-veil: var(--veil);
+}
+@theme {
+  --spacing: 0.25rem;
+}
+:root,
+[data-theme="light"] {
+  --canvas: #f5f6fa;
+  --surface: #ffffff;
+  --ink: #162838;
+  --secondary: #506274;
+  --outline: #7b8896;
+  --brand: #4739ac;
+  --inverse: #ffffff;
+  --danger: #a3142e;
+  --veil: #14234266;
+}
+[data-theme="dark"] {
+  --canvas: #10141e;
+  --surface: #1d2332;
+  --ink: #f3f5fa;
+  --secondary: #bac6d4;
+  --outline: #8694a5;
+  --brand: #b7afff;
+  --inverse: #201750;
+  --danger: #ff9ea8;
+  --veil: #040813b3;
+}
+[data-density="comfortable"] { --row-h: 40px; }
+[data-density="compact"] { --row-h: 32px; }

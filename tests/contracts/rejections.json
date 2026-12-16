@@ -1,0 +1,30 @@
+[
+  ["METADATA", "source.commit", "main"],
+  ["METADATA", "source.eventVersion", "1"],
+  [
+    "METADATA",
+    "source.tools.contractpack",
+    "1000000000000000000000000000000000000000"
+  ],
+  [
+    "ANNOTATION",
+    "source.committedAt",
+    "2026-01-02T00:00:00Z",
+    "oci-manifest.json#/annotations/org.opencontainers.image.created"
+  ],
+  ["METADATA", "events.version", 2],
+  ["ORDER", "permissions", ["probe", "probe"], "permissions.json#/1"],
+  [
+    "METADATA",
+    "diff.base",
+    "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  ],
+  ["METADATA", "oci.artifactType", "other"],
+  ["METADATA", "oci.layers.1.mediaType", "application/json"],
+  [
+    "METADATA",
+    "oci.layers.2.annotations",
+    { "org.opencontainers.image.title": "events.json" },
+    "oci-manifest.json#/layers/2/annotations/org.opencontainers.image.title"
+  ]
+]

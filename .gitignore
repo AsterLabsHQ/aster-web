@@ -1,0 +1,17 @@
+node_modules/
+.work/
+.pnpm-store/
+.turbo/
+.types/
+dist/
+storybook-static/
+test-results/
+playwright-report/
+coverage/
+*.tsbuildinfo
+.env*
+*.log
+artifacts/
+.vite/
+*.local
+shards/

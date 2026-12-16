@@ -1,0 +1,80 @@
+import '../../web/src/validation'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import { LocaleProvider, useMessages } from '@aster/i18n'
+import '@aster/ui/styles.css'
+
+function label() {
+  return 'Save'
+}
+let text = 'Save'
+export const title = 'Save'
+
+function Examples({ valid }) {
+  const t = useMessages()
+  const translated = t('title')
+  const value = valid ? translated : ['Sa', 've'].join('')
+  return (
+    <>
+      <div id="function">{valid ? translated : label()}</div>
+      <span id="binding">{valid ? translated : text}</span>
+      <div id="export">{valid ? translated : title}</div>
+      <span id="mixed">
+        {translated}
+        {valid ? translated : value}
+      </span>
+      <input id="tip" placeholder={value} title={value} />
+      <input id="submit" type="submit" value={value} />
+      <button
+        id="name"
+        aria-label={valid ? translated : new Map([['k', 'Save']]).get('k')}
+      />
+      <span id="hidden" hidden>
+        {value}
+      </span>
+      <input id="aria" aria-labelledby="hidden" />
+      <button id="help" aria-label={translated} aria-description={valid ? translated : label()} />
+      <input id="description" aria-label={translated} aria-description={value} />
+      <input id="reference" aria-label={translated} aria-describedby="hidden" />
+      <div id="region" role="region" aria-label={translated} aria-roledescription={value} />
+      <div id="progress" role="progressbar" aria-label={translated} aria-valuenow={50} aria-valuetext={value} />
+      <div id="slider" role="slider" aria-label={translated} aria-valuetext={value} />
+      <div id="hint" role="textbox" aria-label={translated} aria-placeholder={value} />
+      <input id="details" aria-details="hidden" aria-label={translated} aria-braillelabel={value} />
+      <input id="error" aria-errormessage="hidden" aria-invalid="true" aria-label={translated} />
+      <input id="value" readOnly value={value} />
+      <select><optgroup label={value}><option>{translated}</option></optgroup></select>
+      <style>{'#before::before{content:"' + value + '"}'}</style><div id="before" />
+    </>
+  )
+}
+
+const { pathname } = location
+if (pathname === '/inventory') {
+  const { createShell } = await import('../../web/src/router')
+  const { bootstrap } = await import('../../web/src/composition')
+  const router = createShell((await bootstrap()).session)
+  window.inventory = Object.keys(router.routesById).sort()
+} else if (pathname === '/examples' || pathname === '/story') {
+  document.title = ''
+  const root = createRoot(document.getElementById('root'))
+  if (pathname === '/examples') {
+    window.examples = (valid) =>
+      flushSync(() =>
+        root.render(
+          <LocaleProvider locale="en">
+            <Examples valid={valid} />
+          </LocaleProvider>,
+        ),
+      )
+  } else {
+    const { composeStories } = await import('@storybook/react-vite')
+    const stories = import.meta.glob('./**/*.stories.tsx')
+    const { importPath, exportName } = window.story
+    const file = importPath.replace(/^\.\/src\//, './')
+    const Story = composeStories(await stories[file]())[exportName]
+    flushSync(() => root.render(<Story />))
+  }
+} else {
+  await import('../../web/src/main')
+}

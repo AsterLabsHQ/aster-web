@@ -1,0 +1,17 @@
+{
+  "name": "@aster/openapi",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "catalog:",
+    "ajv": "catalog:",
+    "openapi-fetch": "catalog:",
+    "openapi-types": "catalog:",
+    "openapi-typescript": "catalog:",
+    "typescript": "catalog:openapi",
+    "yaml": "catalog:",
+    "zod": "catalog:",
+    "@redocly/openapi-core": "catalog:",
+    "ajv-formats": "catalog:"
+  }
+}

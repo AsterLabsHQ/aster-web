@@ -1,0 +1,33 @@
+@import 'tailwindcss' source(none);
+@import '@aster/tokens/theme.css';
+
+@source './';
+@source '../../tokens/src';
+@source '../../../apps/web/src';
+@source '../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+
+@layer base {
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--canvas);
+    font-family: system-ui, sans-serif;
+  }
+
+  [data-theme] {
+    color: var(--ink);
+    background: var(--canvas);
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 3px;
+  }
+}

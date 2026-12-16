@@ -1,0 +1,87 @@
+{
+  "source": {
+    "schemaVersion": 1,
+    "repository": "AsterLabsHQ/aster-server",
+    "commit": "0000000000000000000000000000000000000001",
+    "committedAt": "2026-01-01T00:00:00Z",
+    "eventVersion": 1,
+    "previousDigest": null,
+    "tools": {
+      "contractpack": "0000000000000000000000000000000000000001",
+      "go": "go1",
+      "oasdiff": "1",
+      "oras": "1"
+    }
+  },
+  "policy": {
+    "events": ["ping"],
+    "operations": {
+      "ping": {
+        "browser": true,
+        "preconditions": [],
+        "csrf": false,
+        "timeoutMs": 3000,
+        "idempotency": false,
+        "conflicts": {},
+        "response": "json"
+      }
+    }
+  },
+  "permissions": ["probe"],
+  "events": {
+    "version": 1,
+    "events": [
+      {
+        "name": "ping",
+        "requiredScope": "events:read",
+        "schemaVersion": 1,
+        "dataSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "id": { "type": "string" } },
+          "required": ["id"]
+        }
+      }
+    ]
+  },
+  "diff": { "base": null, "schemaVersion": 1, "breaking": [], "changes": [] },
+  "lock": { "ref": "ghcr.io/asterlabshq/aster-server-contract" },
+  "oci": {
+    "schemaVersion": 2,
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "artifactType": "application/vnd.asterlabs.contract.v1",
+    "config": {
+      "mediaType": "application/vnd.oci.empty.v1+json",
+      "digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "size": 2,
+      "data": "e30="
+    },
+    "layers": [
+      {
+        "mediaType": "application/json",
+        "annotations": { "org.opencontainers.image.title": "manifest.json" }
+      },
+      {
+        "mediaType": "application/yaml",
+        "annotations": { "org.opencontainers.image.title": "openapi.yaml" }
+      },
+      {
+        "mediaType": "application/json",
+        "annotations": { "org.opencontainers.image.title": "permissions.json" }
+      },
+      {
+        "mediaType": "application/json",
+        "annotations": { "org.opencontainers.image.title": "events.json" }
+      },
+      {
+        "mediaType": "application/json",
+        "annotations": { "org.opencontainers.image.title": "diff.json" }
+      }
+    ],
+    "annotations": {
+      "org.opencontainers.image.source": "https://github.com/AsterLabsHQ/aster-server",
+      "org.opencontainers.image.revision": "0000000000000000000000000000000000000001",
+      "org.opencontainers.image.created": "2026-01-01T00:00:00Z"
+    }
+  }
+}

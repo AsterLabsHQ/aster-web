@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import {
+  ContractDriftError,
+  ContractViolationError,
+  HttpError,
+} from '@aster/transport'
+import { document, events, ping } from './client.js'
+import { validate as closed } from './input0.mjs'
+import { validate as original } from './output0.mjs'
+import { validate as union } from './union.mjs'
+import { validate as event } from './event0.mjs'
+
+const origin = 'https://example.test'
+let reply,
+  status = 200,
+  calls = 0
+const server = setupServer(
+  http.get(origin + '/open/ping', () => HttpResponse.json(reply)),
+  http.post(origin + '/open/document', () =>
+    HttpResponse.json(reply, { status }),
+  ),
+)
+server.listen({ onUnhandledRequest: 'error' })
+const dispatch = globalThis.fetch
+const send = (body) => document(body, 'key')
+const bad = (ErrorType, pointer, message) => (error) => {
+  assert(error instanceof ErrorType, error.stack)
+  assert.equal(error.pointer, pointer)
+  assert.equal(error.message, message)
+  return true
+}
+const request = (pointer) => bad(ContractViolationError, pointer, 'SDK_REQUEST')
+const response = (pointer) =>
+  bad(ContractViolationError, pointer, 'SDK_RESPONSE')
+const drift = (pointer) => bad(ContractDriftError, pointer, 'CONTRACT_DRIFT')
+function differential(projected, expected) {
+  assert.deepEqual(projected, expected)
+  for (const validate of [original, event, closed])
+    assert(validate(projected), JSON.stringify(validate.errors))
+}
+try {
+  globalThis.fetch = (path, options) => {
+    assert.equal(options.mode, 'same-origin')
+    assert.equal(options.credentials, 'same-origin')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.cache, 'no-store')
+    if (options.method === 'POST') {
+      assert.equal(path, '/open/document')
+      assert.equal(options.headers.get('X-CSRF-Token'), 'csrf')
+      assert.equal(options.headers.get('Idempotency-Key'), 'key')
+    } else assert.equal(path, '/open/ping')
+    calls++
+    return dispatch(new URL(path, origin), options)
+  }
+  for (reply of ['ok', null]) assert.equal(await ping(), reply)
+  reply = 3
+  await assert.rejects(ping, response(''))
+  assert.equal(calls, 3)
+  const x = { x: 'a' },
+    more = { ...x, future: true },
+    problem = { code: 'bad', message: 'invalid' }
+  const valid = {
+    explicit: x,
+    empty: {},
+    conjunction: { row: { a: 'yes', b: 'ok' } },
+    alternative: { flag: 'a', row: { a: 'yes' } },
+    conditioned: { row: { flag: 'a', a: 'ok', note: 'yes' } },
+    overlap: [x],
+    mixed: { x: { a: 'yes', b: 'ok' }, custom: { b: 'text' } },
+    sibling: x,
+    local: x,
+    member: x,
+    reversedLocal: { child: x },
+    repeatedEvaluated: { child: x },
+    secure: { row: x },
+    keyed: { custom: 'yes' },
+    noKeys: {},
+    noEvaluated: {},
+    repeated: { child: x },
+    reversed: { child: x },
+    problem,
+    named: null,
+    openParent: { child: x },
+    closedParent: { child: x },
+    consumer: { first: x, second: x, third: x },
+    rows: [x],
+    free: more,
+    map: { any: x },
+    pattern: { 'key-a': 1 },
+    when: '2026-01-01T00:00:00Z',
+    tuple: [x],
+    distinct: [{ a: 1 }, { a: 2 }],
+    combined: { owner: 'a', name: 'current' },
+    choice: { outer: 'a', a: 'x' },
+    either: { a: 'x', b: 'y' },
+    joined: { rows: [{ x: 'a', y: 'b' }] },
+  }
+  async function success(body, expected) {
+    reply = body
+    const before = calls
+    differential(await send(expected), expected)
+    assert.equal(calls, before + 1)
+    differential(events.ping(body), expected)
+  }
+  async function compositions() {
+    const row = { a: 'yes', b: 'ok' }
+    for (const body of [
+      { forbid: { row } },
+      { requireC: { row, c: 'ok' } },
+      { alternative: { flag: 'a', row: { a: 'a' } } },
+      { alternative: { flag: 'a', row: { b: 'declared' } } },
+      { conditioned: { row: { ...valid.conditioned.row, b: 'declared' } } },
+      { branch: { flag: true, row } },
+      { branch: { flag: true, row: { ...row, c: 'declared' } } },
+      { branch: { flag: false, row: { a: 'a', c: 'c' } } },
+      { inclusive: { row } },
+      { dependent: { flag: true, row } },
+      { prefix: [row] },
+      { mixedRequired: { x: { b: 'ok' } } },
+      { pet: { kind: 'cat', meow: 'yes' } },
+      { pet: { kind: 'dog', bark: 'yes' } },
+      { local: x },
+    ])
+      await success(body, body)
+    for (const [body, pointer, kind = response] of [
+      [{ forbid: { row: { a: 'deny', b: 'yes' } } }, '/forbid'],
+      [{ requireC: { row } }, '/requireC'],
+      [{ exclusive: { row: { a: 'a' } } }, '/exclusive'],
+      [{ mixedRequired: { x: {} } }, '/mixedRequired/x'],
+      [{ overlap: [{}] }, '/overlap/0'],
+      [{ pet: { kind: 'cat', meow: 4 } }, '/pet/meow'],
+      // The first failure is the missing meow in the first alternative.
+      [{ pet: { kind: 'dog', bark: 4 } }, '/pet'],
+      [{ local: more }, '/local', drift],
+      [{ local: { x: 1 } }, '/local/x'],
+      [{ local: { x: 1, extra: true } }, '/local'],
+    ]) {
+      const before = calls
+      reply = body
+      await assert.rejects(() => send(body), request(pointer))
+      assert.equal(calls, before)
+      await assert.rejects(() => send({}), kind(pointer))
+      assert.equal(calls, before + 1)
+      assert.throws(() => events.ping(body), kind(pointer))
+    }
+    const extra = { ...row, 'a~/b': true }
+    for (const [body, pointer] of [
+      [{ branch: { flag: true, row: extra } }, '/branch/row'],
+      [{ branch: { flag: false, row: extra } }, '/branch/row'],
+      [{ inclusive: { row: extra } }, '/inclusive/row'],
+      [{ dependent: { flag: true, row: extra } }, '/dependent/row'],
+      [{ prefix: [extra] }, '/prefix/0'],
+    ]) {
+      const before = calls
+      await assert.rejects(() => send(body), request(pointer + '/a~0~1b'))
+      assert.equal(calls, before)
+    }
+  }
+  await compositions()
+  assert.deepEqual(events.ping({ allowed: 42 }), { allowed: 42 })
+  assert.throws(() => events.ping({ forbidden: 42 }), response('/forbidden'))
+  await success(valid, valid)
+  for (const body of [
+    { choice: { b: 2 } },
+    { either: { a: 'x' } },
+    { either: { b: 'y' } },
+    { named: 42 },
+    { named: { name: 'known' } },
+  ])
+    await success(body, body)
+  for (const [key, badValue, at, kind = drift] of [
+    ['local', { ...x, y: 'b' }, '', response],
+    ['member', { ...x, y: 'b' }, '', response],
+    ['local', { ...x, y: 'b', extra: true }, '', response],
+    ['reversedLocal', { child: more }, '/child'],
+    ['repeatedEvaluated', { child: more }, '/child'],
+    ['secure', { row: more }, '/row'],
+    ['keyed', { custom: 1 }, '/custom', response],
+    ['noKeys', more, ''],
+    ['noEvaluated', more, ''],
+    ['repeated', { child: more }, '/child'],
+    ['reversed', { child: more }, '/child'],
+    ['problem', { ...problem, added: true }, ''],
+    ['closedParent', { child: x, extra: 1 }, ''],
+    ['openParent', { child: more }, '/child'],
+    ['consumer', { second: more }, '/second'],
+    ['consumer', { third: more }, '/third'],
+    ['rows', [more], '/0'],
+    ['combined', { ...valid.combined, added: true }, ''],
+    ['either', { a: 'x', b: 'y', added: true }, ''],
+    ['named', { name: 42 }, '/name', response],
+    ['consumer', { first: { x: false } }, '/first/x', response],
+    ['map', { any: { x: 4 } }, '/any/x', response],
+    ['pattern', { 'key-a': '1' }, '/key-a', response],
+    ['when', '2026-02-30T00:00:00Z', '', response],
+    ['distinct', [x, x], '', response],
+    ['combined', { owner: 'a', name: 4 }, '/name', response],
+    ['choice', { outer: 0, a: 's' }, '/outer', response],
+    ['choice', { a: 's', b: 3 }, '', response],
+  ]) {
+    const before = calls
+    const pointer = '/' + key + at
+    reply = { [key]: badValue }
+    await assert.rejects(() => send(reply), request(pointer))
+    assert.equal(calls, before)
+    await assert.rejects(() => send(valid), kind(pointer))
+    assert.equal(calls, before + 1)
+    assert.throws(() => events.ping(reply), kind(pointer))
+  }
+  for (const [body, expected, pointer] of [
+    [{ future: true }, {}, '/future'],
+    [{ sibling: more }, validPart('sibling'), '/sibling/future'],
+    [
+      {
+        mixed: {
+          x: { a: 'yes', b: 'ok', future: true },
+          custom: { b: 'text' },
+        },
+      },
+      validPart('mixed'),
+      '/mixed/x/future',
+    ],
+    [
+      { mixed: { x: { a: 'yes', b: 'ok' }, custom: { a: 'no', b: 'text' } } },
+      validPart('mixed'),
+      '/mixed/custom/a',
+    ],
+    [{ explicit: more }, validPart('explicit'), '/explicit/future'],
+    [{ empty: { unknown: true } }, validPart('empty'), '/empty/unknown'],
+    [
+      { named: { name: 'n', future: 1 } },
+      { named: { name: 'n' } },
+      '/named/future',
+    ],
+    [
+      { openParent: { child: x, extra: 1 } },
+      validPart('openParent'),
+      '/openParent/extra',
+    ],
+    [
+      { closedParent: { child: more } },
+      validPart('closedParent'),
+      '/closedParent/child/future',
+    ],
+    [
+      { consumer: { first: more } },
+      { consumer: { first: x } },
+      '/consumer/first/future',
+    ],
+    [{ map: { any: more } }, validPart('map'), '/map/any/future'],
+    [
+      { pattern: { 'key-a': 1, unknown: 2 } },
+      validPart('pattern'),
+      '/pattern/unknown',
+    ],
+    [{ overlap: [more] }, validPart('overlap'), '/overlap/0/future'],
+    [{ tuple: [more] }, validPart('tuple'), '/tuple/0/future'],
+    [
+      { joined: { rows: [{ x: 'a', y: 'b', future: 1 }] } },
+      validPart('joined'),
+      '/joined/rows/0/future',
+    ],
+  ]) {
+    await success(body, expected)
+    const before = calls
+    await assert.rejects(() => send(body), request(pointer))
+    assert.equal(calls, before)
+  }
+  function validPart(key) {
+    return { [key]: valid[key] }
+  }
+  // A non-selected branch still declares b. It must survive projection.
+  reply = { choice: { a: 'ok', b: false, future: 2 } }
+  for (const projected of [await send({}), events.ping(reply)]) {
+    assert.deepEqual(projected, { choice: { a: 'ok', b: false } })
+    assert(original(projected))
+    assert(event(projected))
+    assert(union(projected.choice))
+  }
+  status = 400
+  reply = problem
+  await assert.rejects(() => send({}), HttpError)
+  reply = { ...problem, future: true }
+  await assert.rejects(() => send({}), drift(''))
+  reply = { ...problem, code: 1 }
+  await assert.rejects(
+    () => send({}),
+    bad(ContractViolationError, '/code', 'TRANSPORT_ERROR'),
+  )
+  reply = { ...problem, code: 1, future: true }
+  await assert.rejects(
+    () => send({}),
+    bad(ContractViolationError, '', 'TRANSPORT_ERROR'),
+  )
+} finally {
+  globalThis.fetch = dispatch
+  server.close()
+}

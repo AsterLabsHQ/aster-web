@@ -1,0 +1,133 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['**']
+  workflow_dispatch:
+  schedule:
+    - cron: '15 19 * * *'
+permissions:
+  contents: read
+env:
+  NODE_OPTIONS: --max-old-space-size=3072
+  STORYBOOK_DISABLE_TELEMETRY: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+  MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && 'full' || 'pr' }}
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm run check:workspace
+      - run: pnpm run tokens:check
+      - run: pnpm run test:guards
+      - run: pnpm run test:ui-policy
+      - run: pnpm run check:arch
+      - run: pnpm run check:ui-policy
+      - run: pnpm run typecheck
+      - run: pnpm run test:build-graph
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run check:unused
+      - run: pnpm run test:unit
+      - run: pnpm run test:contract-fixtures
+      - run: pnpm run test:ci-policy
+      - run: pnpm run check:css
+      - run: pnpm run check:i18n
+      - run: pnpm run check:chunks
+      - run: pnpm run test:components
+  contract:
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: bash tooling/contract-base.sh
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+      - run: bash tooling/pull-contract.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: bash tooling/verify-provenance.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: pnpm run check:contract-real "$RUNNER_TEMP/target" "$RUNNER_TEMP/base"
+      - run: pnpm run check:sdk-drift "$RUNNER_TEMP/target" "$RUNNER_TEMP/base"
+      - run: pnpm run typecheck
+  supply:
+    uses: ./.github/workflows/security.yml
+  image:
+    uses: ./.github/workflows/docker.yml
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: node tooling/ci.mjs baselines
+      - run: pnpm exec playwright install chromium firefox webkit --only-shell
+      - run: pnpm run build
+      - run: pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/2
+        env:
+          SHARD_OUTPUT: shards/${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          if-no-files-found: error
+          name: shard-${{ matrix.shard }}
+          path: shards/*.json
+  gate:
+    name: CI Gate (Required Status Check)
+    needs: [foundation, contract, supply, image, browser]
+    if: always()
+    runs-on: windows-2025
+    steps:
+      - if: ${{ always() && (needs.foundation.result != 'success' || needs.contract.result != 'success' || needs.supply.result != 'success' || needs.image.result != 'success' || needs.browser.result != 'success') }}
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - run: pnpm run ci:required
+        env:
+          REQUIRED_RESULTS: ${{ toJSON(needs) }}

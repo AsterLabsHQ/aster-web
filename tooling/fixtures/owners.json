@@ -1,0 +1,22 @@
+{
+  "HEAVY_OWNER": [
+    "src/debug.test.ts",
+    "src/run.worker.ts",
+    "src/sample.spec.ts",
+    "node_modules/echarts/index.js",
+    "fixtures/sample.ts",
+    "src/designer.ts",
+    "../../node_modules/vitest/dist/index.js",
+    "../../node_modules/playwright/index.js",
+    "../../node_modules/@testing-library/dom/dist/index.js",
+    "../../node_modules/msw/lib/core/index.mjs",
+    "../../apps/storybook/src/foundation.stories.tsx",
+    "node_modules/react/jsx-dev-runtime.js",
+    "node_modules/react/cjs/react-jsx-dev-runtime.production.js",
+    "node_modules/scheduler/cjs/scheduler.development.js",
+    "node_modules/ajv/dist/compile/index.js",
+    "node_modules/ajv-formats/dist/index.js"
+  ],
+  "STATIC_LEAK": ["src/home.tsx"],
+  "UNRESOLVED_OWNER": ["src/missing.ts", "../../packages/tokens/generate.mjs"]
+}

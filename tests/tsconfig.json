@@ -1,0 +1,32 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "outDir": ".types",
+    "rootDir": ".."
+  },
+  "include": ["unit", "browser"],
+  "references": [
+    {
+      "path": "../apps/web"
+    },
+    {
+      "path": "../packages/i18n"
+    },
+    {
+      "path": "../packages/ui"
+    },
+    {
+      "path": "../packages/transport"
+    },
+    {
+      "path": "../packages/platform"
+    },
+    {
+      "path": "../packages/tokens"
+    },
+    {
+      "path": "../domains/identity"
+    }
+  ]
+}

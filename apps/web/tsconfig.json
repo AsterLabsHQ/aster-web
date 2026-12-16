@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": ".types",
+    "rootDir": ".",
+    "types": ["vite/client"]
+  },
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    {
+      "path": "../../packages/i18n"
+    },
+    {
+      "path": "../../packages/ui"
+    },
+    {
+      "path": "../../packages/transport"
+    },
+    {
+      "path": "../../packages/platform"
+    },
+    {
+      "path": "../../domains/identity"
+    }
+  ]
+}

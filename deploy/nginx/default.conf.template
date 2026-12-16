@@ -1,0 +1,57 @@
+map "$request_method:$http_sec_fetch_mode:$http_accept" $navigation {
+    default 0;
+    ~*^(GET|HEAD):navigate:.*text/html 1;
+}
+
+map "$status:$uri" $cache_policy {
+    default "no-store";
+    "~^(200|206|304):/assets/[^/]+-[A-Za-z0-9_-]{8,}[.][A-Za-z0-9]+$" "public, max-age=31536000, immutable";
+}
+
+js_var $error_mode "";
+js_var $error_body "";
+server {
+    listen 8080;
+    root /srv/web;
+    include /etc/nginx/headers.conf;
+    add_header Cache-Control $cache_policy always;
+    location = /healthz {
+        default_type application/json;
+        return 200 '{"status":"ok"}';
+    }
+    location = /runtime-config.json {
+        default_type application/json;
+        return 200 '{"deployment":"${ASTER_DEPLOYMENT}","locale":"${ASTER_LOCALE}"}';
+    }
+    location ~ ^/(open|api)(/|$) {
+        proxy_pass ${ASTER_API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Accept-Encoding "";
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Expires;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Cross-Origin-Opener-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        js_header_filter errors.headers;
+        js_body_filter errors.body buffer_type=buffer;
+    }
+    location = /index.html {
+        try_files $uri =404;
+    }
+    location ~ ^/assets/|[.][^/]+$ {
+        try_files $uri =404;
+    }
+    location / {
+        if ($navigation = 0) { return 404; }
+        rewrite ^ /index.html last;
+    }
+}

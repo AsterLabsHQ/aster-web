@@ -1,0 +1,58 @@
+[
+  {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--column-width",
+    "type": "number",
+    "unit": "px",
+    "min": 8,
+    "max": 4096
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--lane-y",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/ui/src/split-pane/geometry.ts",
+    "variable": "--pane-width",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 8192
+  },
+  {
+    "file": "packages/ui/src/overlay/geometry.ts",
+    "variable": "--overlay-x",
+    "type": "number",
+    "unit": "px",
+    "min": -32768,
+    "max": 32768
+  },
+  {
+    "file": "packages/ui/src/drag/geometry.ts",
+    "variable": "--drag-x",
+    "type": "number",
+    "unit": "px",
+    "min": -32768,
+    "max": 32768
+  },
+  {
+    "file": "packages/ui/src/flow/geometry.ts",
+    "variable": "--node-x",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 16777216
+  },
+  {
+    "file": "packages/ui/src/media/geometry.ts",
+    "variable": "--media-width",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16384
+  }
+]

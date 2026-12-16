@@ -1,0 +1,34 @@
+{
+  "head": "<html><head><script type=\"module\" src=\"./assets/app.js\"></script><link rel=\"stylesheet\" href=\"./assets/app.css\">",
+  "files": {
+    "assets/app.js": "export {}",
+    "assets/app.css": ".flex{display:flex}/* .grid{} */ .flex{content:\".grid\"}",
+    "assets/grid.css": ".grid{display:grid}"
+  },
+  "root": {
+    "index.html": {
+      "isEntry": true,
+      "file": "assets/app.js",
+      "css": ["assets/app.css"],
+      "imports": ["shared"]
+    },
+    "shared": {
+      "file": "assets/app.js",
+      "css": ["assets/grid.css"]
+    }
+  },
+  "invalidLinks": [
+    "type=\"text/plain\"",
+    "media=\"all\"",
+    "disabled",
+    "title=\"alternate\"",
+    "integrity=\"invalid\""
+  ],
+  "ineffective": [
+    "@media not all{.grid{display:grid}}",
+    "@supports (unknown:yes){.grid{display:grid}}",
+    "@container (width > 0px){.grid{display:grid}}",
+    ".grid .child{display:block}",
+    ".parent>.grid{display:grid}"
+  ]
+}
