@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 
-export async function exchange(child, request, deadline) {
+export const diagnosticLimit = 4096
+
+export async function exchange(child, request, deadline, output = {}) {
   const stdout = []
-  let stderr = ''
+  const stderr = Buffer.alloc(diagnosticLimit)
+  let length = 0
   let failure
   child.stdout.on('data', (data) => stdout.push(data))
   child.stderr.on('data', (data) => {
-    stderr += data
+    length += data.copy(stderr, length)
   })
   const fail = (error) => {
     failure ??= error
@@ -19,16 +22,23 @@ export async function exchange(child, request, deadline) {
     () => fail(Error('IMAGE_TIMEOUT')),
     Math.max(0, deadline - performance.now()),
   )
-  // BusyBox nc can exit on EOF before the upstream responds.
+  // Alpine nc waits for both socket and stdin EOF. Wait for the response to
+  // start before closing stdin so nc doesn't half-close during proxy startup.
+  child.stdout.once('data', () => child.stdin.end())
   try {
     child.stdin.write(request)
   } catch (error) {
     fail(error)
   }
   const status = await closed.finally(() => clearTimeout(timer))
+  output.stdout = Buffer.concat(stdout)
+  output.stderr = stderr.subarray(0, length)
   if (failure) throw failure
-  if (status !== 0) throw Error('IMAGE_CLIENT ' + status + ' ' + stderr.trim())
-  return parseResponse(Buffer.concat(stdout))
+  if (status !== 0) {
+    const message = output.stderr.toString().trim()
+    throw Error('IMAGE_CLIENT ' + status + ' ' + message)
+  }
+  return parseResponse(output.stdout)
 }
 
 export function parseResponse(bytes) {

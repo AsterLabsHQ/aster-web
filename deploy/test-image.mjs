@@ -1,10 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import errors from './nginx/errors.js'
 import { checkPermissions, headers as requiredHeaders } from './headers.mjs'
-import { exchange, parseResponse } from './probe.mjs'
+import { diagnosticLimit, exchange, parseResponse } from './probe.mjs'
 const gateway = { code: 'gateway_error', message: 'Gateway error' }
 const stale = { code: 'stale_revision', message: 'Conflict' }
 const split = { ...stale, requestId: 'req', details: { source: 'split' } }
@@ -94,11 +94,10 @@ assert.throws(
   /IMAGE_TRUNCATED body/,
 )
 const peer = (script) => spawn(process.execPath, ['-e', script])
-const responder = peer(
-  "process.stdin.once('data',()=>{process.stdout.write(" +
-    JSON.stringify(sample.slice(0, -1)) +
-    ");setImmediate(()=>process.stdout.write('b',()=>process.stdin.destroy()))})",
-)
+const responder = peer(`
+  process.stdin.once('data', () => process.stdout.write(${JSON.stringify(sample.slice(0, -1))}))
+  process.stdin.once('end', () => process.stdout.write('b'))
+`)
 const response = exchange(responder, input, performance.now() + 6000)
 assert.equal(responder.stdin.writableEnded, false)
 assert.deepEqual(await response, {
@@ -106,6 +105,19 @@ assert.deepEqual(await response, {
   headers: sample.slice(0, -10),
   body: 'a\r\n\r\nb',
 })
+const partial = peer(`
+  process.stdin.once('data', () => {
+    process.stderr.write('x'.repeat(${diagnosticLimit + 1}))
+    process.stdout.write('HTTP/1.0 200')
+  })
+`)
+const captured = {}
+await assert.rejects(
+  exchange(partial, input, performance.now() + 6000, captured),
+  /IMAGE_TRUNCATED headers/,
+)
+assert.equal(captured.stdout.toString(), 'HTTP/1.0 200')
+assert.equal(captured.stderr.toString(), 'x'.repeat(diagnosticLimit))
 const hanging = peer('process.stdin.resume()')
 await assert.rejects(exchange(hanging, input, performance.now() + 100), {
   message: 'IMAGE_TIMEOUT',
@@ -138,6 +150,32 @@ assert.throws(
 if (process.argv[2] === 'filters') process.exit(0)
 const docker = (...args) =>
   execFileSync('docker', args, { encoding: 'utf8', timeout: 15000 }).trim()
+function printStreams(label, output) {
+  for (const stream of ['stdout', 'stderr']) {
+    const bytes = output[stream]
+    if (!bytes) continue
+    const text = bytes.subarray(0, diagnosticLimit).toString()
+    console.error(label, stream, bytes.length, 'bytes', JSON.stringify(text))
+  }
+}
+function bestEffort(action) {
+  try {
+    action()
+  } catch (error) {
+    console.error(error.message.slice(0, diagnosticLimit))
+  }
+}
+function dockerDiagnostics(...args) {
+  bestEffort(() => {
+    const result = spawnSync('docker', args, {
+      timeout: 5000,
+      killSignal: 'SIGKILL',
+      maxBuffer: 65536,
+    })
+    printStreams('docker ' + args[0], result)
+    if (result.error) throw result.error
+  })
+}
 const image = docker(
   'image',
   'inspect',
@@ -176,7 +214,6 @@ for (const [deployment, locale] of [
 ]) {
   const id = docker(
     'run',
-    '--rm',
     '--network',
     'none',
     '-d',
@@ -192,6 +229,9 @@ for (const [deployment, locale] of [
     resolve('deploy/smoke.js') + ':/etc/nginx/extra/smoke.js:ro',
     image,
   )
+  let lastRequest
+  let removing = false
+  const remove = () => docker('rm', '-f', id)
   try {
     assert.notEqual(docker('exec', id, 'id', '-u'), '0')
     async function request(path, status = 200, mode = 'navigate', extra = []) {
@@ -209,16 +249,18 @@ for (const [deployment, locale] of [
       ].join('\r\n')
       let result
       while (!result) {
+        lastRequest = { path }
         const child = spawn('docker', [
           'exec',
           '-i',
           id,
           'nc',
+          '-vv',
           '127.0.0.1',
           '8080',
         ])
         try {
-          result = await exchange(child, input, deadline)
+          result = await exchange(child, input, deadline, lastRequest)
         } catch (error) {
           if (
             path === '/healthz' &&
@@ -226,7 +268,7 @@ for (const [deployment, locale] of [
             /^IMAGE_CLIENT 1 .*connection refused/i.test(error.message)
           )
             continue
-          throw new Error(path + ' ' + error.message, { cause: error })
+          throw error
         }
       }
       const { code, headers, body } = result
@@ -282,7 +324,14 @@ for (const [deployment, locale] of [
         gateway,
       )
     console.log(deployment, locale, image)
-  } finally {
-    docker('rm', '-f', id)
+    removing = true
+    remove()
+  } catch (error) {
+    if (!removing && lastRequest)
+      bestEffort(() => printStreams(lastRequest.path + ' nc', lastRequest))
+    dockerDiagnostics('logs', id)
+    dockerDiagnostics('inspect', '--format', '{{json .State}}', id)
+    if (!removing) bestEffort(remove)
+    throw error
   }
 }

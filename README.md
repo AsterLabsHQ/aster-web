@@ -33,6 +33,6 @@ See [the gate list](AGENTS.md) for all commands and [the design summary](docs/ar
 
 ## Deployment
 
-`pnpm run image:build` builds a local image. `pnpm run test:image` starts the same image twice on an isolated network with a loopback test upstream. The workflow never publishes an image.
+`pnpm run image:build` builds a local image. `pnpm run test:image` starts the same image twice on an isolated network with a loopback test upstream. On failure the test prints container logs and state, plus the last request's output and errors when available, capped at 4 KiB of input per stream. The workflow never publishes an image.
 
 The container listens on port 8080. Set `ASTER_DEPLOYMENT` to `cloud` or `private`, `ASTER_LOCALE` to `en` or `zh-CN`, and `ASTER_API_UPSTREAM` to an HTTP(S) origin with no path or trailing slash. Use a trusted TLS upstream outside isolated tests. Only deployment and locale are exposed at `/runtime-config.json`. Keep secrets out of build inputs and runtime configuration. API routes use `/open/` or `/api/`. A deep link requires a browser navigation accepting HTML. Publish hashed resources before switching the page entry atomically. Keep old resources available for open tabs.
