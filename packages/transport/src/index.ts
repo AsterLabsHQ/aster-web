@@ -42,15 +42,6 @@ type Condition =
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
-export class ContractDriftError extends Error {
-  readonly kind = 'contract-drift'
-  readonly pointer: string
-  constructor(pointer = '') {
-    super('CONTRACT_DRIFT')
-    this.pointer = pointer
-  }
-}
-
 export class HttpError extends Error {
   readonly kind = 'http'
   readonly status: number
@@ -91,32 +82,6 @@ type RequestOptions = {
   signal?: AbortSignal
 }
 
-export type Validator = {
-  (value: unknown): boolean
-  errors?: readonly { keyword: string; instancePath: string }[] | null
-}
-
-export class ContractViolationError extends Error {
-  readonly kind = 'contract-violation'
-  constructor(message: string, pointer: string) {
-    super(message)
-    this.pointer = pointer
-  }
-  readonly pointer: string
-}
-
-export function validateContract(
-  validate: Validator,
-  value: unknown,
-  message: 'SDK_REQUEST' | 'SDK_RESPONSE' | 'TRANSPORT_ERROR',
-) {
-  if (validate(value)) return
-  throw new ContractViolationError(
-    message,
-    validate.errors?.[0]?.instancePath ?? '',
-  )
-}
-
 const protectedKeys = [
   'workItemRevision',
   'submissionRevision',
@@ -131,7 +96,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function validate(operation: Operation, input: RequestOptions['body']) {
-  // Only canonical, registry-owned paths can reach the gateway.
   if (!/^\/open\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(operation.path))
     throw new Error('TRANSPORT_PATH')
   if (operation.method === 'GET' && input !== undefined)
@@ -183,7 +147,6 @@ function setGuard(
 export function createTransport(
   registry: ReadonlyMap<string, Operation>,
   csrf: () => string | undefined,
-  validateError: Validator,
 ) {
   // Freezing a Map does not prevent set/delete. Own an immutable dispatch table.
   const operations = Object.freeze(
@@ -235,8 +198,15 @@ export function createTransport(
     if (!response.ok) {
       const error = await json(response)
       signal.throwIfAborted()
-      validateContract(validateError, error, 'TRANSPORT_ERROR')
-      const { code, requestId } = error as { code: string; requestId?: string }
+      if (!isObject(error)) throw new Error('TRANSPORT_ERROR')
+      const { code, message, requestId, details } = error
+      if (
+        typeof code !== 'string' ||
+        typeof message !== 'string' ||
+        (requestId !== undefined && typeof requestId !== 'string') ||
+        (details !== undefined && !isObject(details))
+      )
+        throw new Error('TRANSPORT_ERROR')
       const recovery = operation.conflicts[code]
       throw new HttpError(
         response.status,

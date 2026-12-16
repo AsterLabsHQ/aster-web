@@ -1,6 +1,5 @@
 import { parseSearch } from '@aster/platform/browser'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ContractDriftError } from '@aster/transport'
 import { bootstrap } from '../../apps/web/src/composition'
 import {
   AssetLoadFailure,
@@ -67,6 +66,4 @@ it('reports only bounded codes, omitting error messages and URLs', () => {
   reportError(new Error('private'))
   expect(log.mock.calls).toEqual([[{ code: 'failure' }]])
   expect(errorMessage(new AssetLoadFailure())).toBe('loadFailure')
-  expect(errorMessage(new ContractDriftError())).toBe('drift')
-  expect(errorMessage(new Error('CONTRACT_DRIFT'))).toBe('failure')
 })

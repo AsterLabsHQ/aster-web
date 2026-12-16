@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -143,20 +142,6 @@ for (const cause of ['missing configuration', 'offline import']) {
     )
   })
 }
-
-test('contract drift offers a localized refresh', async ({ page }) => {
-  await prepare(page, { locale: 'zh-CN' })
-  const { home } = assetPaths()
-  await page.route(home, (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "export function Home(){throw Object.assign(Error('private'),{kind:'contract-drift'})}",
-    }),
-  )
-  await Promise.all([response(page, home, 200), open(page)])
-  await expect(page.getByRole('alert')).toHaveText('配置已更新，请刷新')
-  await expect(page.getByRole('button', { name: '刷新页面' })).toBeVisible()
-})
 
 for (const failure of [
   'a missing lazy chunk preserves the tab',
@@ -325,25 +310,7 @@ test('production CSP', async ({ page }) => {
   expect(csp).toContain("default-src 'self'")
   expect(csp).toContain("script-src 'self'")
   expect(csp).not.toContain("'unsafe-eval'")
-  const probe = execFileSync(process.execPath, ['tooling/openapi/sample.mjs'], {
-    encoding: 'utf8',
-  })
-  await page.route('/validators.js', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: probe }),
-  )
-  await page.addScriptTag({ url: '/validators.js', type: 'module' })
-  await expect(page.locator('html')).toHaveAttribute(
-    'data-validators',
-    JSON.stringify([
-      true,
-      true,
-      true,
-      { when: '2026-01-01T00:00:00Z', distinct: [{ a: 1 }, { a: 2 }] },
-      false,
-      false,
-      false,
-    ]),
-  )
+  expect(csp).not.toContain("'unsafe-inline'")
   const trigger = page.getByRole('button', { name: 'About Aster' })
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await page.getByRole('button', { name: 'Compact' }).click()

@@ -1,6 +1,4 @@
 pnpm-lock.yaml
-contracts/core/
-packages/api-*/src/generated/
 packages/tokens/src/index.ts
 packages/tokens/src/theme.css
 **/.types/

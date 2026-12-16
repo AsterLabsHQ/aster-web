@@ -11,7 +11,7 @@ Only the identity session boundary is present. It imports platform and accepts a
 ```text
 domains/<name>/
   index.ts      public entry: routes, injected capabilities (e.g. openRecord)
-  data/         queries, mutations, key factory, cache policies (the only place that imports @aster/api-*)
+  data/         queries, mutations, key factory, cache policies
   model/        pure domain view logic, no React
   routes/       route components and loaders
   components/   feature components (compose @aster/ui + layout primitives)

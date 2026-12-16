@@ -10,13 +10,13 @@ Aster is a work-management platform. Roadmap capabilities include the following.
 - sandboxed plugins;
 - multi-organization tenancy.
 
-This repository is the web frontend only. Backend contracts arrive as pinned snapshots from `aster-server`.
+This repository contains only the web frontend. Its builds and CI run independently of other repositories. If a feature needs API types, include a snapshot of the public API in a normal pull request.
 
 The nearest scoped `AGENTS.md` for the files you change applies on top of this one. Explicit user instructions take precedence over both. `CLAUDE.md` only imports this file.
 
 ## Ground rules
 
-1. **Design to the correct product capability.** If a backend contract lacks a capability the product needs (totals, group counts, rank addressing, per-row batch patches, a login method, an event stream), stop and report it as a backend defect. Never ship a client-side workaround, degraded mode, or fallback for it.
+1. **Design to the correct product capability.** If the backend lacks a capability the product needs (totals, group counts, rank addressing, per-row batch patches, a login method, an event stream), stop and report it as a backend defect. Never ship a client-side workaround, degraded mode, or fallback for it.
 2. **No compatibility code.** This is a pre-release foundation. Change code directly. Do not add shims, "legacy" branches, feature-detection fallbacks, lenient parsing of unknown server values, or migration paths.
 3. **The server is authoritative.** Scheduling, permissions, validation, workflow transitions, and formula results are decided by the server. The client renders, previews, and submits.
 4. **Gates over memory.** The table defines the automated checks. Reviewers enforce the remaining invariants.
@@ -31,7 +31,7 @@ Use Node from `.nvmrc` with Corepack and `pnpm install --frozen-lockfile`. Start
 
 ## Enforced by tools
 
-Run from the repository root. Build Web before chunk and browser checks. Build Storybook before the pseudo-locale check. See README for browser setup. Pass the verified artifact directory to real validation, generation, drift and the local aggregate as described in [the contract rules](contracts/AGENTS.md). Missing input blocks these commands. Only CI can provide trusted job and shard evidence. Never silence diagnostics or add suppressions.
+Run from the repository root. Build Web before chunk and browser checks. Build Storybook before the pseudo-locale check. See README for browser setup. Only CI can provide trusted job and shard evidence. Never silence diagnostics or add suppressions.
 
 | Checks and fixture coverage                                                                                             | Commands                                                                                             |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -43,14 +43,12 @@ Run from the repository root. Build Web before chunk and browser checks. Build S
 | Layout receivers, static classes and spreads, registered literal geometry calls and tested Tailwind conflicts           | `pnpm run test:ui-policy`, `pnpm run check:ui-policy`                                                |
 | Entry HTML styles, linked utilities across themes, densities and sampled states, and a removed token source             | `pnpm run check:css`                                                                                 |
 | Matching keys, JSX hints and Chromium pseudo-locale for registered routes and indexed stories                           | `pnpm run check:i18n`                                                                                |
-| Fixture digest chain, callback registration, security names, controlled GET, change acknowledgements and SDK bytes      | `pnpm run test:contract-fixtures`, `pnpm run check:contract-real`, `pnpm run check:sdk-drift`        |
 | Two module lists from one build, production export closure, gzip limits, request phases and Worker probes               | `pnpm run build`, `pnpm run check:chunks`, `pnpm run test:lazy-network`                              |
 | ResourceOwner disposal order, failed cleanup and late run commits                                                       | `pnpm run test:lifecycle`                                                                            |
 | Link validation, startup rejection, route exit, load and render recovery                                                | `pnpm run test:shell`, `pnpm run test:e2e:shell`                                                     |
-| Registry and request snapshots, typed errors, renewal, masking and retired client cache writes                          | `pnpm run test:transport`, `pnpm run test:session`                                                   |
+| CSRF, idempotency keys, cancellation, typed errors, renewal, masking and retired client cache writes                    | `pnpm run test:transport`, `pnpm run test:session`                                                   |
 | Input error transitions and scoped dialog opening, dismissal and focus                                                  | `pnpm run test:unit`, `pnpm run build:storybook`, `pnpm run test:components`, `pnpm run test:visual` |
 | Build policy, release age, audit threshold and missing license or SBOM entries                                          | `pnpm run check:supply-chain`                                                                        |
-| Forwarding directive, proxy error shape, HTTP probe deadlines and reviewed permission directives                        | `pnpm run image:build`, `pnpm run test:image`                                                        |
 | Triggers, permissions, pins, workspace scripts, Turbo dry runs, hook setting, simulated statuses and screenshot records | `pnpm run test:ci-policy`, `pnpm run ci:required`                                                    |
 
 Additional repository checks use the configured Prettier and Knip scopes. Run `pnpm run format:check` and `pnpm run check:unused`.
@@ -61,9 +59,8 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 ### Verification boundaries
 
-- Confirm package grants, release provenance, complete contract semantics and real service behavior independently. Fixture success cannot authorize an official input. Review registry choices and every change acknowledgement with the publisher.
 - Host checks rely on declarations visible to TypeScript. Review erased types, forwarded refs, indirect visual writes and geometry beyond registered calls. Review computed capabilities, indirect dependencies, visual semantics, token values after scope changes and unrecognized syntax. Static checks cover the supported forms in their fixtures.
-- Require the isolated two-configuration container run, actual non-root identity, cache and security headers and gateway behavior. Confirm the repository protection settings and independent approvals separately.
+- Confirm the repository protection settings and independent approvals separately.
 - Require reviewed baselines per browser and operating system. A local comparison covers only the selected cells. Confirm accessibility and real tenant behavior separately.
 
 ### Server state and caching
@@ -76,9 +73,8 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 ### Writes
 
-- Keep requests closed. Validate known response, error and event fields strictly. Reject additional fields as typed contract drift at effectively closed document positions. Strip unknown fields at open positions. Keep map keys and validate their values against the declared schema.
-
-- Each `operationId` declares its preconditions in the contract registry: revision, config revision, submission revision + attempt, or idempotency key. Send exactly those.
+- Keep requests closed. Validate known response, error and event fields strictly. Reject additional fields at closed document positions. Strip unknown fields at open positions. Keep map keys and validate their values against the declared schema.
+- Send only the preconditions and idempotency key required by the request.
 - Route 409 responses by error code:
   - `stale_revision`: re-read and diff;
   - `stale_query_cursor`: rebuild the window;
@@ -139,12 +135,11 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 ### Build and CI
 
-- TS project references: one per domain, base package, and service SDK, split by environment (web, Storybook, Node, Worker). Never use path aliases into another package's `src`.
-- Turbo cache correctness beats hit rate. Inputs include the contract digest, tokens, translations, Tailwind sources, and Worker entries. Real-contract checks, networked E2E, and performance runs never use cached results.
+- Give each domain and base package its own TS project reference, split by environment (web, Storybook, Node, Worker). Never use path aliases into another package's `src`.
+- Turbo cache correctness beats hit rate. Inputs include tokens, translations, Tailwind sources, and Worker entries. Networked E2E and performance runs never use cached results.
 - The test matrix is tiered:
   - each PR runs the four pairwise Chromium combinations, plus the full 8 Chromium cells for grid and overlay stories;
   - nightly and release candidates run all 24 cells (2 themes × 2 densities × 2 languages × 3 engines).
-- Merging to `master` never publishes an image until humans re-enable release.
 
 ### UI
 
@@ -162,7 +157,7 @@ These requirements also apply to future capabilities. Review all indirect user-f
 **Always**
 
 - Run the relevant checks for the packages you changed before handing off.
-- Update the owning contract doc in the same change.
+- Update the relevant documentation in the same change.
 - Keep each PR single-purpose.
 
 **Ask first**
@@ -170,13 +165,12 @@ These requirements also apply to future capabilities. Review all indirect user-f
 - Adding or upgrading a dependency. New dependencies also go into the pnpm catalog and the entry allowlist.
 - Adding a gate exception.
 - Changing the dependency matrix or a package's public API.
-- Updating a contract snapshot.
 - Deleting files.
 - Running heavy whole-repo jobs locally.
 
 **Never**
 
-- Hand-edit generated files (`packages/api-*/src/generated`) or contract snapshots.
+- Hand-edit generated files.
 - Bypass a gate (`--no-verify`, unregistered suppressions).
 - Add compatibility, fallback, or client-side workaround code for backend gaps.
 - Commit secrets or `.env` files.
@@ -193,7 +187,6 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 ## Scoped instructions
 
-- `packages/ui/AGENTS.md`: design system contract
-- `contracts/AGENTS.md`: snapshots, generation, operation registry
+- `packages/ui/AGENTS.md`: design system rules
 - `domains/AGENTS.md`: domain module shape and data rules
 - `tooling/AGENTS.md`: writing and changing gates

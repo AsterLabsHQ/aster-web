@@ -13,9 +13,7 @@
     "../../apps/storybook/src/foundation.stories.tsx",
     "node_modules/react/jsx-dev-runtime.js",
     "node_modules/react/cjs/react-jsx-dev-runtime.production.js",
-    "node_modules/scheduler/cjs/scheduler.development.js",
-    "node_modules/ajv/dist/compile/index.js",
-    "node_modules/ajv-formats/dist/index.js"
+    "node_modules/scheduler/cjs/scheduler.development.js"
   ],
   "STATIC_LEAK": ["src/home.tsx"],
   "UNRESOLVED_OWNER": ["src/missing.ts", "../../packages/tokens/generate.mjs"]

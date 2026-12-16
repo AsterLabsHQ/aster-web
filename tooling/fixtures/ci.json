@@ -3,36 +3,8 @@
   ["CI_TRIGGER", "ci/on/push/tags/0", "*"],
   ["CI_MATRIX", "ci/env/MATRIX", "pr"],
   ["CI_ACTION", "ci/jobs/foundation/steps/0/uses", "actions/checkout@main"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/5/run", "echo skip"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/5/if", "false"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/9"],
   ["CI_POLICY", "ci/jobs/browser/strategy/matrix/shard/1"],
   ["CI_ACTION", "ci/jobs/supply/uses", "./other.yml"],
-  [
-    "CI_POLICY",
-    "docker/jobs/smoke/permissions",
-    {
-      "packages": "write"
-    }
-  ],
-  [
-    "CI_POLICY",
-    "docker/jobs/smoke/steps/5",
-    {
-      "with": {
-        "push": true
-      }
-    }
-  ],
-  [
-    "CI_POLICY",
-    "docker/jobs/smoke/steps/5",
-    {
-      "run": "docker push image"
-    }
-  ],
-  ["CI_CONTRACT", "ci/jobs/contract/permissions/packages", "write"],
-  ["CI_CONTRACT", "ci/jobs/contract/permissions/packages"],
   [
     "CI_POLICY",
     "ci/jobs/foundation/permissions",
@@ -40,11 +12,7 @@
       "packages": "read"
     }
   ],
-  ["CI_CONTRACT", "ci/jobs/contract/continue-on-error", true],
   ["CI_POLICY", "ci/jobs/gate/steps/0/if", "false"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/6/run", "echo ok"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/7/run", "echo ok"],
   ["CI_POLICY", "ci/jobs/browser/steps/7/continue-on-error", true],
-  ["CI_POLICY", "ci/jobs/gate/steps/6/run", "echo ok"],
-  ["CI_CONTRACT", "ci/jobs/contract/steps/5/env/GITHUB_TOKEN", "wrong"]
+  ["CI_POLICY", "ci/jobs/gate/steps/6/run", "echo ok"]
 ]

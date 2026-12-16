@@ -1,5 +1,4 @@
 import { projects, workspace } from './projects.mjs'
-import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { globSync } from 'node:fs'
@@ -7,7 +6,7 @@ import { parse } from 'yaml'
 import { read, json, pnpm } from './run.mjs'
 import * as browserPlan from './browser-plan.mjs'
 
-const required = ['foundation', 'contract', 'supply', 'image', 'browser']
+const required = ['foundation', 'supply', 'browser']
 const permissions = { contents: 'read' }
 const node = { NODE_OPTIONS: '--max-old-space-size=3072' }
 const matrix =
@@ -18,7 +17,6 @@ const triggers = {
   workflow_dispatch: null,
   schedule: [{ cron: '15 19 * * *' }],
 }
-const credentials = '${{ secrets.GITHUB_TOKEN }}'
 const failure =
   '${{ always() && (' +
   required
@@ -29,12 +27,9 @@ const common = 'checkout setup corepack install '
 const sequences = {
   foundation:
     common +
-    'chromium check:workspace tokens:check test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:contract-fixtures test:ci-policy check:css check:i18n check:chunks test:components',
-  contract:
-    common + 'base pull attest check:contract-real check:sdk-drift typecheck',
+    'chromium check:workspace tokens:check test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:ci-policy check:css check:i18n check:chunks test:components',
   browser: common + 'baselines browsers build shard upload',
   gate: 'status ' + common + 'download ci:required',
-  smoke: 'checkout setup corepack image:build test:image',
   inventory: common + 'check:supply-chain upload',
 }
 const commands = {
@@ -44,19 +39,10 @@ const commands = {
   browsers: 'pnpm exec playwright install chromium firefox webkit --only-shell',
   baselines: 'node tooling/ci.mjs baselines',
   status: 'exit 1',
-  base: 'bash tooling/contract-base.sh',
-  pull: 'bash tooling/pull-contract.sh',
-  attest: 'bash tooling/verify-provenance.sh',
   shard:
     'pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/2',
 }
 const environments = {
-  base: {
-    BEFORE: '${{ github.event.before }}',
-    PR_BASE: '${{ github.event.pull_request.base.sha }}',
-  },
-  pull: { GITHUB_TOKEN: credentials },
-  attest: { GH_TOKEN: credentials },
   shard: { SHARD_OUTPUT: 'shards/${{ matrix.shard }}.json' },
   'ci:required': { REQUIRED_RESULTS: '${{ toJSON(needs) }}' },
 }
@@ -70,10 +56,7 @@ const actions = {
 function validateStep(step, role, job, path) {
   if (Object.hasOwn(actions, role)) {
     const options = {
-      checkout: {
-        'persist-credentials': false,
-        ...(job === 'contract' ? { 'fetch-depth': 0 } : {}),
-      },
+      checkout: { 'persist-credentials': false },
       setup: { 'node-version-file': '.nvmrc', 'package-manager-cache': false },
       download: { pattern: 'shard-*', path: 'shards', 'merge-multiple': true },
       upload: {
@@ -89,15 +72,12 @@ function validateStep(step, role, job, path) {
     compare(step, { uses: actions[role], with: options[role] }, path)
     return
   }
-  const args = ['check:contract-real', 'check:sdk-drift'].includes(role)
-    ? ' "$RUNNER_TEMP/target" "$RUNNER_TEMP/base"'
-    : ''
   if (!commands[role])
     assert(
       Object.hasOwn(targets, role),
       'CI_SCRIPT package.json#/scripts/' + role,
     )
-  const run = commands[role] ?? 'pnpm run ' + role + args
+  const run = commands[role] ?? 'pnpm run ' + role
   compare(
     step,
     {
@@ -110,7 +90,6 @@ function validateStep(step, role, job, path) {
 }
 const jobs = {
   ci: [...required, 'gate'],
-  docker: ['smoke'],
   security: ['inventory'],
 }
 const controls = {
@@ -120,9 +99,6 @@ const controls = {
     name: 'CI Gate (Required Status Check)',
   },
   browser: { strategy: { 'fail-fast': false, matrix: { shard: [1, 2] } } },
-  contract: {
-    permissions: { ...permissions, packages: 'read' },
-  },
   inventory: { env: node },
 }
 const targets = json('tooling/commands.json')
@@ -134,7 +110,6 @@ const environment = {
 }
 const reusable = {
   supply: './.github/workflows/security.yml',
-  image: './.github/workflows/docker.yml',
 }
 function validate(input) {
   compare(input.hooks, false, 'pnpm-workspace.yaml#/enablePrePostScripts')
@@ -196,7 +171,6 @@ function compare(value, expected, path) {
     ['TRIGGER', '/on/'],
     ['ACTION', '/uses'],
     ['MATRIX', 'MATRIX'],
-    ['CONTRACT', '/contract/'],
     ['POLICY', ''],
   ].find(([, key]) => path.includes(key))
   throw Error('CI_' + rule[0] + ' ' + path)
@@ -223,7 +197,7 @@ const approved = {
 const reviewed = {
   $schema: 'https://turbo.build/schema.json',
   globalDependencies:
-    'pnpm-workspace.yaml tsconfig*.json contracts/** packages/*/src/** domains/*/src/** apps/*/src/** tooling/budgets.json tooling/deps/**'.split(
+    'pnpm-workspace.yaml tsconfig*.json packages/*/src/** domains/*/src/** apps/*/src/** tooling/budgets.json tooling/deps/**'.split(
       ' ',
     ),
   tasks: {
@@ -326,7 +300,7 @@ if (mode === 'test') {
       'CI_TRIGGER ci.yml#/on/' + key,
     )
   const mutations = json('tooling/fixtures/ci.json')
-  assert.equal(mutations.length, 22)
+  assert.equal(mutations.length, 10)
   for (const [rule, field, value] of mutations) {
     const [file, ...keys] = field.split('/')
     const message = rule + ' ' + file + '.yml#/' + keys.join('/')
@@ -345,7 +319,7 @@ if (mode === 'test') {
   for (const path of projects) {
     const prefix = path === '.' ? '' : path + '/'
     const extras =
-      'build postbuild prebuild prelint prepare pretest:unit postcheck:contract-real postbuild:storybook postdev other'.split(
+      'build postbuild prebuild prelint prepare pretest:unit postbuild:storybook postdev other'.split(
         ' ',
       )
     for (const key of new Set([
@@ -370,17 +344,14 @@ if (mode === 'test') {
     reject((input) => {
       input.hooks = hooks
     }, 'CI_POLICY pnpm-workspace.yaml#/enablePrePostScripts')
-  execFileSync('bash', ['tests/ci/contracts.sh'], { stdio: 'inherit' })
   browserPlan.fixtures()
   console.log(
-    'Workflow triggers, actions, contract, permissions, reports and shard fixtures passed',
+    'Workflow triggers, actions, permissions, reports and shard fixtures passed',
   )
 } else if (mode === 'baselines') browserPlan.preflight()
 else if (mode === 'shards')
   browserPlan.verifyShards('.work/local-shards', process.env.MATRIX)
 else if (mode === 'required') {
-  if (process.env.GITHUB_ACTIONS !== 'true')
-    pnpm(['run', 'check:contract-real', ...process.argv.slice(3)])
   gate(JSON.parse(process.env.REQUIRED_RESULTS ?? '{}'))
   const matrix = browserPlan.eventMatrix(
     process.env.GITHUB_EVENT_NAME,

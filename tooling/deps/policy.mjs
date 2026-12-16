@@ -1,13 +1,8 @@
 import { capabilities } from './capabilities.mjs'
 import { posix } from 'node:path'
 import { key } from '../conflicts/scope.mjs'
-import { json, parse, visit } from './source.mjs'
+import { parse, visit } from './source.mjs'
 
-const helpers = json('tooling/budgets.json').shell.entries['packages/transport']
-const compilers =
-  'ajv/dist/2020.js ajv/dist/standalone/index.js ajv-formats @redocly/openapi-core'.split(
-    ' ',
-  )
 const ui = ['@aster/ui', '@aster/ui/cn', '@aster/i18n', 'react']
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
 const model = ['@aster/fields', '@aster/view-model', 'zod']
@@ -36,8 +31,7 @@ const matrix = {
   domain: [...ui, ...foundations],
   data: ['@aster/platform', '@tanstack/react-query'],
   platform: ['@tanstack/react-query', 'zod', 'react'],
-  transport: ['zod', 'openapi-fetch'],
-  api: ['@aster/transport/runtime', '@aster/transport', 'openapi-fetch'],
+  transport: ['zod'],
   i18n: ['react', 'i18next', 'react-i18next'],
   ui: [
     'react',
@@ -57,8 +51,6 @@ const matrix = {
   fields: model,
   'view-model': model,
 }
-// No product SDK or Worker has been approved yet.
-const apiGrants = new Map()
 const loaders = new Map([['apps/web/src/router.tsx', ['./home', './home.tsx']]])
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
@@ -81,18 +73,12 @@ function layer(file) {
     if (file.includes('/model/')) return 'model'
     return 'domain'
   }
-  return name.startsWith('api-') ? 'api' : name
+  return name
 }
 
 export function edge(file, spec, dynamic = false, types = false) {
   const owner = layer(file)
-  if (file === 'packages/transport/src/runtime.ts' && helpers.includes(spec))
-    return
   if (owner === 'tooling') {
-    if (/^(?:ajv(?:-formats)?|@redocly\/openapi-core)(?:\/|$)/.test(spec)) {
-      if (!file.startsWith('tooling/openapi/') || !compilers.includes(spec))
-        return 'ARCH-TOOLING'
-    }
     if (/^@aster\/|\.\.\/(?:apps|domains|packages)\//.test(spec))
       return 'ARCH-TOOLING'
     return
@@ -134,7 +120,6 @@ export function edge(file, spec, dynamic = false, types = false) {
     spec === '@aster/transport'
   )
     return
-  if (owner === 'data' && apiGrants.get(file)?.includes(spec)) return
   if (owner === 'ui') {
     if (spec.startsWith('@base-ui/react/') || spec === '@base-ui/react') return
     if (exceptions[file.split('/')[3].split('.')[0]]?.includes(spec)) return

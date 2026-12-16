@@ -1,9 +1,7 @@
 {
   "ignore": ["tooling/deps/fixtures/**"],
   "workspaces": {
-    "tooling/openapi": { "entry": ["sample.mjs"] },
     ".": {
-      "entry": ["deploy/smoke.js"],
       "ignoreDependencies": [
         "oxlint",
         "oxlint-tsgolint",

@@ -103,8 +103,7 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/.turbo/**",
-    ".work/**",
-    "tests/contracts/**"
+    ".work/**"
   ],
   "overrides": [
     {

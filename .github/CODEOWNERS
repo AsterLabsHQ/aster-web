@@ -1,11 +1,8 @@
 * @dearyangyu
 /.github/ @dearyangyu
-/Dockerfile @dearyangyu
-/deploy/ @dearyangyu
 /package.json @dearyangyu
 /pnpm-lock.yaml @dearyangyu
 /pnpm-workspace.yaml @dearyangyu
 /tooling/ @dearyangyu
-/contracts/ @dearyangyu
 /packages/ui/ @dearyangyu
 **/AGENTS.md @dearyangyu

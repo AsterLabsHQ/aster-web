@@ -1,4 +1,4 @@
-# @aster/ui — design system contract
+# @aster/ui — design system
 
 This package owns the visual language and interaction primitives. Domains consume it and never restyle it.
 
@@ -8,9 +8,9 @@ The owned controls are local Base UI wrappers. No shadcn registry templates have
 
 ## Package boundary
 
-- Do not import from `apps/*`, `domains/*`, `platform`, `api-*`, or `transport`. No routing, session, data fetching, or business types.
+- Do not import from `apps/*`, `domains/*`, `platform`, or `transport`. No routing, session, data fetching, or business types.
 - User-facing text comes in through props.
-- Keep related primitives together and maintain the catalog story and browser tests with their public contract.
+- Keep related primitives together and maintain the catalog story and browser tests with their public API.
 
 ## Target sources for future primitives
 
@@ -62,7 +62,7 @@ Add and test custom conflict groups when custom utilities require them.
 - Domain-facing components expose semantic props only: `variant`, `size`, `tone`, `density`, slot content. They accept no `className`, `style`, `classNames`, slot styles, or unchecked prop spreads. Styling hooks stay package-private.
 - Layout primitives (`Stack`, `Inline`, `Grid`, `Box`) and the approved native layout containers in the policy can receive whitelisted layout classes in domain code.
 - Every drag-based primitive ships its keyboard and menu path. A visible focus indicator stays on the final focusable element.
-- When a public part, prop, or export changes, update its types, the public contract, the story, and the tests in the same change.
+- When a public part, prop, or export changes, update its types, the API documentation, the story, and the tests in the same change.
 
 ## Icons
 

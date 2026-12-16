@@ -64,7 +64,7 @@
     "ARCH-CSS import \"./local\"": "^import \"./local.css\""
   },
   "domains/alpha/src/data/load.ts": {
-    "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/api-core\"",
+    "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/router.tsx": {
@@ -92,9 +92,6 @@
   },
   "apps/storybook/src/controls.tsx": {
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\""
-  },
-  "packages/api-core/src/client.ts": {
-    "ARCH-EDGE import \"@aster/transport\"": "^import \"@aster/identity\""
   },
   "packages/platform/src/session.ts": {
     "ARCH-EDGE import \"@tanstack/react-query\"": "^import \"@aster/identity\""
@@ -146,11 +143,5 @@
       "export function Brand(){return <svg>^<path strokeWidth=\"url(/open/ping)\"/></svg>}",
       "export function Brand(){return <svg>^<path d=\"url(/open/ping)\"/></svg>}"
     ]
-  },
-  "packages/transport/src/runtime.ts": {
-    "ARCH-EDGE import \"ajv/dist/runtime/equal.js\"": "^import \"ajv/dist/compile/index.js\""
-  },
-  "tooling/openapi/sdk.mjs": {
-    "ARCH-TOOLING import \"ajv/dist/standalone/index.js\"": "^import \"ajv\""
   }
 }

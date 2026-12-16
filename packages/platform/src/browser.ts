@@ -39,8 +39,6 @@ export function onPageHide(lock: () => void) {
   window.addEventListener('pagehide', lock)
 }
 
-export function logFailure(
-  code: 'badLink' | 'loadFailure' | 'failure' | 'drift',
-) {
+export function logFailure(code: 'badLink' | 'loadFailure' | 'failure') {
   console.error({ code })
 }

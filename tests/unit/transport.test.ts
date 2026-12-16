@@ -1,20 +1,7 @@
-import { execFileSync } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import {
-  createTransport,
-  HttpError,
-  type Operation,
-  type Validator,
-} from '@aster/transport'
-const errorModule = execFileSync(process.execPath, [
-  'tooling/openapi/sample.mjs',
-  'error',
-])
-const { validate } = (await import(
-  'data:text/javascript;base64,' + errorModule.toString('base64')
-)) as { validate: Validator }
+import { createTransport, HttpError, type Operation } from '@aster/transport'
 
 const server = setupServer()
 const origin = 'https://example.test'
@@ -70,7 +57,7 @@ const options = {
   body: { revision: 'opaque', attempt: 1 },
 }
 function client(operation = write, csrf = () => 'csrf') {
-  return createTransport(new Map([['submit', operation]]), csrf, validate)
+  return createTransport(new Map([['submit', operation]]), csrf)
 }
 
 it('denies unregistered operations, invalid paths and missing write guards before dispatch', async () => {
@@ -176,7 +163,7 @@ it('owns the operation, its conditions and dispatch table before serialization',
     validateBody: (body: unknown) => fields()(body) || fields('attempt')(body),
   }
   const registry = new Map([['submit', operation]])
-  const request = createTransport(registry, () => 'csrf', validate)
+  const request = createTransport(registry, () => 'csrf')
   await expect(request('submit', { ...options, body: {} })).rejects.toThrow(
     'TRANSPORT_PRECONDITION',
   )

@@ -40,7 +40,6 @@ export function Failure({ messageKey: message }: { messageKey: Message }) {
     <Page>
       <ErrorMessage>{title}</ErrorMessage>
       {(message === 'failure' ||
-        message === 'drift' ||
         message === 'loadFailure' ||
         message === 'config') && (
         <Button onClick={reload}>{t('reload')}</Button>

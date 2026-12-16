@@ -17,7 +17,6 @@ const old = [
   'index.html',
   'tsconfig.old.json',
   'vite.config.ts',
-  'contracts/openapi.yaml',
   'package-lock.json',
   'yarn.lock',
   'bun.lock',
@@ -57,7 +56,6 @@ const names = new Set(projects.map((path) => json(path + '/package.json').name))
 assert.equal(names.size, projects.length)
 const isolated = {
   'tooling/conflicts': 'conflicts',
-  'tooling/openapi': 'openapi',
 }
 assert.deepEqual(
   Object.keys(workspace.catalogs).sort(),
@@ -130,10 +128,10 @@ for (const section of sections.all) {
 }
 assert.throws(
   () =>
-    verifyPins('tooling/openapi', {
+    verifyPins('tooling/conflicts', {
       devDependencies: { typescript: 'catalog:' },
     }),
-  /WORKSPACE_PIN tooling\/openapi\/devDependencies\/typescript/,
+  /WORKSPACE_PIN tooling\/conflicts\/devDependencies\/typescript/,
 )
 console.log(
   projects.length,

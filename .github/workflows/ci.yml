@@ -40,45 +40,13 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm run check:unused
       - run: pnpm run test:unit
-      - run: pnpm run test:contract-fixtures
       - run: pnpm run test:ci-policy
       - run: pnpm run check:css
       - run: pnpm run check:i18n
       - run: pnpm run check:chunks
       - run: pnpm run test:components
-  contract:
-    permissions:
-      contents: read
-      packages: read
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: bash tooling/contract-base.sh
-        env:
-          BEFORE: ${{ github.event.before }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-      - run: bash tooling/pull-contract.sh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: bash tooling/verify-provenance.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: pnpm run check:contract-real "$RUNNER_TEMP/target" "$RUNNER_TEMP/base"
-      - run: pnpm run check:sdk-drift "$RUNNER_TEMP/target" "$RUNNER_TEMP/base"
-      - run: pnpm run typecheck
   supply:
     uses: ./.github/workflows/security.yml
-  image:
-    uses: ./.github/workflows/docker.yml
   browser:
     strategy:
       fail-fast: false
@@ -108,11 +76,11 @@ jobs:
           path: shards/*.json
   gate:
     name: CI Gate (Required Status Check)
-    needs: [foundation, contract, supply, image, browser]
+    needs: [foundation, supply, browser]
     if: always()
     runs-on: windows-2025
     steps:
-      - if: ${{ always() && (needs.foundation.result != 'success' || needs.contract.result != 'success' || needs.supply.result != 'success' || needs.image.result != 'success' || needs.browser.result != 'success') }}
+      - if: ${{ always() && (needs.foundation.result != 'success' || needs.supply.result != 'success' || needs.browser.result != 'success') }}
         run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

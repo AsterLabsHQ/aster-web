@@ -22,11 +22,7 @@ export function declarations(file) {
   })
   const emitted = program
     .getSourceFiles()
-    .filter(
-      (s) =>
-        s.isDeclarationFile &&
-        /\/(?:\.types|src\/generated)\//.test(s.fileName),
-    )
+    .filter((s) => s.isDeclarationFile && s.fileName.includes('/.types/'))
   if (!emitted.length || outputs.some((f) => !program.getSourceFile(f)))
     throw Error('TS_EMIT ' + file)
   const diagnostics = emitted.flatMap((s) => [

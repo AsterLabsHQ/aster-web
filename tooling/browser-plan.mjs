@@ -10,7 +10,6 @@ const shell = [
   'missing runtime configuration stops startup',
   'reload after missing configuration',
   'reload after offline import',
-  'contract drift offers a localized refresh',
   'a missing lazy chunk preserves the tab',
   'offline import',
   'module execution error',

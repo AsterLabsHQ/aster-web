@@ -22,12 +22,7 @@
         "tailwind-merge"
       ],
       "packages/platform": ["@tanstack/react-query"],
-      "packages/i18n": ["react-i18next", "i18next"],
-      "packages/transport": [
-        "ajv/dist/runtime/equal.js",
-        "ajv/dist/runtime/ucs2length.js",
-        "ajv-formats/dist/formats.js"
-      ]
+      "packages/i18n": ["react-i18next", "i18next"]
     }
   },
   "unverified": {

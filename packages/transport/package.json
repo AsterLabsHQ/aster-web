@@ -3,12 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./runtime": "./src/runtime.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "ajv": "catalog:",
-    "ajv-formats": "catalog:",
     "zod": "catalog:"
   }
 }

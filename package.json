@@ -31,17 +31,11 @@
     "test:ci-policy": "node tooling/ci.mjs test",
     "ci:required": "node tooling/ci.mjs required",
     "check:supply-chain": "node tooling/supply.mjs",
-    "image:build": "docker build -t aster-web:smoke .",
-    "test:image": "node deploy/test-image.mjs",
     "test:shell": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit/shell.test.ts",
     "test:transport": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit/transport.test.ts",
     "test:session": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit/session.test.ts",
     "test:lifecycle": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit/lifecycle.test.ts",
-    "test:unit": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit",
-    "test:contract-fixtures": "node tooling/openapi/index.mjs fixtures",
-    "check:contract-real": "node tooling/openapi/index.mjs real",
-    "generate:sdk": "node tooling/openapi/index.mjs generate",
-    "check:sdk-drift": "node tooling/openapi/index.mjs drift"
+    "test:unit": "vitest run --config vitest.config.ts --maxWorkers=2 tests/unit"
   },
   "devDependencies": {
     "@aster/identity": "workspace:*",

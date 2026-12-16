@@ -1,9 +1,0 @@
-import { createSdk } from './operations.js'
-
-const client = createSdk(() => 'csrf')
-export function ping(): Promise<string | null> {
-  return client.ping()
-}
-
-export const document = client.document
-export { events } from './operations.js'

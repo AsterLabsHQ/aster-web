@@ -23,12 +23,6 @@ export function validAddress({
 
 export class AssetLoadFailure extends Error {}
 export function errorMessage(error: unknown) {
-  if (
-    error instanceof Error &&
-    'kind' in error &&
-    error.kind === 'contract-drift'
-  )
-    return 'drift'
   if (error instanceof AssetLoadFailure) return 'loadFailure'
   if (
     error instanceof z.ZodError ||

@@ -2,9 +2,9 @@
 
 ## Current coverage
 
-See the root command table for tested examples. Application source checks combine workspace entries, source enumeration and the resolved dependency graph. Tool scripts receive separate syntax and import checks. The suppression scan recognizes specified lint, TypeScript and Vite comments. Review all other bypasses manually. Browser and image results require their respective environments.
+See the root command table for tested examples. Application source checks combine workspace entries, source enumeration and the resolved dependency graph. Tool scripts receive separate syntax and import checks. The suppression scan recognizes specified lint, TypeScript and Vite comments. Review all other bypasses manually. See the README for browser setup.
 
-Use the shared scope, property key and TypeScript expression helpers in `conflicts/scope.mjs`. Source fixture tables under `tooling/fixtures` pair legal and illegal snippets with expected diagnostics. Each source case key combines a rule ID, a space and a valid snippet. Its value supplies one or more mutations. A caret marks each expected start column. Structural tables use a valid control in their harness. Unbound values, native JSX attributes and bulk write targets require explicit authorization. TypeScript resolves DOM members by their declarations, including mapped properties and direct or spread JSX attributes on viable branches of the contextual union. UI may hold refs and call registered members. Registered host adapters have file-specific permissions. Geometry checks admit the registered direct numeric setter form. Review new host adapters, erased types and indirect capability flow manually. Review every change to the workflow command inventory, script implementations, package grants and provenance step independently. Static checks cannot establish remote job results, third-party behavior or service worker activity.
+Use the shared scope, property key and TypeScript expression helpers in `conflicts/scope.mjs`. Source fixture tables under `tooling/fixtures` pair legal and illegal snippets with expected diagnostics. Each source case key combines a rule ID, a space and a valid snippet. Its value supplies one or more mutations. A caret marks each expected start column. Structural tables use a valid control in their harness. Unbound values, native JSX attributes and bulk write targets require explicit authorization. TypeScript resolves DOM members by their declarations, including mapped properties and direct or spread JSX attributes on viable branches of the contextual union. UI may hold refs and call registered members. Registered host adapters have file-specific permissions. Geometry checks admit the registered direct numeric setter form. Review new host adapters, erased types and indirect capability flow manually. Review every change to the workflow command inventory, script implementations and workflow permissions independently. Static checks cannot establish remote job results, third-party behavior or service worker activity.
 
 Review assignment destructuring of DOM values separately from declarations and direct member accesses.
 
@@ -20,7 +20,7 @@ ID references are checked through text content, text attributes and exposed AX t
 
 Check each workspace script table. The gate checks the root turbo.json and dry-run task IDs, commands and dependencies. Review package-level cache overrides separately. The policy does not prove what a command does internally. Verify dependencies and source changes separately.
 
-The catalog pins reviewed Redocly and Ajv tooling. The source check restricts their compiler imports to the OpenAPI tools. Only transport's runtime entry exposes the reviewed Ajv helpers and standalone format definitions. The chunk check resolves those entries using production conditions. Catalog membership and license inventory alone do not grant import approval.
+Catalog membership and license inventory alone do not grant import approval.
 
 ## Requirements when writing a gate
 
