@@ -40,7 +40,7 @@ const components = {
   Scope: 'theme density',
   Tabs: 'value defaultValue variant onValueChange',
   Tab: 'value',
-  TabPanel: 'value',
+  TabPanel: 'value focusable',
   Checkbox: 'checked onCheckedChange',
   Tag: 'hue variant',
   StatusDot: 'hue',

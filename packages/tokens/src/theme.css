@@ -58,6 +58,8 @@
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-scrollbar-thumb: var(--scrollbar-thumb);
+  --color-scrollbar-thumb-hover: var(--scrollbar-thumb-hover);
   --color-scrim: var(--scrim);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
@@ -176,9 +178,11 @@
   --transition-duration-fast: var(--aster-transition-duration-fast);
   --transition-duration-base: var(--aster-transition-duration-base);
   --transition-duration-slow: var(--aster-transition-duration-slow);
+  --transition-delay-intent: var(--aster-transition-delay-intent);
   --ease-enter: var(--aster-ease-enter);
   --ease-exit: var(--aster-ease-exit);
   --animate-spin: var(--aster-animate-spin);
+  --animate-pulse: var(--aster-animate-pulse);
   --z-index-sticky: var(--aster-z-index-sticky);
   --z-index-drawer: var(--aster-z-index-drawer);
   --z-index-popover: var(--aster-z-index-popover);
@@ -230,9 +234,11 @@
   --aster-transition-duration-fast: 100ms;
   --aster-transition-duration-base: 150ms;
   --aster-transition-duration-slow: 200ms;
+  --aster-transition-delay-intent: 250ms;
   --aster-ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --aster-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --aster-animate-spin: aster-spin 800ms linear infinite;
+  --aster-animate-pulse: aster-pulse 1600ms ease-in-out infinite;
   --aster-z-index-sticky: 10;
   --aster-z-index-drawer: 40;
   --aster-z-index-popover: 50;
@@ -247,6 +253,7 @@
   --timeline-header-h: 3.5rem;
   --timeline-group-h: 2.75rem;
   --timeline-pane-min: 6rem;
+  --timeline-strip-min: 0.5rem;
   --shell-rail: 3.75rem;
   --shell-sidebar: 14rem;
   --shell-sidebar-min: 12.5rem;
@@ -287,6 +294,8 @@
   --border-strong: #868d98;
   --input: #868d98;
   --ring: #4b5bdc;
+  --scrollbar-thumb: #868d98;
+  --scrollbar-thumb-hover: #6b727d;
   --scrim: #14182066;
   --primary: #4b5bdc;
   --primary-hover: #3846b8;
@@ -396,6 +405,8 @@
   --border-strong: #6b7280;
   --input: #6b7280;
   --ring: #9aa5ff;
+  --scrollbar-thumb: #6b7280;
+  --scrollbar-thumb-hover: #858c97;
   --scrim: #000000a3;
   --primary: #4b5bdc;
   --primary-hover: #4251cf;
@@ -481,5 +492,10 @@
 @keyframes aster-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes aster-pulse {
+  50% {
+    opacity: 0.5;
   }
 }

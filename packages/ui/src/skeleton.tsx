@@ -8,7 +8,7 @@ export type SkeletonProps = {
   size?: SkeletonSize
 }
 
-const skeleton = cva('block bg-muted', {
+const skeleton = cva('block bg-muted motion-safe:animate-pulse', {
   variants: {
     shape: {
       text: 'w-full rounded-xs',

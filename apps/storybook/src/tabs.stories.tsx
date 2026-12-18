@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { StoryLocale, useCountFormat } from './story-locale'
 import { useMessages } from '@aster/i18n'
-import { Button, Scope, Stack, Tab, TabList, TabPanel, Tabs } from '@aster/ui'
+import {
+  Button,
+  Scope,
+  Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  usePrefersReducedMotion,
+} from '@aster/ui'
 import { Panel, ThemePair } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
@@ -25,73 +34,97 @@ function TabsExamples({
     <Scope density={density} theme={theme}>
       <Panel title={title}>
         <Stack className="gap-6">
-          <Tabs value={view} onValueChange={setView} variant="view">
-            <Stack className="gap-3">
-              <TabList label={t('tabsViewList')}>
-                <Tab
-                  value="table"
-                  count={0}
-                  countLabel={t('tabCount', { count: 0 })}
-                  formatCount={formatCount}
-                >
-                  {t('tabTable')}
-                </Tab>
-                <Tab
-                  value="board"
-                  count={3}
-                  countLabel={t('tabCount', { count: 3 })}
-                  formatCount={formatCount}
-                >
-                  {t('tabBoard')}
-                </Tab>
-                <Tab value="timeline">{t('tabTimeline')}</Tab>
-                <Tab value="metrics" disabled>
-                  {t('tabMetrics')}
-                </Tab>
-              </TabList>
-              <TabPanel value="table">
-                <p>{t('tabPanelTable')}</p>
-              </TabPanel>
-              <TabPanel value="board">
-                <p>{t('tabPanelBoard')}</p>
-              </TabPanel>
-              <TabPanel value="timeline">
-                <p>{t('tabPanelTimeline')}</p>
-              </TabPanel>
-            </Stack>
-          </Tabs>
-          <Tabs defaultValue="details" variant="section">
-            <Stack className="gap-3">
-              <TabList label={t('tabsSectionList')}>
-                <Tab value="details">{t('tabDetails')}</Tab>
-                <Tab
-                  value="activity"
-                  count={123}
-                  countLabel={t('tabCount', { count: 123 })}
-                  formatCount={formatCount}
-                >
-                  {t('tabActivity')}
-                </Tab>
-                <Tab
-                  value="comments"
-                  count={1}
-                  countLabel={t('tabCount', { count: 1 })}
-                  formatCount={formatCount}
-                >
-                  {t('tabComments')}
-                </Tab>
-              </TabList>
-              <TabPanel value="details">
-                <p>{t('tabPanelDetails')}</p>
-              </TabPanel>
-              <TabPanel value="activity">
-                <p>{t('tabPanelActivity')}</p>
-              </TabPanel>
-              <TabPanel value="comments">
-                <p>{t('tabPanelComments')}</p>
-              </TabPanel>
-            </Stack>
-          </Tabs>
+          <div data-testid={theme + '-tabs-view'}>
+            <Tabs value={view} onValueChange={setView} variant="view">
+              <Stack className="gap-3">
+                <TabList label={t('tabsViewList')}>
+                  <Tab
+                    value="table"
+                    count={0}
+                    countLabel={t('tabCount', { count: 0 })}
+                    formatCount={formatCount}
+                  >
+                    {t('tabTable')}
+                  </Tab>
+                  <Tab
+                    value="board"
+                    count={3}
+                    countLabel={t('tabCount', { count: 3 })}
+                    formatCount={formatCount}
+                  >
+                    {t('tabBoard')}
+                  </Tab>
+                  <Tab value="timeline">{t('tabTimeline')}</Tab>
+                  <Tab value="metrics" disabled>
+                    {t('tabMetrics')}
+                  </Tab>
+                </TabList>
+                <TabPanel value="table">
+                  <p>{t('tabPanelTable')}</p>
+                </TabPanel>
+                <TabPanel value="board">
+                  <p>{t('tabPanelBoard')}</p>
+                </TabPanel>
+                <TabPanel value="timeline">
+                  <p>{t('tabPanelTimeline')}</p>
+                </TabPanel>
+              </Stack>
+            </Tabs>
+          </div>
+          <div data-testid={theme + '-tabs-section'}>
+            <Tabs defaultValue="details" variant="section">
+              <Stack className="gap-3">
+                <TabList label={t('tabsSectionList')}>
+                  <Tab value="details">{t('tabDetails')}</Tab>
+                  <Tab
+                    value="activity"
+                    count={123}
+                    countLabel={t('tabCount', { count: 123 })}
+                    formatCount={formatCount}
+                  >
+                    {t('tabActivity')}
+                  </Tab>
+                  <Tab
+                    value="comments"
+                    count={1}
+                    countLabel={t('tabCount', { count: 1 })}
+                    formatCount={formatCount}
+                  >
+                    {t('tabComments')}
+                  </Tab>
+                </TabList>
+                <TabPanel value="details">
+                  <p>{t('tabPanelDetails')}</p>
+                </TabPanel>
+                <TabPanel value="activity">
+                  <p>{t('tabPanelActivity')}</p>
+                </TabPanel>
+                <TabPanel value="comments">
+                  <p>{t('tabPanelComments')}</p>
+                </TabPanel>
+              </Stack>
+            </Tabs>
+          </div>
+          <div data-testid={theme + '-tabs-segmented'}>
+            <Tabs defaultValue="split" variant="segmented">
+              <Stack className="gap-3">
+                <TabList label={t('tabsSegmentedList')}>
+                  <Tab value="table">{t('timelineModeTable')}</Tab>
+                  <Tab value="split">{t('timelineModeSplit')}</Tab>
+                  <Tab value="timeline">{t('timelineModeTimeline')}</Tab>
+                </TabList>
+                <TabPanel value="table" focusable={false}>
+                  <p>{t('tabPanelTable')}</p>
+                </TabPanel>
+                <TabPanel value="split" focusable={false}>
+                  <p>{t('tabPanelBoard')}</p>
+                </TabPanel>
+                <TabPanel value="timeline" focusable={false}>
+                  <p>{t('tabPanelTimeline')}</p>
+                </TabPanel>
+              </Stack>
+            </Tabs>
+          </div>
         </Stack>
       </Panel>
     </Scope>
@@ -128,6 +161,10 @@ export const All: StoryObj<typeof meta> = {
       )
     }
     for (const [
+      themeKey,
+      viewList,
+      sectionList,
+      segmentedList,
       table,
       board,
       timeline,
@@ -137,8 +174,15 @@ export const All: StoryObj<typeof meta> = {
       details,
       activity,
       activityPanel,
+      modeTable,
+      modeSplit,
+      modeTimeline,
     ] of [
       [
+        'light',
+        'View tabs',
+        'Section tabs',
+        'Layout modes',
         'Table',
         'Board 3 items',
         'Timeline',
@@ -148,8 +192,15 @@ export const All: StoryObj<typeof meta> = {
         'Details',
         'Activity 123 items',
         'Activity stream content',
+        'Table',
+        'Table + Timeline',
+        'Timeline',
       ],
       [
+        'dark',
+        '视图切换',
+        '分区切换',
+        '布局模式',
         '表格',
         '看板 3 项',
         '时间线',
@@ -159,14 +210,42 @@ export const All: StoryObj<typeof meta> = {
         '基本信息',
         '动态记录 123 项',
         '动态流内容',
+        '仅表格',
+        '表格与时间线',
+        '仅时间线',
       ],
     ] as const) {
-      const tableTab = canvas.getByRole('tab', { name: table })
-      const boardTab = canvas.getByRole('tab', { name: board })
+      const viewScope = within(canvas.getByTestId(themeKey + '-tabs-view'))
+      const sectionScope = within(
+        canvas.getByTestId(themeKey + '-tabs-section'),
+      )
+      const segmentedScope = within(
+        canvas.getByTestId(themeKey + '-tabs-segmented'),
+      )
+      const viewTabList = viewScope.getByRole('tablist', { name: viewList })
+      const sectionTabList = sectionScope.getByRole('tablist', {
+        name: sectionList,
+      })
+      const segmentedTabList = segmentedScope.getByRole('tablist', {
+        name: segmentedList,
+      })
+      await expect(
+        within(viewTabList).queryByTestId('tabs-indicator'),
+      ).toBeNull()
+      await expect(
+        within(sectionTabList).queryByTestId('tabs-indicator'),
+      ).toBeNull()
+      const indicator = within(segmentedTabList).getByTestId('tabs-indicator')
+      await expect(indicator).toHaveAttribute('data-tabs-indicator', '')
+
+      const tableTab = within(viewTabList).getByRole('tab', { name: table })
+      const boardTab = within(viewTabList).getByRole('tab', { name: board })
       await expect(within(boardTab).getByText('3')).toBeVisible()
       await expect(within(tableTab).queryByText('0')).toBeNull()
-      const timelineTab = canvas.getByRole('tab', { name: timeline })
-      const metricsTab = canvas.getByRole('tab', { name: metrics })
+      const timelineTab = within(viewTabList).getByRole('tab', {
+        name: timeline,
+      })
+      const metricsTab = within(viewTabList).getByRole('tab', { name: metrics })
       await expect(tableTab).toHaveAttribute('aria-selected', 'true')
       await expect(tableTab).toHaveAttribute('data-active')
       await expect(metricsTab).toHaveAttribute('data-disabled')
@@ -176,13 +255,21 @@ export const All: StoryObj<typeof meta> = {
       await userEvent.keyboard('{Enter}')
       await expect(boardTab).toHaveAttribute('aria-selected', 'true')
       await expect(boardTab).toHaveAttribute('data-active')
-      await expect(canvas.getByText(boardPanel)).toBeVisible()
+      await expect(
+        viewScope.getByRole('tabpanel', { name: board }),
+      ).toHaveTextContent(boardPanel)
       await userEvent.click(timelineTab)
       await expect(timelineTab).toHaveAttribute('aria-selected', 'true')
-      await expect(canvas.getByText(timelinePanel)).toBeVisible()
+      await expect(
+        viewScope.getByRole('tabpanel', { name: timeline }),
+      ).toHaveTextContent(timelinePanel)
 
-      const detailsTab = canvas.getByRole('tab', { name: details })
-      const activityTab = canvas.getByRole('tab', { name: activity })
+      const detailsTab = within(sectionTabList).getByRole('tab', {
+        name: details,
+      })
+      const activityTab = within(sectionTabList).getByRole('tab', {
+        name: activity,
+      })
       await expect(within(activityTab).getByText('99+')).toBeVisible()
       await expect(detailsTab).toHaveAttribute('data-active')
       await userEvent.click(detailsTab)
@@ -191,7 +278,37 @@ export const All: StoryObj<typeof meta> = {
       await userEvent.keyboard('{Enter}')
       await expect(activityTab).toHaveAttribute('aria-selected', 'true')
       await expect(activityTab).toHaveAttribute('data-active')
-      await expect(canvas.getByText(activityPanel)).toBeVisible()
+      await expect(
+        sectionScope.getByRole('tabpanel', { name: activity }),
+      ).toHaveTextContent(activityPanel)
+
+      const segTable = within(segmentedTabList).getByRole('tab', {
+        name: modeTable,
+      })
+      const segSplit = within(segmentedTabList).getByRole('tab', {
+        name: modeSplit,
+      })
+      const segTimeline = within(segmentedTabList).getByRole('tab', {
+        name: modeTimeline,
+      })
+      await expect(segSplit).toHaveAttribute('aria-selected', 'true')
+      await expect(segSplit).toHaveAttribute('data-active')
+      const splitPanel = segmentedScope.getByRole('tabpanel', {
+        name: modeSplit,
+      })
+      await expect(splitPanel).toHaveAttribute('tabindex', '-1')
+      await expect(splitPanel).toHaveTextContent(boardPanel)
+      await userEvent.click(segTable)
+      await expect(segTable).toHaveAttribute('aria-selected', 'true')
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+      await expect(segTimeline).toHaveFocus()
+      await userEvent.keyboard('{Enter}')
+      await expect(segTimeline).toHaveAttribute('aria-selected', 'true')
+      const segTimelinePanel = segmentedScope.getByRole('tabpanel', {
+        name: modeTimeline,
+      })
+      await expect(segTimelinePanel).toHaveAttribute('tabindex', '-1')
+      await expect(segTimelinePanel).toHaveTextContent(timelinePanel)
     }
   },
 }
@@ -291,5 +408,27 @@ export const NoSelection: StoryObj<typeof meta> = {
         'Board view content',
       )
     }
+  },
+}
+
+function MotionPreferenceProbe() {
+  const t = useMessages()
+  const reduced = usePrefersReducedMotion()
+  return (
+    <Scope theme="light" density="comfortable">
+      <output>{t(reduced ? 'motionReduced' : 'motionStandard')}</output>
+    </Scope>
+  )
+}
+
+export const ReducedMotion: StoryObj<typeof meta> = {
+  render: () => (
+    <StoryLocale locale="en">
+      <MotionPreferenceProbe />
+    </StoryLocale>
+  ),
+  play: async ({ canvas }) => {
+    const status = canvas.getByRole('status')
+    await expect(status).toHaveTextContent(/Standard motion|Reduced motion/)
   },
 }

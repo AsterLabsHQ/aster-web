@@ -125,6 +125,17 @@ const PAN_MEMBERS = new Set([
   'removeEventListener',
   'scrollLeft',
 ])
+const MOTION_FILE = 'packages/ui/src/motion.ts'
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+const MOTION_MEMBERS = new Set([
+  'matchMedia',
+  'matches',
+  'addEventListener',
+  'removeEventListener',
+  'addListener',
+  'removeListener',
+  'onchange',
+])
 
 const grants = {
   __proto__: null,
@@ -377,6 +388,227 @@ function panBridgeMember(approved, member, key) {
   if (kind === 'scrollLeft') return key === 'Element.scrollLeft'
   return false
 }
+
+function collectReducedMotion(file, source, checker) {
+  const approved = new Map()
+  if (file !== MOTION_FILE) return approved
+  const subscribers = []
+  const readers = []
+
+  function isGlobalWindow(node) {
+    if (!ts.isIdentifier(node) || node.text !== 'window') return false
+    const sym = checker.getSymbolAtLocation(node)
+    return Boolean(sym?.declarations?.some(dom))
+  }
+
+  function isReducedMotionCall(call, matchMember) {
+    if (
+      !ts.isCallExpression(call) ||
+      ts.isOptionalChain(call) ||
+      call.expression !== matchMember ||
+      call.typeArguments ||
+      call.arguments.length !== 1 ||
+      !isGlobalWindow(matchMember.expression)
+    )
+      return false
+    const [arg] = call.arguments
+    return ts.isStringLiteral(arg) && arg.text === REDUCED_MOTION_QUERY
+  }
+
+  function constQuerySymbol(matchCall, fn) {
+    const decl = matchCall.parent
+    if (
+      !ts.isVariableDeclaration(decl) ||
+      decl.initializer !== matchCall ||
+      !ts.isIdentifier(decl.name) ||
+      decl.type ||
+      !ts.isVariableDeclarationList(decl.parent) ||
+      (decl.parent.flags & ts.NodeFlags.Const) === 0 ||
+      decl.parent.declarations.length !== 1 ||
+      enclosingFn(decl) !== fn
+    )
+      return undefined
+    const sym = checker.getSymbolAtLocation(decl.name)
+    if (!sym || sym.declarations?.length !== 1) return undefined
+    if (isReassigned(sym, fn, checker)) return undefined
+    return sym
+  }
+
+  function handlerTarget(id, fn) {
+    const paramSym = directParam(id, fn, checker)
+    if (paramSym) {
+      if (isReassigned(paramSym, fn, checker)) return undefined
+      return { sym: paramSym, decl: undefined }
+    }
+    if (!ts.isIdentifier(id)) return undefined
+    const sym = checker.getSymbolAtLocation(id)
+    if (!sym || sym.declarations?.length !== 1) return undefined
+    const [decl] = sym.declarations
+    if (
+      !ts.isFunctionDeclaration(decl) ||
+      !decl.body ||
+      enclosingFn(decl) !== fn ||
+      isReassigned(sym, fn, checker)
+    )
+      return undefined
+    return { sym, decl }
+  }
+
+  function inspectFn(fn) {
+    if (!fn.body) return
+    const matchAccesses = [],
+      matchesAccesses = [],
+      adds = [],
+      removes = []
+    let invalid = false
+    function walk(node) {
+      if (ts.isPropertyAccessExpression(node) && !ts.isOptionalChain(node)) {
+        const name = node.name.text
+        if (name === 'matchMedia') matchAccesses.push(node)
+        else if (name === 'matches') matchesAccesses.push(node)
+        else if (name === 'addEventListener') adds.push(node)
+        else if (name === 'removeEventListener') removes.push(node)
+        else if (MOTION_MEMBERS.has(name)) invalid = true
+      } else if (
+        ts.isPropertyAccessExpression(node) &&
+        ts.isOptionalChain(node)
+      ) {
+        if (MOTION_MEMBERS.has(node.name.text)) invalid = true
+      } else if (ts.isElementAccessExpression(node)) {
+        const arg = node.argumentExpression
+        if (
+          ts.isStringLiteral(arg)
+            ? MOTION_MEMBERS.has(arg.text)
+            : !ts.isNumericLiteral(arg)
+        )
+          invalid = true
+      } else if (
+        ts.isBindingElement(node) &&
+        ts.isObjectBindingPattern(node.parent)
+      ) {
+        const prop = (
+          node.propertyName?.expression ??
+          node.propertyName ??
+          node.name
+        ).text
+        if (MOTION_MEMBERS.has(prop)) invalid = true
+      }
+      ts.forEachChild(node, walk)
+    }
+    walk(fn.body)
+    if (invalid || matchAccesses.length !== 1) return
+    const [matchMember] = matchAccesses
+    const matchCall = matchMember.parent
+    if (
+      !isReducedMotionCall(matchCall, matchMember) ||
+      enclosingFn(matchCall) !== fn
+    )
+      return
+
+    if (adds.length === 0 && removes.length === 0) {
+      if (matchesAccesses.length !== 1) return
+      const [matchesMember] = matchesAccesses
+      if (enclosingFn(matchesMember) !== fn || isWriteTarget(matchesMember))
+        return
+      if (matchesMember.expression !== matchCall) {
+        const querySym = constQuerySymbol(matchCall, fn)
+        if (
+          !querySym ||
+          !ts.isIdentifier(matchesMember.expression) ||
+          checker.getSymbolAtLocation(matchesMember.expression) !== querySym
+        )
+          return
+      }
+      readers.push([
+        [matchMember, 'matchMedia'],
+        [matchesMember, 'matches'],
+      ])
+      return
+    }
+
+    if (adds.length !== 1 || removes.length !== 1 || matchesAccesses.length > 1)
+      return
+    const querySym = constQuerySymbol(matchCall, fn)
+    if (!querySym) return
+    if (matchesAccesses.length === 1) {
+      const [matchesMember] = matchesAccesses
+      if (
+        isWriteTarget(matchesMember) ||
+        !ts.isIdentifier(matchesMember.expression) ||
+        checker.getSymbolAtLocation(matchesMember.expression) !== querySym
+      )
+        return
+    }
+    const [addMember] = adds
+    const [removeMember] = removes
+    const addCall = addMember.parent
+    const removeCall = removeMember.parent
+    if (
+      !ts.isCallExpression(addCall) ||
+      ts.isOptionalChain(addCall) ||
+      addCall.expression !== addMember ||
+      addCall.typeArguments ||
+      addCall.arguments.length !== 2 ||
+      enclosingFn(addCall) !== fn ||
+      !ts.isIdentifier(addMember.expression) ||
+      checker.getSymbolAtLocation(addMember.expression) !== querySym
+    )
+      return
+    const [addEvent, addHandler] = addCall.arguments
+    if (!ts.isStringLiteral(addEvent) || addEvent.text !== 'change') return
+    const handler = handlerTarget(addHandler, fn)
+    if (!handler) return
+    if (
+      !ts.isCallExpression(removeCall) ||
+      ts.isOptionalChain(removeCall) ||
+      removeCall.expression !== removeMember ||
+      removeCall.typeArguments ||
+      removeCall.arguments.length !== 2 ||
+      (handler.decl !== undefined && isWithin(removeCall, handler.decl)) ||
+      !ts.isIdentifier(removeMember.expression) ||
+      checker.getSymbolAtLocation(removeMember.expression) !== querySym
+    )
+      return
+    const [removeEvent, removeHandler] = removeCall.arguments
+    if (
+      !ts.isStringLiteral(removeEvent) ||
+      removeEvent.text !== 'change' ||
+      !ts.isIdentifier(removeHandler) ||
+      checker.getSymbolAtLocation(removeHandler) !== handler.sym
+    )
+      return
+    const entries = [
+      [matchMember, 'matchMedia'],
+      [addMember, 'add'],
+      [removeMember, 'remove'],
+    ]
+    if (matchesAccesses.length === 1)
+      entries.push([matchesAccesses[0], 'matches'])
+    subscribers.push(entries)
+  }
+
+  function visitFns(node) {
+    if (ts.isFunctionLike(node)) inspectFn(node)
+    ts.forEachChild(node, visitFns)
+  }
+  visitFns(source)
+  if (subscribers.length === 1)
+    for (const [node, kind] of subscribers[0]) approved.set(node, kind)
+  if (readers.length === 1)
+    for (const [node, kind] of readers[0]) approved.set(node, kind)
+  return approved
+}
+
+function reducedMotionMember(approved, member, key) {
+  const kind = approved.get(member)
+  if (kind === 'matchMedia') return key === 'Window.matchMedia'
+  if (kind === 'matches') return key === 'MediaQueryList.matches'
+  if (kind === 'add')
+    return /^(?:EventTarget|MediaQueryList)\.addEventListener$/.test(key)
+  if (kind === 'remove')
+    return /^(?:EventTarget|MediaQueryList)\.removeEventListener$/.test(key)
+  return false
+}
 const dom = (d) =>
   /\/lib\.dom(?:\.[^/]+)?\.d\.ts$/.test(d.getSourceFile().fileName)
 const branches = (type) => (type.isUnion() ? type.types : [type])
@@ -423,7 +655,8 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
     const receivers = new Map(),
       issues = new Map(),
       styles = new Set(),
-      panBridge = collectPanBridge(file, source, checker)
+      panBridge = collectPanBridge(file, source, checker),
+      reducedMotion = collectReducedMotion(file, source, checker)
     function deny(n, detail, id = 'ARCH-DOM') {
       const start = n.getStart()
       const { line, character } = source.getLineAndCharacterOfPosition(start)
@@ -444,6 +677,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           d.name?.getText()
         if (allowed.includes(key)) continue
         if (panBridgeMember(panBridge, n, key)) continue
+        if (reducedMotionMember(reducedMotion, n, key)) continue
         if (
           key === 'CSSStyleDeclarationBase.setProperty' &&
           ts.isPropertyAccessExpression(n) &&

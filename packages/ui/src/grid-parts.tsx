@@ -1,14 +1,10 @@
 import type { OptionHue } from '@aster/tokens'
-import {
-  ArrowUp,
-  SquareCheck,
-  ChevronDown,
-  ChevronRight,
-} from '@aster/ui/icons'
+import { ArrowUp, SquareCheck, ChevronRight } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { TooltipPortal } from './tooltip'
 import { cva } from 'class-variance-authority'
+import { cn } from './cn'
 import {
   Fragment,
   createContext,
@@ -124,6 +120,7 @@ export function GridFrame({
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
   return (
     <div
+      data-aster-scroll={embedded ? undefined : ''}
       className={
         embedded
           ? 'relative w-full min-w-0 overflow-x-clip overflow-y-visible'
@@ -225,6 +222,7 @@ export function GridRoot({
         aria-multiselectable={true}
         aria-activedescendant={activeId}
         tabIndex={0}
+        data-aster-scroll={embedded ? undefined : ''}
         onKeyDown={onKey}
         onFocus={handleFocus}
         onPointerDown={focusGrid}
@@ -243,6 +241,7 @@ export function GridRoot({
       aria-multiselectable={true}
       aria-activedescendant={activeId}
       tabIndex={0}
+      data-aster-scroll={embedded ? undefined : ''}
       onKeyDown={onKey}
       onFocus={handleFocus}
       onPointerDown={focusGrid}
@@ -423,7 +422,7 @@ const cell = cva(
         flow: 'relative',
         panned: 'relative translate-x-(--grid-x)',
       },
-      header: { true: 'bg-sunken font-medium', false: '' },
+      header: { true: 'group bg-sunken font-medium', false: '' },
       align: { start: 'text-left', end: 'justify-end text-end' },
     },
     compoundVariants: [
@@ -569,7 +568,16 @@ export function GridToggle({
       onClick={onToggle}
       className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
     >
-      {expanded ? <ChevronDown size="sm" /> : <ChevronRight size="sm" />}
+      <span
+        aria-hidden="true"
+        data-grid-chevron=""
+        className={cn(
+          'inline-flex shrink-0 motion-safe:transition-transform motion-safe:duration-base motion-safe:ease-enter',
+          expanded && 'rotate-90',
+        )}
+      >
+        <ChevronRight size="sm" />
+      </span>
     </BaseButton>
   )
 }
@@ -636,8 +644,18 @@ export function GridHeaderLabel({
   return (
     <>
       <span className="min-w-0 truncate">{children}</span>
-      {sort === 'ascending' && <ArrowUp size="xs" />}
-      {sort === 'descending' && <ChevronDown size="xs" />}
+      {sort !== undefined && (
+        <span
+          aria-hidden="true"
+          data-grid-sort=""
+          className={cn(
+            'inline-flex shrink-0 motion-safe:transition-transform motion-safe:duration-fast motion-safe:ease-enter',
+            sort === 'descending' && 'rotate-180',
+          )}
+        >
+          <ArrowUp size="xs" />
+        </span>
+      )}
     </>
   )
 }

@@ -69,6 +69,12 @@ function referencePairs(expanded) {
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
     3,
   )
+  requirePairs('ring', 'muted', 3)
+  requirePairs(
+    'scrollbar-thumb scrollbar-thumb-hover',
+    rows + ' timeline-nonworking timeline-bar',
+    3,
+  )
   for (const pair of baseline)
     assert.ok(actual.has(pair), 'TOKEN_PAIRS contrast.json:1 restore ' + pair)
 }
@@ -181,6 +187,35 @@ export function fixtures(palette, themes) {
   assert.throws(
     () =>
       mutateComponent((component) => {
+        component['timeline-strip-min'].$value.value = 0
+      }),
+    /TOKEN_FORMAT component\.timeline-strip-min supply a positive dimension/,
+  )
+  const mutateSemantic = (mutate) =>
+    buildInventory(
+      resolveThemes(read('theme.resolver.json'), (file) => {
+        const source = read(file)
+        if (file === 'semantic.tokens.json') mutate(source.semantic)
+        return source
+      }),
+    )
+  assert.throws(
+    () =>
+      mutateSemantic((semantic) => {
+        semantic.delay.intent.$value.value = 0
+      }),
+    /TOKEN_FORMAT semantic\.delay\.intent supply a positive duration/,
+  )
+  assert.throws(
+    () =>
+      mutateSemantic((semantic) => {
+        semantic.animation.pulse.$value.value = 0
+      }),
+    /TOKEN_FORMAT semantic\.animation\.pulse supply a positive duration/,
+  )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
         component['timeline-lane-pad'].compact.$value.value = -2
       }),
     /TOKEN_FORMAT component\.timeline-lane-pad\.compact supply a positive dimension/,
@@ -196,6 +231,7 @@ export function fixtures(palette, themes) {
     'solidTagFocus',
     'iconButtonPressed',
     'sectionTabIndicator',
+    'segmentedTabFocus',
     'timelineBarText',
     'timelineBarMuted',
     'timelineNonworkingMuted',
@@ -204,6 +240,8 @@ export function fixtures(palette, themes) {
     'timelineDiamondOutline',
     'timelineMarkOutline',
     'timelineMarkFocus',
+    'scrollbarThumb',
+    'scrollbarThumbHover',
   ])
   assert.deepEqual(config.control.states.sectionTabIndicator, [
     'selected-foreground',
@@ -262,10 +300,17 @@ export function fixtures(palette, themes) {
     () => same('card-foreground', 'card', 0),
     /TOKEN_CONTRAST contrast.json:1 light card-foreground on card 1\.0000/,
   )
-  for (const [index, theme] of themes.entries())
+  for (const [index, theme] of themes.entries()) {
     assert.throws(() => same('secondary-hover', 'secondary', index), {
       message: `TOKEN_HOVER contrast.json:1 ${theme} distinguish secondary-hover from secondary`,
     })
+    assert.throws(
+      () => same('scrollbar-thumb-hover', 'scrollbar-thumb', index),
+      {
+        message: `TOKEN_HOVER contrast.json:1 ${theme} distinguish scrollbar-thumb-hover from scrollbar-thumb`,
+      },
+    )
+  }
   const check = (fg) =>
     contrast(
       { label: [fg], paper: ['#ffffff'] },

@@ -58,6 +58,14 @@
       },
       "input": { "$type": "color", "$value": "{primitive.gray.dark.9}" },
       "ring": { "$type": "color", "$value": "{primitive.indigo.dark.11}" },
+      "scrollbar-thumb": {
+        "$type": "color",
+        "$value": "{primitive.gray.dark.9}"
+      },
+      "scrollbar-thumb-hover": {
+        "$type": "color",
+        "$value": "{primitive.gray.dark.10}"
+      },
       "scrim": { "$type": "color", "$value": "{primitive.scrim.dark}" },
       "primary": { "$type": "color", "$value": "{primitive.indigo.dark.9}" },
       "primary-hover": {

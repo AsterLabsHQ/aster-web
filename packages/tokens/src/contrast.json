@@ -60,6 +60,7 @@
         "selected-hover"
       ],
       "sectionTabIndicator": ["selected-foreground", "popover", "border"],
+      "segmentedTabFocus": ["ring", "muted", "card"],
       "timelineBarText": ["foreground", "timeline-bar"],
       "timelineBarMuted": ["muted-foreground", "timeline-bar"],
       "timelineNonworkingMuted": ["muted-foreground", "timeline-nonworking"],
@@ -93,21 +94,31 @@
         "rows",
         "timeline"
       ],
-      "timelineMarkFocus": ["ring", "card"]
+      "timelineMarkFocus": ["ring", "card"],
+      "scrollbarThumb": ["scrollbar-thumb", "fields", "rows", "timeline"],
+      "scrollbarThumbHover": [
+        "scrollbar-thumb-hover",
+        "fields",
+        "rows",
+        "timeline"
+      ]
     },
     "on": {
       "input": ["fields", "rows"],
       "selected-foreground": ["border"],
-      "faint-foreground": ["fields", "sidebar", "accent"],
+      "faint-foreground": ["fields", "rows", "sidebar", "accent"],
       "ring": [
         "fields",
         "rows",
         "navigation",
         "timeline",
         "accent",
+        "muted",
         "selected"
       ],
       "border-strong": ["fields", "rows", "timeline"],
+      "scrollbar-thumb": ["fields", "rows", "timeline"],
+      "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"]
     }
   }

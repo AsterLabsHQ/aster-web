@@ -51,6 +51,18 @@ const PAN_DENIED = new Set([
   'preventDefault',
 ])
 
+const MOTION_FILE = 'packages/ui/src/motion.ts'
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+const MOTION_DENIED = new Set([
+  'matchMedia',
+  'matches',
+  'addEventListener',
+  'removeEventListener',
+  'addListener',
+  'removeListener',
+  'onchange',
+])
+
 function isFn(node) {
   return [
     'FunctionDeclaration',
@@ -206,6 +218,225 @@ function collectPanBridge(file, program, { declaration, parent }) {
   return approved
 }
 
+function collectReducedMotion(file, program, { declaration, global, parent }) {
+  const windows = new Set()
+  const members = new Set()
+  if (file !== MOTION_FILE) return { windows, members }
+  const enclosingFn = (node) => {
+    for (let cur = parent(node); cur; cur = parent(cur))
+      if (isFn(cur)) return cur
+  }
+  const isWithin = (node, ancestor) => {
+    for (let cur = node; cur; cur = parent(cur))
+      if (cur === ancestor) return true
+    return false
+  }
+  const isMutated = (declPos, root) => {
+    let mutated = false
+    visit(root, (n) => {
+      if (mutated || n.type !== 'Identifier' || declaration(n) !== declPos)
+        return
+      const p = parent(n)
+      if (
+        (p?.type === 'AssignmentExpression' && p.left === n) ||
+        (p?.type === 'UpdateExpression' && p.argument === n)
+      )
+        mutated = true
+    })
+    return mutated
+  }
+  const isStringLiteral = (node, expected) =>
+    node?.type === 'Literal' &&
+    typeof node.value === 'string' &&
+    node.value === expected
+  const isReducedMotionCall = (call, matchMember) =>
+    call?.type === 'CallExpression' &&
+    call.callee === matchMember &&
+    !call.optional &&
+    parent(call)?.type !== 'ChainExpression' &&
+    call.arguments.length === 1 &&
+    matchMember.object?.type === 'Identifier' &&
+    global(matchMember.object) === 'window' &&
+    isStringLiteral(call.arguments[0], REDUCED_MOTION_QUERY)
+  const constQueryDecl = (matchCall, fn) => {
+    const decl = parent(matchCall)
+    const list = parent(decl)
+    if (
+      decl?.type !== 'VariableDeclarator' ||
+      decl.init !== matchCall ||
+      decl.id?.type !== 'Identifier' ||
+      list?.type !== 'VariableDeclaration' ||
+      list.kind !== 'const' ||
+      list.declarations.length !== 1 ||
+      enclosingFn(list) !== fn
+    )
+      return undefined
+    const pos = decl.id.start
+    if (isMutated(pos, fn.body)) return undefined
+    return pos
+  }
+  const handlerTarget = (id, fn, fns) => {
+    if (id?.type !== 'Identifier') return undefined
+    const pos = declaration(id)
+    if (pos === undefined) return undefined
+    if (fn.params.some((p) => p.type === 'Identifier' && p.start === pos)) {
+      if (isMutated(pos, fn.body)) return undefined
+      return { pos, fnDecl: undefined }
+    }
+    const fnDecl = fns.get(pos)
+    if (!fnDecl?.body || isMutated(pos, fn.body)) return undefined
+    return { pos, fnDecl }
+  }
+
+  const subscribers = []
+  const readers = []
+  visit(program, (fn) => {
+    if (!isFn(fn) || !fn.body) return
+    const matchAccesses = [],
+      matchesAccesses = [],
+      adds = [],
+      removes = [],
+      fns = new Map()
+    let invalid = false
+    visit(fn.body, (node) => {
+      if (
+        node.type === 'FunctionDeclaration' &&
+        node.id &&
+        enclosingFn(node) === fn
+      )
+        fns.set(node.id.start, node)
+      if (node.type === 'MemberExpression') {
+        const prop = key(node)
+        if (node.computed) {
+          if (
+            prop === undefined
+              ? true
+              : typeof prop === 'string' && MOTION_DENIED.has(prop)
+          )
+            invalid = true
+        } else if (node.optional) {
+          if (typeof prop === 'string' && MOTION_DENIED.has(prop))
+            invalid = true
+        } else {
+          if (prop === 'matchMedia') matchAccesses.push(node)
+          else if (prop === 'matches') matchesAccesses.push(node)
+          else if (prop === 'addEventListener') adds.push(node)
+          else if (prop === 'removeEventListener') removes.push(node)
+          else if (MOTION_DENIED.has(prop)) invalid = true
+        }
+      } else if (
+        node.type === 'Property' &&
+        parent(node)?.type === 'ObjectPattern' &&
+        MOTION_DENIED.has(key(node))
+      ) {
+        invalid = true
+      }
+    })
+    if (invalid || matchAccesses.length !== 1) return
+    const [matchMember] = matchAccesses
+    const matchCall = parent(matchMember)
+    if (
+      !isReducedMotionCall(matchCall, matchMember) ||
+      enclosingFn(matchCall) !== fn
+    )
+      return
+
+    if (adds.length === 0 && removes.length === 0) {
+      if (matchesAccesses.length !== 1) return
+      const [matchesMember] = matchesAccesses
+      const mp = parent(matchesMember)
+      if (
+        enclosingFn(matchesMember) !== fn ||
+        mp?.type === 'ChainExpression' ||
+        (mp?.type === 'AssignmentExpression' && mp.left === matchesMember) ||
+        (mp?.type === 'UpdateExpression' && mp.argument === matchesMember)
+      )
+        return
+      if (matchesMember.object !== matchCall) {
+        const queryPos = constQueryDecl(matchCall, fn)
+        if (
+          queryPos === undefined ||
+          matchesMember.object?.type !== 'Identifier' ||
+          declaration(matchesMember.object) !== queryPos
+        )
+          return
+      }
+      readers.push({
+        win: matchMember.object,
+        nodes: [matchMember, matchesMember],
+      })
+      return
+    }
+
+    if (adds.length !== 1 || removes.length !== 1 || matchesAccesses.length > 1)
+      return
+    const queryPos = constQueryDecl(matchCall, fn)
+    if (queryPos === undefined) return
+    if (matchesAccesses.length === 1) {
+      const [matchesMember] = matchesAccesses
+      const mp = parent(matchesMember)
+      if (
+        mp?.type === 'ChainExpression' ||
+        (mp?.type === 'AssignmentExpression' && mp.left === matchesMember) ||
+        (mp?.type === 'UpdateExpression' && mp.argument === matchesMember) ||
+        matchesMember.object?.type !== 'Identifier' ||
+        declaration(matchesMember.object) !== queryPos
+      )
+        return
+    }
+    const [addMember] = adds
+    const [removeMember] = removes
+    const addCall = parent(addMember)
+    const removeCall = parent(removeMember)
+    if (
+      addCall?.type !== 'CallExpression' ||
+      addCall.callee !== addMember ||
+      addCall.optional ||
+      parent(addCall)?.type === 'ChainExpression' ||
+      addCall.arguments.length !== 2 ||
+      enclosingFn(addCall) !== fn ||
+      addMember.object?.type !== 'Identifier' ||
+      declaration(addMember.object) !== queryPos
+    )
+      return
+    const [addEvent, addHandler] = addCall.arguments
+    if (!isStringLiteral(addEvent, 'change')) return
+    const handler = handlerTarget(addHandler, fn, fns)
+    if (!handler) return
+    if (
+      removeCall?.type !== 'CallExpression' ||
+      removeCall.callee !== removeMember ||
+      removeCall.optional ||
+      parent(removeCall)?.type === 'ChainExpression' ||
+      removeCall.arguments.length !== 2 ||
+      (handler.fnDecl && isWithin(removeCall, handler.fnDecl)) ||
+      removeMember.object?.type !== 'Identifier' ||
+      declaration(removeMember.object) !== queryPos
+    )
+      return
+    const [removeEvent, removeHandler] = removeCall.arguments
+    if (
+      !isStringLiteral(removeEvent, 'change') ||
+      removeHandler?.type !== 'Identifier' ||
+      declaration(removeHandler) !== handler.pos
+    )
+      return
+    subscribers.push({
+      win: matchMember.object,
+      nodes: [matchMember, addMember, removeMember, ...matchesAccesses],
+    })
+  })
+  if (subscribers.length === 1) {
+    windows.add(subscribers[0].win)
+    for (const node of subscribers[0].nodes) members.add(node)
+  }
+  if (readers.length === 1) {
+    windows.add(readers[0].win)
+    for (const node of readers[0].nodes) members.add(node)
+  }
+  return { windows, members }
+}
+
 // Paint can load a URL. Only the exported mark can use these literal SVG fields.
 const drawing = new Map([
   ['svg', new Map([['viewBox', /^0 0 40 40$/]])],
@@ -306,6 +537,7 @@ export function capabilities(source, owner, receivers) {
   const { global, local, spread, constant } = bindings
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
+  const reducedMotion = collectReducedMotion(file, program, bindings)
   const grants = adapters.get(file)
   const pure = ['worker', 'model', 'fields', 'view-model'].includes(owner)
   const seen = new Set()
@@ -318,6 +550,7 @@ export function capabilities(source, owner, receivers) {
     if (n.type === 'Identifier' || n.type === 'JSXIdentifier') {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
+      if (name === 'window' && reducedMotion.windows.has(n)) return
       if (name === 'Object' && allowedObject(n)) return
       if (pure) return deny(n, 'ARCH-PURE')
       if (name === 'Worker' || name === 'SharedWorker')
@@ -329,9 +562,13 @@ export function capabilities(source, owner, receivers) {
       file !== 'packages/platform/src/browser.ts'
     ) {
       const panApproved = panBridge.has(n)
+      const motionApproved = reducedMotion.members.has(n)
       if (
         dynamic(n) ||
         (file === PAN_BRIDGE && PAN_DENIED.has(key(n)) && !panApproved) ||
+        (file === MOTION_FILE &&
+          MOTION_DENIED.has(key(n)) &&
+          !motionApproved) ||
         (((parent.type === 'AssignmentExpression' && parent.left === n) ||
           (parent.type === 'UpdateExpression' && parent.argument === n)) &&
           !panApproved &&
@@ -342,10 +579,10 @@ export function capabilities(source, owner, receivers) {
         deny(n)
     }
     if (
-      file === PAN_BRIDGE &&
+      ((file === PAN_BRIDGE && PAN_DENIED.has(key(n))) ||
+        (file === MOTION_FILE && MOTION_DENIED.has(key(n)))) &&
       n.type === 'Property' &&
-      parent?.type === 'ObjectPattern' &&
-      PAN_DENIED.has(key(n))
+      parent?.type === 'ObjectPattern'
     )
       deny(n)
     if (n.type === 'JSXOpeningElement') {

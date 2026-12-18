@@ -18,7 +18,7 @@ export type TooltipProps = {
 )
 
 const tooltipPopup = cva(
-  'max-h-(--available-height) max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-xs bg-tooltip px-2 py-1 text-caption wrap-anywhere text-tooltip-foreground transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-instant:transition-none data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
+  'max-h-(--available-height) max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-xs bg-tooltip px-2 py-1 text-caption wrap-anywhere text-tooltip-foreground transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-instant:transition-none data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
   {
     variants: {
       theme: {

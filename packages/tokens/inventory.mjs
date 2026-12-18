@@ -38,6 +38,14 @@ export function buildInventory(data) {
     )
     return size
   }
+  const durationMs = (path) => {
+    const ms = value(path, 'duration').value
+    assert.ok(
+      Number.isFinite(ms) && ms > 0,
+      'TOKEN_FORMAT ' + path + ' supply a positive duration',
+    )
+    return ms
+  }
   function densityGroup(prefix) {
     const entries = group(prefix, dimension)
     assert.deepEqual(
@@ -163,18 +171,13 @@ export function buildInventory(data) {
         return value(path, 'shadow', theme).map(renderShadow).join(', ')
       }),
     ),
-    duration: group(
-      'semantic.duration',
-      (path) => value(path, 'duration').value,
-    ),
+    duration: group('semantic.duration', durationMs),
+    delay: group('semantic.delay', durationMs),
     ease: group(
       'semantic.ease',
       (path) => 'cubic-bezier(' + value(path, 'cubicBezier').join(', ') + ')',
     ),
-    animation: group(
-      'semantic.animation',
-      (path) => value(path, 'duration').value,
-    ),
+    animation: group('semantic.animation', durationMs),
     layer: group('semantic.layer', (path) => value(path, 'number')),
     control: group('component.control', dimension),
     rows: densityGroup('component.rows'),
@@ -182,6 +185,7 @@ export function buildInventory(data) {
     timelineHeader: dimension('component.timeline-header'),
     timelineGroup: dimension('component.timeline-group'),
     timelinePaneMin: dimension('component.timeline-pane-min'),
+    timelineStripMin: dimension('component.timeline-strip-min'),
     timelineBar: densityGroup('component.timeline-bar'),
     timelineBarGap: densityGroup('component.timeline-bar-gap'),
     timelineLanePad: densityGroup('component.timeline-lane-pad'),

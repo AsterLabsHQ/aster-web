@@ -54,6 +54,15 @@ const incorrect = new Map([
   ['isolate', 'isolation:auto'],
   ['pointer-events-none', 'pointer-events:auto'],
   ['rotate-45', 'rotate:0deg'],
+  ['rotate-90', 'rotate:0deg'],
+  ['rotate-180', 'rotate:0deg'],
+  ['opacity-0', 'opacity:1'],
+  ['opacity-100', 'opacity:0'],
+  ['delay-intent', 'transition-delay:0s'],
+  ['animate-pulse', 'animation-name:none'],
+  ['transition-transform', 'transition-property:opacity'],
+  ['transition-[opacity,scale]', 'transition-property:opacity'],
+  ['transition-[translate,width]', 'transition-property:width'],
   ['text-center', 'text-align:left'],
   ['h-full', 'height:1px'],
   ['min-h-0', 'min-height:1px'],
@@ -70,7 +79,11 @@ const states = [
   'indeterminate',
   'invalid',
   'peer-checked',
+  'motion-safe',
   'motion-reduce:hover',
+  'can-hover',
+  'data-popup-open',
+  'group-data-active',
   'data-open:focus',
 ]
 export const samples = [
@@ -82,7 +95,7 @@ export async function verifySamples(page, computed, css) {
     computed(page, 'fixture', [css, rule].filter(Boolean), tokens)
   await verify(samples)
   for (const [token, wrong] of incorrect) {
-    const selector = token.replace(/[()]/g, '\\$&')
+    const selector = token.replace(/[()[\],]/g, '\\$&')
     await assert.rejects(
       verify([token], '.' + selector + '{' + wrong + '!important}'),
       {
@@ -102,9 +115,63 @@ export async function verifySamples(page, computed, css) {
       '',
     ],
     [
+      'motion-safe',
+      String.raw`@media(prefers-reduced-motion:no-preference){.motion-safe\:opacity-60{opacity:1!important}}`,
+      'motion-safe',
+    ],
+    ['motion-safe', String.raw`.motion-safe\:opacity-60{opacity:.6}`, ''],
+    [
+      'can-hover',
+      String.raw`@media(hover:hover) and (pointer:fine){.can-hover\:opacity-60{opacity:1!important}}`,
+      'can-hover',
+    ],
+    ['can-hover', String.raw`.can-hover\:opacity-60{opacity:.6}`, ''],
+    [
+      'data-popup-open',
+      String.raw`.data-popup-open\:opacity-60[data-popup-open]{opacity:1!important}`,
+      'data-popup-open',
+    ],
+    [
+      'data-popup-open',
+      String.raw`.data-popup-open\:opacity-60{opacity:.6}`,
+      '',
+    ],
+    [
+      'group-data-active',
+      String.raw`:is(:where(.group)[data-active] .group-data-active\:opacity-60){opacity:1!important}`,
+      'group-data-active',
+    ],
+    [
       'motion-reduce:hover',
       String.raw`@media(prefers-reduced-motion:reduce){.motion-reduce\:hover\:opacity-60:hover{opacity:1!important}}`,
       'motion-reduce hover',
+    ],
+    [
+      'motion-safe',
+      String.raw`@media(prefers-reduced-motion:no-preference){.motion-safe\:opacity-60{opacity:1!important}}`,
+      'motion-safe',
+    ],
+    ['motion-safe', String.raw`.motion-safe\:opacity-60{opacity:.6}`, ''],
+    [
+      'can-hover',
+      String.raw`@media(hover:hover) and (pointer:fine){.can-hover\:opacity-60{opacity:1!important}}`,
+      'can-hover',
+    ],
+    ['can-hover', String.raw`.can-hover\:opacity-60{opacity:.6}`, ''],
+    [
+      'data-popup-open',
+      String.raw`.data-popup-open\:opacity-60[data-popup-open]{opacity:1!important}`,
+      'data-popup-open',
+    ],
+    [
+      'data-popup-open',
+      String.raw`.data-popup-open\:opacity-60{opacity:.6}`,
+      '',
+    ],
+    [
+      'group-data-active',
+      String.raw`:is(:where(.group)[data-active] .group-data-active\:opacity-60){opacity:1!important}`,
+      'group-data-active',
     ],
     [
       'motion-reduce:hover',
@@ -113,7 +180,11 @@ export async function verifySamples(page, computed, css) {
     ],
   ]) {
     const token = state + ':opacity-60'
-    const id = state.includes('hover') ? 'CSS-HOVER' : 'CSS-COMPUTED'
+    const id = state
+      .split(':')
+      .some((part) => part === 'hover' || part === 'group-hover')
+      ? 'CSS-HOVER'
+      : 'CSS-COMPUTED'
     await assert.rejects(verify([token], rule), {
       message: [id, 'fixture', token, 'light', 'comfortable', detail]
         .join(' ')
@@ -131,10 +202,15 @@ export async function verifyStyles(
 ) {
   for (const [detail, rule] of [
     ['spinner', '@keyframes aster-spin{to{transform:rotate(0deg)}}'],
+    ['skeleton', '@keyframes aster-pulse{50%{opacity:1}}'],
+    [
+      'skeleton',
+      String.raw`@media(prefers-reduced-motion:no-preference){.motion-safe\:animate-pulse{animation-name:pulse!important}}`,
+    ],
     ['content', '[data-active]::after{content:none!important}'],
     [
       'menu reduced',
-      '@media(prefers-reduced-motion:reduce){.transition.duration-base{transition-property:all!important}}',
+      String.raw`@media(prefers-reduced-motion:reduce){.transition-\[opacity\,scale\].duration-base{transition-property:all!important}}`,
     ],
     ['instant', '[data-instant]{transition-property:opacity!important}'],
     [
@@ -164,6 +240,18 @@ export async function verifyStyles(
     [
       'timeline-probe-pane-min comfortable',
       '[data-timeline-probe="pane-min"]{width:1px!important}',
+    ],
+    [
+      'timeline-strip comfortable',
+      '[data-timeline-strip]{min-height:0!important}',
+    ],
+    [
+      'scrollbar-width light',
+      '[data-aster-scroll]{scrollbar-width:auto!important}',
+    ],
+    [
+      'scrollbar-color dark',
+      '[data-theme="dark"] [data-aster-scroll]{scrollbar-color:red transparent!important}',
     ],
   ]) {
     await assert.rejects(composed(page, [...styles, rule]), {
@@ -268,8 +356,8 @@ export async function verifyStyles(
   for (const [token, rule, scope = 'light comfortable'] of [
     ['flex', '.flex{display:block}'],
     ['sr-only', '.sr-only{clip-path:none}'],
-    ['transition', '.transition{transition-property:opacity}'],
-    ['transition', '.transition{transition-duration:1s}'],
+    ['transition-colors', '.transition-colors{transition-property:opacity}'],
+    ['transition-colors', '.transition-colors{transition-duration:1s}'],
     ['transition-opacity', '.transition-opacity{transition-property:all}'],
     [
       'placeholder:text-placeholder',

@@ -1,7 +1,39 @@
 import { posix } from 'node:path'
 import { fields, unwrap } from '../conflicts/scope.mjs'
 import { json, parse, visit } from '../deps/source.mjs'
-import { actionAttribute, remedies, utilityRule } from './values.mjs'
+import {
+  actionAttribute,
+  reducedMotionRule,
+  remedies,
+  utilityRule,
+} from './values.mjs'
+
+const dataSurfaceChrome = new Map([
+  [
+    'packages/ui/src/grid-parts.tsx',
+    new Set(['GridToggle', 'GridHeaderLabel']),
+  ],
+  [
+    'packages/ui/src/timeline-parts.tsx',
+    new Set(['TimelineCardPopup', 'TimelineDisclosurePopup']),
+  ],
+])
+
+export function isDataSurfaceBanned(file, node, parentOf) {
+  const exempt = dataSurfaceChrome.get(file)
+  if (!exempt) return false
+  for (let cur = node; cur; cur = parentOf(cur)) {
+    const p = parentOf(cur)
+    if (
+      cur.type === 'FunctionDeclaration' &&
+      (p?.type === 'Program' || p?.type === 'ExportNamedDeclaration') &&
+      cur.id?.name &&
+      exempt.has(cur.id.name)
+    )
+      return false
+  }
+  return true
+}
 
 const layoutEntries = ['Stack', 'Inline', 'Grid', 'Box']
 const uiHelpers = ['cn', ...layoutEntries]
@@ -83,6 +115,7 @@ function isAction(element, lookup, spread) {
 export function classes(
   { program, file, report },
   {
+    binding,
     declaration,
     parent: parentOf,
     constant: lookup,
@@ -159,13 +192,32 @@ export function classes(
     imported,
     variants,
   })
-  function inspect(n, rows, implicit = [], action = false) {
+  function isTabsIndicator(receiver) {
+    if (
+      file !== 'packages/ui/src/tabs.tsx' ||
+      receiver?.type !== 'JSXMemberExpression' ||
+      receiver.property?.name !== 'Indicator'
+    )
+      return false
+    const origin = binding(receiver.object)
+    return origin?.from === '@base-ui/react/tabs' && origin.name === 'Tabs'
+  }
+  function inspect(
+    n,
+    rows,
+    implicit = [],
+    action = false,
+    tabsIndicator = false,
+  ) {
+    const dataSurfaceBan = isDataSurfaceBanned(file, n, parentOf)
+    const context = { file, dataSurfaceBan, tabsIndicator }
     for (const row of rows) {
       const groups = new Map()
       const rounded = action && []
-      for (const token of [...implicit, ...row]) {
+      const full = [...implicit, ...row]
+      for (const token of full) {
         tokens.add(token)
-        const id = utilityRule(token, rounded)
+        const id = utilityRule(token, rounded, context)
         if (id) reject(id)
         if (!internal && !layout.has(token)) reject('UI-TOKEN')
         const group = token.match(
@@ -179,6 +231,8 @@ export function classes(
           groups.set(group, token)
         }
       }
+      const rm = reducedMotionRule(full)
+      if (rm) reject(rm)
       combinations.push({ node: n, row })
     }
   }
@@ -242,6 +296,7 @@ export function classes(
       }[primitive],
       actions.has(declaration(receiver)) ||
         isAction(parentOf(n), lookup, spread),
+      isTabsIndicator(receiver),
     )
   }
   visit(program, (n) => {

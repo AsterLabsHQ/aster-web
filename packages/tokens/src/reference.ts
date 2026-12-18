@@ -109,6 +109,14 @@ export const colorReference = {
       alias: '{primitive.indigo.light.9}',
       value: '#4b5bdc',
     },
+    'scrollbar-thumb': {
+      alias: '{primitive.gray.light.9}',
+      value: '#868d98',
+    },
+    'scrollbar-thumb-hover': {
+      alias: '{primitive.gray.light.10}',
+      value: '#6b727d',
+    },
     scrim: {
       alias: '{primitive.scrim.light}',
       value: '#14182066',
@@ -522,6 +530,14 @@ export const colorReference = {
     ring: {
       alias: '{primitive.indigo.dark.11}',
       value: '#9aa5ff',
+    },
+    'scrollbar-thumb': {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    'scrollbar-thumb-hover': {
+      alias: '{primitive.gray.dark.10}',
+      value: '#858c97',
     },
     scrim: {
       alias: '{primitive.scrim.dark}',

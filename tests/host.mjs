@@ -189,6 +189,61 @@ pair(
   'function f(el:HTMLElement){return el}',
   'function f(el:HTMLElement,strip:HTMLElement){function h(e:^WheelEvent){^~strip.scrollLeft+=^e.deltaX}^el.addEventListener("wheel",h,{passive:true});^el.removeEventListener("wheel",h)}',
 )
+const motionFile = 'packages/ui/src/motion.ts'
+const motionSubOk =
+  'function sub(h:()=>void){const q=window.matchMedia("(prefers-reduced-motion: reduce)");q.addEventListener("change",h);return ()=>{q.removeEventListener("change",h)}}'
+const motionSnapOk =
+  'function snap(){return window.matchMedia("(prefers-reduced-motion: reduce)").matches}'
+function motionBad(bad) {
+  const src =
+    inputs.get(motionFile) ??
+    'export {}\n{' + motionSubOk + '}\n{' + motionSnapOk + '}\n'
+  const line = src.split('\n').length
+  const marks = [...bad.matchAll(/[~^]/g)]
+  assert.ok(marks.length, bad)
+  for (const [i, m] of marks.entries()) {
+    const rule = m[0] === '~' ? 'ARCH-NETWORK' : 'ARCH-DOM'
+    expected.push([motionFile, rule, line, m.index - i + 2])
+  }
+  inputs.set(motionFile, src + '{' + bad.replace(/[~^]/g, '') + '}\n')
+}
+for (const bad of [
+  // Non-literal or different query
+  'function f(){const s="(prefers-reduced-motion: reduce)";return ^~window.matchMedia(s).matches}',
+  'function f(s:string){return ^~window.matchMedia(s).matches}',
+  'function f(){return ^~window.matchMedia(`(prefers-reduced-motion: reduce)`).matches}',
+  'function f(){return ^~window.matchMedia("(prefers-color-scheme: dark)").matches}',
+  'function f(){return ^~window.matchMedia("(prefers-reduced-motion: no-preference)").matches}',
+  'function f(){return ^~window.matchMedia("(hover: hover)").matches}',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-color-scheme: dark)");^~q.addEventListener("change",h);^~q.removeEventListener("change",h)}',
+  // Unpaired add or mismatched remove
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("change",h)}',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.removeEventListener("change",h)}',
+  'function f(h:()=>void,h2:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("change",h);^~q.removeEventListener("change",h2)}',
+  'function f(){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");function h(){^~q.removeEventListener("change",h)}^~q.addEventListener("change",h)}',
+  // Different event type, extra options, deprecated listener API, or aliasing
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("click",h);^~q.removeEventListener("click",h)}',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("change",h);^~q.removeEventListener("click",h)}',
+  'function f(h:()=>void){const ev="change";const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener(ev,h);^~q.removeEventListener(ev,h)}',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("change",h,{once:true});^~q.removeEventListener("change",h)}',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");const a=q;^~a.addEventListener("change",h);^~q.removeEventListener("change",h)}',
+  'function f(h:()=>void){let q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addEventListener("change",h);^~q.removeEventListener("change",h)}',
+  'function f(){return ^~window["matchMedia"]("(prefers-reduced-motion: reduce)").matches}',
+  'function f(){const {^~matches}=^~window.matchMedia("(prefers-reduced-motion: reduce)");return matches}',
+  'function f(h:(e:MediaQueryListEvent)=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^~q.addListener(h)}',
+])
+  motionBad(bad)
+// Another file calling matchMedia
+pair(
+  ui,
+  '<div ref={el=>{el?.focus()}}/>',
+  'function f(h:()=>void){const q=^~window.matchMedia("(prefers-reduced-motion: reduce)");^q.addEventListener("change",h);^q.removeEventListener("change",h);return ^q.matches}',
+)
+pair(
+  'packages/timeline/src/other.ts',
+  'function f(el:HTMLElement){return el}',
+  'function f(){return ^~window.matchMedia("(prefers-reduced-motion: reduce)").matches}',
+)
 for (const owner of ['grid', 'timeline']) {
   const file = 'packages/' + owner + '/src/'
   const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'
@@ -269,6 +324,35 @@ for (const [code, rules] of [
   ],
 ]) {
   const found = checkHost([panBridge], new Map([[panBridge, code]]))
+    .map((item) => item.id)
+    .sort()
+  assert.deepEqual(found, rules)
+}
+
+for (const [code, rules] of [
+  [
+    `export {}\n${motionSubOk}\n${motionSubOk.replace('sub', 'sub2')}\n`,
+    [
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+    ],
+  ],
+  [
+    `export {}\n${motionSnapOk}\n${motionSnapOk.replace('snap', 'snap2')}\n`,
+    ['ARCH-DOM', 'ARCH-DOM', 'ARCH-NETWORK', 'ARCH-NETWORK'],
+  ],
+]) {
+  const found = checkHost([motionFile], new Map([[motionFile, code]]))
     .map((item) => item.id)
     .sort()
   assert.deepEqual(found, rules)

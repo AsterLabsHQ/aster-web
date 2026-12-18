@@ -97,7 +97,8 @@ export function Menu({
           tabIndex={-1}
           onPointerDown={keepMenuFocus}
           aria-label={label}
-          className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-accent"
+          data-grid-menu-trigger=""
+          className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm group-hover:opacity-100 group-data-active:opacity-100 hover:bg-accent data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-fast can-hover:opacity-0"
         >
           <Ellipsis size="xs" />
         </BaseMenu.Trigger>
@@ -115,7 +116,7 @@ export function Menu({
             finalFocus={gridRef}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
-            className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+            className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
           >
             {children}
           </BaseMenu.Popup>

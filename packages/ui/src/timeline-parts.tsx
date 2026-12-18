@@ -20,6 +20,7 @@ import {
 import { CountBadge, StatusDot } from './badge'
 import { useHorizontalPanBridge } from './pan-bridge'
 import { useScope } from './scope'
+import { TabPanel } from './tabs'
 import { Tag } from './tag'
 import { TooltipPortal } from './tooltip'
 import { TypeIcon } from './type-icon'
@@ -240,6 +241,34 @@ function ClusterItem({
   )
 }
 
+function TimelineCardPopup({
+  interactive,
+  paneNode,
+  children,
+}: {
+  interactive: boolean
+  paneNode: HTMLTableElement | null
+  children: ReactNode
+}) {
+  return (
+    <BasePopover.Popup
+      initialFocus={interactive}
+      finalFocus={interactive ? () => paneNode : false}
+      className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+    >
+      {children}
+    </BasePopover.Popup>
+  )
+}
+
+function TimelineDisclosurePopup({ children }: { children: ReactNode }) {
+  return (
+    <BasePopover.Popup className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+      {children}
+    </BasePopover.Popup>
+  )
+}
+
 export function TimelineFrame({
   scrollRef,
   headerProbeRef,
@@ -258,6 +287,7 @@ export function TimelineFrame({
   todayAction,
   renderCardOwner,
   toolbar,
+  tabPanelValue,
   emptyText,
   bottomStrip,
   side = 'top',
@@ -281,6 +311,7 @@ export function TimelineFrame({
   todayAction?: ReactNode
   renderCardOwner: (payload: TimelineItemCardPayload) => ReactNode
   toolbar?: ReactNode
+  tabPanelValue?: string | undefined
   emptyText?: string | undefined
   bottomStrip?: ReactNode
   side?: 'top' | 'bottom'
@@ -306,11 +337,7 @@ export function TimelineFrame({
           sideOffset={6}
           className="z-popover"
         >
-          <BasePopover.Popup
-            initialFocus={card.interactive}
-            finalFocus={card.interactive ? () => paneNode : false}
-            className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
-          >
+          <TimelineCardPopup interactive={card.interactive} paneNode={paneNode}>
             <div className="mb-2 flex items-start justify-between gap-2">
               <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
                 {activePayload.title}
@@ -413,11 +440,33 @@ export function TimelineFrame({
                 </div>
               </div>
             )}
-          </BasePopover.Popup>
+          </TimelineCardPopup>
         </BasePopover.Positioner>
       </BasePopover.Portal>
     )
   }
+
+  const body = (
+    <div className="relative flex min-w-0 flex-col">
+      <div
+        ref={scrollRef}
+        data-testid="timeline-scroll"
+        data-timeline-scroll=""
+        data-aster-scroll=""
+        className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
+      >
+        {children}
+      </div>
+      {emptyText !== undefined && (
+        <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">
+          <span className="rounded-sm border border-border-subtle bg-card px-3 py-1.5 text-body text-muted-foreground">
+            {emptyText}
+          </span>
+        </div>
+      )}
+      {bottomStrip}
+    </div>
+  )
 
   return (
     <div className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground">
@@ -458,24 +507,13 @@ export function TimelineFrame({
       )}
       <cardContext.Provider value={card}>
         <laneHintContext.Provider value={hintHandle}>
-          <div className="relative flex min-w-0 flex-col">
-            <div
-              ref={scrollRef}
-              data-testid="timeline-scroll"
-              data-timeline-scroll=""
-              className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
-            >
-              {children}
-            </div>
-            {emptyText !== undefined && (
-              <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">
-                <span className="rounded-sm border border-border-subtle bg-card px-3 py-1.5 text-body text-muted-foreground">
-                  {emptyText}
-                </span>
-              </div>
-            )}
-            {bottomStrip}
-          </div>
+          {tabPanelValue !== undefined ? (
+            <TabPanel value={tabPanelValue} focusable={false}>
+              {body}
+            </TabPanel>
+          ) : (
+            body
+          )}
         </laneHintContext.Provider>
       </cardContext.Provider>
       <BaseTooltip.Root handle={hintHandle}>
@@ -496,10 +534,14 @@ export function TimelineStripRow({
   children: ReactNode
 }) {
   return (
-    <div className="w-full border-t border-border-subtle bg-sunken">
+    <div
+      data-timeline-strip-row=""
+      className="w-full border-t border-border-subtle bg-card"
+    >
       <div
         ref={widthRef}
-        className="flex h-4 w-(--bar-width) min-w-0 items-center"
+        data-timeline-strip=""
+        className="flex w-(--bar-width) min-w-0 items-stretch"
       >
         {children}
       </div>
@@ -520,11 +562,13 @@ export function TimelineHorizontalStrip({
     <div
       ref={stripRef}
       data-testid={testId}
-      className="h-4 min-w-0 grow overflow-x-auto overflow-y-hidden"
+      data-aster-scroll=""
+      data-timeline-strip=""
+      className="min-w-0 grow overflow-x-auto overflow-y-hidden"
     >
       <div
         ref={trackWidthRef}
-        className="pointer-events-none h-full w-(--bar-width)"
+        className="pointer-events-none h-px w-(--bar-width)"
       />
     </div>
   )
@@ -535,7 +579,7 @@ export function TimelineStripSpacer({
 }: {
   widthRef: Ref<HTMLDivElement>
 }) {
-  return <div ref={widthRef} className="h-4 w-(--bar-width) shrink-0" />
+  return <div ref={widthRef} className="w-(--bar-width) shrink-0" />
 }
 
 export function TimelineStripGroup({
@@ -546,17 +590,14 @@ export function TimelineStripGroup({
   children: ReactNode
 }) {
   return (
-    <div
-      ref={widthRef}
-      className="flex h-4 w-(--bar-width) shrink-0 items-center"
-    >
+    <div ref={widthRef} className="flex w-(--bar-width) shrink-0 items-stretch">
       {children}
     </div>
   )
 }
 
 export function TimelineStripDivider() {
-  return <div className="h-4 w-6 shrink-0 border-x border-border-subtle" />
+  return <div className="w-6 shrink-0" />
 }
 
 export function TimelineLaneSidebar({
@@ -598,7 +639,7 @@ export function TimelineLaneSidebar({
                 sideOffset={6}
                 className="z-popover"
               >
-                <BasePopover.Popup className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+                <TimelineDisclosurePopup>
                   <div className="mb-1.5 flex items-start justify-between gap-2">
                     <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
                       {activeLaneDisclosure.name}
@@ -613,7 +654,7 @@ export function TimelineLaneSidebar({
                   <p className="text-caption wrap-anywhere text-muted-foreground tabular-nums">
                     {activeLaneDisclosure.statsSummary}
                   </p>
-                </BasePopover.Popup>
+                </TimelineDisclosurePopup>
               </BasePopover.Positioner>
             </BasePopover.Portal>
           </BasePopover.Root>
@@ -637,6 +678,7 @@ export function TimelineLaneHeaderRow({
   avatar,
   name,
   stats,
+  statSeparator,
   statsSummary,
   skeleton,
 }: {
@@ -647,6 +689,7 @@ export function TimelineLaneHeaderRow({
   avatar?: ReactNode
   name?: string | undefined
   stats?: readonly string[] | undefined
+  statSeparator?: string | undefined
   statsSummary?: string | undefined
   skeleton?: ReactNode
 }) {
@@ -655,6 +698,23 @@ export function TimelineLaneHeaderRow({
   const statsHintId = useId()
   const label = name ?? ''
   const fullStats = statsSummary ?? stats?.join(' ') ?? ''
+  const statItems =
+    stats !== undefined
+      ? stats.map((stat, statIndex) => (
+          <Fragment key={statIndex}>
+            {statIndex > 0 && statSeparator !== undefined && (
+              <span
+                aria-hidden="true"
+                data-lane-stat-separator=""
+                className="shrink-0 text-faint-foreground"
+              >
+                {statSeparator}
+              </span>
+            )}
+            <span className="shrink-0">{stat}</span>
+          </Fragment>
+        ))
+      : null
   return (
     <div
       ref={ref}
@@ -704,21 +764,19 @@ export function TimelineLaneHeaderRow({
                     closeOnClick={false}
                     className="flex min-w-0 items-center overflow-hidden text-left"
                   >
-                    <span className="flex min-w-0 items-center gap-2 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums">
-                      {stats.map((stat, statIndex) => (
-                        <Fragment key={statIndex}>
-                          <span className="shrink-0">{stat}</span>
-                        </Fragment>
-                      ))}
+                    <span
+                      data-lane-stats=""
+                      className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums"
+                    >
+                      {statItems}
                     </span>
                   </BaseTooltip.Trigger>
                 ) : (
-                  <div className="flex min-w-0 items-center gap-2 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums">
-                    {stats.map((stat, statIndex) => (
-                      <Fragment key={statIndex}>
-                        <span className="shrink-0">{stat}</span>
-                      </Fragment>
-                    ))}
+                  <div
+                    data-lane-stats=""
+                    className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums"
+                  >
+                    {statItems}
                   </div>
                 )}
               </>
@@ -1106,16 +1164,16 @@ const barCell = cva(
 )
 
 const barTrigger = cva(
-  'relative flex w-full items-center text-left transition-colors duration-fast data-active:outline-2 data-active:-outline-offset-2 data-active:outline-ring',
+  'relative flex w-full items-center text-left data-active:outline-2 data-active:-outline-offset-2 data-active:outline-ring',
   {
     variants: {
       surface: {
         milestone:
           'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
         mark: 'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
-        bar: 'overflow-hidden rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent',
+        bar: 'overflow-hidden rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
         dimmed:
-          'overflow-hidden rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent',
+          'overflow-hidden rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
       },
       clustered: {
         true: 'pointer-events-none',

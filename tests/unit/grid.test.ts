@@ -4,6 +4,7 @@ import { build, type PluginOption } from 'vite'
 import * as gridEntry from '../../packages/grid/src'
 import {
   computeRevealOffset,
+  createWindowAxis,
   createWindowStore,
 } from '../../packages/grid/src/window'
 import {
@@ -122,6 +123,33 @@ describe('virtual window snapshots', () => {
     expect(computeRevealOffset(200, 800, 0, 424)).toBe(200)
     // Zero-size viewport is a no-op.
     expect(computeRevealOffset(454, 482, 0, 0)).toBeNull()
+  })
+
+  it('forwards scrollToOffset behavior while keeping revealRange instant', () => {
+    expect('createWindowAxis' in gridEntry).toBe(false)
+    const scrollToOffset = vi.fn()
+    const instance: Parameters<typeof createWindowAxis>[0] = {
+      measureElement: vi.fn(),
+      measure: vi.fn(),
+      scrollToIndex: vi.fn(),
+      scrollToOffset,
+      scrollOffset: 0,
+      options: { horizontal: true, count: 60 },
+      getVirtualItems: () => [],
+      getOffsetForIndex: () => undefined,
+    }
+    const axis = createWindowAxis(instance, () => 400)
+
+    axis.scrollToOffset(240)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(240, { behavior: 'auto' })
+
+    axis.scrollToOffset(680, 'smooth')
+    expect(scrollToOffset).toHaveBeenLastCalledWith(680, {
+      behavior: 'smooth',
+    })
+
+    axis.revealRange(500, 620)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(220)
   })
 })
 

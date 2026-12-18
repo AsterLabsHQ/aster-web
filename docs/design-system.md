@@ -81,6 +81,7 @@ Rules:
 |                 | `border-strong`                                                                                                                                   | Workflow nodes and connectors, and dashed add buttons.                                                                                       |
 |                 | `input`                                                                                                                                           | Boundaries of inputs, checkboxes, radios and selects. Meets 3:1.                                                                             |
 |                 | `ring`                                                                                                                                            | Focus-visible outline.                                                                                                                       |
+|                 | `scrollbar-thumb`, `scrollbar-thumb-hover`                                                                                                        | Thin native scrollbar thumb and hovered thumb on scrollable data panes and horizontal strips. Meets 3:1.                                     |
 | Brand           | `primary`, `primary-hover`, `primary-foreground`                                                                                                  | Primary buttons, the current node ring and the selected cell outline.                                                                        |
 |                 | `link`                                                                                                                                            | Links.                                                                                                                                       |
 |                 | `selected`, `selected-hover`, `selected-foreground`                                                                                               | Selected navigation, chips, menus, pressed icon buttons and the active section tab underline. Pressed buttons use `selected-hover` on hover. |
@@ -153,13 +154,14 @@ Type steps are named for the role the text plays. Each step carries its own line
 
 **Rows and timeline sizing:** `--row-h` is 40 in comfortable density and 32 in compact density. The single-tier table header is 36 in both. Timeline dimension tokens scale by density and root font size and are always measured from CSS probes in scope:
 
-| Token                 | Comfortable | Compact | Use                                             |
-| --------------------- | ----------- | ------- | ----------------------------------------------- |
-| `--timeline-header-h` | 56          | 56      | Two-tier timeline and split-mode grid header    |
-| `--timeline-group-h`  | 44          | 44      | Group row height                                |
-| `--timeline-bar-h`    | 28          | 24      | Scheduled bar face height                       |
-| `--timeline-bar-gap`  | 4           | 4       | Vertical gap between stacked sub-lanes          |
-| `--timeline-lane-pad` | 6           | 4       | Top and bottom lane padding inside packed lanes |
+| Token                  | Comfortable | Compact | Use                                               |
+| ---------------------- | ----------- | ------- | ------------------------------------------------- |
+| `--timeline-header-h`  | 56          | 56      | Two-tier timeline and split-mode grid header      |
+| `--timeline-group-h`   | 44          | 44      | Group row height                                  |
+| `--timeline-bar-h`     | 28          | 24      | Scheduled bar face height                         |
+| `--timeline-bar-gap`   | 4           | 4       | Vertical gap between stacked sub-lanes            |
+| `--timeline-lane-pad`  | 6           | 4       | Top and bottom lane padding inside packed lanes   |
+| `--timeline-strip-min` | 8           | 8       | Minimum height floor for horizontal scroll strips |
 
 **Radius:**
 
@@ -176,23 +178,47 @@ Buttons and links are never fully round.
 
 **Elevation:**
 
-| Utility           | Use                    |
-| ----------------- | ---------------------- |
-| `shadow-raised`   | The selected rail item |
-| `shadow-overlay`  | Menus and popovers     |
-| `shadow-floating` | The drawer and dialogs |
+| Utility           | Use                                                                           |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `shadow-raised`   | The selected rail item, the segmented tab indicator and hovered timeline bars |
+| `shadow-overlay`  | Menus and popovers                                                            |
+| `shadow-floating` | The drawer and dialogs                                                        |
 
 Panels on `shell` use a `border`, not a shadow.
 
-**Motion** follows each interaction:
+**Motion** follows one rule: **chrome animates, data stays instant.** Controls, indicators, overlays and handles get short, token-driven transitions; rows, cells, lanes, bars and their contents appear, move and recolor instantly because they move under the pointer during native scrolling and virtualization reuses their DOM nodes.
 
-- Hover and press use `duration-fast`.
+- Hover and press use `duration-fast`. Resize affordances wait `delay-intent` on pointer hover-in before highlighting, and respond immediately on focus, keyboard action and drag.
 - Menus and popovers enter with `duration-base` and `ease-enter`.
 - The drawer and dialogs enter with `duration-slow` and `ease-enter`.
 - Exits are shorter than entries and use `ease-exit`.
-- Expand and collapse animate height with `duration-base`.
-- Under `prefers-reduced-motion`, drop transforms and keep only short fades.
-- Never animate table rows during scroll, or values while someone is typing.
+- Every transition names its exact CSS properties (`transition-colors`, `transition-opacity`, `transition-transform` or a registered property list). `transition-all` and bare `transition` are forbidden.
+- Under `prefers-reduced-motion`, non-overlay chrome transitions and loading pulses turn off (`0s` / `none`), programmatic smooth scrolls fall back to `'auto'`, and overlays drop scale transforms to keep only a `duration-fast` opacity fade.
+
+| Element                                                                  | Trigger                                                                                                                                             | Property                                                                                             | Duration and easing                                                      | Reduced-motion behavior                                           |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Buttons, icon buttons and tabs                                           | Pointer hover and press                                                                                                                             | `color`, `background-color`, `border-color` (`transition-colors`)                                    | `duration-fast`                                                          | No transition (`0s`)                                              |
+| Grid group and tree expand chevrons                                      | Expanded state toggle (`ChevronRight` rotated 90°)                                                                                                  | `transform`, `rotate` (`transition-transform`)                                                       | `duration-base`, `ease-enter`                                            | No transition (`0s`)                                              |
+| Column sort indicator                                                    | Sort direction change (`ArrowUp` rotated 180° for descending)                                                                                       | `transform`, `rotate` (`transition-transform`)                                                       | `duration-fast`, `ease-enter`                                            | No transition (`0s`)                                              |
+| Column header menu trigger (`···`)                                       | Header `:hover`, active header cell (`data-active`), or open menu (`data-popup-open`) under `can-hover` (always visible on coarse/no-hover devices) | `opacity` (`transition-opacity`)                                                                     | `duration-fast`                                                          | No transition (`0s`)                                              |
+| Split separator and column resize handle                                 | Pointer hover-in after `delay-intent`; immediate on focus, keyboard resize, active drag and hover-out                                               | `color`, `background-color`, `border-color` (`transition-colors`)                                    | `duration-fast`, `delay-intent` on hover-in only                         | No delay, no transition (`0s`)                                    |
+| Segmented view switcher indicator (`Tabs.Indicator`)                     | Active tab change                                                                                                                                   | `translate`, `width` (`transition-[translate,width]`)                                                | `duration-base`, `ease-enter`                                            | Indicator jumps (`0s`)                                            |
+| Timeline horizontal navigation ("Today" action and cluster chooser pick) | User triggers "Today" or picks a bar in the cluster chooser                                                                                         | Horizontal strip `scrollTo({ left, behavior })`                                                      | Native `'smooth'` scroll                                                 | Instant jump (`'auto'`); keyboard focus reveal is always `'auto'` |
+| Loading skeletons (grid and timeline lanes)                              | While loading placeholder is mounted                                                                                                                | `opacity` (`animate-pulse` / `aster-pulse`)                                                          | `animation-pulse` (`ease-in-out`, infinite)                              | Static (`none`)                                                   |
+| Menus, popovers, tooltips, timeline detail card and cluster chooser      | Open and close (`data-starting-style` / `data-ending-style`)                                                                                        | `opacity`, `scale` (`transition-[opacity,scale]`)                                                    | Enter: `duration-base`, `ease-enter`; exit: `duration-fast`, `ease-exit` | Opacity-only fade (`duration-fast`, no scale)                     |
+| Dialogs and detail drawer                                                | Open and close (`data-starting-style` / `data-ending-style`)                                                                                        | Popup: `opacity`, `scale` (`transition-[opacity,scale]`); backdrop: `opacity` (`transition-opacity`) | Enter: `duration-slow`, `ease-enter`; exit: `duration-fast`, `ease-exit` | Opacity-only fade (`duration-fast`, no scale)                     |
+| Inline progress spinner                                                  | While busy indicator is mounted                                                                                                                     | `transform` (`animate-spin` / `aster-spin`)                                                          | `animation-spin` (`linear`, infinite)                                    | Static (`none`)                                                   |
+
+**Never animated:**
+
+- **Grid rows and cells (hover, selection, active outline and cell values):** rows move under a stationary pointer during native scrolling, and virtualization recycles row and cell nodes across display indices.
+- **Timeline lanes, bars, milestones and marks (hover, selection, active ring, hover elevation and scale changes):** bars are virtualized data surfaces; hover applies `shadow-raised` and active focus draws its ring instantly without layout shift, and scale changes recompute geometry in one frame.
+- **Group and tree row insertion and removal:** display rows come from the virtualizer; animating row insertion or height would lag rapid keyboard traversal and fight virtualized row measurements.
+- **Split-pane collapse, restore and drag resize:** animating `--pane-width` would relayout and remeasure both virtualized panes on every frame.
+- **Today vertical rule, non-working calendar shading and sticky headers:** coordinate marks must stay locked to the timeline canvas without lag.
+- **Keyboard focus reveal (`revealRange` and `revealItemSubRange`):** APG keyboard navigation requires the active cell or bar to be visible immediately on each key press rather than chasing an in-flight smooth scroll.
+- **Anything tied to scroll position:** scroll-driven animations and sticky-shadow-on-scroll effects compete with native async panning.
+- **Values while someone is typing:** typed characters and inline validation feedback must update without latency.
 
 **Layers**, from bottom to top: `z-sticky` (sticky headers and frozen columns), `z-drawer`, `z-popover`, `z-dialog`, `z-toast`. No other z-index values exist.
 
@@ -289,20 +315,20 @@ Type glyphs:
 ### Toolbar and views
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
-- The active view tab is `muted` at weight 500.
+- The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
 - Active filters show as removable chips in the toolbar row.
 
 ### Table
 
 **Container**
 
-- `card` with a `border` and `rounded-md`.
-- The header is `sunken` with `muted-foreground` labels in `text-caption` at weight 500.
+- `card` with a `border` and `rounded-md`, using thin themed scrollbars (`scrollbar-thumb` / `scrollbar-thumb-hover`).
+- The header is `sunken` with `muted-foreground` labels in `text-caption` at weight 500. Sort direction uses a single `ArrowUp` glyph, rotated 180° for descending. Under fine-pointer hover (`can-hover`), the column menu trigger (`···`) rests at `opacity-0` and reveals on header hover, when its header cell is active, or while its menu is open; on touch and no-hover devices it stays visible.
 - The header and frozen columns are sticky.
 
 **Rows and cells**
 
-- Rows are `--row-h` tall with `border-subtle` row and column lines.
+- Rows are `--row-h` tall with `border-subtle` row and column lines. Group and tree expand toggles rotate a single `ChevronRight` 90° when expanded while rows appear instantly.
 - Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `primary` outline.
 - The first column holds the checkbox and the row number. The title column is the row header.
 
@@ -370,9 +396,9 @@ Type glyphs:
 
 ### Timeline and Gantt
 
-- **Container and headers:** `card` with `border` and `rounded-md`. A single native vertical scroller owns vertical movement; the two-tier time header, lane heading and split-mode grid `thead` stick at `top-0` (`--timeline-header-h`). Separate bottom horizontal scrollbar strips sit outside the vertical scroller.
+- **Container and headers:** `card` with `border` and `rounded-md`. A single native vertical scroller owns vertical movement; the two-tier time header, lane heading and split-mode grid `thead` stick at `top-0` (`--timeline-header-h`). Separate bottom horizontal scrollbar strips sit outside the vertical scroller on `card` with a top `border-subtle` only, intrinsic native thin scrollbar height (`scrollbar-thumb` / `scrollbar-thumb-hover`), and a `--timeline-strip-min` floor so the strip is never 0 px tall. People-schedule lane headers display muted `tabular-nums` stats separated by decorative `aria-hidden` `·` glyphs while keeping a clean sentence as the accessible name.
 - **Calendar marks:** Non-working days from the caller calendar fill `timeline-nonworking` (preserving 1 px isolated holidays without dividing borders). Today highlights its lower header tick (`selected` / `selected-foreground`) and draws a 2 px `timeline-today` rule above non-working shading and behind opaque bar faces and milestone halos.
-- **Bars:** Opaque `timeline-bar` surface with a 1 px `border`, `rounded-xs`, and a 3 px start edge in `type-<kind>`. Height is `--timeline-bar-h`.
+- **Bars:** Opaque `timeline-bar` surface with a 1 px `border`, `rounded-xs`, and a 3 px start edge in `type-<kind>`. Height is `--timeline-bar-h`. Hover raises a bar one elevation step (`shadow-raised`) instantly; selected and active bars keep their ring with no layout shift.
 - **Content priority:** Reserve title readability first. As painted bar width narrows, progressively drop trailing `CountBadge`, then the `StatusDot` + node pair, then replace the text type `Tag` with a small `TypeIcon` (`sm`, 18 px), then show title only, and finally draw a plain date mark when no text fits. Full unwrapped values (type, stage, count, filter state, owner, estimate, schedule, dependencies) always live in the scrollable bar detail card.
 - **Dimmed and milestone states:** Bars outside the active filter use opaque `sunken` fill, `border-subtle`, `muted-foreground` text and `border-strong` edges (never reducing text or diamond opacity). Milestones render as rotated 12 px diamonds (`rotate-45`) with a `border-strong` outline inside an opaque `card` gap halo.
 - **Focus:** Active keyboard bars use a 2 px `ring` outline verified at ≥ 3:1 against `timeline-bar`, `sunken`, `accent`, `card` and `timeline-nonworking`.
@@ -398,14 +424,15 @@ Type glyphs:
 
 The structure prevents style drift; review only confirms it.
 
-| Mechanism                                                                                                                                                                                                        | Prevents                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Tailwind's default color, type size, font, weight, radius, shadow and easing scales are removed. Only the roles in this document generate utilities.                                                             | Raw palette classes such as `bg-blue-500` or `text-sm` |
-| The UI policy gate allows `className` outside `@aster/ui` only on layout elements and layout primitives, and only with layout utilities. It also rejects `style` props and `cva` outside `@aster/ui`.            | Screens that restyle components                        |
-| The UI policy gate rejects unregistered bracket or parenthesis values, numeric layers and durations, and literal paint colors. Use registered geometry, including the Base UI transform origin and the row size. | One-off values inside components                       |
-| Only the Storybook gallery implementation can import `@aster/tokens/reference` for source aliases. The import rules allow only `@aster/ui/icons` to import `lucide-react`.                                       | Icon drift                                             |
-| The token gate checks drift and every contrast pair in both themes.                                                                                                                                              | Unreadable or unverified colors                        |
-| Storybook foundation stories and visual baselines cover both themes and both densities.                                                                                                                          | Unnoticed visual regressions                           |
+| Mechanism                                                                                                                                                                                                                                         | Prevents                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Tailwind's default color, type size, font, weight, radius, shadow and easing scales are removed. Only the roles in this document generate utilities.                                                                                              | Raw palette classes such as `bg-blue-500` or `text-sm` |
+| The UI policy gate allows `className` outside `@aster/ui` only on layout elements and layout primitives, and only with layout utilities. It also rejects `style` props and `cva` outside `@aster/ui`.                                             | Screens that restyle components                        |
+| The UI policy gate rejects unregistered bracket or parenthesis values, numeric layers and durations, and literal paint colors. Use registered geometry, including the Base UI transform origin, active-tab indicator bounds and the row size.     | One-off values inside components                       |
+| The UI policy gate rejects `transition-all` and bare `transition`, requires reduced-motion handling on every transition or animation, and bans transitions and animations on virtualized data-surface parts in `grid-parts` and `timeline-parts`. | Decorative or scroll-lagging motion on data surfaces   |
+| Only the Storybook gallery implementation can import `@aster/tokens/reference` for source aliases. The import rules allow only `@aster/ui/icons` to import `lucide-react`.                                                                        | Icon drift                                             |
+| The token gate checks drift and every contrast pair in both themes.                                                                                                                                                                               | Unreadable or unverified colors                        |
+| Storybook foundation stories and visual baselines cover both themes and both densities.                                                                                                                                                           | Unnoticed visual regressions                           |
 
 ## Changing the system
 

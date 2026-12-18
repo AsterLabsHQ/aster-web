@@ -98,7 +98,8 @@ export function ResizeHandle({
       aria-valuemax={max}
       tabIndex={-1}
       data-grid-resize=""
-      className="absolute inset-y-0 right-0 w-2 cursor-col-resize select-none hover:bg-primary/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      data-dragging={drag !== null ? '' : undefined}
+      className="absolute inset-y-0 right-0 w-2 cursor-col-resize select-none hover:bg-primary/25 focus:bg-primary/25 focus:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-dragging:bg-primary/25 data-dragging:transition-none motion-safe:transition-colors motion-safe:duration-fast motion-safe:hover:delay-intent"
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

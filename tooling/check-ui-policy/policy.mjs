@@ -3,11 +3,12 @@ import { fields, key, scope, unwrap } from '../conflicts/scope.mjs'
 import { parse, read, visit } from '../deps/source.mjs'
 import { edge } from '../deps/policy.mjs'
 import { parsers as postcss } from 'prettier/plugins/postcss'
-import { classes } from './classes.mjs'
+import { classes, isDataSurfaceBanned } from './classes.mjs'
 import {
   actionAttribute,
   declarationRule,
   rawColor,
+  reducedMotionRule,
   remedies,
   utilityRule,
 } from './values.mjs'
@@ -58,9 +59,18 @@ export function scanCss(file, text = read(file)) {
     if (node.type === 'css-atrule') {
       const params = node.raws.params
       if (node.name === 'apply') {
-        for (const token of params.split(/\s+/)) {
-          const id = utilityRule(token, rounded)
-          if (id) report(id)
+        const applied = params.trim().split(/\s+/).filter(Boolean)
+        let reported = false
+        for (const token of applied) {
+          const id = utilityRule(token, rounded, { file })
+          if (id) {
+            report(id)
+            reported = true
+          }
+        }
+        if (!reported) {
+          const rm = reducedMotionRule(applied)
+          if (rm) report(rm)
         }
       }
       if (node.name === 'import') {
@@ -179,9 +189,13 @@ export function scan(file, text) {
       if (!file.startsWith('packages/tokens/') && rawColor(value, paint.has(n)))
         report(n, 'UI-COLOR', remedies['UI-COLOR'])
       // Class tables may be exported without an in-file className consumer.
+      const context = {
+        file,
+        dataSurfaceBan: isDataSurfaceBanned(file, n, bindings.parent),
+      }
       for (const token of value.split(/\s+/)) {
         if (/^\[[^\]:]+\]$/.test(token)) continue
-        const id = utilityRule(token)
+        const id = utilityRule(token, undefined, context)
         if (id) utilities.push({ token, id, n })
       }
     }

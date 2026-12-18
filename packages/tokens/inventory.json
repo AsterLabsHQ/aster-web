@@ -27,6 +27,8 @@
     "border-strong": ["#868d98", "#6b7280"],
     "input": ["#868d98", "#6b7280"],
     "ring": ["#4b5bdc", "#9aa5ff"],
+    "scrollbar-thumb": ["#868d98", "#6b7280"],
+    "scrollbar-thumb-hover": ["#6b727d", "#858c97"],
     "scrim": ["#14182066", "#000000a3"],
     "primary": ["#4b5bdc", "#4b5bdc"],
     "primary-hover": ["#3846b8", "#4251cf"],
@@ -152,11 +154,12 @@
     ]
   },
   "duration": { "fast": 100, "base": 150, "slow": 200 },
+  "delay": { "intent": 250 },
   "ease": {
     "enter": "cubic-bezier(0.2, 0, 0, 1)",
     "exit": "cubic-bezier(0.4, 0, 1, 1)"
   },
-  "animation": { "spin": 800 },
+  "animation": { "spin": 800, "pulse": 1600 },
   "layer": {
     "sticky": 10,
     "drawer": 40,
@@ -170,6 +173,7 @@
   "timelineHeader": 56,
   "timelineGroup": 44,
   "timelinePaneMin": 96,
+  "timelineStripMin": 8,
   "timelineBar": { "comfortable": 28, "compact": 24 },
   "timelineBarGap": { "comfortable": 4, "compact": 4 },
   "timelineLanePad": { "comfortable": 6, "compact": 4 },

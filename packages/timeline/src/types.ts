@@ -151,6 +151,7 @@ type TimelineBaseProps = {
   readonly emptyText: string
   readonly split: TimelineSplitConfig
   readonly toolbar?: ReactNode
+  readonly tabPanelValue?: string | undefined
 }
 
 export type TimelineItemProps<Row> = TimelineBaseProps & {
@@ -171,6 +172,7 @@ export type TimelineLaneProps = TimelineBaseProps & {
   readonly rowKind: 'lane'
   readonly mode: 'split' | 'timeline'
   readonly laneHeaderLabel: string
+  readonly laneStatSeparator: string
   readonly laneDetailsLabel: string
   readonly laneDetailsCloseLabel: string
   readonly getRow: (index: number) => TimelineLaneRow | undefined

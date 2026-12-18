@@ -30,6 +30,7 @@ export {
   useHandleFocus,
 } from './grid-parts'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
+export { usePrefersReducedMotion } from './motion'
 export { horizontalWheelDelta } from './pan-bridge'
 export {
   SplitPane,

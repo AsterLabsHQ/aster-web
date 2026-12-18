@@ -179,6 +179,7 @@ These requirements also apply to future capabilities. Review all indirect user-f
 - **Pointer targets.** They are at least 24 × 24 CSS px and are sized independently of painted geometry. Targets that overlap get a shared chooser, and each item keeps its own keyboard cell.
 - **Indicators.** Every focus, selection and active indicator has a contrast pair in `packages/tokens/src/contrast.json` against the surfaces it actually sits on, in both themes.
 - **Width pressure.** The primary text keeps its space first. Metadata drops in a documented order. Full values stay reachable through a hint or detail, without adding tab stops.
+- **Motion.** Chrome animates, data stays instant: controls, indicators, overlays and handles use short token-driven transitions with reduced-motion handling, while virtualized data surfaces (rows, cells, lanes, bars and scroll-linked elements) never transition or animate.
 - Use a toast only for a result the user cannot see where they acted. Show persistent errors inline.
 
 ### Tests
