@@ -171,12 +171,22 @@
       "base": { "$type": "duration", "$value": { "value": 150, "unit": "ms" } },
       "slow": { "$type": "duration", "$value": { "value": 200, "unit": "ms" } }
     },
+    "delay": {
+      "intent": {
+        "$type": "duration",
+        "$value": { "value": 250, "unit": "ms" }
+      }
+    },
     "ease": {
       "enter": { "$type": "cubicBezier", "$value": [0.2, 0, 0, 1] },
       "exit": { "$type": "cubicBezier", "$value": [0.4, 0, 1, 1] }
     },
     "animation": {
-      "spin": { "$type": "duration", "$value": { "value": 800, "unit": "ms" } }
+      "spin": { "$type": "duration", "$value": { "value": 800, "unit": "ms" } },
+      "pulse": {
+        "$type": "duration",
+        "$value": { "value": 1600, "unit": "ms" }
+      }
     },
     "layer": {
       "sticky": { "$type": "number", "$value": 10 },

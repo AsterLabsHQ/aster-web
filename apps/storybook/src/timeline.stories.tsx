@@ -17,7 +17,7 @@ import {
   type TimelineScale,
   type TimelineTick,
 } from '@aster/timeline'
-import { Button, Scope } from '@aster/ui'
+import { Button, Scope, Tab, TabList, Tabs } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useCallback, useState } from 'react'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
@@ -915,26 +915,11 @@ function Fixture({
 
   const toolbar =
     example === 'plan-gantt' ? (
-      <>
-        {(
-          [
-            ['table', 'timelineModeTable'],
-            ['split', 'timelineModeSplit'],
-            ['timeline', 'timelineModeTimeline'],
-          ] as const
-        ).map(([nextMode, key]) => (
-          <Button
-            key={nextMode}
-            size="sm"
-            variant={mode === nextMode ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setMode(nextMode)
-            }}
-          >
-            {t(key)}
-          </Button>
-        ))}
-      </>
+      <TabList label={t('timelineModeList')}>
+        <Tab value="table">{t('timelineModeTable')}</Tab>
+        <Tab value="split">{t('timelineModeSplit')}</Tab>
+        <Tab value="timeline">{t('timelineModeTimeline')}</Tab>
+      </TabList>
     ) : isScales ? (
       <>
         {timelineScales.map((step) => (
@@ -1027,14 +1012,24 @@ function Fixture({
   return (
     <>
       {example === 'plan-gantt' ? (
-        <Timeline
-          {...shared}
-          rowKind="item"
-          label={t('timelinePlanTitle')}
-          mode={mode}
-          getRow={getItemRow}
-          grid={gridConfig}
-        />
+        <Tabs
+          variant="segmented"
+          value={mode}
+          onValueChange={(next) => {
+            if (next === 'table' || next === 'split' || next === 'timeline')
+              setMode(next)
+          }}
+        >
+          <Timeline
+            {...shared}
+            rowKind="item"
+            label={t('timelinePlanTitle')}
+            mode={mode}
+            tabPanelValue={mode}
+            getRow={getItemRow}
+            grid={gridConfig}
+          />
+        </Tabs>
       ) : (
         <Timeline
           {...shared}
@@ -1046,6 +1041,7 @@ function Fixture({
           }
           mode={mode === 'table' ? 'split' : mode}
           laneHeaderLabel={t('timelinePeopleColumn')}
+          laneStatSeparator={t('laneStatSeparator')}
           laneDetailsLabel={t('timelineLaneDetails')}
           laneDetailsCloseLabel={t('close')}
           getRow={getLaneRow}
@@ -1347,12 +1343,25 @@ export const PlanGantt: Story = {
       expect.stringMatching(/-1-\d+$/),
     )
 
-    // Verify all three view modes including Table -> Timeline remount with live lower ticks & Today.
-    await userEvent.click(canvas.getByRole('button', { name: 'Table' }))
+    // Verify all three view modes via APG segmented Tabs including Table -> Timeline remount with live lower ticks & Today.
+    const modeTabs = canvas.getByRole('tablist', { name: 'View modes' })
+    await expect(
+      within(modeTabs).getByTestId('tabs-indicator'),
+    ).toHaveAttribute('data-tabs-indicator', '')
+    await expect(canvas.getByRole('tabpanel')).toHaveAttribute('tabindex', '-1')
+    await userEvent.click(within(modeTabs).getByRole('tab', { name: 'Table' }))
+    await expect(
+      within(modeTabs).getByRole('tab', { name: 'Table' }),
+    ).toHaveAttribute('aria-selected', 'true')
     await expect(canvas.queryByRole('grid', { name: 'Plan Gantt' })).toBeNull()
     await expect(canvas.getByRole('grid', { name: 'Work items' })).toBeVisible()
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Timeline' }))
+    await userEvent.click(
+      within(modeTabs).getByRole('tab', { name: 'Timeline' }),
+    )
+    await expect(
+      within(modeTabs).getByRole('tab', { name: 'Timeline' }),
+    ).toHaveAttribute('aria-selected', 'true')
     await expect(canvas.queryByRole('grid', { name: 'Work items' })).toBeNull()
     await expect(canvas.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
     await waitFor(async () => {
@@ -1360,8 +1369,11 @@ export const PlanGantt: Story = {
     })
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Table + Timeline' }),
+      within(modeTabs).getByRole('tab', { name: 'Table + Timeline' }),
     )
+    await expect(
+      within(modeTabs).getByRole('tab', { name: 'Table + Timeline' }),
+    ).toHaveAttribute('aria-selected', 'true')
     await expect(canvas.getByRole('grid', { name: 'Work items' })).toBeVisible()
     await expect(canvas.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
     await waitFor(async () => {
@@ -1391,6 +1403,13 @@ export const PeopleSchedule: Story = {
       await expect(cells.at(1)).toHaveStyle({ translate: '160px 38px' })
       await expect(cells.at(2)).toHaveStyle({ translate: '240px 70px' })
     })
+
+    // Verify decorative lane stat separators carry aria-hidden while accessible summary stays a clean sentence.
+    const statSeparators = canvas.getAllByText('·')
+    await expect(statSeparators.length).toBeGreaterThanOrEqual(6)
+    for (const separator of statSeparators) {
+      await expect(separator).toHaveAttribute('aria-hidden', 'true')
+    }
 
     // Single tab stop on timeline pane + single lane-details disclosure button (NOT one per row).
     const splitMenuButton = canvas.getByRole('button', {

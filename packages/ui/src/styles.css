@@ -6,6 +6,8 @@
 @source '../../../apps/web/src';
 @source '../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
+@custom-variant can-hover (@media (hover: hover) and (pointer: fine));
+
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
@@ -61,6 +63,19 @@
 
   [data-timeline-probe='pane-min'] {
     width: var(--timeline-pane-min);
+  }
+
+  [data-timeline-strip] {
+    min-height: var(--timeline-strip-min);
+  }
+
+  [data-aster-scroll] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  [data-aster-scroll]:hover {
+    scrollbar-color: var(--scrollbar-thumb-hover) transparent;
   }
 
   [data-grid-resize] {

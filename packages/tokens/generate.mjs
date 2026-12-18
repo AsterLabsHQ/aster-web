@@ -20,6 +20,7 @@ const {
   weight,
   shadow,
   duration,
+  delay,
   layer,
   ease,
   animation,
@@ -33,6 +34,7 @@ const {
   timelineHeader,
   timelineGroup,
   timelinePaneMin,
+  timelineStripMin,
   timelineBar,
   timelineBarGap,
   timelineLanePad,
@@ -48,6 +50,17 @@ const rem = (px) => {
   return String(px / 16) + 'rem'
 }
 const cssLength = (size) => (typeof size === 'number' ? rem(size) : size)
+const animationSpecs = {
+  spin: (ms) => `aster-spin ${String(ms)}ms linear infinite`,
+  pulse: (ms) => `aster-pulse ${String(ms)}ms ease-in-out infinite`,
+}
+function renderAnimation(name, ms) {
+  assert.ok(
+    Object.hasOwn(animationSpecs, name),
+    'TOKEN_FORMAT unknown animation token ' + name,
+  )
+  return animationSpecs[name](ms)
+}
 
 function stylesheet() {
   const reset = [
@@ -93,22 +106,19 @@ function stylesheet() {
     )
     define('text-' + name + '--font-weight', 'weight-' + name, step.weight)
   }
-  function defineGroup(group, prefix, render = String) {
+  function defineGroup(group, prefix, render = (v) => String(v)) {
     for (const [name, v] of Object.entries(group)) {
       const key = prefix + name
-      define(key, group === font ? name : key, render(v))
+      define(key, group === font ? name : key, render(v, name))
     }
   }
   defineGroup(font, 'font-')
   defineGroup(weight, 'font-weight-')
   defineGroup(radius, 'radius-', rem)
   defineGroup(duration, 'transition-duration-', (ms) => String(ms) + 'ms')
+  defineGroup(delay, 'transition-delay-', (ms) => String(ms) + 'ms')
   defineGroup(ease, 'ease-')
-  defineGroup(
-    animation,
-    'animate-',
-    (ms) => `aster-spin ${String(ms)}ms linear infinite`,
-  )
+  defineGroup(animation, 'animate-', (ms, name) => renderAnimation(name, ms))
   defineGroup(layer, 'z-index-')
   defineGroup(control, 'spacing-control-', rem)
   // Tailwind needs concrete lengths to order responsive variants at build time.
@@ -146,6 +156,7 @@ ${root.join('\n')}
   --timeline-header-h: ${rem(timelineHeader)};
   --timeline-group-h: ${rem(timelineGroup)};
   --timeline-pane-min: ${rem(timelinePaneMin)};
+  --timeline-strip-min: ${rem(timelineStripMin)};
 ${Object.entries(shell)
   .map(([name, v]) => `  --shell-${name}: ${cssLength(v)};`)
   .join('\n')}
@@ -161,6 +172,11 @@ ${Object.entries(rows)
 @keyframes aster-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes aster-pulse {
+  50% {
+    opacity: 0.5;
   }
 }
 `
@@ -294,6 +310,7 @@ function reference() {
     ['Timeline header', timelineHeader],
     ['Timeline group row', timelineGroup],
     ['Timeline pane minimum', timelinePaneMin],
+    ['Timeline strip minimum', timelineStripMin],
     ...Object.entries(timelineBar).map(([name, v]) => [
       'Timeline bar height (' + name + ')',
       v,
@@ -337,10 +354,11 @@ function reference() {
         'duration-' + name,
         v + 'ms',
       ]),
+      ...Object.entries(delay).map(([name, v]) => ['delay-' + name, v + 'ms']),
       ...Object.entries(ease).map(([name, v]) => ['ease-' + name, v]),
       ...Object.entries(animation).map(([name, v]) => [
         'animate-' + name,
-        `aster-spin ${String(v)}ms linear infinite`,
+        renderAnimation(name, v),
       ]),
     ],
   )

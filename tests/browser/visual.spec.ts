@@ -648,7 +648,12 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   if (name === 'grid-grouped-dark-compact-en') {
     await expect(title).toHaveAttribute('aria-sort', 'descending')
-    await expect(title.locator('svg.lucide-chevron-down')).toBeVisible()
+    await expect(title.locator('svg.lucide-arrow-up')).toBeVisible()
+    await expect(title.locator('svg.lucide-chevron-down')).toHaveCount(0)
+    await expect(title.locator('[data-grid-sort]')).toHaveCSS(
+      'rotate',
+      '180deg',
+    )
     await grid.focus()
     await key('End')
     await key('ArrowDown')
@@ -671,10 +676,18 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     )
     await expect(title).toHaveAttribute('aria-sort', 'ascending')
     await expect(title.locator('svg.lucide-arrow-up')).toBeVisible()
+    await expect(title.locator('[data-grid-sort]')).toHaveCSS('rotate', 'none')
     await expect(headers.nth(2)).not.toHaveAttribute('aria-sort')
     await expect(
       headers.nth(2).locator('svg.lucide-arrow-up,svg.lucide-chevron-down'),
     ).toHaveCount(0)
+    await page.mouse.move(0, 0)
+    const menuTrigger = title.locator('[data-grid-menu-trigger]')
+    await expect(menuTrigger).toHaveCSS('opacity', '0')
+    await title.hover()
+    await expect(menuTrigger).toHaveCSS('opacity', '1')
+    await page.mouse.move(0, 0)
+    await expect(menuTrigger).toHaveCSS('opacity', '0')
     await grid.evaluate((e) => {
       e.scrollLeft = 1000
     })
@@ -686,14 +699,25 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await grid.focus()
     await key('ArrowUp')
     await key('ArrowRight')
+    await expect(title).toHaveAttribute('data-active', '')
+    await expect(menuTrigger).toHaveCSS('opacity', '1')
     await key('Enter')
     await expect(grid.page().getByRole('menu')).toBeVisible()
+    await expect(menuTrigger).toHaveCSS('opacity', '1')
     await key('Escape')
     await expect(grid).toBeFocused()
     await expect(grid).toHaveAttribute(
       'aria-activedescendant',
       (await title.getAttribute('id')) ?? '',
     )
+    await key('ArrowDown')
+    await expect(menuTrigger).toHaveCSS('opacity', '0')
+    await key('Tab')
+    await expect(
+      page.getByRole('button', { name: 'Comfortable' }),
+    ).toBeFocused()
+    await key('Shift+Tab')
+    await expect(grid).toBeFocused()
   }
   if (name === 'grid-work-items-light-comfortable-en') {
     await page.addStyleTag({ content: 'html {font-size:20px}' })
@@ -1802,7 +1826,11 @@ async function checkTimeline(
       await page.keyboard.press('ArrowDown')
     await page.setViewportSize({ width: 420, height: 720 })
     try {
-      await root.getByRole('button', { name: 'Timeline', exact: true }).click()
+      await root.getByRole('tab', { name: 'Timeline', exact: true }).click()
+      await expect(
+        root.getByRole('tab', { name: 'Timeline', exact: true }),
+      ).toHaveAttribute('aria-selected', 'true')
+      await expect(root.getByRole('tabpanel')).toBeVisible()
       await expect(root.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
       const remountStrip = root.getByTestId('timeline-horizontal-strip')
       // Active bar on row 6 (X=560) must be revealed inside the 420 px viewport automatically!
@@ -1861,7 +1889,10 @@ async function checkTimeline(
       if (originalViewport) await page.setViewportSize(originalViewport)
     }
 
-    await root.getByRole('button', { name: 'Table + Timeline' }).click()
+    await root.getByRole('tab', { name: 'Table + Timeline' }).click()
+    await expect(
+      root.getByRole('tab', { name: 'Table + Timeline' }),
+    ).toHaveAttribute('aria-selected', 'true')
     await expect(root.getByText('18 F')).toBeVisible()
     const splitHeaderH = await page.evaluate(
       () =>
@@ -1870,6 +1901,74 @@ async function checkTimeline(
           ?.getBoundingClientRect().height ?? 0,
     )
     expect(splitHeaderH).toBe(56)
+    const stripStyle = await page.evaluate(() => {
+      const stripRow = document.querySelector('[data-timeline-strip-row]')
+      const tStrip = document.querySelector(
+        '[data-testid="timeline-horizontal-strip"]',
+      )
+      const gStrip = document.querySelector(
+        '[data-testid="grid-horizontal-strip"]',
+      )
+      const scroll = document.querySelector('[data-testid="timeline-scroll"]')
+      if (!stripRow || !tStrip || !gStrip || !scroll) return null
+      const probe = document.createElement('div')
+      probe.style.minHeight = 'var(--timeline-strip-min)'
+      document.body.append(probe)
+      const stripMin = parseFloat(getComputedStyle(probe).minHeight)
+      probe.remove()
+      const hasThinScrollbarRule = (rules: CSSRuleList): boolean => {
+        for (const rule of Array.from(rules)) {
+          if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText
+              .split(',')
+              .some((sel) => sel.trim() === '[data-aster-scroll]') &&
+            rule.style.getPropertyValue('scrollbar-width').trim() === 'thin'
+          ) {
+            return true
+          }
+          if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) {
+            if (hasThinScrollbarRule(rule.cssRules)) return true
+          }
+        }
+        return false
+      }
+      let declaresThinScrollbar = false
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList | null = null
+        try {
+          rules = sheet.cssRules
+        } catch {
+          rules = null
+        }
+        if (rules && hasThinScrollbarRule(rules)) {
+          declaresThinScrollbar = true
+          break
+        }
+      }
+      const rowStyle = getComputedStyle(stripRow)
+      return {
+        height: stripRow.getBoundingClientRect().height,
+        stripMin,
+        borderTop: rowStyle.borderTopWidth,
+        borderBottom: rowStyle.borderBottomWidth,
+        tMatches: tStrip.matches('[data-aster-scroll]'),
+        gMatches: gStrip.matches('[data-aster-scroll]'),
+        vMatches: scroll.matches('[data-aster-scroll]'),
+        declaresThinScrollbar,
+      }
+    })
+    expect(stripStyle).not.toBeNull()
+    expect(stripStyle?.stripMin ?? 0).toBeGreaterThan(0)
+    expect(stripStyle?.height ?? 0).toBeGreaterThanOrEqual(
+      stripStyle?.stripMin ?? 1,
+    )
+    expect(stripStyle?.borderTop).toBe('1px')
+    expect(stripStyle?.borderBottom).toBe('0px')
+    expect(stripStyle?.tMatches).toBe(true)
+    expect(stripStyle?.gMatches).toBe(true)
+    expect(stripStyle?.vMatches).toBe(true)
+    expect(stripStyle?.declaresThinScrollbar).toBe(true)
   }
 
   if (name === 'timeline-people-schedule-dark-compact-en') {
@@ -2031,6 +2130,56 @@ async function checkTimeline(
         }
       })
     await expect.poll(checkLanes).toMatchObject({ ok: true })
+
+    // 1b. Lane header stats separators (aria-hidden, tabular-nums) and instant bar hover elevation without layout shift.
+    const lanePolish = await page.evaluate(() => {
+      const head0 = document.querySelector('[data-lane-header][data-index="0"]')
+      const statsEl = head0?.querySelector('[data-lane-stats]')
+      const seps = head0
+        ? Array.from(head0.querySelectorAll('[data-lane-stat-separator]'))
+        : []
+      if (!statsEl || seps.length !== 2) return null
+      return {
+        numeric: getComputedStyle(statsEl).fontVariantNumeric,
+        sepTexts: seps.map((s) => s.textContent),
+        sepHidden: seps.every((s) => s.getAttribute('aria-hidden') === 'true'),
+        text: statsEl.textContent,
+      }
+    })
+    expect(lanePolish).not.toBeNull()
+    expect(lanePolish?.numeric).toContain('tabular-nums')
+    expect(lanePolish?.sepTexts).toEqual(['·', '·'])
+    expect(lanePolish?.sepHidden).toBe(true)
+    expect(lanePolish?.text).toMatch(/^已排期 4·\d+h·未排期 \d+$/)
+
+    const barFace = root
+      .locator('[data-timeline-row][data-index="0"] [data-timeline-bar-face]')
+      .first()
+    const barBeforeHover = await barFace.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const s = getComputedStyle(el)
+      return {
+        shadow: s.boxShadow,
+        duration: s.transitionDuration,
+        rect: { x: r.x, y: r.y, w: r.width, h: r.height },
+      }
+    })
+    expect(barBeforeHover.shadow).toBe('none')
+    expect(barBeforeHover.duration).toBe('0s')
+    await barFace.hover()
+    const barDuringHover = await barFace.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const s = getComputedStyle(el)
+      return {
+        shadow: s.boxShadow,
+        duration: s.transitionDuration,
+        rect: { x: r.x, y: r.y, w: r.width, h: r.height },
+      }
+    })
+    expect(barDuringHover.shadow).not.toBe('none')
+    expect(barDuringHover.duration).toBe('0s')
+    expect(barDuringHover.rect).toEqual(barBeforeHover.rect)
+    await page.mouse.move(0, 0)
 
     // 2. Real visual layering via document.elementsFromPoint at Today's X overlapping a bar.
     const layeringOk = await page.evaluate(() => {
@@ -2468,3 +2617,766 @@ for (const story of [
           await checkTimeline(page, root, name, storybook)
         })
       }
+
+function everyTimeToken(raw: string, expected: string): boolean {
+  const parts = raw.split(/,(?![^(]*\))/).map((item) => item.trim())
+  return parts.length > 0 && parts.every((item) => item === expected)
+}
+
+function splitProperties(raw: string): readonly string[] {
+  return raw.split(',').map((item) => item.trim())
+}
+
+type ResolvedMotionTokens = {
+  readonly durationFast: string
+  readonly durationFastMs: number
+  readonly durationBase: string
+  readonly durationBaseMs: number
+  readonly delayIntent: string
+  readonly delayIntentMs: number
+  readonly easeEnter: string
+  readonly easeExit: string
+  readonly pulseName: string
+  readonly pulseDuration: string
+}
+
+async function readMotionTokens(page: Page): Promise<ResolvedMotionTokens> {
+  const tokens = await page.evaluate(() => {
+    const rootStyle = getComputedStyle(document.documentElement)
+    for (const key of [
+      '--aster-transition-duration-fast',
+      '--aster-transition-duration-base',
+      '--aster-transition-delay-intent',
+      '--aster-ease-enter',
+      '--aster-ease-exit',
+      '--aster-animate-pulse',
+    ]) {
+      if (!rootStyle.getPropertyValue(key).trim())
+        throw Error('Missing motion token ' + key)
+    }
+    const probe = document.createElement('div')
+    document.body.append(probe)
+    try {
+      const read = (
+        cssText: string,
+        pick: (s: CSSStyleDeclaration) => string,
+      ) => {
+        probe.style.cssText = cssText
+        return pick(getComputedStyle(probe))
+      }
+      const toMs = (value: string) =>
+        value.endsWith('ms')
+          ? Math.round(parseFloat(value))
+          : Math.round(parseFloat(value) * 1000)
+      const durationFast = read(
+        'transition-duration:var(--aster-transition-duration-fast)',
+        (s) => s.transitionDuration,
+      )
+      const durationBase = read(
+        'transition-duration:var(--aster-transition-duration-base)',
+        (s) => s.transitionDuration,
+      )
+      const delayIntent = read(
+        'transition-delay:var(--aster-transition-delay-intent)',
+        (s) => s.transitionDelay,
+      )
+      const easeEnter = read(
+        'transition-timing-function:var(--aster-ease-enter)',
+        (s) => s.transitionTimingFunction,
+      )
+      const easeExit = read(
+        'transition-timing-function:var(--aster-ease-exit)',
+        (s) => s.transitionTimingFunction,
+      )
+      probe.style.cssText = 'animation:var(--aster-animate-pulse)'
+      const animStyle = getComputedStyle(probe)
+      const pulseName = animStyle.animationName
+      const pulseDuration = animStyle.animationDuration
+      return {
+        durationFast,
+        durationFastMs: toMs(durationFast),
+        durationBase,
+        durationBaseMs: toMs(durationBase),
+        delayIntent,
+        delayIntentMs: toMs(delayIntent),
+        easeEnter,
+        easeExit,
+        pulseName,
+        pulseDuration,
+      }
+    } finally {
+      probe.remove()
+    }
+  })
+  expect(tokens.durationFastMs).toBeGreaterThan(0)
+  expect(tokens.durationBaseMs).toBeGreaterThan(tokens.durationFastMs)
+  expect(tokens.delayIntentMs).toBeGreaterThan(0)
+  expect(tokens.pulseName).toBe('aster-pulse')
+  expect(parseFloat(tokens.pulseDuration)).toBeGreaterThan(0)
+  expect(tokens.easeEnter).not.toBe(tokens.easeExit)
+  return tokens
+}
+
+async function recordHorizontalScrollSteps(
+  strip: Locator,
+  act: () => Promise<void>,
+  expectedTarget: number,
+): Promise<readonly number[]> {
+  await strip.evaluate((el) => {
+    const tracked = el as HTMLElement & { __scrollSteps?: number[] }
+    tracked.__scrollSteps = []
+    el.addEventListener(
+      'scroll',
+      () => {
+        const rounded = Math.round(el.scrollLeft)
+        const list = tracked.__scrollSteps
+        if (list && list.at(-1) !== rounded) list.push(rounded)
+      },
+      { passive: true },
+    )
+  })
+  await act()
+  await expect
+    .poll(() =>
+      strip.evaluate(
+        (el, target) => Math.abs(el.scrollLeft - target) <= 2,
+        expectedTarget,
+      ),
+    )
+    .toBe(true)
+  await strip.page().evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+  return strip.evaluate((el) => {
+    const tracked = el as HTMLElement & { __scrollSteps?: number[] }
+    return tracked.__scrollSteps ?? []
+  })
+}
+
+storyTest.describe(() => {
+  storyTest.use({ reducedMotion: 'no-preference' })
+
+  storyTest('motion @smoke', async ({ page, browserName, storybook }) => {
+    // 1. Live usePrefersReducedMotion subscription via matchMedia('change').
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
+    )
+    const motionStatus = page.getByRole('status')
+    await expect(motionStatus).toHaveText('Standard motion')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(motionStatus).toHaveText('Reduced motion')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(motionStatus).toHaveText('Standard motion')
+
+    // 2. Grid chrome tokens (chevron, sort arrow, header trigger, resize handle) + data-surface scroll check.
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-grid--grouped&args=theme:light;density:comfortable;locale:en',
+    )
+    const groupedGrid = page.getByRole('grid')
+    await expect(groupedGrid).toBeVisible()
+    const tokens = await readMotionTokens(page)
+    await page.mouse.move(0, 0)
+    const gridMotion = await page.evaluate(() => {
+      const chevron = document.querySelector('[data-grid-chevron]')
+      const sort = document.querySelector('[data-grid-sort]')
+      const trigger = document.querySelector('[data-grid-menu-trigger]')
+      const resize = document.querySelector('thead [data-grid-resize]')
+      if (!chevron || !sort || !trigger || !resize) return null
+      const c = getComputedStyle(chevron)
+      const s = getComputedStyle(sort)
+      const t = getComputedStyle(trigger)
+      const r = getComputedStyle(resize)
+      return {
+        chevronProp: c.transitionProperty,
+        chevronDur: c.transitionDuration,
+        chevronEase: c.transitionTimingFunction,
+        chevronRotate: c.rotate,
+        hasChevronDown: Boolean(
+          document.querySelector('svg.lucide-chevron-down'),
+        ),
+        sortProp: s.transitionProperty,
+        sortDur: s.transitionDuration,
+        sortEase: s.transitionTimingFunction,
+        sortRotate: s.rotate,
+        triggerProp: t.transitionProperty,
+        triggerDur: t.transitionDuration,
+        resizeProp: r.transitionProperty,
+        resizeDur: r.transitionDuration,
+        resizeDelay: r.transitionDelay,
+      }
+    })
+    if (!gridMotion) throw Error('Missing grid chrome motion elements')
+    expect(gridMotion.hasChevronDown).toBe(false)
+    expect(splitProperties(gridMotion.chevronProp)).toContain('rotate')
+    expect(splitProperties(gridMotion.chevronProp)).not.toContain('all')
+    expect(everyTimeToken(gridMotion.chevronDur, tokens.durationBase)).toBe(
+      true,
+    )
+    expect(everyTimeToken(gridMotion.chevronEase, tokens.easeEnter)).toBe(true)
+    expect(gridMotion.chevronRotate).toBe('90deg')
+    expect(splitProperties(gridMotion.sortProp)).toContain('rotate')
+    expect(splitProperties(gridMotion.sortProp)).not.toContain('all')
+    expect(everyTimeToken(gridMotion.sortDur, tokens.durationFast)).toBe(true)
+    expect(everyTimeToken(gridMotion.sortEase, tokens.easeEnter)).toBe(true)
+    expect(gridMotion.sortRotate).toBe('180deg')
+    expect(splitProperties(gridMotion.triggerProp)).toEqual(['opacity'])
+    expect(everyTimeToken(gridMotion.triggerDur, tokens.durationFast)).toBe(
+      true,
+    )
+    expect(splitProperties(gridMotion.resizeProp)).toContain('background-color')
+    expect(splitProperties(gridMotion.resizeProp)).not.toContain('all')
+    expect(everyTimeToken(gridMotion.resizeDur, tokens.durationFast)).toBe(true)
+    expect(everyTimeToken(gridMotion.resizeDelay, '0s')).toBe(true)
+
+    // Toggling group rotates single ChevronRight from 90deg to none.
+    const firstGroupToggle = groupedGrid
+      .locator('tbody tr')
+      .first()
+      .getByRole('button')
+    await firstGroupToggle.click()
+    await expect(firstGroupToggle).toHaveAttribute('aria-expanded', 'false')
+    const collapsedChevronRotate = await groupedGrid
+      .locator('tbody tr')
+      .first()
+      .locator('[data-grid-chevron]')
+      .evaluate((el) => {
+        for (const anim of el.getAnimations()) anim.finish()
+        return getComputedStyle(el).rotate
+      })
+    expect(collapsedChevronRotate).toBe('none')
+
+    // Touch / coarse pointer device check: header menu trigger rests visible (opacity 1) without hover.
+    if (browserName !== 'firefox') {
+      const touchContext = await page
+        .context()
+        .browser()
+        ?.newContext({
+          hasTouch: true,
+          isMobile: true,
+          viewport: { width: 800, height: 600 },
+        })
+      if (!touchContext) throw Error('Missing browser instance for touch probe')
+      try {
+        const touchPage = await touchContext.newPage()
+        await touchPage.goto(
+          storybook +
+            '/iframe.html?viewMode=story&embed=true&id=ui-grid--work-items&args=theme:light;density:comfortable;locale:en',
+        )
+        const touchTrigger = touchPage
+          .locator('[data-grid-menu-trigger]')
+          .first()
+        await expect(touchTrigger).toBeVisible()
+        await expect(touchTrigger).toHaveCSS('opacity', '1')
+      } finally {
+        await touchContext.close()
+      }
+    }
+
+    // Data-surface check on Grid (10k rows): 0s transition-duration and zero animations inside rows/cells during scroll.
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-grid--work-items&args=theme:light;density:comfortable;locale:en',
+    )
+    await expect(page.getByRole('grid')).toBeVisible()
+    await page.mouse.move(0, 0)
+    const gridDataSurface = await page.evaluate(async () => {
+      const table = document.querySelector('table[role="grid"]')
+      if (!(table instanceof HTMLElement)) return null
+      const waitFrame = () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      const badDurations: string[] = []
+      const badAnimations: string[] = []
+      for (const offset of [0, 320, 1600, 4800]) {
+        table.scrollTop = offset
+        table.scrollLeft = offset === 1600 ? 360 : 0
+        await waitFrame()
+        for (const el of table.querySelectorAll(
+          'tbody tr, tbody td, tbody th',
+        )) {
+          const dur = getComputedStyle(el).transitionDuration
+          if (dur !== '0s') badDurations.push(el.localName + ':' + dur)
+        }
+        for (const anim of document.getAnimations()) {
+          const target =
+            anim.effect instanceof KeyframeEffect ? anim.effect.target : null
+          if (
+            target instanceof Element &&
+            target.closest('tbody tr, tbody td, tbody th')
+          )
+            badAnimations.push(target.localName)
+        }
+      }
+      return { badDurations, badAnimations }
+    })
+    expect(gridDataSurface).toEqual({ badDurations: [], badAnimations: [] })
+
+    // 3. Timeline chrome tokens (split separator, segmented tabs indicator), hover-intent (< 250ms), and data-surface scroll check.
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en',
+    )
+    await expect(page.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
+    await page.mouse.move(0, 0)
+    const timelineChrome = await page.evaluate(() => {
+      const sep = document.querySelector('[data-split-separator]')
+      const ind = document.querySelector('[data-tabs-indicator]')
+      if (!sep || !ind) return null
+      const s = getComputedStyle(sep)
+      const i = getComputedStyle(ind)
+      return {
+        sepProp: s.transitionProperty,
+        sepDur: s.transitionDuration,
+        sepDelay: s.transitionDelay,
+        sepBg: s.backgroundColor,
+        indProp: i.transitionProperty,
+        indDur: i.transitionDuration,
+        indEase: i.transitionTimingFunction,
+        indLeft: ind.getBoundingClientRect().left,
+      }
+    })
+    if (!timelineChrome) throw Error('Missing timeline chrome motion elements')
+    expect(splitProperties(timelineChrome.sepProp)).toContain(
+      'background-color',
+    )
+    expect(splitProperties(timelineChrome.sepProp)).not.toContain('all')
+    expect(everyTimeToken(timelineChrome.sepDur, tokens.durationFast)).toBe(
+      true,
+    )
+    expect(everyTimeToken(timelineChrome.sepDelay, '0s')).toBe(true)
+    expect(timelineChrome.sepBg).toBe('rgba(0, 0, 0, 0)')
+    expect(splitProperties(timelineChrome.indProp)).toEqual([
+      'translate',
+      'width',
+    ])
+    expect(everyTimeToken(timelineChrome.indDur, tokens.durationBase)).toBe(
+      true,
+    )
+    expect(everyTimeToken(timelineChrome.indEase, tokens.easeEnter)).toBe(true)
+
+    // Hover-intent: deterministic Web Animations API inspection of delay-intent vs immediate focus highlight.
+    const splitSep = page.locator('[data-split-separator]')
+    await splitSep.evaluate(
+      (el, expected) => {
+        type HoverSample = {
+          readonly delay: number
+          readonly duration: number
+          readonly beforeDelayAlpha: number
+          readonly finalAlpha: number
+        }
+        const host = el as HTMLElement & {
+          __hoverSample?: HoverSample | null
+          __captureHover?: () => HoverSample | null
+        }
+        const readAlpha = (color: string) => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 1
+          canvas.height = 1
+          const ctx = canvas.getContext('2d')
+          if (!ctx) throw Error('Missing 2d context')
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 1, 1)
+          return ctx.getImageData(0, 0, 1, 1).data[3] ?? 0
+        }
+        const capture = (): HoverSample | null => {
+          if (host.__hoverSample) return host.__hoverSample
+          const bgAnim = el
+            .getAnimations()
+            .find(
+              (anim) =>
+                'transitionProperty' in anim &&
+                anim.transitionProperty === 'background-color',
+            )
+          if (!bgAnim || !(bgAnim.effect instanceof KeyframeEffect)) return null
+          const timing = bgAnim.effect.getTiming()
+          const delay = typeof timing.delay === 'number' ? timing.delay : -1
+          const duration =
+            typeof timing.duration === 'number' ? timing.duration : -1
+          bgAnim.pause()
+          bgAnim.currentTime = Math.max(0, expected.delayMs - 1)
+          const beforeDelayAlpha = readAlpha(
+            getComputedStyle(el).backgroundColor,
+          )
+          bgAnim.currentTime = expected.delayMs + expected.durationMs
+          const finalAlpha = readAlpha(getComputedStyle(el).backgroundColor)
+          const sample: HoverSample = {
+            delay,
+            duration,
+            beforeDelayAlpha,
+            finalAlpha,
+          }
+          host.__hoverSample = sample
+          el.removeEventListener('mouseenter', onPointer)
+          el.removeEventListener('mousemove', onPointer)
+          return sample
+        }
+        const onPointer = () => {
+          capture()
+        }
+        host.__hoverSample = null
+        host.__captureHover = capture
+        el.addEventListener('mouseenter', onPointer, { passive: true })
+        el.addEventListener('mousemove', onPointer, { passive: true })
+      },
+      { delayMs: tokens.delayIntentMs, durationMs: tokens.durationFastMs },
+    )
+    await splitSep.hover()
+    const hoverIntent = await splitSep.evaluate((el) => {
+      const host = el as HTMLElement & {
+        __captureHover?: () => {
+          readonly delay: number
+          readonly duration: number
+          readonly beforeDelayAlpha: number
+          readonly finalAlpha: number
+        } | null
+      }
+      return host.__captureHover ? host.__captureHover() : null
+    })
+    await page.mouse.move(0, 0)
+    const restedAlpha = await splitSep.evaluate((el) => {
+      for (const anim of el.getAnimations()) anim.cancel()
+      for (const anim of el.getAnimations()) anim.finish()
+      const canvas = document.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw Error('Missing 2d context')
+      ctx.fillStyle = getComputedStyle(el).backgroundColor
+      ctx.fillRect(0, 0, 1, 1)
+      return ctx.getImageData(0, 0, 1, 1).data[3] ?? 0
+    })
+    expect(hoverIntent).not.toBeNull()
+    expect(hoverIntent?.delay).toBe(tokens.delayIntentMs)
+    expect(hoverIntent?.duration).toBe(tokens.durationFastMs)
+    expect(hoverIntent?.beforeDelayAlpha).toBe(0)
+    expect(hoverIntent?.finalAlpha ?? 0).toBeGreaterThan(40)
+    expect(restedAlpha).toBe(0)
+    await splitSep.focus()
+    const focusedSep = await splitSep.evaluate((el) => {
+      const bgAnimations = el
+        .getAnimations()
+        .filter(
+          (anim) =>
+            'transitionProperty' in anim &&
+            anim.transitionProperty === 'background-color',
+        ).length
+      const canvas = document.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw Error('Missing 2d context')
+      const style = getComputedStyle(el)
+      ctx.fillStyle = style.backgroundColor
+      ctx.fillRect(0, 0, 1, 1)
+      return {
+        alpha: ctx.getImageData(0, 0, 1, 1).data[3] ?? 0,
+        bgAnimations,
+        prop: style.transitionProperty,
+      }
+    })
+    expect(focusedSep.bgAnimations).toBe(0)
+    expect(focusedSep.prop).toBe('none')
+    expect(focusedSep.alpha).toBe(hoverIntent?.finalAlpha)
+
+    // Segmented Tabs indicator moves to active tab.
+    const timelineTab = page.getByRole('tab', { name: 'Timeline', exact: true })
+    await timelineTab.click()
+    await expect(timelineTab).toHaveAttribute('aria-selected', 'true')
+    const indicatorAligned = await page.evaluate(() => {
+      const indEl = document.querySelector('[data-tabs-indicator]')
+      const activeEl = document.querySelector(
+        '[role="tab"][aria-selected="true"]',
+      )
+      if (!indEl || !activeEl) return false
+      for (const anim of indEl.getAnimations()) anim.finish()
+      const ind = indEl.getBoundingClientRect()
+      const active = activeEl.getBoundingClientRect()
+      return (
+        Math.abs(ind.left - active.left) <= 1 &&
+        Math.abs(ind.width - active.width) <= 1
+      )
+    })
+    expect(indicatorAligned).toBe(true)
+
+    // Data-surface check on Timeline lanes & bars while scrolling vertically and horizontally.
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
+    )
+    await expect(
+      page.getByRole('grid', { name: 'People schedule' }),
+    ).toBeVisible()
+    await page.mouse.move(0, 0)
+    const timelineDataSurface = await page.evaluate(async () => {
+      const scroller = document.querySelector('[data-testid="timeline-scroll"]')
+      const strip = document.querySelector(
+        '[data-testid="timeline-horizontal-strip"]',
+      )
+      if (!(scroller instanceof HTMLElement) || !(strip instanceof HTMLElement))
+        return null
+      const waitFrame = () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      const badDurations: string[] = []
+      const badAnimations: string[] = []
+      const selector =
+        '[data-timeline-row], [data-lane-header], [data-timeline-bar], [data-timeline-bar-face]'
+      for (const [top, left] of [
+        [0, 0],
+        [240, 200],
+        [960, 640],
+        [0, 0],
+      ] as const) {
+        scroller.scrollTop = top
+        strip.scrollLeft = left
+        await waitFrame()
+        for (const el of document.querySelectorAll(selector)) {
+          const dur = getComputedStyle(el).transitionDuration
+          if (dur !== '0s') badDurations.push(el.localName + ':' + dur)
+        }
+        for (const anim of document.getAnimations()) {
+          const target =
+            anim.effect instanceof KeyframeEffect ? anim.effect.target : null
+          if (target instanceof Element && target.closest(selector))
+            badAnimations.push(target.localName)
+        }
+      }
+      return { badDurations, badAnimations }
+    })
+    expect(timelineDataSurface).toEqual({ badDurations: [], badAnimations: [] })
+
+    // 4. Smooth navigation in no-preference: Today button & cluster chooser produce > 1 intermediate scrollLeft,
+    // while keyboard focus reveal stays single-step instant!
+    const middleStrip = page.getByTestId('timeline-horizontal-strip')
+    const vpWidth = await page
+      .getByTestId('timeline-viewport')
+      .evaluate((el) => el.clientWidth)
+    const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
+    const todaySteps = await recordHorizontalScrollSteps(
+      middleStrip,
+      () => page.getByRole('button', { name: 'Today' }).click(),
+      expectedTodayLeft,
+    )
+    expect(todaySteps.length).toBeGreaterThan(1)
+
+    // Keyboard reveal in no-preference MUST stay instant (single scroll step): active bar is p0-a (x = 80..360), currently offscreen left!
+    const peopleTable = page.getByRole('grid', { name: 'People schedule' })
+    const keyboardSteps = await recordHorizontalScrollSteps(
+      middleStrip,
+      () => peopleTable.focus(),
+      80,
+    )
+    expect(keyboardSteps).toHaveLength(1)
+
+    // Cluster chooser pick on scrollable Week scale (lane 1 milestones at center 430 -> smooth scroll from 0).
+    await page.setViewportSize({ width: 800, height: 600 })
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
+    )
+    const scalesStrip = page.getByTestId('timeline-horizontal-strip')
+    await expect(scalesStrip).toBeVisible()
+    const scalesVpWidth = await page
+      .getByTestId('timeline-viewport')
+      .evaluate((el) => el.clientWidth)
+    const expectedClusterTarget = Math.max(
+      0,
+      Math.round(21 * 20 + 10 - scalesVpWidth / 2),
+    )
+    expect(expectedClusterTarget).toBeGreaterThan(80)
+    await page
+      .locator('[data-timeline-row][data-index="1"]')
+      .getByRole('button', { name: '2 overlapping items' })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    const clusterSteps = await recordHorizontalScrollSteps(
+      scalesStrip,
+      () =>
+        page
+          .getByRole('dialog')
+          .getByRole('button', { name: /Review team permissions/ })
+          .click(),
+      expectedClusterTarget,
+    )
+    expect(clusterSteps.length).toBeGreaterThan(1)
+
+    // 5. Skeleton pulse & overlay entry transitions in no-preference.
+    await page.goto(
+      storybook + '/iframe.html?viewMode=story&embed=true&id=ui-skeleton--all',
+    )
+    const skeletonAnim = await page
+      .locator('section[aria-busy="true"] [aria-hidden="true"]')
+      .first()
+      .evaluate((el) => {
+        const s = getComputedStyle(el)
+        return { name: s.animationName, duration: s.animationDuration }
+      })
+    expect(skeletonAnim).toEqual({
+      name: tokens.pulseName,
+      duration: tokens.pulseDuration,
+    })
+
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-menu--initially-open',
+    )
+    const menuStyle = await page.getByRole('menu').evaluate((el) => {
+      const s = getComputedStyle(el)
+      return {
+        prop: s.transitionProperty,
+        dur: s.transitionDuration,
+        ease: s.transitionTimingFunction,
+      }
+    })
+    expect(splitProperties(menuStyle.prop)).toEqual(['opacity', 'scale'])
+    expect(everyTimeToken(menuStyle.dur, tokens.durationBase)).toBe(true)
+    expect(everyTimeToken(menuStyle.ease, tokens.easeEnter)).toBe(true)
+  })
+
+  storyTest.describe(() => {
+    storyTest.use({ reducedMotion: 'reduce' })
+
+    storyTest('motion-reduce @smoke', async ({ page, storybook }) => {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
+      )
+      await expect(page.getByRole('status')).toHaveText('Reduced motion')
+      const reducedTokens = await readMotionTokens(page)
+
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--grouped&args=theme:light;density:comfortable;locale:en',
+      )
+      await expect(page.getByRole('grid')).toBeVisible()
+      const gridReduced = await page.evaluate(() => {
+        const chevron = document.querySelector('[data-grid-chevron]')
+        const sort = document.querySelector('[data-grid-sort]')
+        const trigger = document.querySelector('[data-grid-menu-trigger]')
+        const resize = document.querySelector('thead [data-grid-resize]')
+        if (!chevron || !sort || !trigger || !resize) return null
+        return [chevron, sort, trigger, resize].map(
+          (el) => getComputedStyle(el).transitionDuration,
+        )
+      })
+      expect(gridReduced).toEqual(['0s', '0s', '0s', '0s'])
+
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en',
+      )
+      await expect(page.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
+      await page.locator('[data-split-separator]').hover()
+      const timelineReduced = await page.evaluate(() => {
+        const sep = document.querySelector('[data-split-separator]')
+        const ind = document.querySelector('[data-tabs-indicator]')
+        if (!sep || !ind) return null
+        const s = getComputedStyle(sep)
+        const i = getComputedStyle(ind)
+        return {
+          sepDur: s.transitionDuration,
+          sepDelay: s.transitionDelay,
+          indDur: i.transitionDuration,
+        }
+      })
+      expect(timelineReduced).toEqual({
+        sepDur: '0s',
+        sepDelay: '0s',
+        indDur: '0s',
+      })
+
+      // Skeleton static under reduce.
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-skeleton--all',
+      )
+      const reducedSkeleton = await page
+        .locator('section[aria-busy="true"] [aria-hidden="true"]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName)
+      expect(reducedSkeleton).toBe('none')
+
+      // Overlays degrade to opacity-only fade under reduce.
+      for (const [story, role] of [
+        ['ui-menu--initially-open', 'menu'],
+        ['ui-popover--initially-open', 'dialog'],
+      ] as const) {
+        await page.goto(
+          storybook + '/iframe.html?viewMode=story&embed=true&id=' + story,
+        )
+        const overlayReduced = await page.getByRole(role).evaluate((el) => {
+          const s = getComputedStyle(el)
+          return { prop: s.transitionProperty, dur: s.transitionDuration }
+        })
+        expect(splitProperties(overlayReduced.prop)).toEqual(['opacity'])
+        expect(
+          everyTimeToken(overlayReduced.dur, reducedTokens.durationFast),
+        ).toBe(true)
+      }
+
+      // Today button & cluster chooser jump in a single step under reduce.
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
+      )
+      const middleStrip = page.getByTestId('timeline-horizontal-strip')
+      const vpWidth = await page
+        .getByTestId('timeline-viewport')
+        .evaluate((el) => el.clientWidth)
+      const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
+      const todayReducedSteps = await recordHorizontalScrollSteps(
+        middleStrip,
+        () => page.getByRole('button', { name: 'Today' }).click(),
+        expectedTodayLeft,
+      )
+      expect(todayReducedSteps).toHaveLength(1)
+
+      await page.setViewportSize({ width: 800, height: 600 })
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
+      )
+      const scalesStrip = page.getByTestId('timeline-horizontal-strip')
+      await expect(scalesStrip).toBeVisible()
+      const scalesVpWidth = await page
+        .getByTestId('timeline-viewport')
+        .evaluate((el) => el.clientWidth)
+      const expectedClusterTarget = Math.max(
+        0,
+        Math.round(21 * 20 + 10 - scalesVpWidth / 2),
+      )
+      await page
+        .locator('[data-timeline-row][data-index="1"]')
+        .getByRole('button', { name: '2 overlapping items' })
+        .click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      const clusterReducedSteps = await recordHorizontalScrollSteps(
+        scalesStrip,
+        () =>
+          page
+            .getByRole('dialog')
+            .getByRole('button', {
+              name: /Review team permissions/,
+            })
+            .click(),
+        expectedClusterTarget,
+      )
+      expect(clusterReducedSteps).toHaveLength(1)
+    })
+  })
+})

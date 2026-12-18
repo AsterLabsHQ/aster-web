@@ -27,6 +27,8 @@ const twMerge = extendTailwindMerge({
     },
     classGroups: {
       duration: [{ duration: ['fast', 'base', 'slow'] }],
+      delay: [{ delay: ['intent'] }],
+      animate: [{ animate: ['none', 'spin', 'pulse'] }],
       z: [{ z: ['sticky', 'drawer', 'popover', 'dialog', 'toast'] }],
     },
   },

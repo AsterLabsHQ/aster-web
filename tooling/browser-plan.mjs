@@ -33,7 +33,8 @@ const galleries = [
   'surfaces',
   'icons',
 ].map((name) => 'foundation-' + name)
-const probes = ['missing font subset', 'component interactions']
+const smokeProbes = ['motion @smoke', 'motion-reduce @smoke']
+const probes = ['missing font subset', 'component interactions', ...smokeProbes]
 const gridStories = ['work-items', 'grouped', 'tree', 'loading', 'empty']
 const grid = existsSync('packages/grid/package.json')
   ? gridStories.flatMap((name) =>
@@ -102,6 +103,10 @@ function plan(matrix) {
           (name) => engine + '/visual.spec.ts/' + name,
         ),
       )
+    else
+      expected.push(
+        ...smokeProbes.map((name) => engine + '/visual.spec.ts/' + name),
+      )
     for (const cell of all ? cells : [smoke])
       expected.push(
         engine + '/visual.spec.ts/' + cell + (cell === smoke ? ' @smoke' : ''),
@@ -148,6 +153,35 @@ function comparisons(matrix, engine, spec) {
     matrix === 'full' || pairwise.has(cell) ? ['shell', 'dialog'] : ['dialog']
   ).map((subject) => engine + '/' + subject + '-' + cell + '.png')
 }
+function flattenSpecs(suites) {
+  const list = []
+  function visit(suite, prefix) {
+    const hasSpecs = Boolean(suite.specs?.length)
+    const hasSuites = Boolean(suite.suites?.length)
+    assert(hasSpecs || hasSuites, 'CI_REPORT suite')
+    const nextPrefix =
+      suite.title && suite.title !== suite.file
+        ? prefix
+          ? prefix + ' ' + suite.title
+          : suite.title
+        : prefix
+    for (const spec of suite.specs ?? []) {
+      assert(spec.file === suite.file, 'CI_REPORT spec')
+      list.push({
+        file: suite.file,
+        spec: nextPrefix
+          ? { ...spec, title: nextPrefix + ' ' + spec.title }
+          : spec,
+      })
+    }
+    for (const child of suite.suites ?? []) {
+      assert(child.file === suite.file, 'CI_REPORT suite')
+      visit(child, nextPrefix)
+    }
+  }
+  for (const suite of suites) visit(suite, '')
+  return list
+}
 function ids(report, shard, matrix) {
   assert.deepEqual(report.errors, [], 'CI_REPORT errors')
   assert.equal(report.config?.updateSnapshots, 'none', 'CI_REPORT snapshots')
@@ -157,42 +191,35 @@ function ids(report, shard, matrix) {
     'CI_SHARD number',
   )
   const entries = []
-  for (const suite of report.suites) {
-    assert(!suite.suites?.length && suite.specs.length, 'CI_REPORT suite')
-    for (const spec of suite.specs) {
+  for (const { file, spec } of flattenSpecs(report.suites)) {
+    assert(spec.ok && spec.file === file && spec.tests.length, 'CI_REPORT spec')
+    for (const test of spec.tests) {
+      const id = [test.projectName, spec.file, spec.title].join('/')
       assert(
-        spec.ok && spec.file === suite.file && spec.tests.length,
-        'CI_REPORT spec',
+        test.projectId === test.projectName && test.expectedStatus === 'passed',
+        'CI_TEST ' + id,
       )
-      for (const test of spec.tests) {
-        const id = [test.projectName, spec.file, spec.title].join('/')
+      if (shard)
         assert(
-          test.projectId === test.projectName &&
-            test.expectedStatus === 'passed',
+          test.status === 'expected' &&
+            test.results.length === 1 &&
+            test.results[0].status === 'passed' &&
+            test.results[0].retry === 0 &&
+            !Object.hasOwn(test.results[0], 'error') &&
+            test.results[0].errors.length === 0,
           'CI_TEST ' + id,
         )
-        if (shard)
-          assert(
-            test.status === 'expected' &&
-              test.results.length === 1 &&
-              test.results[0].status === 'passed' &&
-              test.results[0].retry === 0 &&
-              !Object.hasOwn(test.results[0], 'error') &&
-              test.results[0].errors.length === 0,
-            'CI_TEST ' + id,
-          )
-        if (shard) {
-          const actual = test.annotations
-            .filter((a) => a.type === 'comparison')
-            .map((a) => a.description)
-          assert.deepEqual(
-            actual.toSorted(),
-            comparisons(matrix, test.projectName, spec).sort(),
-            'CI_COMPARISON ' + id,
-          )
-        }
-        entries.push(id)
+      if (shard) {
+        const actual = test.annotations
+          .filter((a) => a.type === 'comparison')
+          .map((a) => a.description)
+        assert.deepEqual(
+          actual.toSorted(),
+          comparisons(matrix, test.projectName, spec).sort(),
+          'CI_COMPARISON ' + id,
+        )
       }
+      entries.push(id)
     }
   }
   assert(entries.length, 'CI_EMPTY report')
@@ -256,6 +283,14 @@ export function fixtures() {
     assert.throws(() => ids({ ...r, errors: [{}] }), /CI_REPORT errors/)
     assert.throws(() => ids({ ...r, suites: [] }), /CI_EMPTY report/)
     assert.throws(
+      () =>
+        ids({
+          ...r,
+          suites: [{ file: 'visual.spec.ts', specs: [], suites: [] }],
+        }),
+      /CI_REPORT suite/,
+    )
+    assert.throws(
       () => ids({ ...r, config: { ...r.config, updateSnapshots: 'all' } }),
       /CI_REPORT snapshots/,
     )
@@ -268,42 +303,41 @@ export function fixtures() {
     }))
     const visual = []
     let index = 0
-    for (const suite of r.suites)
-      for (const spec of suite.specs) {
-        const report = reports[index++ % 2]
-        report.suites.push({ file: suite.file, specs: [spec] })
-        for (const test of spec.tests) {
-          report.stats.expected++
-          test.status = 'expected'
-          test.results = [{ status: 'passed', retry: 0, errors: [] }]
-          const engine = test.projectName,
-            cell = spec.title.split(' ')[0]
-          const include =
-            spec.file === 'visual.spec.ts' &&
-            (mode === 'full' || engine === 'chromium')
-          test.annotations = include
-            ? baselines
-                .filter(
-                  (path) =>
-                    path.startsWith(engine + '/') &&
-                    (path === engine + '/' + cell + '.png' ||
-                      (!path.includes('/grid-') &&
-                        !path.includes('/timeline-') &&
-                        path.endsWith('-' + cell + '.png') &&
-                        (mode === 'full' ||
-                          path.includes('/dialog-') ||
-                          pairwise.has(cell)))),
-                )
-                .map((description) => ({ type: 'comparison', description }))
-            : []
-          if (test.annotations.length)
-            visual.push({
-              test,
-              report,
-              id: [test.projectName, spec.file, spec.title].join('/'),
-            })
-        }
+    for (const { file, spec } of flattenSpecs(r.suites)) {
+      const report = reports[index++ % 2]
+      report.suites.push({ file, specs: [spec] })
+      for (const test of spec.tests) {
+        report.stats.expected++
+        test.status = 'expected'
+        test.results = [{ status: 'passed', retry: 0, errors: [] }]
+        const engine = test.projectName,
+          cell = spec.title.split(' ')[0]
+        const include =
+          spec.file === 'visual.spec.ts' &&
+          (mode === 'full' || engine === 'chromium')
+        test.annotations = include
+          ? baselines
+              .filter(
+                (path) =>
+                  path.startsWith(engine + '/') &&
+                  (path === engine + '/' + cell + '.png' ||
+                    (!path.includes('/grid-') &&
+                      !path.includes('/timeline-') &&
+                      path.endsWith('-' + cell + '.png') &&
+                      (mode === 'full' ||
+                        path.includes('/dialog-') ||
+                        pairwise.has(cell)))),
+              )
+              .map((description) => ({ type: 'comparison', description }))
+          : []
+        if (test.annotations.length)
+          visual.push({
+            test,
+            report,
+            id: [test.projectName, spec.file, spec.title].join('/'),
+          })
       }
+    }
     const shots = visual.flatMap(({ test }) =>
       test.annotations.map((a) => a.description),
     )

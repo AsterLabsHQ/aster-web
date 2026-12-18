@@ -17,6 +17,19 @@ import { mountedIndices, type Bounds } from './navigation'
 
 type Axis = Virtualizer<HTMLElement, HTMLElement>
 
+type AxisTarget = Pick<
+  Axis,
+  | 'measureElement'
+  | 'measure'
+  | 'scrollToIndex'
+  | 'scrollToOffset'
+  | 'scrollOffset'
+  | 'getOffsetForIndex'
+> & {
+  readonly options: { readonly horizontal: boolean; readonly count: number }
+  readonly getVirtualItems: () => readonly VirtualItem[]
+}
+
 export type WindowItem = Readonly<VirtualItem>
 
 export type WindowSnapshot = {
@@ -34,7 +47,10 @@ export type WindowAxis = {
     index: number,
     align?: 'auto' | 'start' | 'center' | 'end',
   ) => void
-  readonly scrollToOffset: (offset: number) => void
+  readonly scrollToOffset: (
+    offset: number,
+    behavior?: 'auto' | 'smooth',
+  ) => void
   readonly revealRange: (start: number, end: number) => void
   readonly revealItemSubRange: (
     index: number,
@@ -196,7 +212,7 @@ export function computeRevealOffset(
 }
 
 function revealBounds(
-  instance: Axis,
+  instance: Pick<AxisTarget, 'scrollOffset' | 'scrollToOffset'>,
   viewportSize: number,
   rangeStart: number,
   rangeEnd: number,
@@ -247,6 +263,55 @@ function createOffsetObserver() {
   }
 }
 
+export function createWindowAxis(
+  instance: AxisTarget,
+  viewportSize: (horizontal: boolean) => number,
+): WindowAxis {
+  return {
+    measureElement: (target: HTMLElement | null) => {
+      instance.measureElement(target)
+    },
+    measure: () => {
+      instance.measure()
+    },
+    scrollToIndex: (
+      index: number,
+      align: 'auto' | 'start' | 'center' | 'end' = 'auto',
+    ) => {
+      instance.scrollToIndex(index, { align })
+    },
+    scrollToOffset: (offset: number, behavior: 'auto' | 'smooth' = 'auto') => {
+      instance.scrollToOffset(offset, { behavior })
+    },
+    revealRange: (start: number, end: number) => {
+      revealBounds(
+        instance,
+        viewportSize(instance.options.horizontal),
+        start,
+        end,
+      )
+    },
+    revealItemSubRange: (index: number, subStart: number, subEnd: number) => {
+      if (index < 0 || index >= instance.options.count) return
+      const mounted = instance
+        .getVirtualItems()
+        .find((item) => item.index === index)
+      const itemStart =
+        mounted?.start ?? instance.getOffsetForIndex(index, 'start')?.[0]
+      if (itemStart === undefined) {
+        instance.scrollToIndex(index, { align: 'auto' })
+        return
+      }
+      revealBounds(
+        instance,
+        viewportSize(instance.options.horizontal),
+        itemStart + subStart,
+        itemStart + subEnd,
+      )
+    },
+  }
+}
+
 export function useWindow(
   element: HTMLElement | null,
   count: number,
@@ -282,49 +347,9 @@ export function useWindow(
   const [instance] = useState(
     () => new Virtualizer<HTMLElement, HTMLElement>(options),
   )
-  const [axis] = useState<WindowAxis>(() => ({
-    measureElement: (target: HTMLElement | null) => {
-      instance.measureElement(target)
-    },
-    measure: () => {
-      instance.measure()
-    },
-    scrollToIndex: (
-      index: number,
-      align: 'auto' | 'start' | 'center' | 'end' = 'auto',
-    ) => {
-      instance.scrollToIndex(index, { align })
-    },
-    scrollToOffset: (offset: number) => {
-      instance.scrollToOffset(offset)
-    },
-    revealRange: (start: number, end: number) => {
-      revealBounds(
-        instance,
-        viewport.size(instance.options.horizontal),
-        start,
-        end,
-      )
-    },
-    revealItemSubRange: (index: number, subStart: number, subEnd: number) => {
-      if (index < 0 || index >= instance.options.count) return
-      const mounted = instance
-        .getVirtualItems()
-        .find((item) => item.index === index)
-      const itemStart =
-        mounted?.start ?? instance.getOffsetForIndex(index, 'start')?.[0]
-      if (itemStart === undefined) {
-        instance.scrollToIndex(index, { align: 'auto' })
-        return
-      }
-      revealBounds(
-        instance,
-        viewport.size(instance.options.horizontal),
-        itemStart + subStart,
-        itemStart + subEnd,
-      )
-    },
-  }))
+  const [axis] = useState<WindowAxis>(() =>
+    createWindowAxis(instance, viewport.size),
+  )
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot)
 
   useLayoutEffect(() => {

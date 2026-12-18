@@ -14,7 +14,7 @@ const card = cva(
   {
     variants: {
       interactive: {
-        true: 'cursor-pointer transition-colors duration-fast hover:bg-accent',
+        true: 'cursor-pointer hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast',
         false: '',
       },
     },

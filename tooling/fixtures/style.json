@@ -90,9 +90,31 @@
       "<div ^className=\"z-10\"/>",
       "<div ^className=\"hover:-z-30!\"/>"
     ],
-    "UI-DURATION const b=cva(\"duration-fast\")": [
+    "UI-DURATION const b=cva(\"duration-fast delay-intent\")": [
       "const b=^cva(\"duration-100\")",
-      "<div ^className=\"hover:!duration-200\"/>"
+      "<div ^className=\"hover:!duration-200\"/>",
+      "<div ^className=\"delay-250\"/>",
+      "<div ^className=\"hover:-delay-100!\"/>"
+    ],
+    "UI-TRANSITION <div className=\"motion-safe:transition-colors\"/>; <div className=\"motion-safe:transition-opacity\"/>; <div className=\"motion-safe:transition-transform\"/>; <div className=\"transition-none\"/>; <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>; <div className=\"motion-safe:transition-[translate,width]\"/>": [
+      "<div ^className=\"motion-safe:transition-all\"/>",
+      "<div ^className=\"motion-safe:transition\"/>",
+      "<div ^className=\"transition motion-reduce:transition-none\"/>",
+      "<div ^className=\"motion-safe:transition-shadow\"/>",
+      "<div ^className=\"motion-safe:transition-[height]\"/>",
+      "<div ^className=\"motion-safe:transition-[all]\"/>"
+    ],
+    "UI-REDUCED-MOTION <div className=\"motion-safe:transition-transform\"/>; <div className=\"transition-transform motion-reduce:transition-none\"/>; <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>; <div className=\"motion-safe:animate-pulse\"/>; <div className=\"animate-spin motion-reduce:animate-none\"/>": [
+      "<div ^className=\"transition-colors\"/>",
+      "<div ^className=\"transition-transform\"/>",
+      "<div ^className=\"transition-opacity\"/>",
+      "<div ^className=\"transition-[opacity,scale]\"/>",
+      "<div ^className=\"transition-transform motion-reduce:transition-opacity\"/>",
+      "<div ^className=\"motion-reduce:transition-colors\"/>",
+      "<div ^className=\"animate-pulse\"/>",
+      "<div ^className=\"animate-spin\"/>",
+      "<div ^className=\"motion-reduce:animate-pulse\"/>",
+      "const b=^cva(\"transition-colors\")"
     ],
     "UI-ROUND-ACTION const avatar=cva(\"rounded-full\"); <button className=\"rounded-sm\"/>": [
       "<button ^className=\"rounded-full\"/>",
@@ -170,7 +192,41 @@
       "<div ^className=\"translate-y-(--drag-x)\"/>",
       "<div ^className=\"translate-x-(--row-y)\"/>",
       "<div ^className=\"w-(--available-width)\"/>",
-      "<div ^className=\"max-w-(--available-height)\"/>"
+      "<div ^className=\"max-w-(--available-height)\"/>",
+      "<div ^className=\"w-(--active-tab-width)\"/>"
+    ]
+  },
+  "packages/ui/src/tabs.tsx": {
+    "prefix": "import {Tabs as BaseTabs} from \"@base-ui/react/tabs\"\n",
+    "UI-ARBITRARY <BaseTabs.Indicator className=\"translate-x-(--active-tab-left) translate-y-(--active-tab-top) w-(--active-tab-width) h-(--active-tab-height)\"/>": [
+      "<BaseTabs.Indicator ^className=\"w-(--active-tab-left)\"/>",
+      "<BaseTabs.Indicator ^className=\"h-(--active-tab-width)\"/>",
+      "<BaseTabs.Indicator ^className=\"translate-y-(--active-tab-left)\"/>",
+      "<BaseTabs.Indicator ^className=\"translate-x-(--active-tab-top)\"/>",
+      "<BaseTabs.Indicator ^className=\"-translate-x-(--active-tab-left)\"/>",
+      "<BaseTabs.Indicator ^className=\"translate-x-(--active-tab-right)\"/>",
+      "<BaseTabs.Tab ^className=\"w-(--active-tab-width)\"/>",
+      "<div ^className=\"w-(--active-tab-width)\"/>"
+    ]
+  },
+  "packages/ui/src/grid-parts.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-DATA-SURFACE export function GridToggle(){return <span className=\"motion-safe:transition-transform\"/>} export function GridHeaderLabel(){return <span className=\"motion-safe:transition-transform\"/>}": [
+      "export function GridRow(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
+      "export function GridCell(){return <td ^className=\"motion-safe:transition-opacity\"/>}",
+      "export function GridCell(){return <td ^className=\"motion-safe:animate-pulse\"/>}",
+      "export function GridValue(){return <span ^className=\"transition-none\"/>}",
+      "const row=^cva(\"motion-safe:transition-colors\")"
+    ]
+  },
+  "packages/ui/src/timeline-parts.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-DATA-SURFACE function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
+      "export function TimelineRowPart(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
+      "export function TimelineLaneHeaderRow(){return <div ^className=\"motion-safe:animate-pulse\"/>}",
+      "export function TimelineBarPart(){return <button ^className=\"motion-safe:transition-colors\"/>}",
+      "export function TimelineBarPart(){return <button ^className=\"transition-none\"/>}",
+      "const barTrigger=^cva(\"motion-safe:transition-colors\")"
     ]
   },
   "domains/alpha/src/theme.ts": {
@@ -196,7 +252,10 @@
     ],
     "UI-Z-INDEX .panel { @apply z-toast; }": ".panel { ^@apply z-70; }",
     "UI-ROUND-ACTION .avatar { @apply rounded-full; }": "button { ^@apply rounded-full; }",
-    "UI-DURATION .panel { @apply duration-base; }": ".panel { ^@apply duration-150; }",
+    "UI-DURATION .panel { @apply duration-base delay-intent; }": [
+      ".panel { ^@apply duration-150; }",
+      ".panel { ^@apply delay-250; }"
+    ],
     "UI-COLOR .panel { fill: url(#abc); stroke: currentColor; }": [
       ".panel { ^background: oklab(0.5 0 0); }",
       ".panel { ^background: lab(50% 0 0); }",
@@ -213,11 +272,22 @@
       ".panel { ^z-index: 999; }",
       ".panel { ^z-index: var(--layer); }"
     ],
-    "UI-DURATION .panel { transition-duration: var(--aster-transition-duration-fast); animation-duration: var(--aster-transition-duration-base); }": [
+    "UI-DURATION .panel { transition-duration: var(--aster-transition-duration-fast); transition-delay: var(--aster-transition-delay-intent); animation-duration: var(--aster-transition-duration-base); }": [
       ".panel { ^transition-duration: 713ms; }",
+      ".panel { ^transition-delay: 250ms; }",
       ".panel { ^animation-duration: .5s; }",
       ".panel { ^transition-duration: var(--aster-transition-duration-fast), 100ms; }",
       ".panel { ^animation-duration: var(--aster-transition-duration-other); }"
+    ],
+    "UI-TRANSITION .panel { @apply motion-safe:transition-colors; }": [
+      ".panel { ^@apply motion-safe:transition-all; }",
+      ".panel { ^@apply motion-safe:transition; }",
+      ".panel { ^transition-property: all; }",
+      ".panel { ^transition: all var(--aster-transition-duration-fast); }"
+    ],
+    "UI-REDUCED-MOTION .panel { @apply motion-safe:transition-colors; }": [
+      ".panel { ^@apply transition-colors; }",
+      ".panel { ^@apply animate-pulse; }"
     ],
     "UI-ROUND-ACTION button .avatar, input[type=text], a > .icon { @apply rounded-full; }": [
       "[role=\"button\"] { ^@apply rounded-full; }",

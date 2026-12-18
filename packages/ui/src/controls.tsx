@@ -30,7 +30,7 @@ export function Brand() {
 }
 
 const button = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium transition-colors duration-fast data-disabled:cursor-not-allowed data-disabled:opacity-60',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium data-disabled:cursor-not-allowed data-disabled:opacity-60 motion-safe:transition-colors motion-safe:duration-fast',
   {
     variants: {
       variant: {
@@ -218,8 +218,8 @@ export function Dialog({
         {trigger}
       </BaseDialog.Trigger>
       <BaseDialog.Portal container={host}>
-        <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:duration-fast" />
-        <BaseDialog.Popup className="fixed top-1/2 left-1/2 z-dialog grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+        <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
+        <BaseDialog.Popup className="fixed top-1/2 left-1/2 z-dialog grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
           <Brand />
           <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
           <BaseDialog.Description className="text-body-lg text-muted-foreground">

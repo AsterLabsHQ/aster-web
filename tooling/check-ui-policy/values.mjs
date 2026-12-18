@@ -7,17 +7,49 @@ const suffixes = {
   y: ['translate-y'],
   start: ['start'],
 }
+const activeTabGeometry = new Map([
+  ['--active-tab-left', ['translate-x']],
+  ['--active-tab-width', ['w']],
+  ['--active-tab-top', ['translate-y']],
+  ['--active-tab-height', ['h']],
+])
 export const geometry = new Map([
   ['--row-h', ['size', 'h', 'min-h']],
   ['--transform-origin', ['origin']],
   ['--available-width', ['max-w']],
   ['--available-height', ['max-h']],
+  ...activeTabGeometry,
   ...json('tooling/check-ui-policy/geometry.json').map(({ variable }) => [
     variable,
     suffixes[variable.split('-').at(-1)],
   ]),
 ])
-const { layer, duration } = json('packages/tokens/inventory.json')
+const registeredTransitions = new Set(['opacity,scale', 'translate,width'])
+const allowedTransitions = new Set([
+  'transition-none',
+  'transition-colors',
+  'transition-opacity',
+  'transition-transform',
+])
+const fadeTransitions = new Set([
+  'transition-opacity',
+  'transition-[opacity,scale]',
+])
+
+function isRegisteredTransitionList(name) {
+  const match = /^transition-\[([a-z-]+(?:,[a-z-]+)*)\]$/.exec(name)
+  return Boolean(match && registeredTransitions.has(match[1]))
+}
+
+function isMotionUtility(name) {
+  return (
+    name === 'transition' ||
+    name.startsWith('transition-') ||
+    name.startsWith('animate-')
+  )
+}
+
+const { layer, duration, delay } = json('packages/tokens/inventory.json')
 const generated = new Set(
   Array.from(
     read('packages/tokens/src/theme.css').matchAll(
@@ -29,12 +61,18 @@ const generated = new Set(
 const declarations = new Map([
   ['z-index', ['UI-Z-INDEX', 'z-index', layer]],
   ['transition-duration', ['UI-DURATION', 'transition-duration', duration]],
+  ['transition-delay', ['UI-DURATION', 'transition-delay', delay]],
   ['animation-duration', ['UI-DURATION', 'transition-duration', duration]],
 ])
 
 export function declarationRule(prop, value) {
   if (prop.startsWith('--aster-') || generated.has(prop)) return 'UI-SCALE'
   const name = prop.toLowerCase()
+  if (
+    (name === 'transition-property' || name === 'transition') &&
+    /(?:^|[\s,])all(?:$|[\s,])/.test(value.toLowerCase())
+  )
+    return 'UI-TRANSITION'
   if (name === 'animation' || name === 'transition') {
     // A custom property can inject either time slot, including a delay.
     const parts = value
@@ -44,7 +82,7 @@ export function declarationRule(prop, value) {
       if (!part || /^-?[a-z_][\w-]*$/i.test(part)) continue
       if (name === 'animation' && /^(?:\d*\.)?\d+$/.test(part)) continue
       const ref =
-        /^var\((--aster-(transition-duration|ease|animate)-[\w-]+)\)$/.exec(
+        /^var\((--aster-(transition-duration|transition-delay|ease|animate)-[\w-]+)\)$/.exec(
           part,
         )
       if (
@@ -69,7 +107,14 @@ export const remedies = {
   'UI-ARBITRARY': 'Use a design utility or a registered geometry variable',
   'UI-SCALE': 'Define generated scale variables only in the token stylesheet',
   'UI-Z-INDEX': 'Use a named layer such as z-dialog',
-  'UI-DURATION': 'Use duration-fast, duration-base or duration-slow',
+  'UI-DURATION':
+    'Use duration-fast, duration-base, duration-slow or delay-intent',
+  'UI-TRANSITION':
+    'Name the transitioned properties: transition-colors, transition-opacity, transition-transform or a registered transition-[...] list',
+  'UI-REDUCED-MOTION':
+    'Guard transition-* and animate-* with motion-safe: or pair with motion-reduce:transition-none / motion-reduce:animate-none (or motion-reduce:transition-opacity for fades)',
+  'UI-DATA-SURFACE':
+    'Keep virtualized data-surface parts free of transition-* and animate-* utilities',
   'UI-ROUND-ACTION': 'Use rounded-sm on buttons and links',
   'UI-COLOR': 'Choose a semantic color role from @aster/tokens',
 }
@@ -96,19 +141,34 @@ const edges = {
   s: ['ss', 'es'],
   e: ['se', 'ee'],
 }
-export function utilityRule(token, rounded) {
-  if (token.includes('[') || token.includes('-(')) {
+export function utilityRule(token, rounded, context) {
+  const parts = token.split(':')
+  const name = parts.pop().replace(/^!|!$/g, '')
+  if (name.startsWith('transition-[')) {
+    if (!isRegisteredTransitionList(name)) return 'UI-TRANSITION'
+  } else if (token.includes('[') || token.includes('-(')) {
     const normalized = token.replace(/-\((--[\w-]+)\)(!?)$/, '-[var($1)]$2')
     const match = /^(?:[\w./-]+:)*!?([\w-]+)-\[var\((--[\w-]+)\)\]!?$/.exec(
       normalized,
     )
     if (!match || !geometry.get(match[2])?.includes(match[1]))
       return 'UI-ARBITRARY'
+    if (
+      activeTabGeometry.has(match[2]) &&
+      !(context?.file === 'packages/ui/src/tabs.tsx' && context?.tabsIndicator)
+    )
+      return 'UI-ARBITRARY'
   }
-  const parts = token.split(':')
-  const name = parts.pop().replace(/^!|!$/g, '')
+  if (
+    name === 'transition' ||
+    (name.startsWith('transition-') &&
+      !allowedTransitions.has(name) &&
+      !isRegisteredTransitionList(name))
+  )
+    return 'UI-TRANSITION'
   if (/^-?z-\d/.test(name)) return 'UI-Z-INDEX'
-  if (/^-?duration-\d/.test(name)) return 'UI-DURATION'
+  if (/^-?(?:duration|delay)-\d/.test(name)) return 'UI-DURATION'
+  if (context?.dataSurfaceBan && isMotionUtility(name)) return 'UI-DATA-SURFACE'
   if (!rounded) return
   if (name === 'rounded-full') return 'UI-ROUND-ACTION'
   const side = /^rounded-([tblrse]{1,2})-full$/.exec(name)?.[1]
@@ -123,6 +183,59 @@ export function utilityRule(token, rounded) {
     for (const dir of [0, 1])
       if (new Set(covered.map((c) => logical[c]?.[dir] ?? c)).size === 4)
         return 'UI-ROUND-ACTION'
+  }
+}
+
+function splitUtility(token) {
+  const parts = token.split(':')
+  const base = parts.pop().replace(/^!|!$/g, '')
+  const scopeKey = parts
+    .filter((v) => v !== 'motion-safe' && v !== 'motion-reduce')
+    .sort()
+    .join(':')
+  return {
+    base,
+    motionSafe: parts.includes('motion-safe'),
+    motionReduce: parts.includes('motion-reduce'),
+    scopeKey,
+  }
+}
+
+export function reducedMotionRule(tokens) {
+  const parsed = tokens.map(splitUtility)
+  for (const item of parsed) {
+    const isTransition =
+      item.base.startsWith('transition-') && item.base !== 'transition-none'
+    const isAnimation =
+      item.base.startsWith('animate-') && item.base !== 'animate-none'
+    if (!isTransition && !isAnimation) continue
+    if (item.motionSafe && !item.motionReduce) continue
+    if (item.motionReduce) {
+      if (isTransition && item.base === 'transition-opacity') continue
+      return 'UI-REDUCED-MOTION'
+    }
+    if (isTransition) {
+      const paired = parsed.some(
+        (other) =>
+          other.motionReduce &&
+          !other.motionSafe &&
+          other.scopeKey === item.scopeKey &&
+          (other.base === 'transition-none' ||
+            (other.base === 'transition-opacity' &&
+              fadeTransitions.has(item.base))),
+      )
+      if (!paired) return 'UI-REDUCED-MOTION'
+    }
+    if (isAnimation) {
+      const paired = parsed.some(
+        (other) =>
+          other.motionReduce &&
+          !other.motionSafe &&
+          other.scopeKey === item.scopeKey &&
+          other.base === 'animate-none',
+      )
+      if (!paired) return 'UI-REDUCED-MOTION'
+    }
   }
 }
 

@@ -37,6 +37,10 @@ assert.deepEqual(
     "'../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'",
   ],
 )
+assert.deepEqual(
+  rules('custom-variant').map((n) => n.params.replace(/\s+/g, ' ').trim()),
+  ['can-hover (@media (hover: hover) and (pointer: fine))'],
+)
 
 // Marker classes exist only as selector hooks for peer-* and group-* variants.
 const markers = new Set(['peer', 'group'])
@@ -44,7 +48,9 @@ const inventory = json('packages/tokens/inventory.json')
 const rem = (px) => String(px / 16) + 'rem'
 const mediaQueries = new Map([
   ['(hover:hover)', 'hover'],
+  ['(hover:hover)and(pointer:fine)', 'can-hover'],
   ['(prefers-reduced-motion:reduce)', 'motion-reduce'],
+  ['(prefers-reduced-motion:no-preference)', 'motion-safe'],
   ...Object.entries(inventory.breakpoint).map(([key, px]) => [
     `(width>=${rem(px)})`,
     key,
@@ -74,6 +80,16 @@ conditions.set('motion-reduce', {
   target: 'media',
   name: 'motion-reduce',
   driver: 'motion',
+})
+conditions.set('motion-safe', {
+  target: 'media',
+  name: 'motion-safe',
+  driver: 'motion',
+})
+conditions.set('can-hover', {
+  target: 'media',
+  name: 'can-hover',
+  driver: 'pointer',
 })
 for (const name of ['before', 'after', 'placeholder'])
   conditions.set(name, { target: 'pseudo', name, pseudo: '::' + name })
@@ -105,8 +121,8 @@ function parseToken(token) {
     }
     variants.push(parsed)
   }
-  // One pointer, one focus target and one lower breakpoint per probe.
-  for (const driver of ['hover', 'focus', 'width'])
+  // One pointer, one focus target, one motion query and one lower breakpoint per probe.
+  for (const driver of ['hover', 'focus', 'width', 'motion', 'pointer'])
     if (variants.filter((v) => v.driver === driver).length > 1) return null
   const native = variants.some(
     (v) => v.driver === 'native' && v.target === 'self',
@@ -307,9 +323,12 @@ async function selectors(css) {
       if (n.name === 'layer')
         for (const child of n.nodes ?? []) traverse(child, media)
       else if (n.name === 'media') {
-        const variants = normalizeParams(n.raws.params)
-          .split(/\s*and\s*/)
-          .map((query) => mediaQueries.get(query))
+        const normalized = normalizeParams(n.raws.params)
+        const variants = mediaQueries.has(normalized)
+          ? [mediaQueries.get(normalized)]
+          : normalized
+              .split(/\s*and\s*/)
+              .map((query) => mediaQueries.get(query))
         if (variants.every(Boolean))
           for (const child of n.nodes ?? [])
             traverse(child, [...media, ...variants])
@@ -437,6 +456,15 @@ assert.deepEqual(
         .motion-reduce\:animate-none{animation:none}
         .motion-reduce\:data-starting-style\:scale-100[data-starting-style]{scale:100% 100%}
       }
+      @media (prefers-reduced-motion:no-preference){
+        .motion-safe\:animate-pulse{animation:var(--aster-animate-pulse)}
+        .motion-safe\:transition-\[translate\,width\]{transition-property:translate,width}
+      }
+      @media (hover: hover) and (pointer: fine){
+        .can-hover\:opacity-0{opacity:0}
+      }
+      .data-popup-open\:opacity-100[data-popup-open]{opacity:1}
+      .transition-\[opacity\,scale\]{transition-property:opacity,scale}
       .origin-\(--transform-origin\){transform-origin:var(--transform-origin)}
       .data-ending-style\:duration-fast[data-ending-style]{transition-duration:var(--aster-transition-duration-fast)}
       .data-ending-style\:ease-exit[data-ending-style]{transition-timing-function:var(--aster-ease-exit)}
@@ -463,6 +491,11 @@ assert.deepEqual(
     'lg:flex',
     'motion-reduce:animate-none',
     'motion-reduce:data-starting-style:scale-100',
+    'motion-safe:animate-pulse',
+    'motion-safe:transition-[translate,width]',
+    'can-hover:opacity-0',
+    'data-popup-open:opacity-100',
+    'transition-[opacity,scale]',
     'origin-(--transform-origin)',
     'data-ending-style:duration-fast',
     'data-ending-style:ease-exit',
@@ -492,6 +525,11 @@ assert.deepEqual(
       .motion-reduce\:animate-none{animation:none}
       @media (prefers-reduced-motion:reduce){.animate-none{animation:none}}
       @media (prefers-reduced-motion:reduce){.motin-reduce\:animate-none{animation:none}}
+      .motion-safe\:animate-pulse{animation:none}
+      @media (prefers-reduced-motion:reduce){.motion-safe\:animate-pulse{animation:none}}
+      .can-hover\:opacity-0{opacity:0}
+      @media (hover:hover){.can-hover\:opacity-0{opacity:0}}
+      @media (pointer:fine){.can-hover\:opacity-0{opacity:0}}
       :where(.grid>:not(:last-child)){display:grid}
       .-space-x-1{margin-inline-end:-.25rem}
     `,
@@ -550,7 +588,10 @@ const defaults = {
   isolate: 'isolation:isolate',
   'pointer-events-none': 'pointer-events:none',
   'rotate-45': 'rotate:45deg',
+  'rotate-90': 'rotate:90deg',
+  'rotate-180': 'rotate:180deg',
   'text-center': 'text-align:center',
+  'h-0': 'height:0px',
   'h-full': 'height:100%',
   'min-h-0': 'min-height:0',
   'min-h-full': 'min-height:100%',
@@ -603,11 +644,13 @@ const defaults = {
   'shrink-0': 'flex-shrink:0',
   'ml-auto': 'margin-left:auto',
   'tabular-nums': 'font-variant-numeric:tabular-nums',
-  transition:
-    'transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events',
   'transition-colors':
     'transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to',
   'transition-opacity': 'transition-property:opacity',
+  'transition-transform':
+    'transition-property:transform,translate,scale,rotate',
+  'transition-[opacity,scale]': 'transition-property:opacity,scale',
+  'transition-[translate,width]': 'transition-property:translate,width',
   'top-1/2': 'top:50%',
   'left-1/2': 'left:50%',
   '-translate-x-1/2': 'translate:-50% 0',
@@ -617,6 +660,7 @@ const defaults = {
   'cursor-not-allowed': 'cursor:not-allowed',
   'opacity-0': 'opacity:0',
   'opacity-60': 'opacity:.6',
+  'opacity-100': 'opacity:1',
   border: 'border-style:solid;border-width:1px',
   'border-2': 'border-style:solid;border-width:2px',
   'border-t': 'border-top-style:solid;border-top-width:1px',
@@ -646,6 +690,7 @@ function declaration(name, index, size) {
     radius,
     layer,
     duration,
+    delay,
     ease,
     animation,
   } = inventory
@@ -661,10 +706,13 @@ function declaration(name, index, size) {
   }
   if (name.startsWith('animate-')) {
     const role = name.slice(8)
-    if (Object.hasOwn(animation, role))
-      return {
-        css: `animation:aster-spin ${String(animation[role])}ms linear infinite`,
-      }
+    if (Object.hasOwn(animation, role)) {
+      const spec =
+        role === 'pulse'
+          ? `aster-pulse ${String(animation[role])}ms ease-in-out infinite`
+          : `aster-spin ${String(animation[role])}ms linear infinite`
+      return { css: 'animation:' + spec }
+    }
   }
   if (name.startsWith('size-control-')) {
     const role = name.slice(13)
@@ -697,6 +745,7 @@ function declaration(name, index, size) {
     ['h-control-', control, 'height', 'rem'],
     ['min-h-control-', control, 'min-height', 'rem'],
     ['duration-', duration, 'transition-duration', 'ms'],
+    ['delay-', delay, 'transition-delay', 'ms'],
     ['ease-', ease, 'transition-timing-function'],
     ['z-', layer, 'z-index'],
   ]) {
@@ -896,158 +945,173 @@ async function probeMatrix(page, entry, matrix) {
   const reduced = items.some((a) =>
     a.conditions.some((c) => c.driver === 'motion'),
   )
+  const pointer = items.some((a) =>
+    a.conditions.some((c) => c.driver === 'pointer'),
+  )
+  const cdp = pointer ? await page.context().newCDPSession(page) : null
   const samples = new Set()
   try {
-    for (const motion of reduced ? [false, true] : [false]) {
-      await page.emulateMedia({
-        reducedMotion: motion ? 'reduce' : 'no-preference',
-      })
-      for (const hover of modes) {
-        const subset = matrix.map((cell) => ({
-          ...cell,
-          assertions: cell.assertions.filter(
-            (a) =>
-              (!hover || hovered(a) === hover) &&
-              (!motion || a.conditions.some((c) => c.driver === 'motion')),
-          ),
-        }))
-        if (!subset[0].assertions.length) continue
-        if (
-          subset[0].assertions.some((a) =>
-            a.conditions.some((c) => c.driver === 'focus'),
+    for (const touch of pointer ? [false, true] : [false]) {
+      if (cdp)
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: touch })
+      for (const motion of !touch && reduced ? [false, true] : [false]) {
+        await page.emulateMedia({
+          reducedMotion: motion ? 'reduce' : 'no-preference',
+        })
+        for (const hover of touch ? [undefined] : modes) {
+          const subset = matrix.map((cell) => ({
+            ...cell,
+            assertions: cell.assertions.filter(
+              (a) =>
+                (!touch || a.conditions.some((c) => c.driver === 'pointer')) &&
+                (!hover || hovered(a) === hover) &&
+                (!motion || a.conditions.some((c) => c.driver === 'motion')),
+            ),
+          }))
+          if (!subset[0].assertions.length) continue
+          if (
+            subset[0].assertions.some((a) =>
+              a.conditions.some((c) => c.driver === 'focus'),
+            )
           )
-        )
-          await page.keyboard.press('Tab')
-        if (hover) {
-          const target = page.locator('#' + hover)
-          await target.hover()
-        } else await page.mouse.move(600, 600)
-        const result = await page.evaluate(
-          ({ motion, hover, matrix }) => {
-            const get = (id) => document.getElementById(id)
-            const scope = document.querySelector('main'),
-              ref = get('ref')
-            const positives = []
-            for (const { theme, density, assertions } of matrix) {
-              Object.assign(scope.dataset, { theme, density })
-              for (const {
-                token,
-                css,
-                conditions,
-                pseudo,
-                native,
-                animatedBase,
-                readVar,
-                childSpace,
-              } of assertions) {
-                const el = get(
-                  native
-                    ? 'native'
-                    : pseudo === '::placeholder'
-                      ? 'input'
-                      : 'probe',
-                )
-                const targets = {
-                  self: el,
-                  group: get('group'),
-                  peer: get('peer'),
-                  has: get('child1'),
-                }
-                const local = conditions.filter(
-                  (c) => c.target !== 'media' && c.driver !== 'hover',
-                )
-                const env = conditions.every((c) =>
-                  c.driver === 'hover'
-                    ? Boolean(hover)
-                    : c.driver === 'motion'
-                      ? motion
-                      : !c.width || innerWidth >= c.width,
-                )
-                function activate(c, on) {
-                  const node = targets[c.target]
-                  if (c.driver === 'focus') {
-                    if (on) node.focus({ preventScroll: true })
-                    else node.blur()
-                  } else if (c.driver === 'native') {
-                    if (c.attr === 'invalid')
-                      node.setCustomValidity(on ? 'error' : '')
-                    else node[c.attr] = on
-                  } else if (c.driver === 'aria' && on)
-                    node.setAttribute(c.attr, 'true')
-                  else node.toggleAttribute(c.attr, on)
-                }
-                const detail = [token, theme, density]
-                // Test the intersection, then remove exactly one prerequisite.
-                for (const off of [null, ...(env ? local : [])]) {
-                  const active = env && !off
-                  for (const c of local) activate(c, c !== off)
-                  if (animatedBase) el.setAttribute('data-animated', '')
-                  ref.style.cssText = css
-                  const keys = [...ref.style]
-                  const read = () =>
-                    getComputedStyle(childSpace ? targets.has : el, pseudo)
-                  const baseline = active ? getComputedStyle(ref) : read()
-                  const expected = keys.map((k) => baseline.getPropertyValue(k))
-                  if (token.startsWith('--'))
-                    el.style.color = 'var(' + token + ')'
-                  else {
-                    el.className = token
-                    if (readVar) el.style.color = 'var(' + readVar + ')'
+            await page.keyboard.press('Tab')
+          if (hover) {
+            const target = page.locator('#' + hover)
+            await target.hover()
+          } else await page.mouse.move(600, 600)
+          const result = await page.evaluate(
+            ({ touch, motion, hover, matrix }) => {
+              const get = (id) => document.getElementById(id)
+              const scope = document.querySelector('main'),
+                ref = get('ref')
+              const positives = []
+              for (const { theme, density, assertions } of matrix) {
+                Object.assign(scope.dataset, { theme, density })
+                for (const {
+                  token,
+                  css,
+                  conditions,
+                  pseudo,
+                  native,
+                  animatedBase,
+                  readVar,
+                  childSpace,
+                } of assertions) {
+                  const el = get(
+                    native
+                      ? 'native'
+                      : pseudo === '::placeholder'
+                        ? 'input'
+                        : 'probe',
+                  )
+                  const targets = {
+                    self: el,
+                    group: get('group'),
+                    peer: get('peer'),
+                    has: get('child1'),
                   }
-                  const actual = read()
-                  const drivers = conditions.filter((c) =>
-                    ['native', 'focus', 'hover'].includes(c.driver),
+                  const local = conditions.filter(
+                    (c) => c.target !== 'media' && c.driver !== 'hover',
                   )
-                  const badDriver = drivers.some(
-                    (c) =>
-                      (c.driver === 'hover'
-                        ? document.querySelector(
-                            '#' + targets[c.target].id + ':hover',
-                          ) !== null
-                        : targets[c.target].matches(':' + c.attr)) !==
-                      (c.driver === 'hover' ? Boolean(hover) : c !== off),
+                  const env = conditions.every((c) =>
+                    c.driver === 'hover'
+                      ? Boolean(hover)
+                      : c.driver === 'pointer'
+                        ? !touch
+                        : c.driver === 'motion'
+                          ? c.name === 'motion-reduce'
+                            ? motion
+                            : !motion
+                          : !c.width || innerWidth >= c.width,
                   )
-                  const mismatch =
-                    !keys.length ||
-                    keys.some(
-                      (k, i) =>
-                        actual.getPropertyValue(k) !== expected[i] ||
-                        (active &&
-                          childSpace &&
-                          getComputedStyle(get('child2')).getPropertyValue(
-                            k,
-                          ) === expected[i]),
+                  function activate(c, on) {
+                    const node = targets[c.target]
+                    if (c.driver === 'focus') {
+                      if (on) node.focus({ preventScroll: true })
+                      else node.blur()
+                    } else if (c.driver === 'native') {
+                      if (c.attr === 'invalid')
+                        node.setCustomValidity(on ? 'error' : '')
+                      else node[c.attr] = on
+                    } else if (c.driver === 'aria' && on)
+                      node.setAttribute(c.attr, 'true')
+                    else node.toggleAttribute(c.attr, on)
+                  }
+                  const detail = [token, theme, density]
+                  // Test the intersection, then remove exactly one prerequisite.
+                  for (const off of [null, ...(env ? local : [])]) {
+                    const active = env && !off
+                    for (const c of local) activate(c, c !== off)
+                    if (animatedBase) el.setAttribute('data-animated', '')
+                    ref.style.cssText = css
+                    const keys = [...ref.style]
+                    const read = () =>
+                      getComputedStyle(childSpace ? targets.has : el, pseudo)
+                    const baseline = active ? getComputedStyle(ref) : read()
+                    const expected = keys.map((k) =>
+                      baseline.getPropertyValue(k),
                     )
-                  if (badDriver || mismatch)
-                    return {
-                      detail: [
-                        ...detail,
-                        ...(active ? conditions.map((c) => c.name) : []),
-                      ].join(' '),
-                      hover: conditions.some((c) => c.driver === 'hover'),
+                    if (token.startsWith('--'))
+                      el.style.color = 'var(' + token + ')'
+                    else {
+                      el.className = token
+                      if (readVar) el.style.color = 'var(' + readVar + ')'
                     }
-                  if (active) positives.push(detail.join(' '))
-                  for (const c of local) activate(c, false)
-                  el.removeAttribute('data-animated')
-                  el.className = ''
-                  el.style.color = ''
-                  ref.style.cssText = ''
-                  getComputedStyle(el).getPropertyValue('transition-property')
+                    const actual = read()
+                    const drivers = conditions.filter((c) =>
+                      ['native', 'focus', 'hover'].includes(c.driver),
+                    )
+                    const badDriver = drivers.some(
+                      (c) =>
+                        (c.driver === 'hover'
+                          ? document.querySelector(
+                              '#' + targets[c.target].id + ':hover',
+                            ) !== null
+                          : targets[c.target].matches(':' + c.attr)) !==
+                        (c.driver === 'hover' ? Boolean(hover) : c !== off),
+                    )
+                    const mismatch =
+                      !keys.length ||
+                      keys.some(
+                        (k, i) =>
+                          actual.getPropertyValue(k) !== expected[i] ||
+                          (active &&
+                            childSpace &&
+                            getComputedStyle(get('child2')).getPropertyValue(
+                              k,
+                            ) === expected[i]),
+                      )
+                    if (badDriver || mismatch)
+                      return {
+                        detail: [
+                          ...detail,
+                          ...(active ? conditions.map((c) => c.name) : []),
+                        ].join(' '),
+                        hover: conditions.some((c) => c.driver === 'hover'),
+                      }
+                    if (active) positives.push(detail.join(' '))
+                    for (const c of local) activate(c, false)
+                    el.removeAttribute('data-animated')
+                    el.className = ''
+                    el.style.color = ''
+                    ref.style.cssText = ''
+                    getComputedStyle(el).getPropertyValue('transition-property')
+                  }
                 }
               }
-            }
-            return { positives }
-          },
-          { motion, hover, matrix: subset },
-        )
-        if (result.detail)
-          throw Error(
-            (result.hover ? 'CSS-HOVER ' : 'CSS-COMPUTED ') +
-              entry +
-              ' ' +
-              result.detail,
+              return { positives }
+            },
+            { touch, motion, hover, matrix: subset },
           )
-        for (const sample of result.positives) samples.add(sample)
+          if (result.detail)
+            throw Error(
+              (result.hover ? 'CSS-HOVER ' : 'CSS-COMPUTED ') +
+                entry +
+                ' ' +
+                result.detail,
+            )
+          for (const sample of result.positives) samples.add(sample)
+        }
       }
     }
     for (const { theme, density, assertions } of matrix)
@@ -1058,6 +1122,12 @@ async function probeMatrix(page, entry, matrix) {
         assert(samples.has(sample), 'CSS-UNSAMPLED ' + entry + ' ' + sample)
       }
   } finally {
+    if (cdp) {
+      await cdp
+        .send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        .catch(() => undefined)
+      await cdp.detach().catch(() => undefined)
+    }
     await page.emulateMedia({ reducedMotion: 'no-preference' })
   }
 }
@@ -1070,6 +1140,7 @@ const parts = {
   controls: 'data-starting-style:scale-98',
   tabs: 'data-active:after:absolute',
   spinner: 'animate-spin',
+  skeleton: 'motion-safe:animate-pulse',
 }
 const compositions = {}
 async function composed(page, styles) {
@@ -1111,6 +1182,19 @@ async function composed(page, styles) {
               0.01
             )
               return 'spinner'
+          }
+          const pulseBox = mount('skeleton')
+          const pulseAnims = pulseBox.getAnimations()
+          if (pulseAnims.length !== (reduce ? 0 : 1)) return 'skeleton'
+          if (!reduce) {
+            const [pulse] = pulseAnims
+            if (
+              pulse.playState !== 'running' ||
+              pulse.animationName !== 'aster-pulse'
+            )
+              return 'skeleton'
+            pulse.currentTime = pulse.effect.getTiming().duration / 2
+            if (getComputedStyle(pulseBox).opacity !== '0.5') return 'skeleton'
           }
           const expected = document.createElement('div')
           scope.append(expected)
@@ -1198,6 +1282,13 @@ async function composed(page, styles) {
                 timelineMetrics.timelinePaneMin,
                 'width',
               ],
+              [
+                'timeline-strip',
+                'data-timeline-strip',
+                '',
+                timelineMetrics.timelineStripMin,
+                'minHeight',
+              ],
             ]) {
               const el = document.createElement('div')
               el.setAttribute(attr, attrValue)
@@ -1206,10 +1297,27 @@ async function composed(page, styles) {
               const actualSize = getComputedStyle(el)[axis]
               const expectedSize = getComputedStyle(expected)[axis]
               el.remove()
+              expected.style.cssText = ''
               if (actualSize !== expectedSize) return label + ' ' + density
             }
           }
           scope.dataset.density = 'comfortable'
+          for (const theme of ['light', 'dark']) {
+            scope.dataset.theme = theme
+            const scroller = document.createElement('div')
+            scroller.setAttribute('data-aster-scroll', '')
+            scope.append(scroller)
+            expected.style.scrollbarColor = 'var(--scrollbar-thumb) transparent'
+            const actualScroll = getComputedStyle(scroller)
+            const actualWidth = actualScroll.scrollbarWidth
+            const actualColor = actualScroll.scrollbarColor
+            const expectedColor = getComputedStyle(expected).scrollbarColor
+            scroller.remove()
+            expected.style.scrollbarColor = ''
+            if (actualWidth !== 'thin') return 'scrollbar-width ' + theme
+            if (actualColor !== expectedColor) return 'scrollbar-color ' + theme
+          }
+          scope.dataset.theme = 'light'
           scope.replaceChildren()
         },
         {
@@ -1222,6 +1330,7 @@ async function composed(page, styles) {
             timelineHeader: inventory.timelineHeader,
             timelineGroup: inventory.timelineGroup,
             timelinePaneMin: inventory.timelinePaneMin,
+            timelineStripMin: inventory.timelineStripMin,
             timelineBar: inventory.timelineBar,
             timelineBarGap: inventory.timelineBarGap,
             timelineLanePad: inventory.timelineLanePad,
@@ -1271,7 +1380,7 @@ const result = await build({
           source,
           '@source inline("' +
             samples.join(' ') +
-            ' bg-transparent bg-current sm:block md:block lg:block xl:block font-mono h-control-sm h-control-xl size-control-xs duration-base duration-slow ease-enter ease-exit animate-spin motion-reduce:animate-none motion-reduce:data-starting-style:scale-100 origin-(--transform-origin) data-highlighted:bg-accent max-w-lg bg-blue-500 text-sm font-bold rounded-2xl shadow-lg ease-in blur-md animate-pulse animate-bounce before:inset-0 after:absolute data-open:bg-popover aria-selected:bg-muted has-data-active:bg-muted peer-aria-invalid:border-destructive group-hover:bg-accent group-data-active:text-foreground space-x-2 -space-y-1 data-active:after:-bottom-px hver:bg-accent aftr:absolute aria-invald:border-destructive grup-hover:bg-accent per-data-disabled:opacity-60 hs-data-disabled:cursor-not-allowed motin-reduce:animate-none nonexistent-utility");',
+            ' bg-transparent bg-current sm:block md:block lg:block xl:block font-mono h-control-sm h-control-xl size-control-xs duration-base duration-slow delay-intent ease-enter ease-exit animate-spin animate-pulse motion-safe:animate-pulse motion-reduce:animate-none motion-reduce:data-starting-style:scale-100 can-hover:opacity-0 data-popup-open:opacity-100 origin-(--transform-origin) data-highlighted:bg-accent max-w-lg bg-blue-500 text-sm font-bold rounded-2xl shadow-lg ease-in blur-md animate-ping animate-bounce before:inset-0 after:absolute data-open:bg-popover aria-selected:bg-muted has-data-active:bg-muted peer-aria-invalid:border-destructive group-hover:bg-accent group-data-active:text-foreground space-x-2 -space-y-1 data-active:after:-bottom-px hver:bg-accent aftr:absolute aria-invald:border-destructive grup-hover:bg-accent per-data-disabled:opacity-60 hs-data-disabled:cursor-not-allowed motin-reduce:animate-none nonexistent-utility");',
         )
       },
     },
@@ -1304,11 +1413,16 @@ for (const name of [
   'size-control-xs',
   'duration-base',
   'duration-slow',
+  'delay-intent',
   'ease-enter',
   'ease-exit',
   'animate-spin',
+  'animate-pulse',
+  'motion-safe:animate-pulse',
   'motion-reduce:animate-none',
   'motion-reduce:data-starting-style:scale-100',
+  'can-hover:opacity-0',
+  'data-popup-open:opacity-100',
   'origin-(--transform-origin)',
   'data-highlighted:bg-accent',
   'before:inset-0',
@@ -1333,7 +1447,7 @@ for (const name of [
   'shadow-lg',
   'ease-in',
   'blur-md',
-  'animate-pulse',
+  'animate-ping',
   'animate-bounce',
   'hver:bg-accent',
   'aftr:absolute',

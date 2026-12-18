@@ -33,6 +33,7 @@ import {
   TimelineStripSpacer,
   TimelineUpperTick,
   useDensity,
+  usePrefersReducedMotion,
   useTimelineCard,
   useTimelineFocus,
   type SplitPaneMode,
@@ -337,6 +338,11 @@ function createRevealTracker() {
   let pending = false
   let key = ''
   return {
+    mark(ready: boolean, handledKey: string) {
+      key = handledKey
+      pending = !ready
+      canReveal = ready
+    },
     sync(
       showTimeline: boolean,
       ready: boolean,
@@ -976,6 +982,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     rowKind,
   } = props
 
+  const reducedMotion = usePrefersReducedMotion()
   const state = useTimeline(props)
   const {
     showTimeline,
@@ -1211,7 +1218,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       0,
       Math.min(maxOffset, Math.round(todayX - horizontalViewportWidth / 2)),
     )
-    horizontal.axis.scrollToOffset(target)
+    horizontal.axis.scrollToOffset(target, reducedMotion ? 'auto' : 'smooth')
   }
 
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
@@ -1323,7 +1330,37 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
             start: member.start,
             end: member.end,
           },
-          true,
+          false,
+        )
+        if (rowIndex >= 0 && rowIndex < rowCount) {
+          const sub = barVerticalSubRange(rowIndex, member.bar.id)
+          if (sub !== null)
+            vertical.axis.revealItemSubRange(rowIndex, sub.start, sub.end)
+          else vertical.axis.scrollToIndex(rowIndex, 'auto')
+        }
+        const ready =
+          showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
+        revealTracker.mark(
+          ready,
+          resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
+        )
+        if (!showTimeline || horizontalViewportWidth <= 0) return
+        const paint = computeBarGeometry(
+          member.bar,
+          rangeStart,
+          rangeEnd,
+          scale,
+        )
+        if (paint === null) return
+        const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
+        const rawTarget =
+          paint.width >= horizontalViewportWidth
+            ? paint.x
+            : paint.center - horizontalViewportWidth / 2
+        const target = Math.max(0, Math.min(maxOffset, Math.round(rawTarget)))
+        horizontal.axis.scrollToOffset(
+          target,
+          reducedMotion ? 'auto' : 'smooth',
         )
       },
     }))
@@ -1336,7 +1373,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
 
   function renderLaneHeaders() {
-    if (rowKind !== 'lane' || !verticalMetricsReady) return null
+    if (props.rowKind !== 'lane' || !verticalMetricsReady) return null
+    const { laneStatSeparator } = props
     return vertical.view.items
       .filter((item) => item.index < rowCount)
       .map((item) => {
@@ -1370,6 +1408,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
             avatar={avatar}
             name={layout?.row.header.name}
             stats={layout?.row.header.stats}
+            statSeparator={laneStatSeparator}
             statsSummary={layout?.row.header.statsSummary}
             skeleton={renderLaneSkeleton()}
           />
@@ -1884,6 +1923,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       }
       renderCardOwner={renderCardOwnerAvatar}
       toolbar={toolbar}
+      tabPanelValue={props.tabPanelValue}
       emptyText={rowCount === 0 ? emptyText : undefined}
       bottomStrip={renderBottomStrip()}
     >

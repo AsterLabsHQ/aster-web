@@ -37,31 +37,31 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Primitives
 
-| Component             | Purpose                                                      | Base UI   | Status  |
-| --------------------- | ------------------------------------------------------------ | --------- | ------- |
-| `Button`              | Text button: primary, secondary, outline, ghost, destructive | Button    | done    |
-| `IconButton`          | Icon-only button with a required label                       | Button    | done    |
-| `Input`               | Single-line text field                                       | Input     | done    |
-| `Textarea`            | Multi-line text, autosize                                    | —         | batch 3 |
-| `Checkbox`            | Checkbox with indeterminate state                            | Checkbox  | done    |
-| `Radio`, `RadioGroup` | Single choice                                                | Radio     | later   |
-| `Switch`              | Boolean setting                                              | Switch    | later   |
-| `Select`              | Single and multi select with option tags                     | Select    | batch 3 |
-| `Tag`                 | Option value tag, subtle or solid, optional remove           | —         | done    |
-| `CountBadge`          | Numeric count, destructive or neutral                        | —         | done    |
-| `StatusDot`           | Small hue dot paired with text                               | —         | done    |
-| `Avatar`              | Person avatar with image or tinted initial                   | Avatar    | done    |
-| `AgentAvatar`         | Agent avatar, inverts with theme                             | —         | done    |
-| `AvatarGroup`         | Overlapping avatars with `+N`                                | —         | done    |
-| `Tabs`                | View tabs (header) and section tabs (drawer)                 | Tabs      | done    |
-| `Tooltip`             | Hover and focus hint                                         | Tooltip   | done    |
-| `Menu`                | Action menu, context menu                                    | Menu      | done    |
-| `Popover`             | Anchored floating panel                                      | Popover   | done    |
-| `Dialog`              | Modal dialog                                                 | Dialog    | done    |
-| `Toast`               | Transient feedback                                           | Toast     | later   |
-| `Separator`           | Divider                                                      | Separator | done    |
-| `Skeleton`            | Loading placeholder                                          | —         | done    |
-| `Spinner`             | Inline progress                                              | —         | done    |
+| Component             | Purpose                                                           | Base UI   | Status  |
+| --------------------- | ----------------------------------------------------------------- | --------- | ------- |
+| `Button`              | Text button: primary, secondary, outline, ghost, destructive      | Button    | done    |
+| `IconButton`          | Icon-only button with a required label                            | Button    | done    |
+| `Input`               | Single-line text field                                            | Input     | done    |
+| `Textarea`            | Multi-line text, autosize                                         | —         | batch 3 |
+| `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done    |
+| `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later   |
+| `Switch`              | Boolean setting                                                   | Switch    | later   |
+| `Select`              | Single and multi select with option tags                          | Select    | batch 3 |
+| `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done    |
+| `CountBadge`          | Numeric count, destructive or neutral                             | —         | done    |
+| `StatusDot`           | Small hue dot paired with text                                    | —         | done    |
+| `Avatar`              | Person avatar with image or tinted initial                        | Avatar    | done    |
+| `AgentAvatar`         | Agent avatar, inverts with theme                                  | —         | done    |
+| `AvatarGroup`         | Overlapping avatars with `+N`                                     | —         | done    |
+| `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs      | done    |
+| `Tooltip`             | Hover and focus hint                                              | Tooltip   | done    |
+| `Menu`                | Action menu, context menu                                         | Menu      | done    |
+| `Popover`             | Anchored floating panel                                           | Popover   | done    |
+| `Dialog`              | Modal dialog                                                      | Dialog    | done    |
+| `Toast`               | Transient feedback                                                | Toast     | later   |
+| `Separator`           | Divider                                                           | Separator | done    |
+| `Skeleton`            | Loading placeholder                                               | —         | done    |
+| `Spinner`             | Inline progress                                                   | —         | done    |
 
 ### Composites
 
@@ -88,7 +88,7 @@ The five UI/Grid stories exercise the parts together. `GridFrame` shows the call
 `@aster/grid` exports `Grid`, `GridProps`, `GridColumn`, `CellContent` and `DisplayRow`. See [the grid contract](grid.md) for the server-ordered display window and key bindings. Table 9.3.1 supplies column sizing, pinning and row selection. Virtual Core 3.21.0 publishes immutable snapshots through `useSyncExternalStore` for rows and unpinned columns. The range callback receives a zero-based half-open interval with overscan. A detached active cell stays mounted outside that interval.
 
 - `GridRoot`, `GridHeader`, `GridBody`, `GridRow`, `GridCell` and `GridSpacer` own native table markup. The focusable table exposes `grid` or `treegrid` and the active descendant. Use `tree` to identify a hierarchy across unloaded windows. Every tree item supplies authoritative one-based `posInSet` and sibling `setSize`, including leaves outside a complete window. The scrollport is 30 rem high. Group rows use 2.75 rem and a single cell with `aria-colspan`. Rows and headers have implicit roles. Pass the visible column title as `GridCell.headerLabel` to name the header separately from its menu and resize value.
-- `GridHeaderLabel`, `GridSelection`, `GridToggle`, `GridIndent`, `GridValue`, `GridOptions` and `GridCount` render the content. `GridHint` uses a shared Base UI tooltip for full values on hover and active cells. Its button stays outside the tab sequence. Links open once through pointer-down, Enter or assistive click. Right and Left expand and collapse linked parents. Leaves reserve the disclosure slot. Ascending uses `ArrowUp` and descending uses `ChevronDown`. Checkbox and Menu accept `inGrid` to keep their triggers outside the tab sequence.
+- `GridHeaderLabel`, `GridSelection`, `GridToggle`, `GridIndent`, `GridValue`, `GridOptions` and `GridCount` render the content. `GridHint` uses a shared Base UI tooltip for full values on hover and active cells. Its button stays outside the tab sequence. Links open once through pointer-down, Enter or assistive click. Right and Left expand and collapse linked parents. Leaves reserve the disclosure slot. `GridToggle` rotates a single `ChevronRight` 90° when expanded (`duration-base ease-enter`). `GridHeaderLabel` rotates a single `ArrowUp` 180° for descending sort (`duration-fast ease-enter`). Checkbox and Menu accept `inGrid` to keep their triggers outside the tab sequence; under `can-hover`, the `inGrid` column menu trigger rests at `opacity-0` and reveals on header hover, active header cell (`data-active`) or open menu (`data-popup-open`).
 - The first pinned column combines the checkbox with the optional one-based row number. The title comes next, followed by any additional pinned columns. Supply `selectionHeader`, `formatRowNumber`, `formatCount` and a separate pluralized group `countLabel`. Pass localized `overflowText` and `overflowLabel` for option overflow. Only Avatar marks a derived initial with `translate="no"`.
 - `ResizeHandle` captures its own pointer and previews a bounded width until release. F2 focuses the active column's separator or the title separator from the leading column. Left and Right adjust by 8 px, or 32 px with Shift. Enter and Escape restore grid focus. Enter on the active column header opens its menu, which adjusts by 8 px and returns focus to that header. Ctrl+Home returns to the first column header. F2 reveals the separator and keeps it in view. Escape cancels an active drag. Supply `resizeLabel`, `resizeMenu`, `narrowLabel` and `widenLabel`.
 - `useGridMetrics()` supplies the header and row sample refs for Core observation. The adapter subtracts sticky areas from the viewport and publishes only current-count ranges. `useDensity()` reads the nearest Scope density and the grid remeasures on change. `useGridFocus()` and `useHandleFocus()` expose the corresponding ref and a focus callback without moving DOM operations into the renderer.
@@ -97,11 +97,11 @@ The five UI/Grid stories exercise the parts together. `GridFrame` shows the call
 
 The six UI/Timeline stories (`PlanGantt`, `PeopleSchedule`, `Scales`, `ScalesYear`, `Loading`, `Empty`) exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, and pure calendar/scale/packing/navigation helpers. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
 
-- `SplitPane` and `SplitPaneMenu` (`packages/ui/src/split-pane/`) implement `leading`, `split`, and `trailing` modes using `--pane-width` (`0..8192` px) with `overflow-x-clip overflow-y-visible` on the split root and pane wrappers. The vertical `BaseSeparator` follows the APG window splitter pattern: stable primary-pane `aria-controls`, primary-pane label, 24 px unobstructed hit target (`w-6 sticky top-0 h-120`), pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (`Narrow`, `Widen`, `Collapse`/`Restore`, optional `Reset`).
-- `pan-bridge.ts` (`packages/ui/src/pan-bridge.ts`) owns the sole reviewed passive `wheel` listener and `strip.scrollLeft +=` increment capability, forwarding horizontal `deltaX` (normalized for `deltaMode`) and `Shift+wheel` `deltaY` (when `deltaX === 0`) to each pane's sibling horizontal scrollbar strip while ignoring zoom gestures and vertical deltas.
-- `TimelineFrame`, `TimelineStripRow`, `TimelineStripGroup`, `TimelineHorizontalStrip`, `TimelineStripSpacer`, and `TimelineStripDivider` own the toolbar, CSS measurement probes, single native `h-120 overflow-x-hidden overflow-y-auto` vertical scroll container (with no outer horizontal scroller), bottom horizontal scrollbar strips outside the vertical scroller, shared lane `Tooltip` handle, and shared scrollable `BasePopover` bar detail (wrapping `DetailTypeBadge` and exact uncapped count text) and crowded-target cluster chooser card (with lazy detail resolution) inside the `Scope` overlay host.
-- `TimelineLaneSidebar` and `TimelineLaneHeaderRow` render sticky lane headers (including one keyboard-operable `TimelineLaneDisclosure` popover button for the active assignee's full name and stats) and normal-flow person rows (`Avatar` / `AgentAvatar`, truncated name and single-line stats with shared `Tooltip` hints outside the tab sequence, and loading skeletons) positioned at `--lane-y` / `--lane-height`.
-- `TimelinePane`, `TimelineUpperTick`, `TimelineLowerTick`, `TimelineNonWorkingColumn`, `TimelineGridColumn`, `TimelineRowPart`, `TimelineRowPlaceholder`, and `TimelineBarPart` own the sticky two-tier header (`--timeline-x` tracks with borderless clipped 1 px partial ticks), non-working shading (preserving 1 px isolated holidays), Today highlight and background vertical rule, single-tab-stop `role="grid"` table (`aria-activedescendant`, `aria-colcount`, `aria-colindex`, `aria-describedby`, narrow `<table>`-only `onFocus` reveal), progressive bar content tiers (reserving title space first, stepping down through `CountBadge`, node, `TypeIcon`, title-only, `empty-bar`, and exact-paint `mark-only` inside a `>= 24 × 24` hit region with opaque `bg-card` active focus backing), `TimelineClusterOverlay` shared crowded-target triggers, opaque AA-contrast dimmed bars, and rotated milestone diamonds with contrasting outlines and `card` halos.
+- `SplitPane` and `SplitPaneMenu` (`packages/ui/src/split-pane/`) implement `leading`, `split`, and `trailing` modes using `--pane-width` (`0..8192` px) with `overflow-x-clip overflow-y-visible` on the split root and pane wrappers. The vertical `BaseSeparator` follows the APG window splitter pattern: stable primary-pane `aria-controls`, primary-pane label, 24 px unobstructed hit target (`w-6 sticky top-0 h-120`), lighter resting pill (`bg-border`) that highlights after `delay-intent` on pointer hover-in and immediately on focus, keyboard resize or drag, pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (`Narrow`, `Widen`, `Collapse`/`Restore`, optional `Reset`).
+- `pan-bridge.ts` (`packages/ui/src/pan-bridge.ts`) owns the sole reviewed passive `wheel` listener and `strip.scrollLeft +=` increment capability, forwarding horizontal `deltaX` (normalized for `deltaMode`) and `Shift+wheel` `deltaY` (when `deltaX === 0`) to each pane's sibling horizontal scrollbar strip while ignoring zoom gestures and vertical deltas. `motion.ts` (`packages/ui/src/motion.ts`) owns the narrow `usePrefersReducedMotion(): boolean` `useSyncExternalStore` hook over `window.matchMedia('(prefers-reduced-motion: reduce)')` so programmatic horizontal navigation ("Today" and cluster chooser picks) selects `'smooth'` or `'auto'` while APG keyboard reveal stays instant.
+- `TimelineFrame`, `TimelineStripRow`, `TimelineStripGroup`, `TimelineHorizontalStrip`, `TimelineStripSpacer`, and `TimelineStripDivider` own the toolbar, CSS measurement probes, single native `h-120 overflow-x-hidden overflow-y-auto` vertical scroll container (with thin themed scrollbars and no outer horizontal scroller), intrinsic-height bottom horizontal scrollbar strips on `bg-card` with a top `border-subtle` only and a `--timeline-strip-min` floor outside the vertical scroller, shared lane `Tooltip` handle, and shared scrollable `BasePopover` bar detail (wrapping `DetailTypeBadge` and exact uncapped count text) and crowded-target cluster chooser card (with lazy detail resolution) inside the `Scope` overlay host.
+- `TimelineLaneSidebar` and `TimelineLaneHeaderRow` render sticky lane headers (including one keyboard-operable `TimelineLaneDisclosure` popover button for the active assignee's full name and stats) and normal-flow person rows (`Avatar` / `AgentAvatar`, truncated name and single-line `tabular-nums` `muted-foreground` stats joined by decorative `aria-hidden` `·` separators with shared `Tooltip` hints outside the tab sequence, and pulsing loading skeletons) positioned at `--lane-y` / `--lane-height`.
+- `TimelinePane`, `TimelineUpperTick`, `TimelineLowerTick`, `TimelineNonWorkingColumn`, `TimelineGridColumn`, `TimelineRowPart`, `TimelineRowPlaceholder`, and `TimelineBarPart` own the sticky two-tier header (`--timeline-x` tracks with borderless clipped 1 px partial ticks), non-working shading (preserving 1 px isolated holidays), Today highlight and background vertical rule, single-tab-stop `role="grid"` table (`aria-activedescendant`, `aria-colcount`, `aria-colindex`, `aria-describedby`, narrow `<table>`-only `onFocus` reveal), progressive bar content tiers (reserving title space first, stepping down through `CountBadge`, node, `TypeIcon`, title-only, `empty-bar`, and exact-paint `mark-only` inside a `>= 24 × 24` hit region with opaque `bg-card` active focus backing and instant `shadow-raised` elevation on bar hover), `TimelineClusterOverlay` shared crowded-target triggers, opaque AA-contrast dimmed bars, and rotated milestone diamonds with contrasting outlines and `card` halos.
 - `useTimelineFocus()` and `useTimelineCard()` keep focus and Popover open/close state in `@aster/ui` (preserving imperative `Enter` item overrides across `details.reason === 'imperative-action'`). Embedded `Grid` mode (`embedded` discriminated prop branch on `GridProps`, `data-timeline-group=""` on embedded group rows, `onFocus` on `GridRoot`'s `<table>`, and `--grid-x` translation on unpinned columns) aligns its sticky header and normal-flow `tbody` with `TimelinePane` while keeping selection and pinned columns stationary. `TypeIcon` includes `task` (`ListTodo` on `bg-type-task`).
 
 ### Shell
@@ -193,12 +193,12 @@ type StatusDotProps = { hue: OptionHue }
 ### Tabs (`tabs.tsx`)
 
 ```ts
-<Tabs value onValueChange variant="view" | "section">
+<Tabs value onValueChange variant="view" | "section" | "segmented">
   <TabList label={string}>        // accessible name of the tab list
     <Tab value="table">表格</Tab>
     <Tab value="board" count={3} countLabel={t("tabCount", { count: 3 })} formatCount={formatCount}>看板</Tab>
   </TabList>
-  <TabPanel value="table">…</TabPanel>
+  <TabPanel value="table" focusable?={boolean}>…</TabPanel>
 </Tabs>
 ```
 
@@ -210,8 +210,13 @@ type StatusDotProps = { hue: OptionHue }
 - Section variant (drawer):
   - list: `flex gap-6 border-b border-border`;
   - tab: `relative h-control-lg min-w-6 justify-center text-body text-muted-foreground hover:text-foreground`;
-  - selected: `text-foreground font-medium`, with a 2 px `selected-foreground` underline drawn by an `after:` pseudo-element. Do not use the Base UI indicator, which needs runtime geometry variables.
-- An optional `count` requires `formatCount` and `countLabel`, a translated phrase with the full count. Use the catalog plural forms for both `tabCount` and `avatarOverflow`, with the numeric `count`. A neutral `CountBadge` shows the capped number. The hidden phrase augments the accessible tab name only when the chip is shown. `Tabs` accepts nullable `value`, a string `defaultValue`, `onValueChange(value: string | null)` (null when the last enabled tab is removed or disabled in uncontrolled mode) and `variant?: 'view' | 'section'` (default `'view'`). `Tab` accepts `disabled?: boolean` and `children: ReactNode`.
+  - selected: `text-foreground font-medium`, with a 2 px `selected-foreground` underline drawn by an `after:` pseudo-element.
+- Segmented variant (mode switcher):
+  - list: `relative inline-flex items-center rounded-sm bg-muted p-0.5`;
+  - indicator: `BaseTabs.Indicator` positioned via Base UI's `--active-tab-left`, `--active-tab-top`, `--active-tab-width` and `--active-tab-height` CSS variables (`rounded-xs bg-card shadow-raised`, sliding with `motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter`, jumping under reduced motion);
+  - tab: `relative h-6 min-w-6 justify-center rounded-xs px-2.5 text-caption text-muted-foreground hover:text-foreground data-active:font-medium data-active:text-foreground`.
+- `TabPanel` defaults to `focusable = true` (`tabIndex={0}` when active per APG Tabs). Set `focusable={false}` (`tabIndex={-1}`) when the panel wraps an interactive composite widget that already provides the next focusable stop.
+- An optional `count` requires `formatCount` and `countLabel`, a translated phrase with the full count. Use the catalog plural forms for both `tabCount` and `avatarOverflow`, with the numeric `count`. A neutral `CountBadge` shows the capped number. The hidden phrase augments the accessible tab name only when the chip is shown. `Tabs` accepts nullable `value`, a string `defaultValue`, `onValueChange(value: string | null)` (null when the last enabled tab is removed or disabled in uncontrolled mode) and `variant?: 'view' | 'section' | 'segmented'` (default `'view'`). `Tab` accepts `disabled?: boolean` and `children: ReactNode`.
 - Active tabs are styled with Base UI 1.9.0's `data-active` attribute (and disabled tabs with `data-disabled`).
 
 ### Checkbox (`checkbox.tsx`)
@@ -394,7 +399,7 @@ type IconButtonProps = {
 ### Separator, Skeleton, Spinner
 
 - **`Separator`** (Base UI Separator): orientation `horizontal` or `vertical`. It is a 1 px `bg-border` line, decorative by default (`aria-hidden="true"`), with an optional `label` that makes it semantic (`role="separator"` + `aria-label`).
-- **`Skeleton`:** `shape: 'text' | 'circle' | 'block'`, plus `size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'` (default `'md'`: `circle` uses the avatar scale `16 / 20 / 24 / 28` plus `size-control-xl`; `block` uses `h-control-xs`..`xl`; `text` uses `16 / 20 / 24 / 28 / 32`). It is `bg-muted` with no animation, `aria-hidden`, and the surrounding region carries `aria-busy`.
+- **`Skeleton`:** `shape: 'text' | 'circle' | 'block'`, plus `size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'` (default `'md'`: `circle` uses the avatar scale `16 / 20 / 24 / 28` plus `size-control-xl`; `block` uses `h-control-xs`..`xl`; `text` uses `16 / 20 / 24 / 28 / 32`). It is `bg-muted`, pulses opacity with `motion-safe:animate-pulse` (`aster-pulse`, staying static under reduced motion), is `aria-hidden`, and the surrounding region carries `aria-busy`.
 - **`Spinner`:** `size?: 'sm' | 'md'` (14 and 16 px, default `'md'`), a `label` that is required, rendered on `<output aria-label={label}>` (implicit `role="status"`, satisfying `jsx-a11y/prefer-tag-over-role` and `capabilities.mjs`) with an `sr-only` label span.
   - The arc is drawn in `currentColor` using CSS borders (`border-2 border-current/25 border-t-current`, since `capabilities.mjs` restricts raw SVG attributes to `Brand`).
   - It rotates with a motion token `--animate-spin` (`animate-spin`), added to the token outputs as `aster-spin 800ms linear infinite`.

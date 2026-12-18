@@ -111,7 +111,7 @@ export function Tag({
           aria-label={remove.label}
           className="group inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-xs focus-visible:-outline-offset-3 focus-visible:outline-current"
         >
-          <span className="inline-flex size-4 items-center justify-center rounded-xs transition-colors duration-fast group-hover:bg-current/10">
+          <span className="inline-flex size-4 items-center justify-center rounded-xs group-hover:bg-current/10 motion-safe:transition-colors motion-safe:duration-fast">
             <X size="xs" />
           </span>
         </BaseButton>

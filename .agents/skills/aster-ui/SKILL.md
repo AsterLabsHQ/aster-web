@@ -75,6 +75,7 @@ Before handing off, look at the result in both themes, both densities and both l
 - [ ] Each header or drawer section has at most one primary button. No button is fully round.
 - [ ] Checked in both themes, both densities, zh-CN and en, with the keyboard path and focus-visible.
 - [ ] No scroll-linked positioning.
+- [ ] Chrome animates with named properties, motion tokens and reduced-motion handling; data surfaces (rows, cells, lanes, bars) never transition or animate.
 - [ ] No pixel constants in TypeScript. Axes stay disabled until measured.
 - [ ] No copied adapters or helpers.
 - [ ] Every focus, selection and active indicator has a tested contrast pair on its real surfaces.
