@@ -6,7 +6,33 @@ import zh from './zh-CN.json'
 
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
-export type Message = keyof typeof resources.en.translation
+type Variables = {
+  foundationPanel: { section: string; theme: string; density: string }
+  foundationRole: { role: string }
+  foundationValue: { value: string; source: string }
+  foundationUtility: { utility: string }
+  foundationGlyph: { glyph: string }
+  tagRemove: { label: string }
+  avatarParticipants: { names: string }
+  avatarOverflow: { count: number }
+  avatarOverflowText: { count: number }
+  tabCount: { count: number }
+  badgeCount: { count: number }
+  badgeOverflow: { count: number }
+  badgeInboxCount: { count: number }
+  badgeTasksCount: { count: number }
+  metricFilterActive: { label: string }
+  metricPercent: { value: number }
+  metricNumber: { value: number }
+  buttonLastAction: { action: string }
+  menuSelected: { item: string }
+}
+export type Message = Exclude<
+  keyof typeof resources.en.translation,
+  keyof Variables | `${keyof Variables}_${'one' | 'other'}`
+>
+type MessageArgs =
+  [Message] | { [K in keyof Variables]: [K, Variables[K]] }[keyof Variables]
 
 function messages(lng: Locale) {
   const instance = createInstance()
@@ -32,5 +58,6 @@ export function LocaleProvider({
 }
 export function useMessages() {
   const { t } = useTranslation()
-  return (key: Message) => t(key)
+  return (...[key, values]: MessageArgs) =>
+    values === undefined ? t(key) : t(key, values)
 }

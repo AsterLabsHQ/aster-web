@@ -3,10 +3,22 @@ import { posix } from 'node:path'
 import { key } from '../conflicts/scope.mjs'
 import { parse, visit } from './source.mjs'
 
-const ui = ['@aster/ui', '@aster/ui/cn', '@aster/i18n', 'react']
+const ui = [
+  '@aster/ui',
+  '@aster/ui/cn',
+  '@aster/ui/icons',
+  '@aster/i18n',
+  'react',
+]
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
 const model = ['@aster/fields', '@aster/view-model', 'zod']
 const render = ['@aster/grid', '@aster/timeline']
+const renderer = [
+  'react',
+  '@aster/ui',
+  '@aster/tokens',
+  '@tanstack/react-virtual',
+]
 const matrix = {
   web: [
     ...ui,
@@ -21,6 +33,8 @@ const matrix = {
   ],
   storybook: [
     ...ui,
+    ...render,
+    '@aster/ui/foundations',
     '@aster/ui/styles.css',
     'storybook/test',
     '@storybook/react-vite',
@@ -41,10 +55,11 @@ const matrix = {
     'tailwind-merge',
     '@aster/tokens',
     '@aster/ui/cn',
+    '@aster/ui/icons',
   ],
   tokens: [],
-  grid: ['react', '@aster/ui', '@aster/tokens'],
-  timeline: ['react', '@aster/ui', '@aster/tokens'],
+  grid: [...renderer, '@tanstack/react-table'],
+  timeline: [...renderer, '@aster/grid'],
   'plugin-sdk': ['zod'],
   model,
   worker: model,
@@ -57,7 +72,6 @@ const exceptions = {
   tree: ['react-aria-components'],
   'split-pane': ['react-resizable-panels'],
   candidates: ['@tanstack/react-virtual'],
-  icons: ['lucide-react'],
 }
 const testInput =
   /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
@@ -78,6 +92,11 @@ function layer(file) {
 
 export function edge(file, spec, dynamic = false, types = false) {
   const owner = layer(file)
+  if (
+    /^lucide-react(?:\/|$)/.test(spec) &&
+    file !== 'packages/ui/src/icons.tsx'
+  )
+    return 'ARCH-LUCIDE'
   if (owner === 'tooling') {
     if (/^@aster\/|\.\.\/(?:apps|domains|packages)\//.test(spec))
       return 'ARCH-TOOLING'
@@ -89,6 +108,7 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (dynamic && !loaders.get(file)?.includes(spec)) return 'ARCH-LOADER'
   if (/^\.{1,2}\//.test(spec)) {
     const to = posix.join(posix.dirname(file), spec)
+    if (/^packages\/tokens\/src\/reference(?:\.|$)/.test(to)) return 'ARCH-DEEP'
     if (!to.startsWith(file.split('/').slice(0, 2).join('/') + '/src/'))
       return 'ARCH-ESCAPE'
     if (/\.css$/.test(to) && !['ui', 'tokens'].includes(owner))
@@ -121,20 +141,28 @@ export function edge(file, spec, dynamic = false, types = false) {
   )
     return
   if (owner === 'ui') {
+    if (spec === 'lucide-react') return
+    if (
+      file === 'packages/ui/src/foundations.tsx' &&
+      spec === '@aster/tokens/reference'
+    )
+      return
+    if (
+      file === 'packages/ui/src/styles.css' &&
+      spec === '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'
+    )
+      return
     if (spec.startsWith('@base-ui/react/') || spec === '@base-ui/react') return
     if (exceptions[file.split('/')[3].split('.')[0]]?.includes(spec)) return
   }
   if (types && owner === 'domain' && render.includes(spec)) return
   if (types && ['timeline', 'grid'].includes(owner) && model.includes(spec))
     return
-  if (heavy.test(spec)) return 'ARCH-HEAVY'
-  if (
-    spec.startsWith('@aster/') &&
-    spec.split('/').length > 2 &&
-    !matrix[owner]?.includes(spec)
-  )
+  if (matrix[owner]?.includes(spec)) return
+  if (owner !== 'storybook' && heavy.test(spec)) return 'ARCH-HEAVY'
+  if (spec.startsWith('@aster/') && spec.split('/').length > 2)
     return 'ARCH-DEEP'
-  if (!matrix[owner]?.includes(spec)) return 'ARCH-EDGE'
+  return 'ARCH-EDGE'
 }
 
 export function scan(file, text, receivers) {
@@ -172,7 +200,14 @@ export function scan(file, text, receivers) {
           n.exportKind === 'type' ||
           n.type === 'TSImportType',
       )
-      if (id) report(n, id, 'Import only approved entries: ' + spec)
+      if (id)
+        report(
+          n,
+          id,
+          id === 'ARCH-LUCIDE'
+            ? 'Import curated glyphs from @aster/ui/icons'
+            : 'Import only approved entries: ' + spec,
+        )
     }
     if (owner === 'tooling') return
     if (

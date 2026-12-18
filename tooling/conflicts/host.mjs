@@ -11,36 +11,111 @@ if (
       !/^--[\w-]+$/.test(r.variable) ||
       r.type !== 'number' ||
       r.unit !== 'px' ||
-      !(r.min < r.max),
+      !Number.isFinite(r.min) ||
+      !Number.isFinite(r.max) ||
+      r.min >= r.max,
   )
 )
   throw Error('Invalid geometry registry')
 
-function registered(file, setter) {
+// Match the local declaration, including both equivalent orders of the clamp.
+function clamp(checker, id) {
+  const fn = checker.getSymbolAtLocation(id)?.valueDeclaration
+  if (
+    !fn ||
+    !ts.isFunctionDeclaration(fn) ||
+    !fn.body ||
+    fn.getSourceFile() !== id.getSourceFile() ||
+    fn.body.statements.length !== 2
+  )
+    return false
+  const [init, result] = fn.body.statements
+  if (
+    !ts.isVariableStatement(init) ||
+    !ts.isReturnStatement(result) ||
+    !result.expression ||
+    !ts.isTemplateExpression(result.expression)
+  )
+    return false
+  const { declarations } = init.declarationList
+  const [binding] = declarations
+  if (declarations.length !== 1 || !ts.isIdentifier(binding.name)) return false
+  const { head, templateSpans } = result.expression
+  const call = templateSpans[0].expression
+  const compact = (node) => node.getText().replace(/\s+/g, '')
+  return (
+    fn.parameters.map(compact).join(',') ===
+      'value:number,min:number,max:number' &&
+    fn.type?.kind === ts.SyntaxKind.StringKeyword &&
+    [
+      'Math.max(min,Math.min(max,value))',
+      'Math.min(max,Math.max(min,value))',
+    ].some(
+      (expr) =>
+        compact(init.declarationList) ===
+        'const' + binding.name.getText() + '=' + expr,
+    ) &&
+    !head.text &&
+    templateSpans.length === 1 &&
+    templateSpans[0].literal.text === 'px' &&
+    ts.isCallExpression(call) &&
+    !ts.isOptionalChain(call) &&
+    !call.typeArguments &&
+    ts.isIdentifier(call.expression) &&
+    call.expression.text === 'String' &&
+    call.arguments.length === 1 &&
+    ts.isIdentifier(call.arguments[0]) &&
+    checker.getSymbolAtLocation(call.arguments[0])?.valueDeclaration ===
+      binding &&
+    ['Math', 'String'].every((key) =>
+      checker
+        .resolveName(key, fn.body, ts.SymbolFlags.Value, false)
+        ?.valueDeclaration?.getSourceFile()
+        .fileName.endsWith('/lib.es5.d.ts'),
+    )
+  )
+}
+
+function bound(node, expected) {
+  if (
+    ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.MinusToken
+  )
+    return (
+      ts.isNumericLiteral(node.operand) &&
+      -Number(node.operand.text) === expected
+    )
+  return ts.isNumericLiteral(node) && Number(node.text) === expected
+}
+function registered(file, setter, checker) {
   const call = setter.parent
   if (
     !ts.isCallExpression(call) ||
+    ts.isOptionalChain(call) ||
+    !ts.isIdentifier(setter.expression.expression) ||
     call.expression !== setter ||
     call.arguments.length !== 2
   )
     return false
-  const [variable, template] = call.arguments
+  const [variable, px] = call.arguments
   if (
     !ts.isStringLiteral(variable) ||
-    !ts.isTemplateExpression(template) ||
-    template.head.text ||
-    template.templateSpans.length !== 1
+    !ts.isCallExpression(px) ||
+    ts.isOptionalChain(px) ||
+    !ts.isIdentifier(px.expression) ||
+    px.expression.text !== 'px' ||
+    px.arguments.length !== 3 ||
+    ts.isSpreadElement(px.arguments[0])
   )
     return false
-  const { expression, literal } = template.templateSpans[0]
-  const amount = Number(expression.getText())
-  return geometry.some(
-    (r) =>
-      r.file === file &&
-      r.variable === variable.text &&
-      r.unit === literal.text &&
-      amount >= r.min &&
-      amount <= r.max,
+  const rule = geometry.find(
+    (r) => r.file === file && r.variable === variable.text,
+  )
+  return (
+    rule &&
+    bound(px.arguments[1], rule.min) &&
+    bound(px.arguments[2], rule.max) &&
+    clamp(checker, px.expression)
   )
 }
 
@@ -83,11 +158,21 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
   return files.flatMap((file) => {
     const source = program.getSourceFile(file)
     if (!source) throw Error('ARCH-COVERAGE ' + file)
-    const ui = file.startsWith('packages/ui/')
-    const restricted =
-      !ui && !grants[file] && !geometry.some((r) => r.file === file)
+    const ui = file.startsWith('packages/ui/src/')
+    const render =
+      /^packages\/(grid|timeline)\/src\//.test(file) &&
+      !/\.worker\.|\/workers?\//.test(file)
+    const restricted = !ui && !grants[file]
     const allowed =
-      grants[file]?.split(' ') ?? (ui ? ['HTMLOrSVGElement.focus'] : [])
+      grants[file]?.split(' ') ??
+      (ui
+        ? [
+            'HTMLOrSVGElement.focus',
+            'Element.setPointerCapture',
+            'Element.releasePointerCapture',
+            'Element.hasPointerCapture',
+          ]
+        : [])
     const receivers = new Map(),
       issues = new Map(),
       styles = new Set()
@@ -117,7 +202,8 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           n.expression.name.text === 'style'
         ) {
           styles.add(n.expression)
-          if (!registered(file, n)) deny(n, 'numeric geometry', 'UI-GEOMETRY')
+          if (!registered(file, n, checker))
+            deny(n, 'bounded px(value, min, max) geometry', 'UI-GEOMETRY')
         } else if (!styles.has(n)) deny(n, key)
       }
     }
@@ -183,6 +269,10 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
       if (
         ts.isTypeReferenceNode(n) &&
         restricted &&
+        !(
+          render &&
+          ['HTMLElement', 'HTMLDivElement'].includes(n.typeName.getText())
+        ) &&
         checker.getSymbolAtLocation(n.typeName)?.declarations?.some(dom)
       )
         deny(n, n.typeName.getText())

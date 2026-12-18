@@ -30,6 +30,11 @@ const attributes = new Set(
 )
 const safe = (name) =>
   attributes.has(name) || /^(?:aria|data)-[\w-]+$/.test(name)
+export const uiHandlers = new Set(
+  'onKeyDown onPointerDown onPointerMove onPointerUp onPointerCancel onLostPointerCapture'.split(
+    ' ',
+  ),
+)
 
 // Paint can load a URL. Only the exported mark can use these literal SVG fields.
 const drawing = new Map([
@@ -110,9 +115,20 @@ export function writes(file, { global, local, parent }) {
 }
 export function capabilities(source, owner, receivers) {
   const brand = brandAttributes(source)
-  function permits(tag, name) {
+  const ui = owner === 'ui' && source.file.startsWith('packages/ui/src/')
+  function permits(tag, name, value) {
     if (tag === undefined) return name !== 'as' && name !== 'asChild'
-    return safe(name) && (name !== 'ref' || owner === 'ui')
+    if (name === 'lang' && owner === 'storybook') return true
+    if (ui && (name === 'translate' || uiHandlers.has(name))) return true
+    if (ui && name === 'tabIndex')
+      return (
+        (value?.type === 'Literal' && value.value === 0) ||
+        (value?.type === 'UnaryExpression' &&
+          value.operator === '-' &&
+          value.argument.type === 'Literal' &&
+          value.argument.value === 1)
+      )
+    return safe(name) && (name !== 'ref' || ui)
   }
   const { file, program, report } = source
   const bindings = scope(source)
@@ -157,11 +173,15 @@ export function capabilities(source, owner, receivers) {
       if (tag !== undefined && !tags.has(tag)) return deny(n)
       for (const attr of n.attributes) {
         if (brand.has(attr)) continue
-        const keys =
+        const entries =
           attr.type === 'JSXSpreadAttribute'
-            ? fields(spread(attr.argument))?.keys()
-            : [attr.name.name]
-        if (!keys || ![...keys].every((k) => permits(tag, k))) return deny(n)
+            ? fields(spread(attr.argument))
+            : [[attr.name.name, attr.value?.expression]]
+        if (
+          !entries ||
+          ![...entries].every(([name, value]) => permits(tag, name, value))
+        )
+          return deny(n)
       }
     }
   })

@@ -1,24 +1,22 @@
+import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
-import { Input as BaseInput } from '@base-ui/react/input'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
+import { Input as BaseInput } from '@base-ui/react/input'
+import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
-import {
-  createContext,
-  useContext,
-  useId,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from 'react'
-import type { Density, Theme } from '@aster/tokens'
+import { useId, type ComponentType, type ReactNode } from 'react'
+import { Glyph } from './glyph'
+import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
+import { useScope } from './scope'
 
-const PortalHost = createContext<RefObject<HTMLDivElement | null> | null>(null)
+export { Scope } from './scope'
+
 export function Brand() {
   return (
     <svg
       aria-hidden="true"
       data-testid="brand"
-      className="size-(--row-h) rounded-lg bg-brand text-inverse"
+      className="size-(--row-h) rounded-lg bg-primary text-primary-foreground"
       viewBox="0 0 40 40"
     >
       <path
@@ -30,60 +28,126 @@ export function Brand() {
     </svg>
   )
 }
-export function Scope({
-  density,
-  theme,
-  children,
-}: {
-  density: Density
-  theme: Theme
-  children: ReactNode
-}) {
-  const host = useRef<HTMLDivElement>(null)
-  return (
-    <div data-density={density} data-theme={theme}>
-      <PortalHost.Provider value={host}>{children}</PortalHost.Provider>
-      <div ref={host} data-overlay-host="" />
-    </div>
-  )
-}
 
 const button = cva(
-  'h-(--row-h) cursor-pointer rounded-lg px-4 text-sm font-medium data-disabled:cursor-not-allowed data-disabled:opacity-60',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium transition-colors duration-fast data-disabled:cursor-not-allowed data-disabled:opacity-60',
   {
     variants: {
       variant: {
-        primary: 'bg-brand text-inverse hover:bg-brand/90',
-        secondary: 'border border-outline text-ink hover:bg-brand/10',
+        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        secondary:
+          'bg-secondary text-secondary-foreground hover:bg-secondary-hover',
+        outline: 'border border-border bg-card text-foreground hover:bg-accent',
+        ghost: 'text-foreground hover:bg-accent',
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
+      },
+      size: {
+        sm: 'h-control-sm gap-1 px-2.5 text-body',
+        md: 'h-control-md gap-1.5 px-3.5 text-body',
+        lg: 'h-control-lg gap-1.5 px-4 text-body-lg',
       },
     },
-    defaultVariants: { variant: 'primary' },
+    defaultVariants: { variant: 'secondary', size: 'md' },
   },
 )
 
-type ButtonProps = {
-  children: ReactNode
-  variant?: 'primary' | 'secondary'
-  onClick?: () => void
-  disabled?: boolean
-  testId?: string
+type TextAction = Exclude<OverlayTrigger, string | { iconOnly: true }>
+
+function ActionContent({ label, icon, trailingIcon, size }: TextAction) {
+  const glyph = size === 'sm' ? 'sm' : 'md'
+  return (
+    <>
+      {icon !== undefined && <Glyph name={icon} size={glyph} />}
+      <span>{label}</span>
+      {trailingIcon !== undefined && <Glyph name={trailingIcon} size={glyph} />}
+    </>
+  )
 }
+
+type TriggerPart = ComponentType<{
+  className: string
+  disabled?: boolean
+  'aria-label'?: string
+  children: ReactNode
+}>
+
+export function ActionTrigger({
+  Trigger,
+  trigger,
+}: {
+  Trigger: TriggerPart
+  trigger: OverlayTrigger
+}) {
+  if (typeof trigger === 'string')
+    return <Trigger className={button()}>{trigger}</Trigger>
+  if (trigger.iconOnly === true)
+    return (
+      <Trigger
+        disabled={trigger.disabled ?? false}
+        aria-label={trigger.label}
+        className="group inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm data-disabled:cursor-not-allowed data-disabled:opacity-60"
+      >
+        <IconFace
+          icon={trigger.icon}
+          size={trigger.size ?? 'sm'}
+          variant={trigger.variant ?? 'ghost'}
+        />
+      </Trigger>
+    )
+  const { variant = 'secondary', size = 'md' } = trigger
+  return (
+    <Trigger
+      disabled={trigger.disabled ?? false}
+      className={button({ variant, size })}
+    >
+      <ActionContent
+        label={trigger.label}
+        size={size}
+        icon={trigger.icon}
+        trailingIcon={trigger.trailingIcon}
+      />
+    </Trigger>
+  )
+}
+
+export type ButtonProps = {
+  children: string
+  variant?: ButtonVariant
+  size?: ButtonSize
+  icon?: IconName | undefined
+  trailingIcon?: IconName | undefined
+  type?: 'button' | 'submit'
+  disabled?: boolean
+  onClick?: (() => void) | undefined
+  testId?: string | undefined
+}
+
 export function Button({
   children,
-  variant = 'primary',
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  trailingIcon,
+  type = 'button',
   disabled = false,
   onClick,
   testId,
 }: ButtonProps) {
   return (
     <BaseButton
-      type="button"
-      className={button({ variant })}
+      type={type}
+      className={button({ variant, size })}
       disabled={disabled}
       onClick={onClick}
       data-testid={testId}
     >
-      {children}
+      <ActionContent
+        label={children}
+        icon={icon}
+        trailingIcon={trailingIcon}
+        size={size}
+      />
     </BaseButton>
   )
 }
@@ -96,7 +160,7 @@ export function ErrorMessage({
   id?: string
 }) {
   return (
-    <p id={id} className="font-medium text-danger" role="alert">
+    <p id={id} className="font-medium text-destructive-text" role="alert">
       {children}
     </p>
   )
@@ -127,7 +191,7 @@ export function Input({
         onValueChange={onChange}
         aria-invalid={invalid}
         aria-describedby={invalid ? errorId : undefined}
-        className="h-(--row-h) rounded-lg border border-outline bg-surface px-3 aria-invalid:border-danger"
+        className="h-control-lg rounded-sm border border-input bg-card px-3 text-card-foreground placeholder:text-placeholder aria-invalid:border-destructive"
       />
       {invalid && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>
@@ -145,24 +209,25 @@ export function Dialog({
   description: string
   close: string
 }) {
-  const host = useContext(PortalHost)
-  if (!host) throw new Error('UI_SCOPE_REQUIRED')
+  const { host } = useScope()
   return (
     <BaseDialog.Root>
-      <BaseDialog.Trigger className={button({ variant: 'primary' })}>
+      <BaseDialog.Trigger
+        className={button({ variant: 'primary', size: 'md' })}
+      >
         {trigger}
       </BaseDialog.Trigger>
       <BaseDialog.Portal container={host}>
-        <BaseDialog.Backdrop className="fixed inset-0 bg-veil" />
-        <BaseDialog.Popup className="fixed top-1/2 left-1/2 grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl bg-surface p-6 text-ink shadow-lg">
+        <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:duration-fast" />
+        <BaseDialog.Popup className="fixed top-1/2 left-1/2 z-dialog grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
           <Brand />
-          <BaseDialog.Title className="text-xl font-semibold">
-            {title}
-          </BaseDialog.Title>
-          <BaseDialog.Description className="text-secondary">
+          <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
+          <BaseDialog.Description className="text-body-lg text-muted-foreground">
             {description}
           </BaseDialog.Description>
-          <BaseDialog.Close className={button({ variant: 'secondary' })}>
+          <BaseDialog.Close
+            className={button({ variant: 'secondary', size: 'md' })}
+          >
             {close}
           </BaseDialog.Close>
         </BaseDialog.Popup>

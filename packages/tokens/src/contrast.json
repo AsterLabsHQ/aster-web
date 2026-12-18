@@ -1,0 +1,69 @@
+{
+  "surfaces": {
+    "fields": ["background", "card", "popover", "sunken"],
+    "rows": ["table-row-hover", "table-row-selected"],
+    "navigation": ["shell", "shell-hover", "sidebar"]
+  },
+  "text": {
+    "minimum": 4.5,
+    "families": ["option"],
+    "statusOn": ["fields", "rows"],
+    "on": {
+      "foreground": [
+        "fields",
+        "rows",
+        "navigation",
+        "accent",
+        "muted",
+        "muted-hover",
+        "selected"
+      ],
+      "muted-foreground": [
+        "fields",
+        "rows",
+        "navigation",
+        "accent",
+        "selected"
+      ],
+      "link": ["fields", "rows", "selected"],
+      "selected-foreground": ["fields", "rows"],
+      "placeholder": ["fields"],
+      "popover-foreground": ["accent"],
+      "destructive-text": ["accent"],
+      "card": ["foreground"]
+    }
+  },
+  "control": {
+    "minimum": 3,
+    "families": ["type"],
+    "states": {
+      "checkboxCheckedOrMixed": ["input", "fields", "rows"],
+      "checkboxGlyph": ["primary-foreground", "primary"],
+      "menuCheck": ["popover-foreground", "popover", "accent"],
+      "solidTagFocus": [
+        "option-foreground",
+        "option-gray",
+        "option-blue",
+        "option-green",
+        "option-orange",
+        "option-purple",
+        "option-teal",
+        "option-red",
+        "option-yellow"
+      ],
+      "iconButtonPressed": [
+        "selected-foreground",
+        "selected",
+        "selected-hover"
+      ],
+      "sectionTabIndicator": ["selected-foreground", "popover", "border"]
+    },
+    "on": {
+      "input": ["fields", "rows"],
+      "selected-foreground": ["border"],
+      "faint-foreground": ["fields", "sidebar", "accent"],
+      "ring": ["fields", "rows", "navigation", "accent", "selected"],
+      "border-strong": ["fields"]
+    }
+  }
+}

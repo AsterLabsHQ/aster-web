@@ -1,0 +1,14 @@
+{
+  "component": {
+    "color": {
+      "table-row-hover": {
+        "$type": "color",
+        "$value": "{primitive.gray.dark.4}"
+      },
+      "table-row-selected": {
+        "$type": "color",
+        "$value": "{primitive.indigo.dark.2}"
+      }
+    }
+  }
+}

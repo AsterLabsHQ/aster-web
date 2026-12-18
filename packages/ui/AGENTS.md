@@ -4,7 +4,7 @@ This package owns the visual language and interaction primitives. Domains consum
 
 ## Current implementation
 
-The owned controls are local Base UI wrappers. No shadcn registry templates have been imported. The shared translation catalog supplies text through props, including the dialog close label. Scope provides an internal portal container ref. A ref does not grant access to DOM members. The TypeScript check allows `HTMLOrSVGElement.focus` in UI and checks declared DOM members, including mapped properties, against the adapter grants in `tooling/conflicts/host.mjs`. Only the entries in `tooling/check-ui-policy/geometry.json` may write numeric CSS variables through `element.style.setProperty` with a checked literal and unit. Review erased types and third-party internals separately. Input uses `aria-invalid`, Button uses `data-disabled` and keyboard focus uses the focus-visible selector. The current surface and veil tokens support this initial set. The local `cn` uses clsx and the default Tailwind merge configuration.
+The owned controls are local Base UI wrappers. No shadcn registry templates have been imported. The shared translation catalog supplies text through props, including the dialog close label. Scope provides an internal portal container ref. A ref does not grant access to DOM members. The TypeScript check allows `HTMLOrSVGElement.focus` and the three `Element` pointer capture methods in UI and checks declared DOM members, including mapped properties, against the adapter grants in `tooling/conflicts/host.mjs`. Only the entries in `tooling/check-ui-policy/geometry.json` may write numeric CSS variables through `element.style.setProperty` with the local clamping `px(value, min, max)` helper and literal registered bounds. Review erased types and third-party internals separately. Input uses `aria-invalid`, Button uses `data-disabled` and keyboard focus uses the focus-visible selector. The local `cn` extends Tailwind Merge for the named type, motion, shape, control and layer scales.
 
 ## Package boundary
 
@@ -35,12 +35,9 @@ The owned controls are local Base UI wrappers. No shadcn registry templates have
 
 ## Styling requirements for new controls
 
-- Tokens are defined once in `packages/tokens`. They generate the Tailwind v4 `@theme` (as CSS variables), typed token names, and a canvas reader. Use `@theme inline` for aliases that resolve in nested scopes.
-- Introduce these semantic layers before adding nested surface variants. Avoid raw palette values.
-  - surfaces: `canvas` (once, at the root), `surface-1/2` (siblings), `layer-1..3` (stacked inside a surface), `overlay`;
-  - text roles;
-  - border roles;
-  - status colors.
+- Follow [the design system](../../docs/design-system.md) and [generated values](../../docs/design-tokens.md). DTCG primitive ramps are private. Semantic tokens resolve per theme. Component tokens belong to their controls, table or shell. The generator emits Tailwind v4 inline aliases, typed names and a scoped canvas reader.
+- Use `background` for the work area, `card` for blocks and `popover` with `scrim` for dialogs. Pair fills with their foreground. Use `muted-foreground` for secondary text, `input` for field boundaries, `ring` for focus and `destructive-text` for errors.
+- Choose `h-control-*` by context. Use named steps for text, radii, elevation, motion and layers. Reserve `rounded-full` for the shapes listed in the design system. Buttons and links use `rounded-sm`.
 - **State styling** uses the real Base UI attributes (`data-open`, `data-highlighted`, `data-selected`, `data-disabled`, `data-invalid`). Do not mirror primitive state into React just to add classes. Each orthogonal state owns one visual channel:
 
   | State         | Channel    |
@@ -52,7 +49,7 @@ The owned controls are local Base UI wrappers. No shadcn registry templates have
 
   Express mutually exclusive states as cva compound variants.
 
-- **Density and theme scopes:** `data-density` and `data-theme` on a scope element switch CSS variables such as `--row-h`. Floating surfaces portal into the current scope's internal host, never into bare `body`. Virtual lists measure their own scope and re-measure on density or font change, keeping the focus anchor.
+- **Density and theme scopes:** The target shell resolves the system preference on `html`. The demo starts light and switches locally. Only `--row-h` follows density today, including the brand mark. Named button and input heights stay fixed. `data-density` and `data-theme` on a scope element switch CSS variables such as `--row-h`. Floating surfaces portal into the current scope's internal host, never into bare `body`. Virtual lists measure their own scope and re-measure on density or font change, keeping the focus anchor.
 - Variants are defined with cva inside this package only. There is exactly one `cn` (pinned clsx + tailwind-merge).
 
 Add and test custom conflict groups when custom utilities require them.
@@ -66,4 +63,6 @@ Add and test custom conflict groups when custom utilities require them.
 
 ## Icons
 
-- When added, icons must be exported only from `@aster/ui/icons`, which wraps lucide. Domains never import `lucide-react` directly.
+- Import curated glyphs by name from `@aster/ui/icons`. Only this entry imports Lucide. Sizes are `xs`, `sm`, `md` (default) and `lg`. Supply a translated `aria-label` for a meaningful image. Decorative glyphs are hidden.
+- `TypeIcon` from `@aster/ui` maps a work item `type` to its glyph and fill. Its sizes are `sm`, `md` (default) and `lg`. It accepts the same optional label.
+- Only `packages/ui/src/foundations.tsx` imports `@aster/tokens/reference` for gallery labels and resolved swatch values. Storybook alone consumes `@aster/ui/foundations` to show the scales and icon inventory.

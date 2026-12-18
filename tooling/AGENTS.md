@@ -6,17 +6,35 @@ See the root command table for tested examples. Application source checks combin
 
 Use the shared scope, property key and TypeScript expression helpers in `conflicts/scope.mjs`. Source fixture tables under `tooling/fixtures` pair legal and illegal snippets with expected diagnostics. Each source case key combines a rule ID, a space and a valid snippet. Its value supplies one or more mutations. A caret marks each expected start column. Structural tables use a valid control in their harness. Unbound values, native JSX attributes and bulk write targets require explicit authorization. TypeScript resolves DOM members by their declarations, including mapped properties and direct or spread JSX attributes on viable branches of the contextual union. UI may hold refs and call registered members. Registered host adapters have file-specific permissions. Geometry checks admit the registered direct numeric setter form. Review new host adapters, erased types and indirect capability flow manually. Review every change to the workflow command inventory, script implementations and workflow permissions independently. Static checks cannot establish remote job results, third-party behavior or service worker activity.
 
-Review assignment destructuring of DOM values separately from declarations and direct member accesses.
+Review assignment destructuring of DOM values separately from declarations and direct member accesses. Grid and timeline may name HTMLElement and HTMLDivElement as types for refs. UI alone may use pointer capture. Native tabIndex (0 or -1), keyboard and pointer handlers belong in UI parts. Use the registered geometry file for each write. A direct setter looks like this when the registry specifies 8 to 4096 px.
+
+```ts
+function px(value: number, min: number, max: number): string {
+  const v = Math.max(min, Math.min(max, value))
+  return `${String(v)}px`
+}
+element.style.setProperty('--column-width', px(value, 8, 4096))
+```
 
 JSX union branch pruning matches literal discriminant values rather than excess-property absence; use an explicit literal discriminant when mixing custom and DOM-typed union branches.
 
 Check the union of source-required utilities and recognized linked CSS utilities against computed style references. Exclude the approved inline preview templates and Storybook's own `sb-*` classes in the preview.
 
-Linked CSS discovery covers top-level and @layer single-class, unquoted [aria-invalid=true] and [data-disabled] rules; review @media-wrapped or pseudo-class utilities not referenced in source separately.
+Linked CSS discovery covers top-level, `@layer`, `@media (hover: hover)`, and `@supports (color: color-mix(...))` utility selectors for single classes, `data-*` / `aria-*` state attributes, `before:` / `after:` / `placeholder:` pseudo-elements, `has-*` / `peer-*` / `group-*` relational variants, `peer`/`group` markers, and child-combinator `space-*` utilities; the computed probes exercise the registered `md` and `lg` media rules one pixel below and at each boundary. Review other media and selector forms separately.
+
+The round-action check recognizes direct action imports and the subject of each CSS selector. Static aliases assigned from an imported Button and nested `&` states remain manual review cases. The Lucide import restriction covers product source, including Storybook stories and preview. Tests, build scripts and configs are outside its intended coverage. Only `packages/ui/src/icons.tsx` imports Lucide. Only `packages/ui/src/foundations.tsx` imports the generated token reference.
 
 Oxlint compares the applied configuration with `tests/lint/effective.json`. The paired inputs live in `tests/lint/pairs.json`. Type-dependent additions target TypeScript projects. The pseudo-locale check in `tests/i18n/pseudo.mjs` uses the built story index and the route inventory. It checks rendered DOM and accessible text at sampled Chromium states, including the anonymous protected page and dialog. Canvas pixels and untriggered interactions need separate tests. Review additional states, interaction paths and assistive technology behavior independently.
 
-ID references are checked through text content, text attributes and exposed AX text. Review hidden form values separately.
+Only the Base UI Avatar fallback leaf in `packages/ui/src/avatar.tsx` may mark its derived initial with `translate="no"`. The static check includes Storybook and resolves imported React factories. The pseudo-locale check excludes only the leaf's own text node and matching accessibility fragments. Attributes, names and referenced content remain checked. Chromium supplies the computed accessible name for active descendants. Review hidden form values separately.
+
+Paint checks follow direct constants and simple fields at known paint consumers. Review nested fields such as `x.fg.active` and destructured constants such as `const {c} = {c: '#ff0000'}` flowing into `fill={c}` manually. A property named `color` can carry an option hue. CSS states need a selector target and an activation driver in the condition table before use. Test each supported combination with all conditions active and with each prerequisite removed in turn.
+
+Three additional cases require manual review.
+
+- Factory detection resolves local constants. An exported namespace alias such as `export const R = React` can hide `R.createElement('span', {translate:'no'}, 'Save')` from this check. Pseudo-locale still checks sampled unmarked spans.
+- The Dialog motion probe exercises the scaling popup. Removing only the backdrop transition can pass both that probe and the final opacity assertion.
+- Until G1, compiled controls can satisfy the compiler check without the grid story entering the pipeline. A runtime substring can match incidental text. G1 needs independent import evidence for the story, selection and resize plays under compilation, and the 40 production comparisons per engine.
 
 Check each workspace script table. The gate checks the root turbo.json and dry-run task IDs, commands and dependencies. Review package-level cache overrides separately. The policy does not prove what a command does internally. Verify dependencies and source changes separately.
 

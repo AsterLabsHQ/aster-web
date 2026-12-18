@@ -8,8 +8,14 @@ import { build, normalizePath } from 'vite'
 import { entryTags, json, read, sources } from '../deps/source.mjs'
 import { entryPoint } from '../conflicts/check.mjs'
 import { layout } from './classes.mjs'
+import { geometry } from './values.mjs'
 import { scan } from './policy.mjs'
-import { previewLink, verifyStyles } from '../../tests/css/mutations.mjs'
+import {
+  previewLink,
+  verifyStyles,
+  samples,
+  verifySamples,
+} from '../../tests/css/mutations.mjs'
 
 const stylesheet = read(entryPoint)
 const parseCSS = (text) => postcss.css.parse(text, { parser: 'css' })
@@ -32,41 +38,287 @@ assert.deepEqual(
   ],
 )
 
+// Marker classes exist only as selector hooks for peer-* and group-* variants.
+const markers = new Set(['peer', 'group'])
+const inventory = json('packages/tokens/inventory.json')
+const rem = (px) => String(px / 16) + 'rem'
+const mediaQueries = new Map([
+  ['(hover:hover)', 'hover'],
+  ['(prefers-reduced-motion:reduce)', 'motion-reduce'],
+  ...Object.entries(inventory.breakpoint).map(([key, px]) => [
+    `(width>=${rem(px)})`,
+    key,
+  ]),
+])
+// Every accepted modifier specifies both its permitted target and its driver.
+const conditions = new Map()
+function register(names, targets, driver) {
+  for (const attr of names.split(' '))
+    for (const target of targets.split(' ')) {
+      const name = target === 'self' ? attr : target + '-' + attr
+      conditions.set(name, { name, target, driver, attr })
+    }
+}
+const allTargets = 'self peer group has'
+register('hover', allTargets, 'hover')
+register('focus focus-visible', 'self', 'focus')
+register('checked disabled indeterminate invalid', 'self peer', 'native')
+register(
+  'aria-busy aria-checked aria-disabled aria-expanded aria-hidden aria-invalid aria-pressed aria-readonly aria-required aria-selected',
+  allTargets,
+  'aria',
+)
+for (const [name, width] of Object.entries(inventory.breakpoint))
+  conditions.set(name, { target: 'media', name, width, driver: 'width' })
+conditions.set('motion-reduce', {
+  target: 'media',
+  name: 'motion-reduce',
+  driver: 'motion',
+})
+for (const name of ['before', 'after', 'placeholder'])
+  conditions.set(name, { target: 'pseudo', name, pseudo: '::' + name })
+
+function parseVariant(part) {
+  const data = /^(?:(has|peer|group)-)?(data-[a-z][a-z0-9-]*)$/.exec(part)
+  if (data)
+    return {
+      name: part,
+      target: data[1] ?? 'self',
+      driver: 'data',
+      attr: data[2],
+    }
+  return conditions.get(part)
+}
+
+function parseToken(token) {
+  const parts = token.split(':')
+  const base = parts.at(-1)
+  if (!base) return null
+  const variants = []
+  let pseudo = null
+  for (const part of parts.slice(0, -1)) {
+    const parsed = parseVariant(part)
+    if (!parsed) return null
+    if (parsed.target === 'pseudo') {
+      if (pseudo) return null
+      pseudo = parsed.pseudo
+    }
+    variants.push(parsed)
+  }
+  // One pointer, one focus target and one lower breakpoint per probe.
+  for (const driver of ['hover', 'focus', 'width'])
+    if (variants.filter((v) => v.driver === driver).length > 1) return null
+  const native = variants.some(
+    (v) => v.driver === 'native' && v.target === 'self',
+  )
+  if (
+    (native && (pseudo || variants.some((v) => v.target === 'has'))) ||
+    (pseudo === '::placeholder' && variants.length > 1) ||
+    (variants.some((v) => v.driver === 'focus') &&
+      variants.some((v) => v.name === 'disabled'))
+  )
+    return null
+  return { base, variants, pseudo, native }
+}
+
 function check(entry, names, tokens) {
-  const absent = [...tokens].filter((t) => !/^hover:/.test(t) && !names.has(t))
+  const absent = [...tokens].filter((t) => !markers.has(t) && !names.has(t))
   if (absent.length)
     throw Error('CSS-MISSING ' + entry + ' ' + absent.join(', '))
-  return new Set([...tokens, ...names])
+  return new Set([...tokens, ...names].filter((t) => !markers.has(t)))
 }
+
+function readClass(nodes, start) {
+  const first = nodes[start]
+  if (first?.type !== 'selector-class') return null
+  let raw = first.value
+  let i = start + 1
+  // The selector parser splits an escaped decimal at its period.
+  while (
+    raw.endsWith('\\') &&
+    nodes[i]?.type === 'selector-class' &&
+    /^\d/.test(nodes[i].value)
+  ) {
+    raw = raw.slice(0, -1) + '.' + nodes[i].value
+    i += 1
+  }
+  return { token: raw.replaceAll('\\', ''), next: i }
+}
+
+function matchConditionNode(node) {
+  if (node?.type === 'selector-attribute') {
+    const condition = parseVariant(node.attribute)
+    if (
+      (condition?.driver === 'data' && !node.operator) ||
+      (condition?.driver === 'aria' &&
+        node.operator === '=' &&
+        node.value?.replace(/^['"]|['"]$/g, '') === 'true')
+    )
+      return node.attribute
+  }
+  if (node?.type === 'selector-pseudo' && !node.nodes?.length) {
+    const name = node.value.slice(1)
+    if (['hover', 'focus', 'native'].includes(conditions.get(name)?.driver))
+      return name
+  }
+  return null
+}
+
+function matchModifierNode(node) {
+  const cond = matchConditionNode(node)
+  if (cond) return cond
+  if (node?.type === 'selector-pseudo') {
+    if (node.value === '::after' || node.value === ':after') return 'after'
+    if (node.value === '::before' || node.value === ':before') return 'before'
+    if (node.value === '::placeholder') return 'placeholder'
+    if (node.value === ':has' && node.nodes?.length === 1) {
+      const inner = node.nodes[0]?.nodes
+      if (inner?.length === 1) {
+        const hasCond = matchConditionNode(inner[0])
+        if (hasCond) return 'has-' + hasCond
+      }
+    }
+  }
+  return null
+}
+
+function matchTail(nodes, start) {
+  const list = []
+  for (let i = start; i < nodes.length; i += 1) {
+    const mod = matchModifierNode(nodes[i])
+    if (!mod) return null
+    list.push(mod)
+  }
+  return list
+}
+
+function matchSelector(nodes, media) {
+  if (!nodes?.length) return null
+  let token = null
+  let extracted = []
+  let spaceRule = false
+
+  // Child-combinator space utilities: :where(.-space-x-1 > :not(:last-child))
+  if (
+    nodes.length === 1 &&
+    nodes[0].type === 'selector-pseudo' &&
+    nodes[0].value === ':where' &&
+    nodes[0].nodes?.length === 1
+  ) {
+    const inner = nodes[0].nodes[0].nodes
+    const cls = readClass(inner, 0)
+    if (
+      cls &&
+      inner[cls.next]?.type === 'selector-combinator' &&
+      inner[cls.next].value === '>' &&
+      inner.length === cls.next + 2 &&
+      inner[cls.next + 1]?.type === 'selector-pseudo' &&
+      inner[cls.next + 1].value === ':not' &&
+      inner[cls.next + 1].nodes?.length === 1 &&
+      inner[cls.next + 1].nodes[0].nodes?.length === 1 &&
+      inner[cls.next + 1].nodes[0].nodes[0].type === 'selector-pseudo' &&
+      inner[cls.next + 1].nodes[0].nodes[0].value === ':last-child'
+    ) {
+      token = cls.token
+      spaceRule = true
+    } else return null
+  } else if (
+    // Relational peer-* and group-* wrappers: :is(:where(.peer)[...] ~ .token)...
+    nodes[0].type === 'selector-pseudo' &&
+    nodes[0].value === ':is' &&
+    nodes[0].nodes?.length === 1
+  ) {
+    const inner = nodes[0].nodes[0].nodes
+    const where = inner[0]
+    if (
+      where?.type !== 'selector-pseudo' ||
+      where.value !== ':where' ||
+      where.nodes?.length !== 1 ||
+      where.nodes[0].nodes?.length !== 1 ||
+      where.nodes[0].nodes[0].type !== 'selector-class'
+    )
+      return null
+    const marker = where.nodes[0].nodes[0].value
+    if (!markers.has(marker)) return null
+    const cond = matchConditionNode(inner[1])
+    if (!cond) return null
+    const combinator = inner[2]
+    if (combinator?.type !== 'selector-combinator') return null
+    if (marker === 'peer' && combinator.value !== '~') return null
+    if (marker === 'group' && combinator.value.trim() !== '') return null
+    const cls = readClass(inner, 3)
+    if (!cls) return null
+    const innerTail = matchTail(inner, cls.next)
+    const outerTail = matchTail(nodes, 1)
+    if (!innerTail || !outerTail) return null
+    token = cls.token
+    extracted = [marker + '-' + cond, ...innerTail, ...outerTail]
+  } else {
+    const cls = readClass(nodes, 0)
+    if (!cls) return null
+    const tail = matchTail(nodes, cls.next)
+    if (!tail) return null
+    token = cls.token
+    extracted = tail
+  }
+
+  const parsed = parseToken(token)
+  if (!parsed) return null
+  if (spaceRule && !/^-?space-[xy]-\d+(?:\.5)?$/.test(parsed.base)) return null
+  if (!spaceRule && /^-?space-[xy]-\d+(?:\.5)?$/.test(parsed.base)) return null
+  const mediaVariants = parsed.variants.filter((v) => v.target === 'media')
+  const selectorVariants = parsed.variants.filter((v) => v.target !== 'media')
+  if (
+    extracted.length !== selectorVariants.length ||
+    extracted.some((v, i) => v !== selectorVariants[i].name)
+  )
+    return null
+  const usesHover = selectorVariants.some((v) => v.driver === 'hover')
+  if (media.includes('hover') && !usesHover) return null
+  const required = media.filter((name) => name !== 'hover')
+  if (
+    required.length !== mediaVariants.length ||
+    mediaVariants.some(({ name }) => !required.includes(name))
+  )
+    return null
+  return token
+}
+
+const normalizeParams = (params) =>
+  params
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([():,]|>=)\s*/g, '$1')
+    .trim()
+
 async function selectors(css) {
   const names = new Set()
-  function traverse(n) {
+  function traverse(n, media = []) {
     if (n.type === 'css-atrule' && n.name === 'import')
       throw Error('CSS-EXTERNAL inline build imports')
     if (n.type === 'css-rule' && n.nodes.some((x) => x.type === 'css-decl')) {
       for (const { nodes } of n.selector.nodes) {
-        const [part, state] = nodes
-        if (part.type !== 'selector-class') continue
-        const token = part.value.replaceAll('\\', '')
-        if (
-          nodes.length === 1 ||
-          (nodes.length === 2 &&
-            state.type === 'selector-attribute' &&
-            ((token.startsWith('aria-invalid:') &&
-              state.attribute === 'aria-invalid' &&
-              state.value === 'true') ||
-              (token.startsWith('data-disabled:') &&
-                state.attribute === 'data-disabled' &&
-                !state.operator)))
-        )
-          names.add(token)
+        const token = matchSelector(nodes, media)
+        if (token) names.add(token)
       }
     }
-    if (
-      n.type === 'css-root' ||
-      (n.type === 'css-atrule' && n.name === 'layer')
-    )
-      for (const child of n.nodes ?? []) traverse(child)
+    if (n.type === 'css-root')
+      for (const child of n.nodes ?? []) traverse(child, media)
+    else if (n.type === 'css-atrule') {
+      if (n.name === 'layer')
+        for (const child of n.nodes ?? []) traverse(child, media)
+      else if (n.name === 'media') {
+        const variants = normalizeParams(n.raws.params)
+          .split(/\s*and\s*/)
+          .map((query) => mediaQueries.get(query))
+        if (variants.every(Boolean))
+          for (const child of n.nodes ?? [])
+            traverse(child, [...media, ...variants])
+      } else if (
+        n.name === 'supports' &&
+        normalizeParams(n.raws.params) === '(color:color-mix(in lab,red,red))'
+      )
+        for (const child of n.nodes ?? []) traverse(child, media)
+    }
   }
   traverse(await parseCSS(css))
   return names
@@ -156,73 +408,385 @@ async function linked(entry, load, manifest) {
   return { names, styles }
 }
 
-const inventory = json('packages/tokens/src/tokens.json')
+// Selector discovery fixtures: passing and failing forms.
+assert.deepEqual(
+  await selectors(String.raw`.gap-1\.5{gap:.375rem}.gap-2.active{gap:0}`),
+  new Set(['gap-1.5']),
+)
+assert.deepEqual(
+  await selectors(
+    String.raw`
+      .data-active\:bg-muted[data-active]{background-color:var(--muted)}
+      .data-checked\:bg-primary[data-checked]{background-color:var(--primary)}
+      .aria-selected\:bg-muted[aria-selected=true]{background-color:var(--muted)}
+      .aria-invalid\:border-destructive[aria-invalid="true"]{border-color:var(--destructive)}
+      .after\:absolute:after{content:var(--tw-content);position:absolute}
+      .before\:inset-0::before{content:var(--tw-content);inset:0}
+      .data-active\:after\:-bottom-px[data-active]:after{content:var(--tw-content);bottom:-1px}
+      .placeholder\:text-placeholder::placeholder{color:var(--placeholder)}
+      .has-data-disabled\:cursor-not-allowed:has([data-disabled]){cursor:not-allowed}
+      :is(:where(.peer)[data-disabled]~.peer-data-disabled\:opacity-60){opacity:.6}
+      :is(:where(.group)[data-active] .group-data-active\:text-foreground){color:var(--foreground)}
+      @media (hover:hover){
+        .hover\:bg-accent:hover{background-color:var(--accent)}
+        :is(:where(.group):hover .group-hover\:bg-accent){background-color:var(--accent)}
+      }
+      @media (width >= 45rem){.md\:grid{display:grid}}
+      @media (width>=60rem){.lg\:flex{display:flex}}
+      @media (prefers-reduced-motion:reduce){
+        .motion-reduce\:animate-none{animation:none}
+        .motion-reduce\:data-starting-style\:scale-100[data-starting-style]{scale:100% 100%}
+      }
+      .origin-\(--transform-origin\){transform-origin:var(--transform-origin)}
+      .data-ending-style\:duration-fast[data-ending-style]{transition-duration:var(--aster-transition-duration-fast)}
+      .data-ending-style\:ease-exit[data-ending-style]{transition-timing-function:var(--aster-ease-exit)}
+      .data-highlighted\:bg-accent[data-highlighted]{background-color:var(--accent)}
+      :where(.-space-x-1>:not(:last-child)){margin-inline-end:-.25rem}
+      :where(.space-y-2>:not(:last-child)){margin-block-end:.5rem}
+    `,
+  ),
+  new Set([
+    'data-active:bg-muted',
+    'data-checked:bg-primary',
+    'aria-selected:bg-muted',
+    'aria-invalid:border-destructive',
+    'after:absolute',
+    'before:inset-0',
+    'data-active:after:-bottom-px',
+    'placeholder:text-placeholder',
+    'has-data-disabled:cursor-not-allowed',
+    'peer-data-disabled:opacity-60',
+    'group-data-active:text-foreground',
+    'hover:bg-accent',
+    'group-hover:bg-accent',
+    'md:grid',
+    'lg:flex',
+    'motion-reduce:animate-none',
+    'motion-reduce:data-starting-style:scale-100',
+    'origin-(--transform-origin)',
+    'data-ending-style:duration-fast',
+    'data-ending-style:ease-exit',
+    'data-highlighted:bg-accent',
+    '-space-x-1',
+    'space-y-2',
+  ]),
+)
+assert.deepEqual(
+  await selectors(
+    String.raw`
+      .data-active\:bg-muted{background-color:var(--muted)}
+      .data-active\:bg-muted[data-other]{background-color:var(--muted)}
+      .aria-selected\:bg-muted[aria-selected=false]{background-color:var(--muted)}
+      .aria-invald\:border-destructive[aria-invald=true]{border-color:var(--destructive)}
+      .hver\:bg-accent:hover{background-color:var(--accent)}
+      .after\:absolute{position:absolute}
+      .before\:inset-0:after{inset:0}
+      .has-data-disabled\:cursor-not-allowed[data-disabled]{cursor:not-allowed}
+      :is(:where(.group)[data-disabled]~.peer-data-disabled\:opacity-60){opacity:.6}
+      :is(:where(.peer)[data-disabled] .peer-data-disabled\:opacity-60){opacity:.6}
+      :is(:where(.group)[data-active]~.group-data-active\:text-foreground){color:var(--foreground)}
+      @media (hover:hover){.grid{display:grid}}
+      @media (width>=60rem){.md\:grid{display:grid}}
+      @media (width>=46rem){.lg\:flex{display:flex}}
+      .lg\:grid{display:grid}
+      .motion-reduce\:animate-none{animation:none}
+      @media (prefers-reduced-motion:reduce){.animate-none{animation:none}}
+      @media (prefers-reduced-motion:reduce){.motin-reduce\:animate-none{animation:none}}
+      :where(.grid>:not(:last-child)){display:grid}
+      .-space-x-1{margin-inline-end:-.25rem}
+    `,
+  ),
+  new Set(),
+)
+assert.deepEqual(check('fixture', new Set(), ['peer', 'group']), new Set())
+for (const badMarker of ['peeer', 'grup', 'hver:bg-accent', 'nonexistent']) {
+  assert.throws(() => check('fixture', new Set(), [badMarker]), {
+    message: 'CSS-MISSING fixture ' + badMarker,
+  })
+}
+
 const shadow = 'box-shadow:' + '0 0 #0000,'.repeat(4)
+const ringShadow = (px) =>
+  `box-shadow:0 0 #0000,0 0 #0000,0 0 #0000,0 0 0 ${px}px currentColor,0 0 #0000`
+const lengths = {
+  w: 'width',
+  h: 'height',
+  'min-w': 'min-width',
+  'min-h': 'min-height',
+  'max-w': 'max-width',
+  'max-h': 'max-height',
+  start: 'inset-inline-start',
+}
+const probeVars = new Map(
+  [...geometry.keys()]
+    .filter((v) => v !== '--row-h')
+    .map((v, i) => [
+      v,
+      v === '--transform-origin' ? '10px 20px' : 43 + i * 13 + 'px',
+    ]),
+)
+const declarations = new Map()
+for (const [variable, utilities] of geometry)
+  for (const family of utilities)
+    declarations.set(family + '-(' + variable + ')', (size) => {
+      const value = probeVars.get(variable) ?? rem(size)
+      return (
+        {
+          origin: 'transform-origin:' + value,
+          size: 'height:' + value + ';width:' + value,
+          'translate-x': 'translate:' + value + ' 0',
+          'translate-y': 'translate:0 ' + value,
+        }[family] ?? lengths[family] + ':' + value
+      )
+    })
 const defaults = {
+  'overflow-auto': 'overflow:auto',
+  'overflow-x-auto': 'overflow-x:auto',
+  'overflow-y-auto': 'overflow-y:auto',
+  'outline-2': 'outline-style:solid;outline-width:2px',
+  '-outline-offset-2': 'outline-offset:-2px',
+  '-outline-offset-3': 'outline-offset:-3px',
+  'outline-current': 'outline-color:currentColor',
+  'cursor-col-resize': 'cursor:col-resize',
+  'justify-end': 'justify-content:flex-end',
+  'text-end': 'text-align:end',
+  grow: 'flex-grow:1',
+  'min-w-max': 'min-width:max-content',
+  'wrap-anywhere': 'overflow-wrap:anywhere',
+  'transition-none': 'transition-property:none',
+  visible: 'visibility:visible',
   static: 'position:static',
-  container: 'width:100%;max-width:80rem',
+  relative: 'position:relative',
+  absolute: 'position:absolute',
+  sticky: 'position:sticky',
+  fixed: 'position:fixed',
+  ring: ringShadow(1),
+  container: 'width:100%;max-width:60rem',
   outline: 'outline-style:solid;outline-width:1px',
   grid: 'display:grid',
   flex: 'display:flex',
+  'inline-flex': 'display:inline-flex',
+  'inline-block': 'display:inline-block',
+  block: 'display:block',
+  hidden: 'display:none',
   'flex-col': 'flex-direction:column',
   'flex-wrap': 'flex-wrap:wrap',
   'items-center': 'align-items:center',
+  'items-start': 'align-items:flex-start',
+  'self-stretch': 'align-self:stretch',
   'justify-between': 'justify-content:space-between',
+  'justify-center': 'justify-content:center',
   'place-items-center': 'place-items:center',
   'min-w-0': 'min-width:0',
   'w-full': 'width:100%',
   'w-11/12': 'width:91.6667%',
+  'max-w-full': 'max-width:100%',
+  'size-full': 'width:100%;height:100%',
+  'h-px': 'height:1px',
+  'w-px': 'width:1px',
   'min-h-dvh': 'min-height:100dvh',
-  'max-w-sm': 'max-width:24rem',
-  'max-w-md': 'max-width:28rem',
-  fixed: 'position:fixed',
-  'inset-0': 'inset:0',
+  'shrink-0': 'flex-shrink:0',
+  'ml-auto': 'margin-left:auto',
+  'tabular-nums': 'font-variant-numeric:tabular-nums',
+  transition:
+    'transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events',
+  'transition-colors':
+    'transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to',
+  'transition-opacity': 'transition-property:opacity',
   'top-1/2': 'top:50%',
   'left-1/2': 'left:50%',
   '-translate-x-1/2': 'translate:-50% 0',
   '-translate-y-1/2': 'translate:0 -50%',
+  'cursor-default': 'cursor:default',
   'cursor-pointer': 'cursor:pointer',
   'cursor-not-allowed': 'cursor:not-allowed',
+  'opacity-0': 'opacity:0',
   'opacity-60': 'opacity:.6',
-  'rounded-2xl': 'border-radius:1rem',
-  'rounded-lg': 'border-radius:.5rem',
   border: 'border-style:solid;border-width:1px',
-  'text-4xl': 'font-size:2.25rem;line-height:2.5rem',
-  'text-base': 'font-size:1rem;line-height:1.5rem',
-  'text-sm': 'font-size:.875rem;line-height:1.25rem',
-  'text-xl': 'font-size:1.25rem;line-height:1.75rem',
-  'leading-relaxed': 'line-height:1.625',
-  'font-semibold': 'font-weight:600',
-  'font-medium': 'font-weight:500',
-  'tracking-tight': 'letter-spacing:-.025em',
-  'shadow-sm': shadow + '0 1px 3px 0 #0000001a,0 1px 2px -1px #0000001a',
-  'shadow-lg': shadow + '0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a',
+  'border-2': 'border-style:solid;border-width:2px',
+  'border-t': 'border-top-style:solid;border-top-width:1px',
+  'border-r': 'border-right-style:solid;border-right-width:1px',
+  'border-b': 'border-bottom-style:solid;border-bottom-width:1px',
+  'border-l': 'border-left-style:solid;border-left-width:1px',
+  'border-t-current': 'border-top-color:currentColor',
+  'bg-transparent': 'background-color:transparent',
+  'bg-current': 'background-color:currentColor',
+  'overflow-hidden': 'overflow:hidden',
+  'object-cover': 'object-fit:cover',
+  'text-left': 'text-align:left',
+  'select-none': 'user-select:none',
+  truncate: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap',
+  'sr-only':
+    'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border-width:0',
 }
 
 function declaration(name, index, size) {
-  const { palette, spacingRem } = inventory
-  if (name === 'h-(--row-h)') return 'height:' + size + 'px'
-  if (name === 'size-(--row-h)')
-    return 'height:' + size + 'px;width:' + size + 'px'
-
-  const space = /^(gap|[pm][xytrbl]?)-(\d+)$/.exec(name)
+  const {
+    palette,
+    spacingPx,
+    text,
+    control,
+    weight,
+    font,
+    radius,
+    layer,
+    duration,
+    ease,
+    animation,
+  } = inventory
+  if (declarations.has(name)) return { css: declarations.get(name)(size) }
+  if (name === 'animate-none')
+    return { css: 'animation:none', animatedBase: true }
+  if (Object.hasOwn(defaults, name)) {
+    const timing =
+      name.startsWith('transition') && name !== 'transition-none'
+        ? `;transition-duration:${duration.base}ms;transition-timing-function:${ease.enter}`
+        : ''
+    return { css: defaults[name] + timing }
+  }
+  if (name.startsWith('animate-')) {
+    const role = name.slice(8)
+    if (Object.hasOwn(animation, role))
+      return {
+        css: `animation:aster-spin ${String(animation[role])}ms linear infinite`,
+      }
+  }
+  if (name.startsWith('size-control-')) {
+    const role = name.slice(13)
+    if (Object.hasOwn(control, role)) {
+      const length = rem(control[role])
+      return { css: 'width:' + length + ';height:' + length }
+    }
+  }
+  const scale = /^scale-(\d+)$/.exec(name)
+  if (scale) return { css: `scale:${scale[1]}% ${scale[1]}%` }
+  const step = text[name.slice(5)]
+  if (name.startsWith('text-') && step)
+    return {
+      css:
+        'font-size:' +
+        rem(step.size) +
+        ';line-height:' +
+        rem(step.lineHeight) +
+        ';font-weight:' +
+        step.weight,
+    }
+  const elevation = inventory.shadow[name.slice(7)]
+  if (name.startsWith('shadow-') && elevation)
+    return { css: shadow + elevation[index] }
+  for (const [prefix, values, key, unit = ''] of [
+    ['rounded-', radius, 'border-radius', 'rem'],
+    ['max-w-', inventory.container, 'max-width', 'rem'],
+    ['font-', weight, 'font-weight'],
+    ['font-', font, 'font-family'],
+    ['h-control-', control, 'height', 'rem'],
+    ['min-h-control-', control, 'min-height', 'rem'],
+    ['duration-', duration, 'transition-duration', 'ms'],
+    ['ease-', ease, 'transition-timing-function'],
+    ['z-', layer, 'z-index'],
+  ]) {
+    const role = name.slice(prefix.length)
+    if (name.startsWith(prefix) && Object.hasOwn(values, role))
+      return {
+        css:
+          key +
+          ':' +
+          (unit === 'rem' ? rem(values[role]) : values[role] + unit),
+      }
+  }
+  const ringWidth = /^ring-(\d+)$/.exec(name)
+  if (ringWidth) return { css: ringShadow(ringWidth[1]) }
+  const square = /^size-(\d+(?:\.5)?)$/.exec(name)
+  if (square) {
+    const length = rem(Number(square[1]) * spacingPx)
+    return { css: 'width:' + length + ';height:' + length }
+  }
+  const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
+  if (dim) {
+    const key = lengths[dim[1]]
+    return { css: key + ':' + rem(Number(dim[2]) * spacingPx) }
+  }
+  const pos =
+    /^(-)?(inset(?:-[xy])?|top|right|bottom|left)-(\d+(?:\.5)?|px)$/.exec(name)
+  if (pos) {
+    const [, neg, side, raw] = pos
+    const key =
+      side === 'inset-x'
+        ? 'inset-inline'
+        : side === 'inset-y'
+          ? 'inset-block'
+          : side
+    const amount =
+      raw === 'px'
+        ? neg
+          ? '-1px'
+          : '1px'
+        : rem((neg ? -1 : 1) * Number(raw) * spacingPx)
+    return { css: key + ':' + amount }
+  }
+  const spaceBetween = /^(-)?space-([xy])-(\d+(?:\.5)?)$/.exec(name)
+  if (spaceBetween) {
+    const [, neg, axis, n] = spaceBetween
+    const key = axis === 'x' ? 'margin-inline-end' : 'margin-block-end'
+    const amount = rem((neg ? -1 : 1) * Number(n) * spacingPx)
+    return { css: key + ':' + amount, childSpace: true }
+  }
+  const columns = /^grid-cols-(\d+)$/.exec(name)
+  if (columns)
+    return {
+      css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
+    }
+  const space = /^(gap|[pm][xytrblse]?)-(\d+(?:\.5)?|px)$/.exec(name)
   if (space) {
     const [, family, n] = space
     const key = { p: 'padding', m: 'margin', g: 'gap' }[family[0]]
-    const sides = ['inline', 'block', 'top', 'right', 'bottom', 'left']
-    const side = sides['xytrbl'.indexOf(family[1])]
-    return key + (side ? '-' + side : '') + ':' + Number(n) * spacingRem + 'rem'
+    const side = {
+      x: 'inline',
+      y: 'block',
+      t: 'top',
+      r: 'right',
+      b: 'bottom',
+      l: 'left',
+      s: 'inline-start',
+      e: 'inline-end',
+    }[family[1]]
+    return {
+      css:
+        key +
+        (side ? '-' + side : '') +
+        ':' +
+        (n === 'px' ? '1px' : rem(Number(n) * spacingPx)),
+    }
   }
-  const match = /^(bg|text|border)-([\w-]+)(?:\/(\d+))?$/.exec(name)
-  if (!match || !Object.hasOwn(palette, match[2]))
-    return Object.hasOwn(defaults, name) ? defaults[name] : undefined
+  const current = /^(bg|text|border)-current\/(\d+)$/.exec(name)
+  if (current) {
+    const [, channel, alpha] = current
+    const key = {
+      bg: 'background-color',
+      text: 'color',
+      border: 'border-color',
+    }[channel]
+    return {
+      css: `${key}:color-mix(in oklab,currentColor ${alpha}%,transparent)`,
+    }
+  }
+  const match =
+    /^(bg|text|border|accent|ring|outline)-([\w-]+)(?:\/(\d+))?$/.exec(name)
+  if (!match || !Object.hasOwn(palette, match[2])) return undefined
   const [, channel, role, alpha] = match
   const color = palette[role][index]
-  const key = { bg: 'background-color', text: 'color', border: 'border-color' }[
-    channel
-  ]
   const opacity = `color-mix(in oklab,${color} ${alpha}%,transparent)`
-  return key + ':' + (alpha ? opacity : color)
+  const value = alpha ? opacity : color
+  if (channel === 'ring')
+    return { css: 'color:' + value, readVar: '--tw-ring-color' }
+  const key = {
+    bg: 'background-color',
+    text: 'color',
+    border: 'border-color',
+    accent: 'accent-color',
+    outline: 'outline-color',
+  }[channel]
+  return { css: key + ':' + value }
 }
 
 function cases(entry, tokens) {
@@ -231,14 +795,31 @@ function cases(entry, tokens) {
     for (const [density, size] of Object.entries(inventory.rows)) {
       const assertions = []
       for (const token of tokens) {
-        const [, variant, name] =
-          /^(?:(hover|data-disabled|aria-invalid):)?(.+)$/.exec(token)
-        const css = declaration(name, index, size)
-        if (!css) throw Error(`CSS-UNCOVERED ${entry} ${token}`)
-        assertions.push([token, css, variant])
+        const parsed = parseToken(token)
+        const decl = parsed && declaration(parsed.base, index, size)
+        if (!decl) throw Error(`CSS-UNCOVERED ${entry} ${token}`)
+        const conditions = parsed.variants.filter((v) => v.target !== 'pseudo')
+        assertions.push({
+          token,
+          native: parsed.native,
+          css: decl.css,
+          pseudo: parsed.pseudo,
+          childSpace: Boolean(decl.childSpace),
+          animatedBase: Boolean(decl.animatedBase),
+          readVar: decl.readVar ?? null,
+          conditions,
+        })
       }
       for (const [role, colors] of Object.entries(inventory.palette))
-        assertions.push(['--' + role, 'color:' + colors[index]])
+        assertions.push({
+          token: '--' + role,
+          css: 'color:' + colors[index],
+          pseudo: null,
+          childSpace: false,
+          animatedBase: false,
+          readVar: null,
+          conditions: [],
+        })
       result.push({ theme, density, assertions })
     }
   return result
@@ -247,67 +828,460 @@ function cases(entry, tokens) {
 async function computed(page, entry, styles, tokens) {
   const matrix = cases(entry, tokens)
   await page.setContent(
-    '<main style="color:rgb(1,2,3);display:flex;flex-direction:column;align-items:start"><div>probe</div><div>probe</div></main>',
+    `<main style="color:rgb(1,2,3);${[...probeVars].map(([k, v]) => k + ':' + v).join(';')}">` +
+      '<div id="group" class="group" style="position:relative;display:flex;flex-direction:column;align-items:start;width:100%;height:100px">' +
+      '<input id="peer" class="peer" type="checkbox" style="position:absolute;top:0;right:0">' +
+      '<div id="probe" tabindex="0"><div id="child1">a</div><div id="child2">b</div></div>' +
+      '<input id="native" type="checkbox" style="position:absolute;top:0;right:50%">' +
+      '</div>' +
+      '<div style="position:relative;display:flex;flex-direction:column;align-items:start;width:100%;height:100px">' +
+      '<div id="ref"><div>a</div><div>b</div></div>' +
+      '</div>' +
+      '<input id="input" placeholder="probe">' +
+      '</main>',
   )
+  await page.addStyleTag({
+    content:
+      '#probe::before,#probe::after{display:block}' +
+      '@layer base{:where(#probe[data-animated],#ref[data-animated]){animation:aster-spin 1s linear infinite}}',
+  })
   for (const content of styles) await page.addStyleTag({ content })
-  const el = page.locator('div').first()
-  for (const hover of [false, true]) {
-    if (hover) await el.hover({ position: { x: 1, y: 1 } })
-    else await page.mouse.move(600, 600)
-    const failure = await el.evaluate(
-      (probe, { hover, matrix }) => {
-        const scope = probe.parentElement,
-          reference = probe.nextElementSibling
-        const actual = getComputedStyle(probe),
-          expected = getComputedStyle(reference)
-        for (const { theme, density, assertions } of matrix) {
-          Object.assign(scope.dataset, { theme, density })
-          for (const disabled of [false, true])
-            for (const invalid of [false, true]) {
-              const active = []
-              if (hover) active.push('hover')
-              if (disabled) active.push('data-disabled')
-              if (invalid) active.push('aria-invalid')
-              probe.toggleAttribute('data-disabled', disabled)
-              probe.setAttribute('aria-invalid', String(invalid))
-              for (const [token, css, variant] of assertions) {
-                const variable = token.startsWith('--')
-                probe.className = variable ? '' : token
-                probe.style.color = variable ? 'var(' + token + ')' : ''
-                reference.style.cssText = css
-                // CSSOM expands shorthands, including all four border sides.
-                const keys = [...reference.style]
-                if (variant && !active.includes(variant))
-                  reference.style.cssText = ''
-                if (!keys.length || keys.some((k) => actual[k] !== expected[k]))
-                  return [token, theme, density, ...active].join(' ')
-              }
-            }
-        }
-        probe.className = ''
-        probe.style.color = ''
-      },
-      { hover, matrix },
-    )
-    if (failure) {
-      const rule = failure.startsWith('hover:') ? 'CSS-HOVER' : 'CSS-COMPUTED'
-      throw Error(`${rule} ${entry} ${failure}`)
+
+  await probeMatrix(page, entry, matrix)
+  const viewport = page.viewportSize()
+  for (const boundary of Object.values(inventory.breakpoint)) {
+    const responsive = matrix.map((cell) => ({
+      ...cell,
+      assertions: cell.assertions.filter((a) =>
+        a.conditions.some((c) => c.width === boundary),
+      ),
+    }))
+    if (!responsive[0].assertions.length) continue
+    try {
+      for (const width of [boundary - 1, boundary]) {
+        await page.setViewportSize({ ...viewport, width })
+        await probeMatrix(page, entry, responsive)
+      }
+    } finally {
+      await page.setViewportSize(viewport)
     }
   }
 }
+
+async function probeMatrix(page, entry, matrix) {
+  const items = matrix[0].assertions
+  const hovered = (a) => {
+    const c = a.conditions.find((c) => c.driver === 'hover')
+    if (!c) return
+    if (c.target === 'peer') return 'peer'
+    return a.native ? 'native' : 'child1'
+  }
+  const modes = new Set(items.map(hovered))
+  modes.add(undefined)
+  const reduced = items.some((a) =>
+    a.conditions.some((c) => c.driver === 'motion'),
+  )
+  const samples = new Set()
+  try {
+    for (const motion of reduced ? [false, true] : [false]) {
+      await page.emulateMedia({
+        reducedMotion: motion ? 'reduce' : 'no-preference',
+      })
+      for (const hover of modes) {
+        const subset = matrix.map((cell) => ({
+          ...cell,
+          assertions: cell.assertions.filter(
+            (a) =>
+              (!hover || hovered(a) === hover) &&
+              (!motion || a.conditions.some((c) => c.driver === 'motion')),
+          ),
+        }))
+        if (!subset[0].assertions.length) continue
+        if (
+          subset[0].assertions.some((a) =>
+            a.conditions.some((c) => c.driver === 'focus'),
+          )
+        )
+          await page.keyboard.press('Tab')
+        if (hover) {
+          const target = page.locator('#' + hover)
+          await target.hover()
+        } else await page.mouse.move(600, 600)
+        const result = await page.evaluate(
+          ({ motion, hover, matrix }) => {
+            const get = (id) => document.getElementById(id)
+            const scope = document.querySelector('main'),
+              ref = get('ref')
+            const positives = []
+            for (const { theme, density, assertions } of matrix) {
+              Object.assign(scope.dataset, { theme, density })
+              for (const {
+                token,
+                css,
+                conditions,
+                pseudo,
+                native,
+                animatedBase,
+                readVar,
+                childSpace,
+              } of assertions) {
+                const el = get(
+                  native
+                    ? 'native'
+                    : pseudo === '::placeholder'
+                      ? 'input'
+                      : 'probe',
+                )
+                const targets = {
+                  self: el,
+                  group: get('group'),
+                  peer: get('peer'),
+                  has: get('child1'),
+                }
+                const local = conditions.filter(
+                  (c) => c.target !== 'media' && c.driver !== 'hover',
+                )
+                const env = conditions.every((c) =>
+                  c.driver === 'hover'
+                    ? Boolean(hover)
+                    : c.driver === 'motion'
+                      ? motion
+                      : !c.width || innerWidth >= c.width,
+                )
+                function activate(c, on) {
+                  const node = targets[c.target]
+                  if (c.driver === 'focus') {
+                    if (on) node.focus({ preventScroll: true })
+                    else node.blur()
+                  } else if (c.driver === 'native') {
+                    if (c.attr === 'invalid')
+                      node.setCustomValidity(on ? 'error' : '')
+                    else node[c.attr] = on
+                  } else if (c.driver === 'aria' && on)
+                    node.setAttribute(c.attr, 'true')
+                  else node.toggleAttribute(c.attr, on)
+                }
+                const detail = [token, theme, density]
+                // Test the intersection, then remove exactly one prerequisite.
+                for (const off of [null, ...(env ? local : [])]) {
+                  const active = env && !off
+                  for (const c of local) activate(c, c !== off)
+                  if (animatedBase) el.setAttribute('data-animated', '')
+                  ref.style.cssText = css
+                  const keys = [...ref.style]
+                  const read = () =>
+                    getComputedStyle(childSpace ? targets.has : el, pseudo)
+                  const baseline = active ? getComputedStyle(ref) : read()
+                  const expected = keys.map((k) => baseline.getPropertyValue(k))
+                  if (token.startsWith('--'))
+                    el.style.color = 'var(' + token + ')'
+                  else {
+                    el.className = token
+                    if (readVar) el.style.color = 'var(' + readVar + ')'
+                  }
+                  const actual = read()
+                  const drivers = conditions.filter((c) =>
+                    ['native', 'focus', 'hover'].includes(c.driver),
+                  )
+                  const badDriver = drivers.some(
+                    (c) =>
+                      (c.driver === 'hover'
+                        ? document.querySelector(
+                            '#' + targets[c.target].id + ':hover',
+                          ) !== null
+                        : targets[c.target].matches(':' + c.attr)) !==
+                      (c.driver === 'hover' ? Boolean(hover) : c !== off),
+                  )
+                  const mismatch =
+                    !keys.length ||
+                    keys.some(
+                      (k, i) =>
+                        actual.getPropertyValue(k) !== expected[i] ||
+                        (active &&
+                          childSpace &&
+                          getComputedStyle(get('child2')).getPropertyValue(
+                            k,
+                          ) === expected[i]),
+                    )
+                  if (badDriver || mismatch)
+                    return {
+                      detail: [
+                        ...detail,
+                        ...(active ? conditions.map((c) => c.name) : []),
+                      ].join(' '),
+                      hover: conditions.some((c) => c.driver === 'hover'),
+                    }
+                  if (active) positives.push(detail.join(' '))
+                  for (const c of local) activate(c, false)
+                  el.removeAttribute('data-animated')
+                  el.className = ''
+                  el.style.color = ''
+                  ref.style.cssText = ''
+                  getComputedStyle(el).getPropertyValue('transition-property')
+                }
+              }
+            }
+            return { positives }
+          },
+          { motion, hover, matrix: subset },
+        )
+        if (result.detail)
+          throw Error(
+            (result.hover ? 'CSS-HOVER ' : 'CSS-COMPUTED ') +
+              entry +
+              ' ' +
+              result.detail,
+          )
+        for (const sample of result.positives) samples.add(sample)
+      }
+    }
+    for (const { theme, density, assertions } of matrix)
+      for (const { token, conditions } of assertions) {
+        if (conditions.some((c) => c.width > page.viewportSize().width))
+          continue
+        const sample = [token, theme, density].join(' ')
+        assert(samples.has(sample), 'CSS-UNSAMPLED ' + entry + ' ' + sample)
+      }
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  }
+}
+
+// Read the actual combinations emitted by the component scanner.
+const parts = {
+  menu: 'bg-popover',
+  popover: 'bg-popover',
+  tooltip: 'bg-tooltip',
+  controls: 'data-starting-style:scale-98',
+  tabs: 'data-active:after:absolute',
+  spinner: 'animate-spin',
+}
+const compositions = {}
+async function composed(page, styles) {
+  await page.setContent(
+    '<main data-theme="light" data-density="comfortable"></main>',
+  )
+  for (const content of styles) await page.addStyleTag({ content })
+  try {
+    for (const reduce of [false, true]) {
+      await page.emulateMedia({
+        reducedMotion: reduce ? 'reduce' : 'no-preference',
+      })
+      const broken = await page.evaluate(
+        ({ reduce, compositions, duration, ease }) => {
+          const scope = document.querySelector('main')
+          function mount(part, ...attrs) {
+            const el = document.createElement('div')
+            el.className = compositions[part]
+            for (const attr of attrs) el.setAttribute('data-' + attr, '')
+            scope.append(el)
+            return el
+          }
+          const tab = mount('tabs', 'active')
+          if (getComputedStyle(tab, '::after').content !== '""')
+            return 'content'
+          const arc = mount('spinner')
+          const animations = arc.getAnimations()
+          if (animations.length !== (reduce ? 0 : 1)) return 'spinner'
+          if (!reduce) {
+            const [spin] = animations
+            if (
+              spin.playState !== 'running' ||
+              spin.animationName !== 'aster-spin'
+            )
+              return 'spinner'
+            spin.currentTime = spin.effect.getTiming().duration / 2
+            if (
+              Math.abs(new DOMMatrix(getComputedStyle(arc).transform).a + 1) >
+              0.01
+            )
+              return 'spinner'
+          }
+          const expected = document.createElement('div')
+          scope.append(expected)
+          for (const part of ['menu', 'popover', 'tooltip', 'controls']) {
+            for (const enter of [true, false]) {
+              const el = mount(part, ...(enter ? ['starting-style'] : []))
+              const style = getComputedStyle(el)
+              if (style.opacity !== (enter ? '0' : '1'))
+                return part + ' opacity'
+              if (enter) el.removeAttribute('data-starting-style')
+              else el.setAttribute('data-ending-style', '')
+              const transitions = el
+                .getAnimations()
+                .map((a) => a.transitionProperty)
+                .sort((a, b) => a.localeCompare(b))
+                .join(' ')
+              const speed =
+                reduce || !enter
+                  ? duration.fast
+                  : part === 'controls'
+                    ? duration.slow
+                    : duration.base
+              expected.style.transitionTimingFunction = enter
+                ? ease.enter
+                : ease.exit
+              if (
+                transitions !== (reduce ? 'opacity' : 'opacity scale') ||
+                (reduce && style.transitionProperty !== 'opacity') ||
+                style.transitionDuration !== speed / 1000 + 's' ||
+                style.transitionTimingFunction !==
+                  getComputedStyle(expected).transitionTimingFunction
+              )
+                return part + (reduce ? ' reduced' : ' motion')
+            }
+          }
+          const adjacent = mount('tooltip', 'instant', 'starting-style')
+          if (getComputedStyle(adjacent).transitionProperty !== 'none')
+            return 'instant'
+          adjacent.removeAttribute('data-starting-style')
+          if (
+            adjacent.getAnimations().length ||
+            getComputedStyle(adjacent).opacity !== '1'
+          )
+            return 'instant'
+          scope.replaceChildren()
+        },
+        {
+          reduce,
+          compositions,
+          duration: inventory.duration,
+          ease: inventory.ease,
+        },
+      )
+      if (broken) throw Error('CSS-COMPOSED ' + broken)
+    }
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  }
+}
+
 const web = new Set([...layout].filter((t) => t.startsWith('gap-')))
 const stories = new Set(web)
 for (const file of sources()) {
   const result = scan(file)
   assert.deepEqual(result.diagnostics, [])
+  const part = /^packages\/ui\/src\/([\w-]+)\.tsx$/.exec(file)?.[1]
+  if (Object.hasOwn(parts, part)) {
+    const match = result.combinations.find(({ row }) =>
+      row.includes(parts[part]),
+    )
+    assert(match, 'CSS-COMPOSED missing ' + part)
+    compositions[part] = match.row.join(' ')
+  }
   for (const token of result.tokens) {
     stories.add(token)
     if (!file.startsWith('apps/storybook/')) web.add(token)
   }
 }
+assert.deepEqual(Object.keys(compositions).sort(), Object.keys(parts).sort())
+const input = normalizePath(resolve(entryPoint))
+let transformed = false
+const result = await build({
+  configFile: false,
+  logLevel: 'error',
+  plugins: [
+    {
+      name: 'omit-token-source',
+      enforce: 'pre',
+      transform(code, id) {
+        if (normalizePath(id) !== input) return
+        assert.match(code, source)
+        transformed = true
+        return code.replace(
+          source,
+          '@source inline("' +
+            samples.join(' ') +
+            ' bg-transparent bg-current sm:block md:block lg:block xl:block font-mono h-control-sm h-control-xl size-control-xs duration-base duration-slow ease-enter ease-exit animate-spin motion-reduce:animate-none motion-reduce:data-starting-style:scale-100 origin-(--transform-origin) data-highlighted:bg-accent max-w-lg bg-blue-500 text-sm font-bold rounded-2xl shadow-lg ease-in blur-md animate-pulse animate-bounce before:inset-0 after:absolute data-open:bg-popover aria-selected:bg-muted has-data-active:bg-muted peer-aria-invalid:border-destructive group-hover:bg-accent group-data-active:text-foreground space-x-2 -space-y-1 data-active:after:-bottom-px hver:bg-accent aftr:absolute aria-invald:border-destructive grup-hover:bg-accent per-data-disabled:opacity-60 hs-data-disabled:cursor-not-allowed motin-reduce:animate-none nonexistent-utility");',
+        )
+      },
+    },
+    tailwind(),
+  ],
+  build: { write: false, rolldownOptions: { input } },
+})
+assert.ok(transformed)
+const css = result.output.filter((o) => o.fileName.endsWith('.css'))
+assert.equal(css.length, 1)
+const negative = await selectors(css[0].source)
+assert.deepEqual(inventory.breakpoint, { md: 720, lg: 960 })
+assert.deepEqual(inventory.container, { sm: 384, md: 448 })
+for (const prefix of ['sm', 'md', 'lg', 'xl']) {
+  assert.equal(
+    css[0].source.includes(prefix + '\\:block'),
+    Object.hasOwn(inventory.breakpoint, prefix),
+    'CSS-BREAKPOINT ' + prefix + ' use only the shell breakpoints',
+  )
+}
+for (const name of [
+  ...samples,
+  'md:block',
+  'lg:block',
+  'bg-transparent',
+  'bg-current',
+  'font-mono',
+  'h-control-sm',
+  'h-control-xl',
+  'size-control-xs',
+  'duration-base',
+  'duration-slow',
+  'ease-enter',
+  'ease-exit',
+  'animate-spin',
+  'motion-reduce:animate-none',
+  'motion-reduce:data-starting-style:scale-100',
+  'origin-(--transform-origin)',
+  'data-highlighted:bg-accent',
+  'before:inset-0',
+  'after:absolute',
+  'data-open:bg-popover',
+  'aria-selected:bg-muted',
+  'has-data-active:bg-muted',
+  'peer-aria-invalid:border-destructive',
+  'group-hover:bg-accent',
+  'group-data-active:text-foreground',
+  'space-x-2',
+  '-space-y-1',
+  'data-active:after:-bottom-px',
+])
+  assert(negative.has(name), 'CSS-MISSING ' + name)
+for (const name of [
+  'max-w-lg',
+  'bg-blue-500',
+  'text-sm',
+  'font-bold',
+  'rounded-2xl',
+  'shadow-lg',
+  'ease-in',
+  'blur-md',
+  'animate-pulse',
+  'animate-bounce',
+  'hver:bg-accent',
+  'aftr:absolute',
+  'aria-invald:border-destructive',
+  'grup-hover:bg-accent',
+  'per-data-disabled:opacity-60',
+  'hs-data-disabled:cursor-not-allowed',
+  'motin-reduce:animate-none',
+  'nonexistent-utility',
+]) {
+  assert(
+    !negative.has(name),
+    'CSS-DEFAULT ' + name + ' reset the Tailwind namespace',
+  )
+  assert.throws(() => check(entryPoint, negative, [name]), {
+    message: 'CSS-MISSING ' + entryPoint + ' ' + name,
+  })
+}
+assert.throws(() => check(entryPoint, negative, ['gap-8', 'bg-primary']), {
+  message: 'CSS-MISSING ' + entryPoint + ' gap-8',
+})
+console.log('CSS-MISSING gap-8 matched after removal of token source')
+
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  await verifySamples(page, computed, css[0].source)
   await page.route('https://example.test/grid.css', (r) =>
     r.fulfill({ contentType: 'text/css', body: '.grid{display:grid}' }),
   )
@@ -336,12 +1310,28 @@ try {
       const { names, styles } = await linked(entry, load, chunks)
       const all = check(path, names, tokens)
       await computed(page, entry, styles, all)
+      await composed(page, styles)
       console.log(path + ': ' + all.size + ' utilities checked')
       return styles
     }
     const styles = await verify()
+    await computed(
+      page,
+      entry,
+      [...styles, ':root{font-size:20px}'],
+      [
+        'text-title',
+        'rounded-sm',
+        'h-control-md',
+        'gap-2',
+        'max-w-sm',
+        'max-w-md',
+        'border',
+        'shadow-floating',
+      ],
+    )
     if (entry === 'iframe.html') {
-      await verifyStyles(page, computed, styles, verify)
+      await verifyStyles(page, computed, styles, verify, composed)
       await previewLink(page, read(path))
     }
   }
@@ -424,32 +1414,3 @@ try {
 } finally {
   await browser.close()
 }
-
-const input = normalizePath(resolve(entryPoint))
-let transformed = false
-const result = await build({
-  configFile: false,
-  logLevel: 'error',
-  plugins: [
-    {
-      name: 'omit-token-source',
-      enforce: 'pre',
-      transform(code, id) {
-        if (normalizePath(id) !== input) return
-        assert.match(code, source)
-        transformed = true
-        return code.replace(source, '')
-      },
-    },
-    tailwind(),
-  ],
-  build: { write: false, rolldownOptions: { input } },
-})
-assert.ok(transformed)
-const css = result.output.filter((o) => o.fileName.endsWith('.css'))
-assert.equal(css.length, 1)
-const negative = await selectors(css[0].source)
-assert.throws(() => check(entryPoint, negative, ['gap-8', 'bg-brand']), {
-  message: 'CSS-MISSING ' + entryPoint + ' gap-8',
-})
-console.log('CSS-MISSING gap-8 matched after removal of token source')

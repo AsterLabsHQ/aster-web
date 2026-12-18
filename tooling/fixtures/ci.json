@@ -13,6 +13,6 @@
     }
   ],
   ["CI_POLICY", "ci/jobs/gate/steps/0/if", "false"],
-  ["CI_POLICY", "ci/jobs/browser/steps/7/continue-on-error", true],
+  ["CI_POLICY", "ci/jobs/browser/steps/8/continue-on-error", true],
   ["CI_POLICY", "ci/jobs/gate/steps/6/run", "echo ok"]
 ]

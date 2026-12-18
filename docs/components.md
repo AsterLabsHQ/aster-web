@@ -1,0 +1,387 @@
+# Aster Web components
+
+This document lists every component the product needs, splits them into layers and build batches, and fixes the API of each batch before it is built. Visual rules come from [the design system](design-system.md), and package rules from [`packages/ui/AGENTS.md`](../packages/ui/AGENTS.md). This document adds the inventory and the per-component contracts.
+
+## Layers
+
+| Layer       | Lives in                           | Contains                                                                                   | May use                                           |
+| ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Foundations | `@aster/tokens`, `@aster/ui/icons` | Tokens, icons, `TypeIcon`                                                                  | Nothing else                                      |
+| Primitives  | `@aster/ui`                        | Generic controls and displays with no product meaning                                      | Foundations, Base UI                              |
+| Composites  | `@aster/ui`                        | Reusable product patterns built from primitives: table, field list, node graph, board card | Primitives                                        |
+| Shell       | `@aster/ui`                        | App frame regions: rail, sidebar, page header, detail drawer                               | Primitives, composites                            |
+| Screens     | Domains                            | Data, routing and composition                                                              | `@aster/ui` public API and layout primitives only |
+
+Lower layers never import higher ones. A screen never adds visual styling; if it needs a look, a `ui` component or variant gets it first.
+
+## Conventions for every component
+
+- **One component family per file**, kebab-case file name, named exports, exported from `packages/ui/src/index.ts`.
+- **Base UI first.** If Base UI has the primitive (tabs, checkbox, avatar, menu, popover, tooltip, select, switch, toast, drawer), wrap it. Never hand-roll focus management, roving tabindex, dismissal or positioning.
+- **No copy inside `ui`.** Every visible or accessible string is a prop supplied by the caller from i18n. Labels needed for accessibility are required in the type, not optional.
+- **Derived data.** Only the Avatar fallback leaf may use `translate="no"` for a person’s derived initial. Keep the full name accessible.
+- **Formatted copy.** Callers supply localized formatting for visible text such as `+N` and `99+`, separately from accessible labels.
+- **Semantic props only.** `variant`, `size`, `tone`, `hue` and slot content. No `className`, `style`, `classNames` or prop spreads on domain-facing components.
+- **Controlled state** uses Base UI naming: `value` / `onValueChange`, `checked` / `onCheckedChange`, `open` / `onOpenChange`. Uncontrolled use takes `defaultValue`, `defaultChecked` or `defaultOpen`.
+- **Sizes** use the control scale names (`xs`, `sm`, `md`, `lg`, `xl`) or the sizes the design system names for that component.
+- **States** are styled through the Base UI data attributes listed in `packages/ui/AGENTS.md`. Never mirror primitive state into React state to add classes.
+- **Static classes.** Every class string is static so Tailwind can see it. Hue and size maps are cva variants or `compoundVariants`, never string concatenation.
+- **Every component ships with:**
+  - a story file in `apps/storybook/src/<name>.stories.tsx` showing every variant in both themes and both locales, with a play test for each interaction;
+  - unit tests in `tests/unit/` for any pure logic (hashing, formatting, overflow);
+  - an entry in this document's inventory with its status.
+
+## Inventory
+
+Status: **done**, **batch N** (scheduled), or **later**.
+
+### Primitives
+
+| Component             | Purpose                                                      | Base UI   | Status  |
+| --------------------- | ------------------------------------------------------------ | --------- | ------- |
+| `Button`              | Text button: primary, secondary, outline, ghost, destructive | Button    | done    |
+| `IconButton`          | Icon-only button with a required label                       | Button    | done    |
+| `Input`               | Single-line text field                                       | Input     | done    |
+| `Textarea`            | Multi-line text, autosize                                    | —         | batch 3 |
+| `Checkbox`            | Checkbox with indeterminate state                            | Checkbox  | done    |
+| `Radio`, `RadioGroup` | Single choice                                                | Radio     | later   |
+| `Switch`              | Boolean setting                                              | Switch    | later   |
+| `Select`              | Single and multi select with option tags                     | Select    | batch 3 |
+| `Tag`                 | Option value tag, subtle or solid, optional remove           | —         | done    |
+| `CountBadge`          | Numeric count, destructive or neutral                        | —         | done    |
+| `StatusDot`           | Small hue dot paired with text                               | —         | done    |
+| `Avatar`              | Person avatar with image or tinted initial                   | Avatar    | done    |
+| `AgentAvatar`         | Agent avatar, inverts with theme                             | —         | done    |
+| `AvatarGroup`         | Overlapping avatars with `+N`                                | —         | done    |
+| `Tabs`                | View tabs (header) and section tabs (drawer)                 | Tabs      | done    |
+| `Tooltip`             | Hover and focus hint                                         | Tooltip   | done    |
+| `Menu`                | Action menu, context menu                                    | Menu      | done    |
+| `Popover`             | Anchored floating panel                                      | Popover   | done    |
+| `Dialog`              | Modal dialog                                                 | Dialog    | done    |
+| `Toast`               | Transient feedback                                           | Toast     | later   |
+| `Separator`           | Divider                                                      | Separator | done    |
+| `Skeleton`            | Loading placeholder                                          | —         | done    |
+| `Spinner`             | Inline progress                                              | —         | done    |
+
+### Composites
+
+| Component                               | Purpose                                                                                         | Status  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| `MetricCard`                            | Label plus metric value, optional risk tone                                                     | done    |
+| `Block`                                 | Card with title, actions and body, for workbenches and space home                               | batch 2 |
+| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                                   | batch 2 |
+| `EmptyState`                            | Empty view with art, text and action                                                            | batch 2 |
+| `Field`, `FieldList`                    | Label column and inline-editable value                                                          | batch 3 |
+| `DataTable` and cell renderers          | Sticky header, frozen columns, selection, row states, option, person, date, node and risk cells | batch 3 |
+| `NodeGraph`, `NodeCard`                 | Workflow node graph and the current node card                                                   | batch 4 |
+| `BoardColumn`, `BoardCard`              | Board                                                                                           | batch 4 |
+| `CommentComposer`, `ActivityItem`       | Comments and activity                                                                           | batch 4 |
+| `AgentRunPanel`                         | Agent plan steps with run controls                                                              | batch 4 |
+| `Breadcrumb`                            | Drawer and page breadcrumb                                                                      | batch 2 |
+
+### Shell
+
+| Component                                           | Purpose                                                         | Status  |
+| --------------------------------------------------- | --------------------------------------------------------------- | ------- |
+| `AppShell`                                          | Rail, sidebar, header and content grid with responsive collapse | batch 5 |
+| `Rail`, `RailItem`                                  | App rail with labelled icons and unread badge                   | batch 5 |
+| `Sidebar`, `NavSection`, `NavItem`, `SpaceSwitcher` | Space navigation                                                | batch 5 |
+| `PageHeader`                                        | Type icon, title, view tabs and actions                         | batch 5 |
+| `DetailDrawer`                                      | Floating detail panel with header actions and pinned footer     | batch 5 |
+
+## Batch 1 contracts
+
+### Tag (`tag.tsx`)
+
+```ts
+type TagProps = {
+  hue: OptionHue
+  variant?: 'subtle' | 'solid' // default 'subtle'
+  children: string
+  truncated?: boolean // default false: when true, wraps the label in Tooltip so full text reveals on hover/focus
+  remove?: { label: string; onRemove: () => void }
+}
+```
+
+- `inline-flex h-control-xs max-w-full items-center gap-1 rounded-xs px-1.5 text-caption`. The label truncates with an ellipsis (`title` is omitted on the native `<span>` because `tooling/deps/capabilities.mjs` restricts native attributes; when `truncated` is true, the label wraps in `Tooltip` so short tags create no tab stop; automatic DOM overflow measurement is blocked in `packages/ui/*` by `tooling/conflicts/host.mjs` `ARCH-DOM` and `tooling/deps/capabilities.mjs` `ARCH-NETWORK`).
+- Subtle: `bg-option-<hue>-subtle text-option-<hue>-text`. Solid: `bg-option-<hue> text-option-foreground`. All sixteen combinations are static `cva` variants in one compound variant table.
+- `remove` renders a 24 px Base UI `Button` with a 16 px hover face, the `X` glyph at `xs` and `aria-label={remove.label}`. The label and remove button each reserve at least 24 × 24. A −3 px offset keeps both 2 px outlines inside the 22 px fill. They inherit the verified text color, including `option-foreground` over solid fills.
+- Tag values are bounded option labels. The passive hint assumes the whole label fits in the available popup area. Focus stays on the trigger, so a keyboard user cannot scroll a hint that exceeds this bound. Use a details surface for long content.
+
+### Avatar, AgentAvatar, AvatarGroup (`avatar.tsx`)
+
+```ts
+type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' // 16, 20, 24, 28 px
+type AvatarProps = {
+  memberId: string
+  name: string
+  src?: string
+  size?: AvatarSize // default 'sm'
+  decorative?: boolean // true when the name is shown next to it
+}
+type AgentAvatarProps = {
+  name: string
+  size?: AvatarSize
+  decorative?: boolean
+}
+type AvatarGroupProps = {
+  people: readonly {
+    memberId: string
+    name: string
+    src?: string
+    agent?: boolean
+  }[]
+  max?: number // default 3
+  size?: AvatarSize
+  label: string // accessible name of the group, such as "参与人：张三、李四 等 5 人"
+  overflowText: (hidden: number) => string // visible text for the +N chip
+  overflowLabel: (hidden: number) => string // accessible text for the +N chip
+}
+```
+
+- `avatarTint(memberId): AvatarTint` is exported and pure: FNV-1a 32-bit over the UTF-16 code units, then `hash % 6 + 1`. A missing generated tint is an invariant error.
+- `avatarInitial(name): string` is exported and pure: the first grapheme from `Intl.Segmenter`, uppercased with `toLocaleUpperCase()` when it is a Latin letter. An empty or whitespace name gives `?`.
+- Person avatar: a `rounded-full` circle using Base UI Avatar for image loading. The fallback is the initial on `bg-avatar-<n> text-avatar-<n>-foreground`. Text sizes are `xs` `text-micro`, `sm` and `md` `text-caption`, and `lg` `text-body`, all at weight 500.
+- Agent avatar: `rounded-full bg-foreground text-card` with the `Bot` glyph (`xs` glyph for xs and sm, `sm` for md and lg).
+- Accessibility: `role="img"` with `aria-label={name}` unless `decorative`, in which case `aria-hidden`.
+- Group: avatars overlap by 4 px with a 2 px `card` ring. After `max` it shows a `+N` pill that grows with the localized text in `bg-muted text-muted-foreground`. The group exposes `label` and `overflowLabel(hidden)` as `sr-only` text (because `jsx-a11y/prefer-tag-over-role` rejects `role="group"` on `<div>` and none of its suggested tags are allowed by `capabilities.mjs`), and the individual avatars inside are decorative.
+
+### CountBadge and StatusDot (`badge.tsx`)
+
+```ts
+type CountBadgeProps = {
+  count: number
+  format: (count: number, capped: boolean) => string
+  max?: number // default 99, shows "99+"
+  tone?: 'destructive' | 'neutral' // default 'neutral'
+}
+type StatusDotProps = { hue: OptionHue }
+```
+
+- CountBadge renders nothing when `count <= 0`. It is `inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-micro tabular-nums`.
+  - Destructive: `bg-destructive text-destructive-foreground`.
+  - Neutral: `bg-muted text-muted-foreground`.
+- `max` must be a positive integer. Invalid caps throw `RangeError`, even for a hidden count. `formatCount(count, format, max = 99)` returns an empty string for non-finite counts or counts below one. It passes the whole count up to the cap and a flag indicating whether it exceeded the cap to the caller's formatter.
+- The badge is not announced on its own. The parent puts the count into its accessible name, which is documented in the story.
+- StatusDot is a `size-1.5 rounded-full` dot in `bg-option-<hue>`, always `aria-hidden`, and always paired with visible text by the caller. No animation.
+
+### Tabs (`tabs.tsx`)
+
+```ts
+<Tabs value onValueChange variant="view" | "section">
+  <TabList label={string}>        // accessible name of the tab list
+    <Tab value="table">表格</Tab>
+    <Tab value="board" count={3} countLabel={t("tabCount", { count: 3 })} formatCount={formatCount}>看板</Tab>
+  </TabList>
+  <TabPanel value="table">…</TabPanel>
+</Tabs>
+```
+
+- Wraps Base UI Tabs. The variant is read from context by `TabList` and `Tab`. Arrow-key navigation, activation and ids come from Base UI.
+- View variant (page header):
+  - list: `flex gap-1`;
+  - tab: `h-control-sm rounded-sm px-3 text-body text-muted-foreground hover:bg-accent`;
+  - selected: `bg-muted text-foreground font-medium` with `muted-hover` on hover.
+- Section variant (drawer):
+  - list: `flex gap-6 border-b border-border`;
+  - tab: `relative h-control-lg min-w-6 justify-center text-body text-muted-foreground hover:text-foreground`;
+  - selected: `text-foreground font-medium`, with a 2 px `selected-foreground` underline drawn by an `after:` pseudo-element. Do not use the Base UI indicator, which needs runtime geometry variables.
+- An optional `count` requires `formatCount` and `countLabel`, a translated phrase with the full count. Use the catalog plural forms for both `tabCount` and `avatarOverflow`, with the numeric `count`. A neutral `CountBadge` shows the capped number. The hidden phrase augments the accessible tab name only when the chip is shown. `Tabs` accepts nullable `value`, a string `defaultValue`, `onValueChange(value: string | null)` (null when the last enabled tab is removed or disabled in uncontrolled mode) and `variant?: 'view' | 'section'` (default `'view'`). `Tab` accepts `disabled?: boolean` and `children: ReactNode`.
+- Active tabs are styled with Base UI 1.9.0's `data-active` attribute (and disabled tabs with `data-disabled`).
+
+### Checkbox (`checkbox.tsx`)
+
+```ts
+type CheckboxProps = (
+  | { label: string; labelHidden?: false } // visible label next to the box
+  | { label: string; labelHidden: true } // label used as aria-label only
+) & {
+  checked?: boolean | 'indeterminate'
+  defaultChecked?: boolean
+  onCheckedChange?: (checked: boolean) => void
+  disabled?: boolean
+}
+```
+
+- Wraps Base UI Checkbox (`Checkbox.Root` and `Checkbox.Indicator`), mapping `checked === 'indeterminate'` to Base UI's `indeterminate` prop and styling via `data-checked`, `data-indeterminate` and `data-disabled`. The input border contrasts with background, card, popover, sunken, hovered rows and selected rows. The root is 24 × 24 with a `size-4 rounded-xs border border-input bg-card` inner box.
+  - Checked and indeterminate: `bg-primary border-input text-primary-foreground`, with the `Check` or `Minus` glyph at `xs`.
+  - Focus-visible: `ring`.
+  - Disabled: reduced opacity and `cursor-not-allowed`.
+- The clickable area is at least 24 × 24, even when the label is hidden.
+- Add `Minus` to the curated icon set and the icon gallery.
+
+### MetricCard (`metric-card.tsx`)
+
+```ts
+type MetricCardProps = {
+  label: string
+  value: number
+  format: (value: number) => string // caller formats the value in the active locale
+  tone?: 'default' | 'risk'
+  onSelect?: () => void // when set, the card is a button that filters the view
+}
+```
+
+- `rounded-md border border-border bg-card px-4 py-3`.
+- The label is `text-caption text-muted-foreground`. The value is `text-display tabular-nums text-foreground`, or `text-destructive-text` for `risk`.
+- With `onSelect`, the whole card is a Base UI Button with `hover:bg-accent` and a focus-visible ring. Without it, the card is a plain element.
+
+## Batch 2 contracts
+
+Batch 2 covers the action and overlay primitives that every screen needs:
+
+- `Button` and `IconButton`
+- `Tooltip`, `Popover` and `Menu`
+- `Separator`, `Skeleton` and `Spinner`
+
+Every floating part follows the same five rules:
+
+- It portals into the current `Scope` host, the same one `Dialog` uses. It never portals into `body`.
+- It is positioned by Base UI's Positioner. Never set position styles by hand.
+- **Enter and exit.**
+  - Enter uses `duration-base ease-enter`: opacity from 0, and scale from 0.98 at the side origin Base UI provides.
+  - Exit uses `duration-fast ease-exit`.
+  - Use Base UI's `data-starting-style` and `data-ending-style`.
+  - Under `prefers-reduced-motion`, use only a `duration-fast` opacity fade.
+- Menu, Popover and Tooltip cap width and height using the Base UI Positioner’s `--available-width` and `--available-height`. They wrap unbroken strings and scroll when necessary.
+- It uses `z-popover`. Dialogs keep `z-dialog`. The popup and backdrop enter with `duration-slow ease-enter` and exit with `duration-fast ease-exit`. Only the popup scales. Reduced motion uses a fast opacity transition on both.
+- `Escape` closes it, and focus returns to the trigger. Both come from Base UI.
+
+### Button (`controls.tsx`, extends the existing component)
+
+```ts
+type ButtonProps = {
+  children: string
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive' // default 'secondary'
+  size?: 'sm' | 'md' | 'lg' // h-control-sm / md / lg, default 'md'
+  icon?: IconName // leading glyph from @aster/ui/icons
+  trailingIcon?: IconName // e.g. ChevronDown for menu triggers
+  type?: 'button' | 'submit' // default 'button'
+  disabled?: boolean
+  onClick?: () => void
+  testId?: string
+}
+```
+
+`IconName` is the union of the curated glyph names, exported from `@aster/ui/icons`. A component resolves the glyph. Callers never pass elements.
+
+**Variants**
+
+| Variant     | Classes                                                                 | Use                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| primary     | `bg-primary text-primary-foreground hover:bg-primary-hover`             | One per header or section                                                                                                                                                                     |
+| secondary   | `bg-secondary text-secondary-foreground hover:bg-secondary-hover`       | —                                                                                                                                                                                             |
+| outline     | `border border-border bg-card text-foreground hover:bg-accent`          | The common toolbar and header action, such as 分享                                                                                                                                            |
+| ghost       | `text-foreground hover:bg-accent`                                       | Toolbar text buttons, such as 筛选 and 排序                                                                                                                                                   |
+| destructive | `bg-destructive text-destructive-foreground hover:bg-destructive-hover` | Add the semantic role `destructive-hover`, which points to a new primitive `red.10` = `#ab2328` in both themes. Add the contrast pair `destructive-foreground` on `destructive-hover` at 4.5. |
+
+**Sizes**
+
+| Size | Padding  | Gap       | Text           | Icon |
+| ---- | -------- | --------- | -------------- | ---- |
+| sm   | `px-2.5` | `gap-1`   | `text-body`    | `sm` |
+| md   | `px-3.5` | `gap-1.5` | `text-body`    | `md` |
+| lg   | `px-4`   | `gap-1.5` | `text-body-lg` | `md` |
+
+Every button uses `rounded-sm` and `font-medium`. It is never fully round.
+
+**Migration.** The existing callers pass no variant and rely on `primary`. Migrate them to an explicit `variant="primary"` in the same change, because the default becomes `secondary`.
+
+### IconButton (`icon-button.tsx`)
+
+```ts
+type IconButtonProps = {
+  icon: IconName
+  label: string // required: aria-label and tooltip text
+  variant?: 'ghost' | 'outline' // default 'ghost'
+  size?: 'xs' | 'sm' | 'md' // square h-control-xs / sm / md, default 'sm'
+  pressed?: boolean // toggle buttons, such as 关注; sets aria-pressed and selected styling
+  disabled?: boolean
+  onClick?: () => void
+  tooltip?: boolean // default true: show `label` in a Tooltip on hover and focus
+}
+```
+
+- Square, `rounded-sm`.
+- Icon sizes: `xs` for size `xs`, `sm` for size `sm`, `md` for size `md`.
+- `pressed` adds a persistent 2 px inset border in `selected-foreground` over `selected` and `selected-hover`, separate from the keyboard outline. All icon buttons, including Menu and Popover triggers, reserve a 24 × 24 minimum around the 22 px XS face.
+
+### Tooltip (`tooltip.tsx`)
+
+```ts
+<Tooltip content={t('tooltipTopTip')} side="top">
+  {t('tooltipTop')}
+</Tooltip>
+<Tooltip icon="CircleHelp" label={t('tooltipHelp')} content={t('tooltipTopTip')} />
+```
+
+- **Trigger mechanism.** Because `tooling/check-ui-policy/classes.mjs` rejects JSX prop `render` (`UI-STYLE`) and unchecked prop spreads (`UI-SPREAD`), `Tooltip` renders Base UI's `<Tooltip.Trigger type="button">` directly around non-interactive `children`, and `IconButton` integrates `Tooltip.Root` + `Tooltip.Trigger` directly so no nested `<button>` is created.
+- **Trigger name.** Supply either visible string children that name the button or a curated `icon` with a required translated `label`. Arbitrary JSX children and overriding a visible name are excluded by the props. Additional help uses `aria-describedby` pointing to a stable hidden description available before focus. Hints repeating a string name, including IconButton and Tag overflow hints, stay unlinked.
+- **New tokens.** Add the semantic roles `tooltip` and `tooltip-foreground`, with contrast pairs at 4.5 in both themes:
+  - Light: `gray.12` with `white`.
+  - Dark: `gray.8` with `gray.12`.
+
+  Tooltips read as passive labels, so they are inverted from the panels. Also:
+  - Document the roles in design-system §2 under Surfaces.
+  - Regenerate the token outputs.
+  - Add the roles to the colors gallery.
+
+- **Surface:** `rounded-xs px-2 py-1 text-caption`, with no shadow in light. In dark, add a 1 px `border` ring (`ring ring-border`, keyed on `Scope` theme).
+- **Timing:** 400 ms open delay and 0 ms close via `<Tooltip.Provider delay={400} closeDelay={0}>` inside `Scope`. Moving between adjacent tooltips opens the next one instantly. `data-instant` disables transitions.
+- **Truncation:** `Tag` accepts `truncated?: boolean` (default `false`) and wraps its label in `Tooltip` only when `truncated` is `true`, so short labels create no tab stop. Automatic DOM measurement (`scrollWidth > clientWidth` / `ResizeObserver`) is currently blocked in `packages/ui/*` by `tooling/conflicts/host.mjs` (`ARCH-DOM`) and `tooling/deps/capabilities.mjs` (`ARCH-NETWORK`).
+
+### Popover (`popover.tsx`)
+
+```ts
+<Popover trigger={OverlayTrigger} title={string} titleHidden?={boolean} side? align? open? defaultOpen? onOpenChange?>
+  {content}
+</Popover>
+```
+
+- **Trigger:** accepts `OverlayTrigger` (`string`, button descriptor `{ label, variant?, size?, icon?, trailingIcon?, disabled? }`, or icon-only descriptor `{ icon, label, iconOnly: true, variant?, size?, disabled? }`), rendered directly on Base UI's `Popover.Trigger` (avoiding the banned `render` prop).
+- **Surface:** `bg-popover text-popover-foreground shadow-overlay rounded-md p-3 w-70` (280 px from the 4 px spacing scale). No arbitrary values.
+- **Title:** use Base UI's Title part. When `titleHidden` is set, the title is visually hidden (`sr-only`) but still names the popup.
+
+### Menu (`menu.tsx`)
+
+```ts
+<Menu trigger={OverlayTrigger} label={string} side? align? open? defaultOpen? onOpenChange?>
+  <MenuGroup label?={string}>
+    <MenuItem icon? shortcut?={string} tone?="default" | "destructive" disabled? onSelect>文本</MenuItem>
+    <MenuCheckboxItem checked onCheckedChange disabled?>文本</MenuCheckboxItem>
+  </MenuGroup>
+  <MenuSeparator />
+</Menu>
+```
+
+- **Trigger:** accepts `OverlayTrigger`, rendered directly on Base UI's `Menu.Trigger` (avoiding the banned `render` prop).
+- **Surface:** the same surface as Popover, with `p-1` and `w-45` (180 px preferred width, capped to available space).
+- **Items:**
+  - `min-h-control-md rounded-xs px-2 gap-2 text-body`. Action and checkbox labels wrap so the distinguishing end of a label remains visible.
+  - Highlighted (`data-highlighted`): `bg-accent`.
+  - Destructive: `text-destructive-text`.
+  - `MenuCheckboxItem` is controlled only. Its check mark uses `popover-foreground` against `popover` and highlighted `accent`. The caller owns `checked` across menu unmounts and updates it through `onCheckedChange`.
+  - Checked items show `Check` at `sm` in a leading 16 px (`size-4`) slot.
+  - Shortcut text is `text-caption text-muted-foreground` and end-aligned. It wraps within `max-w-12`.
+  - Group labels are `text-caption text-muted-foreground`, with `px-2` and a minimum height of 28 px (`min-h-control-sm`).
+- **Keyboard:** typeahead, arrows and `Escape` come from Base UI.
+
+### Separator, Skeleton, Spinner
+
+- **`Separator`** (Base UI Separator): orientation `horizontal` or `vertical`. It is a 1 px `bg-border` line, decorative by default (`aria-hidden="true"`), with an optional `label` that makes it semantic (`role="separator"` + `aria-label`).
+- **`Skeleton`:** `shape: 'text' | 'circle' | 'block'`, plus `size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'` (default `'md'`: `circle` uses the avatar scale `16 / 20 / 24 / 28` plus `size-control-xl`; `block` uses `h-control-xs`..`xl`; `text` uses `16 / 20 / 24 / 28 / 32`). It is `bg-muted` with no animation, `aria-hidden`, and the surrounding region carries `aria-busy`.
+- **`Spinner`:** `size?: 'sm' | 'md'` (14 and 16 px, default `'md'`), a `label` that is required, rendered on `<output aria-label={label}>` (implicit `role="status"`, satisfying `jsx-a11y/prefer-tag-over-role` and `capabilities.mjs`) with an `sr-only` label span.
+  - The arc is drawn in `currentColor` using CSS borders (`border-2 border-current/25 border-t-current`, since `capabilities.mjs` restricts raw SVG attributes to `Brand`).
+  - It rotates with a motion token `--animate-spin` (`animate-spin`), added to the token outputs as `aster-spin 800ms linear infinite`.
+  - Under reduced motion (`motion-reduce:animate-none`) it stays still, and the label still announces.
+
+### Stories and tests
+
+- Every family gets a story file showing every variant and size, in both themes and both locales.
+- **Play tests:**
+  - Tooltip appears on focus and hides on `Escape`.
+  - Popover and Menu: open, move with the keyboard, select, close, and focus returns to the trigger.
+  - Checkbox items in Menu toggle.
+  - `IconButton pressed` toggles `aria-pressed`.
+- Unit-test any pure helper.
+- Do not register visual baselines in this batch.

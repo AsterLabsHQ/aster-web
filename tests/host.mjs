@@ -100,23 +100,61 @@ for (const code of [
   'function f(el:Pick<HTMLElement,"setAttributeNS">){^el.setAttributeNS(null,"style","top:0")}',
 ])
   pair(ui, '<div ref={el=>{el?.focus()}}/>', code)
-const geometry = json('tooling/check-ui-policy/geometry.json')
-for (const { file, variable, min, max } of geometry) {
-  const setter = 'function f(el:HTMLElement){^el.style.setProperty'
-  const call = (x) => setter + '("' + variable + '",`${' + x + '}px`)}'
-  const good = (x) => call(x).replace('^', '')
-  pair(file, good(min), call(min - 1), 'UI-GEOMETRY')
-  pair(file, good(max), call(max + 1), 'UI-GEOMETRY')
-  if (file.startsWith('packages/grid/')) {
-    for (const bad of [
-      call('~remote'),
-      call(0),
-      call(80).replace('px', 'em'),
-      call(80).replace('px`)', 'px`,"important")'),
-    ])
-      pair(file, good(80), bad, 'UI-GEOMETRY')
-    pair(ui, 'function f(el:HTMLElement){el.focus()}', call(80), 'UI-GEOMETRY')
-  }
+const capture = [
+  'setPointerCapture',
+  'releasePointerCapture',
+  'hasPointerCapture',
+]
+for (const method of capture)
+  pair(
+    ui,
+    `function f(el:Element){el.${method}(1)}`,
+    'function f(el:Element){^el.remove()}',
+  )
+for (const owner of ['grid', 'timeline']) {
+  const file = 'packages/' + owner + '/src/'
+  const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'
+  for (const member of [
+    'focus()',
+    'clientHeight',
+    'style',
+    ...capture.map((method) => method + '(1)'),
+  ])
+    pair(
+      file + 'refs.ts',
+      refs,
+      'function f(el:HTMLDivElement){return ^el.' + member + '}',
+    )
+  pair(file + 'refs.ts', refs, 'const value=~HTMLElement')
+  pair(file + 'geometry.ts', refs, 'type T=^Element')
+  pair(file + 'refs.worker.ts', safe, 'type T=^HTMLDivElement')
+}
+const px =
+  'function px(value:number,min:number,max:number):string{const v=Math.max(min,Math.min(max,value));return `${String(v)}px`}'
+for (const { file, variable, min, max } of json(
+  'tooling/check-ui-policy/geometry.json',
+)) {
+  const call = (lo, hi) =>
+    px +
+    `function f(el:HTMLElement,x:number){^el.style.setProperty("${variable}",px(x,${lo},${hi}))}`
+  const valid = call(min, max)
+  const good = valid.replace('^', '')
+  for (const bad of [
+    call(min - 1, max),
+    call(min, max + 1),
+    call('x', max),
+    valid.replace(variable, '--unknown'),
+    valid.replace('}px', '}em'),
+    valid.replace('Math.max(min,Math.min(max,value))', 'value'),
+    valid.replace('String(v)', 'String(value)'),
+    valid.replace('const v=', 'const {}=').replace('String(v)', 'String({})'),
+    valid.replace('const v=', 'const other=value,v='),
+    valid.replace('px(x,' + min + ',' + max + ')', '`${String(x)}px`'),
+    valid.replace('))}', '),"important")}'),
+    valid.replace('x:number', 'x:number,px:typeof String'),
+  ])
+    pair(file, good, bad, 'UI-GEOMETRY')
+  pair(ui, safe, valid, 'UI-GEOMETRY')
 }
 const actual = checkHost([...inputs.keys()], inputs).map(
   ({ file, id, line, column }) => [file, id, line, column],

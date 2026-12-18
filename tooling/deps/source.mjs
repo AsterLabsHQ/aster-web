@@ -21,10 +21,11 @@ export const production = projects.filter((p) =>
   /^(apps|domains|packages)\//.test(p),
 )
 
-export async function entryTags(text, baseError) {
+export async function entryTags(text, baseError, checkAttribute) {
   const document = await html.html.parse(text, { parser: 'html' })
   const tags = []
   function inspect(node) {
+    if (checkAttribute) node.attrs?.forEach(checkAttribute)
     const name = node.name?.toLowerCase()
     if (['base', 'script', 'style', 'link'].includes(name)) {
       const { line, col } = node.sourceSpan.start

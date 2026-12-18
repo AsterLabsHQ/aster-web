@@ -8,6 +8,38 @@
     "max": 4096
   },
   {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--grid-height",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--row-y",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--spacer-width",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 65536
+  },
+  {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--pinned-start",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 8192
+  },
+  {
     "file": "packages/timeline/src/geometry.ts",
     "variable": "--lane-y",
     "type": "number",

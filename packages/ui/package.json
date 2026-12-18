@@ -5,13 +5,17 @@
   "exports": {
     ".": "./src/index.ts",
     "./cn": "./src/cn.ts",
+    "./icons": "./src/icons.tsx",
+    "./foundations": "./src/foundations.tsx",
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {
     "@aster/tokens": "workspace:*",
     "@base-ui/react": "catalog:",
+    "@fontsource-variable/inter": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
+    "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwind-merge": "catalog:",

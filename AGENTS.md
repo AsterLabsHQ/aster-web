@@ -39,7 +39,7 @@ Run from the repository root. Build Web before chunk and browser checks. Build S
 | Missing root project, strict options and platform declaration invalidation in an isolated identity build                | `pnpm run typecheck`, `pnpm run test:build-graph`                                                    |
 | Effective Oxlint configuration and positive and negative diagnostics for the additional rules                           | `pnpm run lint`                                                                                      |
 | Resolved edges, cycles, DOM member declarations, native JSX aliases and tested loader, Worker and suppression syntax    | `pnpm run test:guards`, `pnpm run check:arch`                                                        |
-| Byte drift in generated CSS and TypeScript                                                                              | `pnpm run tokens:check`                                                                              |
+| DTCG aliases, contrast and drift in generated CSS, TypeScript and the token reference                                   | `pnpm run tokens:check`                                                                              |
 | Layout receivers, static classes and spreads, registered literal geometry calls and tested Tailwind conflicts           | `pnpm run test:ui-policy`, `pnpm run check:ui-policy`                                                |
 | Entry HTML styles, linked utilities across themes, densities and sampled states, and a removed token source             | `pnpm run check:css`                                                                                 |
 | Matching keys, JSX hints and Chromium pseudo-locale for registered routes and indexed stories                           | `pnpm run check:i18n`                                                                                |
@@ -143,8 +143,10 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 ### UI
 
+- Follow [the design system](docs/design-system.md) and [the Aster UI skill](.agents/skills/aster-ui/SKILL.md) for tokens, components, stories and visual checks.
+
 - Domain code composes `@aster/ui` components and layout primitives. Visual styling comes only from `ui` variants. See `packages/ui/AGENTS.md`.
-- Every drag interaction has a keyboard or menu equivalent. Target WCAG 2.2 AA.
+- Every drag interaction has a keyboard path and a menu path. Target WCAG 2.2 AA.
 - Use a toast only for a result the user cannot see where they acted. Show persistent errors inline.
 
 ### Tests

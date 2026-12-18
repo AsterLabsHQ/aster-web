@@ -66,6 +66,7 @@ jobs:
       - run: node tooling/ci.mjs baselines
       - run: pnpm exec playwright install chromium firefox webkit --only-shell
       - run: pnpm run build
+      - run: pnpm run build:storybook
       - run: pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/2
         env:
           SHARD_OUTPUT: shards/${{ matrix.shard }}.json

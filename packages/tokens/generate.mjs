@@ -1,57 +1,372 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { strict as assert } from 'node:assert'
+import assert from 'node:assert/strict'
+import { format } from 'prettier'
+import {
+  themes,
+  inventory,
+  colorReference,
+  primitives,
+  semantic,
+  component,
+} from './inventory.mjs'
+import { contrast } from './contrast.mjs'
+import { fixtures } from './fixtures.mjs'
 
-const { palette, rows, spacing, spacingRem } = JSON.parse(
-  readFileSync(new URL('./src/tokens.json', import.meta.url), 'utf8'),
-)
-const roles = Object.keys(palette)
-function scope(name, index) {
-  return `[data-theme="${name}"] {
-${roles.map((role) => `  --${role}: ${palette[role][index]};`).join('\n')}
+const {
+  palette,
+  text,
+  radius,
+  font,
+  weight,
+  shadow,
+  duration,
+  layer,
+  ease,
+  animation,
+  control,
+  rows,
+  layoutClasses,
+  spacingPx,
+  breakpoint,
+  container,
+  tableHeader,
+  shell,
+} = inventory
+const colors = Object.keys(palette)
+const results = contrast(palette, themes)
+const rem = (px) => String(px / 16) + 'rem'
+const cssLength = (size) => (typeof size === 'number' ? rem(size) : size)
+
+function stylesheet() {
+  const reset = [
+    'color',
+    'text',
+    'font',
+    'font-weight',
+    'radius',
+    'shadow',
+    'inset-shadow',
+    'drop-shadow',
+    'text-shadow',
+    'ease',
+    'blur',
+    'tracking',
+    'leading',
+    'animate',
+    'perspective',
+    'aspect',
+    'breakpoint',
+    'container',
+    'max-width',
+    'default',
+  ]
+  const inline = []
+  const root = []
+  function alias(name, variable) {
+    inline.push(`  --${name}: var(--${variable});`)
+  }
+  function define(name, key, value) {
+    alias(name, 'aster-' + key)
+    root.push(`  --aster-${key}: ${value};`)
+  }
+  for (const color of colors) alias('color-' + color, color)
+  for (const name of Object.keys(shadow))
+    alias('shadow-' + name, 'elevation-' + name)
+  for (const [name, step] of Object.entries(text)) {
+    define('text-' + name, 'text-' + name, rem(step.size))
+    define(
+      'text-' + name + '--line-height',
+      'line-' + name,
+      rem(step.lineHeight),
+    )
+    define('text-' + name + '--font-weight', 'weight-' + name, step.weight)
+  }
+  function defineGroup(group, prefix, render = String) {
+    for (const [name, v] of Object.entries(group)) {
+      const key = prefix + name
+      define(key, group === font ? name : key, render(v))
+    }
+  }
+  defineGroup(font, 'font-')
+  defineGroup(weight, 'font-weight-')
+  defineGroup(radius, 'radius-', rem)
+  defineGroup(duration, 'transition-duration-', (ms) => String(ms) + 'ms')
+  defineGroup(ease, 'ease-')
+  defineGroup(
+    animation,
+    'animate-',
+    (ms) => `aster-spin ${String(ms)}ms linear infinite`,
+  )
+  defineGroup(layer, 'z-index-')
+  defineGroup(control, 'spacing-control-', rem)
+  // Tailwind needs concrete lengths to order responsive variants at build time.
+  function scale(namespace, values) {
+    return Object.entries(values)
+      .map(([name, px]) => `  --${namespace}-${name}: ${rem(px)};`)
+      .join('\n')
+  }
+  function scope(theme, index) {
+    return `[data-theme="${theme}"] {
+  color-scheme: ${theme};
+${colors.map((name) => `  --${name}: ${palette[name][index]};`).join('\n')}
+${Object.entries(shadow)
+  .map(([name, values]) => `  --elevation-${name}: ${values[index]};`)
+  .join('\n')}
 }`
-}
-const css = `/* Generated from generate.mjs */
-@theme inline {
-${roles.map((role) => `  --color-${role}: var(--${role});`).join('\n')}
-}
+  }
+  return `/* Generated from generate.mjs */
 @theme {
-  --spacing: ${spacingRem}rem;
+${reset.map((ns) => '  --' + ns + '-*: initial;').join('\n')}
+  --spacing: ${rem(spacingPx)};
+${scale('breakpoint', breakpoint)}
+${scale('container', container)}
+  --default-font-family: var(--aster-sans);
+  --default-mono-font-family: var(--aster-mono);
+  --default-transition-duration: var(--aster-transition-duration-base);
+  --default-transition-timing-function: var(--aster-ease-enter);
+}
+@theme inline {
+${inline.join('\n')}
+}
+:root {
+${root.join('\n')}
+  --table-header-h: ${rem(tableHeader)};
+${Object.entries(shell)
+  .map(([name, v]) => `  --shell-${name}: ${cssLength(v)};`)
+  .join('\n')}
 }
 :root,
-${scope('light', 0)}
-${scope('dark', 1)}
+${themes.map(scope).join('\n')}
 ${Object.entries(rows)
-  .map(([key, height]) => `[data-density="${key}"] { --row-h: ${height}px; }`)
+  .map(([name, h]) => `[data-density="${name}"] { --row-h: ${rem(h)}; }`)
   .join('\n')}
+@keyframes aster-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 `
-const source = `// Generated from generate.mjs
-export const layoutClasses = ${JSON.stringify(spacing.map((n) => 'gap-' + n))} as const
-export const colors = ${JSON.stringify(roles)} as const
-export type Color = (typeof colors)[number]
-export type Density = ${Object.keys(rows)
-  .map((k) => JSON.stringify(k))
-  .join(' | ')}
-export type Theme = 'light' | 'dark'
+}
+function typescript() {
+  /** @type {[string, string, (string | number)[]][]} */
+  const items = [
+    ['colors', 'Color', colors],
+    [
+      'optionHues',
+      'OptionHue',
+      colors
+        .filter((n) => /^option-[a-z]+$/.test(n) && n !== 'option-foreground')
+        .map((n) => n.slice(7)),
+    ],
+    [
+      'avatarTints',
+      'AvatarTint',
+      colors
+        .filter((n) => /^avatar-\d+$/.test(n))
+        .map((n) => Number(n.slice(7))),
+    ],
+    [
+      'workItemTypes',
+      'WorkItemType',
+      colors
+        .filter((n) => n.startsWith('type-') && n !== 'type-foreground')
+        .map((n) => n.slice(5)),
+    ],
+    ['textStyles', 'TextStyle', Object.keys(text)],
+    ['controlSizes', 'ControlSize', Object.keys(control)],
+    ['densities', 'Density', Object.keys(rows)],
+    ['themes', 'Theme', themes],
+  ]
+  return `// Generated from generate.mjs
+export const layoutClasses = ${JSON.stringify(layoutClasses)} as const
+${items
+  .map(
+    ([
+      id,
+      type,
+      names,
+    ]) => `export const ${id} = ${JSON.stringify(names)} as const
+export type ${type} = (typeof ${id})[number]`,
+  )
+  .join('\n')}
+
 export function canvasColor(read:(property:string)=>string, color: Color): string {
   const value = read('--'+color).trim()
   if (!value) throw new Error('TOKEN_SCOPE')
   return value
 }
 `
-function check(file, expected, actual) {
+}
+
+function reference() {
+  const lines = [
+    '# Aster design tokens',
+    '',
+    'Generated by `node packages/tokens/generate.mjs`. Edit the sources in `packages/tokens/src`.',
+    '',
+    'Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Borders, strokes and shadow geometry stay in px.',
+  ]
+  function table(title, columns, values) {
+    lines.push('', '## ' + title, '')
+    for (const row of [columns, columns.map(() => '---'), ...values])
+      lines.push('| ' + row.join(' | ') + ' |')
+  }
+  table('Primitive ramps', ['Path', 'sRGB'], Object.entries(primitives))
+  function roles(title, names) {
+    table(
+      title,
+      ['Role', 'Light', 'Light alias', 'Dark', 'Dark alias'],
+      names.map((name) => [
+        name,
+        ...themes.flatMap((theme) => {
+          const { value, alias } = colorReference[theme][name]
+          return [value, alias]
+        }),
+      ]),
+    )
+  }
+  const names = Object.keys(semantic)
+  roles(
+    'Semantic colors',
+    names.filter((n) => !/^(option|avatar|type)-/.test(n)),
+  )
+  for (const [key, title] of [
+    ['option', 'Option hues'],
+    ['avatar', 'Avatar tints'],
+    ['type', 'Work item types'],
+  ])
+    roles(
+      title,
+      names.filter((n) => n.startsWith(key + '-')),
+    )
+  roles('Component colors', Object.keys(component))
+  table('Font families', ['Role', 'Stack'], Object.entries(font))
+  table('Font weights', ['Role', 'Weight'], Object.entries(weight))
+  table(
+    'Type scale',
+    ['Step', 'Size', 'CSS size', 'Line height', 'CSS line height', 'Weight'],
+    Object.entries(text).map(([name, v]) => [
+      name,
+      String(v.size) + 'px',
+      rem(v.size),
+      String(v.lineHeight) + 'px',
+      rem(v.lineHeight),
+      v.weight,
+    ]),
+  )
+  function lengths(title, entries) {
+    table(
+      title,
+      ['Role', 'Design', 'CSS'],
+      entries.map(([name, size]) => [
+        name,
+        typeof size === 'number' ? String(size) + 'px' : size,
+        cssLength(size),
+      ]),
+    )
+  }
+  lengths('Component geometry', [
+    ['Spacing step', spacingPx],
+    ...Object.entries(control).map(([name, v]) => ['h-control-' + name, v]),
+    ...Object.entries(rows).map(([name, v]) => [
+      'Row height (' + name + ')',
+      v,
+    ]),
+    ['Table header', tableHeader],
+    ...Object.entries(shell),
+  ])
+  lengths(
+    'Breakpoints',
+    Object.entries(breakpoint).map(([name, v]) => ['--breakpoint-' + name, v]),
+  )
+  lengths(
+    'Containers',
+    Object.entries(container).map(([name, v]) => [
+      '--container-' + name + ' (max-w-' + name + ')',
+      v,
+    ]),
+  )
+  lengths('Radii', Object.entries(radius))
+  table(
+    'Elevation',
+    ['Role', 'Light', 'Dark'],
+    Object.entries(shadow).map(([name, values]) => [name, ...values]),
+  )
+  lines.push(
+    '',
+    'The dark overlay and floating shadows use `{semantic.color.border}` for the outer edge.',
+  )
+  table(
+    'Motion',
+    ['Utility', 'Value'],
+    [
+      ...Object.entries(duration).map(([name, v]) => [
+        'duration-' + name,
+        v + 'ms',
+      ]),
+      ...Object.entries(ease).map(([name, v]) => ['ease-' + name, v]),
+      ...Object.entries(animation).map(([name, v]) => [
+        'animate-' + name,
+        `aster-spin ${String(v)}ms linear infinite`,
+      ]),
+    ],
+  )
+  table('Layers', ['Role', 'z-index'], Object.entries(layer))
+  table('Contrast', ['Pair', 'Theme', 'Ratio', 'Threshold', 'Result'], results)
+  return lines.join('\n')
+}
+
+const check = process.argv.includes('--check')
+function compare(file, expected, actual) {
   if (expected !== actual)
-    throw new Error(`TOKEN_DRIFT ${file}:1 regenerate tokens`)
+    throw Error(
+      `TOKEN_DRIFT ${file}:1 regenerate with node packages/tokens/generate.mjs`,
+    )
 }
-for (const [file, expected] of Object.entries({
-  'index.ts': source,
-  'theme.css': css,
-})) {
-  const path = new URL('./src/' + file, import.meta.url)
-  if (process.argv.includes('--check')) {
-    check(file, expected, readFileSync(path, 'utf8'))
-    assert.throws(() => check(file, expected, expected + '!'), {
-      message: `TOKEN_DRIFT ${file}:1 regenerate tokens`,
+
+function publicOutput(file, content) {
+  assert.doesNotMatch(
+    content,
+    /primitive\./,
+    `TOKEN_PRIVATE ${file}:1 keep primitive paths in the gallery reference`,
+  )
+}
+
+const ts = (source) =>
+  format(source, { parser: 'typescript', singleQuote: true, semi: false })
+if (check) fixtures(palette, themes)
+for (const [file, content] of [
+  ['src/theme.css', stylesheet()],
+  [
+    'inventory.json',
+    await format(JSON.stringify(inventory), { parser: 'json' }),
+  ],
+  ['src/index.ts', await ts(typescript())],
+  [
+    'src/reference.ts',
+    await ts(`// Generated from generate.mjs
+export const colorReference = ${JSON.stringify(colorReference, null, 2)} as const`),
+  ],
+  [
+    '../../docs/design-tokens.md',
+    await format(reference(), { parser: 'markdown' }),
+  ],
+]) {
+  const path = new URL(file, import.meta.url)
+  if (file === 'src/index.ts' || file === 'src/theme.css') {
+    publicOutput(file, content)
+    if (check)
+      assert.throws(() => publicOutput(file, content + '{primitive.white}'), {
+        message: `TOKEN_PRIVATE ${file}:1 keep primitive paths in the gallery reference`,
+      })
+  }
+  if (check) {
+    compare(file, content, readFileSync(path, 'utf8'))
+    assert.throws(() => compare(file, content, content + '!'), {
+      message: `TOKEN_DRIFT ${file}:1 regenerate with node packages/tokens/generate.mjs`,
     })
-    console.log('verified output and TOKEN_DRIFT fixture', file)
-  } else writeFileSync(path, expected)
+  } else writeFileSync(path, content)
 }
+console.log(
+  `${check ? 'Verified' : 'Generated'} CSS, TypeScript, CSS probe inventory and Markdown. ${results.length} contrast checks passed.`,
+)

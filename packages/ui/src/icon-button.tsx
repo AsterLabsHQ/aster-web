@@ -1,0 +1,112 @@
+import type { IconName } from '@aster/ui/icons'
+import { Button as BaseButton } from '@base-ui/react/button'
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
+import { cva } from 'class-variance-authority'
+import { Glyph } from './glyph'
+import type { IconButtonSize, IconButtonVariant } from './overlay-types'
+import { TooltipPortal } from './tooltip'
+
+export type IconButtonProps = {
+  icon: IconName
+  label: string
+  variant?: IconButtonVariant
+  size?: IconButtonSize
+  pressed?: boolean | undefined
+  disabled?: boolean
+  onClick?: (() => void) | undefined
+  tooltip?: boolean
+}
+
+const iconButton = cva(
+  'inline-flex items-center justify-center rounded-sm transition-colors duration-fast',
+  {
+    variants: {
+      variant: {
+        ghost: '',
+        outline: '',
+      },
+      size: {
+        xs: 'size-control-xs',
+        sm: 'size-control-sm',
+        md: 'size-control-md',
+      },
+      pressed: {
+        true: 'border-2 border-selected-foreground bg-selected text-selected-foreground group-hover:bg-selected-hover',
+        false: 'group-hover:bg-accent',
+      },
+    },
+    compoundVariants: [
+      { variant: 'ghost', pressed: false, class: 'text-foreground' },
+      {
+        variant: 'outline',
+        pressed: false,
+        class: 'border border-border bg-card text-foreground',
+      },
+    ],
+  },
+)
+
+const target =
+  'group inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm data-disabled:cursor-not-allowed data-disabled:opacity-60'
+
+export function IconFace({
+  icon,
+  size,
+  variant,
+  pressed = false,
+}: {
+  icon: IconName
+  size: IconButtonSize
+  variant: IconButtonVariant
+  pressed?: boolean
+}) {
+  return (
+    <span className={iconButton({ variant, size, pressed })}>
+      <Glyph name={icon} size={size} />
+    </span>
+  )
+}
+
+export function IconButton({
+  icon,
+  label,
+  variant = 'ghost',
+  size = 'sm',
+  pressed: pressedProp,
+  disabled = false,
+  onClick,
+  tooltip = true,
+}: IconButtonProps) {
+  const pressed = pressedProp === true
+  const glyph = (
+    <IconFace icon={icon} size={size} variant={variant} pressed={pressed} />
+  )
+  if (!tooltip || disabled) {
+    return (
+      <BaseButton
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={pressedProp}
+        className={target}
+      >
+        {glyph}
+      </BaseButton>
+    )
+  }
+  return (
+    <BaseTooltip.Root>
+      <BaseTooltip.Trigger
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={pressedProp}
+        className={target}
+      >
+        {glyph}
+      </BaseTooltip.Trigger>
+      <TooltipPortal content={label} />
+    </BaseTooltip.Root>
+  )
+}

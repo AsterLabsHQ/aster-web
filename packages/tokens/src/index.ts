@@ -1,11 +1,161 @@
 // Generated from generate.mjs
-export const layoutClasses = ["gap-2","gap-4","gap-6","gap-8"] as const
-export const colors = ["canvas","surface","ink","secondary","outline","brand","inverse","danger","veil"] as const
+export const layoutClasses = [
+  'gap-1',
+  'gap-1.5',
+  'gap-2',
+  'gap-3',
+  'gap-4',
+  'gap-6',
+  'gap-8',
+] as const
+export const colors = [
+  'background',
+  'foreground',
+  'shell',
+  'shell-hover',
+  'sidebar',
+  'card',
+  'card-foreground',
+  'popover',
+  'popover-foreground',
+  'tooltip',
+  'tooltip-foreground',
+  'sunken',
+  'muted',
+  'muted-hover',
+  'muted-foreground',
+  'placeholder',
+  'faint-foreground',
+  'accent',
+  'accent-foreground',
+  'secondary',
+  'secondary-hover',
+  'secondary-foreground',
+  'border',
+  'border-subtle',
+  'border-strong',
+  'input',
+  'ring',
+  'scrim',
+  'primary',
+  'primary-hover',
+  'primary-foreground',
+  'link',
+  'selected',
+  'selected-hover',
+  'selected-foreground',
+  'destructive',
+  'destructive-hover',
+  'destructive-foreground',
+  'destructive-subtle',
+  'destructive-text',
+  'warning',
+  'warning-foreground',
+  'warning-subtle',
+  'warning-text',
+  'success',
+  'success-foreground',
+  'success-subtle',
+  'success-text',
+  'info',
+  'info-foreground',
+  'info-subtle',
+  'info-text',
+  'option-foreground',
+  'type-foreground',
+  'type-requirement',
+  'type-defect',
+  'type-iteration',
+  'type-version',
+  'type-topic',
+  'type-chart',
+  'type-home',
+  'option-gray',
+  'option-gray-subtle',
+  'option-gray-text',
+  'option-blue',
+  'option-blue-subtle',
+  'option-blue-text',
+  'option-green',
+  'option-green-subtle',
+  'option-green-text',
+  'option-orange',
+  'option-orange-subtle',
+  'option-orange-text',
+  'option-purple',
+  'option-purple-subtle',
+  'option-purple-text',
+  'option-teal',
+  'option-teal-subtle',
+  'option-teal-text',
+  'option-red',
+  'option-red-subtle',
+  'option-red-text',
+  'option-yellow',
+  'option-yellow-subtle',
+  'option-yellow-text',
+  'avatar-1',
+  'avatar-1-foreground',
+  'avatar-2',
+  'avatar-2-foreground',
+  'avatar-3',
+  'avatar-3-foreground',
+  'avatar-4',
+  'avatar-4-foreground',
+  'avatar-5',
+  'avatar-5-foreground',
+  'avatar-6',
+  'avatar-6-foreground',
+  'table-row-hover',
+  'table-row-selected',
+] as const
 export type Color = (typeof colors)[number]
-export type Density = "comfortable" | "compact"
-export type Theme = 'light' | 'dark'
-export function canvasColor(read:(property:string)=>string, color: Color): string {
-  const value = read('--'+color).trim()
+export const optionHues = [
+  'gray',
+  'blue',
+  'green',
+  'orange',
+  'purple',
+  'teal',
+  'red',
+  'yellow',
+] as const
+export type OptionHue = (typeof optionHues)[number]
+export const avatarTints = [1, 2, 3, 4, 5, 6] as const
+export type AvatarTint = (typeof avatarTints)[number]
+export const workItemTypes = [
+  'requirement',
+  'defect',
+  'iteration',
+  'version',
+  'topic',
+  'chart',
+  'home',
+] as const
+export type WorkItemType = (typeof workItemTypes)[number]
+export const textStyles = [
+  'micro',
+  'caption',
+  'body',
+  'body-lg',
+  'title-sm',
+  'title',
+  'title-lg',
+  'display',
+] as const
+export type TextStyle = (typeof textStyles)[number]
+export const controlSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+export type ControlSize = (typeof controlSizes)[number]
+export const densities = ['comfortable', 'compact'] as const
+export type Density = (typeof densities)[number]
+export const themes = ['light', 'dark'] as const
+export type Theme = (typeof themes)[number]
+
+export function canvasColor(
+  read: (property: string) => string,
+  color: Color,
+): string {
+  const value = read('--' + color).trim()
   if (!value) throw new Error('TOKEN_SCOPE')
   return value
 }
