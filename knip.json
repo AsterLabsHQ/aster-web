@@ -1,6 +1,9 @@
 {
   "ignore": ["tooling/deps/fixtures/**"],
   "workspaces": {
+    "packages/grid": {
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     ".": {
       "ignoreDependencies": [
         "oxlint",

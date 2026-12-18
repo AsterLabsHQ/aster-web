@@ -8,6 +8,9 @@
       "path": "apps/storybook"
     },
     {
+      "path": "packages/grid"
+    },
+    {
       "path": "packages/i18n"
     },
     {

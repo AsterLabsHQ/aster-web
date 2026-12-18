@@ -11,6 +11,9 @@
       "path": "../apps/web"
     },
     {
+      "path": "../packages/grid"
+    },
+    {
       "path": "../packages/i18n"
     },
     {

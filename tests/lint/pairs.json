@@ -32,7 +32,7 @@
   "jsx-a11y(no-distracting-elements)": "export const node = <span>News</span>\nexport const node = <^marquee>News</marquee>",
   "jsx-a11y(no-interactive-element-to-noninteractive-role)": "export const node = <button>Open</button>\nexport const node = <button ^[jsx-a11y(prefer-tag-over-role)]^role=\"article\">Open</button>",
   "jsx-a11y(no-noninteractive-element-interactions)": "declare const click:()=>void; export const node = <button onClick={click}>Open</button>\ndeclare const click:()=>void; export const node = ^[jsx-a11y(click-events-have-key-events)]<^h1 onClick={click}>Open</h1>",
-  "jsx-a11y(no-noninteractive-element-to-interactive-role)": "export const node = <button>Open</button>\nexport const node = <h1 ^[jsx-a11y(prefer-tag-over-role)]^role=\"button\">Open</h1>",
+  "jsx-a11y(no-noninteractive-element-to-interactive-role)": "export const node = <><button>Open</button><table role=\"grid\"/><table role=\"treegrid\"/></>\nexport const node = <><h1 ^[jsx-a11y(prefer-tag-over-role)]^role=\"button\">Open</h1><ul ^role=\"grid\"/><table ^[jsx-a11y(prefer-tag-over-role)]^role=\"button\" aria-label=\"Open\"/></>",
   "jsx-a11y(no-noninteractive-tabindex)": "export const node = <p>Text</p>\nexport const node = <p ^tabIndex={0}>Text</p>",
   "jsx-a11y(no-redundant-roles)": "export const node = <output>Text</output>\nexport const node = <output ^role=\"status\">Text</output>",
   "jsx-a11y(no-static-element-interactions)": "declare const click:()=>void; export const node = <button onClick={click}>Open</button>\ndeclare const click:()=>void; export const node = <^div onMouseDown={click}>Open</div>",

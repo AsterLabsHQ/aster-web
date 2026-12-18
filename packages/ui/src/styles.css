@@ -34,4 +34,12 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+
+  [data-grid-header] {
+    height: var(--table-header-h);
+  }
+
+  [data-grid-resize] {
+    touch-action: none;
+  }
 }

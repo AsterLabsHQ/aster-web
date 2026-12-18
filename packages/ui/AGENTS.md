@@ -29,7 +29,7 @@ The owned controls are local Base UI wrappers. No shadcn registry templates have
   | `ui/date`               | `react-aria-components` + `@internationalized/date` |
   | `ui/tree`               | `react-aria-components` Tree                        |
   | `ui/split-pane`         | `react-resizable-panels`                            |
-  | Virtual candidate lists | `@tanstack/react-virtual`                           |
+  | Virtual candidate lists | `@tanstack/virtual-core`                            |
 
 - **Not allowed:** `cmdk`, `sonner`, `vaul`, `next-themes`, any `@radix-ui/*`, `react-day-picker`, `recharts`. Use Base UI Dialog for the command palette, Base UI Toast, and Base UI Drawer.
 

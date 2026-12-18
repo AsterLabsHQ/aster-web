@@ -1,28 +1,41 @@
 import babel from '@rolldown/plugin-babel'
 import { reactCompilerPreset } from '@vitejs/plugin-react'
-import type { PluginOption } from 'vite'
+import type { Plugin, PluginOption } from 'vite'
 
 export function compiler(): PluginOption[] {
-  let verified = false
-  return [
-    babel({ presets: [reactCompilerPreset()] }),
-    {
-      name: 'aster:verify-react-compiler',
-      enforce: 'post',
-      transform(code, id) {
-        if (
-          !/\/(packages\/ui\/src\/controls|apps\/storybook\/src\/grid\.stories)\.tsx(?:\?|$)/.test(
-            id.replaceAll('\\', '/'),
-          )
-        )
-          return
-        if (!code.includes('react/compiler-runtime'))
-          this.error('React Compiler did not transform ' + id)
-        verified = true
-      },
-      generateBundle() {
-        if (!verified) this.error('Missing compiled Storybook controls')
-      },
-    },
+  return [babel({ presets: [reactCompilerPreset()] }), compilerEvidence()]
+}
+
+function compilerEvidence(): Plugin {
+  const targets = [
+    'packages/ui/src/controls.tsx',
+    'apps/storybook/src/grid.stories.tsx',
+    'packages/grid/src/grid.tsx',
+    'packages/grid/src/window.ts',
   ]
+  const verified = new Set<string>()
+  return {
+    name: 'aster:verify-react-compiler',
+    enforce: 'post',
+    transform(code, id) {
+      const path = id.replaceAll('\\', '/').replace(/\?.*$/, '')
+      const target = targets.find((name) => path.endsWith('/' + name))
+      if (target === undefined) return
+      if (
+        !this.parse(code).body.some(
+          (statement) =>
+            statement.type === 'ImportDeclaration' &&
+            statement.source.value === 'react/compiler-runtime' &&
+            statement.specifiers.length > 0,
+        )
+      )
+        this.error('React Compiler did not transform ' + id)
+      verified.add(target)
+    },
+    generateBundle() {
+      for (const target of targets)
+        if (!verified.has(target))
+          this.error('Missing compiled module ' + target)
+    },
+  }
 }

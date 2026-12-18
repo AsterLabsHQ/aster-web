@@ -1,0 +1,15 @@
+{
+  "name": "@aster/grid",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/tokens": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@tanstack/react-table": "catalog:",
+    "@tanstack/virtual-core": "catalog:",
+    "react": "catalog:"
+  }
+}

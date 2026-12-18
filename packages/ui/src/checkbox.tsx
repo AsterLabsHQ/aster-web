@@ -9,6 +9,7 @@ export type CheckboxProps = (
   defaultChecked?: boolean | undefined
   onCheckedChange?: ((checked: boolean) => void) | undefined
   disabled?: boolean
+  inGrid?: boolean
 }
 
 function isIndeterminate(checked: CheckboxProps['checked']): boolean {
@@ -29,6 +30,7 @@ export function Checkbox({
   defaultChecked,
   onCheckedChange,
   disabled = false,
+  inGrid = false,
 }: CheckboxProps) {
   const id = useId()
   const indeterminate = isIndeterminate(checked)
@@ -38,6 +40,7 @@ export function Checkbox({
   const root = (
     <BaseCheckbox.Root
       id={id}
+      tabIndex={inGrid || disabled ? -1 : 0}
       checked={rootChecked}
       defaultChecked={defaultChecked}
       indeterminate={indeterminate}

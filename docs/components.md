@@ -65,19 +65,31 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                               | Purpose                                                                                         | Status  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
-| `MetricCard`                            | Label plus metric value, optional risk tone                                                     | done    |
-| `Block`                                 | Card with title, actions and body, for workbenches and space home                               | batch 2 |
-| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                                   | batch 2 |
-| `EmptyState`                            | Empty view with art, text and action                                                            | batch 2 |
-| `Field`, `FieldList`                    | Label column and inline-editable value                                                          | batch 3 |
-| `DataTable` and cell renderers          | Sticky header, frozen columns, selection, row states, option, person, date, node and risk cells | batch 3 |
-| `NodeGraph`, `NodeCard`                 | Workflow node graph and the current node card                                                   | batch 4 |
-| `BoardColumn`, `BoardCard`              | Board                                                                                           | batch 4 |
-| `CommentComposer`, `ActivityItem`       | Comments and activity                                                                           | batch 4 |
-| `AgentRunPanel`                         | Agent plan steps with run controls                                                              | batch 4 |
-| `Breadcrumb`                            | Drawer and page breadcrumb                                                                      | batch 2 |
+| Component                               | Purpose                                                                                    | Status  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ | ------- |
+| `MetricCard`                            | Label plus metric value, optional risk tone                                                | done    |
+| `Block`                                 | Card with title, actions and body, for workbenches and space home                          | batch 2 |
+| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                              | batch 2 |
+| `EmptyState`                            | Empty view with art, text and action                                                       | batch 2 |
+| `Field`, `FieldList`                    | Label column and inline-editable value                                                     | batch 3 |
+| `@aster/grid` and grid parts            | Read-only virtual grid, selection, column resizing, group and tree rows and cell renderers | done    |
+| `NodeGraph`, `NodeCard`                 | Workflow node graph and the current node card                                              | batch 4 |
+| `BoardColumn`, `BoardCard`              | Board                                                                                      | batch 4 |
+| `CommentComposer`, `ActivityItem`       | Comments and activity                                                                      | batch 4 |
+| `AgentRunPanel`                         | Agent plan steps with run controls                                                         | batch 4 |
+| `Breadcrumb`                            | Drawer and page breadcrumb                                                                 | batch 2 |
+
+### Grid G1
+
+The five UI/Grid stories exercise the parts together. `GridFrame` shows the caller's `emptyText` for zero rows. The leading column has a named check-square icon, a 40 px minimum and room for the measured largest formatted number. The frozen region reserves 96 px for scrolling columns. A narrow frame scrolls around the minimum table width. Option slots allow 80 px per tag, a 4 px gap and 40 px for overflow when needed. Group toggles expose their expanded state on the button in a flat grid. Tree rows expose it on the row as well. Loaded titles use a body `th`, and unloaded rows contain ordinary cells with skeletons. Menus use `gridRef` to return focus to the table.
+
+`@aster/grid` exports `Grid`, `GridProps`, `GridColumn`, `CellContent` and `DisplayRow`. See [the grid contract](grid.md) for the server-ordered display window and key bindings. Table 9.3.1 supplies column sizing, pinning and row selection. Virtual Core 3.21.0 publishes immutable snapshots through `useSyncExternalStore` for rows and unpinned columns. The range callback receives a zero-based half-open interval with overscan. A detached active cell stays mounted outside that interval.
+
+- `GridRoot`, `GridHeader`, `GridBody`, `GridRow`, `GridCell` and `GridSpacer` own native table markup. The focusable table exposes `grid` or `treegrid` and the active descendant. Use `tree` to identify a hierarchy across unloaded windows. Every tree item supplies authoritative one-based `posInSet` and sibling `setSize`, including leaves outside a complete window. The scrollport is 30 rem high. Group rows use 2.75 rem and a single cell with `aria-colspan`. Rows and headers have implicit roles. Pass the visible column title as `GridCell.headerLabel` to name the header separately from its menu and resize value.
+- `GridHeaderLabel`, `GridSelection`, `GridToggle`, `GridIndent`, `GridValue`, `GridOptions` and `GridCount` render the content. `GridHint` uses a shared Base UI tooltip for full values on hover and active cells. Its button stays outside the tab sequence. Links open once through pointer-down, Enter or assistive click. Right and Left expand and collapse linked parents. Leaves reserve the disclosure slot. Ascending uses `ArrowUp` and descending uses `ChevronDown`. Checkbox and Menu accept `inGrid` to keep their triggers outside the tab sequence.
+- The first pinned column combines the checkbox with the optional one-based row number. The title comes next, followed by any additional pinned columns. Supply `selectionHeader`, `formatRowNumber`, `formatCount` and a separate pluralized group `countLabel`. Pass localized `overflowText` and `overflowLabel` for option overflow. Only Avatar marks a derived initial with `translate="no"`.
+- `ResizeHandle` captures its own pointer and previews a bounded width until release. F2 focuses the active column's separator or the title separator from the leading column. Left and Right adjust by 8 px, or 32 px with Shift. Enter and Escape restore grid focus. Enter on the active column header opens its menu, which adjusts by 8 px and returns focus to that header. Ctrl+Home returns to the first column header. F2 reveals the separator and keeps it in view. Escape cancels an active drag. Supply `resizeLabel`, `resizeMenu`, `narrowLabel` and `widenLabel`.
+- `useGridMetrics()` supplies the header and row sample refs for Core observation. The adapter subtracts sticky areas from the viewport and publishes only current-count ranges. `useDensity()` reads the nearest Scope density and the grid remeasures on change. `useGridFocus()` and `useHandleFocus()` expose the corresponding ref and a focus callback without moving DOM operations into the renderer.
 
 ### Shell
 
