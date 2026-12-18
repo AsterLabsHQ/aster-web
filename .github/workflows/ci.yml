@@ -75,6 +75,13 @@ jobs:
           if-no-files-found: error
           name: shard-${{ matrix.shard }}
           path: shards/*.json
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          if-no-files-found: ignore
+          name: browser-failures-${{ matrix.shard }}
+          path: test-results/**/*.png
+          retention-days: 7
   gate:
     name: CI Gate (Required Status Check)
     needs: [foundation, supply, browser]

@@ -333,8 +333,8 @@ All strings come from the i18n catalogs. Person names follow the Avatar data rul
 
 ### Known limits (T1)
 
-- **Calendar year domain (P3-26):** `calendar.ts` targets standard 4-digit Gregorian civil years (`0000`–`9999`). Signed negative years and 5+-digit years are outside the supported scheduling domain (`formatCalendarDate` pads to 4 characters without separate sign handling).
-- **Extreme lane and canvas extents (P3-27):** Geometry bounds cap `--lane-height` at `65,536 px` (above ~2,047 simultaneously overlapping sub-lanes in comfortable density) and horizontal/vertical canvas coordinates at `16,777,216 px`. Coordinate rebasing is deferred until larger extents are needed.
+- **Calendar year domain:** `calendar.ts` targets standard 4-digit Gregorian civil years (`0000`–`9999`). Signed negative years and 5+-digit years are outside the supported scheduling domain (`formatCalendarDate` pads to 4 characters without separate sign handling).
+- **Extreme lane and canvas extents:** Geometry bounds cap `--lane-height` at `65,536 px` (above ~2,047 simultaneously overlapping sub-lanes in comfortable density) and horizontal/vertical canvas coordinates at `16,777,216 px`. Coordinate rebasing is deferred until larger extents are needed.
 
 The T2 and T3 contracts follow after T1 ships. They cover these server needs:
 
