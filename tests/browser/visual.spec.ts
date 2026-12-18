@@ -2717,34 +2717,125 @@ async function readMotionTokens(page: Page): Promise<ResolvedMotionTokens> {
   return tokens
 }
 
-async function recordHorizontalScrollSteps(
-  strip: Locator,
-  act: () => Promise<void>,
-  expectedTarget: number,
-): Promise<readonly number[]> {
-  await strip.evaluate((el) => {
-    const tracked = el as HTMLElement & { __scrollSteps?: number[] }
-    tracked.__scrollSteps = []
-    el.addEventListener(
-      'scroll',
-      () => {
-        const rounded = Math.round(el.scrollLeft)
-        const list = tracked.__scrollSteps
-        if (list && list.at(-1) !== rounded) list.push(rounded)
-      },
-      { passive: true },
-    )
+type RecordedScrollOptions = {
+  readonly left?: number
+  readonly top?: number
+  readonly behavior?: ScrollBehavior
+}
+
+type RecordedScrollCall = {
+  readonly target: string
+  readonly options: RecordedScrollOptions
+}
+
+type ScrollRecorderWindow = Window & {
+  __asterScrollCalls?: RecordedScrollCall[]
+}
+
+async function installScrollRecorder(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const win = window as ScrollRecorderWindow
+    win.__asterScrollCalls = []
+
+    const describeTarget = (el: Element): string =>
+      el.getAttribute('data-testid') ?? el.getAttribute('role') ?? el.localName
+
+    const normalizeOptions = (
+      first?: ScrollToOptions | number,
+      second?: number,
+    ): RecordedScrollOptions => {
+      if (typeof first === 'number') {
+        return {
+          left: first,
+          ...(typeof second === 'number' ? { top: second } : {}),
+        }
+      }
+      if (first !== undefined) {
+        return {
+          ...(typeof first.left === 'number' ? { left: first.left } : {}),
+          ...(typeof first.top === 'number' ? { top: first.top } : {}),
+          ...(typeof first.behavior === 'string'
+            ? { behavior: first.behavior }
+            : {}),
+        }
+      }
+      return {}
+    }
+
+    const pushCall = (
+      el: Element,
+      first?: ScrollToOptions | number,
+      second?: number,
+    ) => {
+      const list = win.__asterScrollCalls ?? []
+      win.__asterScrollCalls = list
+      list.push({
+        target: describeTarget(el),
+        options: normalizeOptions(first, second),
+      })
+    }
+
+    const scrollToFn: unknown = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollTo',
+    )?.value
+    const scrollByFn: unknown = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollBy',
+    )?.value
+    if (typeof scrollToFn !== 'function' || typeof scrollByFn !== 'function')
+      throw Error('Missing Element.prototype scroll methods')
+
+    Element.prototype.scrollTo = function (
+      this: Element,
+      first?: ScrollToOptions | number,
+      second?: number,
+    ) {
+      pushCall(this, first, second)
+      const args =
+        typeof first === 'number'
+          ? [first, second ?? 0]
+          : first !== undefined
+            ? [first]
+            : []
+      Reflect.apply(scrollToFn, this, args)
+    }
+
+    Element.prototype.scrollBy = function (
+      this: Element,
+      first?: ScrollToOptions | number,
+      second?: number,
+    ) {
+      pushCall(this, first, second)
+      const args =
+        typeof first === 'number'
+          ? [first, second ?? 0]
+          : first !== undefined
+            ? [first]
+            : []
+      Reflect.apply(scrollByFn, this, args)
+    }
   })
-  await act()
-  await expect
-    .poll(() =>
-      strip.evaluate(
-        (el, target) => Math.abs(el.scrollLeft - target) <= 2,
-        expectedTarget,
-      ),
-    )
-    .toBe(true)
-  await strip.page().evaluate(
+}
+
+async function clearScrollCalls(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const win = window as ScrollRecorderWindow
+    win.__asterScrollCalls = []
+  })
+}
+
+async function readScrollCalls(
+  page: Page,
+): Promise<readonly RecordedScrollCall[]> {
+  return page.evaluate(() => {
+    const win = window as ScrollRecorderWindow
+    return win.__asterScrollCalls ? [...win.__asterScrollCalls] : []
+  })
+}
+
+async function flushScrollObservers(page: Page): Promise<void> {
+  await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
         requestAnimationFrame(() => {
@@ -2754,16 +2845,14 @@ async function recordHorizontalScrollSteps(
         })
       }),
   )
-  return strip.evaluate((el) => {
-    const tracked = el as HTMLElement & { __scrollSteps?: number[] }
-    return tracked.__scrollSteps ?? []
-  })
 }
 
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 
   storyTest('motion @smoke', async ({ page, browserName, storybook }) => {
+    await installScrollRecorder(page)
+
     // 1. Live usePrefersReducedMotion subscription via matchMedia('change').
     await page.goto(
       storybook +
@@ -3160,28 +3249,56 @@ storyTest.describe(() => {
     })
     expect(timelineDataSurface).toEqual({ badDurations: [], badAnimations: [] })
 
-    // 4. Smooth navigation in no-preference: Today button & cluster chooser produce > 1 intermediate scrollLeft,
-    // while keyboard focus reveal stays single-step instant!
+    // 4. Smooth navigation contract in no-preference: Today button & cluster chooser call scrollTo with behavior: 'smooth' and exact left,
+    // while keyboard focus reveal never uses 'smooth'.
     const middleStrip = page.getByTestId('timeline-horizontal-strip')
     const vpWidth = await page
       .getByTestId('timeline-viewport')
       .evaluate((el) => el.clientWidth)
     const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
-    const todaySteps = await recordHorizontalScrollSteps(
-      middleStrip,
-      () => page.getByRole('button', { name: 'Today' }).click(),
-      expectedTodayLeft,
-    )
-    expect(todaySteps.length).toBeGreaterThan(1)
+    await clearScrollCalls(page)
+    await page.getByRole('button', { name: 'Today' }).click()
+    await expect
+      .poll(() => middleStrip.evaluate((el) => el.scrollLeft))
+      .toBe(expectedTodayLeft)
+    await flushScrollObservers(page)
+    const todayCalls = await readScrollCalls(page)
+    expect(
+      todayCalls.filter((call) => call.options.behavior === 'smooth'),
+    ).toEqual([
+      {
+        target: 'timeline-horizontal-strip',
+        options: { left: expectedTodayLeft, behavior: 'smooth' },
+      },
+    ])
+    expect(todayCalls[0]).toEqual({
+      target: 'timeline-horizontal-strip',
+      options: { left: expectedTodayLeft, behavior: 'smooth' },
+    })
+    expect(
+      todayCalls.every(
+        (call) =>
+          call.target === 'timeline-horizontal-strip' &&
+          call.options.left === expectedTodayLeft,
+      ),
+    ).toBe(true)
 
-    // Keyboard reveal in no-preference MUST stay instant (single scroll step): active bar is p0-a (x = 80..360), currently offscreen left!
+    // Keyboard reveal in no-preference MUST stay instant (records no 'smooth' call): active bar is p0-a (x = 80..360), currently offscreen left.
     const peopleTable = page.getByRole('grid', { name: 'People schedule' })
-    const keyboardSteps = await recordHorizontalScrollSteps(
-      middleStrip,
-      () => peopleTable.focus(),
-      80,
-    )
-    expect(keyboardSteps).toHaveLength(1)
+    await clearScrollCalls(page)
+    await peopleTable.focus()
+    const keyboardCalls = await readScrollCalls(page)
+    expect(keyboardCalls.length).toBeGreaterThan(0)
+    expect(
+      keyboardCalls.some((call) => call.options.behavior === 'smooth'),
+    ).toBe(false)
+    expect(keyboardCalls).toEqual([
+      {
+        target: 'timeline-horizontal-strip',
+        options: { left: 80, behavior: 'auto' },
+      },
+    ])
+    expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
 
     // Cluster chooser pick on scrollable Week scale (lane 1 milestones at center 430 -> smooth scroll from 0).
     await page.setViewportSize({ width: 800, height: 600 })
@@ -3204,16 +3321,35 @@ storyTest.describe(() => {
       .getByRole('button', { name: '2 overlapping items' })
       .click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    const clusterSteps = await recordHorizontalScrollSteps(
-      scalesStrip,
-      () =>
-        page
-          .getByRole('dialog')
-          .getByRole('button', { name: /Review team permissions/ })
-          .click(),
-      expectedClusterTarget,
-    )
-    expect(clusterSteps.length).toBeGreaterThan(1)
+    await clearScrollCalls(page)
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Review team permissions/ })
+      .click()
+    await expect
+      .poll(() => scalesStrip.evaluate((el) => el.scrollLeft))
+      .toBe(expectedClusterTarget)
+    await flushScrollObservers(page)
+    const clusterCalls = await readScrollCalls(page)
+    expect(
+      clusterCalls.filter((call) => call.options.behavior === 'smooth'),
+    ).toEqual([
+      {
+        target: 'timeline-horizontal-strip',
+        options: { left: expectedClusterTarget, behavior: 'smooth' },
+      },
+    ])
+    expect(clusterCalls[0]).toEqual({
+      target: 'timeline-horizontal-strip',
+      options: { left: expectedClusterTarget, behavior: 'smooth' },
+    })
+    expect(
+      clusterCalls.every(
+        (call) =>
+          call.target === 'timeline-horizontal-strip' &&
+          call.options.left === expectedClusterTarget,
+      ),
+    ).toBe(true)
 
     // 5. Skeleton pulse & overlay entry transitions in no-preference.
     await page.goto(
@@ -3252,6 +3388,8 @@ storyTest.describe(() => {
     storyTest.use({ reducedMotion: 'reduce' })
 
     storyTest('motion-reduce @smoke', async ({ page, storybook }) => {
+      await installScrollRecorder(page)
+
       await page.goto(
         storybook +
           '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
@@ -3329,22 +3467,45 @@ storyTest.describe(() => {
         ).toBe(true)
       }
 
-      // Today button & cluster chooser jump in a single step under reduce.
+      // Today button, keyboard reveal & cluster chooser under reduce: record 'auto' or 'instant' (never 'smooth') and land in a single step.
       await page.goto(
         storybook +
           '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
       )
       const middleStrip = page.getByTestId('timeline-horizontal-strip')
+      await expect(middleStrip).toBeVisible()
       const vpWidth = await page
         .getByTestId('timeline-viewport')
         .evaluate((el) => el.clientWidth)
       const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
-      const todayReducedSteps = await recordHorizontalScrollSteps(
-        middleStrip,
-        () => page.getByRole('button', { name: 'Today' }).click(),
+      await clearScrollCalls(page)
+      await page.getByRole('button', { name: 'Today' }).click()
+      expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(
         expectedTodayLeft,
       )
-      expect(todayReducedSteps).toHaveLength(1)
+      const todayReducedCalls = await readScrollCalls(page)
+      expect(todayReducedCalls).toHaveLength(1)
+      expect(todayReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
+      expect(todayReducedCalls[0]?.options.left).toBe(expectedTodayLeft)
+      expect(['auto', 'instant']).toContain(
+        todayReducedCalls[0]?.options.behavior,
+      )
+      expect(todayReducedCalls[0]?.options.behavior).not.toBe('smooth')
+
+      await flushScrollObservers(page)
+      const peopleTable = page.getByRole('grid', { name: 'People schedule' })
+      await clearScrollCalls(page)
+      await peopleTable.focus()
+      expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
+      const keyboardReducedCalls = await readScrollCalls(page)
+      expect(keyboardReducedCalls).toHaveLength(1)
+      expect(
+        keyboardReducedCalls.some((call) => call.options.behavior === 'smooth'),
+      ).toBe(false)
+      expect(keyboardReducedCalls[0]).toEqual({
+        target: 'timeline-horizontal-strip',
+        options: { left: 80, behavior: 'auto' },
+      })
 
       await page.setViewportSize({ width: 800, height: 600 })
       await page.goto(
@@ -3365,18 +3526,24 @@ storyTest.describe(() => {
         .getByRole('button', { name: '2 overlapping items' })
         .click()
       await expect(page.getByRole('dialog')).toBeVisible()
-      const clusterReducedSteps = await recordHorizontalScrollSteps(
-        scalesStrip,
-        () =>
-          page
-            .getByRole('dialog')
-            .getByRole('button', {
-              name: /Review team permissions/,
-            })
-            .click(),
+      await clearScrollCalls(page)
+      await page
+        .getByRole('dialog')
+        .getByRole('button', {
+          name: /Review team permissions/,
+        })
+        .click()
+      const clusterReducedCalls = await readScrollCalls(page)
+      expect(clusterReducedCalls).toHaveLength(1)
+      expect(clusterReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
+      expect(clusterReducedCalls[0]?.options.left).toBe(expectedClusterTarget)
+      expect(['auto', 'instant']).toContain(
+        clusterReducedCalls[0]?.options.behavior,
+      )
+      expect(clusterReducedCalls[0]?.options.behavior).not.toBe('smooth')
+      expect(await scalesStrip.evaluate((el) => el.scrollLeft)).toBe(
         expectedClusterTarget,
       )
-      expect(clusterReducedSteps).toHaveLength(1)
     })
   })
 })
