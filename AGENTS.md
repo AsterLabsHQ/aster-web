@@ -97,7 +97,28 @@ These requirements also apply to future capabilities. Review all indirect user-f
 - `grid` and `timeline` take rows, columns, dates, and callbacks only. No session, no generated DTOs, no per-cell store subscriptions.
 - Run in Workers: ELK layout, Gantt edge routing, paste parsing, import preview, upload chunking. Every Worker call is cancellable.
 - Long sessions must stay flat. Use bounded caches and window eviction. Release canvases, Workers, and Yjs documents on unmount.
-- React Compiler: use `useWatch`, never `watch()`. Components that call `useReactTable`/`useVirtualizer` must be verified in production builds. Do not assume manual memoization is never needed.
+- React Compiler: use `useWatch`, never `watch()`. Components that call `useReactTable` must be verified in production builds. Do not assume manual memoization is never needed.
+- **Virtualization:** use only the shared window adapter in `@aster/grid`.
+  - It wraps `@tanstack/virtual-core` and publishes immutable snapshots through `useSyncExternalStore`.
+  - Never read a mutable virtualizer, observer or ref during render.
+  - Never copy an adapter, probe or range helper into another package; export it once and import it.
+- **Scrolling:**
+  - **Native scrolling.** Content moves by native scrolling. Never position content from scroll events (`translate`, `top` or offset variables written per scroll); that is a scroll-linked effect, and it lags under async panning.
+  - **Sticky regions.** Pin them with `position: sticky`. Every wrapper between the sticky element and its scroller uses `overflow-x: clip` / `overflow-y: visible`.
+  - **Shared axes.** When several regions share an axis, one native scroller owns it. JavaScript may follow a secondary axis only from a native owner, such as a scrollbar strip.
+  - **Wheel forwarding.** Forwarding goes only through the single approved wheel bridge in `@aster/ui`. Never call `preventDefault` on wheel or touch.
+- **Measurement:**
+  - Layout sizes come from tokens in CSS and are measured from probes in scope. Never write a layout pixel constant in TypeScript; never guess a size "until measured".
+  - An axis stays disabled until its measurements are positive.
+  - Measurements are invalidated when density, root font size or the layout inputs change.
+- **Windowed data:**
+  - A windowed source carries an explicit result identity and a layout revision.
+  - The client distinguishes unloaded, known-empty and loaded rows.
+  - Range reports are exact half-open windows, deduplicated per result.
+  - A pending keyboard move is bound to the result it started in, and cancelled when that result is replaced.
+- **State ownership:**
+  - Each piece of interactive state has exactly one owner, for example the active row, the cursor or the pending move.
+  - Props that combine modes are discriminated unions, so an invalid combination does not type-check.
 
 ### Resource lifecycle
 
@@ -147,12 +168,27 @@ These requirements also apply to future capabilities. Review all indirect user-f
 
 - Domain code composes `@aster/ui` components and layout primitives. Visual styling comes only from `ui` variants. See `packages/ui/AGENTS.md`.
 - Every drag interaction has a keyboard path and a menu path. Target WCAG 2.2 AA.
+- **APG patterns.** Each interactive widget follows one named [APG pattern](https://www.w3.org/WAI/ARIA/apg/patterns/) exactly: roles, states, keys and focus movement. Name the pattern in the component's documentation and record every deviation there with its reason. Examples:
+  - grid and treegrid: one tab stop with `aria-activedescendant`;
+  - window splitter: `aria-controls`, and Enter collapses or restores the pane.
+- **Reveal the active item.** Bring the active item fully into view on both axes, including any sub-row offset:
+  - when focus enters the widget;
+  - on keyboard selection;
+  - on a mode switch;
+  - before opening its detail.
+- **Pointer targets.** They are at least 24 × 24 CSS px and are sized independently of painted geometry. Targets that overlap get a shared chooser, and each item keeps its own keyboard cell.
+- **Indicators.** Every focus, selection and active indicator has a contrast pair in `packages/tokens/src/contrast.json` against the surfaces it actually sits on, in both themes.
+- **Width pressure.** The primary text keeps its space first. Metadata drops in a documented order. Full values stay reachable through a hint or detail, without adding tab stops.
 - Use a toast only for a result the user cannot see where they acted. Show persistent errors inline.
 
 ### Tests
 
 - Test behavior through roles and visible text with `user-event`. No existence-only or snapshot-only tests, no sleeps. Use fake timers or condition-based waits.
 - When adding a gate rule, include a passing fixture and a failing fixture.
+- A test must fail when the behavior breaks. Checking an attribute, an ID suffix or a final style is not proof.
+  - **Positions:** measure the same connected nodes before and after the action.
+  - **Focus and accessible names:** resolve the referenced element and check that focus is inside it, it has the right name, and it intersects the viewport.
+  - **Ranges:** assert exact bounds. Deliver data only for the windows that were reported.
 
 ## Boundaries
 
@@ -165,7 +201,10 @@ These requirements also apply to future capabilities. Review all indirect user-f
 **Ask first**
 
 - Adding or upgrading a dependency. New dependencies also go into the pnpm catalog and the entry allowlist.
-- Adding a gate exception.
+- Adding a gate exception. If a gate blocks the work, **stop and report**: give the rule ID, file:line and the need. Do not work around it.
+  - **Owner-scoped.** An approved capability is scoped to its owner file and element.
+  - **Symbol-checked.** Receivers and handlers are matched by symbol identity, not by text or member name.
+  - **Fixtures.** It ships with passing and failing fixtures in every check that enforces it.
 - Changing the dependency matrix or a package's public API.
 - Deleting files.
 - Running heavy whole-repo jobs locally.

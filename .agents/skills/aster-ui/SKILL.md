@@ -40,6 +40,15 @@ Use this skill to build or change anything a user sees in aster-web.
 7. **People and agents:** show people with the person avatar and agents with the agent avatar. Never show an agent with a person tint.
 8. **Strings:** every string is an i18n key in both zh-CN and en. Long English labels must still fit. Truncate with an ellipsis, and never wrap table cells.
 9. **Accessibility:** every drag has a keyboard path and a menu path. Icon-only buttons have an `aria-label`.
+   - Follow one named APG pattern per widget.
+   - Reveal the active item on focus entry and on selection.
+   - Size pointer targets at least 24 × 24 px, independently of what is painted.
+10. **Sizes are measured, not guessed.**
+    - Put layout sizes in tokens and read them in CSS.
+    - TypeScript reads sizes from probes; it never holds pixel constants.
+    - Content scrolls natively; sticky regions use `overflow-x: clip` wrappers.
+    - See the rendering rules in the root `AGENTS.md`.
+11. **Narrow space.** Primary text keeps its room first, and metadata drops in a documented order. Full values stay reachable without adding tab stops.
 
 ## Verify
 
@@ -65,4 +74,10 @@ Before handing off, look at the result in both themes, both densities and both l
 - [ ] Type uses the role steps (`text-body` by default), weights 400, 500 and 600 only, and tabular figures for numbers.
 - [ ] Each header or drawer section has at most one primary button. No button is fully round.
 - [ ] Checked in both themes, both densities, zh-CN and en, with the keyboard path and focus-visible.
+- [ ] No scroll-linked positioning.
+- [ ] No pixel constants in TypeScript. Axes stay disabled until measured.
+- [ ] No copied adapters or helpers.
+- [ ] Every focus, selection and active indicator has a tested contrast pair on its real surfaces.
+- [ ] Tests fail when behavior breaks: same-node positions, exact ranges, and focus really inside the expected element.
+- [ ] Any gate that blocked the work was reported, not worked around.
 - [ ] The design system document and the stories are updated if a role, pattern or glyph was added.
