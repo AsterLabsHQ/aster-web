@@ -1,0 +1,799 @@
+// Generated from generate.mjs
+export const colorReference = {
+  light: {
+    background: {
+      alias: '{primitive.gray.light.2}',
+      value: '#f7f8fa',
+    },
+    foreground: {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    shell: {
+      alias: '{primitive.gray.light.3}',
+      value: '#f4f5f7',
+    },
+    'shell-hover': {
+      alias: '{primitive.gray.light.5}',
+      value: '#eceef1',
+    },
+    sidebar: {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    card: {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'card-foreground': {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    popover: {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'popover-foreground': {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    tooltip: {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    'tooltip-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    sunken: {
+      alias: '{primitive.gray.light.1}',
+      value: '#fafbfc',
+    },
+    muted: {
+      alias: '{primitive.gray.light.4}',
+      value: '#f0f1f4',
+    },
+    'muted-hover': {
+      alias: '{primitive.gray.light.5}',
+      value: '#eceef1',
+    },
+    'muted-foreground': {
+      alias: '{primitive.gray.light.11}',
+      value: '#5c636e',
+    },
+    placeholder: {
+      alias: '{primitive.gray.light.10}',
+      value: '#6b727d',
+    },
+    'faint-foreground': {
+      alias: '{primitive.gray.light.10}',
+      value: '#6b727d',
+    },
+    accent: {
+      alias: '{primitive.gray.light.4}',
+      value: '#f0f1f4',
+    },
+    'accent-foreground': {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    secondary: {
+      alias: '{primitive.gray.light.4}',
+      value: '#f0f1f4',
+    },
+    'secondary-hover': {
+      alias: '{primitive.gray.light.5}',
+      value: '#eceef1',
+    },
+    'secondary-foreground': {
+      alias: '{primitive.gray.light.12}',
+      value: '#1c2026',
+    },
+    border: {
+      alias: '{primitive.gray.light.6}',
+      value: '#e3e5e9',
+    },
+    'border-subtle': {
+      alias: '{primitive.gray.light.5}',
+      value: '#eceef1',
+    },
+    'border-strong': {
+      alias: '{primitive.gray.light.9}',
+      value: '#868d98',
+    },
+    input: {
+      alias: '{primitive.gray.light.9}',
+      value: '#868d98',
+    },
+    ring: {
+      alias: '{primitive.indigo.light.9}',
+      value: '#4b5bdc',
+    },
+    scrim: {
+      alias: '{primitive.scrim.light}',
+      value: '#14182066',
+    },
+    primary: {
+      alias: '{primitive.indigo.light.9}',
+      value: '#4b5bdc',
+    },
+    'primary-hover': {
+      alias: '{primitive.indigo.light.10}',
+      value: '#3846b8',
+    },
+    'primary-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    link: {
+      alias: '{primitive.indigo.light.11}',
+      value: '#3846b8',
+    },
+    selected: {
+      alias: '{primitive.indigo.light.3}',
+      value: '#eef0fd',
+    },
+    'selected-hover': {
+      alias: '{primitive.indigo.light.2}',
+      value: '#f3f5fe',
+    },
+    'selected-foreground': {
+      alias: '{primitive.indigo.light.11}',
+      value: '#3846b8',
+    },
+    destructive: {
+      alias: '{primitive.red.light.9}',
+      value: '#c4282d',
+    },
+    'destructive-hover': {
+      alias: '{primitive.red.light.10}',
+      value: '#ab2328',
+    },
+    'destructive-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'destructive-subtle': {
+      alias: '{primitive.red.light.3}',
+      value: '#fde7e7',
+    },
+    'destructive-text': {
+      alias: '{primitive.red.light.11}',
+      value: '#a82424',
+    },
+    warning: {
+      alias: '{primitive.orange.light.9}',
+      value: '#b35a00',
+    },
+    'warning-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'warning-subtle': {
+      alias: '{primitive.orange.light.3}',
+      value: '#fdeedd',
+    },
+    'warning-text': {
+      alias: '{primitive.orange.light.11}',
+      value: '#95510a',
+    },
+    success: {
+      alias: '{primitive.green.light.9}',
+      value: '#1a7a42',
+    },
+    'success-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'success-subtle': {
+      alias: '{primitive.green.light.3}',
+      value: '#e4f5e9',
+    },
+    'success-text': {
+      alias: '{primitive.green.light.11}',
+      value: '#1e6b3a',
+    },
+    info: {
+      alias: '{primitive.blue.light.9}',
+      value: '#2a5bc7',
+    },
+    'info-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'info-subtle': {
+      alias: '{primitive.blue.light.3}',
+      value: '#e5efff',
+    },
+    'info-text': {
+      alias: '{primitive.blue.light.11}',
+      value: '#1f4fae',
+    },
+    'option-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'type-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'type-requirement': {
+      alias: '{primitive.category.violet}',
+      value: '#6e5ce6',
+    },
+    'type-defect': {
+      alias: '{primitive.category.crimson}',
+      value: '#e5484d',
+    },
+    'type-iteration': {
+      alias: '{primitive.indigo.light.9}',
+      value: '#4b5bdc',
+    },
+    'type-version': {
+      alias: '{primitive.category.amber}',
+      value: '#c27c00',
+    },
+    'type-topic': {
+      alias: '{primitive.category.tangerine}',
+      value: '#e0661a',
+    },
+    'type-chart': {
+      alias: '{primitive.category.jade}',
+      value: '#2fa362',
+    },
+    'type-home': {
+      alias: '{primitive.category.sky}',
+      value: '#3b82f6',
+    },
+    'option-gray': {
+      alias: '{primitive.gray.light.11}',
+      value: '#5c636e',
+    },
+    'option-gray-subtle': {
+      alias: '{primitive.gray.light.4}',
+      value: '#f0f1f4',
+    },
+    'option-gray-text': {
+      alias: '{primitive.gray.light.11}',
+      value: '#5c636e',
+    },
+    'option-blue': {
+      alias: '{primitive.blue.light.9}',
+      value: '#2a5bc7',
+    },
+    'option-blue-subtle': {
+      alias: '{primitive.blue.light.3}',
+      value: '#e5efff',
+    },
+    'option-blue-text': {
+      alias: '{primitive.blue.light.11}',
+      value: '#1f4fae',
+    },
+    'option-green': {
+      alias: '{primitive.green.light.9}',
+      value: '#1a7a42',
+    },
+    'option-green-subtle': {
+      alias: '{primitive.green.light.3}',
+      value: '#e4f5e9',
+    },
+    'option-green-text': {
+      alias: '{primitive.green.light.11}',
+      value: '#1e6b3a',
+    },
+    'option-orange': {
+      alias: '{primitive.orange.light.9}',
+      value: '#b35a00',
+    },
+    'option-orange-subtle': {
+      alias: '{primitive.orange.light.3}',
+      value: '#fdeedd',
+    },
+    'option-orange-text': {
+      alias: '{primitive.orange.light.11}',
+      value: '#95510a',
+    },
+    'option-purple': {
+      alias: '{primitive.purple.light.9}',
+      value: '#6a46c8',
+    },
+    'option-purple-subtle': {
+      alias: '{primitive.purple.light.3}',
+      value: '#efe9fc',
+    },
+    'option-purple-text': {
+      alias: '{primitive.purple.light.11}',
+      value: '#5a36a8',
+    },
+    'option-teal': {
+      alias: '{primitive.teal.light.9}',
+      value: '#0d7a6f',
+    },
+    'option-teal-subtle': {
+      alias: '{primitive.teal.light.3}',
+      value: '#ddf3f1',
+    },
+    'option-teal-text': {
+      alias: '{primitive.teal.light.11}',
+      value: '#11665e',
+    },
+    'option-red': {
+      alias: '{primitive.red.light.9}',
+      value: '#c4282d',
+    },
+    'option-red-subtle': {
+      alias: '{primitive.red.light.3}',
+      value: '#fde7e7',
+    },
+    'option-red-text': {
+      alias: '{primitive.red.light.11}',
+      value: '#a82424',
+    },
+    'option-yellow': {
+      alias: '{primitive.yellow.light.9}',
+      value: '#8a6500',
+    },
+    'option-yellow-subtle': {
+      alias: '{primitive.yellow.light.3}',
+      value: '#fbf3d0',
+    },
+    'option-yellow-text': {
+      alias: '{primitive.yellow.light.11}',
+      value: '#715300',
+    },
+    'avatar-1': {
+      alias: '{semantic.color.option-blue-subtle}',
+      value: '#e5efff',
+    },
+    'avatar-1-foreground': {
+      alias: '{semantic.color.option-blue-text}',
+      value: '#1f4fae',
+    },
+    'avatar-2': {
+      alias: '{semantic.color.option-green-subtle}',
+      value: '#e4f5e9',
+    },
+    'avatar-2-foreground': {
+      alias: '{semantic.color.option-green-text}',
+      value: '#1e6b3a',
+    },
+    'avatar-3': {
+      alias: '{semantic.color.option-orange-subtle}',
+      value: '#fdeedd',
+    },
+    'avatar-3-foreground': {
+      alias: '{semantic.color.option-orange-text}',
+      value: '#95510a',
+    },
+    'avatar-4': {
+      alias: '{semantic.color.option-purple-subtle}',
+      value: '#efe9fc',
+    },
+    'avatar-4-foreground': {
+      alias: '{semantic.color.option-purple-text}',
+      value: '#5a36a8',
+    },
+    'avatar-5': {
+      alias: '{semantic.color.option-teal-subtle}',
+      value: '#ddf3f1',
+    },
+    'avatar-5-foreground': {
+      alias: '{semantic.color.option-teal-text}',
+      value: '#11665e',
+    },
+    'avatar-6': {
+      alias: '{semantic.color.option-yellow-subtle}',
+      value: '#fbf3d0',
+    },
+    'avatar-6-foreground': {
+      alias: '{semantic.color.option-yellow-text}',
+      value: '#715300',
+    },
+    'table-row-hover': {
+      alias: '{primitive.gray.light.3}',
+      value: '#f4f5f7',
+    },
+    'table-row-selected': {
+      alias: '{primitive.indigo.light.2}',
+      value: '#f3f5fe',
+    },
+  },
+  dark: {
+    background: {
+      alias: '{primitive.gray.dark.2}',
+      value: '#131519',
+    },
+    foreground: {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    shell: {
+      alias: '{primitive.gray.dark.1}',
+      value: '#0f1115',
+    },
+    'shell-hover': {
+      alias: '{primitive.gray.dark.4}',
+      value: '#1c1f25',
+    },
+    sidebar: {
+      alias: '{primitive.gray.dark.3}',
+      value: '#17191e',
+    },
+    card: {
+      alias: '{primitive.gray.dark.3}',
+      value: '#17191e',
+    },
+    'card-foreground': {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    popover: {
+      alias: '{primitive.gray.dark.5}',
+      value: '#1e2127',
+    },
+    'popover-foreground': {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    tooltip: {
+      alias: '{primitive.gray.dark.8}',
+      value: '#3a3f48',
+    },
+    'tooltip-foreground': {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    sunken: {
+      alias: '{primitive.gray.dark.4}',
+      value: '#1c1f25',
+    },
+    muted: {
+      alias: '{primitive.gray.dark.6}',
+      value: '#23262d',
+    },
+    'muted-hover': {
+      alias: '{primitive.gray.dark.7}',
+      value: '#2a2e35',
+    },
+    'muted-foreground': {
+      alias: '{primitive.gray.dark.11}',
+      value: '#9aa1ac',
+    },
+    placeholder: {
+      alias: '{primitive.gray.dark.10}',
+      value: '#858c97',
+    },
+    'faint-foreground': {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    accent: {
+      alias: '{primitive.gray.dark.6}',
+      value: '#23262d',
+    },
+    'accent-foreground': {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    secondary: {
+      alias: '{primitive.gray.dark.6}',
+      value: '#23262d',
+    },
+    'secondary-hover': {
+      alias: '{primitive.gray.dark.7}',
+      value: '#2a2e35',
+    },
+    'secondary-foreground': {
+      alias: '{primitive.gray.dark.12}',
+      value: '#e8eaee',
+    },
+    border: {
+      alias: '{primitive.gray.dark.7}',
+      value: '#2a2e35',
+    },
+    'border-subtle': {
+      alias: '{primitive.gray.dark.6}',
+      value: '#23262d',
+    },
+    'border-strong': {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    input: {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    ring: {
+      alias: '{primitive.indigo.dark.11}',
+      value: '#9aa5ff',
+    },
+    scrim: {
+      alias: '{primitive.scrim.dark}',
+      value: '#000000a3',
+    },
+    primary: {
+      alias: '{primitive.indigo.dark.9}',
+      value: '#4b5bdc',
+    },
+    'primary-hover': {
+      alias: '{primitive.indigo.dark.10}',
+      value: '#4251cf',
+    },
+    'primary-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    link: {
+      alias: '{primitive.indigo.dark.11}',
+      value: '#9aa5ff',
+    },
+    selected: {
+      alias: '{primitive.indigo.dark.3}',
+      value: '#23284a',
+    },
+    'selected-hover': {
+      alias: '{primitive.indigo.dark.2}',
+      value: '#1d2140',
+    },
+    'selected-foreground': {
+      alias: '{primitive.indigo.dark.11}',
+      value: '#9aa5ff',
+    },
+    destructive: {
+      alias: '{primitive.red.dark.9}',
+      value: '#c4282d',
+    },
+    'destructive-hover': {
+      alias: '{primitive.red.dark.10}',
+      value: '#ab2328',
+    },
+    'destructive-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'destructive-subtle': {
+      alias: '{primitive.red.dark.3}',
+      value: '#3c1b1d',
+    },
+    'destructive-text': {
+      alias: '{primitive.red.dark.11}',
+      value: '#ff9f9f',
+    },
+    warning: {
+      alias: '{primitive.orange.dark.9}',
+      value: '#b35a00',
+    },
+    'warning-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'warning-subtle': {
+      alias: '{primitive.orange.dark.3}',
+      value: '#3a2613',
+    },
+    'warning-text': {
+      alias: '{primitive.orange.dark.11}',
+      value: '#f3b36f',
+    },
+    success: {
+      alias: '{primitive.green.dark.9}',
+      value: '#1a7a42',
+    },
+    'success-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'success-subtle': {
+      alias: '{primitive.green.dark.3}',
+      value: '#15301f',
+    },
+    'success-text': {
+      alias: '{primitive.green.dark.11}',
+      value: '#86d6a3',
+    },
+    info: {
+      alias: '{primitive.blue.dark.9}',
+      value: '#2a5bc7',
+    },
+    'info-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'info-subtle': {
+      alias: '{primitive.blue.dark.3}',
+      value: '#1a2b4d',
+    },
+    'info-text': {
+      alias: '{primitive.blue.dark.11}',
+      value: '#9dbcff',
+    },
+    'option-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'type-foreground': {
+      alias: '{primitive.white}',
+      value: '#ffffff',
+    },
+    'type-requirement': {
+      alias: '{primitive.category.violet}',
+      value: '#6e5ce6',
+    },
+    'type-defect': {
+      alias: '{primitive.category.crimson}',
+      value: '#e5484d',
+    },
+    'type-iteration': {
+      alias: '{primitive.indigo.dark.9}',
+      value: '#4b5bdc',
+    },
+    'type-version': {
+      alias: '{primitive.category.amber}',
+      value: '#c27c00',
+    },
+    'type-topic': {
+      alias: '{primitive.category.tangerine}',
+      value: '#e0661a',
+    },
+    'type-chart': {
+      alias: '{primitive.category.jade}',
+      value: '#2fa362',
+    },
+    'type-home': {
+      alias: '{primitive.category.sky}',
+      value: '#3b82f6',
+    },
+    'option-gray': {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    'option-gray-subtle': {
+      alias: '{primitive.gray.dark.4}',
+      value: '#1c1f25',
+    },
+    'option-gray-text': {
+      alias: '{primitive.gray.dark.11}',
+      value: '#9aa1ac',
+    },
+    'option-blue': {
+      alias: '{primitive.blue.dark.9}',
+      value: '#2a5bc7',
+    },
+    'option-blue-subtle': {
+      alias: '{primitive.blue.dark.3}',
+      value: '#1a2b4d',
+    },
+    'option-blue-text': {
+      alias: '{primitive.blue.dark.11}',
+      value: '#9dbcff',
+    },
+    'option-green': {
+      alias: '{primitive.green.dark.9}',
+      value: '#1a7a42',
+    },
+    'option-green-subtle': {
+      alias: '{primitive.green.dark.3}',
+      value: '#15301f',
+    },
+    'option-green-text': {
+      alias: '{primitive.green.dark.11}',
+      value: '#86d6a3',
+    },
+    'option-orange': {
+      alias: '{primitive.orange.dark.9}',
+      value: '#b35a00',
+    },
+    'option-orange-subtle': {
+      alias: '{primitive.orange.dark.3}',
+      value: '#3a2613',
+    },
+    'option-orange-text': {
+      alias: '{primitive.orange.dark.11}',
+      value: '#f3b36f',
+    },
+    'option-purple': {
+      alias: '{primitive.purple.dark.9}',
+      value: '#6a46c8',
+    },
+    'option-purple-subtle': {
+      alias: '{primitive.purple.dark.3}',
+      value: '#2a2148',
+    },
+    'option-purple-text': {
+      alias: '{primitive.purple.dark.11}',
+      value: '#c0aaff',
+    },
+    'option-teal': {
+      alias: '{primitive.teal.dark.9}',
+      value: '#0d7a6f',
+    },
+    'option-teal-subtle': {
+      alias: '{primitive.teal.dark.3}',
+      value: '#11312e',
+    },
+    'option-teal-text': {
+      alias: '{primitive.teal.dark.11}',
+      value: '#7dd8cc',
+    },
+    'option-red': {
+      alias: '{primitive.red.dark.9}',
+      value: '#c4282d',
+    },
+    'option-red-subtle': {
+      alias: '{primitive.red.dark.3}',
+      value: '#3c1b1d',
+    },
+    'option-red-text': {
+      alias: '{primitive.red.dark.11}',
+      value: '#ff9f9f',
+    },
+    'option-yellow': {
+      alias: '{primitive.yellow.dark.9}',
+      value: '#8a6500',
+    },
+    'option-yellow-subtle': {
+      alias: '{primitive.yellow.dark.3}',
+      value: '#33290f',
+    },
+    'option-yellow-text': {
+      alias: '{primitive.yellow.dark.11}',
+      value: '#e9c964',
+    },
+    'avatar-1': {
+      alias: '{semantic.color.option-blue-subtle}',
+      value: '#1a2b4d',
+    },
+    'avatar-1-foreground': {
+      alias: '{semantic.color.option-blue-text}',
+      value: '#9dbcff',
+    },
+    'avatar-2': {
+      alias: '{semantic.color.option-green-subtle}',
+      value: '#15301f',
+    },
+    'avatar-2-foreground': {
+      alias: '{semantic.color.option-green-text}',
+      value: '#86d6a3',
+    },
+    'avatar-3': {
+      alias: '{semantic.color.option-orange-subtle}',
+      value: '#3a2613',
+    },
+    'avatar-3-foreground': {
+      alias: '{semantic.color.option-orange-text}',
+      value: '#f3b36f',
+    },
+    'avatar-4': {
+      alias: '{semantic.color.option-purple-subtle}',
+      value: '#2a2148',
+    },
+    'avatar-4-foreground': {
+      alias: '{semantic.color.option-purple-text}',
+      value: '#c0aaff',
+    },
+    'avatar-5': {
+      alias: '{semantic.color.option-teal-subtle}',
+      value: '#11312e',
+    },
+    'avatar-5-foreground': {
+      alias: '{semantic.color.option-teal-text}',
+      value: '#7dd8cc',
+    },
+    'avatar-6': {
+      alias: '{semantic.color.option-yellow-subtle}',
+      value: '#33290f',
+    },
+    'avatar-6-foreground': {
+      alias: '{semantic.color.option-yellow-text}',
+      value: '#e9c964',
+    },
+    'table-row-hover': {
+      alias: '{primitive.gray.dark.4}',
+      value: '#1c1f25',
+    },
+    'table-row-selected': {
+      alias: '{primitive.indigo.dark.2}',
+      value: '#1d2140',
+    },
+  },
+} as const

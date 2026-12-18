@@ -1,6 +1,48 @@
 {
-  "test.tsx": {
-    "setup": "import {useMessages} from \"@aster/i18n\"; const t=useMessages();",
+  "packages/ui/src/avatar.tsx": {
+    "prefix": "import {Avatar as BaseAvatar} from \"@base-ui/react/avatar\";export function avatarInitial(name){return name}export function Avatar({name}){const initial=avatarInitial(name);return \n",
+    "I18N-TRANSLATE <BaseAvatar.Fallback translate=\"no\">{initial}</BaseAvatar.Fallback>}": [
+      "<span ^translate=\"no\">{initial}</span>}",
+      "<BaseAvatar.Fallback ^translate=\"no\"><b>{initial}</b></BaseAvatar.Fallback>}",
+      "<BaseAvatar.Fallback ^translate=\"no\">{copy()}</BaseAvatar.Fallback>}function copy(){return \"Save\"}",
+      "<BaseAvatar.Fallback ^translate={variable}>{initial}</BaseAvatar.Fallback>}",
+      "<BaseAvatar.Fallback ^translate=\"no\">{avatarInitial(value)}</BaseAvatar.Fallback>}"
+    ]
+  },
+  "apps/storybook/src/avatar.stories.tsx": {
+    "I18N-TRANSLATE <div lang=\"en\"/>": "<div ^translate=\"no\"/>"
+  },
+  "packages/ui/src/example.tsx": {
+    "I18N-LITERAL <div tabIndex={0} onKeyDown={()=>{move()}}/>": [
+      "<div onClick={()=>^{move()}}/>",
+      "<Widget onKeyDown={()=>^{move()}}/>"
+    ],
+    "I18N-TRANSLATE <div/>": "<div ^translate=\"no\"/>",
+    "I18N-LITERAL import {Glyph} from './glyph';<Glyph size='xs'/>": "function Surface({variant}){return <span>{variant}</span>}<Surface variant=^'Save'/>"
+  },
+  "apps/web/src/example.tsx": {
+    "I18N-LITERAL <CountBadge format={count=>{return t('badgeCount',{count})}}/>": "<CountBadge format={count=>{return ^'Save'}}/>",
+    "I18N-LITERAL <Tab formatCount={count=>{return t('tabCount',{count})}}/>": "<Tab formatCount={count=>{return ^'Save'}}/>",
+    "prefix": "import {useMessages} from \"@aster/i18n\";const t=useMessages();import {Inbox} from \"@aster/ui/icons\";import {IconButton,Button,Tooltip,Tag,Popover,Separator,Skeleton,CountBadge,TypeIcon,Menu,Tabs,Tab,TabPanel,Checkbox,AvatarGroup,MetricCard} from \"@aster/ui\";\n",
+    "I18N-LITERAL import * as UI from '@aster/ui';<UI.Avatar memberId=\"m\" name={t('avatarAlice')}/>": "import * as UI from '@aster/ui';<UI.Avatar memberId=\"m\" name=^\"Save\"/>",
+    "I18N-LITERAL <input name=\"member\" placeholder={t('title')}/>": "<Widget name=^\"Save\"/>",
+    "I18N-LITERAL <Tooltip icon='CircleHelp' label={t('title')} content={t('about')}/>": "<Tooltip icon='CircleHelp' label=^\"Save\" content={t('about')}/>",
+    "I18N-LITERAL <Menu trigger={open ? {label:t('title')} : {label:t('about')}}/>": [
+      "<Menu trigger={open ? {label:^'Save'} : {label:t('about')}}/>",
+      "<Menu trigger={open ? {label:t('title')} : {label:^'Save'}}/>"
+    ],
+    "I18N-LITERAL <AvatarGroup people={[{memberId:'a',name:t('avatarAlice'),src:'a.png',agent:false}]}/>": "<AvatarGroup people={[{memberId:'a',name:^'Save',src:'a.png',agent:false}]}/>",
+    "I18N-LITERAL const person={memberId:'a',name:t('title')};const list=[person];<AvatarGroup people={ok?list:[]}/>": "const person={memberId:'a',name:^'Save'};const list=[person];<AvatarGroup people={ok?list:[]}/>",
+    "I18N-LITERAL <MetricCard format={value=>{return t('metricNumber',{value})}}/>": "<MetricCard format={value=>{return ^'Save'}}/>",
+    "I18N-LITERAL <AvatarGroup overflowLabel={count=>{if(count)return t('avatarOverflow',{count});return t('title')}} overflowText={count=>t('avatarOverflowText',{count})}/>": [
+      "<AvatarGroup overflowLabel={count=>{if(count)return ^'Save';return t('title')}}/>",
+      "<AvatarGroup overflowText={count=>^'Save'}/>"
+    ],
+    "I18N-TRANSLATE <div>{t(\"x\")}</div>": [
+      "<div ^translate=\"no\"/>",
+      "<Widget ^translate={flag}/>",
+      "const attrs={translate:\"no\"};<div ^{...attrs}/>"
+    ],
     "I18N-LITERAL <input type=\"submit\" value={t(\"x\")}/>": "<input type=\"submit\" value=^\"Save\"/>",
     "I18N-LITERAL <div>{[...t(\"x\")]}</div>": "<div>{[...^\"Text\"]}</div>",
     "I18N-LITERAL <div>{t(\"x\")}</div>": [
@@ -23,6 +65,26 @@
     "I18N-LITERAL <div>{text ?? t(\"x\")}</div>": "<div>{text ?? ^\"Text\"}</div>",
     "I18N-LITERAL <div aria-description={t(\"x\")}/>": "<div aria-description=^\"Text\"/>",
     "I18N-LITERAL <div>{`${t(\"x\")}`}</div>": "<div>{`${^\"Text\"}`}</div>",
-    "I18N-LITERAL <div>{value + t(\"x\")}</div>": "<div>{value + ^\"Text\"}</div>"
+    "I18N-LITERAL <div>{value + t(\"x\")}</div>": "<div>{value + ^\"Text\"}</div>",
+    "I18N-LITERAL <Inbox size=\"xs\"/>": "<Inbox size=\"xs\" aria-label=^\"Inbox\"/>",
+    "I18N-LITERAL <IconButton icon=\"X\" size=\"sm\" variant=\"ghost\" label={t(\"x\")}/>": "<IconButton icon=\"X\" size=\"sm\" variant=\"ghost\" label=^\"关闭\"/>",
+    "I18N-LITERAL <Button variant=\"primary\" size=\"md\" icon=\"Plus\" trailingIcon=\"ChevronDown\">{t(\"x\")}</Button>": "<Button variant=\"primary\" size=\"md\" icon=\"Plus\" trailingIcon=\"ChevronDown\">^Save</Button>",
+    "I18N-LITERAL <Tooltip side=\"top\" content={t(\"x\")}>{t(\"title\")}</Tooltip>": "<Tooltip side=\"top\" content=^\"Hint\">{text}</Tooltip>",
+    "I18N-LITERAL <Popover align=\"start\" title={t(\"x\")}><Separator orientation=\"vertical\"/></Popover>": "<Popover align=\"start\" title=^\"Details\"><Separator orientation=\"vertical\"/></Popover>",
+    "I18N-LITERAL <><Skeleton shape=\"circle\" size=\"md\"/><CountBadge tone=\"destructive\" count={1}/><TypeIcon type=\"defect\" size=\"sm\"/></>": "<div size=^\"xs\"/>",
+    "I18N-LITERAL <Tabs defaultValue=\"board\" onValueChange={v=>{set(v)}}><Tab value=\"board\">{t(\"x\")}</Tab><TabPanel value=\"board\"><Checkbox checked=\"indeterminate\" label={t(\"x\")}/></TabPanel></Tabs>": [
+      "<Tab value=\"board\">^Board</Tab>",
+      "function Size({size}){return <b>{size}</b>}<Size size=^\"Large\"/>",
+      "<Checkbox checked=\"indeterminate\" label=^\"Hello\"/>"
+    ],
+    "I18N-LITERAL const item={label:t(\"x\"),icon:\"Plus\"};const alias=item;<Menu trigger={alias} label={t(\"x\")}><Button onClick={()=>{run()}}>{t(\"x\")}</Button></Menu>": [
+      "<Menu trigger={{label:^\"Save\",icon:\"Plus\"}}/>",
+      "const item={label:^\"Save\"};const alias=item;<Popover trigger={alias}/>"
+    ],
+    "I18N-LITERAL <Tag hue=\"blue\" remove={{label:t(\"x\"),onRemove:()=>{run()}}}>{t(\"x\")}</Tag>": [
+      "<Tag remove={{label:^\"Save\",onRemove:run}}/>",
+      "const remove={label:^\"Delete\"};<Tag remove={remove}/>"
+    ],
+    "I18N-LITERAL <div aria-activedescendant=\"row\" aria-sort=\"ascending\" aria-orientation=\"vertical\"/>": "<div aria-label=^\"row\"/>"
   }
 }

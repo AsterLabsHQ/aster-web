@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { gzipSync } from 'node:zlib'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -61,6 +62,12 @@ async function productionFiles(entries) {
   return files
 }
 const allowed = await productionFiles(shell.entries)
+const fontSource = createRequire(resolve('packages/ui/package.json')).resolve(
+  shell.font,
+)
+const fontKey = normalizePath(relative('apps/web', fontSource))
+const fontBytes = readFileSync(fontSource)
+
 function checkModule(id, key, location) {
   if (virtual.has(id)) return
   assert(
@@ -167,6 +174,17 @@ export function inspect(
   }
   for (const key of dynamic)
     assert(budget.onReady.includes(key), 'UNKNOWN_ENTRY ' + key)
+  const font = manifest[fontKey]
+  assert(
+    font &&
+      font.src === fontKey &&
+      /^assets\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(font.file) &&
+      initial.includes(font.file) &&
+      readFileSync(dist + font.file).equals(fontBytes) &&
+      [...files].filter((file) => /\.woff2?$/.test(file)).length === 1,
+    'CHUNK_FONT use only the pinned Latin Inter file in the initial shell',
+  )
+  seen.add(fontKey)
   for (const key of Object.keys(manifest))
     assert(seen.has(key), 'UNKNOWN_MANIFEST ' + key)
   for (const key of Object.keys(owners))
@@ -176,7 +194,8 @@ export function inspect(
     record(graph) && Object.keys(graph).length === visited.size,
     'CHUNK_GRAPH .vite/modules.json',
   )
-  for (const item of Object.values(manifest)) {
+  for (const [key, item] of Object.entries(manifest)) {
+    if (key === fontKey) continue
     const file = item.file,
       chunk = graph[file]
     assert(strings(chunk?.modules), 'CHUNK_GRAPH ' + file)
@@ -217,6 +236,7 @@ export function inspect(
     files: [...files],
     js,
     css,
+    font: fontBytes.length,
   }
 }
 
@@ -344,6 +364,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'assets/alien.mjs',
   ])
     bad('UNREGISTERED_ASSET index.html ' + file, withEntry({ assets: [file] }))
+  bad('CHUNK_FONT use only the pinned Latin Inter file in the initial shell', {
+    ...m,
+    [fontKey]: undefined,
+  })
+  bad(
+    'CHUNK_FONT use only the pinned Latin Inter file in the initial shell',
+    withEntry({ assets: [...entry.assets, 'assets/other.woff2'] }),
+  )
   bad('UNKNOWN_CHUNK worker.js', m, { ...o, 'worker.js': ['layout.ts'] })
   bad(
     'UNKNOWN_ENTRY designer.ts',

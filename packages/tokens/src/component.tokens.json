@@ -1,0 +1,61 @@
+{
+  "component": {
+    "control": {
+      "xs": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } },
+      "sm": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },
+      "md": { "$type": "dimension", "$value": { "value": 32, "unit": "px" } },
+      "lg": { "$type": "dimension", "$value": { "value": 36, "unit": "px" } },
+      "xl": { "$type": "dimension", "$value": { "value": 44, "unit": "px" } }
+    },
+    "rows": {
+      "comfortable": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" }
+      },
+      "compact": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" }
+      }
+    },
+    "table-header": {
+      "$type": "dimension",
+      "$value": { "value": 36, "unit": "px" }
+    },
+    "shell": {
+      "rail": { "$type": "dimension", "$value": { "value": 60, "unit": "px" } },
+      "sidebar": {
+        "$type": "dimension",
+        "$value": { "value": 224, "unit": "px" }
+      },
+      "sidebar-min": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" }
+      },
+      "sidebar-max": {
+        "$type": "dimension",
+        "$value": { "value": 320, "unit": "px" }
+      },
+      "header": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" }
+      },
+      "drawer": {
+        "$type": "dimension",
+        "$value": { "value": 580, "unit": "px" }
+      },
+      "drawer-min": {
+        "$type": "dimension",
+        "$value": { "value": 480, "unit": "px" }
+      },
+      "drawer-inset": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" }
+      },
+      "drawer-max-fraction": { "$type": "number", "$value": 0.5 }
+    },
+    "type-sm-radius": {
+      "$type": "dimension",
+      "$value": { "value": 5, "unit": "px" }
+    }
+  }
+}

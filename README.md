@@ -16,6 +16,7 @@ The development server supplies a non-secret runtime configuration. Test the pro
 
 ```sh
 pnpm exec playwright install chromium firefox webkit --only-shell
+pnpm run tokens:check
 pnpm run typecheck
 pnpm run test:unit
 pnpm run check:css
@@ -27,9 +28,13 @@ pnpm run test:lazy-network
 pnpm run test:visual
 ```
 
-The CSS gate builds Web and Storybook and probes their linked styles in Chromium. The localization gate reads the resulting story index, compares the router inventory and runs marked translations through a separate Chromium test build. Browser tests serve Web from its production output, with the config request intercepted in the test harness. Visual comparisons use local Noto Sans SC, a fixed viewport, locale, time zone and device scale. Review each changed screenshot before accepting it. The baseline environment is Windows. Set `MATRIX=pr` for Chromium plus other-engine smoke tests or `MATRIX=full` for the scheduled and release matrix. CI requires all 48 images before sharding and disables snapshot updates. The CI inventory compares both modes with independently specified case lists and checks screenshot evidence per case across both shards.
+The CSS gate builds Web and Storybook and probes their linked styles in Chromium. The localization gate reads the resulting story index, compares the router inventory and runs marked translations through a separate Chromium test build. Browser tests serve Web from its production output, with the config request intercepted in the test harness. Visual comparisons use the bundled Inter Variable Latin subset and pinned Noto Sans SC for CJK, a fixed viewport, locale, time zone and device scale. Review each changed screenshot before accepting it. The baseline environment is Windows. Set `MATRIX=pr` for Chromium plus other-engine smoke tests or `MATRIX=full` for the scheduled and release matrix. CI requires all 69 images (48 shell and dialog images plus 21 foundation galleries) before sharding and disables snapshot updates. The CI inventory compares both modes with independently specified case lists and checks screenshot evidence per case across both shards.
 
 See [the gate list](AGENTS.md) for all commands and [the design summary](docs/architecture.md) for package ownership. Only CI can supply the job and shard results required by `pnpm run ci:required`.
+
+## Design foundations
+
+Follow the [design system](docs/design-system.md). Edit the DTCG inputs under `packages/tokens/src` and run `node packages/tokens/generate.mjs`. The [token reference](docs/design-tokens.md), typed names and theme stylesheet are generated together. Run `pnpm run tokens:check` for contrast and drift. UI serves Inter Latin from the same origin and uses system CJK fonts. Import glyphs from `@aster/ui/icons` and `TypeIcon` from `@aster/ui`. Build Web and Storybook before comparing screenshots.
 
 ## Build output
 

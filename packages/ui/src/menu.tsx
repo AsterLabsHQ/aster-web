@@ -1,0 +1,170 @@
+import { Check, type IconName } from '@aster/ui/icons'
+import { Menu as BaseMenu } from '@base-ui/react/menu'
+import { cva } from 'class-variance-authority'
+import type { ReactNode } from 'react'
+import { Glyph } from './glyph'
+import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
+import { ActionTrigger } from './controls'
+import { useScope } from './scope'
+
+export type MenuProps = {
+  trigger: OverlayTrigger
+  label: string
+  side?: OverlaySide
+  align?: OverlayAlign
+  open?: boolean | undefined
+  defaultOpen?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
+  children: ReactNode
+}
+
+export type MenuGroupProps = {
+  label?: string | undefined
+  children: ReactNode
+}
+
+export type MenuItemProps = {
+  icon?: IconName | undefined
+  shortcut?: string | undefined
+  tone?: 'default' | 'destructive'
+  disabled?: boolean
+  onSelect?: (() => void) | undefined
+  children: string
+}
+
+export type MenuCheckboxItemProps = {
+  checked: boolean
+  onCheckedChange?: ((checked: boolean) => void) | undefined
+  disabled?: boolean
+  children: string
+}
+
+const menuItem = cva(
+  'flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent',
+  {
+    variants: {
+      tone: {
+        default: 'text-popover-foreground',
+        destructive: 'text-destructive-text',
+      },
+    },
+  },
+)
+
+function wrapOpenChange(onOpenChange: MenuProps['onOpenChange']) {
+  if (onOpenChange === undefined) return undefined
+  return (next: boolean) => {
+    onOpenChange(next)
+  }
+}
+
+function wrapCheckedChange(
+  onCheckedChange: MenuCheckboxItemProps['onCheckedChange'],
+) {
+  if (onCheckedChange === undefined) return undefined
+  return (next: boolean) => {
+    onCheckedChange(next)
+  }
+}
+
+export function Menu({
+  trigger,
+  label,
+  side = 'bottom',
+  align = 'start',
+  open,
+  defaultOpen,
+  onOpenChange,
+  children,
+}: MenuProps) {
+  const { host } = useScope()
+  return (
+    <BaseMenu.Root
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={wrapOpenChange(onOpenChange)}
+    >
+      <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
+      <BaseMenu.Portal container={host}>
+        <BaseMenu.Positioner
+          side={side}
+          align={align}
+          sideOffset={6}
+          className="z-popover"
+        >
+          <BaseMenu.Popup
+            aria-label={label}
+            className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+          >
+            {children}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.Root>
+  )
+}
+
+export function MenuGroup({ label, children }: MenuGroupProps) {
+  return (
+    <BaseMenu.Group>
+      {label !== undefined && (
+        <BaseMenu.GroupLabel className="flex min-h-control-sm items-center px-2 text-caption text-muted-foreground select-none">
+          {label}
+        </BaseMenu.GroupLabel>
+      )}
+      {children}
+    </BaseMenu.Group>
+  )
+}
+
+export function MenuItem({
+  icon,
+  shortcut,
+  tone = 'default',
+  disabled = false,
+  onSelect,
+  children,
+}: MenuItemProps) {
+  return (
+    <BaseMenu.Item
+      disabled={disabled}
+      onClick={onSelect}
+      className={menuItem({ tone })}
+    >
+      {icon !== undefined && <Glyph name={icon} size="sm" />}
+      <span className="min-w-0">{children}</span>
+      {shortcut !== undefined && (
+        <span className="ml-auto max-w-12 min-w-0 text-end text-caption text-muted-foreground tabular-nums">
+          {shortcut}
+        </span>
+      )}
+    </BaseMenu.Item>
+  )
+}
+
+export function MenuCheckboxItem({
+  checked,
+  onCheckedChange,
+  disabled = false,
+  children,
+}: MenuCheckboxItemProps) {
+  return (
+    <BaseMenu.CheckboxItem
+      checked={checked}
+      onCheckedChange={wrapCheckedChange(onCheckedChange)}
+      disabled={disabled}
+      className={menuItem({ tone: 'default' })}
+    >
+      <span className="inline-flex size-4 shrink-0 items-center justify-center">
+        <BaseMenu.CheckboxItemIndicator className="inline-flex items-center justify-center">
+          <Check size="sm" />
+        </BaseMenu.CheckboxItemIndicator>
+      </span>
+      <span className="min-w-0">{children}</span>
+    </BaseMenu.CheckboxItem>
+  )
+}
+
+export function MenuSeparator() {
+  return <BaseMenu.Separator className="my-1 h-px bg-border" />
+}

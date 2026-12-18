@@ -1,0 +1,68 @@
+---
+name: aster-ui
+description: Use for any user-interface work in aster-web, including pages, @aster/ui components, styles, design tokens, icons, Storybook stories and visual baselines. It applies the Aster design system in docs/design-system.md.
+---
+
+# Aster UI
+
+Use this skill to build or change anything a user sees in aster-web.
+
+## Read first
+
+1. [docs/design-system.md](../../../docs/design-system.md): the token tiers, roles, type steps, sizes, icons, shell and patterns.
+2. [docs/design-tokens.md](../../../docs/design-tokens.md): the current values and contrast ratios. It is generated, so never edit it.
+3. `packages/ui/AGENTS.md`: package boundaries, variants and state styling.
+
+## Decide where the code goes
+
+- **A visual primitive or reusable pattern** goes in `@aster/ui`. Examples: tag, avatar, type icon, table cell renderer, drawer and node graph. Give it semantic props, a story, and component and visual tests.
+- **A screen or domain view** goes in its domain. Compose `@aster/ui` components and layout primitives. Domain code may add layout utilities on layout elements only. The UI policy gate rejects anything else.
+- If a screen needs a look that no `ui` variant provides, add the variant to `ui` first, then use it.
+
+## Build inside `@aster/ui`
+
+1. **Use semantic utilities chosen by meaning.** Examples: `bg-card`, `text-muted-foreground`, `border-input`, `bg-destructive-subtle text-destructive-text`, `text-body`, `rounded-md`, `shadow-overlay`. Do not pick a role because its value matches a mock. If no role fits, stop and propose one in the design system document.
+2. **Stay on the scales.** No hex or rgb values, no arbitrary values (`[...]`), no inline styles, no numeric z-index or duration utilities. Tailwind's default palette and size scales are removed and will not compile.
+3. **Use the size tokens.**
+   - Controls use `h-control-*`.
+   - Rows use `--row-h`, so both densities work.
+   - Shell regions use the sizes in the design system: rail 60, sidebar 224, header 52, drawer 580.
+4. **Express variants with `cva`.** Style states through data attributes:
+   - selected changes the background;
+   - highlighted uses the hover fill;
+   - invalid changes the border;
+   - focus-visible uses `ring`.
+5. **Icons:**
+   - Import glyphs from `@aster/ui/icons` by Lucide glyph name, with sizes `xs`, `sm`, `md` or `lg`.
+   - If a glyph is missing, add it to the curated set and the icon gallery story in the same change.
+   - A domain meaning maps to a glyph inside the component that owns it, such as `TypeIcon`.
+6. **Option values:** show them with the option tag and the hue key from configuration. Never derive a color from the text.
+7. **People and agents:** show people with the person avatar and agents with the agent avatar. Never show an agent with a person tint.
+8. **Strings:** every string is an i18n key in both zh-CN and en. Long English labels must still fit. Truncate with an ellipsis, and never wrap table cells.
+9. **Accessibility:** every drag has a keyboard path and a menu path. Icon-only buttons have an `aria-label`.
+
+## Verify
+
+Run the checks that cover your change. The full table is in the root `AGENTS.md`.
+
+| Area                               | Commands                                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Tokens                             | `pnpm run tokens:check` (drift and contrast pairs)                                                   |
+| UI policy                          | `pnpm run test:ui-policy`, `pnpm run check:ui-policy`                                                |
+| Styles across themes and densities | `pnpm run check:css`                                                                                 |
+| Components                         | `pnpm run test:unit`, `pnpm run build:storybook`, `pnpm run test:components`, `pnpm run test:visual` |
+| i18n                               | `pnpm run check:i18n`                                                                                |
+
+Before handing off, look at the result in both themes, both densities and both languages. Update visual baselines only for intended changes, and list them in the pull request.
+
+## Review checklist
+
+- [ ] Roles are chosen by meaning. No new role was added for a new value only.
+- [ ] No raw colors, arbitrary values, inline styles, or numeric z-index or durations. Domain code uses layout utilities only.
+- [ ] Component tokens are read only by their own component.
+- [ ] Color never carries meaning alone: tags have text, risk has text, priority has a label.
+- [ ] Icons come from `@aster/ui/icons`. Decorative icons are hidden and icon-only buttons are labelled.
+- [ ] Type uses the role steps (`text-body` by default), weights 400, 500 and 600 only, and tabular figures for numbers.
+- [ ] Each header or drawer section has at most one primary button. No button is fully round.
+- [ ] Checked in both themes, both densities, zh-CN and en, with the keyboard path and focus-visible.
+- [ ] The design system document and the stories are updated if a role, pattern or glyph was added.

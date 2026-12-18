@@ -24,7 +24,9 @@ test('production shell requests only its closure', async ({
         ? 'fetch'
         : url.endsWith('.css')
           ? 'stylesheet'
-          : 'script'
+          : url.endsWith('.woff2')
+            ? 'font'
+            : 'script'
   const violations: string[] = []
   let configured = false
   function observe(url: string, method: string, kind: string) {
@@ -64,6 +66,7 @@ test('production shell requests only its closure', async ({
     await page.goto('/')
     await expect(page.getByRole('status')).toBeVisible()
     await expect.poll(() => requests.has(runtime)).toBe(true)
+    await page.evaluate(() => document.fonts.ready)
     expect([...requests.keys()].sort()).toEqual([...early].sort())
     expect(violations).toEqual([])
   } finally {

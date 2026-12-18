@@ -1,0 +1,29 @@
+{
+  "version": "2025.10",
+  "resolutionOrder": [
+    {
+      "type": "set",
+      "name": "base",
+      "sources": [
+        { "$ref": "primitive.tokens.json" },
+        { "$ref": "semantic.tokens.json" },
+        { "$ref": "component.tokens.json" }
+      ]
+    },
+    {
+      "type": "modifier",
+      "name": "theme",
+      "contexts": {
+        "light": [
+          { "$ref": "semantic.light.tokens.json" },
+          { "$ref": "component.light.tokens.json" }
+        ],
+        "dark": [
+          { "$ref": "semantic.dark.tokens.json" },
+          { "$ref": "component.dark.tokens.json" }
+        ]
+      },
+      "default": "light"
+    }
+  ]
+}

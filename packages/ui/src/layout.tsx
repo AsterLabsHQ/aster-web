@@ -18,19 +18,15 @@ export function Box({ children, className }: Layout) {
 export function Page({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-items-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-outline/30 bg-surface p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-md border border-border bg-card p-4 text-card-foreground">
         {children}
       </div>
     </main>
   )
 }
 export function Heading({ children }: { children: ReactNode }) {
-  return (
-    <h1 className="text-4xl font-semibold tracking-tight text-ink">
-      {children}
-    </h1>
-  )
+  return <h1 className="text-title">{children}</h1>
 }
 export function Description({ children }: { children: ReactNode }) {
-  return <p className="text-base leading-relaxed text-secondary">{children}</p>
+  return <p className="text-body-lg text-muted-foreground">{children}</p>
 }

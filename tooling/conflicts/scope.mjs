@@ -92,13 +92,9 @@ export function scope({ file, text, program }) {
       return
     return binding.identifiers[0].range[0]
   }
-  // Resolve named and namespace imports at the reference site, including JSX.
-  function imported(n, grants) {
-    const ns = ['MemberExpression', 'JSXMemberExpression'].includes(n?.type)
-    const id = ns ? n.object : n
+  function binding(id) {
     if (
       !['Identifier', 'JSXIdentifier'].includes(id?.type) ||
-      n.computed ||
       declaration(id) === undefined
     )
       return
@@ -109,10 +105,20 @@ export function scope({ file, text, program }) {
       node.importKind === 'type'
     )
       return
-    if (node.type !== (ns ? 'ImportNamespaceSpecifier' : 'ImportSpecifier'))
-      return
-    const name = ns ? n.property.name : node.imported.name
-    if (grants.get(parent.source.value)?.includes(name)) return name
+    return {
+      from: parent.source.value,
+      name:
+        node.imported?.name ??
+        (node.type === 'ImportNamespaceSpecifier' ? '*' : 'default'),
+    }
+  }
+  // Resolve named and namespace imports at the reference site, including JSX.
+  function imported(n, grants) {
+    const ns = ['MemberExpression', 'JSXMemberExpression'].includes(n?.type)
+    const ref = binding(ns ? n.object : n)
+    if (!ref || (ns && ref.name !== '*')) return
+    const name = ns ? key(n) : ref.name
+    if (grants.get(ref.from)?.includes(name)) return name
   }
   const constant = (n) => constants.get(declaration(n))
   function local(n) {
@@ -134,6 +140,7 @@ export function scope({ file, text, program }) {
   return Object.freeze({
     global,
     declaration,
+    binding,
     imported,
     parent: (n) => parents.get(n),
     constant,

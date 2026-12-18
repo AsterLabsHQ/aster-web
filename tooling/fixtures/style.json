@@ -25,8 +25,6 @@
   "domains/alpha/src/layout.tsx": {
     "prefix": "import {cn, Stack as Row,Button} from \"@aster/ui\"\n",
     "UI-TOKEN <div className=\"grid\"/>": "<div ^className=\"text-red-500\"/>",
-    "UI-TOKEN <div className=\"gap-2\"/>": "<div ^className=\"gap-[3px]\"/>",
-    "UI-TOKEN <div className=\"gap-4\"/>": "<div ^className=\"[&_button]:gap-4\"/>",
     "UI-TOKEN <div className={ok ? \"flex\" : \"grid\"}/>": "<div ^className={^cn(ok?\"grid\":\"text-red-500\")}/>",
     "UI-TOKEN <Row className={cn([\"flex\", ready && \"gap-2\"], {\"items-center\": aligned})}/>": "<div ^className={^cn({\"bold\":ok})}/>",
     "UI-TOKEN <div className={cn(\"flex\", compact ? \"gap-2\" : \"gap-4\")} />": "<div ^className={^cn([\"flex\",ready&&\"gap-99\"])}/>",
@@ -36,23 +34,25 @@
     "UI-DYNAMIC import * as UI from \"@aster/ui\"; <UI.Box className={UI.cn(\"grid\")}/>": "<div ^className={join(names)}/>",
     "UI-RECEIVER <Button disabled/>": "<Button ^className=\"flex\"/>",
     "UI-RECEIVER <Row className=\"gap-2\"/>": "<Box ^className=\"flex\"/>",
-    "UI-STYLE <div className=\"flex\"/>": "<div ^style={{color:\"red\"}}/>",
+    "UI-STYLE <div className=\"flex\"/>": "<div ^style={{color:\"var(--foreground)\"}}/>",
     "UI-STYLE <Button {...{disabled:true}}/>": "<Button ^{...{classNames:{}}}/>",
     "UI-STYLE <div/>": "^<style>{\"a{}\"}</style>",
     "UI-STYLE const Style='div' as const; <Style/>": "const Style='style' as const; ^<Style>{'a{}'}</Style>",
     "UI-STYLE const Tag='section' as const; <Tag/>": "const Tag='link' as const; ^<Tag/>",
     "UI-STYLE <header/>": "^<link rel=\"stylesheet\" href=\"/custom.css\"/>",
-    "UI-STYLE const {id:s}=el": "const {^[key]:s}=el; s.color=\"red\"",
-    "UI-STYLE el.id=\"x\"": "^el[\"sty\"+\"le\"].color=\"red\"",
-    "UI-STYLE const map={};map[key].add(\"x\")": "^el[key].add(\"red\")",
-    "UI-STYLE const map={};map[key]=\"x\"": "^el[key]=\"red\"",
-    "UI-STYLE const map={};const values=map[key];values.add(\"x\")": "const classes=^el[key]; classes.add(\"red\")",
+    "UI-STYLE const {id:s}=el": "const {^[key]:s}=el; s.color=\"var(--foreground)\"",
+    "UI-STYLE el.id=\"x\"": "^el[\"sty\"+\"le\"].color=\"var(--foreground)\"",
+    "UI-STYLE const map={};map[key].add(\"x\")": "^el[key].add(\"var(--foreground)\")",
+    "UI-STYLE const map={};map[key]=\"x\"": "^el[key]=\"var(--foreground)\"",
+    "UI-STYLE const map={};const values=map[key];values.add(\"x\")": "const classes=^el[key]; classes.add(\"var(--foreground)\")",
     "UI-STYLE import {Heading} from \"@aster/ui\"": "^import \"./paint.css\"",
     "UI-SPREAD const x={disabled:true}; <Button {...x}/>": "<Button ^{...props}/>",
     "UI-CONFLICT <div className={cn(\"grid\",ok&&\"gap-2\")}/>": "<div ^className={^cn(\"grid\",ok && \"flex\")}/>",
     "UI-CONFLICT <Row className=\"gap-2\"/>": "<Row ^className=\"grid\"/>",
     "UI-VARIANT import {Inline} from \"@aster/ui\"": "^import {cva} from \"class-variance-authority\"",
-    "UI-BUDGET <div className={cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>": "<div ^className={^cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>"
+    "UI-BUDGET <div className={cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>": "<div ^className={^cn(ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\",ok && \"grid\")}/>",
+    "UI-ARBITRARY <div className=\"gap-2\"/>": "<div ^className=\"gap-[3px]\"/>",
+    "UI-ARBITRARY <div className=\"gap-4\"/>": "<div ^className=\"[&_button]:gap-4\"/>"
   },
   "domains/alpha/src/map.tsx": {
     "prefix": "const map={a:\"grid\"};\n",
@@ -76,6 +76,181 @@
       "const b=^cva(\"\",{variants:{kind:{a:\"flex grid\"}}})",
       "const b=^cva(\"flex\",{variants:{kind:{a:\"flex\"}},compoundVariants:[{kind:\"a\",className:\"grid\"}]})"
     ],
-    "UI-VARIANT const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div className={b({kind:\"a\"})}/>": "const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div ^className={b({kind:\"x\"})}/>"
+    "UI-VARIANT const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div className={b({kind:\"a\"})}/>": "const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div ^className={b({kind:\"x\"})}/>",
+    "UI-ARBITRARY <div className=\"hover:w-[var(--pane-width)]\"/>": [
+      "<div ^className=\"w-[22px]\"/>",
+      "<div ^className=\"w-[var(--other)]\"/>",
+      "<div ^className=\"w-[var(--pane-width,12px)]\"/>",
+      "<div ^className=\"hover:w-[calc(var(--pane-width)+1px)]\"/>",
+      "<div ^className=\"[width:13px]\"/>",
+      "const b=^cva(\"grid\",{variants:{size:{sm:\"h-[14px]\"}}})",
+      "export const table = {sm:^\"p-[3px]\"}"
+    ],
+    "UI-Z-INDEX <div className=\"z-sticky hover:z-popover\"/>": [
+      "<div ^className=\"z-10\"/>",
+      "<div ^className=\"hover:-z-30!\"/>"
+    ],
+    "UI-DURATION const b=cva(\"duration-fast\")": [
+      "const b=^cva(\"duration-100\")",
+      "<div ^className=\"hover:!duration-200\"/>"
+    ],
+    "UI-ROUND-ACTION const avatar=cva(\"rounded-full\"); <button className=\"rounded-sm\"/>": [
+      "<button ^className=\"rounded-full\"/>",
+      "<a ^className=\"hover:rounded-full\"/>",
+      "<div role=\"button\" ^className=\"rounded-full\"/>",
+      "const buttonVariants=^cva(\"rounded-full\")",
+      "const link=^cva(\"\",{variants:{size:{xs:\"rounded-full\"}}})",
+      "const variant=cva(\"rounded-full\"); <BaseButton ^className={variant()}/>",
+      "import {Button as Action} from '@base-ui/react/button'; <Action ^className=\"rounded-full\"/>",
+      "<Dialog.Trigger ^className=\"rounded-full\"/>"
+    ],
+    "UI-COLOR const paint=\"currentColor\"": [
+      "const paint=^\"#AbC\"; <path fill={paint}/>",
+      "const paint=^\"#aabbccaa\"; <path stroke={paint}/>",
+      "const paint=^\"rgb(0 0 0)\"",
+      "const paint=^\"hsla(0, 0%, 0%, 1)\"",
+      "<path fill=^\"rebeccaPurple\"/>",
+      "const paint=^\"oklch(50% 0.2 0)\""
+    ],
+    "UI-ARBITRARY <div className=\"size-(--row-h) hover:w-(--column-width) origin-(--transform-origin)\"/>": [
+      "<div ^className=\"bg-(--other)\"/>",
+      "<div ^className=\"z-(--layer)\"/>",
+      "<div ^className=\"duration-(--delay)\"/>",
+      "<div ^className=\"hover:!bg-(--pane-width)\"/>",
+      "<div ^className=\"w-(--row-h)\"/>",
+      "<div ^className=\"origin-(--other)\"/>",
+      "<div ^className=\"bg-[var(--pane-width)]\"/>"
+    ],
+    "UI-ROUND-ACTION <input type=\"text\" className=\"rounded-full\"/>": [
+      "<input type=\"submit\" ^className=\"rounded-full\"/>",
+      "<input type={\"reset\"} ^className=\"rounded-full\"/>",
+      "const t=\"button\"; <input type={t} ^className=\"rounded-full\"/>",
+      "const p={type:\"submit\"}; <input {...p} ^className=\"rounded-full\"/>"
+    ],
+    "UI-ROUND-ACTION <button className=\"hover:rounded-t-full focus:rounded-b-full\"/>": [
+      "<button ^className=\"rounded-t-full rounded-b-full\"/>",
+      "<a ^className=\"hover:rounded-l-full hover:rounded-r-full\"/>",
+      "<a ^className=\"rounded-r-full hover:rounded-l-full\"/>"
+    ],
+    "UI-COLOR import type {OptionHue} from \"@aster/tokens\"; const hue:OptionHue=\"blue\"; const key=\"option.blue\"; <a href=\"#123\"/>": [
+      "<path fill=^\"oklab(0.5 0 0)\"/>",
+      "<path fill=^\"lab(50% 0 0)\"/>",
+      "<path fill=^\"lch(50% 20 270)\"/>",
+      "<path fill=^\"hwb(0 0% 0%)\"/>",
+      "<path fill=^\"color(display-p3 1 0 0)\"/>",
+      "const a=^\"blue\"; const b=a; <path stroke={b}/>",
+      "const fills={green:^\"#fff\"}; <path fill={fills.green}/>",
+      "<Block backgroundColor=^\"navy\"/>",
+      "<path stroke={ok ? ^\"orange\" : \"currentColor\"}/>",
+      "<path {...{fill:^\"tomato\"}}/>"
+    ],
+    "UI-ROUND-ACTION <button className=\"rounded-ss-full rounded-se-full rounded-bl-full\"/>": [
+      "<button ^className=\"rounded-s-full rounded-e-full\"/>",
+      "<button ^className=\"rounded-tl-full rounded-tr-full rounded-bl-full rounded-br-full\"/>",
+      "<button ^className=\"rounded-ss-full rounded-se-full rounded-es-full rounded-ee-full\"/>",
+      "<button ^className=\"hover:rounded-s-full rounded-e-full\"/>",
+      "<button ^className=\"focus:rounded-ss-full rounded-tr-full rounded-b-full\"/>",
+      "<button ^className=\"rounded-s-full rounded-l-full\"/>"
+    ],
+    "UI-COLOR const record={color:\"blue\"} as const; <Tag hue={record.color}>{label}</Tag>": [
+      "const record={color:^\"blue\"} as const; <path fill={record.color}/>",
+      "const record={color:^\"blue\"}; <Tag hue={record.color}/>; <path stroke={record.color}/>"
+    ],
+    "UI-COLOR const record={color:\"blue\"} as const; const hue=record.color; <Tag hue={hue}>{label}</Tag>": "const record={color:^\"blue\"} as const; const hue=record.color; <Tag hue={hue}/>; <path stroke={hue}/>",
+    "UI-ARBITRARY <div className=\"translate-y-(--row-y) start-(--pinned-start) -outline-offset-2\"/>": [
+      "<div ^className=\"-translate-y-(--row-y)\"/>",
+      "<div ^className=\"hover:-start-[var(--pinned-start)]\"/>"
+    ],
+    "UI-ARBITRARY <div className=\"h-(--row-h) min-h-(--row-h) min-w-(--column-width) w-(--spacer-width) translate-x-(--drag-x) translate-y-(--row-y) start-(--pinned-start) max-w-(--available-width) max-h-(--available-height)\"/>; <div className=\"h-(--grid-height)\"/>": [
+      "<div ^className=\"w-(--row-h)\"/>",
+      "<div ^className=\"min-w-(--row-h)\"/>",
+      "<div ^className=\"h-(--column-width)\"/>",
+      "<div ^className=\"w-(--grid-height)\"/>",
+      "<div ^className=\"left-(--pinned-start)\"/>",
+      "<div ^className=\"translate-y-(--drag-x)\"/>",
+      "<div ^className=\"translate-x-(--row-y)\"/>",
+      "<div ^className=\"w-(--available-width)\"/>",
+      "<div ^className=\"max-w-(--available-height)\"/>"
+    ]
+  },
+  "domains/alpha/src/theme.ts": {
+    "UI-COLOR const paint=\"var(--primary)\"": [
+      "const paint=^\"blue\"; const props={color:paint}",
+      "const paint=^\"1px solid tomato\"; const props={border:paint}",
+      "const paint=^\"hsl(0 0% 0%)\""
+    ],
+    "UI-Z-INDEX const key=\"z-drawer\"": "const key=^\"z-99\""
+  },
+  "packages/ui/src/styles.css": {
+    "ARCH-EDGE @font-face { src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') }": "@font-face { ^src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') }",
+    "UI-COLOR .card { color: var(--foreground); background: transparent }": [
+      ".card { ^color: #abcd; }",
+      ".card { ^background: rgba(0, 0, 0, .1); }",
+      ".card { ^border: 1px solid RED; }",
+      "@layer base { .card { ^--text: var(--name, oklch(0.7 0.01 50)); } }"
+    ],
+    "UI-ARBITRARY .panel { @apply w-[var(--pane-width)]; }": ".panel { ^@apply w-[24px]; }",
+    "UI-ARBITRARY [role=row] { @apply translate-y-(--row-y) start-(--pinned-start) -outline-offset-2; }": [
+      "[role=row] { ^@apply -translate-y-(--row-y); }",
+      "[role=row] { ^@apply -start-(--pinned-start); }"
+    ],
+    "UI-Z-INDEX .panel { @apply z-toast; }": ".panel { ^@apply z-70; }",
+    "UI-ROUND-ACTION .avatar { @apply rounded-full; }": "button { ^@apply rounded-full; }",
+    "UI-DURATION .panel { @apply duration-base; }": ".panel { ^@apply duration-150; }",
+    "UI-COLOR .panel { fill: url(#abc); stroke: currentColor; }": [
+      ".panel { ^background: oklab(0.5 0 0); }",
+      ".panel { ^background: lab(50% 0 0); }",
+      ".panel { ^background: lch(50% 20 270); }",
+      ".panel { ^background: hwb(0 0% 0%); }",
+      ".panel { ^background: color(display-p3 1 0 0); }"
+    ],
+    "UI-ARBITRARY .panel { @apply w-(--pane-width); }": [
+      ".panel { --layer: 999; ^@apply z-(--layer); }",
+      ".panel { ^@apply duration-(--delay); }",
+      ".panel { ^@apply bg-(--other); }"
+    ],
+    "UI-Z-INDEX .panel { z-index: var(--aster-z-index-dialog); }": [
+      ".panel { ^z-index: 999; }",
+      ".panel { ^z-index: var(--layer); }"
+    ],
+    "UI-DURATION .panel { transition-duration: var(--aster-transition-duration-fast); animation-duration: var(--aster-transition-duration-base); }": [
+      ".panel { ^transition-duration: 713ms; }",
+      ".panel { ^animation-duration: .5s; }",
+      ".panel { ^transition-duration: var(--aster-transition-duration-fast), 100ms; }",
+      ".panel { ^animation-duration: var(--aster-transition-duration-other); }"
+    ],
+    "UI-ROUND-ACTION button .avatar, input[type=text], a > .icon { @apply rounded-full; }": [
+      "[role=\"button\"] { ^@apply rounded-full; }",
+      "[role=button] { ^@apply rounded-full; }",
+      "input[type=\"submit\"] { ^@apply rounded-full; }",
+      "input[type=reset] { ^@apply rounded-full; }",
+      "input[type=button] { ^@apply rounded-full; }",
+      ".row, nav > button:hover { ^@apply rounded-t-full rounded-b-full; }",
+      "a { @apply rounded-l-full; ^@apply rounded-r-full; }"
+    ],
+    "UI-ROUND-ACTION button { @apply rounded-ss-full rounded-se-full rounded-bl-full; }": [
+      "button { ^@apply rounded-s-full rounded-e-full; }",
+      "button { ^@apply rounded-tl-full rounded-tr-full rounded-bl-full rounded-br-full; }",
+      "button { ^@apply rounded-ss-full rounded-se-full rounded-es-full rounded-ee-full; }",
+      "button { ^@apply hover:rounded-s-full rounded-e-full; }",
+      "button { ^@apply focus:rounded-ss-full rounded-tr-full rounded-b-full; }",
+      "button { ^@apply rounded-s-full rounded-l-full; }"
+    ],
+    "UI-DURATION .x { transition: opacity var(--aster-transition-duration-fast); animation: var(--aster-animate-spin), foo var(--aster-transition-duration-base) var(--aster-ease-enter) 2; }": [
+      ".x { ^transition: opacity 713ms; ^animation: foo 4s; }",
+      ".x { ^transition: color var(--aster-transition-duration-base), opacity .2s; }",
+      ".x { --delay:713ms; ^transition: opacity var(--delay); }",
+      ".x { --delay:713ms; ^animation: foo var(--delay); }",
+      ".x { ^transition: opacity var(--aster-transition-duration-base) var(--delay); }",
+      ".x { ^transition: opacity var(--aster-transition-duration-other); }",
+      ".x { ^animation: foo calc(var(--aster-transition-duration-fast) * 7); }",
+      ".x { ^animation: foo 1e2ms linear infinite; }"
+    ],
+    "UI-SCALE .x { z-index: var(--aster-z-index-dialog) }": [
+      ".x { ^--aster-z-index-dialog:999; z-index:var(--aster-z-index-dialog) }",
+      ".x { ^--row-h:713px }",
+      ".x { ^--transition-duration-fast:713ms }",
+      ".x { ^--aster-transition-duration-base:713ms }"
+    ]
   }
 }

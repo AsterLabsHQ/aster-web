@@ -2,6 +2,7 @@ import '../../web/src/validation'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { LocaleProvider, useMessages } from '@aster/i18n'
+import { Avatar, Tabs, TabList, Tab, TabPanel } from '@aster/ui'
 import '@aster/ui/styles.css'
 
 function label() {
@@ -16,6 +17,32 @@ function Examples({ valid }) {
   const value = valid ? translated : ['Sa', 've'].join('')
   return (
     <>
+      <div translate="no"><span id="initial">{valid ? translated : 'Q'}</span></div>
+      <Tabs defaultValue="panel">
+        <TabList label={translated}><Tab value="panel">{translated}</Tab></TabList>
+        <TabPanel value="panel">
+          <Avatar memberId="panel" name={translated} />
+        </TabPanel>
+      </Tabs>
+      <div role="grid" aria-activedescendant="named">
+        <div role="row">
+          <div role="gridcell" id="named" aria-labelledby="wrapper">
+            <span id="wrapper">
+              <Avatar memberId="cell" name={translated} decorative />
+              {translated}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div id="grid" role="grid" aria-activedescendant="active">
+        <div role="row">
+          <div role="gridcell" id="active" aria-label={value}>
+            <Avatar memberId="1" name={translated} decorative />
+          </div>
+        </div>
+      </div>
+      <span translate="no" id="data" title={value}>{valid ? translated : 'Q'}</span>
+      <Avatar memberId="2" name={translated} />
       <div id="function">{valid ? translated : label()}</div>
       <span id="binding">{valid ? translated : text}</span>
       <div id="export">{valid ? translated : title}</div>
@@ -32,7 +59,7 @@ function Examples({ valid }) {
       <span id="hidden" hidden>
         {value}
       </span>
-      <input id="aria" aria-labelledby="hidden" />
+      <input id="aria" aria-labelledby="hidden" aria-controls="hidden" />
       <button id="help" aria-label={translated} aria-description={valid ? translated : label()} />
       <input id="description" aria-label={translated} aria-description={value} />
       <input id="reference" aria-label={translated} aria-describedby="hidden" />

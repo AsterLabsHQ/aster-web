@@ -1,8 +1,17 @@
-import { brandAttributes } from '../deps/capabilities.mjs'
+import { brandAttributes, uiHandlers } from '../deps/capabilities.mjs'
+import { scan as architecture } from '../deps/policy.mjs'
 import { checkPairs } from '../pairs.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
 import assert from 'node:assert/strict'
-import { json, parse, sources, verify, visit } from '../deps/source.mjs'
+import {
+  entryTags,
+  json,
+  parse,
+  read,
+  sources,
+  verify,
+  visit,
+} from '../deps/source.mjs'
 
 function keys(en, zh) {
   const names = Object.keys(en)
@@ -18,14 +27,85 @@ function keys(en, zh) {
   return names.length
 }
 const metadata = new Set(
-  'className type role aria-hidden id name htmlFor autoComplete testId variant theme density messageKey'.split(
+  'className role aria-hidden aria-orientation aria-sort aria-activedescendant aria-describedby id htmlFor autoComplete testId'.split(
     ' ',
   ),
 )
+const components = {
+  Avatar: 'size memberId src',
+  AgentAvatar: 'size',
+  AvatarGroup: 'size',
+  Button: 'variant size type icon trailingIcon onClick',
+  IconButton: 'variant size icon onClick',
+  Scope: 'theme density',
+  Tabs: 'value defaultValue variant onValueChange',
+  Tab: 'value',
+  TabPanel: 'value',
+  Checkbox: 'checked onCheckedChange',
+  Tag: 'hue variant',
+  StatusDot: 'hue',
+  TypeIcon: 'type size',
+  CountBadge: 'tone',
+  MetricCard: 'tone onSelect',
+  Menu: 'side align onOpenChange',
+  MenuItem: 'icon tone onSelect',
+  MenuCheckboxItem: 'onCheckedChange',
+  Popover: 'side align onOpenChange',
+  Tooltip: 'side icon',
+  Skeleton: 'shape size',
+  Spinner: 'size',
+  Separator: 'orientation',
+  Input: 'type onChange',
+}
+const trigger = [
+  'icon',
+  'trailingIcon',
+  'variant',
+  'size',
+  'disabled',
+  'iconOnly',
+]
+const slots = new Map([
+  ['Menu.trigger', trigger],
+  ['Popover.trigger', trigger],
+  ['Tag.remove', ['onRemove']],
+  ['AvatarGroup.people', ['memberId', 'src', 'agent']],
+  ...'MetricCard.format CountBadge.format Tab.formatCount AvatarGroup.overflowLabel AvatarGroup.overflowText'
+    .split(' ')
+    .map((key) => [key, 'formatter']),
+])
+const icons = [
+  ...read('packages/ui/src/icons.tsx').matchAll(/export const (\w+) = icon\(/g),
+].map((m) => m[1])
+const publicReceivers = new Map([
+  ['@aster/ui', Object.keys(components)],
+  ['@aster/ui/icons', icons],
+])
+const avatar = new Map([['@base-ui/react/avatar', ['Avatar']]])
+const privateProps = new Map([
+  ['packages/ui/src/foundations.tsx', ['Surface', 'variant']],
+  ['packages/ui/src/type-icon.tsx', ['Glyph', 'size']],
+  ['apps/web/src/router.tsx', ['Failure', 'messageKey']],
+])
 function literals(file, text) {
+  const story = file.startsWith('apps/storybook/')
+  const ui = file.startsWith('packages/ui/src/')
+  const receivers = new Map(publicReceivers)
+  if (ui) {
+    receivers.set('./glyph', ['Glyph'])
+    receivers.set('./icon-button', ['IconFace'])
+  }
   const source = parse(file, text)
   const { program, report, diagnostics } = source
-  const { spread, constant, imported } = scope(source)
+  const {
+    spread,
+    constant,
+    imported,
+    binding,
+    parent: owner,
+    declaration,
+    local,
+  } = scope(source)
   const translations = new Map([['@aster/i18n', ['useMessages']]])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -56,6 +136,7 @@ function literals(file, text) {
     },
   }
   function inspect(node) {
+    if (story) return
     const n = unwrap(node)
     if (!n || seen.has(n)) return
     seen.add(n)
@@ -72,18 +153,127 @@ function literals(file, text) {
     )
       reject(n)
   }
-  function attribute(name, n) {
-    if (!metadata.has(name) && !/^data-/.test(name)) inspect(n)
+  function inspectSlot(node, slot, visited = new Set()) {
+    const n = unwrap(node)
+    if (!slot || !n) return inspect(n)
+    if (visited.has(n)) return
+    visited.add(n)
+    const next = (child) => inspectSlot(child, slot, visited)
+    if (n.type === 'Identifier' && constant(n)) return next(constant(n))
+    if (
+      [
+        'ConditionalExpression',
+        'LogicalExpression',
+        'ArrayExpression',
+        'SpreadElement',
+      ].includes(n.type)
+    )
+      return children[n.type](n).forEach(next)
+    if (slot === 'formatter') {
+      if (['ArrowFunctionExpression', 'FunctionExpression'].includes(n.type)) {
+        if (n.body.type !== 'BlockStatement') return inspect(n.body)
+        return visit(n.body, (part) => {
+          if (part.type === 'ReturnStatement') inspect(part.argument)
+        })
+      }
+    } else {
+      const props = fields(n)
+      if (props) {
+        for (const [k, v] of props) if (!slot.includes(k)) inspect(v)
+        return
+      }
+    }
+    inspect(n)
+  }
+  function avatarLeaf(opening) {
+    const el = owner(opening)
+    const [child, ...rest] =
+      el.children?.filter((c) => c.type !== 'JSXText' || c.value.trim()) ?? []
+    const call = local(child?.expression)
+    const fn = program.body.find(
+      (n) => n.declaration?.id?.name === 'Avatar',
+    )?.declaration
+    const name = fn?.params[0]?.properties?.find(
+      (p) => p.key?.name === 'name',
+    )?.value
+    const derive = program.body.find(
+      (n) => n.declaration?.id?.name === 'avatarInitial',
+    )?.declaration
+    return (
+      file === 'packages/ui/src/avatar.tsx' &&
+      opening.name.property?.name === 'Fallback' &&
+      imported(opening.name.object, avatar) === 'Avatar' &&
+      !rest.length &&
+      child?.type === 'JSXExpressionContainer' &&
+      call?.type === 'CallExpression' &&
+      derive?.type === 'FunctionDeclaration' &&
+      declaration(call.callee) === derive.id.start &&
+      call.arguments.length === 1 &&
+      name &&
+      declaration(call.arguments[0]) === name.start
+    )
+  }
+  function attribute(name, n, opening, site) {
+    if (name?.toLowerCase() === 'translate') {
+      if (
+        site.type !== 'JSXAttribute' ||
+        name !== 'translate' ||
+        n?.value !== 'no' ||
+        !avatarLeaf(opening)
+      )
+        report(
+          site,
+          'I18N-TRANSLATE',
+          'Reserve translate="no" for the Avatar fallback initial',
+        )
+      return
+    }
+    if (story || metadata.has(name) || /^data-/.test(name)) return
+    const tag = opening.name
+    const receiver = imported(tag, receivers)
+    if (
+      receiver &&
+      (
+        components[receiver] ??
+        (receiver === 'IconFace' ? 'size variant' : 'size')
+      )
+        .split(' ')
+        .includes(name)
+    )
+      return
+    if (
+      tag.type === 'JSXIdentifier' &&
+      /^[a-z]/.test(tag.name) &&
+      (['type', 'name'].includes(name) || (ui && uiHandlers.has(name)))
+    )
+      return
+    if (
+      ui &&
+      name === 'type' &&
+      n?.value === 'button' &&
+      binding(tag.object ?? tag)?.from.startsWith('@base-ui/react/')
+    )
+      return
+    const [component, prop] = privateProps.get(file) ?? []
+    if (component && component === tag.name && name === prop) return
+    if (
+      file === 'apps/web/src/main.tsx' &&
+      name === 'messageKey' &&
+      binding(tag)?.from === './router' &&
+      binding(tag).name === 'Failure'
+    )
+      return
+    inspectSlot(n, slots.get(receiver + '.' + name))
   }
   visit(program, (n, parent) => {
     if (n.type === 'JSXText') inspect(n)
     if (n.type === 'JSXSpreadAttribute') {
       const props = fields(spread(n.argument))
       if (!props) return reject(n)
-      for (const [name, value] of props) attribute(name, value)
+      for (const [name, value] of props) attribute(name, value, parent, n)
     }
     if (n.type === 'JSXAttribute' && !brand.has(n))
-      attribute(n.name.name, n.value?.expression ?? n.value)
+      attribute(n.name.name, n.value?.expression ?? n.value, parent, n)
     if (n.type === 'JSXExpressionContainer' && parent.type !== 'JSXAttribute')
       inspect(n.expression)
   })
@@ -100,11 +290,37 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 19, literals)
+checkPairs('messages', 58, literals)
+for (const handler of uiHandlers) {
+  const file = 'packages/ui/src/example.tsx'
+  const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
+  for (const scan of [architecture, literals])
+    assert.deepEqual(scan(file, source), [])
+}
+const entry = 'apps/web/index.html'
+function checkEntry(text) {
+  return entryTags(
+    text,
+    () => 'ARCH-ENTRY ' + entry,
+    (attr) => {
+      if (attr.name.toLowerCase() !== 'translate') return
+      const { line, col } = attr.sourceSpan.start
+      throw Error(
+        `I18N-TRANSLATE ${entry}:${line + 1}:${col + 1} remove translate from entry HTML`,
+      )
+    },
+  )
+}
+await checkEntry('<body lang="en"></body>')
+await assert.rejects(checkEntry('<body translate="no"></body>'), {
+  message:
+    'I18N-TRANSLATE apps/web/index.html:1:7 remove translate from entry HTML',
+})
+await checkEntry(read(entry))
 function inputSet(paths) {
-  const inputs = paths.filter((f) => !f.startsWith('apps/storybook/'))
-  if (!inputs.length) throw Error('I18N-EMPTY workspace')
-  return inputs
+  if (!paths.some((f) => !f.startsWith('apps/storybook/')))
+    throw Error('I18N-EMPTY workspace')
+  return paths
 }
 assert.deepEqual(inputSet(['apps/web/src/main.tsx']), ['apps/web/src/main.tsx'])
 assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {

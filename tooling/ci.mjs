@@ -28,7 +28,7 @@ const sequences = {
   foundation:
     common +
     'chromium check:workspace tokens:check test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:ci-policy check:css check:i18n check:chunks test:components',
-  browser: common + 'baselines browsers build shard upload',
+  browser: common + 'baselines browsers build build:storybook shard upload',
   gate: 'status ' + common + 'download ci:required',
   inventory: common + 'check:supply-chain upload',
 }
@@ -223,15 +223,22 @@ actual.scripts = Object.fromEntries(
 )
 const dependencies = {
   web: ['i18n', 'identity', 'platform', 'transport', 'ui'],
-  storybook: ['i18n', 'ui'],
+  storybook: ['i18n', 'ui', 'grid', 'timeline'],
+  grid: ['tokens', 'ui'],
+  timeline: ['grid', 'tokens', 'ui'],
   identity: ['platform'],
   ui: ['tokens'],
 }
-function graph(tasks, root) {
+function graph(tasks, root, paths = projects) {
   const expected = new Set([root])
   const name = (id) => '@aster/' + id + '#build'
   for (const id of expected) {
-    const deps = dependencies[id] ?? []
+    const deps = (dependencies[id] ?? []).filter(
+      (dep) =>
+        id !== 'storybook' ||
+        !['grid', 'timeline'].includes(dep) ||
+        paths.includes('packages/' + dep),
+    )
     for (const dep of deps) expected.add(dep)
     const task = tasks.find((t) => t.taskId === name(id))
     const at = 'turbo.json#/tasks/' + name(id)
@@ -253,6 +260,38 @@ function gate(results) {
 validate(actual)
 const mode = process.argv[2]
 if (mode === 'test') {
+  const build = (id) => '@aster/' + id + '#build'
+  const task = (id, ...deps) => ({
+    taskId: build(id),
+    command: approved['apps/' + id]?.build ?? '<NONEXISTENT>',
+    dependencies: deps.map(build),
+  })
+  const render = [
+    task('i18n'),
+    task('tokens'),
+    task('ui', 'tokens'),
+    task('grid', 'ui', 'tokens'),
+  ]
+  const paths = ['packages/grid']
+  for (const owner of ['grid', 'timeline']) {
+    if (owner === 'timeline') {
+      paths.push('packages/timeline')
+      render.push(task('timeline', 'ui', 'tokens', 'grid'))
+    }
+    const storybook = task(
+      'storybook',
+      'i18n',
+      'ui',
+      ...paths.map((path) => path.split('/')[1]),
+    )
+    const check = () => graph([...render, storybook], 'storybook', paths)
+    check()
+    storybook.dependencies.pop()
+    assert.throws(
+      check,
+      /CI_POLICY turbo.json#\/tasks\/@aster\/storybook#build\/dependencies/,
+    )
+  }
   for (const invocation of Object.values(targets).filter((t) =>
     t.startsWith('turbo run '),
   )) {

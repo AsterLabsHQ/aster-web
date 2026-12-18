@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { pnpm } from './run.mjs'
 const engines = ['chromium', 'firefox', 'webkit']
 const shell = [
@@ -24,13 +24,30 @@ const cells = ['dark', 'light'].flatMap((theme) =>
     ['en', 'zh-CN'].map((locale) => [theme, density, locale].join('-')),
   ),
 )
-const baselines = engines.flatMap((engine) =>
-  cells.flatMap((cell) =>
+const galleries = [
+  'colors',
+  'options',
+  'avatars',
+  'work-items',
+  'typography',
+  'surfaces',
+  'icons',
+].map((name) => 'foundation-' + name)
+const probes = ['missing font subset', 'component interactions']
+const gridStories = ['work-items', 'grouped', 'tree', 'loading', 'empty']
+const grid = existsSync('packages/grid/package.json')
+  ? gridStories.flatMap((name) =>
+      cells.map((cell) => 'grid-' + name + '-' + cell),
+    )
+  : []
+const baselines = engines.flatMap((engine) => [
+  ...cells.flatMap((cell) =>
     ['shell', 'dialog'].map(
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-)
+  ...[...galleries, ...grid].map((name) => engine + '/' + name + '.png'),
+])
 function checkFiles(files) {
   const missing = baselines.filter((file) => !files.includes(file))
   assert(!missing.length, 'CI_BASELINE ' + missing.join(', '))
@@ -64,6 +81,12 @@ function plan(matrix) {
     const all = matrix === 'full' || engine === 'chromium'
     if (all)
       expected.push(...shell.map((title) => engine + '/shell.spec.ts/' + title))
+    if (all)
+      expected.push(
+        ...[...probes, ...galleries, ...grid].map(
+          (name) => engine + '/visual.spec.ts/' + name,
+        ),
+      )
     for (const cell of all ? cells : [smoke])
       expected.push(
         engine + '/visual.spec.ts/' + cell + (cell === smoke ? ' @smoke' : ''),
@@ -95,9 +118,12 @@ const pairwise = new Set([
 function comparisons(matrix, engine, spec) {
   if (
     spec.file !== 'visual.spec.ts' ||
+    probes.includes(spec.title) ||
     (matrix !== 'full' && engine !== 'chromium')
   )
     return []
+  if (galleries.includes(spec.title) || grid.includes(spec.title))
+    return [engine + '/' + spec.title + '.png']
   const cell = spec.title.split(' ')[0]
   return (
     matrix === 'full' || pairwise.has(cell) ? ['shell', 'dialog'] : ['dialog']
@@ -241,10 +267,12 @@ export function fixtures() {
                 .filter(
                   (path) =>
                     path.startsWith(engine + '/') &&
-                    path.endsWith('-' + cell + '.png') &&
-                    (mode === 'full' ||
-                      path.includes('/dialog-') ||
-                      pairwise.has(cell)),
+                    (path === engine + '/' + cell + '.png' ||
+                      (!path.includes('/grid-') &&
+                        path.endsWith('-' + cell + '.png') &&
+                        (mode === 'full' ||
+                          path.includes('/dialog-') ||
+                          pairwise.has(cell)))),
                 )
                 .map((description) => ({ type: 'comparison', description }))
             : []
@@ -259,7 +287,10 @@ export function fixtures() {
     const shots = visual.flatMap(({ test }) =>
       test.annotations.map((a) => a.description),
     )
-    assert.equal(shots.length, mode === 'full' ? 48 : 12)
+    assert.equal(
+      shots.length,
+      mode === 'full' ? 69 + 3 * grid.length : 19 + grid.length,
+    )
     if (mode === 'full') checkFiles(shots)
     const verify = () => compare(expected, reports, mode)
     verify()

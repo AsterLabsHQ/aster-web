@@ -10,6 +10,13 @@ import { json, read } from '../../tooling/run.mjs'
 const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
 const messages = Object.keys(json('packages/i18n/src/en.json')).map(mark)
+// Preserve and verify list interpolation, including locale-specific punctuation.
+const participants = ['avatarAlice', 'avatarBob', 'avatarAgent'].map(mark)
+for (const locale of ['en', 'zh-CN'])
+  messages.unshift(
+    mark('avatarParticipants') +
+      new Intl.ListFormat(locale).format(participants),
+  )
 const stories = Object.values(
   json('apps/storybook/storybook-static/index.json').entries,
 ).filter((entry) => entry.type === 'story')
@@ -34,7 +41,12 @@ const { output } = await build({
         if (/\/packages\/i18n\/src\/(en|zh-CN)\.json$/.test(id)) {
           const keys = Object.keys(json(id))
           return JSON.stringify(
-            Object.fromEntries(keys.map((k) => [k, mark(k)])),
+            Object.fromEntries(
+              keys.map((k) => [
+                k,
+                mark(k) + (k === 'avatarParticipants' ? '{{names}}' : ''),
+              ]),
+            ),
           )
         }
       },
@@ -53,7 +65,16 @@ function rendered() {
   const text =
     /^(?:placeholder|title|label|alt|aria-(?:label|description|roledescription|placeholder|valuetext|braillelabel|brailleroledescription|colindextext|rowindextext|keyshortcuts))$/
   const refs =
-    /^aria-(?:labelledby|describedby|details|errormessage|activedescendant|controls|flowto|owns)$/
+    /^aria-(?:labelledby|describedby|details|errormessage|controls|flowto|owns|activedescendant)$/
+  function directText(node, location) {
+    if (
+      node.matches('span[data-avatar-initial][translate="no"]') &&
+      node.childNodes.length === 1
+    )
+      return
+    for (const child of node.childNodes)
+      if (child.nodeType === Node.TEXT_NODE) values.push([location, child.data])
+  }
   function attributes(node, location, seen = new Set()) {
     if (seen.has(node)) return
     seen.add(node)
@@ -64,9 +85,11 @@ function rendered() {
         for (const id of value.split(/\s+/)) {
           const target = document.getElementById(id)
           if (target) {
-            values.push([where + ' #' + id, target.textContent])
-            for (const child of [target, ...target.querySelectorAll('*')])
-              attributes(child, where + ' #' + id, seen)
+            const path = where + ' #' + id
+            for (const child of [target, ...target.querySelectorAll('*')]) {
+              directText(child, path)
+              attributes(child, path, seen)
+            }
           }
         }
     }
@@ -78,9 +101,7 @@ function rendered() {
     )
       continue
     const location = node.id ? '#' + node.id : node.localName
-    for (const child of node.childNodes)
-      if (child.nodeType === Node.TEXT_NODE)
-        values.push([location + ' text', child.data])
+    directText(node, location + ' text')
     attributes(node, location)
     if (
       node.matches(
@@ -92,11 +113,59 @@ function rendered() {
   return values
 }
 
+// Match text by DOM identity so identical copy elsewhere is still checked.
+function dataTextIds(root) {
+  const ids = new Set()
+  function collect(node) {
+    const attrs = node.attributes ?? []
+    const child =
+      node.localName === 'span' &&
+      node.children?.length === 1 &&
+      node.children[0]
+    for (let i = 0; i < attrs.length; i += 2)
+      if (
+        attrs[i] === 'translate' &&
+        attrs[i + 1] === 'no' &&
+        attrs.some(
+          (name, index) => index % 2 === 0 && name === 'data-avatar-initial',
+        ) &&
+        child?.nodeType === 3
+      )
+        ids.add(child.backendNodeId)
+    for (const child of node.children ?? []) collect(child)
+  }
+  collect(root)
+  return ids
+}
+
 async function violations(page) {
   const client = await page.context().newCDPSession(page)
+  const { root } = await client.send('DOM.getDocument', { depth: -1 })
   const { nodes } = await client.send('Accessibility.getFullAXTree')
   await client.detach()
+  const data = dataTextIds(root)
+  const staticText = new Set(
+    nodes
+      .filter(
+        (node) =>
+          node.role.value === 'StaticText' && data.has(node.backendDOMNodeId),
+      )
+      .map((node) => node.nodeId),
+  )
   const values = await page.evaluate(rendered)
+  // Resolve active cells through Chromium's name computation, including labelledby.
+  const byId = new Map(nodes.map((n) => [n.backendDOMNodeId, n]))
+  for (const node of nodes)
+    for (const { name, value } of node.properties ?? [])
+      if (name === 'activedescendant')
+        for (const target of value.relatedNodes ?? []) {
+          const cell = byId.get(target.backendDOMNodeId)
+          assert(cell, 'Unresolved aria-activedescendant')
+          values.push([
+            'aria-activedescendant #' + target.idref,
+            cell.name?.value ?? '',
+          ])
+        }
   const metadata = new Set(
     'role chromeRole url level invalid focusable focused editable settable readonly required multiline multiselectable orientation hasPopup autocomplete checked pressed expanded selected live relevant atomic busy hidden disabled modal'.split(
       ' ',
@@ -104,6 +173,11 @@ async function violations(page) {
   )
   const fragments = new Map()
   for (const node of nodes) {
+    if (
+      staticText.has(node.nodeId) ||
+      (node.role.value === 'InlineTextBox' && staticText.has(node.parentId))
+    )
+      continue
     const check = (key, field) => {
       const value = field?.value
       const location = 'AX ' + node.role.value + ' ' + key
@@ -162,10 +236,21 @@ try {
       ? '/index.html'
       : url.pathname
     assert(assets.has(file), file)
-    const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html' }
+    const mime = {
+      js: 'text/javascript',
+      css: 'text/css',
+      html: 'text/html',
+      woff2: 'font/woff2',
+    }
     const contentType = mime[file.split('.').at(-1)]
     assert(contentType, file)
-    return route.fulfill({ body: assets.get(file), contentType })
+    return route.fulfill({
+      body:
+        contentType === 'font/woff2'
+          ? Buffer.from(assets.get(file))
+          : assets.get(file),
+      contentType,
+    })
   })
   async function visit(path) {
     await page.goto(path)
@@ -178,11 +263,20 @@ try {
   await visit('/examples')
   await page.waitForFunction(() => typeof window.examples === 'function')
   await page.evaluate(() => window.examples(true))
+  await page.locator('[role="tab"][aria-controls]').waitFor()
   await check('translated examples')
   await page.evaluate(() => window.examples(false))
   assert.deepEqual(
     await violations(page),
     [
+      '#initial text',
+      '#active aria-label',
+      '#grid aria-activedescendant #active aria-label',
+      'aria-activedescendant #active',
+      'AX gridcell name',
+      'AX row name',
+      '#data title',
+      '#data text',
       '#function text',
       '#binding text',
       '#export text',
@@ -192,6 +286,7 @@ try {
       '#submit value',
       '#name aria-label',
       '#aria aria-labelledby #hidden',
+      '#aria aria-controls #hidden',
       '#help aria-description',
       '#description aria-description',
       '#details aria-braillelabel',
@@ -205,6 +300,7 @@ try {
       'AX button description',
       'AX button name',
       'AX button name',
+      'AX generic description',
       'AX group name',
       'AX region roledescription',
       'AX textbox labelledby reference',
@@ -213,8 +309,8 @@ try {
       'AX textbox name',
       'AX textbox name',
       'AX textbox value',
-      ...Array(7).fill('AX InlineTextBox name'),
-      ...Array(7).fill('AX StaticText name'),
+      ...Array(9).fill('AX InlineTextBox name'),
+      ...Array(9).fill('AX StaticText name'),
     ]
       .map((where) => 'I18N-RUNTIME ' + where)
       .sort(),
@@ -264,6 +360,7 @@ try {
       }
     }
   }
+  await page.route('/broken-avatar.png', (route) => route.abort('failed'))
   await page.addInitScript((data) => {
     window.story = data.find(
       (item) => item.id === new URLSearchParams(location.search).get('id'),

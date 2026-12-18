@@ -1,16 +1,176 @@
 import assert from 'node:assert/strict'
 
-export async function verifyStyles(page, computed, styles, verifyLinked) {
+import { geometry } from '../../tooling/check-ui-policy/values.mjs'
+
+const mutationValues = {
+  w: 'width',
+  'min-w': 'min-width',
+  'min-h': 'min-height',
+  h: 'height',
+  'max-w': 'max-width',
+  'max-h': 'max-height',
+  start: 'inset-inline-start',
+  'translate-x': 'translate',
+  'translate-y': 'translate',
+  size: 'width',
+  origin: 'transform-origin',
+}
+const incorrect = new Map([
+  ...[...geometry].flatMap(([variable, families]) =>
+    families.map((family) => [
+      family + '-(' + variable + ')',
+      mutationValues[family] + ':2px',
+    ]),
+  ),
+  ...['overflow', 'overflow-x', 'overflow-y'].map((k) => [
+    k + '-auto',
+    k + ':visible',
+  ]),
+  ...['p', 'm'].flatMap((k) =>
+    ['s', 'e'].map((side) => [
+      k + side + '-5',
+      (k === 'p' ? 'padding' : 'margin') +
+        '-inline-' +
+        (side === 's' ? 'start' : 'end') +
+        ':1px',
+    ]),
+  ),
+  ['outline-2', 'outline-width:1px'],
+  ['-outline-offset-2', 'outline-offset:0'],
+  ['-outline-offset-3', 'outline-offset:-2px'],
+  ['min-h-control-md', 'min-height:1px'],
+  ['min-h-control-sm', 'min-height:1px'],
+  ['outline-primary', 'outline-color:red'],
+  ['cursor-col-resize', 'cursor:crosshair'],
+  ['justify-end', 'justify-content:center'],
+  ['text-end', 'text-align:start'],
+  ['grow', 'flex-grow:0'],
+  ['min-w-max', 'min-width:1px'],
+])
+const states = [
+  'focus',
+  'focus-visible',
+  'checked',
+  'disabled',
+  'indeterminate',
+  'invalid',
+  'peer-checked',
+  'motion-reduce:hover',
+  'data-open:focus',
+]
+export const samples = [
+  ...incorrect.keys(),
+  ...states.map((name) => name + ':opacity-60'),
+]
+export async function verifySamples(page, computed, css) {
+  const verify = (tokens, rule = '') =>
+    computed(page, 'fixture', [css, rule].filter(Boolean), tokens)
+  await verify(samples)
+  for (const [token, wrong] of incorrect) {
+    const selector = token.replace(/[()]/g, '\\$&')
+    await assert.rejects(
+      verify([token], '.' + selector + '{' + wrong + '!important}'),
+      {
+        message: 'CSS-COMPUTED fixture ' + token + ' light comfortable',
+      },
+    )
+  }
+  for (const [state, rule, detail] of [
+    [
+      'focus',
+      String.raw`.focus\:opacity-60:focus{opacity:1!important}`,
+      'focus',
+    ],
+    [
+      'data-open:focus',
+      String.raw`.data-open\:focus\:opacity-60:focus{opacity:.6}`,
+      '',
+    ],
+    [
+      'motion-reduce:hover',
+      String.raw`@media(prefers-reduced-motion:reduce){.motion-reduce\:hover\:opacity-60:hover{opacity:1!important}}`,
+      'motion-reduce hover',
+    ],
+    [
+      'motion-reduce:hover',
+      String.raw`.motion-reduce\:hover\:opacity-60:hover{opacity:.6}`,
+      '',
+    ],
+  ]) {
+    const token = state + ':opacity-60'
+    const id = state.includes('hover') ? 'CSS-HOVER' : 'CSS-COMPUTED'
+    await assert.rejects(verify([token], rule), {
+      message: [id, 'fixture', token, 'light', 'comfortable', detail]
+        .join(' ')
+        .trim(),
+    })
+  }
+}
+
+export async function verifyStyles(
+  page,
+  computed,
+  styles,
+  verifyLinked,
+  composed,
+) {
+  for (const [detail, rule] of [
+    ['spinner', '@keyframes aster-spin{to{transform:rotate(0deg)}}'],
+    ['content', '[data-active]::after{content:none!important}'],
+    [
+      'menu reduced',
+      '@media(prefers-reduced-motion:reduce){.transition.duration-base{transition-property:all!important}}',
+    ],
+    ['instant', '[data-instant]{transition-property:opacity!important}'],
+  ]) {
+    await assert.rejects(composed(page, [...styles, rule]), {
+      message: 'CSS-COMPOSED ' + detail,
+    })
+  }
   const entry = 'iframe.html'
   await verifyLinked('.sb-preview{opacity:.7}.opacity-60{opacity:.6}')
   await assert.rejects(verifyLinked('.opacity-70{opacity:.7}'), {
     message: 'CSS-UNCOVERED iframe.html opacity-70',
   })
   const verify = (css, names) => computed(page, entry, css, names)
+  for (const [key, width, display] of [
+    ['md', 720, 'grid'],
+    ['lg', 960, 'flex'],
+  ]) {
+    const token = key + ':' + display
+    const selector = `.${key}\\:${display}`
+    const rule = (min) =>
+      `@media (width >= ${min}){${selector}{display:${display}}}`
+    await verify([...styles, rule(width / 16 + 'rem')], [token])
+    for (const delta of [-1, 1]) {
+      const broken = selector + '{display:block}' + rule(width + delta + 'px')
+      const active = delta > 0 ? ' ' + key : ''
+      await assert.rejects(verify([...styles, broken], [token]), {
+        message: `CSS-COMPUTED ${entry} ${token} light comfortable${active}`,
+      })
+    }
+  }
   await assert.rejects(
     verify([...styles, '.missing{display:none}'], ['missing']),
     { message: 'CSS-UNCOVERED iframe.html missing' },
   )
+  for (const invalid of [
+    'active:opacity-60',
+    'group-checked:opacity-60',
+    'disabled:focus:opacity-60',
+    'hver:bg-accent',
+    'aftr:absolute',
+    'aria-invald:border-destructive',
+    'grup-hover:bg-accent',
+    'per-data-disabled:opacity-60',
+    'hs-data-disabled:cursor-not-allowed',
+    'motin-reduce:animate-none',
+    'nonexistent-utility',
+  ]) {
+    await assert.rejects(verify(styles, [invalid]), {
+      message: `CSS-UNCOVERED ${entry} ${invalid}`,
+    })
+  }
   for (const [token, value] of [
     ['gap-2', 'var(--missing)'],
     ['gap-2', '8'],
@@ -29,14 +189,54 @@ export async function verifyStyles(page, computed, styles, verifyLinked) {
     })
   }
 
-  const extra =
-    '.py-2{padding-block:.5rem}.mt-4{margin-top:1rem}.justify-between{justify-content:space-between}.min-w-0{min-width:0}'
+  await assert.rejects(
+    verify([...styles, ':root{font-size:20px}.gap-2{gap:8px}'], ['gap-2']),
+    { message: 'CSS-COMPUTED iframe.html gap-2 light comfortable' },
+  )
+  const extra = [
+    String.raw`.data-checked\:bg-primary[data-checked]{background-color:var(--primary)}`,
+    String.raw`.data-indeterminate\:border-primary[data-indeterminate]{border-color:var(--primary)}`,
+    String.raw`.peer-data-disabled\:opacity-60:is(:where(.peer)[data-disabled]~*){opacity:.6}`,
+    String.raw`.has-data-disabled\:cursor-not-allowed:has([data-disabled]){cursor:not-allowed}`,
+    '.py-2{padding-block:.5rem}',
+    '.mt-4{margin-top:1rem}',
+    '.justify-between{justify-content:space-between}',
+    '.min-w-0{min-width:0}',
+    String.raw`.before\:inset-0:before{content:var(--tw-content);inset:0}`,
+    String.raw`.aria-selected\:bg-muted[aria-selected=true]{background-color:var(--muted)}`,
+    String.raw`:is(:where(.group)[data-active] .group-data-active\:text-foreground){color:var(--foreground)}`,
+    String.raw`@media (hover:hover){:is(:where(.group):hover .group-hover\:bg-accent){background-color:var(--accent)}}`,
+    String.raw`:where(.space-x-2>:not(:last-child)){margin-inline-end:.5rem}`,
+  ].join('')
   await verify(
     [...styles, extra],
-    ['py-2', 'mt-4', 'justify-between', 'min-w-0'],
+    [
+      'py-2',
+      'mt-4',
+      'justify-between',
+      'min-w-0',
+      'before:inset-0',
+      'aria-selected:bg-muted',
+      'group-data-active:text-foreground',
+      'group-hover:bg-accent',
+      'space-x-2',
+    ],
   )
   for (const [token, rule, scope = 'light comfortable'] of [
     ['flex', '.flex{display:block}'],
+    ['sr-only', '.sr-only{clip-path:none}'],
+    ['transition', '.transition{transition-property:opacity}'],
+    ['transition', '.transition{transition-duration:1s}'],
+    ['transition-opacity', '.transition-opacity{transition-property:all}'],
+    [
+      'placeholder:text-placeholder',
+      String.raw`.placeholder\:text-placeholder::placeholder{color:red!important}`,
+    ],
+    ['text-title', '.text-title{font-size:1px}'],
+    ['h-control-md', '.h-control-md{height:1px}'],
+    ['z-dialog', '.z-dialog{z-index:1}'],
+    ['duration-fast', '.duration-fast{transition-duration:2s}'],
+    ['shadow-floating', '.shadow-floating{box-shadow:none}'],
     ['flex-col', '.flex-col{flex-direction:row}'],
     ['py-2', '.py-2{padding-block:1px}'],
     ['mt-4', '.mt-4{margin-top:0}'],
@@ -46,20 +246,113 @@ export async function verifyStyles(page, computed, styles, verifyLinked) {
       'light comfortable data-disabled',
     ],
     [
-      'hover:bg-brand/10',
-      String.raw`.hover\:bg-brand\/10:hover{background:transparent!important}`,
+      'data-active:bg-muted',
+      String.raw`.data-active\:bg-muted[data-active]{background-color:red!important}`,
+      'light comfortable data-active',
+    ],
+    [
+      'data-active:bg-muted',
+      String.raw`.data-active\:bg-muted{background-color:var(--muted)}`,
+      'light comfortable',
+    ],
+    [
+      'data-checked:bg-primary',
+      String.raw`.data-checked\:bg-primary[data-checked]{background-color:red!important}`,
+      'light comfortable data-checked',
+    ],
+    [
+      'data-indeterminate:border-primary',
+      String.raw`.data-indeterminate\:border-primary[data-indeterminate]{border-color:red!important}`,
+      'light comfortable data-indeterminate',
+    ],
+    [
+      'aria-invalid:border-destructive',
+      String.raw`.aria-invalid\:border-destructive[aria-invalid=true]{border-color:red!important}`,
+      'light comfortable aria-invalid',
+    ],
+    [
+      'aria-selected:bg-muted',
+      String.raw`.aria-selected\:bg-muted[aria-selected=true]{background-color:red!important}`,
+      'light comfortable aria-selected',
+    ],
+    [
+      'after:absolute',
+      String.raw`.after\:absolute:after{position:static!important}`,
+    ],
+    [
+      'before:inset-0',
+      String.raw`.before\:inset-0:before{inset:4px!important}`,
+    ],
+    [
+      'data-active:after:bg-selected-foreground',
+      String.raw`.data-active\:after\:bg-selected-foreground[data-active]:after{background-color:red!important}`,
+      'light comfortable data-active',
+    ],
+    [
+      'data-active:after:-bottom-px',
+      String.raw`.data-active\:after\:-bottom-px[data-active]:after{bottom:4px!important}`,
+      'light comfortable data-active',
+    ],
+    [
+      'has-data-disabled:cursor-not-allowed',
+      String.raw`.has-data-disabled\:cursor-not-allowed:has([data-disabled]){cursor:pointer!important}`,
+      'light comfortable has-data-disabled',
+    ],
+    [
+      'peer-data-disabled:opacity-60',
+      String.raw`:is(:where(.peer)[data-disabled]~.peer-data-disabled\:opacity-60){opacity:1!important}`,
+      'light comfortable peer-data-disabled',
+    ],
+    [
+      'group-data-active:text-foreground',
+      String.raw`:is(:where(.group)[data-active] .group-data-active\:text-foreground){color:red!important}`,
+      'light comfortable group-data-active',
+    ],
+    [
+      'group-hover:bg-accent',
+      String.raw`@media (hover:hover){:is(:where(.group):hover .group-hover\:bg-accent){background-color:transparent!important}}`,
+      'light comfortable group-hover',
+    ],
+    [
+      '-space-x-1',
+      String.raw`:where(.-space-x-1>:not(:last-child)){margin-inline-end:0!important}`,
+    ],
+    [
+      'space-x-2',
+      String.raw`:where(.space-x-2>:not(:last-child)){margin-inline-end:0!important}`,
+    ],
+    ['animate-spin', '.animate-spin{animation:none!important}'],
+    [
+      'motion-reduce:animate-none',
+      String.raw`@media (prefers-reduced-motion:reduce){.motion-reduce\:animate-none{animation:aster-spin 1s linear infinite!important}}`,
+      'light comfortable motion-reduce',
+    ],
+    [
+      'motion-reduce:data-starting-style:scale-100',
+      String.raw`@media (prefers-reduced-motion:reduce){.motion-reduce\:data-starting-style\:scale-100[data-starting-style]{scale:50% 50%!important}}`,
+      'light comfortable motion-reduce data-starting-style',
+    ],
+    [
+      'origin-(--transform-origin)',
+      String.raw`.origin-\(--transform-origin\){transform-origin:0 0!important}`,
+    ],
+    ['size-control-sm', '.size-control-sm{width:1px!important}'],
+    ['border-t-current', '.border-t-current{border-top-color:red!important}'],
+    [
+      'hover:bg-primary-hover',
+      String.raw`.hover\:bg-primary-hover:hover{background:transparent!important}`,
       'light comfortable hover',
     ],
     [
-      '--canvas',
-      '[data-theme=dark]{--canvas:#123!important}',
+      '--background',
+      '[data-theme=dark]{--background:#123!important}',
       'dark comfortable',
     ],
-    ['bg-brand', '.bg-brand{background:red!important}'],
-    ['bg-brand', '[data-density=comfortable] .bg-brand{background:red}'],
+    ['bg-primary', '.bg-primary{background:red!important}'],
+    ['bg-primary', '[data-density=comfortable] .bg-primary{background:red}'],
     [
-      'h-(--row-h)',
-      String.raw`[data-density=compact] .h-\(--row-h\){height:auto!important}`,
+      'size-(--row-h)',
+      String.raw`[data-density=compact] .size-\(--row-h\){height:auto!important}`,
       'light compact',
     ],
     ['gap-2', '[data-density=compact] .gap-2{gap:1px}', 'light compact'],
@@ -69,12 +362,15 @@ export async function verifyStyles(page, computed, styles, verifyLinked) {
       'dark comfortable',
     ],
     ...['top', 'right', 'bottom', 'left'].map((side) => [
-      'border-outline',
-      '.border-outline{border-' + side + '-color:red}',
+      'border-input',
+      '.border-input{border-' + side + '-color:red}',
     ]),
   ]) {
     const names = token.startsWith('--') ? [] : [token]
-    const id = token.startsWith('hover:') ? 'CSS-HOVER' : 'CSS-COMPUTED'
+    const id =
+      token.startsWith('hover:') || /^(?:group|peer|has)-hover:/.test(token)
+        ? 'CSS-HOVER'
+        : 'CSS-COMPUTED'
     await assert.rejects(verify([...styles, extra, rule], names), {
       message: `${id} ${entry} ${token} ${scope}`,
     })

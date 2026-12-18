@@ -1,5 +1,20 @@
 {
   "domains/alpha/src/index.tsx": {
+    "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [
+      "^import \"@aster/grid\"",
+      "^import \"@aster/timeline\""
+    ],
+    "ARCH-NETWORK <div role=\"grid\"/>": [
+      "^<div tabIndex={0}/>",
+      "^<div tabIndex={-1}/>",
+      "^<div onKeyDown={()=>{}}/>",
+      "^<div onPointerDown={()=>{}}/>",
+      "^<div onPointerMove={()=>{}}/>",
+      "^<div onPointerUp={()=>{}}/>",
+      "^<div onPointerCancel={()=>{}}/>",
+      "^<div onLostPointerCapture={()=>{}}/>",
+      "^<div translate=\"no\"/>"
+    ],
     "ARCH-NETWORK class FontFace{}; void new FontFace()": "void new ^FontFace(\"Probe\",\"url(/open/ping)\").load()",
     "ARCH-NETWORK <form {...{id:\"save\"}}/>": "^<form {...{action:\"/open/ping\"}}/>",
     "ARCH-NETWORK <button {...{type:\"submit\"}}/>": "^<button {...{formAction:\"/open/ping\"}}/>",
@@ -57,6 +72,10 @@
     "ARCH-NETWORK <svg/>": "^<svg viewBox=\"0 0 40 40\"/>",
     "ARCH-EDGE import {x} from \"@aster/platform\"": "^import {x} from \"@aster/identity\"",
     "ARCH-EDGE import {Button} from \"@aster/ui\"": "^import {Button} from \"@base-ui/react\"",
+    "ARCH-LUCIDE import {Bug} from \"@aster/ui/icons\"": [
+      "^import {Bug} from \"lucide-react\"",
+      "^export * from \"lucide-react/dynamic\""
+    ],
     "ARCH-EDGE import {useState} from \"react\"": "^import {jsx} from \"react/jsx-runtime\"",
     "ARCH-ESCAPE import \"./local\"": "^import \"../../beta/src/index\"",
     "ARCH-ALIAS import \"./local\"": "^import \"./local?worker\"",
@@ -68,6 +87,11 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/router.tsx": {
+    "ARCH-HEAVY import \"@aster/ui\"": [
+      "^import \"@aster/grid\"",
+      "^import \"@aster/timeline\""
+    ],
+    "ARCH-DEEP import {Inbox} from \"@aster/ui/icons\"": "^import \"@aster/ui/foundations\"",
     "ARCH-DEEP import * as A from \"@aster/identity\"": "^import * as A from \"@aster/identity/data\"",
     "ARCH-DYNAMIC import(\"./home\")": [
       "^import(String(1))",
@@ -91,13 +115,26 @@
     "ARCH-EDGE import \"@base-ui/react\"": "^import \"react-aria-components\""
   },
   "apps/storybook/src/controls.tsx": {
-    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\""
+    "ARCH-EDGE import \"@aster/grid\"": "^import \"echarts\"",
+    "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/react-virtual\"",
+    "ARCH-LUCIDE import \"@aster/ui/foundations\"; import {Bot} from \"@aster/ui/icons\"": "^import \"lucide-react\"",
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\"",
+    "ARCH-NETWORK <div lang=\"en\"/>": "^<div onClick={()=>{}}/>"
+  },
+  "packages/ui/src/icons.tsx": {
+    "ARCH-EDGE import {Bug} from \"lucide-react\"": "^import \"lucide-react/dynamic\""
   },
   "packages/platform/src/session.ts": {
     "ARCH-EDGE import \"@tanstack/react-query\"": "^import \"@aster/identity\""
   },
   "packages/grid/src/index.ts": {
+    "ARCH-EDGE import \"@tanstack/react-table\"": "^import \"@tanstack/react-table/legacy\"",
+    "ARCH-HEAVY import \"@tanstack/react-virtual\"": "^import \"@aster/timeline\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\""
+  },
+  "packages/timeline/src/index.ts": {
+    "ARCH-EDGE import \"@tanstack/react-virtual\"": "^import \"@tanstack/react-table\"",
+    "ARCH-EDGE import \"@aster/grid\"": "^import \"@aster/platform\""
   },
   "packages/plugin-sdk/src/index.ts": {
     "ARCH-EDGE import \"zod\"": "^import \"@aster/platform\""
@@ -135,6 +172,16 @@
     ]
   },
   "packages/ui/src/controls.tsx": {
+    "ARCH-NETWORK <div tabIndex={0} onKeyDown={()=>{}} onPointerDown={()=>{}} onPointerMove={()=>{}} onPointerUp={()=>{}} onPointerCancel={()=>{}} onLostPointerCapture={()=>{}} translate=\"no\"/>": [
+      "^<div onClick={()=>{}}/>",
+      "^<div tabIndex={1}/>",
+      "^<div tabIndex=\"0\"/>",
+      "^<div tabIndex={-2}/>",
+      "const n=0;^<div tabIndex={n}/>"
+    ],
+    "ARCH-NETWORK <div tabIndex={-1}/>": "^<div {...{tabIndex:5}}/>",
+    "ARCH-LUCIDE import {Bug} from \"@aster/ui/icons\"": "^import type {LucideIcon} from \"lucide-react\"",
+    "ARCH-EDGE import type {Theme} from \"@aster/tokens\"": "^import \"@fontsource-variable/inter/files/inter-latin-wght-normal.woff2\"",
     "ARCH-NETWORK export function Brand(){return <svg><path stroke=\"currentColor\"/></svg>}": [
       "export function Brand(){return <svg>^<path stroke=\"url(/open/ping)\"/></svg>}",
       "export function Other(){return <svg>^<path stroke=\"currentColor\"/></svg>}",
@@ -142,6 +189,16 @@
       "export function Brand(){return <svg>^<path {...{stroke:\"currentColor\"}}/></svg>}",
       "export function Brand(){return <svg>^<path strokeWidth=\"url(/open/ping)\"/></svg>}",
       "export function Brand(){return <svg>^<path d=\"url(/open/ping)\"/></svg>}"
-    ]
+    ],
+    "ARCH-DEEP import \"@aster/tokens\"": "^export * from \"@aster/tokens/reference\""
+  },
+  "packages/ui/src/icons/other.tsx": {
+    "ARCH-LUCIDE import {Bug} from \"@aster/ui/icons\"": "^import {Bug} from \"lucide-react\""
+  },
+  "packages/ui/src/foundations.tsx": {
+    "ARCH-DEEP import {colorReference} from \"@aster/tokens/reference\"": "^import \"@aster/tokens/internal\""
+  },
+  "packages/tokens/src/index.ts": {
+    "ARCH-DEEP export const colors = []": "^export * from \"./reference\""
   }
 }

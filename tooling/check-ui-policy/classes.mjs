@@ -1,6 +1,7 @@
 import { posix } from 'node:path'
 import { fields, unwrap } from '../conflicts/scope.mjs'
 import { json, parse, visit } from '../deps/source.mjs'
+import { actionAttribute, remedies, utilityRule } from './values.mjs'
 
 const layoutEntries = ['Stack', 'Inline', 'Grid', 'Box']
 const uiHelpers = ['cn', ...layoutEntries]
@@ -30,7 +31,12 @@ export function verifyExports(text) {
 }
 
 const { spacing } = json('packages/tokens/src/tokens.json')
-if (!spacing?.length || !spacing.every(Number.isSafeInteger))
+if (
+  !spacing?.length ||
+  !spacing.every(
+    (n) => typeof n === 'number' && n > 0 && Number.isSafeInteger(n * 2),
+  )
+)
   throw Error('Invalid layout token source')
 export const layout = new Set([
   ...spacing.map((n) => 'gap-' + n),
@@ -54,6 +60,26 @@ function reject(id = 'UI-DYNAMIC') {
 
 const object = (n) => fields(n) ?? reject()
 
+const actionName = (name) =>
+  /^(?:a|button|link|anchor|trigger|close)$|(?:Button|Link|Anchor|Trigger|Close)$/.test(
+    name,
+  )
+
+function isAction(element, lookup, spread) {
+  const { name } = element
+  const tag = lookup(name)?.value ?? name.property?.name ?? name.name
+  if (actionName(tag)) return true
+  return element.attributes.some((attr) => {
+    const props =
+      attr.type === 'JSXSpreadAttribute'
+        ? (fields(spread(attr.argument)) ?? [])
+        : [[attr.name.name, attr.value?.expression ?? attr.value]]
+    return [...props].some(([key, value]) =>
+      actionAttribute(tag, key, lookup(value)?.value ?? unwrap(value)?.value),
+    )
+  })
+}
+
 export function classes(
   { program, file, report },
   {
@@ -76,6 +102,7 @@ export function classes(
   const combinations = []
   const tokens = new Set()
   const layoutProps = new Set()
+  const actions = new Set()
   visit(program, (n, parent) => {
     if (
       file === 'packages/ui/src/layout.tsx' &&
@@ -88,6 +115,9 @@ export function classes(
           layoutProps.add(prop.value.start)
     }
     if (n.type !== 'ImportDeclaration' || n.importKind === 'type') return
+    for (const specifier of n.specifiers)
+      if (actionName(specifier.imported?.name))
+        actions.add(specifier.local.start)
     if (
       !internal &&
       ['class-variance-authority', 'clsx', 'tailwind-merge'].includes(
@@ -129,11 +159,14 @@ export function classes(
     imported,
     variants,
   })
-  function inspect(n, rows, implicit = []) {
+  function inspect(n, rows, implicit = [], action = false) {
     for (const row of rows) {
       const groups = new Map()
+      const rounded = action && []
       for (const token of [...implicit, ...row]) {
         tokens.add(token)
+        const id = utilityRule(token, rounded)
+        if (id) reject(id)
         if (!internal && !layout.has(token)) reject('UI-TOKEN')
         const group = token.match(
           /^(?:(?:inline-)?flex|grid|block|hidden|inline-block)$/,
@@ -157,7 +190,8 @@ export function classes(
       report(
         n,
         e.message,
-        'Use static, non-conflicting classes on approved layout elements',
+        remedies[e.message] ??
+          'Use static, non-conflicting classes on approved layout elements',
       )
     }
   }
@@ -169,7 +203,7 @@ export function classes(
         reject('UI-VARIANT')
       const variant = defineVariant(n, options)
       variants.set(parent.id.start, variant)
-      inspect(n, variant.rows)
+      inspect(n, variant.rows, [], /button|link|anchor/i.test(parent.id.name))
     })
   })
   function prop(n, name, value, receiver) {
@@ -206,6 +240,8 @@ export function classes(
         Grid: ['grid'],
         Inline: ['flex', 'flex-wrap'],
       }[primitive],
+      actions.has(declaration(receiver)) ||
+        isAction(parentOf(n), lookup, spread),
     )
   }
   visit(program, (n) => {
