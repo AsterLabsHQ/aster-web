@@ -169,6 +169,7 @@
   "tableHeader": 36,
   "timelineHeader": 56,
   "timelineGroup": 44,
+  "timelinePaneMin": 96,
   "timelineBar": { "comfortable": 28, "compact": 24 },
   "timelineBarGap": { "comfortable": 4, "compact": 4 },
   "timelineLanePad": { "comfortable": 6, "compact": 4 },

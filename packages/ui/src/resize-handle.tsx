@@ -59,6 +59,7 @@ export function ResizeHandle({
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || drag !== null) return
+    event.preventDefault()
     event.stopPropagation()
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)

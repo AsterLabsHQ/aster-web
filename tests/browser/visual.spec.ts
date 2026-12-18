@@ -273,26 +273,38 @@ for (const dark of [false, true])
       )
     }
 
-const storyTest = test.extend<{ storybook: string }>({
-  storybook: async ({ page }, provide, info) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    const port = 4200 + info.parallelIndex
-    const server = await preview({
-      configFile: false,
-      root: 'apps/storybook',
-      build: { outDir: 'storybook-static' },
-      preview: {
-        host: '127.0.0.1',
-        port,
-        strictPort: true,
-      },
-    })
-    try {
-      await provide('http://127.0.0.1:' + String(port))
-    } finally {
-      await server.close()
-    }
-  },
+const storyTest = test.extend<
+  { storyViewport: undefined },
+  { storybook: string }
+>({
+  storyViewport: [
+    async ({ page }, provide) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await provide(undefined)
+    },
+    { auto: true },
+  ],
+  storybook: [
+    async ({ browserName: _browserName }, provide, workerInfo) => {
+      const port = 4200 + workerInfo.parallelIndex
+      const server = await preview({
+        configFile: false,
+        root: 'apps/storybook',
+        build: { outDir: 'storybook-static' },
+        preview: {
+          host: '127.0.0.1',
+          port,
+          strictPort: true,
+        },
+      })
+      try {
+        await provide('http://127.0.0.1:' + String(port))
+      } finally {
+        await server.close()
+      }
+    },
+    { scope: 'worker' },
+  ],
 })
 storyTest('component interactions', async ({ page, storybook }) => {
   async function open(story: string, width = 800) {
@@ -548,7 +560,72 @@ for (const name of [
   )
 }
 
+async function assertUnzoomedViewport(page: Page) {
+  const expectedWidth = page.viewportSize()?.width
+  if (expectedWidth === undefined) throw Error('Missing viewport width')
+  const actualWidth = await page.evaluate(() => window.innerWidth)
+  expect(actualWidth).toBe(expectedWidth)
+}
+
+type TrackedDragElement = HTMLElement & { __lastPid?: number | undefined }
+
+async function observeNextPointerId(handle: Locator) {
+  await handle.evaluate((el) => {
+    if (!(el instanceof HTMLElement)) throw Error('Expected HTMLElement')
+    const tracked: TrackedDragElement = el
+    tracked.__lastPid = undefined
+    el.addEventListener(
+      'pointerdown',
+      (event) => {
+        tracked.__lastPid = event.pointerId
+      },
+      { once: true, capture: true },
+    )
+  })
+}
+
+async function readReleasedDragState(handle: Locator) {
+  return handle.evaluate((el) => {
+    if (!(el instanceof HTMLElement)) throw Error('Expected HTMLElement')
+    const tracked: TrackedDragElement = el
+    const pid = tracked.__lastPid
+    return {
+      hasPid: typeof pid === 'number',
+      hasCapture: typeof pid === 'number' ? el.hasPointerCapture(pid) : true,
+      selection: window.getSelection()?.toString() ?? '',
+    }
+  })
+}
+
+async function performVerifiedDrag(
+  page: Page,
+  handle: Locator,
+  deltaX: number,
+  expectedValueNow: string,
+  expectedEndFocus: Locator,
+) {
+  const box = await handle.boundingBox()
+  if (!box) throw Error('Missing drag handle bounding box')
+  await observeNextPointerId(handle)
+  const startX = box.x + box.width / 2
+  const startY = box.y + box.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await expect(handle).toBeFocused()
+  await page.mouse.move(startX + deltaX, startY)
+  await expect(handle).toHaveAttribute('aria-valuenow', expectedValueNow)
+  await page.mouse.up()
+  await expect(handle).toHaveAttribute('aria-valuenow', expectedValueNow)
+  await expect(expectedEndFocus).toBeFocused()
+  expect(await readReleasedDragState(handle)).toEqual({
+    hasPid: true,
+    hasCapture: false,
+    selection: '',
+  })
+}
+
 async function checkGrid(page: Page, grid: Locator, name: string) {
+  await assertUnzoomedViewport(page)
   const headers = grid.getByRole('columnheader')
   const title = headers.nth(1)
   const first = grid.getByRole('row').nth(1)
@@ -724,6 +801,7 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await value.hover()
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
   }
+  await assertUnzoomedViewport(page)
 }
 for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
   for (const theme of ['light', 'dark'])
@@ -740,6 +818,7 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
               '&args=' +
               args,
           )
+          await assertUnzoomedViewport(page)
           const root = page.locator('#storybook-root')
           const grid = root.getByRole(story === 'tree' ? 'treegrid' : 'grid')
           await expect(root.locator('[data-theme]')).toHaveAttribute(
@@ -807,17 +886,8 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
           await expect(handle).toHaveAttribute('aria-valuenow', '308')
           await page.keyboard.press('Escape')
           await expect(grid).toBeFocused()
-          await handle.hover()
-          await page.mouse.down()
-          const box = await handle.boundingBox()
-          if (!box) throw Error('Missing resize target')
-          await page.mouse.move(
-            box.x + box.width / 2 + 40,
-            box.y + box.height / 2,
-          )
-          await expect(handle).toHaveAttribute('aria-valuenow', '348')
-          await page.mouse.up()
-          await expect(handle).toHaveAttribute('aria-valuenow', '348')
+          await performVerifiedDrag(page, handle, 20, '328', grid)
+          await performVerifiedDrag(page, handle, 20, '348', grid)
           await grid.focus()
           await page.keyboard.press('Control+End')
           const last = grid.locator(
@@ -841,12 +911,160 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
         })
       }
 
+const ZOOM_WHEEL_EVENTS = [
+  { ctrlKey: true, deltaX: 80 },
+  { ctrlKey: true, shiftKey: true, deltaY: 80 },
+  { metaKey: true, deltaX: 80 },
+  { metaKey: true, shiftKey: true, deltaY: 80 },
+] as const
+
+async function withOffBridgeVerticalProbe(
+  page: Page,
+  act: (probe: {
+    readonly id: string
+    readonly center: { readonly x: number; readonly y: number }
+  }) => Promise<void>,
+): Promise<number> {
+  const id = '__native_vertical_wheel_probe'
+  const center = await page.evaluate((probeId) => {
+    const probe = document.createElement('div')
+    probe.id = probeId
+    probe.style.cssText =
+      'position:fixed;left:16px;top:16px;width:200px;height:200px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;z-index:2147483647'
+    probe.addEventListener(
+      'wheel',
+      () => {
+        probe.dataset.wheeled = '1'
+      },
+      { once: true, passive: true },
+    )
+    const inner = document.createElement('div')
+    inner.style.cssText = 'width:1200px;height:2000px'
+    probe.append(inner)
+    document.body.append(probe)
+    const rect = probe.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  }, id)
+  await act({ id, center })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (probeId) => document.getElementById(probeId)?.dataset.wheeled ?? '',
+        id,
+      ),
+    )
+    .toBe('1')
+  return page.evaluate(
+    (probeId) =>
+      new Promise<number>((resolve) => {
+        const waitFrames = (remaining: number, previous: number) => {
+          requestAnimationFrame(() => {
+            const probe = document.getElementById(probeId)
+            const current = probe?.scrollTop ?? 0
+            if (remaining <= 0 && Math.abs(current - previous) <= 0.5) {
+              probe?.remove()
+              resolve(Math.round(current))
+              return
+            }
+            waitFrames(remaining - 1, current)
+          })
+        }
+        requestAnimationFrame(() => {
+          const probe = document.getElementById(probeId)
+          waitFrames(2, probe?.scrollTop ?? 0)
+        })
+      }),
+    id,
+  )
+}
+
+async function measureNativeShiftWheelY(
+  page: Page,
+  deltaY: number,
+): Promise<number> {
+  return withOffBridgeVerticalProbe(page, async ({ center }) => {
+    await page.mouse.move(center.x, center.y)
+    await page.keyboard.down('Shift')
+    await page.mouse.wheel(0, deltaY)
+    await page.keyboard.up('Shift')
+  })
+}
+
+async function assertZoomWheelIgnored(page: Page, surface: Locator) {
+  const probeDeltaY = await withOffBridgeVerticalProbe(page, async ({ id }) => {
+    await page.evaluate(
+      ([probeId, events]) => {
+        const probe = document.getElementById(probeId)
+        const target = probe?.firstElementChild ?? probe
+        if (!target) throw Error('Missing vertical wheel probe')
+        for (const init of events)
+          target.dispatchEvent(
+            new WheelEvent('wheel', { bubbles: true, ...init }),
+          )
+      },
+      [id, ZOOM_WHEEL_EVENTS] as const,
+    )
+  })
+  const readOffsets = () =>
+    page.evaluate(() => {
+      const scroll = document.querySelector('[data-testid="timeline-scroll"]')
+      const gStrip = document.querySelector(
+        '[data-testid="grid-horizontal-strip"]',
+      )
+      const tStrip = document.querySelector(
+        '[data-testid="timeline-horizontal-strip"]',
+      )
+      const top = scroll?.scrollTop ?? 0
+      const maxTop = scroll
+        ? Math.max(0, scroll.scrollHeight - scroll.clientHeight)
+        : 0
+      return {
+        scrollTop: Math.round(top),
+        remainingTop: Math.round(Math.max(0, maxTop - top)),
+        gStripLeft: gStrip ? Math.round(gStrip.scrollLeft) : 0,
+        tStripLeft: tStrip ? Math.round(tStrip.scrollLeft) : 0,
+      }
+    })
+  const before = await readOffsets()
+  const expectedScrollTop =
+    before.scrollTop + Math.min(probeDeltaY, before.remainingTop)
+  await surface.evaluate((el, events) => {
+    for (const init of events)
+      el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, ...init }))
+  }, ZOOM_WHEEL_EVENTS)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+  await expect
+    .poll(async () => {
+      const after = await readOffsets()
+      return {
+        gStripLeft: after.gStripLeft,
+        tStripLeft: after.tStripLeft,
+        scrollTop: after.scrollTop,
+      }
+    })
+    .toEqual({
+      gStripLeft: before.gStripLeft,
+      tStripLeft: before.tStripLeft,
+      scrollTop: expectedScrollTop,
+    })
+}
+
 async function checkTimeline(
   page: Page,
   root: Locator,
   name: string,
   storybook: string,
 ) {
+  await assertUnzoomedViewport(page)
   const scroller = root.getByTestId('timeline-scroll')
   if (name === 'timeline-plan-gantt-light-comfortable-en') {
     const grid = root.getByRole('grid', { name: 'Work items' })
@@ -1083,18 +1301,39 @@ async function checkTimeline(
     await expect
       .poll(() =>
         page.evaluate(() => {
+          const scroll = document.querySelector(
+            '[data-testid="timeline-scroll"]',
+          )
           const gRow = document.querySelector(
             'table[aria-label="Work items"] tbody tr',
           )
-          return gRow ? Math.round(gRow.getBoundingClientRect().height) : 0
+          return {
+            rowH: gRow ? Math.round(gRow.getBoundingClientRect().height) : 0,
+            settled: (scroll?.scrollHeight ?? 0) >= 400000,
+          }
         }),
       )
-      .toBe(40)
+      .toEqual({ rowH: 40, settled: true })
 
     // 3. Last row (9999) fully visible at maximum scroll.
-    await scroller.evaluate((el) => {
-      el.scrollTop = el.scrollHeight
-    })
+    await scroller.evaluate(
+      (el) =>
+        new Promise<void>((resolve) => {
+          const maxTop = Math.max(0, el.scrollHeight - el.clientHeight)
+          if (Math.abs(el.scrollTop - maxTop) <= 1) {
+            resolve()
+            return
+          }
+          el.addEventListener(
+            'scroll',
+            () => {
+              resolve()
+            },
+            { once: true },
+          )
+          el.scrollTop = el.scrollHeight
+        }),
+    )
     await expect(timeline.locator('[data-index="9999"]').first()).toBeAttached()
     await expect
       .poll(async () =>
@@ -1131,12 +1370,12 @@ async function checkTimeline(
     await expect(gridStrip).toBeVisible()
     const readGridCells = () =>
       page.evaluate(() => {
-        const row0 = document.querySelector(
-          'table[aria-label="Work items"] tbody tr[data-index="0"]',
+        const row = document.querySelector(
+          'table[aria-label="Work items"] tbody tr[data-index]',
         )
-        const sel = row0?.querySelector('td:first-child')
-        const title = row0?.querySelector('th')
-        const center = row0?.querySelector('td:nth-child(3)')
+        const sel = row?.querySelector('td:first-child')
+        const title = row?.querySelector('th')
+        const center = row?.querySelector('[aria-colindex="3"]')
         if (!sel || !title || !center) return null
         return {
           selLeft: sel.getBoundingClientRect().left,
@@ -1151,6 +1390,7 @@ async function checkTimeline(
     expect(cellsBefore.selBg).not.toBe('rgba(0, 0, 0, 0)')
     expect(cellsBefore.titleBg).not.toBe('rgba(0, 0, 0, 0)')
 
+    const expectedGridShiftY = await measureNativeShiftWheelY(page, 40)
     const gridBox = await grid.boundingBox()
     if (!gridBox) throw Error('Missing Grid bounding box')
     await page.mouse.move(gridBox.x + 120, gridBox.y + 120)
@@ -1160,29 +1400,34 @@ async function checkTimeline(
       .poll(() => gridStrip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(80)
     // Trusted Shift+wheel on Grid.
+    const yBeforeGridShift = await scroller.evaluate((el) =>
+      Math.round(el.scrollTop),
+    )
     await page.keyboard.down('Shift')
     await page.mouse.wheel(0, 40)
     await page.keyboard.up('Shift')
     await expect
       .poll(() => gridStrip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(120)
-    // Trusted Ctrl+wheel zoom on Grid is ignored.
-    await page.keyboard.down('Control')
-    await page.mouse.wheel(60, 0)
-    await page.keyboard.up('Control')
     await expect
-      .poll(() => gridStrip.evaluate((el) => Math.round(el.scrollLeft)))
-      .toBe(120)
+      .poll(() => scroller.evaluate((el) => Math.round(el.scrollTop)))
+      .toBe(yBeforeGridShift + expectedGridShiftY)
+    // Dispatched Ctrl/Meta+wheel zoom gestures on Grid surface leave both strips unchanged and scrollTop matching native probe.
+    await assertZoomWheelIgnored(page, grid)
 
-    const cellsAfter = await readGridCells()
-    if (!cellsAfter) throw Error('Missing Grid cells after pan')
-    expect(
-      Math.abs(cellsAfter.selLeft - cellsBefore.selLeft),
-    ).toBeLessThanOrEqual(0.5)
-    expect(
-      Math.abs(cellsAfter.titleLeft - cellsBefore.titleLeft),
-    ).toBeLessThanOrEqual(0.5)
-    expect(cellsBefore.centerLeft - cellsAfter.centerLeft).toBeGreaterThan(100)
+    await expect
+      .poll(async () => {
+        const cellsAfter = await readGridCells()
+        if (!cellsAfter) return null
+        return {
+          selStay: Math.abs(cellsAfter.selLeft - cellsBefore.selLeft) <= 0.5,
+          titleStay:
+            Math.abs(cellsAfter.titleLeft - cellsBefore.titleLeft) <= 0.5,
+          centerMoved:
+            Math.round(cellsBefore.centerLeft - cellsAfter.centerLeft) === 120,
+        }
+      })
+      .toEqual({ selStay: true, titleStay: true, centerMoved: true })
 
     // Move to last column with End, reset X back to 0, then press F2 ALONE and assert X pans & handle is visible.
     await grid.focus()
@@ -1230,6 +1475,9 @@ async function checkTimeline(
     await gridStrip.evaluate((el) => {
       el.scrollLeft = 0
     })
+    await scroller.evaluate((el) => {
+      el.scrollTop = 0
+    })
 
     // 5. APG SplitPane: aria-controls, Escape cancel, committed drag, mixed menu collapse + Enter restore.
     const split = root.getByRole('separator', {
@@ -1247,78 +1495,267 @@ async function checkTimeline(
     await expect(split).toHaveAttribute('aria-valuenow', '420')
     const box = await split.boundingBox()
     if (!box) throw Error('Missing split handle')
+    await observeNextPointerId(split)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
+    await expect(split).toBeFocused()
     await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2)
     await expect(split).toHaveAttribute('aria-valuenow', '460')
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await expect(split).toHaveAttribute('aria-valuenow', '420')
+    expect(await readReleasedDragState(split)).toEqual({
+      hasPid: true,
+      hasCapture: false,
+      selection: '',
+    })
 
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2)
-    await page.mouse.up()
-    await expect(split).toHaveAttribute('aria-valuenow', '450')
+    // Two consecutive committed drags: no text selection, no retained pointer capture, focus preserved.
+    await performVerifiedDrag(page, split, 16, '436', split)
+    await performVerifiedDrag(page, split, 14, '450', split)
 
-    // 6. Narrow-host double-pan proof: when host is narrower than both minima,
-    // horizontal & Shift+wheel over a pane pan ONLY that pane strip and NEVER outerFrame.scrollLeft.
+    // 6. Narrow-host proof: leading pane yields first so trailing keeps measured timeline-pane-min,
+    // elementFromPoint at trailing centre hits the timeline surface, trusted deltaX moves only that pane's strip,
+    // Shift+wheel matches the measured native Y probe, and widening restores the stored preference (450).
     const originalViewport = page.viewportSize()
     try {
       await page.setViewportSize({ width: 420, height: 720 })
+      const readNarrowLayout = () =>
+        page.evaluate(() => {
+          const scroll = document.querySelector(
+            '[data-testid="timeline-scroll"]',
+          )
+          const probe = document.querySelector(
+            '[data-timeline-probe="pane-min"]',
+          )
+          const sep = document.querySelector('[data-split-separator]')
+          const vp = document.querySelector('[data-testid="timeline-viewport"]')
+          const tStrip = document.querySelector(
+            '[data-testid="timeline-horizontal-strip"]',
+          )
+          const gStrip = document.querySelector(
+            '[data-testid="grid-horizontal-strip"]',
+          )
+          if (!scroll || !probe || !sep || !vp || !tStrip || !gStrip)
+            return null
+          const paneMin = Math.round(probe.getBoundingClientRect().width)
+          const divider = Math.round(sep.getBoundingClientRect().width)
+          const usable = scroll.clientWidth
+          const expectedLeading = Math.max(0, usable - divider - paneMin)
+          const trailingWidth = Math.round(vp.getBoundingClientRect().width)
+          let ancestorOverflow = false
+          let node: HTMLElement | null = scroll.parentElement
+          while (node) {
+            if (
+              node.scrollLeft !== 0 ||
+              node.scrollWidth > node.clientWidth + 1
+            )
+              ancestorOverflow = true
+            node = node.parentElement
+          }
+          return {
+            settled:
+              !ancestorOverflow &&
+              paneMin > 0 &&
+              trailingWidth === paneMin &&
+              Number(sep.getAttribute('aria-valuenow')) === expectedLeading &&
+              tStrip.clientWidth === paneMin &&
+              tStrip.scrollWidth > tStrip.clientWidth &&
+              gStrip.clientWidth > 0 &&
+              gStrip.scrollWidth > gStrip.clientWidth,
+            paneMin,
+            trailingWidth,
+          }
+        })
+      await expect.poll(readNarrowLayout).toMatchObject({ settled: true })
+      const narrowLayout = await readNarrowLayout()
+      expect(narrowLayout?.paneMin).toBeGreaterThan(0)
+      expect(narrowLayout?.trailingWidth).toBe(narrowLayout?.paneMin)
+
+      const expectedShift50 = await measureNativeShiftWheelY(page, 50)
+      const expectedShift40 = await measureNativeShiftWheelY(page, 40)
+
+      const scrollerBox = await scroller.boundingBox()
+      const leadingBox = await root
+        .locator('[data-split-leading]')
+        .boundingBox()
+      const vpNarrow = await root.getByTestId('timeline-viewport').boundingBox()
+      if (!scrollerBox || !leadingBox || !vpNarrow)
+        throw Error('Missing narrow pane bounding boxes')
+      expect(Math.round(vpNarrow.width)).toBe(narrowLayout?.paneMin)
+
+      const centerY = scrollerBox.y + scrollerBox.height / 2
+      const leadingCenterX = leadingBox.x + leadingBox.width / 2
+      const trailingCenterX = vpNarrow.x + vpNarrow.width / 2
+
+      const hitsBeforeWheel = await page.evaluate(
+        ([lx, tx, y]) => {
+          const leadingEl = document.querySelector('[data-split-leading]')
+          const vpEl = document.querySelector(
+            '[data-testid="timeline-viewport"]',
+          )
+          const lHit = document.elementFromPoint(lx, y)
+          const tHit = document.elementFromPoint(tx, y)
+          return {
+            leadingOk: Boolean(
+              leadingEl &&
+              lHit &&
+              (lHit === leadingEl || leadingEl.contains(lHit)),
+            ),
+            timelineOk: Boolean(
+              vpEl && tHit && (tHit === vpEl || vpEl.contains(tHit)),
+            ),
+          }
+        },
+        [leadingCenterX, trailingCenterX, centerY] as const,
+      )
+      expect(hitsBeforeWheel).toEqual({ leadingOk: true, timelineOk: true })
+
+      await page.mouse.move(leadingCenterX, centerY)
+      await page.mouse.wheel(70, 0)
       await expect
         .poll(() =>
           page.evaluate(() => {
             const scroll = document.querySelector(
               '[data-testid="timeline-scroll"]',
             )
-            const outer = scroll?.parentElement?.parentElement
+            const gStrip = document.querySelector(
+              '[data-testid="grid-horizontal-strip"]',
+            )
             const tStrip = document.querySelector(
               '[data-testid="timeline-horizontal-strip"]',
             )
-            const gStrip = document.querySelector(
-              '[data-testid="grid-horizontal-strip"]',
-            )
-            return Boolean(
-              outer &&
-              outer.scrollWidth > outer.clientWidth &&
-              tStrip &&
-              tStrip.scrollWidth > tStrip.clientWidth &&
-              gStrip &&
-              gStrip.scrollWidth > gStrip.clientWidth,
-            )
-          }),
-        )
-        .toBe(true)
-      const gBoxNarrow = await grid.boundingBox()
-      if (!gBoxNarrow) throw Error('Missing narrow Grid box')
-      await page.mouse.move(gBoxNarrow.x + 80, gBoxNarrow.y + 120)
-      await page.mouse.wheel(70, 0)
-      await page.keyboard.down('Shift')
-      await page.mouse.wheel(0, 50)
-      await page.keyboard.up('Shift')
-      await page.mouse.wheel(0, 60)
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const scroll = document.querySelector(
-              '[data-testid="timeline-scroll"]',
-            )
-            const outer = scroll?.parentElement?.parentElement
-            const gStrip = document.querySelector(
-              '[data-testid="grid-horizontal-strip"]',
-            )
+            let ancestorScroll = 0
+            let node: HTMLElement | null = scroll?.parentElement ?? null
+            while (node) {
+              ancestorScroll += Math.abs(node.scrollLeft)
+              node = node.parentElement
+            }
             return {
-              outerLeft: outer ? Math.round(outer.scrollLeft) : -1,
+              ancestorScroll: Math.round(ancestorScroll),
               gStripLeft: gStrip ? Math.round(gStrip.scrollLeft) : -1,
+              tStripLeft: tStrip ? Math.round(tStrip.scrollLeft) : -1,
               scrollTop: scroll ? Math.round(scroll.scrollTop) : -1,
             }
           }),
         )
-        .toEqual({ outerLeft: 0, gStripLeft: 120, scrollTop: 60 })
+        .toEqual({
+          ancestorScroll: 0,
+          gStripLeft: 70,
+          tStripLeft: 0,
+          scrollTop: 0,
+        })
+
+      await page.keyboard.down('Shift')
+      await page.mouse.wheel(0, 50)
+      await page.keyboard.up('Shift')
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const scroll = document.querySelector(
+              '[data-testid="timeline-scroll"]',
+            )
+            const gStrip = document.querySelector(
+              '[data-testid="grid-horizontal-strip"]',
+            )
+            const tStrip = document.querySelector(
+              '[data-testid="timeline-horizontal-strip"]',
+            )
+            let ancestorScroll = 0
+            let node: HTMLElement | null = scroll?.parentElement ?? null
+            while (node) {
+              ancestorScroll += Math.abs(node.scrollLeft)
+              node = node.parentElement
+            }
+            return {
+              ancestorScroll: Math.round(ancestorScroll),
+              gStripLeft: gStrip ? Math.round(gStrip.scrollLeft) : -1,
+              tStripLeft: tStrip ? Math.round(tStrip.scrollLeft) : -1,
+              scrollTop: scroll ? Math.round(scroll.scrollTop) : -1,
+            }
+          }),
+        )
+        .toEqual({
+          ancestorScroll: 0,
+          gStripLeft: 120,
+          tStripLeft: 0,
+          scrollTop: expectedShift50,
+        })
+
+      await page.mouse.move(trailingCenterX, centerY)
+      await page.mouse.wheel(60, 0)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const scroll = document.querySelector(
+              '[data-testid="timeline-scroll"]',
+            )
+            const gStrip = document.querySelector(
+              '[data-testid="grid-horizontal-strip"]',
+            )
+            const tStrip = document.querySelector(
+              '[data-testid="timeline-horizontal-strip"]',
+            )
+            let ancestorScroll = 0
+            let node: HTMLElement | null = scroll?.parentElement ?? null
+            while (node) {
+              ancestorScroll += Math.abs(node.scrollLeft)
+              node = node.parentElement
+            }
+            return {
+              ancestorScroll: Math.round(ancestorScroll),
+              gStripLeft: gStrip ? Math.round(gStrip.scrollLeft) : -1,
+              tStripLeft: tStrip ? Math.round(tStrip.scrollLeft) : -1,
+              scrollTop: scroll ? Math.round(scroll.scrollTop) : -1,
+            }
+          }),
+        )
+        .toEqual({
+          ancestorScroll: 0,
+          gStripLeft: 120,
+          tStripLeft: 60,
+          scrollTop: expectedShift50,
+        })
+
+      await page.keyboard.down('Shift')
+      await page.mouse.wheel(0, 40)
+      await page.keyboard.up('Shift')
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const scroll = document.querySelector(
+              '[data-testid="timeline-scroll"]',
+            )
+            const gStrip = document.querySelector(
+              '[data-testid="grid-horizontal-strip"]',
+            )
+            const tStrip = document.querySelector(
+              '[data-testid="timeline-horizontal-strip"]',
+            )
+            let ancestorScroll = 0
+            let node: HTMLElement | null = scroll?.parentElement ?? null
+            while (node) {
+              ancestorScroll += Math.abs(node.scrollLeft)
+              node = node.parentElement
+            }
+            return {
+              ancestorScroll: Math.round(ancestorScroll),
+              gStripLeft: gStrip ? Math.round(gStrip.scrollLeft) : -1,
+              tStripLeft: tStrip ? Math.round(tStrip.scrollLeft) : -1,
+              scrollTop: scroll ? Math.round(scroll.scrollTop) : -1,
+            }
+          }),
+        )
+        .toEqual({
+          ancestorScroll: 0,
+          gStripLeft: 120,
+          tStripLeft: 100,
+          scrollTop: expectedShift50 + expectedShift40,
+        })
     } finally {
       if (originalViewport) await page.setViewportSize(originalViewport)
     }
+    await expect(split).toHaveAttribute('aria-valuenow', '450')
 
     // 7. Embedded Grid group row height uses --timeline-group-h (44 px) matching Timeline group row.
     await page.goto(
@@ -1624,6 +2061,7 @@ async function checkTimeline(
     expect(layeringOk).toBe(true)
 
     // 3. Trusted individual wheel gestures: preconverted X, Shift+wheel, diagonal, vertical, zoom, and strip-origin.
+    const expectedTimelineShiftY = await measureNativeShiftWheelY(page, 80)
     const viewport = root.getByTestId('timeline-viewport')
     const strip = root.getByTestId('timeline-horizontal-strip')
     const vpBox = await viewport.boundingBox()
@@ -1634,13 +2072,19 @@ async function checkTimeline(
     await expect
       .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(120)
-    // (b) Shift+wheel advances X once without doubling.
+    // (b) Shift+wheel advances X once without doubling, with vertical delta matching native probe.
+    const yBeforeTimelineShift = await scroller.evaluate((el) =>
+      Math.round(el.scrollTop),
+    )
     await page.keyboard.down('Shift')
     await page.mouse.wheel(0, 80)
     await page.keyboard.up('Shift')
     await expect
       .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(200)
+    await expect
+      .poll(() => scroller.evaluate((el) => Math.round(el.scrollTop)))
+      .toBe(yBeforeTimelineShift + expectedTimelineShiftY)
     // (c) Diagonal wheel forwards X to strip AND native Y to scroller.
     const yBeforeDiag = await scroller.evaluate((el) =>
       Math.round(el.scrollTop),
@@ -1663,14 +2107,20 @@ async function checkTimeline(
     await expect
       .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(250)
-    // (e) Ctrl+wheel zoom is ignored.
-    await page.keyboard.down('Control')
-    await page.mouse.wheel(100, 0)
-    await page.keyboard.up('Control')
-    await expect
-      .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
-      .toBe(250)
-    // (f) Strip-origin wheel pans the strip natively once (sibling structure never reaches bridge).
+    // (e) Dispatched Ctrl/Meta+wheel zoom gestures on timeline surface leave both strips unchanged and scrollTop matching native probe.
+    await assertZoomWheelIgnored(page, viewport)
+    // (f) Strip-origin wheel never reaches the pane bridge (sibling DOM isolation).
+    await viewport.evaluate((el) => {
+      ;(el as HTMLElement & { __wheelLeaks?: number }).__wheelLeaks = 0
+      el.addEventListener(
+        'wheel',
+        () => {
+          const host = el as HTMLElement & { __wheelLeaks?: number }
+          host.__wheelLeaks = (host.__wheelLeaks ?? 0) + 1
+        },
+        { passive: true },
+      )
+    })
     const stripBox = await strip.boundingBox()
     if (!stripBox) throw Error('Missing timeline horizontal strip box')
     await page.mouse.move(stripBox.x + 100, stripBox.y + stripBox.height / 2)
@@ -1678,6 +2128,10 @@ async function checkTimeline(
     await expect
       .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(310)
+    const leakedToViewport = await viewport.evaluate(
+      (el) => (el as HTMLElement & { __wheelLeaks?: number }).__wheelLeaks ?? 0,
+    )
+    expect(leakedToViewport).toBe(0)
 
     // 4. Sticky upper-tier month label remains visible while scrolled inside December.
     const upperVisible = await page.evaluate(() => {
@@ -1937,6 +2391,7 @@ async function checkTimeline(
         lowerBorder: '0px',
       })
   }
+  await assertUnzoomedViewport(page)
 }
 
 for (const story of [
@@ -1961,6 +2416,7 @@ for (const story of [
               '&args=' +
               args,
           )
+          await assertUnzoomedViewport(page)
           const root = page.locator('#storybook-root')
           const frame = root
             .locator('[data-theme] > :not([data-overlay-host])')

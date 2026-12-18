@@ -91,7 +91,6 @@ import {
   hitRegion,
   milestoneRect,
   nonWorkingSpans,
-  scaleDayWidth,
   todayLineX,
   totalTimelineWidth,
   visibleUpperTickRect,
@@ -450,8 +449,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const pane = useTimelineFocus()
   const card = useTimelineCard()
 
-  const outerFrame = useObservedRef<HTMLDivElement>()
-  const minFrame = useObservedRef<HTMLDivElement>()
   const verticalScroll = useObservedRef<HTMLDivElement>()
   const timelineViewport = useObservedRef<HTMLDivElement>()
   const timelineStrip = useObservedRef<HTMLDivElement>()
@@ -463,6 +460,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const barProbe = useObservedRef<HTMLDivElement>()
   const gapProbe = useObservedRef<HTMLDivElement>()
   const padProbe = useObservedRef<HTMLDivElement>()
+  const paneMinProbe = useObservedRef<HTMLDivElement>()
   const dividerProbe = useObservedRef<HTMLDivElement>()
   const laneHeaderProbe = useObservedRef<HTMLDivElement>()
   const separatorRef = useRef<HTMLDivElement>(null)
@@ -553,8 +551,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     }
   }
 
-  const outerFrameRect = useRect(outerFrame.node)
-  const minFrameRect = useRect(minFrame.node)
   const verticalRect = useRect(verticalScroll.node)
   const viewportRect = useRect(timelineViewport.node)
   const headerRect = useRect(headerProbe.node)
@@ -564,6 +560,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const barProbeRect = useRect(barProbe.node)
   const gapProbeRect = useRect(gapProbe.node)
   const padProbeRect = useRect(padProbe.node)
+  const paneMinRect = useRect(paneMinProbe.node)
   const dividerRect = useRect(dividerProbe.node)
   const laneHeaderRect = useRect(laneHeaderProbe.node)
 
@@ -575,6 +572,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const barGap = gapProbeRect.height
   const lanePadY = padProbeRect.height
   const dividerWidth = dividerRect.width
+  const trailingMinWidth = paneMinRect.width
   const laneHeaderMinHeight = laneHeaderRect.height
 
   const laneMetrics: MeasuredLaneMetrics = useMemo(
@@ -866,47 +864,27 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     layoutRevision,
   ])
 
-  const trailingMinWidth =
-    barHeight > 0
-      ? Math.max(scaleDayWidth(scale) * 2, Math.round(barHeight * 8))
-      : 0
-  const leadingMinWidth =
+  const rawLeadingMin =
     rowKind === 'item' && gridLayout !== null
       ? Math.max(split.min, gridLayout.minWidth)
       : split.min
-  const scrollbarGutter =
-    minFrameRect.width > 0 && verticalRect.width > 0
-      ? Math.max(0, minFrameRect.width - verticalRect.width)
-      : 0
-  const usableMinWidth =
-    mode === 'split' && !splitCollapsed && dividerWidth > 0
-      ? leadingMinWidth + dividerWidth + trailingMinWidth
-      : mode === 'table' && gridLayout !== null
-        ? gridLayout.minWidth
-        : 0
-  const minSplitTotal =
-    usableMinWidth > 0 ? usableMinWidth + scrollbarGutter : 0
-  const usableWidth = Math.max(
-    verticalRect.width,
-    Math.max(0, outerFrameRect.width - scrollbarGutter),
-    usableMinWidth,
-  )
-  const effectiveSplitMin = leadingMinWidth
+  const usableWidth = verticalRect.width
+  const maxAvailableLeading =
+    usableWidth > 0 && dividerWidth > 0 && trailingMinWidth > 0
+      ? Math.max(0, usableWidth - dividerWidth - trailingMinWidth)
+      : null
+  const effectiveSplitMin =
+    maxAvailableLeading !== null
+      ? Math.min(rawLeadingMin, maxAvailableLeading)
+      : rawLeadingMin
   const effectiveSplitMax =
-    usableWidth > 0 && dividerWidth > 0
-      ? Math.max(
-          effectiveSplitMin,
-          Math.min(split.max, usableWidth - dividerWidth - trailingMinWidth),
-        )
-      : split.max
+    maxAvailableLeading !== null
+      ? Math.max(effectiveSplitMin, Math.min(split.max, maxAvailableLeading))
+      : Math.max(effectiveSplitMin, split.max)
   const effectivePaneWidth = Math.max(
     effectiveSplitMin,
     Math.min(effectiveSplitMax, split.width),
   )
-
-  useLayoutEffect(() => {
-    if (minFrame.node) setTimelineWidth(minFrame.node, minSplitTotal)
-  }, [minFrame.node, minSplitTotal])
 
   const sharedVertical: GridSharedVertical = useMemo(
     () => ({
@@ -926,8 +904,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     rangeKey,
     pane,
     card,
-    outerFrame,
-    minFrame,
     verticalScroll,
     timelineViewport,
     timelineStrip,
@@ -939,6 +915,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     barProbe,
     gapProbe,
     padProbe,
+    paneMinProbe,
     dividerProbe,
     laneHeaderProbe,
     separatorRef,
@@ -1007,8 +984,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     rangeKey,
     pane,
     card,
-    outerFrame,
-    minFrame,
     verticalScroll,
     timelineViewport,
     timelineStrip,
@@ -1020,6 +995,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     barProbe,
     gapProbe,
     padProbe,
+    paneMinProbe,
     dividerProbe,
     laneHeaderProbe,
     separatorRef,
@@ -1801,7 +1777,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       return (
         <TimelineStripRow widthRef={barWidthRef(stripTotalWidth)}>
           {gridPinned > 0 && (
-            <TimelineStripSpacer widthRef={barWidthRef(gridPinned)} />
+            <TimelineStripSpacer
+              widthRef={barWidthRef(Math.min(gridPinned, stripTotalWidth))}
+            />
           )}
           <TimelineHorizontalStrip
             stripRef={gridStrip.attach}
@@ -1825,6 +1803,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     return (
       <TimelineStripRow widthRef={barWidthRef(stripTotalWidth)}>
         {!splitCollapsed &&
+          effectivePaneWidth > 0 &&
           (rowKind === 'item' ? (
             <TimelineStripGroup widthRef={barWidthRef(effectivePaneWidth)}>
               {gridPinned > 0 && (
@@ -1855,8 +1834,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   return (
     <TimelineFrame
-      outerFrameRef={outerFrame.attach}
-      minFrameRef={minFrame.attach}
       scrollRef={verticalScroll.attach}
       headerProbeRef={headerProbe.attach}
       tableHeaderProbeRef={tableHeaderProbe.attach}
@@ -1865,6 +1842,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       barProbeRef={barProbe.attach}
       gapProbeRef={gapProbe.attach}
       padProbeRef={padProbe.attach}
+      paneMinProbeRef={paneMinProbe.attach}
       dividerProbeRef={dividerProbe.attach}
       laneHeaderProbeRef={laneHeaderProbe.attach}
       laneSampleText={props.rowKind === 'lane' ? props.laneHeaderLabel : label}

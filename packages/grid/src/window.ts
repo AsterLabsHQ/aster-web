@@ -162,7 +162,6 @@ export function useRect(element: HTMLElement | null): Rect {
       getScrollElement: () => element,
       scrollToFn: () => undefined,
       observeElementOffset: () => undefined,
-      useAnimationFrameWithResizeObserver: true,
       observeElementRect: (instance) =>
         observeElementRect(instance, (next) => {
           store.update(element, next)

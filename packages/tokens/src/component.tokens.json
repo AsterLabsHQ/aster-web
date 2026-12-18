@@ -29,6 +29,10 @@
       "$type": "dimension",
       "$value": { "value": 44, "unit": "px" }
     },
+    "timeline-pane-min": {
+      "$type": "dimension",
+      "$value": { "value": 96, "unit": "px" }
+    },
     "timeline-bar": {
       "comfortable": {
         "$type": "dimension",

@@ -241,8 +241,6 @@ function ClusterItem({
 }
 
 export function TimelineFrame({
-  outerFrameRef,
-  minFrameRef,
   scrollRef,
   headerProbeRef,
   tableHeaderProbeRef,
@@ -251,6 +249,7 @@ export function TimelineFrame({
   barProbeRef,
   gapProbeRef,
   padProbeRef,
+  paneMinProbeRef,
   dividerProbeRef,
   laneHeaderProbeRef,
   laneSampleText,
@@ -265,8 +264,6 @@ export function TimelineFrame({
   align = 'start',
   children,
 }: {
-  outerFrameRef: Ref<HTMLDivElement>
-  minFrameRef: Ref<HTMLDivElement>
   scrollRef: Ref<HTMLDivElement>
   headerProbeRef: Ref<HTMLDivElement>
   tableHeaderProbeRef: Ref<HTMLDivElement>
@@ -275,6 +272,7 @@ export function TimelineFrame({
   barProbeRef: Ref<HTMLDivElement>
   gapProbeRef: Ref<HTMLDivElement>
   padProbeRef: Ref<HTMLDivElement>
+  paneMinProbeRef: Ref<HTMLDivElement>
   dividerProbeRef: Ref<HTMLDivElement>
   laneHeaderProbeRef: Ref<HTMLDivElement>
   laneSampleText: string
@@ -431,6 +429,7 @@ export function TimelineFrame({
         <div ref={barProbeRef} data-timeline-bar-face="" />
         <div ref={gapProbeRef} data-timeline-probe="gap" />
         <div ref={padProbeRef} data-timeline-probe="pad" />
+        <div ref={paneMinProbeRef} data-timeline-probe="pane-min" />
         <div ref={dividerProbeRef} className="w-6" />
         <div
           ref={laneHeaderProbeRef}
@@ -459,28 +458,23 @@ export function TimelineFrame({
       )}
       <cardContext.Provider value={card}>
         <laneHintContext.Provider value={hintHandle}>
-          <div ref={outerFrameRef} className="relative min-w-0 overflow-x-auto">
+          <div className="relative flex min-w-0 flex-col">
             <div
-              ref={minFrameRef}
-              className="relative flex min-w-(--timeline-width) flex-col"
+              ref={scrollRef}
+              data-testid="timeline-scroll"
+              data-timeline-scroll=""
+              className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
             >
-              <div
-                ref={scrollRef}
-                data-testid="timeline-scroll"
-                data-timeline-scroll=""
-                className="relative h-120 w-full overflow-x-hidden overflow-y-auto overscroll-x-contain"
-              >
-                {children}
-              </div>
-              {emptyText !== undefined && (
-                <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">
-                  <span className="rounded-sm border border-border-subtle bg-card px-3 py-1.5 text-body text-muted-foreground">
-                    {emptyText}
-                  </span>
-                </div>
-              )}
-              {bottomStrip}
+              {children}
             </div>
+            {emptyText !== undefined && (
+              <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">
+                <span className="rounded-sm border border-border-subtle bg-card px-3 py-1.5 text-body text-muted-foreground">
+                  {emptyText}
+                </span>
+              </div>
+            )}
+            {bottomStrip}
           </div>
         </laneHintContext.Provider>
       </cardContext.Provider>
@@ -530,7 +524,7 @@ export function TimelineHorizontalStrip({
     >
       <div
         ref={trackWidthRef}
-        className="pointer-events-none h-px w-(--bar-width)"
+        className="pointer-events-none h-full w-(--bar-width)"
       />
     </div>
   )

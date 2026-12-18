@@ -51,7 +51,6 @@ const incorrect = new Map([
   ['overflow-y-visible', 'overflow-y:hidden'],
   ['overflow-x-hidden', 'overflow-x:visible'],
   ['overflow-y-hidden', 'overflow-y:visible'],
-  ['overscroll-x-contain', 'overscroll-behavior-x:auto'],
   ['isolate', 'isolation:auto'],
   ['pointer-events-none', 'pointer-events:auto'],
   ['rotate-45', 'rotate:0deg'],
@@ -161,6 +160,10 @@ export async function verifyStyles(
     [
       'timeline-probe-pad compact',
       '[data-density="compact"] [data-timeline-probe="pad"]{height:1px!important}',
+    ],
+    [
+      'timeline-probe-pane-min comfortable',
+      '[data-timeline-probe="pane-min"]{width:1px!important}',
     ],
   ]) {
     await assert.rejects(composed(page, [...styles, rule]), {

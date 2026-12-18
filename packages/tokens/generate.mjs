@@ -32,6 +32,7 @@ const {
   tableHeader,
   timelineHeader,
   timelineGroup,
+  timelinePaneMin,
   timelineBar,
   timelineBarGap,
   timelineLanePad,
@@ -144,6 +145,7 @@ ${root.join('\n')}
   --table-header-h: ${rem(tableHeader)};
   --timeline-header-h: ${rem(timelineHeader)};
   --timeline-group-h: ${rem(timelineGroup)};
+  --timeline-pane-min: ${rem(timelinePaneMin)};
 ${Object.entries(shell)
   .map(([name, v]) => `  --shell-${name}: ${cssLength(v)};`)
   .join('\n')}
@@ -291,6 +293,7 @@ function reference() {
     ['Table header', tableHeader],
     ['Timeline header', timelineHeader],
     ['Timeline group row', timelineGroup],
+    ['Timeline pane minimum', timelinePaneMin],
     ...Object.entries(timelineBar).map(([name, v]) => [
       'Timeline bar height (' + name + ')',
       v,

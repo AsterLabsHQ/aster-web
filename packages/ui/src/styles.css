@@ -59,6 +59,10 @@
     height: var(--timeline-lane-pad);
   }
 
+  [data-timeline-probe='pane-min'] {
+    width: var(--timeline-pane-min);
+  }
+
   [data-grid-resize] {
     touch-action: none;
   }

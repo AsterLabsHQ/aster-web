@@ -174,6 +174,13 @@ export function fixtures(palette, themes) {
   assert.throws(
     () =>
       mutateComponent((component) => {
+        component['timeline-pane-min'].$value.value = 0
+      }),
+    /TOKEN_FORMAT component\.timeline-pane-min supply a positive dimension/,
+  )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
         component['timeline-lane-pad'].compact.$value.value = -2
       }),
     /TOKEN_FORMAT component\.timeline-lane-pad\.compact supply a positive dimension/,

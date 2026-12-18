@@ -547,7 +547,6 @@ const defaults = {
   'overflow-y-visible': 'overflow-y:visible',
   'overflow-x-hidden': 'overflow-x:hidden',
   'overflow-y-hidden': 'overflow-y:hidden',
-  'overscroll-x-contain': 'overscroll-behavior-x:contain',
   isolate: 'isolation:isolate',
   'pointer-events-none': 'pointer-events:none',
   'rotate-45': 'rotate:45deg',
@@ -1190,15 +1189,24 @@ async function composed(page, styles) {
                 timelineMetrics.timelineLanePad[density],
               ],
             ]
-            for (const [label, attr, attrValue, px] of probes) {
+            for (const [label, attr, attrValue, px, axis = 'height'] of [
+              ...probes,
+              [
+                'timeline-probe-pane-min',
+                'data-timeline-probe',
+                'pane-min',
+                timelineMetrics.timelinePaneMin,
+                'width',
+              ],
+            ]) {
               const el = document.createElement('div')
               el.setAttribute(attr, attrValue)
               scope.append(el)
-              expected.style.height = px / 16 + 'rem'
-              const actualHeight = getComputedStyle(el).height
-              const expectedHeight = getComputedStyle(expected).height
+              expected.style[axis] = px / 16 + 'rem'
+              const actualSize = getComputedStyle(el)[axis]
+              const expectedSize = getComputedStyle(expected)[axis]
               el.remove()
-              if (actualHeight !== expectedHeight) return label + ' ' + density
+              if (actualSize !== expectedSize) return label + ' ' + density
             }
           }
           scope.dataset.density = 'comfortable'
@@ -1213,6 +1221,7 @@ async function composed(page, styles) {
             rows: inventory.rows,
             timelineHeader: inventory.timelineHeader,
             timelineGroup: inventory.timelineGroup,
+            timelinePaneMin: inventory.timelinePaneMin,
             timelineBar: inventory.timelineBar,
             timelineBarGap: inventory.timelineBarGap,
             timelineLanePad: inventory.timelineLanePad,

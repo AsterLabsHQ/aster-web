@@ -1294,18 +1294,33 @@ export const PlanGantt: Story = {
     await expect(split).not.toHaveAttribute('aria-valuenow', '180')
     await expect(split).toHaveFocus()
 
-    // Verify committed pointer drag fires onSplitWidthChange once on release.
+    // Verify primary pointerdown is default-prevented, transfers focus to separator, and commits once on release.
+    await userEvent.tab({ shift: true })
+    const gridBeforeDrag = canvas.getByRole('grid', { name: 'Work items' })
+    await expect(gridBeforeDrag).toHaveFocus()
     const commitsBeforeDrag = args.onSplitWidthChange.mock.calls.length
-    await fireEvent.pointerDown(split, {
+    const splitSecondaryAllowed = fireEvent.pointerDown(split, {
+      pointerId: 1,
+      button: 1,
+      clientX: 400,
+      cancelable: true,
+    })
+    await expect(splitSecondaryAllowed).toBe(true)
+    await expect(gridBeforeDrag).toHaveFocus()
+    const splitPrimaryAllowed = fireEvent.pointerDown(split, {
       pointerId: 1,
       button: 0,
       clientX: 400,
+      cancelable: true,
     })
+    await expect(splitPrimaryAllowed).toBe(false)
+    await expect(split).toHaveFocus()
     await fireEvent.pointerMove(split, { pointerId: 1, clientX: 424 })
     await expect(args.onSplitWidthChange).toHaveBeenCalledTimes(
       commitsBeforeDrag,
     )
     await fireEvent.pointerUp(split, { pointerId: 1, clientX: 424 })
+    await expect(split).toHaveFocus()
     await expect(args.onSplitWidthChange).toHaveBeenCalledTimes(
       commitsBeforeDrag + 1,
     )

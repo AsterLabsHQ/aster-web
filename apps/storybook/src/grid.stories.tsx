@@ -622,15 +622,27 @@ export const WorkItems: Story = {
     await expect(handle).toHaveAttribute('aria-valuenow', '276')
     await expect(grid).toHaveFocus()
     if (!handle) throw Error('GRID_RESIZE_HANDLE')
-    await fireEvent.pointerDown(handle, {
+    const secondaryDownAllowed = fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 1,
+      clientX: 200,
+      cancelable: true,
+    })
+    await expect(secondaryDownAllowed).toBe(true)
+    await expect(grid).toHaveFocus()
+    const primaryDownAllowed = fireEvent.pointerDown(handle, {
       pointerId: 1,
       button: 0,
       clientX: 200,
+      cancelable: true,
     })
+    await expect(primaryDownAllowed).toBe(false)
+    await expect(handle).toHaveFocus()
     await fireEvent.pointerMove(handle, { pointerId: 1, clientX: 224 })
     await expect(handle).toHaveAttribute('aria-valuenow', '300')
     await expect(args.onColumnResize).toHaveBeenCalledTimes(2)
     await fireEvent.pointerUp(handle, { pointerId: 1, clientX: 224 })
+    await expect(grid).toHaveFocus()
     await expect(args.onColumnResize).toHaveBeenCalledTimes(3)
     await expect(args.onColumnResize).toHaveBeenLastCalledWith('title', 300)
     await userEvent.keyboard('{Control>}{End}{/Control}')
