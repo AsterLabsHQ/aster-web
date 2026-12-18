@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Request } from '@playwright/test'
 
 function assetPaths() {
   const { initial, deferred } = JSON.parse(
@@ -21,6 +21,29 @@ async function response(page: Page, path: string, status: number) {
   expect(result.status(), path).toBe(status)
   // A rejected module may be discarded after headers, before a body is consumed.
   if (result.ok()) expect(await result.finished(), path).toBeNull()
+}
+
+// Module MIME checks may abort a non-JS response without a response event.
+function settled(page: Page, url: string) {
+  return new Promise<Request>((resolve, reject) => {
+    function cleanup() {
+      page.off('requestfinished', done)
+      page.off('requestfailed', done)
+      page.off('close', closed)
+    }
+    function done(request: Request) {
+      if (request.url() !== url) return
+      cleanup()
+      resolve(request)
+    }
+    function closed() {
+      cleanup()
+      reject(new Error('Page closed before request settled: ' + url))
+    }
+    page.on('requestfinished', done)
+    page.on('requestfailed', done)
+    page.on('close', closed)
+  })
 }
 
 async function prepare(
@@ -150,7 +173,7 @@ for (const failure of [
   'route render error',
   'global render error',
 ]) {
-  test(failure, async ({ page }) => {
+  test(failure, async ({ page, baseURL }) => {
     const logs: string[] = []
     page.on('pageerror', (e) => logs.push(e.message))
     page.on('console', (e) => logs.push(e.text()))
@@ -165,11 +188,14 @@ for (const failure of [
       }
     })
     const { entry, home } = assetPaths()
+    const homeUrl = new URL(home, baseURL).href
     let release!: () => void
     const hold = new Promise<void>((resolve) => {
       release = resolve
     })
     const global = failure === 'global render error'
+    const missingChunk = failure === 'a missing lazy chunk preserves the tab'
+    let notFound = 0
     const requests = await prepare(page, global ? { hold } : {})
     if (global) {
       // Hold configuration so the failing render occurs outside the router.
@@ -188,12 +214,19 @@ for (const failure of [
           }),
         { times: 1 },
       )
+    } else if (missingChunk) {
+      await page.route(homeUrl, async (r) => {
+        await r.fulfill({
+          status: 404,
+          contentType: 'text/html',
+          body: '<!doctype html><title>Not Found</title>',
+        })
+        notFound++
+      })
     } else if (failure !== 'offline import') {
       await page.route(
         home,
         (r) => {
-          if (failure === 'a missing lazy chunk preserves the tab')
-            return r.fulfill({ status: 404 })
           const body =
             failure === 'route render error'
               ? "export function Home(){throw Error('sensitive-render')}"
@@ -210,15 +243,9 @@ for (const failure of [
     try {
       if (global) await page.goto('/')
       else if (failure === 'offline import') await offline(page)
-      else
-        await Promise.all([
-          open(page),
-          response(
-            page,
-            home,
-            failure === 'a missing lazy chunk preserves the tab' ? 404 : 200,
-          ),
-        ])
+      else if (missingChunk)
+        await Promise.all([settled(page, homeUrl), open(page)])
+      else await Promise.all([open(page), response(page, home, 200)])
       await expect(page.getByRole('alert')).toHaveText(message)
       await expect(page).toHaveTitle(message)
     } finally {
@@ -226,6 +253,7 @@ for (const failure of [
     }
     expect(requests.documents).toBe(1)
     if (!global) expect(requests.home).toBe(1)
+    if (missingChunk) expect(notFound).toBe(1)
     await expect
       .poll(() => logs.join(' '))
       .toContain(JSON.stringify([{ code: render ? 'failure' : 'loadFailure' }]))
