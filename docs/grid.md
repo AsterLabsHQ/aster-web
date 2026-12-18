@@ -8,7 +8,7 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
   - G3: bulk actions and the clipboard
   - G4: trees and window eviction
 - **Timeline**
-  - T1: read-only timeline
+  - T1: read-only timeline (done)
   - T2: dependencies and the critical path
   - T3: schedule editing
 
@@ -260,38 +260,79 @@ All strings come from the i18n catalogs. Person names follow the Avatar data rul
 - the APG key map;
 - the aria index math.
 
-## T1: read-only timeline (next run, not in G1)
+## T1: read-only timeline
 
-- **Layout.** `Timeline` renders beside `Grid` in a single vertical scroll container and shares the grid's row virtualizer, so rows align exactly.
-  - The modes are table only, table and timeline, and timeline only.
-  - A draggable split uses the existing `--pane-width` split-pane geometry. It has a keyboard path and a menu path.
-- **Two row kinds:**
-  - **Item rows** carry one bar per row, for the plan-table Gantt.
-  - **Lane rows** carry many bars per row, for the 人员排期 resource view.
-    - Bars that overlap in time are packed into the fewest sub-lanes by a pure helper.
-    - The row height follows the sub-lane count and is measured by the shared virtualizer.
-    - The row header shows an `Avatar`, the name and caller-formatted stats, such as scheduled count, total estimate and unscheduled count.
-- **Scale.**
-  - Steps are day, week, month, two months, quarter, half year and year.
-  - A two-tier header, for example month over day.
-  - Pure date↔x helpers over calendar days, with no time zones.
-  - Horizontal virtualization over time.
-- **Calendar marks.**
-  - Non-working days, from the caller's calendar, shade whole columns.
-  - Today is highlighted in the header and drawn as a line.
-  - A "today" action scrolls to today.
-- **Bars.**
-  - A light surface with a 3 px start edge in the work item `type-<kind>` color.
-  - Content inside the bar: a type `Tag`, the title, the current node with a `StatusDot`, and a trailing count.
-  - Out-of-filter bars are dimmed.
-  - Milestones are diamonds.
-  - Each bar is focusable. Its accessible name is caller-formatted, for example "名称，开始 12-10，结束 12-24".
-  - A hover card shows the owner, estimate, schedule and dependencies, all caller-formatted.
-- **New tokens.** Add these as component tokens, with contrast pairs where text sits on them:
-  - non-working column fill;
-  - today line;
-  - bar surface.
-- **Geometry.** Keep `--lane-y` in `packages/timeline/src/geometry.ts`, and add the bar x and width variables there.
+### Public API
+
+`@aster/timeline` exports `Timeline` along with its discriminated-union types (`CalendarDate`, `TimelineScale`, `TimelineMode`, `TimelineCalendar`, `TimelineTick`, `TimelineBarDetail`, `TimelineBar`, `TimelineLaneHeader`, `TimelineItemRow`, `TimelineLaneRow`, `TimelineRow`, `TimelineSplitConfig`, `TimelineGridConfig`, `TimelineItemProps`, `TimelineLaneProps`, `TimelineProps`) and pure helpers (`calendar.ts`, `scale.ts`, `packing.ts`, `navigation.ts`).
+
+- **Discriminated row configuration (`types.ts`).** `TimelineProps<Row>` is a union of `TimelineItemProps<Row>` (`rowKind: 'item'`, where `mode: 'table' | 'split'` requires `grid`, scheduled items require a `bar`, and groups are modelled separately as `{ kind: 'group', id, label }`) and `TimelineLaneProps` (`rowKind: 'lane'`, `mode: 'split' | 'timeline'`, required `laneHeaderLabel`, `laneDetailsLabel`, `laneDetailsCloseLabel`, and `grid?: never`). Both projections share one `rowCount`, a required `resultKey: string` identifying the logical query result, and a required `layoutRevision: string | number` invalidating cached offscreen measurements and re-resolving pending keyboard moves. `TimelineBar` requires a caller-formatted `accessibleDescription`, and `TimelineBarDetail` requires localized labels/text (`nodeFieldLabel`, `countFieldLabel` + exact uncapped `countText`, `filterFieldLabel` + `filterStateText`) whenever the corresponding field is present.
+- **Shared window adapter (`@aster/grid`).** `@aster/grid`'s main entry exports the immutable window adapter and range helpers (`useObservedRef`, `useRect`, `useWindow`, `windowRange`, `mountedIndices`, `overscan`, `WindowAxis`, `WindowItem`, `WindowSnapshot`, `GridEmbeddedConfig`) used by both `Grid` and `Timeline`. `createWindowStore` and the mutable `Virtualizer` instance stay private; `useRect` updates directly from `ResizeObserver` without rAF deferral and clears its retained DOM element reference on detach/unmount; `packages/timeline/src/window.ts` is retired.
+- **Pure calendar helpers (`calendar.ts`).** Plain `{ year, month, day }` calendar dates with civil-day math (no `Date`, no time zones): `dayNumber`, `dateFromDayNumber`, `addDays`, `diffDays`, `dayOfWeek`, `compareDates`, `daysInMonth`, `isLeapYear`, `isValidDate`, `isWeekend`, `parseCalendarDate`, `formatCalendarDate`.
+- **Scale and ticks (`scale.ts`).** Seven steps (`day` 40 px/day, `week` 20, `month` 10, `two-months` 6, `quarter` 4, `half-year` 2, `year` 1) with `dateToX`, `xToDate`, `clipIntervalToRange`, exact clipped `barRect` (preserving center and omitting out-of-range bars, with no 16 px floor), exact day-centered `milestoneRect`, `hitRegion` (separate `>= 24 × 24` target centered on the fractional date and clamped to `[0, totalWidth]`), `visibleUpperTickRect` (keeping period labels inside their visible fragment until displaced), `totalTimelineWidth`, `todayLineX`, `generateTicks` (two-tier upper/lower headers), and `nonWorkingSpans` (preserving every positive span down to 1 px isolated holidays). Clipped in-range layout dates drive packing, chronological ordering, midpoints, and vertical arrow matching while original caller dates stay for disclosure.
+- **Interval packing and layout (`packing.ts`).** Deterministic greedy earliest-start packing (`packIntervals`) orders clipped in-range intervals by `(start, inputOrder)` and assigns each interval to the first sub-lane whose last bar ends strictly before the interval's start (`end < start`, inclusive calendar days). `maxOverlapDepth` computes the maximum simultaneous overlap via sweep-line and proves `laneCount === maxOverlapDepth`. `laneRowHeight`, `barSubLaneY` and `itemBarY` derive exact pixel heights and vertical offsets strictly from CSS-measured `MeasuredLaneMetrics` (zero hardcoded pixel guesses). `barContentTier` reserves title space (`min-w-12`) first and chooses progressive metadata tiers (`full`, `no-count`, `tag-title`, `icon-title`, `title-only`, `empty-bar` at `>= 24 px`, `mark-only` below `24 px`) from painted bar width and measured bar height; `crowdedBarClusters` groups all intersecting hit regions within a sub-lane (including milestones and wider neighbors) in O(N) time into one shared cluster overlay trigger with lazy detail materialization.
+
+### Layout and shared scroll
+
+- **Native vertical flow without an outer horizontal scroller.** `TimelineFrame` places the toolbar outside one native vertical scroll container (`h-120 overflow-x-hidden overflow-y-auto`) with no outer `overflow-x-auto` wrapper, so horizontal wheel gestures over a pane can never chain to an outer frame. Both row canvases (`Grid` `tbody` or `TimelineLaneSidebar` canvas, and `TimelinePane` `tbody`) sit in normal flow and move natively with rows placed once at their absolute virtual start (`--lane-y` / `--row-y`). There is no `--scroll-y`, no `createScrollSync`, no sticky viewport, and no phantom height box.
+- **Sticky headers and clipping.** Grid `thead`, the lane heading, and the two-tier time heading use `sticky top-0 z-sticky`, while `SplitPane` root and every intervening pane wrapper between sticky headers and the vertical scroller use `overflow-x-clip overflow-y-visible`. Body wrappers use `isolate` so pinned cells and bars never paint above sticky headers.
+- **Bottom horizontal strips and wheel bridge.** Grid scrolling columns and the timeline calendar each have a native horizontal scrollbar strip in a bottom row outside the vertical scroller (`TimelineStripRow` + `TimelineHorizontalStrip`), aligned to the vertical scroller's `clientWidth`. Each strip is a sibling of the pane surfaces (so strip wheel events never reach the bridge), owns its X offset, and feeds its horizontal virtualizer and bounded X translation (`--grid-x` or `--timeline-x`). Selection and pinned Grid columns stay outside the moving track with opaque fills. A narrow reviewed capability (`packages/ui/src/pan-bridge.ts`) registers exactly one passive `wheel` listener on its surface parameter, removes the matching `(surface, handler)` pair on cleanup, and executes one `strip.scrollLeft += delta` increment inside that handler to forward horizontal `deltaX` (normalized for `deltaMode`) and `Shift+wheel` `deltaY` (when `deltaX === 0`) while ignoring `ctrl`/`meta` zoom and vertical deltas and never calling `preventDefault`. No general `Element.scrollLeft` or `Event.target` host grant exists.
+- **Three view modes:** `table`, `split`, and `timeline`. Observation uses node-identity lifecycle (`useObservedRef` + `useRect` + `useWindow`) so switching `table → timeline → split` cleanly attaches, measures, and reveals the active bar once the viewport finishes measuring.
+- **APG Window Splitter (`packages/ui/src/split-pane/`).** `SplitPane` writes `--pane-width` (`0..8192` px) with a stable primary-pane ID referenced via `aria-controls`, a caller label identifying the primary pane, and effective bounds clamped to the vertical scroller's measured usable width (`clientWidth`) so the leading pane yields first to preserve the trailing timeline pane's measured minimum (`--timeline-pane-min`, `6rem`). Specifically, `leadingMax = min(split.max, max(0, usable - divider - trailingMin))` and the effective leading width is `clamp(preference, leadingMin, leadingMax)`, where `leadingMin` is embedded `Grid`'s measured minimum (including its 96 px scrolling reserve). When `usable - divider < leadingMin + trailingMin`, the leading pane takes `max(0, usable - divider - trailingMin)`, panning through its own strip while clipping its scrolling region; table-only (`mode: 'table'`) or timeline-only (`mode: 'timeline'`) mode suits such hosts. Clamping never overwrites the caller's stored preference, so widening the host restores it. The separator provides a 24 px unobstructed hit target (`w-6 sticky top-0 h-120`), pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (Narrow, Widen, Collapse/Restore, Reset).
+- **Measured metrics only.** Header (`--timeline-header-h` / `--grid-header-h`), row (`--row-h`), group (`--timeline-group-h`), trailing pane minimum (`--timeline-pane-min`), bar (`--timeline-bar-h`), gap (`--timeline-bar-gap`), lane padding (`--timeline-lane-pad`), divider width, usable host width, and intrinsic single-line lane header height are measured from probes in scope. Embedded `Grid` group rows use `data-timeline-group=""` (`--timeline-group-h`) while standalone `Grid` keeps `h-11`. Both axes stay disabled until positive measurements exist and re-measure/re-anchor on density or root font-size changes.
+
+### Two row kinds
+
+- **Item rows (`rowKind: 'item'`).** Carry one required bar per scheduled item row (`kind: 'item'`) or an explicit group row (`kind: 'group'`) beside embedded `@aster/grid`, sharing `GridSharedVertical`, one bounded active row (`-1` header or `0..rowCount-1`, committed on shrink), and validated row identity/loading alignment. Embedded `Grid` uses a single discriminated `embedded` prop branch (`onRangeChange?: never`) and holds only its local `activeColumn`.
+- **Lane rows (`rowKind: 'lane'`).** Pack each mounted lane once and share its geometry across panes. Row height is `max(packedHeight, measuredLaneHeaderHeight)` and measured by the shared virtualizer. The lane sidebar shows `Avatar` / `AgentAvatar`, truncated name and single-line stats with shared `Tooltip` hints outside the tab order, plus one keyboard-operable header popover button (`laneDetailsLabel`) disclosing the full unwrapped name and stats of the active assignee.
+
+### Calendar marks and bars
+
+- Caller-supplied `calendar.isNonWorking(date)` shades non-working day columns (`bg-timeline-nonworking`) and lower ticks, preserving 1 px isolated weekday holidays without dividing borders. Partial 1 px header ticks clip padding inside their inner span and omit `border-r` when `width <= 1`.
+- Today is highlighted in the lower header (`bg-selected text-selected-foreground`) and drawn as a 2 px vertical line (`bg-timeline-today`) above non-working shading and behind opaque bar faces and milestone halos. When `today` lies outside `[rangeStart, rangeEnd]`, the Today button is disabled and no line is drawn; when in range, clicking Today centers `todayX` with edge clamping.
+- Regular bars use opaque `bg-timeline-bar` with a 3 px `border-type-<kind>` start edge and progressive content tiers (`barContentTier`) reserving title readability (`min-w-12`) first with bounded `Tag` (`max-w-24`) and node (`max-w-24`) slots, replacing the text type `Tag` with `TypeIcon` (`sm`, including `task` / `ListTodo`) on narrower bars, stepping down to `empty-bar` at `>= 24 px`, and keeping exact painted geometry inside a `>= 24 × 24` centered hit target for `mark-only` marks below `24 px` (with `ring-border-strong` outlines and opaque `bg-card` active focus backing).
+- Out-of-filter bars (`dimmed: true`) use opaque `bg-sunken`, `border-border-subtle`, `text-muted-foreground`, neutral gray `Tag`/`StatusDot`, and `border-border-strong` edges/diamonds (zero opacity reduction).
+- Milestones render as rotated diamonds (`rotate-45`) with a contrasting `border-border-strong` outline inside an opaque `bg-card` gap halo, centered on their exact calendar date inside a `>= 24 × 24` hit region.
+- Hovering a bar or pressing `Enter` opens a shared `BasePopover` card inside the `Scope` overlay host with full unwrapped values (wrapping `DetailTypeBadge`, stage, exact uncapped `countText`, filter state, owner, estimate, schedule, dependencies). Clicking or hovering a crowded cluster opens a shared chooser card (`data-timeline-cluster`) listing all intersecting members in that sub-lane; pressing `Enter` on any clustered bar preserves its imperative item override (`details.reason === 'imperative-action'`) and opens that bar's detail card directly.
+
+### Keyboard and accessibility model
+
+- Follows the WAI-ARIA APG grid pattern. The timeline pane (`table[role="grid"]`) is **one tab stop** (`tabIndex={0}`) with `aria-colcount` (`1` for item rows, `-1` for variable-length lane rows) and `aria-activedescendant` referencing the active bar's `<td>` (`gridcell`), whose `aria-colindex` is its stable 1-based chronological ordinal computed before horizontal filtering.
+- `ArrowLeft` / `ArrowRight` and `Home` / `End` traverse clipped in-range bars within the active row in stable `(start, inputOrder)` order, matching packing and DOM order. `Ctrl+Home` / `Ctrl+End` jump to the first/last row.
+- `ArrowUp` / `ArrowDown` and `PageUp` / `PageDown` skip only known-empty rows and choose the bar whose clipped midpoint is closest to the current bar's midpoint (ties broken by `(start, inputOrder)`). Crossing into an unloaded row records a `BoundPendingMove` bound to `{ resultKey, rangeKey, sourceRow, sourceBarId }`, scrolls the shared window to request the range, clears `aria-activedescendant`, and resolves automatically once data or `layoutRevision` updates (`resolveBoundPendingMove`) — restoring the source position on `Escape` or when all remaining rows resolve empty/out-of-range, and resetting on `resultKey` change.
+- Active bar reveal runs on BOTH horizontal (`WindowAxis.revealRange`) and vertical sub-lane (`WindowAxis.revealItemSubRange`) axes on focus entry (via a narrow `<table>`-only `onFocus` capability in `packages/ui/src/`), keyboard selection, Grid active-row handoff, mode switches once measured, density/font re-anchoring, and `Enter`.
+- `Enter` opens the active bar's detail card in interactive mode directly (moving focus inside the card, including upgrading an open hover card or overriding a crowded cluster); `Escape` closes it and returns focus to the timeline grid. Pointer hover opens passively without moving focus away from another focused control.
+- Each bar's concise caller-formatted accessible name sits in `<span className="sr-only">` inside the bar trigger (visual chrome is `aria-hidden="true"`), paired with an outside-table `sr-only` `aria-describedby` description carrying the caller's `accessibleDescription` (and active assignee summary in lane mode).
+
+### Tokens and geometry
+
+- **Work item type and component color tokens:**
+  - `type-task`: `blue.light.9` / `blue.dark.9` (`ListTodo` glyph in `TypeIcon`);
+  - `timeline-nonworking`: `gray.light.3` / `gray.dark.2`;
+  - `timeline-today`: `indigo.light.9` / `indigo.dark.11`;
+  - `timeline-bar`: `gray.light.2` / `gray.dark.5`.
+- **Component and density dimension tokens (`packages/tokens/src/component.tokens.json`):** `timeline-header` (56 px), `timeline-group` (44 px), `timeline-pane-min` (96 px / `6rem`), `timeline-bar` (28 / 24 px), `timeline-bar-gap` (4 px), `timeline-lane-pad` (6 / 4 px). The token generator enforces exact density membership (`comfortable`, `compact`) and strictly positive dimension values (`> 0`) with failing mutations in `packages/tokens/fixtures.mjs`, and `tooling/check-ui-policy/css.mjs` probes all six timeline metric data-attribute rules in `packages/ui/src/styles.css` across both densities with wrong-value mutations in `tests/css/mutations.mjs`.
+- **Contrast pairs (`packages/tokens/src/contrast.json`):** `type-foreground` on `type-task` ≥ 3; `foreground` and `muted-foreground` on `timeline` ≥ 4.5; `ring` on `timeline-bar`, `sunken`, `accent`, `card`, `rows` and `timeline-nonworking` ≥ 3 (`timelineFocusIndicator` and `timelineMarkFocus`); `border-strong` on `card`, `sunken`, `rows`, `timeline` and `timelineMarkOutline` (`card`, `sunken`, `accent`, `timeline-nonworking`) ≥ 3; `timeline-today` on `card`, `sunken`, `rows` and `timeline` ≥ 3, all with failing mutations in `packages/tokens/fixtures.mjs`.
+- **Geometry registry (`tooling/check-ui-policy/geometry.json`):**
+  - `packages/grid/src/geometry.ts`: `--grid-x` (`-65536..0`);
+  - `packages/ui/src/split-pane/geometry.ts`: `--pane-width` (`0..8192`);
+  - `packages/timeline/src/geometry.ts`: `--lane-y` (`0..16777216`), `--lane-height` (`24..65536`), `--timeline-height` (`0..16777216`), `--timeline-width` (`0..16777216`), `--timeline-x` (`-16777216..0`), `--bar-x` (`0..16777216`), `--bar-width` (`1..16777216`). (`--scroll-y` deleted.)
+
+### Stories, tests and contract adjustments
+
+- **Stories (`apps/storybook/src/timeline.stories.tsx`):** `PlanGantt` (10,000 item rows beside `Grid`), `PeopleSchedule` (200 people over 3 months with overlapping packed bars, exact count `123`, and isolated Wednesday Dec 23 holiday), `Scales` (all 7 steps starting at week scale), `ScalesYear` (year-scale baseline showing exact tiny marks, milestones, crowded clusters, and 1 px isolated holiday), `Loading` (strictly range-driven loading, pending unloaded keyboard navigation skipping known-empty row 20, `resultKey` replacement, count shrink 200 → 10 → 0 and regrowth), and `Empty`. All 6 stories are registered across all 8 cells in `tooling/browser-plan.mjs` and `tests/browser/visual.spec.ts`.
+- **Play, unit and browser proofs:** synchronous single-evaluation native vertical scroll proof on the same connected row nodes, exact row 500 top relative to sticky header and last row 9999 visibility, identical mounted `data-index` sets, embedded `grouped` group-row height matching `--timeline-group-h`, 20 px root font scaling against mounted bar faces and live density switching at scroll depth, mode remount (`initialMode: 'table'` → `timeline` → `split`) with focus-entry reveal, 15-sub-lane vertical sub-range reveal, trusted individual horizontal wheel and `Shift+wheel` pan gestures (with `Shift+wheel` vertical movement derived from an off-bridge `overflow-y: auto` probe, zoom-predicate exclusion verified via dispatched `Ctrl`/`Meta` `WheelEvent`s leaving both strips and `scrollTop` unchanged, and `innerWidth === viewportWidth` asserted at the start and end of every grid and timeline check), narrow-host (`420 × 720`) leading-yields-first clamping preserving `trailingWidth === timeline-pane-min` with `elementFromPoint` verified inside the timeline surface before centre wheeling and stored preference restored on widening, embedded Grid horizontal strip with real `th`/`td` pins and `F2` reveal after X reset, APG splitter (`aria-controls`, measured usable width & min reserve, mixed menu-collapse + `Enter` restore, committed drag and `Escape` cancel), middle-date Today centering and out-of-range Today disabling, sticky upper-tier labels and 1 px `endOnJan1` final ticks, real `elementsFromPoint` layering, hover focus preservation and hover→Enter transition, Year-scale real-coordinate cluster clicks and direct `Enter` override, active-lane keyboard disclosure, and React Compiler evidence for `timeline.tsx`, `grid.tsx`, `window.ts`, and both stories.
+- **Contract adjustments:**
+  - `GridProps<Row>` is a discriminated union between standalone mode (`embedded?: undefined`, required `onRangeChange`) and embedded mode (`embedded: GridEmbeddedConfig`, `onRangeChange?: never`); standalone `Grid` behavior and all 40 G1 Chromium baselines remain unchanged.
+  - `@aster/grid` exports the shared immutable window hooks and range helpers from its existing main entry without re-exporting `createWindowStore` or adding a new subpath.
+  - `packages/ui/src/pan-bridge.ts` holds the sole reviewed passive `wheel` + `strip.scrollLeft +=` capability in `tooling/deps/capabilities.mjs` and `tooling/conflicts/host.mjs`, verified by TypeScript symbol identity with no `Element.scrollLeft` or `Event.target` host grant.
+  - `packages/ui/src/` holds a narrow `<table>`-only `onFocus` capability in `tooling/deps/capabilities.mjs` and `tooling/check-ui-policy/i18n.mjs` for grid/timeline focus-entry reveal (`onBlur`, `onFocusCapture`, `onFocusIn`, non-`table` tags, and non-UI files stay rejected).
+  - `SplitPaneMenu` provides the toolbar menu path while `Enter` on the separator follows the APG window splitter collapse/restore contract directly from controlled `width`.
+
+### Known limits (T1)
+
+- **Calendar year domain (P3-26):** `calendar.ts` targets standard 4-digit Gregorian civil years (`0000`–`9999`). Signed negative years and 5+-digit years are outside the supported scheduling domain (`formatCalendarDate` pads to 4 characters without separate sign handling).
+- **Extreme lane and canvas extents (P3-27):** Geometry bounds cap `--lane-height` at `65,536 px` (above ~2,047 simultaneously overlapping sub-lanes in comfortable density) and horizontal/vertical canvas coordinates at `16,777,216 px`. Coordinate rebasing is deferred until larger extents are needed.
 
 The T2 and T3 contracts follow after T1 ships. They cover these server needs:
 

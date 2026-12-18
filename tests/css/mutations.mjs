@@ -43,9 +43,24 @@ const incorrect = new Map([
   ['outline-primary', 'outline-color:red'],
   ['cursor-col-resize', 'cursor:crosshair'],
   ['justify-end', 'justify-content:center'],
+  ['items-stretch', 'align-items:center'],
   ['text-end', 'text-align:start'],
   ['grow', 'flex-grow:0'],
   ['min-w-max', 'min-width:1px'],
+  ['overflow-x-clip', 'overflow-x:visible'],
+  ['overflow-y-visible', 'overflow-y:hidden'],
+  ['overflow-x-hidden', 'overflow-x:visible'],
+  ['overflow-y-hidden', 'overflow-y:visible'],
+  ['isolate', 'isolation:auto'],
+  ['pointer-events-none', 'pointer-events:auto'],
+  ['rotate-45', 'rotate:0deg'],
+  ['text-center', 'text-align:left'],
+  ['h-full', 'height:1px'],
+  ['min-h-0', 'min-height:1px'],
+  ['min-h-full', 'min-height:1px'],
+  ['whitespace-nowrap', 'white-space:normal'],
+  ['border-x', 'border-inline-width:2px'],
+  ['border-l-3', 'border-left-width:1px'],
 ])
 const states = [
   'focus',
@@ -122,6 +137,34 @@ export async function verifyStyles(
       '@media(prefers-reduced-motion:reduce){.transition.duration-base{transition-property:all!important}}',
     ],
     ['instant', '[data-instant]{transition-property:opacity!important}'],
+    [
+      'timeline-header comfortable',
+      '[data-timeline-header]{height:1px!important}',
+    ],
+    [
+      'timeline-group comfortable',
+      '[data-timeline-group]{height:1px!important}',
+    ],
+    [
+      'timeline-bar-face comfortable',
+      '[data-timeline-bar-face]{height:1px!important}',
+    ],
+    [
+      'timeline-bar-face compact',
+      '[data-density="compact"] [data-timeline-bar-face]{height:1px!important}',
+    ],
+    [
+      'timeline-probe-gap comfortable',
+      '[data-timeline-probe="gap"]{height:1px!important}',
+    ],
+    [
+      'timeline-probe-pad compact',
+      '[data-density="compact"] [data-timeline-probe="pad"]{height:1px!important}',
+    ],
+    [
+      'timeline-probe-pane-min comfortable',
+      '[data-timeline-probe="pane-min"]{width:1px!important}',
+    ],
   ]) {
     await assert.rejects(composed(page, [...styles, rule]), {
       message: 'CSS-COMPOSED ' + detail,

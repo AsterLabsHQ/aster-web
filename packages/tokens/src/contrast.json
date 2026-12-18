@@ -2,7 +2,8 @@
   "surfaces": {
     "fields": ["background", "card", "popover", "sunken"],
     "rows": ["table-row-hover", "table-row-selected"],
-    "navigation": ["shell", "shell-hover", "sidebar"]
+    "navigation": ["shell", "shell-hover", "sidebar"],
+    "timeline": ["timeline-nonworking", "timeline-bar"]
   },
   "text": {
     "minimum": 4.5,
@@ -13,6 +14,7 @@
         "fields",
         "rows",
         "navigation",
+        "timeline",
         "accent",
         "muted",
         "muted-hover",
@@ -22,6 +24,7 @@
         "fields",
         "rows",
         "navigation",
+        "timeline",
         "accent",
         "selected"
       ],
@@ -56,14 +59,56 @@
         "selected",
         "selected-hover"
       ],
-      "sectionTabIndicator": ["selected-foreground", "popover", "border"]
+      "sectionTabIndicator": ["selected-foreground", "popover", "border"],
+      "timelineBarText": ["foreground", "timeline-bar"],
+      "timelineBarMuted": ["muted-foreground", "timeline-bar"],
+      "timelineNonworkingMuted": ["muted-foreground", "timeline-nonworking"],
+      "timelineTodayLine": [
+        "timeline-today",
+        "card",
+        "sunken",
+        "rows",
+        "timeline"
+      ],
+      "timelineFocusIndicator": [
+        "ring",
+        "timeline-bar",
+        "sunken",
+        "accent",
+        "card",
+        "rows",
+        "timeline-nonworking"
+      ],
+      "timelineDiamondOutline": [
+        "border-strong",
+        "card",
+        "sunken",
+        "rows",
+        "timeline"
+      ],
+      "timelineMarkOutline": [
+        "border-strong",
+        "card",
+        "sunken",
+        "rows",
+        "timeline"
+      ],
+      "timelineMarkFocus": ["ring", "card"]
     },
     "on": {
       "input": ["fields", "rows"],
       "selected-foreground": ["border"],
       "faint-foreground": ["fields", "sidebar", "accent"],
-      "ring": ["fields", "rows", "navigation", "accent", "selected"],
-      "border-strong": ["fields"]
+      "ring": [
+        "fields",
+        "rows",
+        "navigation",
+        "timeline",
+        "accent",
+        "selected"
+      ],
+      "border-strong": ["fields", "rows", "timeline"],
+      "timeline-today": ["card", "sunken", "rows", "timeline"]
     }
   }
 }

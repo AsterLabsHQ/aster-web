@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { build, type PluginOption } from 'vite'
-import { createWindowStore } from '../../packages/grid/src/window'
+import * as gridEntry from '../../packages/grid/src'
+import {
+  computeRevealOffset,
+  createWindowStore,
+} from '../../packages/grid/src/window'
 import {
   ariaIndices,
   mountedIndices,
@@ -26,6 +30,8 @@ it.each(['grid.tsx', 'window.ts'])(
       'apps/storybook/src/grid.stories.tsx',
       'packages/grid/src/grid.tsx',
       'packages/grid/src/window.ts',
+      'apps/storybook/src/timeline.stories.tsx',
+      'packages/timeline/src/timeline.tsx',
     ]
     const run = build({
       configFile: false,
@@ -33,7 +39,9 @@ it.each(['grid.tsx', 'window.ts'])(
       build: {
         write: false,
         rolldownOptions: {
-          input: modules.filter((id) => !id.endsWith(missing)),
+          input: modules.filter(
+            (id) => !id.endsWith('packages/grid/src/' + missing),
+          ),
           external: ['react/compiler-runtime'],
         },
       },
@@ -88,9 +96,32 @@ describe('virtual window snapshots', () => {
     expect(compact.range?.endIndex).toBe(13)
     expect(comfortable.items.at(0)?.size).toBe(40)
     expect(comfortable.range?.endIndex).toBe(10)
+
+    store.setOffset(120)
+    const panned = store.getSnapshot()
+    expect(panned).not.toBe(compact)
+    expect(panned.offset).toBe(120)
+    expect(compact.offset).toBe(0)
+    store.setOffset(120)
+    expect(store.getSnapshot()).toBe(panned)
+
     unsubscribe()
     store.publish([], 0, null, 0)
-    expect(observations).toHaveLength(2)
+    expect(observations).toHaveLength(3)
+  })
+
+  it('keeps createWindowStore internal and reveals sub-ranges inside tall rows', () => {
+    expect('createWindowStore' in gridEntry).toBe(false)
+    // Tall 15-sub-lane row (height 492) in a 424 px viewport: sub-lane 14 at [454, 482].
+    expect(computeRevealOffset(454, 482, 0, 424)).toBe(58)
+    // Sub-lane already visible stays put.
+    expect(computeRevealOffset(100, 128, 58, 424)).toBeNull()
+    // Sub-lane above current scroll scrolls up to its start.
+    expect(computeRevealOffset(6, 34, 58, 424)).toBe(6)
+    // Target wider than viewport aligns to start.
+    expect(computeRevealOffset(200, 800, 0, 424)).toBe(200)
+    // Zero-size viewport is a no-op.
+    expect(computeRevealOffset(454, 482, 0, 0)).toBeNull()
   })
 })
 

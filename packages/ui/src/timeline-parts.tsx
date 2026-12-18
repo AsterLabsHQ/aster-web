@@ -1,0 +1,1341 @@
+import type { OptionHue, WorkItemType } from '@aster/tokens'
+import { CircleHelp, X } from '@aster/ui/icons'
+import { Button as BaseButton } from '@base-ui/react/button'
+import { Popover as BasePopover } from '@base-ui/react/popover'
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
+import { cva } from 'class-variance-authority'
+import {
+  Fragment,
+  createContext,
+  useContext,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import { CountBadge, StatusDot } from './badge'
+import { useHorizontalPanBridge } from './pan-bridge'
+import { useScope } from './scope'
+import { Tag } from './tag'
+import { TooltipPortal } from './tooltip'
+import { TypeIcon } from './type-icon'
+
+export type TimelineItemCardPayload = {
+  readonly kind: 'item'
+  readonly title: string
+  readonly typeFieldLabel: string
+  readonly typeLabel: string
+  readonly typeHue: OptionHue
+  readonly nodeFieldLabel?: string | undefined
+  readonly nodeLabel?: string | undefined
+  readonly nodeHue?: OptionHue | undefined
+  readonly countFieldLabel?: string | undefined
+  readonly countValue?: string | undefined
+  readonly filterFieldLabel?: string | undefined
+  readonly filterStateText?: string | undefined
+  readonly ownerLabel: string
+  readonly ownerName: string
+  readonly ownerId: string
+  readonly ownerAgent: boolean
+  readonly estimateLabel: string
+  readonly estimate: string
+  readonly scheduleLabel: string
+  readonly schedule: string
+  readonly dependenciesLabel: string
+  readonly dependencies: string
+  readonly closeLabel: string
+}
+
+export type TimelineClusterCardItem = {
+  readonly id: string
+  readonly title: string
+  readonly schedule: string
+  readonly type: WorkItemType
+  readonly getDetail: () => TimelineItemCardPayload
+  readonly onSelect: () => void
+}
+
+export type TimelineClusterCardPayload = {
+  readonly kind: 'cluster'
+  readonly title: string
+  readonly closeLabel: string
+  readonly items: readonly TimelineClusterCardItem[]
+}
+
+export type TimelineCardPayload =
+  TimelineItemCardPayload | TimelineClusterCardPayload
+
+export type TimelineBarTier =
+  | 'full'
+  | 'no-count'
+  | 'tag-title'
+  | 'icon-title'
+  | 'title-only'
+  | 'empty-bar'
+  | 'mark-only'
+
+export type TimelineLaneDisclosure = {
+  readonly buttonLabel: string
+  readonly name: string
+  readonly statsSummary: string
+  readonly closeLabel: string
+}
+
+export function useTimelineFocus() {
+  const [node, setNode] = useState<HTMLTableElement | null>(null)
+  function focus() {
+    node?.focus({ preventScroll: true })
+  }
+  return { node, attach: setNode, focus }
+}
+
+export function useTimelineCard() {
+  const [handle] = useState(() =>
+    BasePopover.createHandle<TimelineCardPayload>(),
+  )
+  const [interactive, setInteractive] = useState(false)
+  const [override, setOverride] = useState<TimelineItemCardPayload>()
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  function open(triggerId: string, item?: TimelineItemCardPayload) {
+    setOverride(item)
+    setInteractive(true)
+    if (handle.isOpen) {
+      handle.open(triggerId)
+      closeRef.current?.focus({ preventScroll: true })
+    } else {
+      handle.open(triggerId)
+    }
+  }
+
+  function clearOverride() {
+    setOverride(undefined)
+  }
+
+  function close() {
+    setOverride(undefined)
+    if (handle.isOpen) handle.close()
+  }
+
+  function selectClusterItem(item: TimelineClusterCardItem) {
+    setInteractive(true)
+    setOverride(item.getDetail())
+    item.onSelect()
+    closeRef.current?.focus({ preventScroll: true })
+  }
+
+  function onOpenChange(
+    isOpen: boolean,
+    details: BasePopover.Root.ChangeEventDetails,
+  ) {
+    if (!isOpen) {
+      setOverride(undefined)
+      return
+    }
+    // Imperative handle.open() reports 'imperative-action'; preserve keyboard item overrides.
+    if (details.reason !== 'imperative-action' && details.reason !== 'none')
+      setOverride(undefined)
+    if (details.reason === 'trigger-hover') setInteractive(false)
+    else setInteractive(true)
+  }
+
+  return {
+    handle,
+    interactive,
+    override,
+    closeRef,
+    open,
+    clearOverride,
+    close,
+    selectClusterItem,
+    onOpenChange,
+  }
+}
+
+export type TimelineCardHandle = ReturnType<typeof useTimelineCard>
+
+const cardContext = createContext<TimelineCardHandle | null>(null)
+const laneHintContext = createContext<ReturnType<
+  typeof BaseTooltip.createHandle<string>
+> | null>(null)
+
+function iconSmSize() {
+  return 'sm' as const
+}
+
+function resolveBarHue(dimmed: boolean, hue: OptionHue): OptionHue {
+  return dimmed ? 'gray' : hue
+}
+
+function renderTooltipPayload({ payload }: { payload: unknown }) {
+  return typeof payload === 'string' ? (
+    <TooltipPortal content={payload} />
+  ) : null
+}
+
+function isClusterPayload(
+  payload: TimelineCardPayload,
+): payload is TimelineClusterCardPayload {
+  return payload.kind === 'cluster'
+}
+
+const detailTypeBadge = cva(
+  'inline-flex min-w-0 items-center rounded-sm px-1.5 py-0.5 text-end text-caption font-medium wrap-anywhere',
+  {
+    variants: {
+      hue: {
+        gray: 'bg-option-gray-subtle text-option-gray-text',
+        blue: 'bg-option-blue-subtle text-option-blue-text',
+        green: 'bg-option-green-subtle text-option-green-text',
+        orange: 'bg-option-orange-subtle text-option-orange-text',
+        purple: 'bg-option-purple-subtle text-option-purple-text',
+        teal: 'bg-option-teal-subtle text-option-teal-text',
+        red: 'bg-option-red-subtle text-option-red-text',
+        yellow: 'bg-option-yellow-subtle text-option-yellow-text',
+      },
+    },
+  },
+)
+
+function DetailTypeBadge({
+  hue,
+  children,
+}: {
+  hue: OptionHue
+  children: ReactNode
+}) {
+  return <span className={detailTypeBadge({ hue })}>{children}</span>
+}
+
+function ClusterItem({
+  entry,
+  onSelect,
+}: {
+  entry: TimelineClusterCardItem
+  onSelect: (item: TimelineClusterCardItem) => void
+}) {
+  function selectEntry() {
+    onSelect(entry)
+  }
+  return (
+    <BaseButton
+      type="button"
+      onClick={selectEntry}
+      className="flex w-full cursor-pointer items-start gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      <TypeIcon type={entry.type} size={iconSmSize()} />
+      <span className="flex min-w-0 grow flex-col gap-0.5">
+        <span className="text-body font-medium wrap-anywhere text-foreground">
+          {entry.title}
+        </span>
+        <span className="text-caption wrap-anywhere text-muted-foreground tabular-nums">
+          {entry.schedule}
+        </span>
+      </span>
+    </BaseButton>
+  )
+}
+
+export function TimelineFrame({
+  scrollRef,
+  headerProbeRef,
+  tableHeaderProbeRef,
+  rowProbeRef,
+  groupProbeRef,
+  barProbeRef,
+  gapProbeRef,
+  padProbeRef,
+  paneMinProbeRef,
+  dividerProbeRef,
+  laneHeaderProbeRef,
+  laneSampleText,
+  paneNode,
+  card,
+  todayAction,
+  renderCardOwner,
+  toolbar,
+  emptyText,
+  bottomStrip,
+  side = 'top',
+  align = 'start',
+  children,
+}: {
+  scrollRef: Ref<HTMLDivElement>
+  headerProbeRef: Ref<HTMLDivElement>
+  tableHeaderProbeRef: Ref<HTMLDivElement>
+  rowProbeRef: Ref<HTMLDivElement>
+  groupProbeRef: Ref<HTMLDivElement>
+  barProbeRef: Ref<HTMLDivElement>
+  gapProbeRef: Ref<HTMLDivElement>
+  padProbeRef: Ref<HTMLDivElement>
+  paneMinProbeRef: Ref<HTMLDivElement>
+  dividerProbeRef: Ref<HTMLDivElement>
+  laneHeaderProbeRef: Ref<HTMLDivElement>
+  laneSampleText: string
+  paneNode: HTMLTableElement | null
+  card: TimelineCardHandle
+  todayAction?: ReactNode
+  renderCardOwner: (payload: TimelineItemCardPayload) => ReactNode
+  toolbar?: ReactNode
+  emptyText?: string | undefined
+  bottomStrip?: ReactNode
+  side?: 'top' | 'bottom'
+  align?: 'start' | 'center' | 'end'
+  children: ReactNode
+}) {
+  const { host } = useScope()
+  const [hintHandle] = useState(() => BaseTooltip.createHandle<string>())
+  const hasBar = todayAction !== undefined || toolbar !== undefined
+
+  function renderCard({
+    payload,
+  }: {
+    payload: TimelineCardPayload | undefined
+  }) {
+    const activePayload = card.override ?? payload
+    if (activePayload === undefined) return null
+    return (
+      <BasePopover.Portal container={host}>
+        <BasePopover.Positioner
+          side={side}
+          align={align}
+          sideOffset={6}
+          className="z-popover"
+        >
+          <BasePopover.Popup
+            initialFocus={card.interactive}
+            finalFocus={card.interactive ? () => paneNode : false}
+            className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+          >
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
+                {activePayload.title}
+              </BasePopover.Title>
+              <BasePopover.Close
+                ref={card.closeRef}
+                aria-label={activePayload.closeLabel}
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              >
+                <X size="sm" />
+              </BasePopover.Close>
+            </div>
+            {isClusterPayload(activePayload) ? (
+              <div className="grid gap-1">
+                {activePayload.items.map((entry) => (
+                  <ClusterItem
+                    key={entry.id}
+                    entry={entry}
+                    onSelect={card.selectClusterItem}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-1.5 text-caption">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {activePayload.typeFieldLabel}
+                  </span>
+                  <DetailTypeBadge hue={activePayload.typeHue}>
+                    {activePayload.typeLabel}
+                  </DetailTypeBadge>
+                </div>
+                {activePayload.nodeFieldLabel !== undefined &&
+                  activePayload.nodeLabel !== undefined &&
+                  activePayload.nodeHue !== undefined && (
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="shrink-0 text-muted-foreground">
+                        {activePayload.nodeFieldLabel}
+                      </span>
+                      <span className="inline-flex min-w-0 items-center justify-end gap-1.5 text-end wrap-anywhere text-foreground">
+                        <StatusDot hue={activePayload.nodeHue} />
+                        <span>{activePayload.nodeLabel}</span>
+                      </span>
+                    </div>
+                  )}
+                {activePayload.countFieldLabel !== undefined &&
+                  activePayload.countValue !== undefined && (
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="shrink-0 text-muted-foreground">
+                        {activePayload.countFieldLabel}
+                      </span>
+                      <span className="text-end wrap-anywhere text-foreground tabular-nums">
+                        {activePayload.countValue}
+                      </span>
+                    </div>
+                  )}
+                {activePayload.filterFieldLabel !== undefined &&
+                  activePayload.filterStateText !== undefined && (
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="shrink-0 text-muted-foreground">
+                        {activePayload.filterFieldLabel}
+                      </span>
+                      <span className="text-end wrap-anywhere text-muted-foreground">
+                        {activePayload.filterStateText}
+                      </span>
+                    </div>
+                  )}
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {activePayload.ownerLabel}
+                  </span>
+                  <span className="inline-flex min-w-0 items-start justify-end gap-1.5 text-end wrap-anywhere text-foreground">
+                    {renderCardOwner(activePayload)}
+                    <span>{activePayload.ownerName}</span>
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {activePayload.estimateLabel}
+                  </span>
+                  <span className="text-end wrap-anywhere text-foreground tabular-nums">
+                    {activePayload.estimate}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {activePayload.scheduleLabel}
+                  </span>
+                  <span className="text-end wrap-anywhere text-foreground tabular-nums">
+                    {activePayload.schedule}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {activePayload.dependenciesLabel}
+                  </span>
+                  <span className="text-end wrap-anywhere text-foreground">
+                    {activePayload.dependencies}
+                  </span>
+                </div>
+              </div>
+            )}
+          </BasePopover.Popup>
+        </BasePopover.Positioner>
+      </BasePopover.Portal>
+    )
+  }
+
+  return (
+    <div className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground">
+      <div className="sr-only" aria-hidden="true">
+        <div ref={headerProbeRef} data-timeline-header="" />
+        <div ref={tableHeaderProbeRef} data-grid-header="" />
+        <div ref={rowProbeRef} className="h-(--row-h)" />
+        <div ref={groupProbeRef} data-timeline-group="" />
+        <div ref={barProbeRef} data-timeline-bar-face="" />
+        <div ref={gapProbeRef} data-timeline-probe="gap" />
+        <div ref={padProbeRef} data-timeline-probe="pad" />
+        <div ref={paneMinProbeRef} data-timeline-probe="pane-min" />
+        <div ref={dividerProbeRef} className="w-6" />
+        <div
+          ref={laneHeaderProbeRef}
+          className="flex min-w-max items-start gap-2 border-b border-border-subtle px-3 py-1.5"
+        >
+          <span className="size-6 shrink-0" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-body font-medium whitespace-nowrap">
+              {laneSampleText}
+            </span>
+            <span className="text-caption whitespace-nowrap tabular-nums">
+              {laneSampleText}
+            </span>
+          </div>
+        </div>
+      </div>
+      {hasBar && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-sunken px-3 py-1.5">
+          {toolbar !== undefined && (
+            <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
+          )}
+          {todayAction !== undefined && (
+            <div className="ml-auto flex items-center gap-2">{todayAction}</div>
+          )}
+        </div>
+      )}
+      <cardContext.Provider value={card}>
+        <laneHintContext.Provider value={hintHandle}>
+          <div className="relative flex min-w-0 flex-col">
+            <div
+              ref={scrollRef}
+              data-testid="timeline-scroll"
+              data-timeline-scroll=""
+              className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
+            >
+              {children}
+            </div>
+            {emptyText !== undefined && (
+              <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">
+                <span className="rounded-sm border border-border-subtle bg-card px-3 py-1.5 text-body text-muted-foreground">
+                  {emptyText}
+                </span>
+              </div>
+            )}
+            {bottomStrip}
+          </div>
+        </laneHintContext.Provider>
+      </cardContext.Provider>
+      <BaseTooltip.Root handle={hintHandle}>
+        {renderTooltipPayload}
+      </BaseTooltip.Root>
+      <BasePopover.Root handle={card.handle} onOpenChange={card.onOpenChange}>
+        {renderCard}
+      </BasePopover.Root>
+    </div>
+  )
+}
+
+export function TimelineStripRow({
+  widthRef,
+  children,
+}: {
+  widthRef?: Ref<HTMLDivElement>
+  children: ReactNode
+}) {
+  return (
+    <div className="w-full border-t border-border-subtle bg-sunken">
+      <div
+        ref={widthRef}
+        className="flex h-4 w-(--bar-width) min-w-0 items-center"
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function TimelineHorizontalStrip({
+  stripRef,
+  trackWidthRef,
+  testId,
+}: {
+  stripRef: Ref<HTMLDivElement>
+  trackWidthRef: Ref<HTMLDivElement>
+  testId: string
+}) {
+  return (
+    <div
+      ref={stripRef}
+      data-testid={testId}
+      className="h-4 min-w-0 grow overflow-x-auto overflow-y-hidden"
+    >
+      <div
+        ref={trackWidthRef}
+        className="pointer-events-none h-full w-(--bar-width)"
+      />
+    </div>
+  )
+}
+
+export function TimelineStripSpacer({
+  widthRef,
+}: {
+  widthRef: Ref<HTMLDivElement>
+}) {
+  return <div ref={widthRef} className="h-4 w-(--bar-width) shrink-0" />
+}
+
+export function TimelineStripGroup({
+  widthRef,
+  children,
+}: {
+  widthRef: Ref<HTMLDivElement>
+  children: ReactNode
+}) {
+  return (
+    <div
+      ref={widthRef}
+      className="flex h-4 w-(--bar-width) shrink-0 items-center"
+    >
+      {children}
+    </div>
+  )
+}
+
+export function TimelineStripDivider() {
+  return <div className="h-4 w-6 shrink-0 border-x border-border-subtle" />
+}
+
+export function TimelineLaneSidebar({
+  headerLabel,
+  activeLaneDisclosure,
+  disclosureSide = 'bottom',
+  disclosureAlign = 'end',
+  canvasRef,
+  children,
+}: {
+  headerLabel: string
+  activeLaneDisclosure?: TimelineLaneDisclosure | undefined
+  disclosureSide?: 'top' | 'bottom'
+  disclosureAlign?: 'start' | 'center' | 'end'
+  canvasRef: Ref<HTMLDivElement>
+  children: ReactNode
+}) {
+  const { host } = useScope()
+  return (
+    <div className="flex min-h-full w-full min-w-0 flex-col overflow-x-clip overflow-y-visible bg-card">
+      <div
+        data-timeline-header=""
+        className="sticky top-0 z-sticky flex shrink-0 items-center justify-between gap-1 border-b border-border-subtle bg-sunken px-3 text-caption font-medium text-muted-foreground"
+      >
+        <span className="min-w-0 truncate">{headerLabel}</span>
+        {activeLaneDisclosure !== undefined && (
+          <BasePopover.Root>
+            <BasePopover.Trigger
+              type="button"
+              aria-label={activeLaneDisclosure.buttonLabel}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <CircleHelp size="sm" />
+            </BasePopover.Trigger>
+            <BasePopover.Portal container={host}>
+              <BasePopover.Positioner
+                side={disclosureSide}
+                align={disclosureAlign}
+                sideOffset={6}
+                className="z-popover"
+              >
+                <BasePopover.Popup className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+                  <div className="mb-1.5 flex items-start justify-between gap-2">
+                    <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
+                      {activeLaneDisclosure.name}
+                    </BasePopover.Title>
+                    <BasePopover.Close
+                      aria-label={activeLaneDisclosure.closeLabel}
+                      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <X size="sm" />
+                    </BasePopover.Close>
+                  </div>
+                  <p className="text-caption wrap-anywhere text-muted-foreground tabular-nums">
+                    {activeLaneDisclosure.statsSummary}
+                  </p>
+                </BasePopover.Popup>
+              </BasePopover.Positioner>
+            </BasePopover.Portal>
+          </BasePopover.Root>
+        )}
+      </div>
+      <div
+        ref={canvasRef}
+        className="relative h-(--timeline-height) w-full shrink-0"
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function TimelineLaneHeaderRow({
+  ref,
+  index,
+  active,
+  busy,
+  avatar,
+  name,
+  stats,
+  statsSummary,
+  skeleton,
+}: {
+  ref?: Ref<HTMLDivElement>
+  index: number
+  active: boolean
+  busy: boolean
+  avatar?: ReactNode
+  name?: string | undefined
+  stats?: readonly string[] | undefined
+  statsSummary?: string | undefined
+  skeleton?: ReactNode
+}) {
+  const hint = useContext(laneHintContext)
+  const nameHintId = useId()
+  const statsHintId = useId()
+  const label = name ?? ''
+  const fullStats = statsSummary ?? stats?.join(' ') ?? ''
+  return (
+    <div
+      ref={ref}
+      data-index={index}
+      data-lane-header=""
+      data-active={active ? '' : undefined}
+      aria-busy={busy}
+      className="absolute top-0 left-0 flex h-(--lane-height) w-full translate-y-(--lane-y) items-start gap-2 overflow-hidden border-b border-border-subtle bg-card px-3 py-1.5 hover:bg-table-row-hover data-active:bg-table-row-selected"
+    >
+      {busy || name === undefined ? (
+        <>
+          {avatar}
+          <div className="flex min-w-0 grow flex-col gap-1">{skeleton}</div>
+        </>
+      ) : (
+        <>
+          {avatar}
+          <div className="flex min-w-0 grow flex-col gap-0.5 overflow-hidden">
+            {hint !== null ? (
+              <BaseTooltip.Trigger
+                handle={hint}
+                id={nameHintId}
+                payload={label}
+                tabIndex={-1}
+                type="button"
+                closeOnClick={false}
+                className="flex min-w-0 items-center text-left"
+              >
+                <span className="truncate text-body font-medium text-foreground">
+                  {name}
+                </span>
+              </BaseTooltip.Trigger>
+            ) : (
+              <span className="truncate text-body font-medium text-foreground">
+                {name}
+              </span>
+            )}
+            {stats !== undefined && stats.length > 0 && (
+              <>
+                {hint !== null ? (
+                  <BaseTooltip.Trigger
+                    handle={hint}
+                    id={statsHintId}
+                    payload={fullStats}
+                    tabIndex={-1}
+                    type="button"
+                    closeOnClick={false}
+                    className="flex min-w-0 items-center overflow-hidden text-left"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+                      {stats.map((stat, statIndex) => (
+                        <Fragment key={statIndex}>
+                          <span className="shrink-0">{stat}</span>
+                        </Fragment>
+                      ))}
+                    </span>
+                  </BaseTooltip.Trigger>
+                ) : (
+                  <div className="flex min-w-0 items-center gap-2 overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+                    {stats.map((stat, statIndex) => (
+                      <Fragment key={statIndex}>
+                        <span className="shrink-0">{stat}</span>
+                      </Fragment>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function TimelinePane({
+  viewportRef,
+  viewportNode,
+  panStrip,
+  upperTrackRef,
+  lowerTrackRef,
+  bgTrackRef,
+  bodyHeightRef,
+  bodyTrackRef,
+  paneRef,
+  todayRef,
+  label,
+  rowCount,
+  colCount,
+  activeBarId,
+  activeDescId,
+  activeBarDescription,
+  onKey,
+  onFocus,
+  upperTicks,
+  lowerTicks,
+  nonWorkingMarks,
+  showTodayLine,
+  children,
+}: {
+  viewportRef: Ref<HTMLDivElement>
+  viewportNode: HTMLDivElement | null
+  panStrip: HTMLElement | null
+  upperTrackRef: Ref<HTMLDivElement>
+  lowerTrackRef: Ref<HTMLDivElement>
+  bgTrackRef: Ref<HTMLDivElement>
+  bodyHeightRef: Ref<HTMLDivElement>
+  bodyTrackRef: Ref<HTMLTableSectionElement>
+  paneRef: Ref<HTMLTableElement>
+  todayRef: Ref<HTMLDivElement>
+  label: string
+  rowCount: number
+  colCount: number
+  activeBarId: string | undefined
+  activeDescId: string
+  activeBarDescription: string | undefined
+  onKey: (event: KeyboardEvent<HTMLElement>) => void
+  onFocus?: (() => void) | undefined
+  upperTicks: ReactNode
+  lowerTicks: ReactNode
+  nonWorkingMarks: ReactNode
+  showTodayLine: boolean
+  children: ReactNode
+}) {
+  useHorizontalPanBridge(viewportNode, panStrip, true)
+
+  function focusPane(event: PointerEvent<HTMLTableElement>) {
+    if (event.button !== 0 || event.target === event.currentTarget) return
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
+  }
+
+  function handleFocus(event: FocusEvent<HTMLTableElement>) {
+    if (event.target !== event.currentTarget) return
+    onFocus?.()
+  }
+
+  return (
+    <div
+      ref={viewportRef}
+      data-testid="timeline-viewport"
+      data-timeline-viewport=""
+      className="flex min-h-full min-w-0 grow flex-col overflow-x-clip overflow-y-visible bg-card"
+    >
+      <div
+        data-timeline-header=""
+        className="sticky top-0 z-sticky flex w-full shrink-0 flex-col overflow-x-clip border-b border-border-subtle bg-sunken text-caption select-none"
+      >
+        <div
+          data-timeline-tier-upper=""
+          className="relative w-full grow overflow-x-clip border-b border-border-subtle"
+        >
+          <div
+            ref={upperTrackRef}
+            className="relative h-full w-(--timeline-width) translate-x-(--timeline-x)"
+          >
+            {upperTicks}
+          </div>
+        </div>
+        <div
+          data-timeline-tier-lower=""
+          className="relative w-full grow overflow-x-clip"
+        >
+          <div
+            ref={lowerTrackRef}
+            className="relative h-full w-(--timeline-width) translate-x-(--timeline-x)"
+          >
+            {lowerTicks}
+          </div>
+        </div>
+      </div>
+      <div
+        ref={bodyHeightRef}
+        className="relative isolate h-(--timeline-height) w-full shrink-0 overflow-x-clip"
+      >
+        <div
+          ref={bgTrackRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-(--timeline-width) translate-x-(--timeline-x)"
+        >
+          {nonWorkingMarks}
+          {showTodayLine && (
+            <div
+              ref={todayRef}
+              data-timeline-today=""
+              className="pointer-events-none absolute inset-y-0 left-0 w-0.5 translate-x-(--bar-x) bg-timeline-today"
+            />
+          )}
+        </div>
+        {activeBarDescription !== undefined && (
+          <div id={activeDescId} className="sr-only">
+            {activeBarDescription}
+          </div>
+        )}
+        <table
+          ref={paneRef}
+          role="grid"
+          aria-label={label}
+          aria-rowcount={rowCount}
+          aria-colcount={colCount}
+          aria-activedescendant={activeBarId}
+          aria-describedby={
+            activeBarDescription !== undefined ? activeDescId : undefined
+          }
+          tabIndex={0}
+          onKeyDown={onKey}
+          onFocus={handleFocus}
+          onPointerDown={focusPane}
+          className="relative block h-full w-full focus-visible:-outline-offset-2"
+        >
+          <tbody
+            ref={bodyTrackRef}
+            className="relative block h-full w-(--timeline-width) translate-x-(--timeline-x)"
+          >
+            {children}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+const upperTick = cva(
+  'absolute top-0 left-0 flex h-full w-(--bar-width) translate-x-(--bar-x) items-center overflow-hidden font-medium text-foreground',
+  {
+    variants: {
+      divider: {
+        true: 'border-r border-border-subtle',
+        false: '',
+      },
+    },
+  },
+)
+
+export function TimelineUpperTick({
+  ref,
+  label,
+  divider = true,
+}: {
+  ref?: Ref<HTMLDivElement>
+  label: string
+  divider?: boolean
+}) {
+  return (
+    <div ref={ref} className={upperTick({ divider })}>
+      <span className="min-w-0 truncate px-2 tabular-nums">{label}</span>
+    </div>
+  )
+}
+
+const lowerTick = cva(
+  'absolute top-0 left-0 flex h-full w-(--bar-width) translate-x-(--bar-x) items-center justify-center overflow-hidden text-center',
+  {
+    variants: {
+      today: {
+        true: 'bg-selected font-medium text-selected-foreground',
+        false: 'text-muted-foreground',
+      },
+      nonWorking: {
+        true: '',
+        false: '',
+      },
+      divider: {
+        true: 'border-r border-border-subtle',
+        false: '',
+      },
+    },
+    compoundVariants: [
+      {
+        today: false,
+        nonWorking: true,
+        className: 'bg-timeline-nonworking',
+      },
+    ],
+  },
+)
+
+export function TimelineLowerTick({
+  ref,
+  label,
+  today,
+  nonWorking,
+  divider = true,
+}: {
+  ref?: Ref<HTMLDivElement>
+  label: string
+  today: boolean
+  nonWorking: boolean
+  divider?: boolean
+}) {
+  return (
+    <div
+      ref={ref}
+      data-today={today ? '' : undefined}
+      data-nonworking={nonWorking ? '' : undefined}
+      className={lowerTick({ today, nonWorking, divider })}
+    >
+      <span className="min-w-0 truncate px-1 tabular-nums">{label}</span>
+    </div>
+  )
+}
+
+export function TimelineNonWorkingColumn({
+  ref,
+}: {
+  ref?: Ref<HTMLDivElement>
+}) {
+  return (
+    <div
+      ref={ref}
+      data-nonworking-column=""
+      className="absolute inset-y-0 left-0 w-(--bar-width) translate-x-(--bar-x) bg-timeline-nonworking"
+    />
+  )
+}
+
+export function TimelineGridColumn({ ref }: { ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div
+      ref={ref}
+      className="absolute inset-y-0 left-0 w-(--bar-width) translate-x-(--bar-x) border-r border-border-subtle"
+    />
+  )
+}
+
+const timelineRow = cva(
+  'absolute top-0 left-0 block w-full translate-y-(--lane-y) border-b border-border-subtle data-active:bg-table-row-selected/50',
+  {
+    variants: {
+      size: {
+        item: 'h-(--row-h)',
+        group: 'bg-sunken',
+        lane: 'h-(--lane-height)',
+      },
+    },
+  },
+)
+
+export function TimelineRowPart({
+  ref,
+  index,
+  label,
+  lane = false,
+  group = false,
+  active,
+  busy,
+  children,
+}: {
+  ref?: Ref<HTMLTableRowElement>
+  index: number
+  label?: string | undefined
+  lane?: boolean
+  group?: boolean
+  active: boolean
+  busy: boolean
+  children: ReactNode
+}) {
+  const size = lane ? 'lane' : group ? 'group' : 'item'
+  return (
+    <tr
+      ref={ref}
+      data-index={index}
+      data-timeline-row=""
+      data-timeline-group={group ? '' : undefined}
+      data-active={active ? '' : undefined}
+      aria-rowindex={index + 1}
+      aria-label={label}
+      aria-busy={busy}
+      className={timelineRow({ size })}
+    >
+      {children}
+    </tr>
+  )
+}
+
+export function TimelineRowPlaceholder({ children }: { children?: ReactNode }) {
+  return (
+    <td aria-colindex={1} className="flex h-full items-center px-3">
+      {children !== undefined ? (
+        <div className="w-70">{children}</div>
+      ) : (
+        <span />
+      )}
+    </td>
+  )
+}
+
+const barEdge = cva('shrink-0 self-stretch border-l-3', {
+  variants: {
+    type: {
+      home: 'border-type-home',
+      requirement: 'border-type-requirement',
+      defect: 'border-type-defect',
+      task: 'border-type-task',
+      iteration: 'border-type-iteration',
+      version: 'border-type-version',
+      topic: 'border-type-topic',
+      chart: 'border-type-chart',
+    },
+  },
+})
+
+const markFill = cva(
+  'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong',
+  {
+    variants: {
+      type: {
+        home: 'bg-type-home',
+        requirement: 'bg-type-requirement',
+        defect: 'bg-type-defect',
+        task: 'bg-type-task',
+        iteration: 'bg-type-iteration',
+        version: 'bg-type-version',
+        topic: 'bg-type-topic',
+        chart: 'bg-type-chart',
+      },
+    },
+  },
+)
+
+const milestoneDiamond = cva(
+  'block size-3 shrink-0 rounded-xs border border-border-strong',
+  {
+    variants: {
+      type: {
+        home: 'bg-type-home',
+        requirement: 'bg-type-requirement',
+        defect: 'bg-type-defect',
+        task: 'bg-type-task',
+        iteration: 'bg-type-iteration',
+        version: 'bg-type-version',
+        topic: 'bg-type-topic',
+        chart: 'bg-type-chart',
+      },
+    },
+  },
+)
+
+const barCell = cva(
+  'absolute top-0 left-0 block w-(--bar-width) translate-x-(--bar-x) translate-y-(--lane-y)',
+  {
+    variants: {
+      pointerPassthrough: {
+        true: 'pointer-events-none',
+        false: '',
+      },
+    },
+  },
+)
+
+const barTrigger = cva(
+  'relative flex w-full items-center text-left transition-colors duration-fast data-active:outline-2 data-active:-outline-offset-2 data-active:outline-ring',
+  {
+    variants: {
+      surface: {
+        milestone:
+          'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
+        mark: 'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
+        bar: 'overflow-hidden rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent',
+        dimmed:
+          'overflow-hidden rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent',
+      },
+      clustered: {
+        true: 'pointer-events-none',
+        false: 'cursor-pointer',
+      },
+    },
+  },
+)
+
+const barTitle = cva('min-w-12 grow truncate text-caption', {
+  variants: {
+    dimmed: {
+      true: 'font-normal text-muted-foreground',
+      false: 'font-medium text-foreground',
+    },
+  },
+})
+
+export type TimelineClusterOverlay = {
+  readonly triggerId: string
+  readonly widthRef: Ref<HTMLButtonElement>
+  readonly payload: TimelineClusterCardPayload
+  readonly accessibleName: string
+}
+
+export function TimelineBarPart({
+  ref,
+  paintRef,
+  id,
+  triggerId,
+  colIndex,
+  accessibleName,
+  describedById,
+  title,
+  type,
+  typeLabel,
+  typeHue,
+  nodeLabel,
+  nodeHue,
+  trailingCount,
+  formatCount,
+  tier,
+  milestone,
+  dimmed,
+  active,
+  clustered = false,
+  clusterOverlay,
+  detail,
+  onActivate,
+}: {
+  ref?: Ref<HTMLTableCellElement>
+  paintRef?: Ref<HTMLSpanElement> | undefined
+  id: string
+  triggerId: string
+  colIndex: number
+  accessibleName: string
+  describedById?: string | undefined
+  title: string
+  type: WorkItemType
+  typeLabel: string
+  typeHue: OptionHue
+  nodeLabel?: string | undefined
+  nodeHue?: OptionHue | undefined
+  trailingCount?: number | undefined
+  formatCount: (count: number, capped: boolean) => string
+  tier: TimelineBarTier
+  milestone: boolean
+  dimmed: boolean
+  active: boolean
+  clustered?: boolean
+  clusterOverlay?: TimelineClusterOverlay | undefined
+  detail?: TimelineCardPayload | undefined
+  onActivate: () => void
+}) {
+  const card = useContext(cardContext)
+  if (!card) throw Error('TIMELINE_CARD_CONTEXT')
+
+  function activateBar(event: PointerEvent<HTMLElement>) {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    card?.clearOverride()
+    onActivate()
+  }
+
+  function activateCluster(event: PointerEvent<HTMLElement>) {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    card?.clearOverride()
+  }
+
+  const surface = milestone
+    ? 'milestone'
+    : tier === 'mark-only'
+      ? 'mark'
+      : dimmed
+        ? 'dimmed'
+        : 'bar'
+  const pointerPassthrough = clustered && clusterOverlay === undefined
+
+  return (
+    <td
+      ref={ref}
+      id={id}
+      aria-colindex={colIndex}
+      aria-describedby={describedById}
+      data-timeline-bar=""
+      data-active={active ? '' : undefined}
+      data-milestone={milestone ? '' : undefined}
+      data-dimmed={dimmed ? '' : undefined}
+      data-clustered={clustered ? '' : undefined}
+      data-tier={milestone ? 'milestone' : tier}
+      className={barCell({ pointerPassthrough })}
+    >
+      <BasePopover.Trigger
+        handle={card.handle}
+        id={triggerId}
+        payload={clustered ? undefined : detail}
+        openOnHover={!clustered}
+        delay={250}
+        closeDelay={100}
+        tabIndex={-1}
+        type="button"
+        aria-describedby={describedById}
+        data-timeline-bar-face=""
+        data-active={active ? '' : undefined}
+        onPointerDown={clustered ? undefined : activateBar}
+        className={barTrigger({ surface, clustered })}
+      >
+        <span className="sr-only">{accessibleName}</span>
+        {milestone ? (
+          <span
+            ref={paintRef}
+            aria-hidden="true"
+            data-timeline-diamond=""
+            className="pointer-events-none absolute inset-y-0 left-0 flex w-(--bar-width) translate-x-(--bar-x) items-center justify-center"
+          >
+            <span className="inline-flex shrink-0 rotate-45 items-center justify-center rounded-xs bg-card p-0.5">
+              {dimmed ? (
+                <span className="block size-3 shrink-0 rounded-xs border border-border-strong bg-sunken" />
+              ) : (
+                <span className={milestoneDiamond({ type })} />
+              )}
+            </span>
+          </span>
+        ) : tier === 'mark-only' ? (
+          dimmed ? (
+            <span
+              ref={paintRef}
+              aria-hidden="true"
+              data-timeline-mark=""
+              className="pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs bg-sunken ring ring-border-strong"
+            />
+          ) : (
+            <span
+              ref={paintRef}
+              aria-hidden="true"
+              data-timeline-mark=""
+              className={markFill({ type })}
+            />
+          )
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex h-full min-w-0 grow items-center"
+          >
+            {dimmed ? (
+              <span className="shrink-0 self-stretch border-l-3 border-border-strong" />
+            ) : (
+              <span className={barEdge({ type })} />
+            )}
+            {tier !== 'empty-bar' && (
+              <span className="flex min-w-0 grow items-center gap-1.5 px-1.5">
+                {(tier === 'full' ||
+                  tier === 'no-count' ||
+                  tier === 'tag-title') && (
+                  <span className="inline-flex max-w-24 shrink-0 overflow-hidden">
+                    <Tag hue={resolveBarHue(dimmed, typeHue)}>{typeLabel}</Tag>
+                  </span>
+                )}
+                {tier === 'icon-title' && (
+                  <span className="inline-flex shrink-0">
+                    <TypeIcon type={type} size={iconSmSize()} />
+                  </span>
+                )}
+                <span className={barTitle({ dimmed })}>{title}</span>
+                {(tier === 'full' || tier === 'no-count') &&
+                  nodeLabel !== undefined &&
+                  nodeHue !== undefined && (
+                    <span className="inline-flex max-w-24 min-w-0 shrink-0 items-center gap-1 overflow-hidden text-caption text-muted-foreground">
+                      <StatusDot hue={resolveBarHue(dimmed, nodeHue)} />
+                      <span className="min-w-0 truncate">{nodeLabel}</span>
+                    </span>
+                  )}
+                {tier === 'full' && trailingCount !== undefined && (
+                  <CountBadge count={trailingCount} format={formatCount} />
+                )}
+              </span>
+            )}
+          </span>
+        )}
+      </BasePopover.Trigger>
+      {clusterOverlay !== undefined && (
+        <BasePopover.Trigger
+          ref={clusterOverlay.widthRef}
+          handle={card.handle}
+          id={clusterOverlay.triggerId}
+          payload={clusterOverlay.payload}
+          openOnHover
+          delay={250}
+          closeDelay={100}
+          tabIndex={-1}
+          type="button"
+          data-timeline-bar-face=""
+          data-timeline-cluster=""
+          onPointerDown={activateCluster}
+          className="absolute top-0 left-0 block w-(--bar-width) cursor-pointer rounded-sm bg-transparent"
+        >
+          <span className="sr-only">{clusterOverlay.accessibleName}</span>
+        </BasePopover.Trigger>
+      )}
+    </td>
+  )
+}

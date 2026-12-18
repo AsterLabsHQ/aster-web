@@ -1,0 +1,388 @@
+import {
+  addDays,
+  dayNumber,
+  dayOfWeek,
+  daysInMonth,
+  diffDays,
+  formatCalendarDate,
+  type CalendarDate,
+} from './calendar'
+
+export const timelineScales = [
+  'day',
+  'week',
+  'month',
+  'two-months',
+  'quarter',
+  'half-year',
+  'year',
+] as const
+
+export type TimelineScale = (typeof timelineScales)[number]
+
+export type TickUnit =
+  'day' | 'week' | 'month' | 'quarter' | 'half-year' | 'year'
+
+export type TimelineTick = {
+  readonly key: string
+  readonly unit: TickUnit
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+  readonly x: number
+  readonly width: number
+  readonly isToday: boolean
+  readonly isNonWorking: boolean
+}
+
+export type TimelineSpan = {
+  readonly key: string
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+  readonly x: number
+  readonly width: number
+}
+
+export type BarGeometry = {
+  readonly x: number
+  readonly width: number
+  readonly center: number
+}
+
+export type HitGeometry = {
+  readonly x: number
+  readonly width: number
+}
+
+export function scaleDayWidth(scale: TimelineScale): number {
+  switch (scale) {
+    case 'day':
+      return 40
+    case 'week':
+      return 20
+    case 'month':
+      return 10
+    case 'two-months':
+      return 6
+    case 'quarter':
+      return 4
+    case 'half-year':
+      return 2
+    case 'year':
+      return 1
+  }
+}
+
+export function scaleUnits(scale: TimelineScale): {
+  readonly upper: TickUnit
+  readonly lower: TickUnit
+} {
+  switch (scale) {
+    case 'day':
+      return { upper: 'month', lower: 'day' }
+    case 'week':
+      return { upper: 'month', lower: 'week' }
+    case 'month':
+      return { upper: 'quarter', lower: 'month' }
+    case 'two-months':
+      return { upper: 'year', lower: 'month' }
+    case 'quarter':
+      return { upper: 'year', lower: 'month' }
+    case 'half-year':
+      return { upper: 'year', lower: 'quarter' }
+    case 'year':
+      return { upper: 'year', lower: 'half-year' }
+  }
+}
+
+export function dateToX(
+  date: CalendarDate,
+  origin: CalendarDate,
+  scale: TimelineScale,
+): number {
+  return diffDays(origin, date) * scaleDayWidth(scale)
+}
+
+export function xToDate(
+  x: number,
+  origin: CalendarDate,
+  scale: TimelineScale,
+): CalendarDate {
+  return addDays(origin, Math.floor(x / scaleDayWidth(scale)))
+}
+
+export function totalTimelineWidth(
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+): number {
+  const days = diffDays(rangeStart, rangeEnd) + 1
+  if (days <= 0) throw new RangeError('TIMELINE_INVALID_RANGE')
+  return days * scaleDayWidth(scale)
+}
+
+export function clipIntervalToRange(
+  start: CalendarDate,
+  end: CalendarDate,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+): { readonly start: CalendarDate; readonly end: CalendarDate } | null {
+  const s = dayNumber(start)
+  const e = dayNumber(end)
+  if (e < s) throw new RangeError('TIMELINE_INVALID_INTERVAL')
+  const rs = dayNumber(rangeStart)
+  const re = dayNumber(rangeEnd)
+  if (re < rs) throw new RangeError('TIMELINE_INVALID_RANGE')
+  const cs = Math.max(s, rs)
+  const ce = Math.min(e, re)
+  if (ce < cs) return null
+  return {
+    start: cs === s ? start : rangeStart,
+    end: ce === e ? end : rangeEnd,
+  }
+}
+
+export function barRect(
+  start: CalendarDate,
+  end: CalendarDate,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+): BarGeometry | null {
+  const clipped = clipIntervalToRange(start, end, rangeStart, rangeEnd)
+  if (clipped === null) return null
+  const dayWidth = scaleDayWidth(scale)
+  const left = diffDays(rangeStart, clipped.start) * dayWidth
+  const width = (diffDays(clipped.start, clipped.end) + 1) * dayWidth
+  return { x: left, width, center: left + width / 2 }
+}
+
+export function milestoneRect(
+  date: CalendarDate,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+): BarGeometry | null {
+  const d = dayNumber(date)
+  const rs = dayNumber(rangeStart)
+  const re = dayNumber(rangeEnd)
+  if (re < rs) throw new RangeError('TIMELINE_INVALID_RANGE')
+  if (d < rs || d > re) return null
+  const dayWidth = scaleDayWidth(scale)
+  const x = (d - rs) * dayWidth
+  return { x, width: dayWidth, center: x + dayWidth / 2 }
+}
+
+export function hitRegion(
+  paint: BarGeometry,
+  totalWidth: number,
+  minHit = 24,
+): HitGeometry {
+  if (paint.width >= minHit) return { x: paint.x, width: paint.width }
+  const desiredWidth = Math.max(minHit, paint.width + 6)
+  const hitWidth = Math.min(desiredWidth, Math.max(1, totalWidth))
+  const rawX = paint.center - hitWidth / 2
+  const maxX = Math.max(0, totalWidth - hitWidth)
+  const x = Math.max(0, Math.min(maxX, rawX))
+  return { x, width: hitWidth }
+}
+
+export function visibleUpperTickRect(
+  tick: Pick<TimelineTick, 'x' | 'width'>,
+  scrollOffset: number,
+  viewportWidth: number,
+): HitGeometry | null {
+  const right = tick.x + tick.width
+  const viewEnd = scrollOffset + viewportWidth
+  if (viewportWidth <= 0 || right <= scrollOffset || tick.x >= viewEnd)
+    return null
+  const left = Math.max(tick.x, scrollOffset)
+  const width = right - left
+  if (width <= 0) return null
+  return { x: left, width }
+}
+
+function periodBounds(
+  date: CalendarDate,
+  unit: TickUnit,
+): { readonly start: CalendarDate; readonly end: CalendarDate } {
+  switch (unit) {
+    case 'day':
+      return { start: date, end: date }
+    case 'week': {
+      // Monday-start weeks: Sunday (0) offsets by 6, Monday (1) by 0, ..., Saturday (6) by 5.
+      const offset = (dayOfWeek(date) + 6) % 7
+      const start = addDays(date, -offset)
+      return { start, end: addDays(start, 6) }
+    }
+    case 'month':
+      return {
+        start: { year: date.year, month: date.month, day: 1 },
+        end: {
+          year: date.year,
+          month: date.month,
+          day: daysInMonth(date.year, date.month),
+        },
+      }
+    case 'quarter': {
+      const startMonth = Math.floor((date.month - 1) / 3) * 3 + 1
+      const endMonth = startMonth + 2
+      return {
+        start: { year: date.year, month: startMonth, day: 1 },
+        end: {
+          year: date.year,
+          month: endMonth,
+          day: daysInMonth(date.year, endMonth),
+        },
+      }
+    }
+    case 'half-year': {
+      const firstHalf = date.month <= 6
+      const startMonth = firstHalf ? 1 : 7
+      const endMonth = firstHalf ? 6 : 12
+      return {
+        start: { year: date.year, month: startMonth, day: 1 },
+        end: {
+          year: date.year,
+          month: endMonth,
+          day: daysInMonth(date.year, endMonth),
+        },
+      }
+    }
+    case 'year':
+      return {
+        start: { year: date.year, month: 1, day: 1 },
+        end: { year: date.year, month: 12, day: 31 },
+      }
+  }
+}
+
+function buildTier(
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+  unit: TickUnit,
+  today: CalendarDate,
+  isNonWorking?: (date: CalendarDate) => boolean,
+): TimelineTick[] {
+  const startSerial = dayNumber(rangeStart)
+  const endSerial = dayNumber(rangeEnd)
+  if (endSerial < startSerial) throw new RangeError('TIMELINE_INVALID_RANGE')
+  const todaySerial = dayNumber(today)
+  const dayWidth = scaleDayWidth(scale)
+  const ticks: TimelineTick[] = []
+  let cursor = rangeStart
+
+  while (dayNumber(cursor) <= endSerial) {
+    const raw = periodBounds(cursor, unit)
+    const clippedStart =
+      dayNumber(raw.start) < startSerial ? rangeStart : raw.start
+    const clippedEnd = dayNumber(raw.end) > endSerial ? rangeEnd : raw.end
+    const cStart = dayNumber(clippedStart)
+    const cEnd = dayNumber(clippedEnd)
+    ticks.push({
+      key: unit + ':' + formatCalendarDate(clippedStart),
+      unit,
+      start: clippedStart,
+      end: clippedEnd,
+      x: (cStart - startSerial) * dayWidth,
+      width: (cEnd - cStart + 1) * dayWidth,
+      isToday: todaySerial >= cStart && todaySerial <= cEnd,
+      isNonWorking:
+        unit === 'day' && isNonWorking !== undefined
+          ? isNonWorking(clippedStart)
+          : false,
+    })
+    cursor = addDays(clippedEnd, 1)
+  }
+  return ticks
+}
+
+export function generateTicks(
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+  today: CalendarDate,
+  isNonWorking?: (date: CalendarDate) => boolean,
+): {
+  readonly upper: readonly TimelineTick[]
+  readonly lower: readonly TimelineTick[]
+} {
+  const { upper, lower } = scaleUnits(scale)
+  return {
+    upper: buildTier(rangeStart, rangeEnd, scale, upper, today),
+    lower: buildTier(rangeStart, rangeEnd, scale, lower, today, isNonWorking),
+  }
+}
+
+export function nonWorkingSpans(
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+  isNonWorking: (date: CalendarDate) => boolean,
+): readonly TimelineSpan[] {
+  const startSerial = dayNumber(rangeStart)
+  const endSerial = dayNumber(rangeEnd)
+  if (endSerial < startSerial) throw new RangeError('TIMELINE_INVALID_RANGE')
+  const dayWidth = scaleDayWidth(scale)
+  const mergeAdjacent = scale !== 'day'
+  const spans: TimelineSpan[] = []
+  let spanStart: CalendarDate | null = null
+  let spanStartSerial = 0
+  let spanEnd: CalendarDate | null = null
+  let spanEndSerial = 0
+
+  function flush() {
+    if (spanStart === null || spanEnd === null) return
+    const width = (spanEndSerial - spanStartSerial + 1) * dayWidth
+    if (width > 0) {
+      spans.push({
+        key: 'nw:' + formatCalendarDate(spanStart),
+        start: spanStart,
+        end: spanEnd,
+        x: (spanStartSerial - startSerial) * dayWidth,
+        width,
+      })
+    }
+    spanStart = null
+    spanEnd = null
+  }
+
+  for (let serial = startSerial; serial <= endSerial; serial++) {
+    const date = addDays(rangeStart, serial - startSerial)
+    if (isNonWorking(date)) {
+      if (spanStart === null) {
+        spanStart = date
+        spanStartSerial = serial
+        spanEnd = date
+        spanEndSerial = serial
+      } else if (mergeAdjacent) {
+        spanEnd = date
+        spanEndSerial = serial
+      } else {
+        flush()
+        spanStart = date
+        spanStartSerial = serial
+        spanEnd = date
+        spanEndSerial = serial
+      }
+    } else {
+      flush()
+    }
+  }
+  flush()
+  return spans
+}
+
+export function todayLineX(
+  today: CalendarDate,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  scale: TimelineScale,
+): number | null {
+  const startSerial = dayNumber(rangeStart)
+  const endSerial = dayNumber(rangeEnd)
+  const todaySerial = dayNumber(today)
+  if (todaySerial < startSerial || todaySerial > endSerial) return null
+  const dayWidth = scaleDayWidth(scale)
+  return (todaySerial - startSerial) * dayWidth + Math.floor(dayWidth / 2)
+}

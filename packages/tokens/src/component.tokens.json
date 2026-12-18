@@ -21,6 +21,48 @@
       "$type": "dimension",
       "$value": { "value": 36, "unit": "px" }
     },
+    "timeline-header": {
+      "$type": "dimension",
+      "$value": { "value": 56, "unit": "px" }
+    },
+    "timeline-group": {
+      "$type": "dimension",
+      "$value": { "value": 44, "unit": "px" }
+    },
+    "timeline-pane-min": {
+      "$type": "dimension",
+      "$value": { "value": 96, "unit": "px" }
+    },
+    "timeline-bar": {
+      "comfortable": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" }
+      },
+      "compact": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" }
+      }
+    },
+    "timeline-bar-gap": {
+      "comfortable": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" }
+      },
+      "compact": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" }
+      }
+    },
+    "timeline-lane-pad": {
+      "comfortable": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" }
+      },
+      "compact": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" }
+      }
+    },
     "shell": {
       "rail": { "$type": "dimension", "$value": { "value": 60, "unit": "px" } },
       "sidebar": {

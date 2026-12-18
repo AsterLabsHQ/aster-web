@@ -39,6 +39,30 @@
     height: var(--table-header-h);
   }
 
+  [data-timeline-header] {
+    height: var(--timeline-header-h);
+  }
+
+  [data-timeline-group] {
+    height: var(--timeline-group-h);
+  }
+
+  [data-timeline-bar-face] {
+    height: var(--timeline-bar-h);
+  }
+
+  [data-timeline-probe='gap'] {
+    height: var(--timeline-bar-gap);
+  }
+
+  [data-timeline-probe='pad'] {
+    height: var(--timeline-lane-pad);
+  }
+
+  [data-timeline-probe='pane-min'] {
+    width: var(--timeline-pane-min);
+  }
+
   [data-grid-resize] {
     touch-action: none;
   }

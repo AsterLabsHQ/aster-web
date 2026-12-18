@@ -543,12 +543,27 @@ const defaults = {
   'overflow-auto': 'overflow:auto',
   'overflow-x-auto': 'overflow-x:auto',
   'overflow-y-auto': 'overflow-y:auto',
+  'overflow-x-clip': 'overflow-x:clip',
+  'overflow-y-visible': 'overflow-y:visible',
+  'overflow-x-hidden': 'overflow-x:hidden',
+  'overflow-y-hidden': 'overflow-y:hidden',
+  isolate: 'isolation:isolate',
+  'pointer-events-none': 'pointer-events:none',
+  'rotate-45': 'rotate:45deg',
+  'text-center': 'text-align:center',
+  'h-full': 'height:100%',
+  'min-h-0': 'min-height:0',
+  'min-h-full': 'min-height:100%',
+  'whitespace-nowrap': 'white-space:nowrap',
+  'border-x': 'border-inline-style:solid;border-inline-width:1px',
+  'border-l-3': 'border-left-style:solid;border-left-width:3px',
   'outline-2': 'outline-style:solid;outline-width:2px',
   '-outline-offset-2': 'outline-offset:-2px',
   '-outline-offset-3': 'outline-offset:-3px',
   'outline-current': 'outline-color:currentColor',
   'cursor-col-resize': 'cursor:col-resize',
   'justify-end': 'justify-content:flex-end',
+  'items-stretch': 'align-items:stretch',
   'text-end': 'text-align:end',
   grow: 'flex-grow:1',
   'min-w-max': 'min-width:max-content',
@@ -1068,7 +1083,7 @@ async function composed(page, styles) {
         reducedMotion: reduce ? 'reduce' : 'no-preference',
       })
       const broken = await page.evaluate(
-        ({ reduce, compositions, duration, ease }) => {
+        ({ reduce, compositions, duration, ease, timelineMetrics }) => {
           const scope = document.querySelector('main')
           function mount(part, ...attrs) {
             const el = document.createElement('div')
@@ -1140,6 +1155,61 @@ async function composed(page, styles) {
             getComputedStyle(adjacent).opacity !== '1'
           )
             return 'instant'
+          for (const density of Object.keys(timelineMetrics.rows)) {
+            scope.dataset.density = density
+            const probes = [
+              [
+                'timeline-header',
+                'data-timeline-header',
+                '',
+                timelineMetrics.timelineHeader,
+              ],
+              [
+                'timeline-group',
+                'data-timeline-group',
+                '',
+                timelineMetrics.timelineGroup,
+              ],
+              [
+                'timeline-bar-face',
+                'data-timeline-bar-face',
+                '',
+                timelineMetrics.timelineBar[density],
+              ],
+              [
+                'timeline-probe-gap',
+                'data-timeline-probe',
+                'gap',
+                timelineMetrics.timelineBarGap[density],
+              ],
+              [
+                'timeline-probe-pad',
+                'data-timeline-probe',
+                'pad',
+                timelineMetrics.timelineLanePad[density],
+              ],
+            ]
+            for (const [label, attr, attrValue, px, axis = 'height'] of [
+              ...probes,
+              [
+                'timeline-probe-pane-min',
+                'data-timeline-probe',
+                'pane-min',
+                timelineMetrics.timelinePaneMin,
+                'width',
+              ],
+            ]) {
+              const el = document.createElement('div')
+              el.setAttribute(attr, attrValue)
+              scope.append(el)
+              expected.style[axis] = px / 16 + 'rem'
+              const actualSize = getComputedStyle(el)[axis]
+              const expectedSize = getComputedStyle(expected)[axis]
+              el.remove()
+              if (actualSize !== expectedSize) return label + ' ' + density
+            }
+          }
+          scope.dataset.density = 'comfortable'
           scope.replaceChildren()
         },
         {
@@ -1147,6 +1217,15 @@ async function composed(page, styles) {
           compositions,
           duration: inventory.duration,
           ease: inventory.ease,
+          timelineMetrics: {
+            rows: inventory.rows,
+            timelineHeader: inventory.timelineHeader,
+            timelineGroup: inventory.timelineGroup,
+            timelinePaneMin: inventory.timelinePaneMin,
+            timelineBar: inventory.timelineBar,
+            timelineBarGap: inventory.timelineBarGap,
+            timelineLanePad: inventory.timelineLanePad,
+          },
         },
       )
       if (broken) throw Error('CSS-COMPOSED ' + broken)

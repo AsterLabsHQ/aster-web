@@ -225,6 +225,10 @@ export const colorReference = {
       alias: '{primitive.category.crimson}',
       value: '#e5484d',
     },
+    'type-task': {
+      alias: '{primitive.blue.light.9}',
+      value: '#2a5bc7',
+    },
     'type-iteration': {
       alias: '{primitive.indigo.light.9}',
       value: '#4b5bdc',
@@ -396,6 +400,18 @@ export const colorReference = {
     'table-row-selected': {
       alias: '{primitive.indigo.light.2}',
       value: '#f3f5fe',
+    },
+    'timeline-nonworking': {
+      alias: '{primitive.gray.light.3}',
+      value: '#f4f5f7',
+    },
+    'timeline-today': {
+      alias: '{primitive.indigo.light.9}',
+      value: '#4b5bdc',
+    },
+    'timeline-bar': {
+      alias: '{primitive.gray.light.2}',
+      value: '#f7f8fa',
     },
   },
   dark: {
@@ -623,6 +639,10 @@ export const colorReference = {
       alias: '{primitive.category.crimson}',
       value: '#e5484d',
     },
+    'type-task': {
+      alias: '{primitive.blue.dark.9}',
+      value: '#2a5bc7',
+    },
     'type-iteration': {
       alias: '{primitive.indigo.dark.9}',
       value: '#4b5bdc',
@@ -794,6 +814,18 @@ export const colorReference = {
     'table-row-selected': {
       alias: '{primitive.indigo.dark.2}',
       value: '#1d2140',
+    },
+    'timeline-nonworking': {
+      alias: '{primitive.gray.dark.2}',
+      value: '#131519',
+    },
+    'timeline-today': {
+      alias: '{primitive.indigo.dark.11}',
+      value: '#9aa5ff',
+    },
+    'timeline-bar': {
+      alias: '{primitive.gray.dark.5}',
+      value: '#1e2127',
     },
   },
 } as const

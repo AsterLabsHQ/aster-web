@@ -40,11 +40,67 @@
     "max": 8192
   },
   {
+    "file": "packages/grid/src/geometry.ts",
+    "variable": "--grid-x",
+    "type": "number",
+    "unit": "px",
+    "min": -65536,
+    "max": 0
+  },
+  {
     "file": "packages/timeline/src/geometry.ts",
     "variable": "--lane-y",
     "type": "number",
     "unit": "px",
     "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--lane-height",
+    "type": "number",
+    "unit": "px",
+    "min": 24,
+    "max": 65536
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--timeline-height",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--timeline-width",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--timeline-x",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 0
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--bar-x",
+    "type": "number",
+    "unit": "px",
+    "min": 0,
+    "max": 16777216
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
+    "variable": "--bar-width",
+    "type": "number",
+    "unit": "px",
+    "min": 1,
     "max": 16777216
   },
   {

@@ -40,6 +40,28 @@ type Variables = {
   metricNumber: { value: number }
   buttonLastAction: { action: string }
   menuSelected: { item: string }
+  timelineYear: { year: number }
+  timelineMonthHeader: { year: number; month: string }
+  timelineMonthShort: { month: string }
+  timelineQuarter: { quarter: number }
+  timelineQuarterYear: { year: number; quarter: number }
+  timelineHalfYear: { half: number }
+  timelineWeekTick: { month: string; day: number }
+  timelineDayTick: { day: number; weekday: string }
+  timelinePersonIndexed: { name: string; index: number }
+  timelineStatScheduled: { count: number }
+  timelineStatEstimate: { hours: number }
+  timelineStatUnscheduled: { count: number }
+  timelineSplitResize: { pane: string }
+  timelineSplitCollapse: { pane: string }
+  timelineSplitRestore: { pane: string }
+  timelineBarName: { title: string; start: string; end: string }
+  timelineBarDescription: { type: string; node: string; count: string }
+  timelineBarDescriptionDimmed: { type: string; node: string; count: string }
+  timelineClusterTitle: { count: number }
+  timelineMilestoneName: { title: string; date: string }
+  timelineDateShort: { month: string; day: number }
+  timelineDateRange: { start: string; end: string }
 }
 export type Message = Exclude<
   keyof typeof resources.en.translation,

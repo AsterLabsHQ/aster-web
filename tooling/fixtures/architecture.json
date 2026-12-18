@@ -13,7 +13,11 @@
       "^<div onPointerUp={()=>{}}/>",
       "^<div onPointerCancel={()=>{}}/>",
       "^<div onLostPointerCapture={()=>{}}/>",
-      "^<div translate=\"no\"/>"
+      "^<div translate=\"no\"/>",
+      "^<table onFocus={()=>{}}/>",
+      "^<div onBlur={()=>{}}/>",
+      "^<div onFocusCapture={()=>{}}/>",
+      "^<div onFocusIn={()=>{}}/>"
     ],
     "ARCH-NETWORK class FontFace{}; void new FontFace()": "void new ^FontFace(\"Probe\",\"url(/open/ping)\").load()",
     "ARCH-NETWORK <form {...{id:\"save\"}}/>": "^<form {...{action:\"/open/ping\"}}/>",
@@ -188,6 +192,14 @@
   },
   "packages/ui/src/controls.tsx": {
     "ARCH-NETWORK <table><thead><tr><th/></tr></thead><tbody><tr><td/></tr></tbody></table>": "^<td colSpan={2}/>",
+    "ARCH-NETWORK <table onFocus={()=>{}}/>": [
+      "^<div onFocus={()=>{}}/>",
+      "^<td onFocus={()=>{}}/>",
+      "^<button onFocus={()=>{}}/>",
+      "^<table onBlur={()=>{}}/>",
+      "^<table onFocusCapture={()=>{}}/>",
+      "^<table onFocusIn={()=>{}}/>"
+    ],
     "ARCH-NETWORK <div tabIndex={0} onKeyDown={()=>{}} onPointerDown={()=>{}} onPointerMove={()=>{}} onPointerUp={()=>{}} onPointerCancel={()=>{}} onLostPointerCapture={()=>{}} translate=\"no\"/>": [
       "^<div onClick={()=>{}}/>",
       "^<div tabIndex={1}/>",
@@ -213,6 +225,51 @@
   },
   "packages/ui/src/foundations.tsx": {
     "ARCH-DEEP import {colorReference} from \"@aster/tokens/reference\"": "^import \"@aster/tokens/internal\""
+  },
+  "packages/ui/src/pan-bridge.ts": {
+    "ARCH-NETWORK function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){strip.scrollLeft+=e.deltaX}surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{surface.removeEventListener(\"wheel\",h)}}": [
+      "function pan(el:{scrollLeft:number}){^el.scrollLeft+=10}",
+      "function pan(el:{scrollTop:number}){^el.scrollTop+=10}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){const s=surface;function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^s.addEventListener(\"wheel\",h,{passive:true});return ()=>{^s.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){const t=strip;function h(e:WheelEvent){^t.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){strip=surface;function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface[\"addEventListener\"](\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip[\"scrollLeft\"]+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){const k=\"scrollLeft\";function h(e:WheelEvent){^strip[k]+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){const k=\"addEventListener\";function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface[k](\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^strip.scrollLeft++}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;++^strip.scrollLeft}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function pan(el:{scrollLeft:number}){^el[\"scrollLeft\"]++}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^strip.scrollLeft=0}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft-=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function pan(strip:HTMLElement){const {^scrollLeft}=strip;return scrollLeft}",
+      "function pan(surface:HTMLElement){const {^addEventListener}=surface;return addEventListener}",
+      "function attach({surface}:{surface:HTMLElement},strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function pan(strip:HTMLElement){return ^strip.scrollLeft}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^strip.scrollLeft+=e.deltaX;return x}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^strip.scrollLeft;^strip.scrollLeft+=e.deltaX+x}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){void strip;function h(e:WheelEvent){^surface.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e}^strip.scrollLeft+=10;^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"scroll\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}function h2(){}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^surface.removeEventListener(\"wheel\",h2)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{^strip.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true})}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){if(^e.target===strip)return;strip.scrollLeft+=e.deltaX}surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{surface.removeEventListener(\"wheel\",h)}}",
+      "function pan(e:WheelEvent){const {^target}=e;return target}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:false});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h);return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){const o={passive:true};function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,o);return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true,capture:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}^surface.addEventListener(\"wheel\",h,{passive:true,once:true});return ()=>{^surface.removeEventListener(\"wheel\",h)}}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^e.preventDefault();strip.scrollLeft+=e.deltaX}surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{surface.removeEventListener(\"wheel\",h)}}",
+      "function a(s:HTMLElement,t:HTMLElement){function h(e:WheelEvent){^t.scrollLeft+=e.deltaX}^s.addEventListener(\"wheel\",h,{passive:true});^s.removeEventListener(\"wheel\",h)}function b(s:HTMLElement,t:HTMLElement){function h(e:WheelEvent){^t.scrollLeft+=e.deltaX}^s.addEventListener(\"wheel\",h,{passive:true});^s.removeEventListener(\"wheel\",h)}"
+    ]
+  },
+  "packages/ui/src/other.ts": {
+    "ARCH-NETWORK export const ok=1": [
+      "function pan(el:{scrollLeft:number}){^el.scrollLeft+=10}",
+      "function attach(surface:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^strip.scrollLeft+=e.deltaX}surface.addEventListener(\"wheel\",h,{passive:true});return ()=>{surface.removeEventListener(\"wheel\",h)}}"
+    ]
   },
   "packages/tokens/src/index.ts": {
     "ARCH-DEEP export const colors = []": "^export * from \"./reference\""

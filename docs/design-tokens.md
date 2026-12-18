@@ -207,6 +207,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | type-foreground  | #ffffff | {primitive.white}              | #ffffff | {primitive.white}              |
 | type-requirement | #6e5ce6 | {primitive.category.violet}    | #6e5ce6 | {primitive.category.violet}    |
 | type-defect      | #e5484d | {primitive.category.crimson}   | #e5484d | {primitive.category.crimson}   |
+| type-task        | #2a5bc7 | {primitive.blue.light.9}       | #2a5bc7 | {primitive.blue.dark.9}        |
 | type-iteration   | #4b5bdc | {primitive.indigo.light.9}     | #4b5bdc | {primitive.indigo.dark.9}      |
 | type-version     | #c27c00 | {primitive.category.amber}     | #c27c00 | {primitive.category.amber}     |
 | type-topic       | #e0661a | {primitive.category.tangerine} | #e0661a | {primitive.category.tangerine} |
@@ -215,10 +216,13 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Component colors
 
-| Role               | Light   | Light alias                | Dark    | Dark alias                |
-| ------------------ | ------- | -------------------------- | ------- | ------------------------- |
-| table-row-hover    | #f4f5f7 | {primitive.gray.light.3}   | #1c1f25 | {primitive.gray.dark.4}   |
-| table-row-selected | #f3f5fe | {primitive.indigo.light.2} | #1d2140 | {primitive.indigo.dark.2} |
+| Role                | Light   | Light alias                | Dark    | Dark alias                 |
+| ------------------- | ------- | -------------------------- | ------- | -------------------------- |
+| table-row-hover     | #f4f5f7 | {primitive.gray.light.3}   | #1c1f25 | {primitive.gray.dark.4}    |
+| table-row-selected  | #f3f5fe | {primitive.indigo.light.2} | #1d2140 | {primitive.indigo.dark.2}  |
+| timeline-nonworking | #f4f5f7 | {primitive.gray.light.3}   | #131519 | {primitive.gray.dark.2}    |
+| timeline-today      | #4b5bdc | {primitive.indigo.light.9} | #9aa5ff | {primitive.indigo.dark.11} |
+| timeline-bar        | #f7f8fa | {primitive.gray.light.2}   | #1e2127 | {primitive.gray.dark.5}    |
 
 ## Font families
 
@@ -250,26 +254,35 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Component geometry
 
-| Role                     | Design | CSS      |
-| ------------------------ | ------ | -------- |
-| Spacing step             | 4px    | 0.25rem  |
-| h-control-xs             | 22px   | 1.375rem |
-| h-control-sm             | 28px   | 1.75rem  |
-| h-control-md             | 32px   | 2rem     |
-| h-control-lg             | 36px   | 2.25rem  |
-| h-control-xl             | 44px   | 2.75rem  |
-| Row height (comfortable) | 40px   | 2.5rem   |
-| Row height (compact)     | 32px   | 2rem     |
-| Table header             | 36px   | 2.25rem  |
-| rail                     | 60px   | 3.75rem  |
-| sidebar                  | 224px  | 14rem    |
-| sidebar-min              | 200px  | 12.5rem  |
-| sidebar-max              | 320px  | 20rem    |
-| header                   | 52px   | 3.25rem  |
-| drawer                   | 580px  | 36.25rem |
-| drawer-min               | 480px  | 30rem    |
-| drawer-inset             | 12px   | 0.75rem  |
-| drawer-max-fraction      | 50%    | 50%      |
+| Role                                | Design | CSS      |
+| ----------------------------------- | ------ | -------- |
+| Spacing step                        | 4px    | 0.25rem  |
+| h-control-xs                        | 22px   | 1.375rem |
+| h-control-sm                        | 28px   | 1.75rem  |
+| h-control-md                        | 32px   | 2rem     |
+| h-control-lg                        | 36px   | 2.25rem  |
+| h-control-xl                        | 44px   | 2.75rem  |
+| Row height (comfortable)            | 40px   | 2.5rem   |
+| Row height (compact)                | 32px   | 2rem     |
+| Table header                        | 36px   | 2.25rem  |
+| Timeline header                     | 56px   | 3.5rem   |
+| Timeline group row                  | 44px   | 2.75rem  |
+| Timeline pane minimum               | 96px   | 6rem     |
+| Timeline bar height (comfortable)   | 28px   | 1.75rem  |
+| Timeline bar height (compact)       | 24px   | 1.5rem   |
+| Timeline bar gap (comfortable)      | 4px    | 0.25rem  |
+| Timeline bar gap (compact)          | 4px    | 0.25rem  |
+| Timeline lane padding (comfortable) | 6px    | 0.375rem |
+| Timeline lane padding (compact)     | 4px    | 0.25rem  |
+| rail                                | 60px   | 3.75rem  |
+| sidebar                             | 224px  | 14rem    |
+| sidebar-min                         | 200px  | 12.5rem  |
+| sidebar-max                         | 320px  | 20rem    |
+| header                              | 52px   | 3.25rem  |
+| drawer                              | 580px  | 36.25rem |
+| drawer-min                          | 480px  | 30rem    |
+| drawer-inset                        | 12px   | 0.75rem  |
+| drawer-max-fraction                 | 50%    | 50%      |
 
 ## Breakpoints
 
@@ -341,6 +354,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on shell                         | light | 14.9931 | 4.5       | Pass   |
 | foreground on shell-hover                   | light | 14.0709 | 4.5       | Pass   |
 | foreground on sidebar                       | light | 16.3555 | 4.5       | Pass   |
+| foreground on timeline-nonworking           | light | 14.9931 | 4.5       | Pass   |
+| foreground on timeline-bar                  | light | 15.3915 | 4.5       | Pass   |
 | foreground on accent                        | light | 14.4813 | 4.5       | Pass   |
 | foreground on muted                         | light | 14.4813 | 4.5       | Pass   |
 | foreground on muted-hover                   | light | 14.0709 | 4.5       | Pass   |
@@ -354,6 +369,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | muted-foreground on shell                   | light | 5.5558  | 4.5       | Pass   |
 | muted-foreground on shell-hover             | light | 5.2141  | 4.5       | Pass   |
 | muted-foreground on sidebar                 | light | 6.0607  | 4.5       | Pass   |
+| muted-foreground on timeline-nonworking     | light | 5.5558  | 4.5       | Pass   |
+| muted-foreground on timeline-bar            | light | 5.7035  | 4.5       | Pass   |
 | muted-foreground on accent                  | light | 5.3662  | 4.5       | Pass   |
 | muted-foreground on selected                | light | 5.3443  | 4.5       | Pass   |
 | link on background                          | light | 7.2221  | 4.5       | Pass   |
@@ -406,14 +423,27 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | ring on shell                               | light | 5.0275  | 3         | Pass   |
 | ring on shell-hover                         | light | 4.7183  | 3         | Pass   |
 | ring on sidebar                             | light | 5.4844  | 3         | Pass   |
+| ring on timeline-nonworking                 | light | 5.0275  | 3         | Pass   |
+| ring on timeline-bar                        | light | 5.1611  | 3         | Pass   |
 | ring on accent                              | light | 4.8559  | 3         | Pass   |
 | ring on selected                            | light | 4.8361  | 3         | Pass   |
 | border-strong on background                 | light | 3.1483  | 3         | Pass   |
 | border-strong on card                       | light | 3.3455  | 3         | Pass   |
 | border-strong on popover                    | light | 3.3455  | 3         | Pass   |
 | border-strong on sunken                     | light | 3.2291  | 3         | Pass   |
+| border-strong on table-row-hover            | light | 3.0668  | 3         | Pass   |
+| border-strong on table-row-selected         | light | 3.0752  | 3         | Pass   |
+| border-strong on timeline-nonworking        | light | 3.0668  | 3         | Pass   |
+| border-strong on timeline-bar               | light | 3.1483  | 3         | Pass   |
+| timeline-today on card                      | light | 5.4844  | 3         | Pass   |
+| timeline-today on sunken                    | light | 5.2935  | 3         | Pass   |
+| timeline-today on table-row-hover           | light | 5.0275  | 3         | Pass   |
+| timeline-today on table-row-selected        | light | 5.0412  | 3         | Pass   |
+| timeline-today on timeline-nonworking       | light | 5.0275  | 3         | Pass   |
+| timeline-today on timeline-bar              | light | 5.1611  | 3         | Pass   |
 | type-foreground on type-requirement         | light | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect              | light | 3.9137  | 3         | Pass   |
+| type-foreground on type-task                | light | 6.1411  | 3         | Pass   |
 | type-foreground on type-iteration           | light | 5.4844  | 3         | Pass   |
 | type-foreground on type-version             | light | 3.3997  | 3         | Pass   |
 | type-foreground on type-topic               | light | 3.4512  | 3         | Pass   |
@@ -487,6 +517,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on shell                         | dark  | 15.6885 | 4.5       | Pass   |
 | foreground on shell-hover                   | dark  | 13.7058 | 4.5       | Pass   |
 | foreground on sidebar                       | dark  | 14.5993 | 4.5       | Pass   |
+| foreground on timeline-nonworking           | dark  | 15.1741 | 4.5       | Pass   |
+| foreground on timeline-bar                  | dark  | 13.3904 | 4.5       | Pass   |
 | foreground on accent                        | dark  | 12.5738 | 4.5       | Pass   |
 | foreground on muted                         | dark  | 12.5738 | 4.5       | Pass   |
 | foreground on muted-hover                   | dark  | 11.3166 | 4.5       | Pass   |
@@ -500,6 +532,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | muted-foreground on shell                   | dark  | 7.2595  | 4.5       | Pass   |
 | muted-foreground on shell-hover             | dark  | 6.3421  | 4.5       | Pass   |
 | muted-foreground on sidebar                 | dark  | 6.7555  | 4.5       | Pass   |
+| muted-foreground on timeline-nonworking     | dark  | 7.0215  | 4.5       | Pass   |
+| muted-foreground on timeline-bar            | dark  | 6.1962  | 4.5       | Pass   |
 | muted-foreground on accent                  | dark  | 5.8183  | 4.5       | Pass   |
 | muted-foreground on selected                | dark  | 5.4738  | 4.5       | Pass   |
 | link on background                          | dark  | 8.0071  | 4.5       | Pass   |
@@ -552,14 +586,27 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | ring on shell                               | dark  | 8.2785  | 3         | Pass   |
 | ring on shell-hover                         | dark  | 7.2323  | 3         | Pass   |
 | ring on sidebar                             | dark  | 7.7037  | 3         | Pass   |
+| ring on timeline-nonworking                 | dark  | 8.0071  | 3         | Pass   |
+| ring on timeline-bar                        | dark  | 7.0659  | 3         | Pass   |
 | ring on accent                              | dark  | 6.6350  | 3         | Pass   |
 | ring on selected                            | dark  | 6.2421  | 3         | Pass   |
 | border-strong on background                 | dark  | 3.7805  | 3         | Pass   |
 | border-strong on card                       | dark  | 3.6373  | 3         | Pass   |
 | border-strong on popover                    | dark  | 3.3361  | 3         | Pass   |
 | border-strong on sunken                     | dark  | 3.4147  | 3         | Pass   |
+| border-strong on table-row-hover            | dark  | 3.4147  | 3         | Pass   |
+| border-strong on table-row-selected         | dark  | 3.2324  | 3         | Pass   |
+| border-strong on timeline-nonworking        | dark  | 3.7805  | 3         | Pass   |
+| border-strong on timeline-bar               | dark  | 3.3361  | 3         | Pass   |
+| timeline-today on card                      | dark  | 7.7037  | 3         | Pass   |
+| timeline-today on sunken                    | dark  | 7.2323  | 3         | Pass   |
+| timeline-today on table-row-hover           | dark  | 7.2323  | 3         | Pass   |
+| timeline-today on table-row-selected        | dark  | 6.8462  | 3         | Pass   |
+| timeline-today on timeline-nonworking       | dark  | 8.0071  | 3         | Pass   |
+| timeline-today on timeline-bar              | dark  | 7.0659  | 3         | Pass   |
 | type-foreground on type-requirement         | dark  | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect              | dark  | 3.9137  | 3         | Pass   |
+| type-foreground on type-task                | dark  | 6.1411  | 3         | Pass   |
 | type-foreground on type-iteration           | dark  | 5.4844  | 3         | Pass   |
 | type-foreground on type-version             | dark  | 3.3997  | 3         | Pass   |
 | type-foreground on type-topic               | dark  | 3.4512  | 3         | Pass   |

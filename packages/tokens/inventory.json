@@ -56,6 +56,7 @@
     "type-foreground": ["#ffffff", "#ffffff"],
     "type-requirement": ["#6e5ce6", "#6e5ce6"],
     "type-defect": ["#e5484d", "#e5484d"],
+    "type-task": ["#2a5bc7", "#2a5bc7"],
     "type-iteration": ["#4b5bdc", "#4b5bdc"],
     "type-version": ["#c27c00", "#c27c00"],
     "type-topic": ["#e0661a", "#e0661a"],
@@ -98,7 +99,10 @@
     "avatar-6": ["#fbf3d0", "#33290f"],
     "avatar-6-foreground": ["#715300", "#e9c964"],
     "table-row-hover": ["#f4f5f7", "#1c1f25"],
-    "table-row-selected": ["#f3f5fe", "#1d2140"]
+    "table-row-selected": ["#f3f5fe", "#1d2140"],
+    "timeline-nonworking": ["#f4f5f7", "#131519"],
+    "timeline-today": ["#4b5bdc", "#9aa5ff"],
+    "timeline-bar": ["#f7f8fa", "#1e2127"]
   },
   "text": {
     "micro": { "size": 11, "lineHeight": 16, "weight": 500 },
@@ -163,6 +167,12 @@
   "control": { "xs": 22, "sm": 28, "md": 32, "lg": 36, "xl": 44 },
   "rows": { "comfortable": 40, "compact": 32 },
   "tableHeader": 36,
+  "timelineHeader": 56,
+  "timelineGroup": 44,
+  "timelinePaneMin": 96,
+  "timelineBar": { "comfortable": 28, "compact": 24 },
+  "timelineBarGap": { "comfortable": 4, "compact": 4 },
+  "timelineLanePad": { "comfortable": 6, "compact": 4 },
   "shell": {
     "rail": 60,
     "sidebar": 224,

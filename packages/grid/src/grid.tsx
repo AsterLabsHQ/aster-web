@@ -42,6 +42,7 @@ import { Content } from './content'
 import {
   setColumnWidth,
   setGridHeight,
+  setGridX,
   setPinnedStart,
   setRowY,
   setSpacerWidth,
@@ -112,7 +113,8 @@ function need<T>(value: T | undefined): T {
 }
 
 function useGrid<Row>(props: GridProps<Row>) {
-  const { columns, getRow, rowCount, selection } = props
+  const { columns, getRow, rowCount, selection, embedded } = props
+  const isEmbedded = embedded !== undefined
   const [cursor, setCursor] = useState<Cell>({ row: 0, column: 0 })
   const [preview, setPreview] = useState<Preview>()
   const root = useGridFocus()
@@ -120,45 +122,48 @@ function useGrid<Row>(props: GridProps<Row>) {
   const density = useDensity()
   const prefix = useId()
   const columnCount = columns.length + 1
-  const activeRow = Math.min(cursor.row, rowCount - 1)
+  const rawRow = isEmbedded ? embedded.activeRow : cursor.row
+  const activeRow = rowCount <= 0 ? -1 : Math.min(rawRow, rowCount - 1)
   const current = activeRow < 0 ? undefined : getRow(activeRow)
   const activeColumn =
     current?.kind === 'group' ? 0 : Math.min(cursor.column, columns.length)
   const metrics = useGridMetrics()
-  const viewport = useRect(root.ref)
-  const headerSize = useRect(metrics.header)
-  const sample = useRect(metrics.sample)
+  const viewport = useRect(root.node)
+  const headerSize = useRect(metrics.headerNode)
+  const sample = useRect(metrics.sampleNode)
   const estimate = sample.height
   const visibleHeight =
-    estimate > 0 && headerSize.height > 0
+    !isEmbedded && estimate > 0 && headerSize.height > 0
       ? viewport.height - headerSize.height
       : 0
   const vertical = useWindow(
-    root.ref,
-    rowCount,
-    activeRow,
+    isEmbedded ? null : root.node,
+    isEmbedded ? 0 : rowCount,
+    isEmbedded ? -1 : activeRow,
     () => estimate,
     overscan,
     visibleHeight,
     false,
     [density, estimate, headerSize.height].join(','),
   )
-  const { view, axis } = vertical
+  const view = isEmbedded ? embedded.sharedVertical.view : vertical.view
+  const axis = isEmbedded ? embedded.sharedVertical : vertical.axis
   const { start, end } =
     view.range === null
       ? { start: 0, end: 0 }
       : windowRange(view.range, rowCount)
   const report = useEffectEvent((from: number, to: number) => {
-    props.onRangeChange(from, to)
+    if (!props.embedded) props.onRangeChange(from, to)
   })
   const anchor = useEffectEvent(() => {
     if (activeRow >= 0) axis.scrollToIndex(activeRow)
   })
   useLayoutEffect(() => {
-    if (visibleHeight > 0) anchor()
-  }, [estimate, visibleHeight])
+    if (!isEmbedded && visibleHeight > 0) anchor()
+  }, [isEmbedded, estimate, visibleHeight])
   const fits = visibleHeight > 0 && view.totalSize <= visibleHeight
   const ready =
+    !isEmbedded &&
     view.count === rowCount &&
     (rowCount === 0 ||
       (view.range !== null && (!fits || view.range.startIndex === 0)))
@@ -226,16 +231,37 @@ function useGrid<Row>(props: GridProps<Row>) {
   const tracks = [...pinned, ...scrolling]
   const firstScrolling = pinned.length + 1
   const pinnedWidth = pinned.reduce((sum, c) => sum + c.width, selectionWidth)
-  const width = scrolling.reduce((sum, c) => sum + c.width, pinnedWidth)
+  const scrollingWidth = scrolling.reduce((sum, c) => sum + c.width, 0)
+  const width = pinnedWidth + scrollingWidth
+  const reportHorizontalLayout = useEffectEvent(
+    (next: {
+      readonly pinnedWidth: number
+      readonly scrollingWidth: number
+      readonly minWidth: number
+    }) => {
+      props.embedded?.onHorizontalLayout(next)
+    },
+  )
+  useLayoutEffect(() => {
+    if (!isEmbedded || sample.width <= 0) return
+    reportHorizontalLayout({ pinnedWidth, scrollingWidth, minWidth })
+  }, [isEmbedded, sample.width, pinnedWidth, scrollingWidth, minWidth])
+  function applyGridX(offset: number) {
+    if (root.node) setGridX(root.node, -offset)
+  }
+  useLayoutEffect(() => {
+    if (isEmbedded && root.node) setGridX(root.node, 0)
+  }, [isEmbedded, root.node])
   const horizontal = useWindow(
-    root.ref,
+    isEmbedded ? embedded.horizontalStrip : root.node,
     scrolling.length,
     activeColumn - firstScrolling,
     (index) => need(scrolling.at(index)).width,
     2,
-    viewport.width - pinnedWidth,
+    Math.max(0, viewport.width - pinnedWidth),
     true,
     scrolling.map((c) => c.width).join(','),
+    isEmbedded ? applyGridX : undefined,
   )
   const tree =
     props.tree === true ||
@@ -297,6 +323,23 @@ export function Grid<Row>(props: GridProps<Row>) {
     current,
     tracks,
   } = useGrid(props)
+  const embeddedConfig = props.embedded
+  const embedded = embeddedConfig !== undefined
+  function updateCursor(row: number, column: number) {
+    if (embeddedConfig) {
+      setCursor((prev) => (prev.column === column ? prev : { row: 0, column }))
+      embeddedConfig.onActiveRowChange(row)
+    } else {
+      setCursor({ row, column })
+    }
+  }
+  function onTableFocus() {
+    if (!embeddedConfig) return
+    if (activeRow >= 0) axis.scrollToIndex(activeRow, 'auto')
+    else axis.scrollToOffset(0)
+    if (activeColumn >= firstScrolling)
+      horizontal.axis.scrollToIndex(activeColumn - firstScrolling, 'auto')
+  }
   function id(row: number, column: number) {
     return prefix + '-' + String(row) + '-' + String(column)
   }
@@ -309,7 +352,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   }
   function move(row: number, column: number) {
     if (row >= 0 && props.getRow(row)?.kind === 'group') column = 0
-    setCursor({ row, column })
+    updateCursor(row, column)
     if (row >= 0) axis.scrollToIndex(row)
     else axis.scrollToOffset(0)
     if (column >= firstScrolling)
@@ -401,7 +444,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           gridRef={root.ref}
           open={menuColumn === column}
           onOpenChange={(open) => {
-            if (open) setCursor({ row: -1, column })
+            if (open) updateCursor(-1, column)
             setMenuColumn(open ? column : undefined)
           }}
           label={menu}
@@ -415,7 +458,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           </MenuItem>
         </Menu>
         <ResizeHandle
-          ref={column === Math.max(1, activeColumn) ? handle.ref : null}
+          ref={column === Math.max(1, activeColumn) ? handle.attach : null}
           width={width}
           min={c.minWidth}
           max={c.maxWidth}
@@ -446,7 +489,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     if (!c.rowHeader || !tree) return content
     function toggle() {
       if (display !== undefined) {
-        setCursor({ row, column: 1 })
+        updateCursor(row, 1)
         root.focus()
         onExpandToggle(display.id)
       }
@@ -467,7 +510,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   function cells(row: number, display?: DisplayRow<Row>, selected = false) {
     const active = row === activeRow
     function activateFirst() {
-      setCursor({ row, column: 0 })
+      updateCursor(row, 0)
     }
     if (display?.kind === 'group') {
       const group = display
@@ -483,6 +526,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           span={columnCount}
           active={active}
           pinned={false}
+          embedded={embedded}
           onActivate={activateFirst}
         >
           <GridToggle
@@ -506,7 +550,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       const { definition: c, offset } = track
       const { colIndex } = ariaIndices({ row, column })
       function activate() {
-        setCursor({ row, column })
+        updateCursor(row, column)
         if (display?.kind === 'item') {
           const content = c.cell(display.row)
           if (content.kind === 'link') content.onOpen()
@@ -515,7 +559,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       return (
         <GridCell
           key={c.id}
-          ref={geometry(track.width, offset)}
+          ref={geometry(track.width, embedded ? undefined : offset)}
           id={id(row, column)}
           headerLabel={row < 0 ? c.header : undefined}
           rowHeader={display !== undefined && c.rowHeader}
@@ -523,6 +567,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           colIndex={colIndex}
           active={active && column === activeColumn}
           pinned={offset !== undefined}
+          embedded={embedded}
           align={c.align}
           onActivate={activate}
         >
@@ -539,7 +584,7 @@ export function Grid<Row>(props: GridProps<Row>) {
         const gap = item.start - (i === 0 ? 0 : need(items.at(i - 1)).end)
         return (
           <Fragment key={track.definition.id}>
-            {gap > 0 && <GridSpacer ref={spacer(gap)} />}
+            {gap > 0 && <GridSpacer ref={spacer(gap)} embedded={embedded} />}
             {cell(track, item.index + firstScrolling)}
           </Fragment>
         )
@@ -548,11 +593,12 @@ export function Grid<Row>(props: GridProps<Row>) {
     return (
       <>
         <GridCell
-          ref={geometry(selectionWidth, 0)}
+          ref={geometry(selectionWidth, embedded ? undefined : 0)}
           id={id(row, 0)}
           headerLabel={row < 0 ? props.selectionHeader : undefined}
           colIndex={1}
           pinned
+          embedded={embedded}
           active={active && activeColumn === 0}
           onActivate={activateFirst}
         >
@@ -581,7 +627,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   function body(element: HTMLElement | null) {
     if (element) {
       setGridHeight(element, view.totalSize)
-      setSpacerWidth(element, width)
+      if (!embedded) setSpacerWidth(element, width)
     }
   }
   function renderRows() {
@@ -614,6 +660,7 @@ export function Grid<Row>(props: GridProps<Row>) {
               ref={measure}
               kind={display?.kind}
               busy={display === undefined}
+              embedded={embedded}
               level={
                 tree && display?.kind === 'item' ? display.depth + 1 : undefined
               }
@@ -643,30 +690,43 @@ export function Grid<Row>(props: GridProps<Row>) {
         )
       })
   }
+  const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
       ref={spacer(minWidth)}
       sampleRef={metrics.sample}
+      embedded={embedded}
       number={
         props.rowNumbers === true
           ? props.formatRowNumber(Math.max(1, rowCount))
           : undefined
       }
-      emptyText={rowCount === 0 ? props.emptyText : undefined}
+      emptyText={!embedded && rowCount === 0 ? props.emptyText : undefined}
     >
       <GridRoot
-        ref={root.ref}
+        ref={root.attach}
+        rootNode={root.node}
+        embedded={embedded}
+        panStrip={embeddedConfig?.horizontalStrip}
         label={props.label}
         rowCount={rowCount + 1}
         columnCount={columnCount}
         tree={tree}
         activeId={id(activeRow, activeColumn)}
         onKey={onKey}
+        onFocus={embedded ? onTableFocus : undefined}
       >
-        <GridHeader measureRef={metrics.header} ref={spacer(width)}>
+        <GridHeader
+          measureRef={metrics.header}
+          ref={spacer(width)}
+          embedded={embedded}
+          twoTier={twoTierHeader}
+        >
           {cells(-1)}
         </GridHeader>
-        <GridBody ref={body}>{renderRows()}</GridBody>
+        <GridBody ref={body} embedded={embedded}>
+          {renderRows()}
+        </GridBody>
       </GridRoot>
     </GridFrame>
   )

@@ -30,11 +30,23 @@ const {
   breakpoint,
   container,
   tableHeader,
+  timelineHeader,
+  timelineGroup,
+  timelinePaneMin,
+  timelineBar,
+  timelineBarGap,
+  timelineLanePad,
   shell,
 } = inventory
 const colors = Object.keys(palette)
 const results = contrast(palette, themes)
-const rem = (px) => String(px / 16) + 'rem'
+const rem = (px) => {
+  assert.ok(
+    Number.isFinite(px) && px > 0,
+    'TOKEN_FORMAT supply a positive finite dimension',
+  )
+  return String(px / 16) + 'rem'
+}
 const cssLength = (size) => (typeof size === 'number' ? rem(size) : size)
 
 function stylesheet() {
@@ -131,6 +143,9 @@ ${inline.join('\n')}
 :root {
 ${root.join('\n')}
   --table-header-h: ${rem(tableHeader)};
+  --timeline-header-h: ${rem(timelineHeader)};
+  --timeline-group-h: ${rem(timelineGroup)};
+  --timeline-pane-min: ${rem(timelinePaneMin)};
 ${Object.entries(shell)
   .map(([name, v]) => `  --shell-${name}: ${cssLength(v)};`)
   .join('\n')}
@@ -138,7 +153,10 @@ ${Object.entries(shell)
 :root,
 ${themes.map(scope).join('\n')}
 ${Object.entries(rows)
-  .map(([name, h]) => `[data-density="${name}"] { --row-h: ${rem(h)}; }`)
+  .map(
+    ([name, h]) =>
+      `[data-density="${name}"] { --row-h: ${rem(h)}; --timeline-bar-h: ${rem(timelineBar[name])}; --timeline-bar-gap: ${rem(timelineBarGap[name])}; --timeline-lane-pad: ${rem(timelineLanePad[name])}; }`,
+  )
   .join('\n')}
 @keyframes aster-spin {
   to {
@@ -273,6 +291,21 @@ function reference() {
       v,
     ]),
     ['Table header', tableHeader],
+    ['Timeline header', timelineHeader],
+    ['Timeline group row', timelineGroup],
+    ['Timeline pane minimum', timelinePaneMin],
+    ...Object.entries(timelineBar).map(([name, v]) => [
+      'Timeline bar height (' + name + ')',
+      v,
+    ]),
+    ...Object.entries(timelineBarGap).map(([name, v]) => [
+      'Timeline bar gap (' + name + ')',
+      v,
+    ]),
+    ...Object.entries(timelineLanePad).map(([name, v]) => [
+      'Timeline lane padding (' + name + ')',
+      v,
+    ]),
     ...Object.entries(shell),
   ])
   lengths(

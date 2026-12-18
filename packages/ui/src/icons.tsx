@@ -38,6 +38,7 @@ import {
   ArrowUp as LucideArrowUp,
   Calendar as LucideCalendar,
   Minus as LucideMinus,
+  ListTodo as LucideListTodo,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -103,6 +104,7 @@ export const Paperclip = icon(LucidePaperclip)
 export const ArrowUp = icon(LucideArrowUp)
 export const Calendar = icon(LucideCalendar)
 export const Minus = icon(LucideMinus)
+export const ListTodo = icon(LucideListTodo)
 
 export type IconName =
   | 'Inbox'
@@ -143,3 +145,4 @@ export type IconName =
   | 'ArrowUp'
   | 'Calendar'
   | 'Minus'
+  | 'ListTodo'

@@ -111,6 +111,84 @@ for (const method of capture)
     `function f(el:Element){el.${method}(1)}`,
     'function f(el:Element){^el.remove()}',
   )
+const panBridge = 'packages/ui/src/pan-bridge.ts'
+const panOk =
+  'function attach(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){if(!e.ctrlKey&&!e.metaKey){strip.scrollLeft+=e.shiftKey?e.deltaY:e.deltaX+e.deltaMode}}el.addEventListener("wheel",h,{passive:true});return ()=>{el.removeEventListener("wheel",h)}}'
+function panBad(bad) {
+  const src = inputs.get(panBridge) ?? 'export {}\n{' + panOk + '}\n'
+  const line = src.split('\n').length
+  const marks = [...bad.matchAll(/[~^]/g)]
+  assert.ok(marks.length, bad)
+  for (const [i, m] of marks.entries()) {
+    const rule = m[0] === '~' ? 'ARCH-NETWORK' : 'ARCH-DOM'
+    expected.push([panBridge, rule, line, m.index - i + 2])
+  }
+  inputs.set(panBridge, src + '{' + bad.replace(/[~^]/g, '') + '}\n')
+}
+for (const bad of [
+  // Receiver aliases & parameter reassignment
+  'function f(el:HTMLElement,strip:HTMLElement){const s=el;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~s.addEventListener("wheel",h,{passive:true});^~s.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){const t=strip;function h(e:WheelEvent){^~t.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){strip=el;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  // Literal and computed bracket keys
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el["addEventListener"]("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip["scrollLeft"]+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){const k="scrollLeft" as const;function h(e:WheelEvent){^~strip[k]+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){const k="addEventListener" as const;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el[k]("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  // ++ and other update/assignment forms
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft++}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;++^~strip.scrollLeft}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(strip:HTMLElement){^~strip["scrollLeft"]++}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft=0}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft-=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  // Destructuring
+  'function f(strip:HTMLElement){const {^~scrollLeft}=strip;return scrollLeft}',
+  'function f(el:HTMLElement){const {^~addEventListener}=el;return addEventListener}',
+  'function f({el}:{el:HTMLElement},strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  // Reads outside the increment
+  'function f(strip:HTMLElement){return ^~strip.scrollLeft}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft+=e.deltaX;return x}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft;^~strip.scrollLeft+=e.deltaX+x}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  // Writes to elements other than strip or outside handler
+  'function f(el:HTMLElement,strip:HTMLElement){void strip;function h(e:WheelEvent){^~el.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e}^~strip.scrollLeft+=10;^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(strip:HTMLElement){^~strip.scrollLeft+=10}',
+  'function f(strip:HTMLElement){^~strip.scrollTop+=10}',
+  'function f(strip:HTMLElement){^~strip.scrollTop=0}',
+  // Mismatched or missing removeEventListener
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("scroll",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}function h2(){}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h2)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~strip.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true})}',
+  // Non-passive, capture, extra, or non-literal options and non-wheel events
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:false});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h);^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){const o={passive:true};function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,o);^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true,capture:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true,once:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement){^~el.addEventListener("scroll",()=>{},{passive:true})}',
+  'function f(el:HTMLElement){^~el.addEventListener("click",()=>{},{passive:true})}',
+  'function f(el:HTMLElement){const ev="wheel";^~el.addEventListener(ev,()=>{},{passive:true})}',
+  // event.target, preventDefault, and broad DOM access
+  'function f(e:WheelEvent,strip:HTMLElement){return ^~e.target===strip}',
+  'function f(e:WheelEvent){const {^~target}=e;return target}',
+  'function f(e:WheelEvent){^~e.preventDefault()}',
+  'function f(el:HTMLElement){return ^el.clientWidth}',
+  'function f(el:HTMLElement){return ^el.querySelector("div")}',
+  'function f(el:HTMLElement){^~el.style.color="red"}',
+  'function f(el:HTMLElement){^el.focus()}',
+])
+  panBad(bad)
+pair(
+  ui,
+  '<div ref={el=>{el?.focus()}}/>',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=^e.deltaX}^el.addEventListener("wheel",h,{passive:true});^el.removeEventListener("wheel",h)}',
+)
+pair(
+  'packages/timeline/src/other.ts',
+  'function f(el:HTMLElement){return el}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:^WheelEvent){^~strip.scrollLeft+=^e.deltaX}^el.addEventListener("wheel",h,{passive:true});^el.removeEventListener("wheel",h)}',
+)
 for (const owner of ['grid', 'timeline']) {
   const file = 'packages/' + owner + '/src/'
   const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'
@@ -161,3 +239,37 @@ const actual = checkHost([...inputs.keys()], inputs).map(
 )
 const byLocation = (a, b) => a.join().localeCompare(b.join())
 assert.deepEqual(actual.sort(byLocation), expected.sort(byLocation))
+
+// Also verify standalone bridge cases that would affect per-file bridge uniqueness.
+for (const [code, rules] of [
+  [
+    'export {}\nfunction f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){if(e.target===strip)return;strip.scrollLeft+=e.deltaX}el.addEventListener("wheel",h,{passive:true});el.removeEventListener("wheel",h)}\n',
+    ['ARCH-DOM', 'ARCH-NETWORK'],
+  ],
+  [
+    'export {}\nfunction f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){e.preventDefault();strip.scrollLeft+=e.deltaX}el.addEventListener("wheel",h,{passive:true});el.removeEventListener("wheel",h)}\n',
+    ['ARCH-DOM', 'ARCH-NETWORK'],
+  ],
+  [
+    `export {}\n${panOk}\n${panOk.replace('attach', 'attach2')}\n`,
+    [
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-DOM',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+      'ARCH-NETWORK',
+    ],
+  ],
+]) {
+  const found = checkHost([panBridge], new Map([[panBridge, code]]))
+    .map((item) => item.id)
+    .sort()
+  assert.deepEqual(found, rules)
+}

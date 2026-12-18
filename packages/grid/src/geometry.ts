@@ -22,3 +22,7 @@ export function setSpacerWidth(element: HTMLElement, value: number) {
 export function setPinnedStart(element: HTMLElement, value: number) {
   element.style.setProperty('--pinned-start', px(value, 0, 8192))
 }
+
+export function setGridX(element: HTMLElement, value: number) {
+  element.style.setProperty('--grid-x', px(value, -65536, 0))
+}

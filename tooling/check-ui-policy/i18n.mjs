@@ -244,7 +244,10 @@ function literals(file, text) {
     if (
       tag.type === 'JSXIdentifier' &&
       /^[a-z]/.test(tag.name) &&
-      (['type', 'name'].includes(name) || (ui && uiHandlers.has(name)))
+      (['type', 'name'].includes(name) ||
+        (ui &&
+          (uiHandlers.has(name) ||
+            (tag.name === 'table' && name === 'onFocus'))))
     )
       return
     if (
@@ -290,12 +293,52 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 58, literals)
+checkPairs('messages', 64, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
   for (const scan of [architecture, literals])
     assert.deepEqual(scan(file, source), [])
+}
+for (const scan of [architecture, literals]) {
+  assert.deepEqual(
+    scan(
+      'packages/ui/src/example.tsx',
+      'function move(){};<table tabIndex={0} onFocus={()=>{move()}}/>',
+    ),
+    [],
+  )
+  for (const [file, code] of [
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<div onFocus={()=>{move()}}/>',
+    ],
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<td onFocus={()=>{move()}}/>',
+    ],
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<button onFocus={()=>{move()}}/>',
+    ],
+    [
+      'domains/alpha/src/index.tsx',
+      'function move(){};<table onFocus={()=>{move()}}/>',
+    ],
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<table onBlur={()=>{move()}}/>',
+    ],
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<table onFocusCapture={()=>{move()}}/>',
+    ],
+    [
+      'packages/ui/src/example.tsx',
+      'function move(){};<table onFocusIn={()=>{move()}}/>',
+    ],
+  ])
+    assert.ok(scan(file, code).length > 0, file + ' ' + code)
 }
 const entry = 'apps/web/index.html'
 function checkEntry(text) {
