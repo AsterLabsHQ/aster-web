@@ -18,11 +18,12 @@ const adapters = new Map([
   ['packages/platform/src/index.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
-const tags = new Set(
-  'main div section nav header footer aside p span h1 h2 output label input button form svg path'.split(
-    ' ',
-  ),
-)
+const tags = new Map([
+  ...'main div section nav header footer aside p span h1 h2 output label input button form svg path'
+    .split(' ')
+    .map((tag) => [tag, '*']),
+  ...'table thead tbody tr th td'.split(' ').map((tag) => [tag, 'ui']),
+])
 const attributes = new Set(
   'className id role type value disabled htmlFor autoComplete name ref'.split(
     ' ',
@@ -170,7 +171,10 @@ export function capabilities(source, owner, receivers) {
       const tag =
         receivers?.get(n.start) ??
         (/^[a-z]/.test(n.name.name) ? n.name.name : constant(n.name)?.value)
-      if (tag !== undefined && !tags.has(tag)) return deny(n)
+      if (tag !== undefined) {
+        const grant = tags.get(tag)
+        if (grant !== '*' && !(ui && grant === owner)) return deny(n)
+      }
       for (const attr of n.attributes) {
         if (brand.has(attr)) continue
         const entries =

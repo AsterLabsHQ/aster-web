@@ -7,6 +7,20 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  gridSelectRow: { title: string }
+  gridResize: { header: string }
+  gridColumnMenu: { header: string }
+  gridRecord: { id: string }
+  gridUnique: { title: string; record: string }
+  gridOpened: { title: string }
+  gridMore: { count: number }
+  gridMoreLabel: { count: number }
+  gridItems: { count: number }
+  gridLate: { count: number }
+  gridHours: { count: number }
+  gridDate: { day: number }
+  gridDates: { start: number; end: number }
+  gridSprint: { number: number }
   foundationPanel: { section: string; theme: string; density: string }
   foundationRole: { role: string }
   foundationValue: { value: string; source: string }

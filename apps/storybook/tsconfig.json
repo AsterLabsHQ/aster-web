@@ -8,6 +8,9 @@
   "include": ["src", "src/**/*.json", ".storybook/preview.ts"],
   "references": [
     {
+      "path": "../../packages/grid"
+    },
+    {
       "path": "../../packages/i18n"
     },
     {

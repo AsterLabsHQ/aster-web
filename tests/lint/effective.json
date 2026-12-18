@@ -116,7 +116,12 @@
         "img": ["onError", "onLoad"]
       }
     ],
-    "jsx_a11y/no-noninteractive-element-to-interactive-role": "deny",
+    "jsx_a11y/no-noninteractive-element-to-interactive-role": [
+      "deny",
+      {
+        "table": ["grid", "treegrid"]
+      }
+    ],
     "jsx_a11y/no-noninteractive-tabindex": "deny",
     "jsx_a11y/no-redundant-roles": "deny",
     "jsx_a11y/no-static-element-interactions": "deny",

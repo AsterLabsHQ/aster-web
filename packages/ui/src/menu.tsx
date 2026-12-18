@@ -1,7 +1,7 @@
-import { Check, type IconName } from '@aster/ui/icons'
+import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject, PointerEvent } from 'react'
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
@@ -10,6 +10,8 @@ import { useScope } from './scope'
 export type MenuProps = {
   trigger: OverlayTrigger
   label: string
+  inGrid?: boolean
+  gridRef?: RefObject<HTMLElement | null>
   side?: OverlaySide
   align?: OverlayAlign
   open?: boolean | undefined
@@ -58,6 +60,10 @@ function wrapOpenChange(onOpenChange: MenuProps['onOpenChange']) {
   }
 }
 
+function keepMenuFocus(event: PointerEvent<HTMLElement>) {
+  event.stopPropagation()
+}
+
 function wrapCheckedChange(
   onCheckedChange: MenuCheckboxItemProps['onCheckedChange'],
 ) {
@@ -69,6 +75,8 @@ function wrapCheckedChange(
 
 export function Menu({
   trigger,
+  inGrid = false,
+  gridRef,
   label,
   side = 'bottom',
   align = 'start',
@@ -84,7 +92,18 @@ export function Menu({
       defaultOpen={defaultOpen}
       onOpenChange={wrapOpenChange(onOpenChange)}
     >
-      <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
+      {inGrid ? (
+        <BaseMenu.Trigger
+          tabIndex={-1}
+          onPointerDown={keepMenuFocus}
+          aria-label={label}
+          className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-accent"
+        >
+          <Ellipsis size="xs" />
+        </BaseMenu.Trigger>
+      ) : (
+        <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
+      )}
       <BaseMenu.Portal container={host}>
         <BaseMenu.Positioner
           side={side}
@@ -93,6 +112,8 @@ export function Menu({
           className="z-popover"
         >
           <BaseMenu.Popup
+            finalFocus={gridRef}
+            onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
             className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
           >

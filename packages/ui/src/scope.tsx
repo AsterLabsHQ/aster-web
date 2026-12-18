@@ -15,6 +15,13 @@ type ScopeContextValue = {
 
 const PortalHost = createContext<RefObject<HTMLDivElement | null> | null>(null)
 const ScopeTheme = createContext<Theme | null>(null)
+const ScopeDensity = createContext<Density | null>(null)
+
+export function useDensity(): Density {
+  const density = useContext(ScopeDensity)
+  if (density === null) throw new Error('UI_SCOPE_REQUIRED')
+  return density
+}
 
 export function useScope(): ScopeContextValue {
   const host = useContext(PortalHost)
@@ -38,9 +45,11 @@ export function Scope({
       <div ref={host} data-overlay-host="" />
       <PortalHost.Provider value={host}>
         <ScopeTheme.Provider value={theme}>
-          <BaseTooltip.Provider delay={400} closeDelay={0}>
-            {children}
-          </BaseTooltip.Provider>
+          <ScopeDensity.Provider value={density}>
+            <BaseTooltip.Provider delay={400} closeDelay={0}>
+              {children}
+            </BaseTooltip.Provider>
+          </ScopeDensity.Provider>
         </ScopeTheme.Provider>
       </PortalHost.Provider>
     </div>

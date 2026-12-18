@@ -1,0 +1,828 @@
+import {
+  Grid,
+  type CellContent,
+  type DisplayRow,
+  type GridColumn,
+} from '@aster/grid'
+import { useMessages, type Message } from '@aster/i18n'
+import { Button, Scope } from '@aster/ui'
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
+import { useState } from 'react'
+import { StoryLocale, useCountFormat, type Hue } from './story-locale'
+
+type Example = 'work-items' | 'grouped' | 'tree' | 'loading' | 'empty'
+type Args = {
+  example: Example
+  theme: 'light' | 'dark'
+  density: 'comfortable' | 'compact'
+  locale: 'en' | 'zh-CN'
+  onOpenRow: (row: number) => void
+  onRangeChange: (start: number, end: number) => void
+  onColumnResize: (id: string, width: number) => void
+}
+type Translate = ReturnType<typeof useMessages>
+type Option = { label: Message; hue: Hue }
+type Cell = GridColumn<number>['cell']
+
+const titles = [
+  'gridPlan',
+  'gridDashboard',
+  'gridFilters',
+  'gridDefaults',
+  'gridSearch',
+  'gridAccess',
+  'gridInvite',
+  'gridExpiry',
+  'gridRoles',
+  'gridReports',
+  'gridExport',
+  'gridCharts',
+  'gridDigest',
+  'gridLocales',
+  'gridNumerals',
+  'gridDatesTask',
+  'gridTimezones',
+  'gridShortcuts',
+] as const
+
+// Generate each row independently so jumping to a distant window is repeatable.
+function sample(row: number, salt: number, limit: number) {
+  const seed = Math.imul(row + 1, 0x45d9f3b) ^ Math.imul(salt, 0x9e3779b1)
+  const mixed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b)
+  return ((mixed ^ (mixed >>> 16)) >>> 0) % limit
+}
+
+function pick<T>(values: readonly T[], index: number) {
+  const value = values.at(index % values.length)
+  if (value === undefined) throw new Error('GRID_FIXTURE_EMPTY')
+  return value
+}
+
+const statuses = [
+  { label: 'gridInProgress', hue: 'blue' },
+  { label: 'gridReview', hue: 'purple' },
+  { label: 'gridPlanned', hue: 'gray' },
+  { label: 'gridDone', hue: 'green' },
+  { label: 'gridBlocked', hue: 'orange' },
+] as const satisfies readonly Option[]
+
+function item(row: number): DisplayRow<number> {
+  return {
+    kind: 'item',
+    id: String(row),
+    row,
+    depth: 0,
+    expandable: false,
+    expanded: false,
+  }
+}
+
+function treeItem(
+  row: number,
+  depth: number,
+  expandable: boolean,
+  expanded: boolean,
+  posInSet: number,
+  setSize: number,
+): DisplayRow<number> {
+  return {
+    kind: 'item',
+    id: String(row),
+    row,
+    depth,
+    expandable,
+    expanded,
+    posInSet,
+    setSize,
+  }
+}
+
+function grouped(t: Translate, collapsed: ReadonlySet<string>) {
+  const rows: DisplayRow<number>[] = []
+  for (const [first, count, label] of [
+    [0, 4, 'gridInProgress'],
+    [4, 8, 'gridReview'],
+    [12, 6, 'gridPlanned'],
+  ] as const) {
+    const closed = collapsed.has(label)
+    rows.push({
+      kind: 'group',
+      id: label,
+      label: t(label),
+      count,
+      countLabel: t('gridItems', { count }),
+      collapsed: closed,
+    })
+    if (!closed) {
+      for (let n = first; n < first + count; n++) rows.push(item(n))
+    }
+  }
+  return rows
+}
+
+function hierarchy(collapsed: ReadonlySet<string>) {
+  const rows: DisplayRow<number>[] = []
+  for (const [parent, end, position] of [
+    [0, 5, 1],
+    [5, 9, 2],
+    [9, 13, 3],
+    [13, 48, 4],
+  ] as const) {
+    const open = !collapsed.has(String(parent))
+    rows.push(treeItem(parent, 0, true, open, position, 4))
+    if (!open) continue
+    const child = parent + 1
+    const expanded = !collapsed.has(String(child))
+    rows.push(treeItem(child, 1, true, expanded, 1, 2))
+    if (expanded) {
+      for (let n = child + 1; n < end - 1; n++)
+        rows.push(treeItem(n, 2, false, false, n - child, end - child - 2))
+    }
+    rows.push(treeItem(end - 1, 1, false, false, 2, 2))
+  }
+  return rows
+}
+
+function fixtureColumns(
+  t: Translate,
+  example: Example,
+  title: (row: number) => string,
+  record: (row: number) => string,
+  onOpen: (row: number) => void,
+) {
+  const column = (
+    id: string,
+    header: Message,
+    width: number,
+    cell: Cell,
+  ): GridColumn<number> => ({
+    id,
+    header: t(header),
+    width,
+    minWidth: 140,
+    maxWidth: 420,
+    cell,
+  })
+  const text = (value: string): CellContent => ({ kind: 'text', text: value })
+  const link = (row: number): CellContent => ({
+    kind: 'link',
+    text: record(row),
+    onOpen: () => {
+      onOpen(row)
+    },
+  })
+  const options = (...values: Option[]): CellContent => ({
+    kind: 'options',
+    options: values.map(({ label, hue }) => ({ label: t(label), hue })),
+    overflowText: (count) => t('gridMore', { count }),
+    overflowLabel: (count) => t('gridMoreLabel', { count }),
+  })
+  const person =
+    (salt: number): Cell =>
+    (row) => {
+      const names = [
+        'gridPersonA',
+        'gridPersonB',
+        'gridPersonC',
+        'gridPersonD',
+        'gridPersonE',
+        'gridAgent',
+      ] as const
+      const memberId = pick(names, sample(row, salt, names.length))
+      return {
+        kind: 'person',
+        memberId,
+        name: t(memberId),
+        agent: memberId === 'gridAgent',
+      }
+    }
+  const status = (row: number) =>
+    example === 'grouped'
+      ? pick(statuses, row < 4 ? 0 : row < 12 ? 1 : 2)
+      : pick(statuses, sample(row, 3, statuses.length))
+  const start = (row: number) => 5 + sample(row, 1, 13)
+  const end = (row: number) => start(row) + 2 + sample(row, 2, 9)
+  const date = (day: number): CellContent => ({
+    kind: 'date',
+    text: t('gridDate', { day }),
+  })
+  const work = (row: number) => 2 + sample(row, 4, 28)
+  const teams = [
+    { label: 'gridPlatform', hue: 'teal' },
+    { label: 'gridUX', hue: 'purple' },
+    { label: 'gridWeb', hue: 'blue' },
+    { label: 'gridMobile', hue: 'orange' },
+  ] as const satisfies readonly Option[]
+
+  return [
+    {
+      id: 'title',
+      header: t('gridTitle'),
+      width: 300,
+      minWidth: 180,
+      maxWidth: 560,
+      rowHeader: true,
+      pinned: 'start',
+      sort: example === 'grouped' ? 'descending' : 'ascending',
+      cell: (row) =>
+        example === 'tree' && row === 0
+          ? {
+              kind: 'link',
+              text: title(row),
+              onOpen: () => {
+                onOpen(row)
+              },
+            }
+          : text(title(row)),
+    },
+    column('status', 'gridStatus', 140, (row) => options(status(row))),
+    column('owner', 'gridOwner', 172, person(5)),
+    column('schedule', 'gridSchedule', 192, (row) => ({
+      kind: 'date',
+      text: t('gridDates', { start: start(row), end: end(row) }),
+    })),
+    column('risk', 'gridRisk', 152, (row) => {
+      if (status(row).label === 'gridDone') return { kind: 'empty' }
+      switch (row % 4) {
+        case 1:
+          return { kind: 'risk', tone: 'warning', text: t('gridToday') }
+        case 2:
+          return {
+            kind: 'risk',
+            tone: 'destructive',
+            text: t('gridLate', { count: 1 + sample(row, 6, 5) }),
+          }
+        default:
+          return { kind: 'empty' }
+      }
+    }),
+    column('stage', 'gridStage', 248, (row) => ({
+      kind: 'node',
+      name: t(
+        pick(
+          [
+            'gridDesign',
+            'gridDevelopment',
+            'gridTesting',
+            'gridDeployment',
+          ] as const,
+          sample(row, 7, 4),
+        ),
+      ),
+      hue: status(row).hue,
+      state: t(status(row).label),
+    })),
+    column('priority', 'gridPriority', 140, (row) =>
+      options(
+        pick<Option>(
+          [
+            { label: 'gridHigh', hue: 'red' },
+            { label: 'gridMedium', hue: 'orange' },
+            { label: 'gridLow', hue: 'gray' },
+          ],
+          sample(row, 8, 3),
+        ),
+      ),
+    ),
+    column('id', 'gridId', 148, link),
+    column('team', 'gridTeam', 160, (row) =>
+      options(pick(teams, sample(row, 9, teams.length))),
+    ),
+    column('created', 'gridCreated', 148, (row) => date(start(row) - 3)),
+    column('updated', 'gridUpdated', 148, (row) => date(start(row) + 1)),
+    column('reviewer', 'gridReviewer', 172, person(10)),
+    column('reporter', 'gridReporter', 172, person(11)),
+    column('start', 'gridStart', 148, (row) => date(start(row))),
+    column('end', 'gridEnd', 148, (row) => date(end(row))),
+    column('milestone', 'gridMilestone', 156, (row) =>
+      text(t(row < 10 ? 'gridBeta' : 'gridLaunch')),
+    ),
+    column('depends', 'gridDepends', 148, (row) =>
+      row === 0 ? { kind: 'empty' } : link(row - 1),
+    ),
+    column('release', 'gridRelease', 176, (row) =>
+      text(t(row < 15 ? 'gridWinter' : 'gridSpring')),
+    ),
+    column('tags', 'gridTags', 200, (row) =>
+      options(...teams.slice(0, 1 + (row % teams.length))),
+    ),
+    column('type', 'gridType', 140, (row) =>
+      options(
+        pick<Option>(
+          [
+            { label: 'gridFeature', hue: 'green' },
+            { label: 'gridBug', hue: 'red' },
+            { label: 'gridTask', hue: 'blue' },
+          ],
+          sample(row, 12, 3),
+        ),
+      ),
+    ),
+    column('iteration', 'gridIteration', 148, (row) =>
+      text(t('gridSprint', { number: 1 + Math.floor(row / 8) })),
+    ),
+    {
+      ...column('estimate', 'gridEstimate', 148, (row) =>
+        text(t('gridHours', { count: work(row) })),
+      ),
+      align: 'end',
+    },
+    {
+      ...column('remaining', 'gridRemaining', 148, (row) =>
+        text(t('gridHours', { count: sample(row, 13, work(row)) })),
+      ),
+      align: 'end',
+    },
+    column('project', 'gridProject', 168, () => text(t('gridWorkspace'))),
+    column('watcher', 'gridWatcher', 172, person(14)),
+    column('stream', 'gridWorkstream', 172, (row) =>
+      text(t(row % 2 === 0 ? 'gridWeb' : 'gridMobile')),
+    ),
+    {
+      ...column('completion', 'gridCompletion', 148, (row) =>
+        text(
+          t('metricPercent', {
+            value: Math.round(
+              100 * (1 - sample(row, 13, work(row)) / work(row)),
+            ),
+          }),
+        ),
+      ),
+      align: 'end',
+    },
+    column('qa', 'gridQA', 172, person(15)),
+    column('approver', 'gridApprover', 172, person(16)),
+    column('creator', 'gridCreator', 172, person(17)),
+  ] satisfies GridColumn<number>[]
+}
+
+function Fixture({
+  example,
+  onOpenRow,
+  onRangeChange,
+  onColumnResize,
+}: Pick<Args, 'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'>) {
+  const t = useMessages()
+  const formatCount = useCountFormat()
+  const [loaded, setLoaded] = useState(false)
+  const [limit, setLimit] = useState(10000)
+  const [selection, setSelection] = useState(new Set<string>())
+  const [widths, setWidths] = useState(new Map<string, number>())
+  const [collapsed, setCollapsed] = useState(new Set(['gridReview']))
+  const [opened, setOpened] = useState<number>()
+  const toggle = (id: string) => {
+    const next = new Set(collapsed)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setCollapsed(next)
+  }
+  const record = (row: number) => t('gridRecord', { id: String(1001 + row) })
+  const title = (row: number) => {
+    const name = t(pick(titles, row))
+    return row < titles.length
+      ? name
+      : t('gridUnique', { title: name, record: record(row) })
+  }
+  const columns = fixtureColumns(t, example, title, record, (row) => {
+    setOpened(row)
+    onOpenRow(row)
+  }).map((column) => ({
+    ...column,
+    width: widths.get(column.id) ?? column.width,
+  }))
+  const rows =
+    example === 'grouped'
+      ? grouped(t, collapsed)
+      : example === 'tree'
+        ? hierarchy(collapsed)
+        : undefined
+  const label =
+    example === 'grouped'
+      ? t('gridByStatus')
+      : example === 'tree'
+        ? t('gridHierarchy')
+        : t('gridItemsTitle')
+  return (
+    <>
+      <Grid
+        label={label}
+        columns={columns}
+        rowCount={rows?.length ?? (example === 'empty' ? 0 : limit)}
+        getRow={(index) => {
+          if (rows !== undefined) return rows.at(index)
+          if (example === 'loading' && !loaded && index >= 50) return undefined
+          return item(index)
+        }}
+        tree={example === 'tree'}
+        onRangeChange={onRangeChange}
+        selection={selection}
+        onSelectionChange={setSelection}
+        selectRowLabel={(row) => t('gridSelectRow', { title: title(row) })}
+        onGroupToggle={toggle}
+        onExpandToggle={toggle}
+        onColumnResize={(id, width) => {
+          setWidths(new Map(widths).set(id, width))
+          onColumnResize(id, width)
+        }}
+        resizeLabel={(header) => t('gridResize', { header })}
+        emptyText={t(example === 'empty' ? 'gridEmpty' : 'gridBlank')}
+        rowNumbers={example !== 'empty'}
+        formatRowNumber={(value) => t('metricNumber', { value })}
+        formatCount={formatCount}
+        selectionHeader={t('gridSelection')}
+        resizeMenu={(header) => t('gridColumnMenu', { header })}
+        narrowLabel={t('gridNarrow')}
+        widenLabel={t('gridWiden')}
+      />
+      {example === 'loading' && (
+        <>
+          <Button
+            onClick={() => {
+              setLoaded(true)
+            }}
+          >
+            {t('gridLoad')}
+          </Button>
+          <Button
+            onClick={() => {
+              setLimit(10)
+            }}
+          >
+            {t('gridTen')}
+          </Button>
+          <Button
+            onClick={() => {
+              setLimit(0)
+            }}
+          >
+            {t('gridClear')}
+          </Button>
+        </>
+      )}
+      {opened !== undefined && (
+        <output>{t('gridOpened', { title: title(opened) })}</output>
+      )}
+    </>
+  )
+}
+
+function DensitySwitch({
+  density,
+  onChange,
+}: {
+  density: Args['density']
+  onChange: (density: Args['density']) => void
+}) {
+  const t = useMessages()
+  const next = density === 'comfortable' ? 'compact' : 'comfortable'
+  return (
+    <Button
+      onClick={() => {
+        onChange(next)
+      }}
+    >
+      {t(next)}
+    </Button>
+  )
+}
+
+function GridExample({
+  theme,
+  density,
+  locale,
+  example,
+  onOpenRow,
+  onRangeChange,
+  onColumnResize,
+}: Args) {
+  const [override, setOverride] = useState<Args['density']>()
+  const current = override ?? density
+  return (
+    <StoryLocale locale={locale}>
+      <div className="min-w-0">
+        <Scope theme={theme} density={current}>
+          <Fixture
+            example={example}
+            onOpenRow={onOpenRow}
+            onRangeChange={onRangeChange}
+            onColumnResize={onColumnResize}
+          />
+          {example === 'work-items' && (
+            <DensitySwitch density={current} onChange={setOverride} />
+          )}
+        </Scope>
+      </div>
+    </StoryLocale>
+  )
+}
+
+const meta = {
+  title: 'UI/Grid',
+  component: GridExample,
+  args: {
+    theme: 'light',
+    density: 'comfortable',
+    locale: 'en',
+    onRangeChange: fn(),
+    onOpenRow: fn(),
+    onColumnResize: fn(),
+  },
+} satisfies Meta<typeof GridExample>
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const WorkItems: Story = {
+  args: { example: 'work-items' },
+  play: async ({ canvas, userEvent, args, step }) => {
+    const grid = canvas.getByRole('grid')
+    await fireEvent.scroll(grid, { target: { scrollTop: 399 } })
+    await waitFor(async () => {
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(3, 28)
+    })
+    const before = args.onRangeChange.mock.calls.length
+    await fireEvent.scroll(grid, { target: { scrollTop: 400 } })
+    await waitFor(async () => {
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(4, 28)
+    })
+    await expect(args.onRangeChange).toHaveBeenCalledTimes(before + 1)
+    await fireEvent.scroll(grid, { target: { scrollTop: 401 } })
+    await expect(args.onRangeChange).toHaveBeenCalledTimes(before + 1)
+    const middle = canvas.getAllByRole('row').slice(1)
+    await expect(middle).toHaveLength(25)
+    for (const [i, r] of middle.entries())
+      await expect(r).toHaveAttribute(
+        'aria-rowindex',
+        String(i === 0 ? 2 : i + 5),
+      )
+    await fireEvent.scroll(grid, { target: { scrollTop: 0 } })
+    await userEvent.tab()
+    await expect(grid).toHaveFocus()
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Compact' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    await expect(grid).toHaveFocus()
+    await expect(grid).toHaveAttribute('aria-rowcount', '10001')
+    await expect(grid).toHaveAttribute('aria-colcount', '31')
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Column options for Title' }),
+    )
+    const widen = await canvas.findByRole('menuitem', { name: 'Widen column' })
+    await waitFor(async () => {
+      await expect(widen).toBeVisible()
+    })
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => {
+      await expect(grid).toHaveFocus()
+    })
+    await userEvent.keyboard('{Control>}{Home}{/Control}')
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringMatching(/--1-0$/),
+    )
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}')
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringMatching(/-0-1$/),
+    )
+    const row = canvas.getAllByRole('row').at(1)
+    await expect(row).toHaveAttribute('aria-rowindex', '2')
+    const title = canvas.getByRole('columnheader', { name: 'Title' })
+    await expect(title).toHaveAttribute('aria-sort', 'ascending')
+    // Testing Library maps native td to cell. The browser spec also checks
+    // the context-dependent gridcell role with Playwright.
+    await expect(canvas.getAllByRole('cell').at(0)).toHaveAttribute(
+      'aria-colindex',
+      '1',
+    )
+    await userEvent.keyboard(' ')
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard(' ')
+    await expect(row).toHaveAttribute('aria-selected', 'false')
+    const checkbox = canvas.getAllByRole('checkbox')[0]
+    if (!checkbox) throw Error('GRID_CHECKBOX')
+    await userEvent.click(checkbox)
+    await expect(checkbox).toBeChecked()
+    await userEvent.keyboard('{Shift>}{Space}{/Shift}')
+    await expect(checkbox).toBeChecked()
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Shift>}{Space}{/Shift}')
+    await expect(checkbox).toBeChecked()
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard(' ')
+    await expect(checkbox).not.toBeChecked()
+    const handle = canvas.getAllByRole('separator').at(0)
+    await userEvent.keyboard('{F2}')
+    await expect(handle).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(handle).toHaveAttribute('aria-valuenow', '308')
+    await expect(args.onColumnResize).toHaveBeenCalledTimes(1)
+    await expect(args.onColumnResize).toHaveBeenCalledWith('title', 308)
+    await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}{Escape}')
+    await expect(handle).toHaveAttribute('aria-valuenow', '276')
+    await expect(grid).toHaveFocus()
+    if (!handle) throw Error('GRID_RESIZE_HANDLE')
+    await fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+    })
+    await fireEvent.pointerMove(handle, { pointerId: 1, clientX: 224 })
+    await expect(handle).toHaveAttribute('aria-valuenow', '300')
+    await expect(args.onColumnResize).toHaveBeenCalledTimes(2)
+    await fireEvent.pointerUp(handle, { pointerId: 1, clientX: 224 })
+    await expect(args.onColumnResize).toHaveBeenCalledTimes(3)
+    await expect(args.onColumnResize).toHaveBeenLastCalledWith('title', 300)
+    await userEvent.keyboard('{Control>}{End}{/Control}')
+    await waitFor(async () => {
+      await expect(grid).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringMatching(/-9999-30$/),
+      )
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(9982, 10000)
+    })
+    const last = canvas.getAllByRole('row').at(-1)
+    if (!last) throw Error('GRID_LAST_ROW')
+    await expect(last).toHaveAttribute('aria-rowindex', '10001')
+    const lastCell = within(last).getAllByRole('cell').at(-1)
+    await expect(lastCell).toHaveAttribute('aria-colindex', '31')
+    const mounted = canvas.getAllByRole('row').length - 1
+    const header = canvas.getAllByRole('row').at(0)
+    if (!header) throw Error('GRID_HEADER')
+    const unpinned = within(header).getAllByRole('columnheader').length - 2
+    const visible = Math.ceil((480 - 36) / 40)
+    await step(
+      'Mounted rows ' +
+        String(mounted) +
+        ', unpinned columns ' +
+        String(unpinned),
+      async () => {
+        await expect(mounted).toBeLessThanOrEqual(visible + 2 * 6 + 1)
+        await expect(unpinned).toBeLessThanOrEqual(16)
+      },
+    )
+    const calls = args.onRangeChange.mock.calls.length
+    await fireEvent.scroll(grid, { target: { scrollTop: 400000 } })
+    await expect(args.onRangeChange).toHaveBeenCalledTimes(calls)
+    await fireEvent.scroll(grid, { target: { scrollTop: 0 } })
+    await waitFor(async () => {
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(0, 18)
+      await expect(canvas.getAllByRole('row').at(1)).toHaveAttribute(
+        'aria-rowindex',
+        '2',
+      )
+      await expect(lastCell).toBeInTheDocument()
+    })
+    await fireEvent.scroll(grid, { target: { scrollTop: 400000 } })
+    await waitFor(async () => {
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(9982, 10000)
+      await expect(lastCell).toBeInTheDocument()
+    })
+    await userEvent.keyboard('{Control>}{Home}{/Control}')
+    await waitFor(async () => {
+      await expect(args.onRangeChange).toHaveBeenLastCalledWith(
+        0,
+        expect.any(Number),
+      )
+    })
+    const comfortable = canvas.getAllByRole('row').length
+    await userEvent.keyboard('{ArrowRight}{Enter}')
+    for (const [name, size] of [
+      ['Widen column', '308'],
+      ['Narrow column', '300'],
+    ] as const) {
+      await userEvent.click(await canvas.findByRole('menuitem', { name }))
+      await waitFor(async () => {
+        await expect(grid).toHaveFocus()
+      })
+      await expect(grid).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringMatching(/--1-1$/),
+      )
+      await expect(handle).toHaveAttribute('aria-valuenow', size)
+      await userEvent.keyboard('{Enter}')
+    }
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => {
+      await expect(grid).toHaveFocus()
+    })
+    await userEvent.click(canvas.getByRole('button', { name: 'Compact' }))
+    await waitFor(async () => {
+      await expect(canvas.getAllByRole('row').length).toBeGreaterThan(
+        comfortable,
+      )
+      await expect(canvas.getAllByRole('row').at(1)).toHaveStyle({
+        height: '32px',
+      })
+    })
+  },
+}
+export const Grouped: Story = {
+  args: { example: 'grouped' },
+  play: async ({ canvas, userEvent }) => {
+    const grid = canvas.getByRole('grid')
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+    await expect(grid).toHaveAttribute('aria-rowcount', '10')
+    await expect(
+      canvas.getByRole('button', { name: 'In progress' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.keyboard('{Enter}')
+    await expect(grid).toHaveAttribute('aria-rowcount', '14')
+  },
+}
+export const Tree: Story = {
+  args: { example: 'tree' },
+  play: async ({ canvas, userEvent, args }) => {
+    const tree = canvas.getByRole('treegrid')
+    await userEvent.tab()
+    const link = canvas.getByRole('button', {
+      name: 'Prepare the release plan',
+    })
+    await fireEvent.click(link)
+    await expect(args.onOpenRow).toHaveBeenCalledTimes(1)
+    await userEvent.click(link)
+    await expect(args.onOpenRow).toHaveBeenCalledTimes(2)
+    await userEvent.keyboard('{Enter}')
+    await expect(args.onOpenRow).toHaveBeenCalledTimes(3)
+    const toggle = canvas.getAllByRole('button', { expanded: true }).at(0)
+    if (!toggle) throw Error('GRID_TOGGLE')
+    await userEvent.click(toggle)
+    await expect(args.onOpenRow).toHaveBeenCalledTimes(3)
+    await expect(tree).toHaveAttribute('aria-rowcount', '45')
+    await expect(canvas.getAllByRole('row').at(1)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(tree).toHaveAttribute('aria-rowcount', '49')
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect(tree).toHaveAttribute('aria-rowcount', '45')
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(canvas.getAllByRole('row').at(5)).toHaveAttribute(
+      'aria-posinset',
+      '2',
+    )
+    await expect(canvas.getAllByRole('row').at(5)).toHaveAttribute(
+      'aria-setsize',
+      '2',
+    )
+    await expect(canvas.getAllByRole('row').at(3)).toHaveAttribute(
+      'aria-level',
+      '3',
+    )
+    await userEvent.keyboard('{Control>}{End}{/Control}')
+    await waitFor(async () => {
+      const rows = canvas.getAllByRole('row')
+      await expect(rows.at(-2)).toHaveAttribute('aria-posinset', '32')
+      await expect(rows.at(-2)).toHaveAttribute('aria-setsize', '32')
+      await expect(rows).toHaveLength(19)
+    })
+  },
+}
+export const Loading: Story = {
+  args: { example: 'loading' },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.tab()
+    await userEvent.keyboard('{Control>}{End}{/Control}')
+    await waitFor(async () => {
+      await expect(canvas.getAllByRole('row').at(-1)).toHaveAttribute(
+        'aria-busy',
+        'true',
+      )
+    })
+    const pending = canvas.getAllByRole('row').at(-1)
+    if (!pending) throw Error('GRID_PENDING')
+    await expect(
+      within(pending).getAllByRole('cell')[1],
+    ).not.toBeEmptyDOMElement()
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Load remaining rows' }),
+    )
+    await expect(pending).toHaveAttribute('aria-busy', 'false')
+    await expect(within(pending).getByText(/WEB-11000/)).toBeVisible()
+    for (const [name, count] of [
+      ['First ten', 10],
+      ['Clear results', 0],
+    ] as const) {
+      const before = args.onRangeChange.mock.calls.length
+      await userEvent.click(canvas.getByRole('button', { name }))
+      await waitFor(async () => {
+        await expect(args.onRangeChange).toHaveBeenLastCalledWith(0, count)
+      })
+      await expect(args.onRangeChange.mock.calls.slice(before)).toEqual([
+        [0, count],
+      ])
+    }
+  },
+}
+export const Empty: Story = {
+  args: { example: 'empty' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.tab()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(canvas.getByRole('grid')).toHaveAttribute('aria-rowcount', '1')
+    await expect(canvas.getAllByRole('row')).toHaveLength(1)
+    await expect(canvas.getByText('No work items')).toBeVisible()
+  },
+}

@@ -547,3 +547,296 @@ for (const name of [
     },
   )
 }
+
+async function checkGrid(page: Page, grid: Locator, name: string) {
+  const headers = grid.getByRole('columnheader')
+  const title = headers.nth(1)
+  const first = grid.getByRole('row').nth(1)
+  const key = async (key: string) => page.keyboard.press(key)
+  if (name === 'grid-tree-light-compact-en') {
+    const origins = await grid.locator('tbody th').evaluateAll((cells) =>
+      cells.slice(0, 5).map((cell) => {
+        const range = document.createRange()
+        const text = cell.lastElementChild?.lastElementChild
+        if (!text) throw Error('Missing title')
+        range.selectNodeContents(text)
+        return range.getBoundingClientRect().left
+      }),
+    )
+    expect.soft(origins[4]).toBe(origins[1])
+    expect.soft(origins[2]).toBe(Number(origins[1]) + 20)
+    const sibling = grid.locator('[aria-rowindex="6"]')
+    expect.soft(await sibling.getAttribute('aria-posinset')).toBe('2')
+    expect.soft(await sibling.getAttribute('aria-setsize')).toBe('2')
+  }
+  if (name === 'grid-grouped-dark-compact-en') {
+    await expect(title).toHaveAttribute('aria-sort', 'descending')
+    await expect(title.locator('svg.lucide-chevron-down')).toBeVisible()
+    await grid.focus()
+    await key('End')
+    await key('ArrowDown')
+    await key('End')
+    await expect
+      .poll(() => grid.evaluate((e) => e.scrollLeft))
+      .toBeGreaterThan(0)
+    await key('ArrowUp')
+    await expect(first.getByRole('button')).toBeInViewport()
+    await key('End')
+    await expect(first.getByRole('button')).toBeInViewport()
+  }
+  if (name === 'grid-empty-light-compact-en') {
+    await expect(headers.first()).toHaveAccessibleName('Select')
+    await expect(headers.first().locator('svg')).toBeVisible()
+  }
+  if (name === 'grid-work-items-light-compact-en') {
+    await expect(first.getByRole('rowheader')).toHaveText(
+      'Prepare the release plan',
+    )
+    await expect(title).toHaveAttribute('aria-sort', 'ascending')
+    await expect(title.locator('svg.lucide-arrow-up')).toBeVisible()
+    await expect(headers.nth(2)).not.toHaveAttribute('aria-sort')
+    await expect(
+      headers.nth(2).locator('svg.lucide-arrow-up,svg.lucide-chevron-down'),
+    ).toHaveCount(0)
+    await grid.evaluate((e) => {
+      e.scrollLeft = 1000
+    })
+    await expect(headers.nth(2)).toHaveAttribute('aria-colindex', '6')
+    await grid.evaluate((e) => {
+      e.scrollLeft = 0
+    })
+    await expect(headers.nth(2)).toHaveAttribute('aria-colindex', '3')
+    await grid.focus()
+    await key('ArrowUp')
+    await key('ArrowRight')
+    await key('Enter')
+    await expect(grid.page().getByRole('menu')).toBeVisible()
+    await key('Escape')
+    await expect(grid).toBeFocused()
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      (await title.getAttribute('id')) ?? '',
+    )
+  }
+  if (name === 'grid-work-items-light-comfortable-en') {
+    await page.addStyleTag({ content: 'html {font-size:20px}' })
+    await expect(title).toHaveCSS('height', '44px')
+    await grid.focus()
+    await key('Control+End')
+    const last = grid.locator('[aria-rowindex="10001"]')
+    await expect(last).toBeInViewport({ ratio: 0.1 })
+    await expect
+      .poll(() =>
+        last.evaluate(
+          (e) =>
+            e.getBoundingClientRect().bottom -
+            Number(e.closest('table')?.getBoundingClientRect().bottom),
+        ),
+      )
+      .toBe(-1)
+    await expect.poll(() => grid.evaluate((e) => e.scrollHeight)).toBe(500045)
+    await key('Control+Home')
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      (await headers.first().getAttribute('id')) ?? '',
+    )
+    await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBe(0)
+  }
+  if (name === 'grid-work-items-dark-compact-en') {
+    await page.setViewportSize({ width: 600, height: 700 })
+    await grid.focus()
+    await key('F2')
+    for (let i = 0; i < 9; i++) await key('Shift+ArrowRight')
+    await key('Enter')
+    await key('ArrowRight')
+    await key('ArrowRight')
+    for (const width of [600, 360]) {
+      await page.setViewportSize({ width, height: 700 })
+      await expect
+        .poll(() =>
+          title.evaluate(
+            (e) =>
+              Number(e.closest('table')?.getBoundingClientRect().right) -
+              e.getBoundingClientRect().right,
+          ),
+        )
+        .toBeGreaterThanOrEqual(96)
+      await expect(headers.nth(2)).toBeInViewport()
+      await expect
+        .poll(() =>
+          headers.evaluateAll((cells) => {
+            const frozen = cells[1]?.getBoundingClientRect()
+            const status = cells[2]?.getBoundingClientRect()
+            if (!status || !frozen) return 0
+            return (
+              Math.min(innerWidth, status.right) -
+              Math.max(frozen.right, status.left)
+            )
+          }),
+        )
+        .toBeGreaterThan(0)
+    }
+  }
+  if (name === 'grid-work-items-dark-comfortable-en') {
+    await grid.focus()
+    await key('Control+End')
+    const last = grid.locator('thead [aria-colindex="31"]')
+    await expect(last).toBeInViewport()
+    await grid.evaluate((e) => {
+      e.scrollLeft = 0
+    })
+    await expect(last).not.toBeInViewport()
+    await key('F2')
+    const handle = last.getByRole('separator')
+    await expect(handle).toBeFocused()
+    await expect(handle).toBeInViewport()
+    await key('Shift+ArrowRight')
+    await expect(handle).toHaveAttribute('aria-valuenow', '204')
+    await expect(handle).toBeInViewport()
+    await key('Enter')
+    await expect(grid).toBeFocused()
+    await handle.hover()
+    await page.mouse.down()
+    await page.mouse.move(500, 120)
+    await key('Escape')
+    await page.mouse.up()
+    await expect(handle).toHaveAttribute('aria-valuenow', '204')
+    await expect(grid).toBeFocused()
+  }
+  if (name === 'grid-work-items-dark-comfortable-zh-CN') {
+    await grid.focus()
+    await key('Control+End')
+    const last = grid.locator('[aria-rowindex="10001"]')
+    const number = last.getByText('10,000', { exact: true })
+    await expect(number).toBeVisible()
+    expect
+      .soft(await number.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      .toBe(true)
+    await key('Home')
+    await key('ArrowRight')
+    await key('F2')
+    for (let i = 0; i < 6; i++) await key('Shift+ArrowLeft')
+    await key('Enter')
+    const value = last.getByRole('rowheader')
+    await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
+    await key('ArrowLeft')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await value.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
+  }
+}
+for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
+  for (const theme of ['light', 'dark'])
+    for (const density of ['compact', 'comfortable'])
+      for (const locale of ['en', 'zh-CN']) {
+        const name = ['grid', story, theme, density, locale].join('-')
+        storyTest(name, async ({ page, browserName, storybook }, info) => {
+          const args =
+            'theme:' + theme + ';density:' + density + ';locale:' + locale
+          await page.goto(
+            storybook +
+              '/iframe.html?viewMode=story&embed=true&id=ui-grid--' +
+              story +
+              '&args=' +
+              args,
+          )
+          const root = page.locator('#storybook-root')
+          const grid = root.getByRole(story === 'tree' ? 'treegrid' : 'grid')
+          await expect(root.locator('[data-theme]')).toHaveAttribute(
+            'data-theme',
+            theme,
+          )
+          await expect(root.locator('[data-density]')).toHaveAttribute(
+            'data-density',
+            density,
+          )
+          await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+          await expect(grid.getByRole('columnheader').nth(1)).toBeVisible()
+          if (story !== 'empty') {
+            const first = grid.getByRole('row').nth(1)
+            await expect(first.getByRole('gridcell').first()).toHaveAttribute(
+              'aria-colindex',
+              '1',
+            )
+          }
+          if (story === 'loading') {
+            await grid.evaluate(
+              (element, offset) => {
+                element.scrollTop = offset
+              },
+              45 * (density === 'compact' ? 32 : 40),
+            )
+            await expect(grid.locator('[aria-rowindex="52"]')).toHaveAttribute(
+              'aria-busy',
+              'true',
+            )
+          }
+          if (story === 'loading') {
+            const skeleton = grid.locator(
+              '[aria-rowindex="52"] [aria-colindex="2"] > [aria-hidden="true"]',
+            )
+            await expect(skeleton).toBeVisible()
+            await expect(skeleton).toHaveCSS('height', '16px')
+          }
+          await pinFonts(page)
+          await checkFonts(root, grid)
+          await page.mouse.move(0, 0)
+          const file = name + '.png'
+          await expect(grid).toHaveScreenshot(file, {
+            maxDiffPixels: 0,
+            threshold: 0,
+          })
+          info.annotations.push({
+            type: 'comparison',
+            description: browserName + '/' + file,
+          })
+          if (story !== 'work-items') {
+            await checkGrid(page, grid, name)
+            return
+          }
+          await grid.focus()
+          await page.keyboard.press('Space')
+          await expect(grid.getByRole('row').nth(1)).toHaveAttribute(
+            'aria-selected',
+            'true',
+          )
+          const handle = grid.getByRole('separator').first()
+          await page.keyboard.press('F2')
+          await expect(handle).toBeFocused()
+          await page.keyboard.press('ArrowRight')
+          await expect(handle).toHaveAttribute('aria-valuenow', '308')
+          await page.keyboard.press('Escape')
+          await expect(grid).toBeFocused()
+          await handle.hover()
+          await page.mouse.down()
+          const box = await handle.boundingBox()
+          if (!box) throw Error('Missing resize target')
+          await page.mouse.move(
+            box.x + box.width / 2 + 40,
+            box.y + box.height / 2,
+          )
+          await expect(handle).toHaveAttribute('aria-valuenow', '348')
+          await page.mouse.up()
+          await expect(handle).toHaveAttribute('aria-valuenow', '348')
+          await grid.focus()
+          await page.keyboard.press('Control+End')
+          const last = grid.locator(
+            '[aria-rowindex="10001"] [aria-colindex="31"]',
+          )
+          await expect(last).toBeInViewport()
+          await grid.hover()
+          await page.mouse.wheel(-5000, -2000)
+          await expect(last).not.toBeInViewport()
+          await expect(last).toBeAttached()
+          await expect(grid).toHaveAttribute(
+            'aria-activedescendant',
+            (await last.getAttribute('id')) ?? '',
+          )
+          await page.mouse.wheel(5000, 2000)
+          await expect(last).toBeInViewport()
+          await page.keyboard.press('Control+Home')
+          await page.keyboard.press('ArrowDown')
+          await expect.poll(() => grid.evaluate((e) => e.scrollLeft)).toBe(0)
+          await checkGrid(page, grid, name)
+        })
+      }

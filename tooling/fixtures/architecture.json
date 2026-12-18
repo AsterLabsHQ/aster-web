@@ -116,7 +116,15 @@
   },
   "apps/storybook/src/controls.tsx": {
     "ARCH-EDGE import \"@aster/grid\"": "^import \"echarts\"",
-    "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/react-virtual\"",
+    "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/virtual-core\"",
+    "ARCH-NETWORK <div/>": [
+      "^<table/>",
+      "^<thead/>",
+      "^<tbody/>",
+      "^<tr/>",
+      "^<th/>",
+      "^<td/>"
+    ],
     "ARCH-LUCIDE import \"@aster/ui/foundations\"; import {Bot} from \"@aster/ui/icons\"": "^import \"lucide-react\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\"",
     "ARCH-NETWORK <div lang=\"en\"/>": "^<div onClick={()=>{}}/>"
@@ -129,11 +137,15 @@
   },
   "packages/grid/src/index.ts": {
     "ARCH-EDGE import \"@tanstack/react-table\"": "^import \"@tanstack/react-table/legacy\"",
-    "ARCH-HEAVY import \"@tanstack/react-virtual\"": "^import \"@aster/timeline\"",
+    "ARCH-HEAVY import \"@tanstack/virtual-core\"": "^import \"@aster/timeline\"",
+    "ARCH-EDGE import \"@tanstack/virtual-core\"": "^import \"@tanstack/react-virtual\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\""
   },
   "packages/timeline/src/index.ts": {
-    "ARCH-EDGE import \"@tanstack/react-virtual\"": "^import \"@tanstack/react-table\"",
+    "ARCH-EDGE import \"@tanstack/virtual-core\"": [
+      "^import \"@tanstack/react-table\"",
+      "^import \"@tanstack/react-virtual\""
+    ],
     "ARCH-EDGE import \"@aster/grid\"": "^import \"@aster/platform\""
   },
   "packages/plugin-sdk/src/index.ts": {
@@ -143,7 +155,10 @@
     "ARCH-EDGE import \"react-resizable-panels\"": "^import \"react-aria-components\""
   },
   "packages/ui/src/candidates/index.ts": {
-    "ARCH-EDGE import \"@tanstack/react-virtual\"": "^import \"react-resizable-panels\""
+    "ARCH-EDGE import \"@tanstack/virtual-core\"": [
+      "^import \"react-resizable-panels\"",
+      "^import \"@tanstack/react-virtual\""
+    ]
   },
   "packages/ui/src/tree/index.ts": {
     "ARCH-EDGE import \"react-aria-components\"": "^import \"@internationalized/date\""
@@ -172,6 +187,7 @@
     ]
   },
   "packages/ui/src/controls.tsx": {
+    "ARCH-NETWORK <table><thead><tr><th/></tr></thead><tbody><tr><td/></tr></tbody></table>": "^<td colSpan={2}/>",
     "ARCH-NETWORK <div tabIndex={0} onKeyDown={()=>{}} onPointerDown={()=>{}} onPointerMove={()=>{}} onPointerUp={()=>{}} onPointerCancel={()=>{}} onLostPointerCapture={()=>{}} translate=\"no\"/>": [
       "^<div onClick={()=>{}}/>",
       "^<div tabIndex={1}/>",

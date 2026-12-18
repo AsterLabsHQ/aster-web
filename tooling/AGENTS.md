@@ -2,6 +2,8 @@
 
 ## Current coverage
 
+Only native tables may take the additional `grid` and `treegrid` roles under the Oxlint rule so the APG keyboard model can retain native row and cell semantics.
+
 See the root command table for tested examples. Application source checks combine workspace entries, source enumeration and the resolved dependency graph. Tool scripts receive separate syntax and import checks. The suppression scan recognizes specified lint, TypeScript and Vite comments. Review all other bypasses manually. See the README for browser setup.
 
 Use the shared scope, property key and TypeScript expression helpers in `conflicts/scope.mjs`. Source fixture tables under `tooling/fixtures` pair legal and illegal snippets with expected diagnostics. Each source case key combines a rule ID, a space and a valid snippet. Its value supplies one or more mutations. A caret marks each expected start column. Structural tables use a valid control in their harness. Unbound values, native JSX attributes and bulk write targets require explicit authorization. TypeScript resolves DOM members by their declarations, including mapped properties and direct or spread JSX attributes on viable branches of the contextual union. UI may hold refs and call registered members. Registered host adapters have file-specific permissions. Geometry checks admit the registered direct numeric setter form. Review new host adapters, erased types and indirect capability flow manually. Review every change to the workflow command inventory, script implementations and workflow permissions independently. Static checks cannot establish remote job results, third-party behavior or service worker activity.
@@ -28,13 +30,15 @@ Oxlint compares the applied configuration with `tests/lint/effective.json`. The 
 
 Only the Base UI Avatar fallback leaf in `packages/ui/src/avatar.tsx` may mark its derived initial with `translate="no"`. The static check includes Storybook and resolves imported React factories. The pseudo-locale check excludes only the leaf's own text node and matching accessibility fragments. Attributes, names and referenced content remain checked. Chromium supplies the computed accessible name for active descendants. Review hidden form values separately.
 
+The pseudo-locale check skips an InlineTextBox fragment ending in `…` only when the preceding text is a prefix of its StaticText parent's name, which remains checked in full.
+
 Paint checks follow direct constants and simple fields at known paint consumers. Review nested fields such as `x.fg.active` and destructured constants such as `const {c} = {c: '#ff0000'}` flowing into `fill={c}` manually. A property named `color` can carry an option hue. CSS states need a selector target and an activation driver in the condition table before use. Test each supported combination with all conditions active and with each prerequisite removed in turn.
 
 Three additional cases require manual review.
 
 - Factory detection resolves local constants. An exported namespace alias such as `export const R = React` can hide `R.createElement('span', {translate:'no'}, 'Save')` from this check. Pseudo-locale still checks sampled unmarked spans.
 - The Dialog motion probe exercises the scaling popup. Removing only the backdrop transition can pass both that probe and the final opacity assertion.
-- Until G1, compiled controls can satisfy the compiler check without the grid story entering the pipeline. A runtime substring can match incidental text. G1 needs independent import evidence for the story, selection and resize plays under compilation, and the 40 production comparisons per engine.
+- G1 checks separate compiler-runtime imports for controls, the grid story, grid renderer and window adapter. Review individual function coverage separately from module evidence, compiled interactions and the 40 production comparisons per engine.
 
 Check each workspace script table. The gate checks the root turbo.json and dry-run task IDs, commands and dependencies. Review package-level cache overrides separately. The policy does not prove what a command does internally. Verify dependencies and source changes separately.
 

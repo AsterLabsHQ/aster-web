@@ -8,6 +8,28 @@ export {
   type ButtonProps,
 } from './controls'
 export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
+export { useDensity } from './scope'
+export {
+  GridRoot,
+  GridFrame,
+  GridHint,
+  useGridMetrics,
+  GridHeader,
+  GridHeaderLabel,
+  GridCount,
+  GridOptions,
+  GridBody,
+  GridRow,
+  GridSpacer,
+  GridCell,
+  GridSelection,
+  GridToggle,
+  GridIndent,
+  GridValue,
+  useGridFocus,
+  useHandleFocus,
+} from './grid-parts'
+export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { cn } from './cn'
 export { TypeIcon } from './type-icon'
 export { Tag, type TagProps } from './tag'

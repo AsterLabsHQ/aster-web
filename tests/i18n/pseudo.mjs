@@ -166,6 +166,11 @@ async function violations(page) {
             cell.name?.value ?? '',
           ])
         }
+  return textViolations(nodes, staticText, values)
+}
+
+function textViolations(nodes, staticText, values) {
+  const byNodeId = new Map(nodes.map((node) => [node.nodeId, node]))
   const metadata = new Set(
     'role chromeRole url level invalid focusable focused editable settable readonly required multiline multiselectable orientation hasPopup autocomplete checked pressed expanded selected live relevant atomic busy hidden disabled modal'.split(
       ' ',
@@ -190,19 +195,33 @@ async function violations(page) {
         ['idref', 'idrefList'].includes(field.type)
       )
         return
-      // Reassemble soft-wrapped fragments before checking the translation marker.
-      if (node.role.value === 'InlineTextBox' && key === 'name')
-        fragments.set(
-          node.parentId,
-          (fragments.get(node.parentId) ?? '') + value,
-        )
-      else values.push([location, value])
+      if (node.role.value === 'InlineTextBox' && key === 'name') {
+        if (!fragments.has(node.parentId)) fragments.set(node.parentId, [])
+        fragments.get(node.parentId).push(value)
+      } else values.push([location, value])
     }
     for (const [name, field] of Object.entries(node)) check(name, field)
     for (const { name, value } of node.properties ?? []) check(name, value)
   }
-  for (const value of fragments.values())
+  for (const [parentId, parts] of fragments) {
+    const parent = byNodeId.get(parentId)
+    const full = parent?.role.value === 'StaticText' && parent.name?.value
+    let value = ''
+    for (let i = 0; i < parts.length; i++) {
+      let fragment = parts[i]
+      // Chromium can put the ellipsis in its own box after the clipped prefix.
+      if (parts[i + 1] === '…' && fragment !== full) fragment += parts[++i]
+      if (
+        fragment.endsWith('…') &&
+        typeof full === 'string' &&
+        full.startsWith(fragment.slice(0, -1))
+      )
+        continue
+      // Reassemble soft-wrapped fragments before checking the translation marker.
+      value += fragment
+    }
     values.push(['AX InlineTextBox name', value])
+  }
   assert(
     values.some(([, v]) => v.trim()),
     'No rendered messages',
@@ -216,6 +235,30 @@ async function violations(page) {
     .map(([where]) => 'I18N-RUNTIME ' + where)
     .sort()
 }
+
+function clippedText(name, ...parts) {
+  const nodes = [
+    { nodeId: '1', role: { value: 'StaticText' }, name: { value: name } },
+    ...parts.map((value) => ({
+      parentId: '1',
+      role: { value: 'InlineTextBox' },
+      name: { value },
+    })),
+  ]
+  return textViolations(nodes, new Set(), [])
+}
+
+const translated = mark('title')
+const prefix = translated.slice(0, 5)
+assert.deepEqual(clippedText(translated, translated, prefix, '…'), [])
+assert.deepEqual(clippedText(translated, prefix + '…'), [])
+assert.deepEqual(clippedText('Save', 'Sa…'), [
+  'I18N-RUNTIME AX StaticText name',
+])
+assert.deepEqual(clippedText(translated, 'Sa…'), [
+  'I18N-RUNTIME AX InlineTextBox name',
+])
+assert.deepEqual(clippedText(translated, prefix, translated.slice(5)), [])
 
 const origin = 'http://127.0.0.1'
 const browser = await chromium.launch()

@@ -17,7 +17,7 @@ const renderer = [
   'react',
   '@aster/ui',
   '@aster/tokens',
-  '@tanstack/react-virtual',
+  '@tanstack/virtual-core',
 ]
 const matrix = {
   web: [
@@ -71,7 +71,7 @@ const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
   'split-pane': ['react-resizable-panels'],
-  candidates: ['@tanstack/react-virtual'],
+  candidates: ['@tanstack/virtual-core'],
 }
 const testInput =
   /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
