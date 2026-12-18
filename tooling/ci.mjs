@@ -28,7 +28,8 @@ const sequences = {
   foundation:
     common +
     'chromium check:workspace tokens:check test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:ci-policy check:css check:i18n check:chunks test:components',
-  browser: common + 'baselines browsers build build:storybook shard upload',
+  browser:
+    common + 'baselines browsers build build:storybook shard upload failures',
   gate: 'status ' + common + 'download ci:required',
   inventory: common + 'check:supply-chain upload',
 }
@@ -54,6 +55,24 @@ const actions = {
     'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333',
 }
 function validateStep(step, role, job, path) {
+  if (role === 'failures') {
+    assert(job === 'browser', 'CI_POLICY ' + path)
+    compare(
+      step,
+      {
+        if: 'failure()',
+        uses: actions.upload,
+        with: {
+          'if-no-files-found': 'ignore',
+          name: 'browser-failures-${{ matrix.shard }}',
+          path: 'test-results/**/*.png',
+          'retention-days': 7,
+        },
+      },
+      path,
+    )
+    return
+  }
   if (Object.hasOwn(actions, role)) {
     const options = {
       checkout: { 'persist-credentials': false },
@@ -339,7 +358,7 @@ if (mode === 'test') {
       'CI_TRIGGER ci.yml#/on/' + key,
     )
   const mutations = json('tooling/fixtures/ci.json')
-  assert.equal(mutations.length, 10)
+  assert.equal(mutations.length, 21)
   for (const [rule, field, value] of mutations) {
     const [file, ...keys] = field.split('/')
     const message = rule + ' ' + file + '.yml#/' + keys.join('/')
@@ -354,6 +373,16 @@ if (mode === 'test') {
   reordered.ci.jobs = Object.fromEntries(
     Object.entries(actual.ci.jobs).reverse(),
   )
+  reordered.ci.jobs.browser.steps[10] = {
+    if: 'failure()',
+    uses: actions.upload,
+    with: {
+      name: 'browser-failures-${{ matrix.shard }}',
+      path: 'test-results/**/*.png',
+      'retention-days': 7,
+      'if-no-files-found': 'ignore',
+    },
+  }
   validate(reordered)
   for (const path of projects) {
     const prefix = path === '.' ? '' : path + '/'
