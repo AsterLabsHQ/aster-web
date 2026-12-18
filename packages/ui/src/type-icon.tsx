@@ -6,6 +6,7 @@ import {
   CircleCheck,
   Flag,
   House,
+  ListTodo,
   RefreshCw,
 } from '@aster/ui/icons'
 import { cva } from 'class-variance-authority'
@@ -14,6 +15,7 @@ const glyphs = {
   home: House,
   requirement: CircleCheck,
   defect: Bug,
+  task: ListTodo,
   iteration: RefreshCw,
   version: Bookmark,
   topic: Flag,
@@ -33,6 +35,7 @@ const tile = cva(
         home: 'bg-type-home',
         requirement: 'bg-type-requirement',
         defect: 'bg-type-defect',
+        task: 'bg-type-task',
         iteration: 'bg-type-iteration',
         version: 'bg-type-version',
         topic: 'bg-type-topic',

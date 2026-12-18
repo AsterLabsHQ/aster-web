@@ -49,7 +49,7 @@ The owned controls are local Base UI wrappers. No shadcn registry templates have
 
   Express mutually exclusive states as cva compound variants.
 
-- **Density and theme scopes:** The target shell resolves the system preference on `html`. The demo starts light and switches locally. Only `--row-h` follows density today, including the brand mark. Named button and input heights stay fixed. `data-density` and `data-theme` on a scope element switch CSS variables such as `--row-h`. Floating surfaces portal into the current scope's internal host, never into bare `body`. Virtual lists measure their own scope and re-measure on density or font change, keeping the focus anchor.
+- **Density and theme scopes:** The target shell resolves the system preference on `html`. The demo starts light and switches locally. Today `--row-h` (including the brand mark) and the timeline row metrics (`--timeline-bar-h`, `--timeline-bar-gap`, `--timeline-lane-pad`) follow density. Named button and input heights stay fixed. `data-density` and `data-theme` on a scope element switch CSS variables such as `--row-h`. Floating surfaces portal into the current scope's internal host, never into bare `body`. Virtual lists measure their own scope and re-measure on density or font change, keeping the focus anchor.
 - Variants are defined with cva inside this package only. There is exactly one `cn` (pinned clsx + tailwind-merge).
 
 Add and test custom conflict groups when custom utilities require them.

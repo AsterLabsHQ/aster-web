@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolveTokens, read, resolveThemes } from './resolve.mjs'
 import { contrast, pairs, ratio } from './contrast.mjs'
+import { buildInventory } from './inventory.mjs'
 
 // Pin the original contract independently of the expandable rule table.
 function referencePairs(expanded) {
@@ -48,6 +49,26 @@ function referencePairs(expanded) {
   requirePairs('selected-foreground', 'border', 3)
   requirePairs('tooltip-foreground', 'tooltip')
   requirePairs('destructive-foreground', 'destructive-hover')
+  requirePairs('type-foreground', 'type-task', 3)
+  requirePairs(
+    'foreground muted-foreground',
+    'timeline-nonworking timeline-bar',
+  )
+  requirePairs(
+    'ring',
+    'table-row-hover table-row-selected timeline-nonworking timeline-bar',
+    3,
+  )
+  requirePairs(
+    'border-strong',
+    'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
+    3,
+  )
+  requirePairs(
+    'timeline-today',
+    'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
+    3,
+  )
   for (const pair of baseline)
     assert.ok(actual.has(pair), 'TOKEN_PAIRS contrast.json:1 restore ' + pair)
 }
@@ -100,6 +121,63 @@ export function fixtures(palette, themes) {
     () => resolveThemes(resolver),
     (e) => e.message.startsWith('TOKEN_RESOLVER theme.resolver.json:1'),
   )
+  const mutateComponent = (mutate) =>
+    buildInventory(
+      resolveThemes(read('theme.resolver.json'), (file) => {
+        const source = read(file)
+        if (file === 'component.tokens.json') mutate(source.component)
+        return source
+      }),
+    )
+  // Missing density key
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        delete component['timeline-bar'].compact
+      }),
+    /TOKEN_FORMAT component\.timeline-bar match exact density keys/,
+  )
+  // Extra / misspelled density key (e.g. compact -> compcat)
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-bar'].compcat = component['timeline-bar'].compact
+        delete component['timeline-bar'].compact
+      }),
+    /TOKEN_FORMAT component\.timeline-bar match exact density keys/,
+  )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-bar'].cozy = {
+          $type: 'dimension',
+          $value: { value: 32, unit: 'px' },
+        }
+      }),
+    /TOKEN_FORMAT component\.timeline-bar match exact density keys/,
+  )
+  // Zero and negative dimensions
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-bar'].compact.$value.value = 0
+      }),
+    /TOKEN_FORMAT component\.timeline-bar\.compact supply a positive dimension/,
+  )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-header'].$value.value = 0
+      }),
+    /TOKEN_FORMAT component\.timeline-header supply a positive dimension/,
+  )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-lane-pad'].compact.$value.value = -2
+      }),
+    /TOKEN_FORMAT component\.timeline-lane-pad\.compact supply a positive dimension/,
+  )
   const config = read('contrast.json')
   const expanded = pairs(palette, config)
   referencePairs(expanded)
@@ -111,6 +189,14 @@ export function fixtures(palette, themes) {
     'solidTagFocus',
     'iconButtonPressed',
     'sectionTabIndicator',
+    'timelineBarText',
+    'timelineBarMuted',
+    'timelineNonworkingMuted',
+    'timelineTodayLine',
+    'timelineFocusIndicator',
+    'timelineDiamondOutline',
+    'timelineMarkOutline',
+    'timelineMarkFocus',
   ])
   assert.deepEqual(config.control.states.sectionTabIndicator, [
     'selected-foreground',

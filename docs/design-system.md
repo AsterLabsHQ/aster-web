@@ -53,39 +53,40 @@ Rules:
 ### Themes and density
 
 - The target shell resolves the system preference and sets `data-theme="light"` or `"dark"` on `<html>`. The demo starts light and toggles the local Scope. Each theme sets `color-scheme` for native controls and scrollbars.
-- The target density setting affects rows and controls while keeping type size fixed. Today `data-density="comfortable"` or `"compact"` changes only `--row-h`, also used by the brand mark. Button and input heights stay on their named steps.
+- The target density setting affects rows and controls while keeping type size fixed. Today `data-density="comfortable"` or `"compact"` changes `--row-h` (also used by the brand mark) and the timeline row metrics (`--timeline-bar-h`, `--timeline-bar-gap` and `--timeline-lane-pad`). Button and input heights stay on their named steps.
 - Every semantic role has a value in both themes. A role that is the same in both themes still names its primitive twice.
 
 ## 2. Color roles
 
-| Group           | Role                                                                                                                                 | Use                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Surfaces        | `background`                                                                                                                         | The work area behind blocks, tables and board columns.                                                                                       |
-|                 | `shell`                                                                                                                              | The app frame and the rail.                                                                                                                  |
-|                 | `shell-hover`                                                                                                                        | Hover fill on `shell`, such as rail items.                                                                                                   |
-|                 | `sidebar`                                                                                                                            | The sidebar panel.                                                                                                                           |
-|                 | `card`                                                                                                                               | Blocks, cards, the table body and metric cards.                                                                                              |
-|                 | `popover`                                                                                                                            | Floating surfaces: drawer, dialog, popover, menu and toast.                                                                                  |
-|                 | `tooltip`, `tooltip-foreground`                                                                                                      | Passive floating tooltip labels, inverted from panels.                                                                                       |
-|                 | `sunken`                                                                                                                             | Recessed areas inside a card: the table header, the node-graph area and read-only boxes.                                                     |
-|                 | `muted`, `muted-hover`                                                                                                               | Neutral chips and active view tabs. Active tabs use `muted-hover` on hover.                                                                  |
-|                 | `accent`                                                                                                                             | Hover and highlight fill for rows, menu items and ghost buttons. This is shadcn's meaning: a neutral highlight, not the brand color.         |
-|                 | `secondary`, `secondary-hover`                                                                                                       | Neutral filled buttons and their hover state.                                                                                                |
-|                 | `scrim`                                                                                                                              | Modal backdrop.                                                                                                                              |
-| Text            | `foreground` (and `card-`, `popover-`, `accent-`, `secondary-foreground`)                                                            | Primary text and values.                                                                                                                     |
-|                 | `muted-foreground`                                                                                                                   | Labels, metadata, counts, timestamps, empty values and secondary navigation text. This is the lightest text role.                            |
-|                 | `placeholder`                                                                                                                        | Input placeholders on `background`, `card`, `popover` and `sunken`.                                                                          |
-|                 | `faint-foreground`                                                                                                                   | Non-text marks only: disclosure chevrons, separator glyphs and empty-state art. It meets 3:1 and is never used for text.                     |
-| Lines           | `border`                                                                                                                             | Card, block and panel borders.                                                                                                               |
-|                 | `border-subtle`                                                                                                                      | Row separators, table column lines and inner dividers.                                                                                       |
-|                 | `border-strong`                                                                                                                      | Workflow nodes and connectors, and dashed add buttons.                                                                                       |
-|                 | `input`                                                                                                                              | Boundaries of inputs, checkboxes, radios and selects. Meets 3:1.                                                                             |
-|                 | `ring`                                                                                                                               | Focus-visible outline.                                                                                                                       |
-| Brand           | `primary`, `primary-hover`, `primary-foreground`                                                                                     | Primary buttons, the current node ring and the selected cell outline.                                                                        |
-|                 | `link`                                                                                                                               | Links.                                                                                                                                       |
-|                 | `selected`, `selected-hover`, `selected-foreground`                                                                                  | Selected navigation, chips, menus, pressed icon buttons and the active section tab underline. Pressed buttons use `selected-hover` on hover. |
-| Status          | `destructive`, `destructive-hover`, `warning`, `success`, `info`, each with `-foreground`, `-subtle` and `-text`                     | Destructive buttons and the unread badge (`destructive`). Risk and result text: overdue, due today, passed. Banners and inline messages.     |
-| Work item types | `type-requirement`, `type-defect`, `type-iteration`, `type-version`, `type-topic`, `type-chart`, `type-home`, plus `type-foreground` | Type icons only.                                                                                                                             |
+| Group           | Role                                                                                                                                              | Use                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surfaces        | `background`                                                                                                                                      | The work area behind blocks, tables and board columns.                                                                                       |
+|                 | `shell`                                                                                                                                           | The app frame and the rail.                                                                                                                  |
+|                 | `shell-hover`                                                                                                                                     | Hover fill on `shell`, such as rail items.                                                                                                   |
+|                 | `sidebar`                                                                                                                                         | The sidebar panel.                                                                                                                           |
+|                 | `card`                                                                                                                                            | Blocks, cards, the table body and metric cards.                                                                                              |
+|                 | `popover`                                                                                                                                         | Floating surfaces: drawer, dialog, popover, menu and toast.                                                                                  |
+|                 | `tooltip`, `tooltip-foreground`                                                                                                                   | Passive floating tooltip labels, inverted from panels.                                                                                       |
+|                 | `sunken`                                                                                                                                          | Recessed areas inside a card: the table header, the node-graph area and read-only boxes.                                                     |
+|                 | `muted`, `muted-hover`                                                                                                                            | Neutral chips and active view tabs. Active tabs use `muted-hover` on hover.                                                                  |
+|                 | `accent`                                                                                                                                          | Hover and highlight fill for rows, menu items and ghost buttons. This is shadcn's meaning: a neutral highlight, not the brand color.         |
+|                 | `secondary`, `secondary-hover`                                                                                                                    | Neutral filled buttons and their hover state.                                                                                                |
+|                 | `scrim`                                                                                                                                           | Modal backdrop.                                                                                                                              |
+| Text            | `foreground` (and `card-`, `popover-`, `accent-`, `secondary-foreground`)                                                                         | Primary text and values.                                                                                                                     |
+|                 | `muted-foreground`                                                                                                                                | Labels, metadata, counts, timestamps, empty values and secondary navigation text. This is the lightest text role.                            |
+|                 | `placeholder`                                                                                                                                     | Input placeholders on `background`, `card`, `popover` and `sunken`.                                                                          |
+|                 | `faint-foreground`                                                                                                                                | Non-text marks only: disclosure chevrons, separator glyphs and empty-state art. It meets 3:1 and is never used for text.                     |
+| Lines           | `border`                                                                                                                                          | Card, block and panel borders.                                                                                                               |
+|                 | `border-subtle`                                                                                                                                   | Row separators, table column lines and inner dividers.                                                                                       |
+|                 | `border-strong`                                                                                                                                   | Workflow nodes and connectors, and dashed add buttons.                                                                                       |
+|                 | `input`                                                                                                                                           | Boundaries of inputs, checkboxes, radios and selects. Meets 3:1.                                                                             |
+|                 | `ring`                                                                                                                                            | Focus-visible outline.                                                                                                                       |
+| Brand           | `primary`, `primary-hover`, `primary-foreground`                                                                                                  | Primary buttons, the current node ring and the selected cell outline.                                                                        |
+|                 | `link`                                                                                                                                            | Links.                                                                                                                                       |
+|                 | `selected`, `selected-hover`, `selected-foreground`                                                                                               | Selected navigation, chips, menus, pressed icon buttons and the active section tab underline. Pressed buttons use `selected-hover` on hover. |
+| Status          | `destructive`, `destructive-hover`, `warning`, `success`, `info`, each with `-foreground`, `-subtle` and `-text`                                  | Destructive buttons and the unread badge (`destructive`). Risk and result text: overdue, due today, passed. Banners and inline messages.     |
+| Work item types | `type-requirement`, `type-defect`, `type-task`, `type-iteration`, `type-version`, `type-topic`, `type-chart`, `type-home`, plus `type-foreground` | Type icons, timeline 3 px start edges, narrow timeline date marks and milestone diamonds.                                                    |
+| Timeline        | `timeline-nonworking`, `timeline-today`, `timeline-bar`                                                                                           | Non-working day column fill, today vertical rule and scheduled bar surface.                                                                  |
 
 Rules:
 
@@ -150,7 +151,15 @@ Type steps are named for the role the text plays. Each step carries its own line
 | `h-control-lg` | 36     | Form inputs, the comment composer              |
 | `h-control-xl` | 44     | Quick-create tiles, the space switcher         |
 
-**Rows:** `--row-h` is 40 in comfortable density and 32 in compact density. The table header is 36 in both.
+**Rows and timeline sizing:** `--row-h` is 40 in comfortable density and 32 in compact density. The single-tier table header is 36 in both. Timeline dimension tokens scale by density and root font size and are always measured from CSS probes in scope:
+
+| Token                 | Comfortable | Compact | Use                                             |
+| --------------------- | ----------- | ------- | ----------------------------------------------- |
+| `--timeline-header-h` | 56          | 56      | Two-tier timeline and split-mode grid header    |
+| `--timeline-group-h`  | 44          | 44      | Group row height                                |
+| `--timeline-bar-h`    | 28          | 24      | Scheduled bar face height                       |
+| `--timeline-bar-gap`  | 4           | 4       | Vertical gap between stacked sub-lanes          |
+| `--timeline-lane-pad` | 6           | 4       | Top and bottom lane padding inside packed lanes |
 
 **Radius:**
 
@@ -207,7 +216,7 @@ Panels on `shell` use a `border`, not a shadow.
 - Do not use other icon sets, icon fonts, emoji or copied SVG in product UI. The logo lives inside `@aster/ui`.
 - To add a glyph, add it to the curated set together with its entry in the icon gallery story.
 
-Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`.
+Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`.
 
 Type glyphs:
 
@@ -216,6 +225,7 @@ Type glyphs:
 | home        | `House`       |
 | requirement | `CircleCheck` |
 | defect      | `Bug`         |
+| task        | `ListTodo`    |
 | iteration   | `RefreshCw`   |
 | version     | `Bookmark`    |
 | topic       | `Flag`        |
@@ -357,6 +367,15 @@ Type glyphs:
 - The composer is pinned to the bottom of the drawer. It shows the current user's avatar and an input with the placeholder "写评论，@ 提及成员或智能体".
 - Comment bodies are `text-body-lg`.
 - Activity lines are `text-caption` in `muted-foreground`, with actor names in `foreground`.
+
+### Timeline and Gantt
+
+- **Container and headers:** `card` with `border` and `rounded-md`. A single native vertical scroller owns vertical movement; the two-tier time header, lane heading and split-mode grid `thead` stick at `top-0` (`--timeline-header-h`). Separate bottom horizontal scrollbar strips sit outside the vertical scroller.
+- **Calendar marks:** Non-working days from the caller calendar fill `timeline-nonworking` (preserving 1 px isolated holidays without dividing borders). Today highlights its lower header tick (`selected` / `selected-foreground`) and draws a 2 px `timeline-today` rule above non-working shading and behind opaque bar faces and milestone halos.
+- **Bars:** Opaque `timeline-bar` surface with a 1 px `border`, `rounded-xs`, and a 3 px start edge in `type-<kind>`. Height is `--timeline-bar-h`.
+- **Content priority:** Reserve title readability first. As painted bar width narrows, progressively drop trailing `CountBadge`, then the `StatusDot` + node pair, then replace the text type `Tag` with a small `TypeIcon` (`sm`, 18 px), then show title only, and finally draw a plain date mark when no text fits. Full unwrapped values (type, stage, count, filter state, owner, estimate, schedule, dependencies) always live in the scrollable bar detail card.
+- **Dimmed and milestone states:** Bars outside the active filter use opaque `sunken` fill, `border-subtle`, `muted-foreground` text and `border-strong` edges (never reducing text or diamond opacity). Milestones render as rotated 12 px diamonds (`rotate-45`) with a `border-strong` outline inside an opaque `card` gap halo.
+- **Focus:** Active keyboard bars use a 2 px `ring` outline verified at ≥ 3:1 against `timeline-bar`, `sunken`, `accent`, `card` and `timeline-nonworking`.
 
 ### Space home
 

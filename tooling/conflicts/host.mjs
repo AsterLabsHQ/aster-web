@@ -119,6 +119,13 @@ function registered(file, setter, checker) {
   )
 }
 
+const PAN_BRIDGE = 'packages/ui/src/pan-bridge.ts'
+const PAN_MEMBERS = new Set([
+  'addEventListener',
+  'removeEventListener',
+  'scrollLeft',
+])
+
 const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
@@ -127,8 +134,248 @@ const grants = {
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',
+  [PAN_BRIDGE]:
+    'WheelEvent.deltaX WheelEvent.deltaY WheelEvent.deltaMode MouseEvent.shiftKey MouseEvent.ctrlKey MouseEvent.metaKey',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
+}
+
+function enclosingFn(node) {
+  for (let cur = node.parent; cur; cur = cur.parent)
+    if (ts.isFunctionLike(cur)) return cur
+}
+
+function isWithin(node, ancestor) {
+  for (let cur = node; cur; cur = cur.parent) if (cur === ancestor) return true
+  return false
+}
+
+function directParam(id, ownerFn, checker) {
+  if (!ts.isIdentifier(id)) return
+  const sym = checker.getSymbolAtLocation(id)
+  if (!sym || sym.declarations?.length !== 1) return
+  const [decl] = sym.declarations
+  if (
+    !ts.isParameter(decl) ||
+    decl.parent !== ownerFn ||
+    decl.dotDotDotToken ||
+    !ts.isIdentifier(decl.name)
+  )
+    return
+  return sym
+}
+
+function isPassiveOnly(node) {
+  if (!ts.isObjectLiteralExpression(node) || node.properties.length !== 1)
+    return false
+  const [prop] = node.properties
+  return (
+    ts.isPropertyAssignment(prop) &&
+    ((ts.isIdentifier(prop.name) && prop.name.text === 'passive') ||
+      (ts.isStringLiteral(prop.name) && prop.name.text === 'passive')) &&
+    prop.initializer.kind === ts.SyntaxKind.TrueKeyword
+  )
+}
+
+function isWriteTarget(node) {
+  let cur = node
+  while (cur.parent) {
+    const p = cur.parent
+    if (
+      ts.isParenthesizedExpression(p) ||
+      ts.isArrayLiteralExpression(p) ||
+      ts.isObjectLiteralExpression(p) ||
+      ts.isSpreadElement(p) ||
+      ts.isShorthandPropertyAssignment(p) ||
+      (ts.isPropertyAssignment(p) && p.initializer === cur)
+    ) {
+      cur = p
+      continue
+    }
+    if (
+      ts.isBinaryExpression(p) &&
+      p.left === cur &&
+      p.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      p.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+    )
+      return true
+    if (
+      (ts.isPrefixUnaryExpression(p) &&
+        (p.operator === ts.SyntaxKind.PlusPlusToken ||
+          p.operator === ts.SyntaxKind.MinusMinusToken)) ||
+      ts.isPostfixUnaryExpression(p)
+    )
+      return true
+    if (
+      (ts.isForInStatement(p) || ts.isForOfStatement(p)) &&
+      p.initializer === cur
+    )
+      return true
+    return false
+  }
+  return false
+}
+
+function isReassigned(sym, ownerFn, checker) {
+  let mutated = false
+  function walk(node) {
+    if (mutated) return
+    if (
+      ts.isIdentifier(node) &&
+      checker.getSymbolAtLocation(node) === sym &&
+      isWriteTarget(node)
+    ) {
+      mutated = true
+      return
+    }
+    ts.forEachChild(node, walk)
+  }
+  if (ownerFn.body) walk(ownerFn.body)
+  return mutated
+}
+
+// Match only the exact pan-bridge shape by TypeScript symbol identity.
+function collectPanBridge(file, source, checker) {
+  const approved = new Map()
+  if (file !== PAN_BRIDGE) return approved
+  const bridges = []
+  function inspectFn(fn) {
+    if (!fn.body) return
+    const adds = [],
+      removes = [],
+      scrolls = []
+    let invalid = false
+    function walk(node) {
+      if (ts.isPropertyAccessExpression(node) && !ts.isOptionalChain(node)) {
+        const name = node.name.text
+        if (name === 'addEventListener') adds.push(node)
+        else if (name === 'removeEventListener') removes.push(node)
+        else if (name === 'scrollLeft') scrolls.push(node)
+      } else if (ts.isElementAccessExpression(node)) {
+        const arg = node.argumentExpression
+        if (
+          ts.isStringLiteral(arg)
+            ? PAN_MEMBERS.has(arg.text)
+            : !ts.isNumericLiteral(arg)
+        )
+          invalid = true
+      } else if (
+        ts.isBindingElement(node) &&
+        ts.isObjectBindingPattern(node.parent)
+      ) {
+        const prop = (
+          node.propertyName?.expression ??
+          node.propertyName ??
+          node.name
+        ).text
+        if (PAN_MEMBERS.has(prop)) invalid = true
+      }
+      ts.forEachChild(node, walk)
+    }
+    walk(fn.body)
+    if (
+      invalid ||
+      adds.length !== 1 ||
+      removes.length !== 1 ||
+      scrolls.length !== 1
+    )
+      return
+    const [addMember] = adds
+    const [removeMember] = removes
+    const [scrollMember] = scrolls
+    const addCall = addMember.parent
+    if (
+      !ts.isCallExpression(addCall) ||
+      ts.isOptionalChain(addCall) ||
+      addCall.expression !== addMember ||
+      addCall.arguments.length !== 3 ||
+      enclosingFn(addCall) !== fn
+    )
+      return
+    const surfaceSym = directParam(addMember.expression, fn, checker)
+    if (!surfaceSym) return
+    const [addEvent, addHandler, addOptions] = addCall.arguments
+    if (
+      !ts.isStringLiteral(addEvent) ||
+      addEvent.text !== 'wheel' ||
+      !ts.isIdentifier(addHandler) ||
+      !isPassiveOnly(addOptions)
+    )
+      return
+    const handlerSym = checker.getSymbolAtLocation(addHandler)
+    if (!handlerSym || handlerSym.declarations?.length !== 1) return
+    const [handlerDecl] = handlerSym.declarations
+    if (
+      !ts.isFunctionDeclaration(handlerDecl) ||
+      !handlerDecl.body ||
+      enclosingFn(handlerDecl) !== fn
+    )
+      return
+    const removeCall = removeMember.parent
+    if (
+      !ts.isCallExpression(removeCall) ||
+      ts.isOptionalChain(removeCall) ||
+      removeCall.expression !== removeMember ||
+      removeCall.arguments.length !== 2 ||
+      isWithin(removeCall, handlerDecl)
+    )
+      return
+    if (
+      !ts.isIdentifier(removeMember.expression) ||
+      checker.getSymbolAtLocation(removeMember.expression) !== surfaceSym
+    )
+      return
+    const [removeEvent, removeHandler] = removeCall.arguments
+    if (
+      !ts.isStringLiteral(removeEvent) ||
+      removeEvent.text !== 'wheel' ||
+      !ts.isIdentifier(removeHandler) ||
+      checker.getSymbolAtLocation(removeHandler) !== handlerSym
+    )
+      return
+    if (enclosingFn(scrollMember) !== handlerDecl) return
+    const stripSym = directParam(scrollMember.expression, fn, checker)
+    if (!stripSym || stripSym === surfaceSym) return
+    const assign = scrollMember.parent
+    if (
+      !ts.isBinaryExpression(assign) ||
+      assign.operatorToken.kind !== ts.SyntaxKind.PlusEqualsToken ||
+      assign.left !== scrollMember ||
+      !ts.isExpressionStatement(assign.parent)
+    )
+      return
+    if (
+      isReassigned(surfaceSym, fn, checker) ||
+      isReassigned(stripSym, fn, checker) ||
+      isReassigned(handlerSym, fn, checker)
+    )
+      return
+    bridges.push([
+      [addMember, 'add'],
+      [removeMember, 'remove'],
+      [scrollMember, 'scrollLeft'],
+    ])
+  }
+  function visitFns(node) {
+    if (ts.isFunctionLike(node)) inspectFn(node)
+    ts.forEachChild(node, visitFns)
+  }
+  visitFns(source)
+  if (bridges.length === 1)
+    for (const [node, kind] of bridges[0]) approved.set(node, kind)
+  return approved
+}
+
+function panBridgeMember(approved, member, key) {
+  const kind = approved.get(member)
+  if (kind === 'add')
+    return /^(?:EventTarget|Element|HTMLElement)\.addEventListener$/.test(key)
+  if (kind === 'remove')
+    return /^(?:EventTarget|Element|HTMLElement)\.removeEventListener$/.test(
+      key,
+    )
+  if (kind === 'scrollLeft') return key === 'Element.scrollLeft'
+  return false
 }
 const dom = (d) =>
   /\/lib\.dom(?:\.[^/]+)?\.d\.ts$/.test(d.getSourceFile().fileName)
@@ -175,7 +422,8 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
         : [])
     const receivers = new Map(),
       issues = new Map(),
-      styles = new Set()
+      styles = new Set(),
+      panBridge = collectPanBridge(file, source, checker)
     function deny(n, detail, id = 'ARCH-DOM') {
       const start = n.getStart()
       const { line, character } = source.getLineAndCharacterOfPosition(start)
@@ -195,6 +443,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           '.' +
           d.name?.getText()
         if (allowed.includes(key)) continue
+        if (panBridgeMember(panBridge, n, key)) continue
         if (
           key === 'CSSStyleDeclarationBase.setProperty' &&
           ts.isPropertyAccessExpression(n) &&

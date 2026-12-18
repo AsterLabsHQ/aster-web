@@ -12,21 +12,50 @@ import {
   useLayoutEffect,
   useState,
   useSyncExternalStore,
-  type RefObject,
 } from 'react'
 import { mountedIndices, type Bounds } from './navigation'
 
 type Axis = Virtualizer<HTMLElement, HTMLElement>
-type Snapshot = {
-  readonly items: readonly Readonly<VirtualItem>[]
+
+export type WindowItem = Readonly<VirtualItem>
+
+export type WindowSnapshot = {
+  readonly items: readonly WindowItem[]
   readonly count: number
   readonly totalSize: number
   readonly range: Readonly<Bounds> | null
+  readonly offset: number
+}
+
+export type WindowAxis = {
+  readonly measureElement: (element: HTMLElement | null) => void
+  readonly measure: () => void
+  readonly scrollToIndex: (
+    index: number,
+    align?: 'auto' | 'start' | 'center' | 'end',
+  ) => void
+  readonly scrollToOffset: (offset: number) => void
+  readonly revealRange: (start: number, end: number) => void
+  readonly revealItemSubRange: (
+    index: number,
+    subStart: number,
+    subEnd: number,
+  ) => void
 }
 
 export function createWindowStore() {
-  let snapshot: Snapshot = { items: [], count: -1, totalSize: 0, range: null }
+  let snapshot: WindowSnapshot = {
+    items: [],
+    count: -1,
+    totalSize: 0,
+    range: null,
+    offset: 0,
+  }
   const listeners = new Set<() => void>()
+
+  function notify() {
+    for (const listener of listeners) listener()
+  }
 
   function subscribe(listener: () => void) {
     listeners.add(listener)
@@ -40,6 +69,7 @@ export function createWindowStore() {
     totalSize: number,
     range: Bounds | null,
     count: number,
+    offset = snapshot.offset,
   ) {
     // Virtual Core can reuse measurement storage between layouts.
     snapshot = {
@@ -47,8 +77,15 @@ export function createWindowStore() {
       count,
       totalSize,
       range: range === null ? null : { ...range },
+      offset,
     }
-    for (const listener of listeners) listener()
+    notify()
+  }
+
+  function setOffset(offset: number) {
+    if (snapshot.offset === offset) return
+    snapshot = { ...snapshot, offset }
+    notify()
   }
 
   function onChange(instance: Axis) {
@@ -58,48 +95,161 @@ export function createWindowStore() {
       instance.getTotalSize(),
       instance.range,
       instance.options.count,
+      instance.scrollOffset ?? 0,
     )
   }
 
-  return { subscribe, getSnapshot: () => snapshot, publish, onChange }
+  return {
+    subscribe,
+    getSnapshot: () => snapshot,
+    publish,
+    setOffset,
+    onChange,
+  }
+}
+
+export function useObservedRef<T extends HTMLElement = HTMLElement>() {
+  const [node, setNode] = useState<T | null>(null)
+  return { node, attach: setNode }
+}
+
+const ZERO_RECT: Rect = { width: 0, height: 0 }
+
+function createRectStore() {
+  let current: { readonly element: HTMLElement | null; readonly rect: Rect } = {
+    element: null,
+    rect: ZERO_RECT,
+  }
+  const listeners = new Set<() => void>()
+  function notify() {
+    for (const listener of listeners) listener()
+  }
+  function subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+  function getSnapshot() {
+    return current
+  }
+  function update(element: HTMLElement, rect: Rect) {
+    if (
+      current.element === element &&
+      current.rect.width === rect.width &&
+      current.rect.height === rect.height
+    )
+      return
+    current = { element, rect }
+    notify()
+  }
+  function clear(element: HTMLElement) {
+    if (current.element !== element) return
+    current = { element: null, rect: ZERO_RECT }
+    notify()
+  }
+  return { subscribe, getSnapshot, update, clear }
 }
 
 // Core owns the lifecycle of the size observer even for non-scrolling probes.
-export function useRect(ref: RefObject<HTMLElement | null>) {
-  const [rect, setRect] = useState<Rect>({ width: 0, height: 0 })
+export function useRect(element: HTMLElement | null): Rect {
+  const [store] = useState(createRectStore)
   useLayoutEffect(() => {
+    if (element === null) return
     const observer = new Virtualizer<HTMLElement, HTMLElement>({
       count: 0,
       estimateSize: () => 0,
-      getScrollElement: () => ref.current,
+      getScrollElement: () => element,
       scrollToFn: () => undefined,
       observeElementOffset: () => undefined,
-      observeElementRect: (instance) => observeElementRect(instance, setRect),
+      useAnimationFrameWithResizeObserver: true,
+      observeElementRect: (instance) =>
+        observeElementRect(instance, (next) => {
+          store.update(element, next)
+        }),
     })
     const dispose = observer._didMount()
     observer._willUpdate()
-    return dispose
-  }, [ref])
-  return rect
+    return () => {
+      dispose()
+      store.clear(element)
+    }
+  }, [element, store])
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  return state.element === element ? state.rect : ZERO_RECT
+}
+
+export function computeRevealOffset(
+  rangeStart: number,
+  rangeEnd: number,
+  viewStart: number,
+  viewportSize: number,
+): number | null {
+  if (viewportSize <= 0) return null
+  const viewEnd = viewStart + viewportSize
+  if (rangeStart >= viewStart && rangeEnd <= viewEnd) return null
+  const span = rangeEnd - rangeStart
+  const target =
+    span >= viewportSize || rangeStart < viewStart
+      ? rangeStart
+      : rangeEnd - viewportSize
+  return Math.max(0, target)
+}
+
+function revealBounds(
+  instance: Axis,
+  viewportSize: number,
+  rangeStart: number,
+  rangeEnd: number,
+) {
+  const next = computeRevealOffset(
+    rangeStart,
+    rangeEnd,
+    instance.scrollOffset ?? 0,
+    viewportSize,
+  )
+  if (next !== null) instance.scrollToOffset(next)
 }
 
 function createViewport() {
   let notify: ((rect: Rect) => void) | undefined
+  let current: Rect = { width: 0, height: 0 }
   return {
     observe: (_: Axis, callback: (rect: Rect) => void) => {
       notify = callback
+      if (current.width > 0 || current.height > 0) callback(current)
       return () => {
         notify = undefined
       }
     },
     resize: (width: number, height: number) => {
-      notify?.({ width, height })
+      current = { width, height }
+      notify?.(current)
+    },
+    size: (horizontal: boolean) =>
+      horizontal ? current.width : current.height,
+  }
+}
+
+function createOffsetObserver() {
+  let listener: ((offset: number) => void) | undefined
+  return {
+    observe: (inst: Axis, cb: (offset: number, isScrolling: boolean) => void) =>
+      observeElementOffset(inst, (offset, isScrolling) => {
+        listener?.(offset)
+        cb(offset, isScrolling)
+      }),
+    setListener: (next: (offset: number) => void) => {
+      listener = next
+    },
+    reset: () => {
+      listener?.(0)
     },
   }
 }
 
 export function useWindow(
-  ref: RefObject<HTMLElement | null>,
+  element: HTMLElement | null,
   count: number,
   active: number,
   estimateSize: (index: number) => number,
@@ -107,49 +257,95 @@ export function useWindow(
   size: number,
   horizontal: boolean,
   measurementKey: string,
-) {
+  onOffset?: (offset: number) => void,
+): { readonly axis: WindowAxis; readonly view: WindowSnapshot } {
   const [store] = useState(createWindowStore)
   const rangeExtractor = useCallback(
     (range: Range) => mountedIndices(range, active),
     [active],
   )
   const [viewport] = useState(createViewport)
+  const [offsetObserver] = useState(createOffsetObserver)
   const options = {
     count,
     horizontal,
-    getScrollElement: () => null,
+    getScrollElement: () => element,
     estimateSize,
-    enabled: size > 0,
+    enabled: element !== null && size > 0,
     overscan,
     rangeExtractor,
     observeElementRect: viewport.observe,
-    observeElementOffset,
+    observeElementOffset: offsetObserver.observe,
     scrollToFn: elementScroll,
+    useAnimationFrameWithResizeObserver: true,
     onChange: store.onChange,
   }
   const [instance] = useState(
     () => new Virtualizer<HTMLElement, HTMLElement>(options),
   )
-  const [axis] = useState(() => ({
-    measureElement: (element: HTMLElement | null) => {
-      instance.measureElement(element)
+  const [axis] = useState<WindowAxis>(() => ({
+    measureElement: (target: HTMLElement | null) => {
+      instance.measureElement(target)
     },
     measure: () => {
       instance.measure()
     },
-    scrollToIndex: (index: number, align: 'auto' | 'end' = 'auto') => {
+    scrollToIndex: (
+      index: number,
+      align: 'auto' | 'start' | 'center' | 'end' = 'auto',
+    ) => {
       instance.scrollToIndex(index, { align })
     },
     scrollToOffset: (offset: number) => {
       instance.scrollToOffset(offset)
     },
+    revealRange: (start: number, end: number) => {
+      revealBounds(
+        instance,
+        viewport.size(instance.options.horizontal),
+        start,
+        end,
+      )
+    },
+    revealItemSubRange: (index: number, subStart: number, subEnd: number) => {
+      if (index < 0 || index >= instance.options.count) return
+      const mounted = instance
+        .getVirtualItems()
+        .find((item) => item.index === index)
+      const itemStart =
+        mounted?.start ?? instance.getOffsetForIndex(index, 'start')?.[0]
+      if (itemStart === undefined) {
+        instance.scrollToIndex(index, { align: 'auto' })
+        return
+      }
+      revealBounds(
+        instance,
+        viewport.size(instance.options.horizontal),
+        itemStart + subStart,
+        itemStart + subEnd,
+      )
+    },
   }))
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot)
 
   useLayoutEffect(() => {
-    instance.setOptions({ ...options, getScrollElement: () => ref.current })
+    offsetObserver.setListener((offset) => {
+      onOffset?.(offset)
+      if (horizontal) store.setOffset(offset)
+    })
+    instance.setOptions(options)
   })
-  useLayoutEffect(() => instance._didMount(), [instance])
+  useLayoutEffect(() => {
+    if (element === null) {
+      offsetObserver.reset()
+      store.setOffset(0)
+      instance._willUpdate()
+      return
+    }
+    const dispose = instance._didMount()
+    instance._willUpdate()
+    return dispose
+  }, [instance, element, store, offsetObserver])
   useLayoutEffect(() => {
     instance._willUpdate()
   })
@@ -166,6 +362,7 @@ export function useWindow(
   }, [
     store,
     instance,
+    element,
     active,
     count,
     horizontal,

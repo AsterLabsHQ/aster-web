@@ -65,6 +65,7 @@ export const colors = [
   'type-foreground',
   'type-requirement',
   'type-defect',
+  'type-task',
   'type-iteration',
   'type-version',
   'type-topic',
@@ -108,6 +109,9 @@ export const colors = [
   'avatar-6-foreground',
   'table-row-hover',
   'table-row-selected',
+  'timeline-nonworking',
+  'timeline-today',
+  'timeline-bar',
 ] as const
 export type Color = (typeof colors)[number]
 export const optionHues = [
@@ -126,6 +130,7 @@ export type AvatarTint = (typeof avatarTints)[number]
 export const workItemTypes = [
   'requirement',
   'defect',
+  'task',
   'iteration',
   'version',
   'topic',

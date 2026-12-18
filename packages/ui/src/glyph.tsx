@@ -21,6 +21,7 @@ import {
   Inbox,
   LayoutGrid,
   Link,
+  ListTodo,
   Maximize2,
   Minus,
   Paperclip,
@@ -79,6 +80,7 @@ const glyphs = {
   Paperclip,
   ArrowUp,
   Calendar,
+  ListTodo,
   Minus,
 } satisfies Record<IconName, typeof Inbox>
 

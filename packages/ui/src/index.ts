@@ -30,6 +30,42 @@ export {
   useHandleFocus,
 } from './grid-parts'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
+export { horizontalWheelDelta } from './pan-bridge'
+export {
+  SplitPane,
+  SplitPaneMenu,
+  type SplitPaneMenuProps,
+  type SplitPaneMode,
+  type SplitPaneProps,
+} from './split-pane'
+export {
+  TimelineFrame,
+  TimelineLaneSidebar,
+  TimelineLaneHeaderRow,
+  TimelinePane,
+  TimelineUpperTick,
+  TimelineLowerTick,
+  TimelineNonWorkingColumn,
+  TimelineGridColumn,
+  TimelineRowPart,
+  TimelineRowPlaceholder,
+  TimelineBarPart,
+  TimelineStripRow,
+  TimelineHorizontalStrip,
+  TimelineStripSpacer,
+  TimelineStripGroup,
+  TimelineStripDivider,
+  useTimelineFocus,
+  useTimelineCard,
+  type TimelineBarTier,
+  type TimelineCardPayload,
+  type TimelineCardHandle,
+  type TimelineClusterCardItem,
+  type TimelineClusterCardPayload,
+  type TimelineClusterOverlay,
+  type TimelineItemCardPayload,
+  type TimelineLaneDisclosure,
+} from './timeline-parts'
 export { cn } from './cn'
 export { TypeIcon } from './type-icon'
 export { Tag, type TagProps } from './tag'

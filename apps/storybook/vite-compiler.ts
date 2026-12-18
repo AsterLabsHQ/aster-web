@@ -12,6 +12,8 @@ function compilerEvidence(): Plugin {
     'apps/storybook/src/grid.stories.tsx',
     'packages/grid/src/grid.tsx',
     'packages/grid/src/window.ts',
+    'apps/storybook/src/timeline.stories.tsx',
+    'packages/timeline/src/timeline.tsx',
   ]
   const verified = new Set<string>()
   return {

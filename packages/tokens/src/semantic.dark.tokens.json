@@ -126,6 +126,10 @@
         "$type": "color",
         "$value": "{primitive.category.crimson}"
       },
+      "type-task": {
+        "$type": "color",
+        "$value": "{primitive.blue.dark.9}"
+      },
       "type-iteration": {
         "$type": "color",
         "$value": "{primitive.indigo.dark.9}"

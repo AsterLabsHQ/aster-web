@@ -40,13 +40,28 @@ const grid = existsSync('packages/grid/package.json')
       cells.map((cell) => 'grid-' + name + '-' + cell),
     )
   : []
+const timelineStories = [
+  'plan-gantt',
+  'people-schedule',
+  'scales',
+  'scales-year',
+  'loading',
+  'empty',
+]
+const timeline = existsSync('packages/timeline/package.json')
+  ? timelineStories.flatMap((name) =>
+      cells.map((cell) => 'timeline-' + name + '-' + cell),
+    )
+  : []
 const baselines = engines.flatMap((engine) => [
   ...cells.flatMap((cell) =>
     ['shell', 'dialog'].map(
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[...galleries, ...grid].map((name) => engine + '/' + name + '.png'),
+  ...[...galleries, ...grid, ...timeline].map(
+    (name) => engine + '/' + name + '.png',
+  ),
 ])
 function checkFiles(files) {
   const missing = baselines.filter((file) => !files.includes(file))
@@ -83,7 +98,7 @@ function plan(matrix) {
       expected.push(...shell.map((title) => engine + '/shell.spec.ts/' + title))
     if (all)
       expected.push(
-        ...[...probes, ...galleries, ...grid].map(
+        ...[...probes, ...galleries, ...grid, ...timeline].map(
           (name) => engine + '/visual.spec.ts/' + name,
         ),
       )
@@ -122,7 +137,11 @@ function comparisons(matrix, engine, spec) {
     (matrix !== 'full' && engine !== 'chromium')
   )
     return []
-  if (galleries.includes(spec.title) || grid.includes(spec.title))
+  if (
+    galleries.includes(spec.title) ||
+    grid.includes(spec.title) ||
+    timeline.includes(spec.title)
+  )
     return [engine + '/' + spec.title + '.png']
   const cell = spec.title.split(' ')[0]
   return (
@@ -269,6 +288,7 @@ export function fixtures() {
                     path.startsWith(engine + '/') &&
                     (path === engine + '/' + cell + '.png' ||
                       (!path.includes('/grid-') &&
+                        !path.includes('/timeline-') &&
                         path.endsWith('-' + cell + '.png') &&
                         (mode === 'full' ||
                           path.includes('/dialog-') ||
@@ -289,7 +309,9 @@ export function fixtures() {
     )
     assert.equal(
       shots.length,
-      mode === 'full' ? 69 + 3 * grid.length : 19 + grid.length,
+      mode === 'full'
+        ? 69 + 3 * (grid.length + timeline.length)
+        : 19 + grid.length + timeline.length,
     )
     if (mode === 'full') checkFiles(shots)
     const verify = () => compare(expected, reports, mode)

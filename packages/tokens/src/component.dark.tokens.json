@@ -8,6 +8,18 @@
       "table-row-selected": {
         "$type": "color",
         "$value": "{primitive.indigo.dark.2}"
+      },
+      "timeline-nonworking": {
+        "$type": "color",
+        "$value": "{primitive.gray.dark.2}"
+      },
+      "timeline-today": {
+        "$type": "color",
+        "$value": "{primitive.indigo.dark.11}"
+      },
+      "timeline-bar": {
+        "$type": "color",
+        "$value": "{primitive.gray.dark.5}"
       }
     }
   }

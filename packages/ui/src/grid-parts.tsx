@@ -12,11 +12,13 @@ import { cva } from 'class-variance-authority'
 import {
   Fragment,
   createContext,
+  useCallback,
   useContext,
   useId,
   useEffect,
+  useMemo,
   useState,
-  useRef,
+  type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -25,16 +27,18 @@ import {
 } from 'react'
 import { Checkbox } from './checkbox'
 import { CountBadge } from './badge'
+import { useHorizontalPanBridge } from './pan-bridge'
 import { Tag } from './tag'
 
 type Part<T extends HTMLElement> = { ref?: Ref<T>; children: ReactNode }
 
 function usePartFocus<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
+  const [node, setNode] = useState<T | null>(null)
+  const ref = useMemo(() => ({ current: node }), [node])
   function focus() {
-    ref.current?.focus({ preventScroll: true })
+    node?.focus({ preventScroll: true })
   }
-  return { ref, focus }
+  return { ref, node, attach: setNode, focus }
 }
 
 export function useGridFocus() {
@@ -46,9 +50,17 @@ export function useHandleFocus() {
 }
 
 export function useGridMetrics() {
-  const header = useRef<HTMLTableSectionElement>(null)
-  const sample = useRef<HTMLDivElement>(null)
-  return { header, sample }
+  const [headerNode, setHeaderNode] = useState<HTMLTableSectionElement | null>(
+    null,
+  )
+  const [sampleNode, setSampleNode] = useState<HTMLDivElement | null>(null)
+  const header = useCallback((element: HTMLTableSectionElement | null) => {
+    setHeaderNode(element)
+  }, [])
+  const sample = useCallback((element: HTMLDivElement | null) => {
+    setSampleNode(element)
+  }, [])
+  return { header, headerNode, sample, sampleNode }
 }
 const hints = createContext<ReturnType<
   typeof BaseTooltip.createHandle<string>
@@ -100,16 +112,24 @@ export function GridFrame({
   number,
   children,
   emptyText,
+  embedded = false,
 }: {
   children: ReactNode
   emptyText: string | undefined
   ref: Ref<HTMLDivElement>
   sampleRef: Ref<HTMLDivElement>
   number: string | undefined
+  embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
   return (
-    <div className="relative min-w-0 overflow-x-auto">
+    <div
+      className={
+        embedded
+          ? 'relative w-full min-w-0 overflow-x-clip overflow-y-visible'
+          : 'relative min-w-0 overflow-x-auto'
+      }
+    >
       <div className="sr-only" aria-hidden="true">
         <div
           ref={sampleRef}
@@ -120,7 +140,14 @@ export function GridFrame({
         </div>
       </div>
       <hints.Provider value={handle}>
-        <div ref={ref} className="min-w-(--spacer-width)">
+        <div
+          ref={embedded ? undefined : ref}
+          className={
+            embedded
+              ? 'w-full min-w-0 overflow-x-clip overflow-y-visible'
+              : 'min-w-(--spacer-width)'
+          }
+        >
           {children}
         </div>
       </hints.Provider>
@@ -140,27 +167,52 @@ export function GridFrame({
   )
 }
 
+const gridTable = cva(
+  'w-full min-w-0 bg-card text-body text-card-foreground focus-visible:-outline-offset-2',
+  {
+    variants: {
+      embedded: {
+        false: 'block h-120 overflow-auto rounded-md border border-border',
+        true: 'block overflow-x-clip overflow-y-visible',
+      },
+    },
+  },
+)
+
 export function GridRoot({
   ref,
+  rootNode,
   tree,
   label,
   rowCount,
   columnCount,
   activeId,
   onKey,
+  onFocus,
+  embedded = false,
+  panStrip,
   children,
 }: Part<HTMLTableElement> & {
+  rootNode?: HTMLTableElement | null
   tree: boolean
   label: string
   rowCount: number
   columnCount: number
   activeId: string | undefined
   onKey: (event: KeyboardEvent<HTMLElement>) => void
+  onFocus?: (() => void) | undefined
+  embedded?: boolean
+  panStrip?: HTMLElement | null | undefined
 }) {
+  useHorizontalPanBridge(rootNode ?? null, panStrip ?? null, embedded)
   function focusGrid(event: PointerEvent<HTMLTableElement>) {
     if (event.button !== 0 || event.target === event.currentTarget) return
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
+  }
+  function handleFocus(event: FocusEvent<HTMLTableElement>) {
+    if (event.target !== event.currentTarget) return
+    onFocus?.()
   }
   if (tree)
     return (
@@ -174,8 +226,9 @@ export function GridRoot({
         aria-activedescendant={activeId}
         tabIndex={0}
         onKeyDown={onKey}
+        onFocus={handleFocus}
         onPointerDown={focusGrid}
-        className="block h-120 w-full min-w-0 overflow-auto rounded-md border border-border bg-card text-body text-card-foreground focus-visible:-outline-offset-2"
+        className={gridTable({ embedded })}
       >
         {children}
       </table>
@@ -191,29 +244,55 @@ export function GridRoot({
       aria-activedescendant={activeId}
       tabIndex={0}
       onKeyDown={onKey}
+      onFocus={handleFocus}
       onPointerDown={focusGrid}
-      className="block h-120 w-full min-w-0 overflow-auto rounded-md border border-border bg-card text-body text-card-foreground focus-visible:-outline-offset-2"
+      className={gridTable({ embedded })}
     >
       {children}
     </table>
   )
 }
 
+const gridHead = cva(
+  'sticky top-0 z-sticky block bg-sunken text-caption font-medium text-muted-foreground',
+  {
+    variants: {
+      embedded: {
+        false: 'min-w-max',
+        true: 'w-full overflow-x-clip',
+      },
+    },
+  },
+)
+
+const gridHeadRow = cva('flex border-b border-border-subtle', {
+  variants: {
+    embedded: {
+      false: 'w-(--spacer-width)',
+      true: 'w-full overflow-x-clip',
+    },
+  },
+})
+
 export function GridHeader({
   ref,
   measureRef,
+  embedded = false,
+  twoTier = false,
   children,
-}: Part<HTMLTableRowElement> & { measureRef: Ref<HTMLTableSectionElement> }) {
+}: Part<HTMLTableRowElement> & {
+  measureRef: Ref<HTMLTableSectionElement>
+  embedded?: boolean
+  twoTier?: boolean
+}) {
   return (
-    <thead
-      ref={measureRef}
-      className="sticky top-0 z-sticky block min-w-max bg-sunken text-caption font-medium text-muted-foreground"
-    >
+    <thead ref={measureRef} className={gridHead({ embedded })}>
       <tr
-        ref={ref}
+        ref={embedded ? undefined : ref}
         aria-rowindex={1}
-        data-grid-header=""
-        className="flex w-(--spacer-width) border-b border-border-subtle"
+        data-grid-header={embedded && twoTier ? undefined : ''}
+        data-timeline-header={embedded && twoTier ? '' : undefined}
+        className={gridHeadRow({ embedded })}
       >
         {children}
       </tr>
@@ -221,12 +300,22 @@ export function GridHeader({
   )
 }
 
-export function GridBody({ ref, children }: Part<HTMLTableSectionElement>) {
+const gridBody = cva('relative block h-(--grid-height)', {
+  variants: {
+    embedded: {
+      false: 'w-(--spacer-width)',
+      true: 'isolate w-full overflow-x-clip',
+    },
+  },
+})
+
+export function GridBody({
+  ref,
+  embedded = false,
+  children,
+}: Part<HTMLTableSectionElement> & { embedded?: boolean }) {
   return (
-    <tbody
-      ref={ref}
-      className="relative block h-(--grid-height) w-(--spacer-width)"
-    >
+    <tbody ref={ref} className={gridBody({ embedded })}>
       {children}
     </tbody>
   )
@@ -237,10 +326,21 @@ const row = cva(
   {
     variants: {
       group: {
-        true: 'h-11 text-body font-medium',
+        true: 'text-body font-medium',
         false: 'h-(--row-h)',
       },
+      embedded: {
+        true: 'overflow-x-clip',
+        false: '',
+      },
     },
+    compoundVariants: [
+      {
+        group: true,
+        embedded: false,
+        class: 'h-11',
+      },
+    ],
   },
 )
 
@@ -255,6 +355,7 @@ export function GridRow({
   setSize,
   busy,
   kind,
+  embedded = false,
 }: Part<HTMLTableRowElement> & {
   index: number
   selected: boolean | undefined
@@ -264,12 +365,14 @@ export function GridRow({
   level: number | undefined
   busy: boolean
   kind: 'item' | 'group' | undefined
+  embedded?: boolean
 }) {
   const group = kind === 'group'
   return (
     <tr
       ref={ref}
       data-index={index}
+      data-timeline-group={embedded && group ? '' : undefined}
       aria-rowindex={index + 2}
       aria-selected={selected}
       aria-expanded={expanded}
@@ -277,16 +380,31 @@ export function GridRow({
       aria-posinset={posInSet}
       aria-setsize={setSize}
       aria-busy={busy}
-      className={row({ group })}
+      className={row({ group, embedded })}
     >
       {children}
     </tr>
   )
 }
 
-export function GridSpacer({ ref }: { ref?: Ref<HTMLTableCellElement> }) {
+const spacerCell = cva('w-(--spacer-width) shrink-0', {
+  variants: {
+    embedded: {
+      true: 'translate-x-(--grid-x)',
+      false: '',
+    },
+  },
+})
+
+export function GridSpacer({
+  ref,
+  embedded = false,
+}: {
+  ref?: Ref<HTMLTableCellElement>
+  embedded?: boolean
+}) {
   return (
-    <td ref={ref} aria-hidden="true" className="w-(--spacer-width) shrink-0" />
+    <td ref={ref} aria-hidden="true" className={spacerCell({ embedded })} />
   )
 }
 
@@ -299,9 +417,11 @@ const cell = cva(
         true: 'w-full',
         false: 'w-(--column-width) border-r',
       },
-      pinned: {
-        true: 'sticky start-(--pinned-start) z-sticky',
-        false: 'relative',
+      position: {
+        sticky: 'sticky start-(--pinned-start) z-sticky',
+        fixed: 'relative z-sticky',
+        flow: 'relative',
+        panned: 'relative translate-x-(--grid-x)',
       },
       header: { true: 'bg-sunken font-medium', false: '' },
       align: { start: 'text-left', end: 'justify-end text-end' },
@@ -309,7 +429,13 @@ const cell = cva(
     compoundVariants: [
       { header: false, full: false, className: 'font-normal' },
       {
-        pinned: true,
+        position: 'sticky',
+        header: false,
+        className:
+          'bg-card group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+      },
+      {
+        position: 'fixed',
         header: false,
         className:
           'bg-card group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
@@ -328,6 +454,7 @@ export function GridCell({
   span,
   sort,
   pinned,
+  embedded = false,
   active,
   align = 'start',
   onActivate,
@@ -339,6 +466,7 @@ export function GridCell({
   span?: number
   sort?: 'ascending' | 'descending' | undefined
   pinned: boolean
+  embedded?: boolean
   active: boolean
   align?: 'start' | 'end' | undefined
   onActivate: () => void
@@ -349,6 +477,13 @@ export function GridCell({
   const full = span !== undefined
   const leading = colIndex === 1 && !full
   const header = headerLabel !== undefined
+  const position = pinned
+    ? embedded
+      ? 'fixed'
+      : 'sticky'
+    : embedded && !full
+      ? 'panned'
+      : 'flow'
   if (header || rowHeader)
     return (
       <th
@@ -361,7 +496,7 @@ export function GridCell({
         className={cell({
           leading,
           full: false,
-          pinned,
+          position,
           header,
           align,
         })}
@@ -380,7 +515,7 @@ export function GridCell({
       className={cell({
         leading,
         full,
-        pinned,
+        position,
         header: false,
         align,
       })}

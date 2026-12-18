@@ -11,6 +11,9 @@
       "path": "packages/grid"
     },
     {
+      "path": "packages/timeline"
+    },
+    {
       "path": "packages/i18n"
     },
     {

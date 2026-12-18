@@ -1,4 +1,5 @@
 import type { OptionHue } from '@aster/tokens'
+import type { WindowAxis, WindowSnapshot } from './window'
 
 export type CellContent =
   | { kind: 'text'; text: string }
@@ -52,12 +53,34 @@ export type DisplayRow<Row> =
       collapsed: boolean
     }
 
-export type GridProps<Row> = {
+export type GridHorizontalLayout = {
+  readonly pinnedWidth: number
+  readonly scrollingWidth: number
+  readonly minWidth: number
+}
+
+export type GridSharedVertical = {
+  readonly view: WindowSnapshot
+  readonly measureElement: WindowAxis['measureElement']
+  readonly scrollToIndex: WindowAxis['scrollToIndex']
+  readonly scrollToOffset: WindowAxis['scrollToOffset']
+  readonly revealItemSubRange: WindowAxis['revealItemSubRange']
+}
+
+export type GridEmbeddedConfig = {
+  readonly sharedVertical: GridSharedVertical
+  readonly activeRow: number
+  readonly onActiveRowChange: (row: number) => void
+  readonly horizontalStrip: HTMLElement | null
+  readonly onHorizontalLayout: (layout: GridHorizontalLayout) => void
+  readonly twoTierHeader?: boolean | undefined
+}
+
+type GridCommonProps<Row> = {
   label: string
   columns: readonly GridColumn<Row>[]
   rowCount: number
   getRow: (index: number) => DisplayRow<Row> | undefined
-  onRangeChange: (start: number, end: number) => void
   selection: ReadonlySet<string>
   onSelectionChange: (ids: Set<string>) => void
   selectRowLabel: (row: Row) => string
@@ -66,8 +89,8 @@ export type GridProps<Row> = {
   onColumnResize: (columnId: string, width: number) => void
   resizeLabel: (header: string) => string
   emptyText: string
-  rowNumbers?: boolean
-  tree?: boolean
+  rowNumbers?: boolean | undefined
+  tree?: boolean | undefined
   formatRowNumber: (index: number) => string
   formatCount: (count: number, capped: boolean) => string
   selectionHeader: string
@@ -75,3 +98,13 @@ export type GridProps<Row> = {
   narrowLabel: string
   widenLabel: string
 }
+
+export type GridProps<Row> =
+  | (GridCommonProps<Row> & {
+      embedded?: undefined
+      onRangeChange: (start: number, end: number) => void
+    })
+  | (GridCommonProps<Row> & {
+      embedded: GridEmbeddedConfig
+      onRangeChange?: never
+    })

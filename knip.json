@@ -4,6 +4,9 @@
     "packages/grid": {
       "project": ["src/**/*.{ts,tsx}"]
     },
+    "packages/timeline": {
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     ".": {
       "ignoreDependencies": [
         "oxlint",

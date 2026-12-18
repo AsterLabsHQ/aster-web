@@ -8,6 +8,7 @@
   "devDependencies": {
     "@aster/grid": "workspace:*",
     "@aster/i18n": "workspace:*",
+    "@aster/timeline": "workspace:*",
     "@aster/ui": "workspace:*",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-vitest": "catalog:",
