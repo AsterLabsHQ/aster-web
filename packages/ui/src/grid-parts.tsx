@@ -179,7 +179,7 @@ export function GridFrame({
           className={
             embedded
               ? 'w-full min-w-0 overflow-x-clip overflow-y-visible'
-              : 'min-w-(--spacer-width)'
+              : 'relative min-w-(--spacer-width)'
           }
         >
           {children}
@@ -202,7 +202,7 @@ export function GridFrame({
 }
 
 const gridTable = cva(
-  'w-full min-w-0 bg-card text-body text-card-foreground focus-visible:-outline-offset-2',
+  'peer w-full min-w-0 bg-card text-body text-card-foreground focus-visible:-outline-offset-2',
   {
     variants: {
       embedded: {
@@ -264,11 +264,41 @@ export function GridRoot({
     if (event.target !== event.currentTarget) return
     onFocus?.()
   }
+  // Rows and pinned cells paint over the table's own outline, so the ring sits above them.
+  const focusRing = !embedded && (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-sticky hidden rounded-md outline-2 -outline-offset-2 outline-ring peer-focus-visible:block"
+    />
+  )
   if (tree)
     return (
+      <>
+        <table
+          ref={ref}
+          role="treegrid"
+          aria-label={label}
+          aria-rowcount={rowCount}
+          aria-colcount={columnCount}
+          aria-multiselectable={true}
+          aria-activedescendant={activeId}
+          tabIndex={0}
+          data-aster-scroll={embedded ? undefined : ''}
+          onKeyDown={onKey}
+          onFocus={handleFocus}
+          onPointerDown={focusGrid}
+          className={gridTable({ embedded })}
+        >
+          {children}
+        </table>
+        {focusRing}
+      </>
+    )
+  return (
+    <>
       <table
         ref={ref}
-        role="treegrid"
+        role="grid"
         aria-label={label}
         aria-rowcount={rowCount}
         aria-colcount={columnCount}
@@ -283,25 +313,8 @@ export function GridRoot({
       >
         {children}
       </table>
-    )
-  return (
-    <table
-      ref={ref}
-      role="grid"
-      aria-label={label}
-      aria-rowcount={rowCount}
-      aria-colcount={columnCount}
-      aria-multiselectable={true}
-      aria-activedescendant={activeId}
-      tabIndex={0}
-      data-aster-scroll={embedded ? undefined : ''}
-      onKeyDown={onKey}
-      onFocus={handleFocus}
-      onPointerDown={focusGrid}
-      className={gridTable({ embedded })}
-    >
-      {children}
-    </table>
+      {focusRing}
+    </>
   )
 }
 
