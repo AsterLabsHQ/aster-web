@@ -3146,6 +3146,80 @@ storyTest.describe(() => {
   )
 
   storyTest(
+    'timeline focus outline frames the visible pane @smoke',
+    async ({ page, storybook }) => {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en',
+      )
+      const scroller = page.getByTestId('timeline-scroll')
+      const table = page.locator('[data-split-leading] table')
+      const pane = page.locator('[data-timeline-pane]')
+      const top = () => scroller.evaluate((element) => element.scrollTop)
+      const expectOutline = async (focused: Locator) => {
+        await expect(focused).toBeFocused()
+        await expect
+          .poll(() =>
+            focused.evaluate((element) => {
+              const ring = element.nextElementSibling?.firstElementChild
+              const view = element.closest('[data-timeline-scroll]')
+              const owner = element.closest(
+                '[data-split-leading], [data-split-trailing]',
+              )
+              if (!(ring instanceof HTMLElement) || !view || !owner)
+                throw Error('Missing focus outline')
+              const box = ring.getBoundingClientRect()
+              const visible = view.getBoundingClientRect()
+              const side = owner.getBoundingClientRect()
+              const gaps = [
+                box.top - visible.top,
+                box.bottom - visible.bottom,
+                box.left - side.left,
+                box.right - side.right,
+              ]
+              // Let the outline take the pointer for a moment, to read what is painted on top.
+              ring.style.pointerEvents = 'auto'
+              const x = box.left + box.width / 2
+              const y = box.top + box.height / 2
+              const edges = [
+                document.elementFromPoint(x, box.top + 1),
+                document.elementFromPoint(x, box.bottom - 1),
+                document.elementFromPoint(box.left + 1, y),
+                document.elementFromPoint(box.right - 1, y),
+              ]
+              ring.style.pointerEvents = ''
+              return {
+                width: getComputedStyle(ring).outlineWidth,
+                aligned: gaps.every((gap) => Math.abs(gap) < 1),
+                onTop: edges.every((edge) => edge === ring),
+              }
+            }),
+          )
+          .toEqual({ width: '2px', aligned: true, onTop: true })
+      }
+
+      const expectFollows = async (focused: Locator) => {
+        await expectOutline(focused)
+        // The first row is in view already, so focus leaves the rows where they are.
+        expect(await top()).toBe(0)
+        for (const distance of [400, 1_000_000, 0]) {
+          await scroller.evaluate((element, offset) => {
+            element.scrollTop = offset
+          }, distance)
+          await expectOutline(focused)
+        }
+      }
+
+      await page.locator('[data-split-separator]').focus()
+      await page.keyboard.press('Tab')
+      await expectFollows(pane)
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expectFollows(table)
+    },
+  )
+
+  storyTest(
     'timeline hover waits for the pointer after a scroll @smoke',
     async ({ page, storybook }) => {
       await page.clock.install()

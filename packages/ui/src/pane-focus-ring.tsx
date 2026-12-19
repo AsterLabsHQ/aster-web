@@ -1,0 +1,22 @@
+import { cn } from './cn'
+
+// A pane is taller than its scroller, so its own outline would run out of view.
+// This one follows the visible part and sits above the headers, rows and pinned cells.
+export function PaneFocusRing({
+  underHeader = false,
+}: {
+  underHeader?: boolean
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-pane-focus={underHeader ? 'under-header' : ''}
+      className={cn(
+        'pointer-events-none absolute inset-x-0 bottom-0 z-sticky hidden peer-focus-visible:block',
+        !underHeader && 'top-0',
+      )}
+    >
+      <div className="sticky top-0 h-120 outline-2 -outline-offset-2 outline-ring" />
+    </div>
+  )
+}

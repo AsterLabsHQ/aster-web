@@ -45,6 +45,16 @@
     height: var(--timeline-header-h);
   }
 
+  [data-pane-focus='under-header'] {
+    top: calc(-1 * var(--timeline-header-h));
+  }
+
+  /* The outline frames the whole pane instead, and focus must not scroll the first row under the header. */
+  [data-timeline-pane] {
+    outline-color: transparent;
+    scroll-margin-top: var(--timeline-header-h);
+  }
+
   [data-timeline-group] {
     height: var(--timeline-group-h);
   }

@@ -20,6 +20,7 @@ import {
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
+import { PaneFocusRing } from './pane-focus-ring'
 import { useScope } from './scope'
 import { TabPanel } from './tabs'
 import { Tag } from './tag'
@@ -917,7 +918,7 @@ export function TimelinePane({
       </div>
       <div
         ref={bodyHeightRef}
-        className="relative isolate h-(--timeline-height) w-full shrink-0 overflow-x-clip"
+        className="relative h-(--timeline-height) w-full shrink-0 overflow-x-clip"
       >
         <div
           ref={bgTrackRef}
@@ -952,7 +953,8 @@ export function TimelinePane({
           onKeyDown={onKey}
           onFocus={handleFocus}
           onPointerDown={focusPane}
-          className="relative block h-full w-full focus-visible:-outline-offset-2"
+          data-timeline-pane=""
+          className="peer relative isolate block h-full w-full"
         >
           <tbody
             ref={bodyTrackRef}
@@ -961,6 +963,7 @@ export function TimelinePane({
             {children}
           </tbody>
         </table>
+        <PaneFocusRing underHeader />
       </div>
     </div>
   )
