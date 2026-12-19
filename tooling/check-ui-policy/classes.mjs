@@ -208,6 +208,41 @@ export function classes(
     const origin = binding(receiver)
     return origin?.from === '@base-ui/react/input' && origin.name === 'Input'
   }
+  function proposalMotion(node) {
+    if (file !== 'packages/ui/src/timeline-parts.tsx') return false
+    const attr =
+      node.type === 'CallExpression' ? parentOf(parentOf(node)) : node
+    if (attr?.type !== 'JSXAttribute' || attr.name.name !== 'className')
+      return false
+    const cell = parentOf(attr)
+    const call = attr.value?.expression
+    if (
+      cell.name.name !== 'td' ||
+      call?.type !== 'CallExpression' ||
+      imported(call.callee) !== 'cn' ||
+      call.arguments.length !== 2
+    )
+      return false
+    const [base, motion] = call.arguments
+    if (
+      base.type !== 'CallExpression' ||
+      !variants.has(declaration(base.callee)) ||
+      motion.type !== 'LogicalExpression' ||
+      motion.operator !== '&&' ||
+      motion.right.value !==
+        'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter'
+    )
+      return false
+    let result = parentOf(parentOf(cell))
+    while (result.type === 'ParenthesizedExpression') result = parentOf(result)
+    if (result.type !== 'ReturnStatement') return false
+    const owner = parentOf(parentOf(result))
+    return (
+      owner.type === 'FunctionDeclaration' &&
+      owner.id?.name === 'TimelineBarPart' &&
+      parentOf(owner).type === 'ExportNamedDeclaration'
+    )
+  }
   function inspect(
     n,
     rows,
@@ -216,7 +251,8 @@ export function classes(
     tabsIndicator = false,
     gridEditorInput = false,
   ) {
-    const dataSurfaceBan = isDataSurfaceBanned(file, n, parentOf)
+    const dataSurfaceBan =
+      isDataSurfaceBanned(file, n, parentOf) && !proposalMotion(n)
     const context = { file, dataSurfaceBan, tabsIndicator, gridEditorInput }
     for (const row of rows) {
       const groups = new Map()

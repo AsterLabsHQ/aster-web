@@ -1002,6 +1002,15 @@ type TimelineProposal = {
   readonly bars: readonly TimelineProposedBar[] // empty while loading
 }
 
+type TimelineSchedulingLabels = {
+  readonly editDatesLabel: string
+  readonly changesLabel: string
+  readonly cancelLabel: string
+  readonly applyLabel: string
+  readonly regionLabel: string
+  readonly closeLabel: string
+}
+
 type TimelineScheduling = {
   readonly proposal?: TimelineProposal | undefined
   readonly onChange: (change: TimelineScheduleChange) => void
@@ -1021,8 +1030,9 @@ readonly scheduling?: TimelineScheduling | undefined
 
 - **Applying without a question.** `needsReview(change, proposal)` is a pure export. It is false when the proposal contains only the changed bar, with the dates that the change asked for. The caller then applies at once. In every other case it shows the proposal with status `review`.
 - **Stale.** The caller asks for a new preview of the same change and shows it for review, with a `statusText` that says why. It never applies a proposal that the person has not seen.
+- **While loading**, the requested dates keep the changed bar at the drop position. The returned bars replace this estimate. A failed preview shows the original dates.
 - **After applying** the caller delivers the new rows and removes `proposal` in one update. Undo belongs to the caller's toast.
-- **One change at a time.** While `proposal` is set, bars cannot be dragged and the date picker does not open. The caller marks the date cells of the table as pending.
+- **One change at a time.** While `proposal` is set, bars cannot be dragged and the date picker does not open. The caller marks the date cells of the affected bars as pending and makes the other date cells read-only.
 - `Timeline` throws `TIMELINE_PROPOSAL_ROW` for a proposed row outside `0..rowCount - 1`, and `TIMELINE_PROPOSAL_BAR` when a loaded row holds another bar or the same bar is proposed twice.
 
 ### Drafts (`packages/timeline/src/schedule.ts`)
@@ -1041,7 +1051,7 @@ The draft is an estimate for the person who drags. The proposal decides, and can
 ### Dragging
 
 - Mouse and pen only. Touch scrolls the canvas, and the detail card offers the dates.
-- **Zones.** The last 8 px at each end of a bar resize it, if at least 12 px are left to move it. A narrower bar only moves. An end outside the visible range has no zone. On hover, an editable bar shows a grip at each end and the matching cursor.
+- **Zones.** The last 8 px at each end of a bar resize it, if at least 12 px are left to move it. A narrower bar only moves. An end outside the visible range has no zone. On hover, an editable bar shows a grip at each end, clear of the type edge and the critical outline, and the matching cursor.
 - A drag starts after 4 px. Before that, the press is a click and opens the detail card as it does today. A drag closes the card and keeps it closed until the pointer has left the bar after the drop.
 - The bar follows the pointer in whole days at every scale. Its old place stays visible as an outline, and a label at the bar shows `formatDraft`. The dependency lines of the bar follow it.
 - Near the left or right edge of the pane, the canvas scrolls, faster closer to the edge. It stops at the end of the range.
@@ -1052,17 +1062,18 @@ The draft is an estimate for the person who drags. The proposal decides, and can
 
 No action needs a drag.
 
-- `F2` on the active bar opens the date picker of the table at the bar, with the bar's dates. It has the same keys, checks and messages as a date cell. `Enter` calls `onChange`, and `Escape` closes it. Both return focus to the pane by the rule for edit sessions.
-- The detail card of an editable bar has an **Edit dates** button that closes the card and opens the same picker.
-- A milestone has one date. Its picker shows one field, and picking a day calls `onChange`. `DateRangePicker` gets a `single` mode for this.
+- `F2` on the active bar opens the date picker of the table at the bar, with the bar's dates. It has the same keys, checks and messages as a date cell. `Enter` calls `onChange`, and `Escape` closes it. Both return focus to the pane.
+- The detail card of an editable bar has an **Edit dates** button after its facts. It closes the card and opens the same picker.
+- A scheduled bar requires both dates, so the picker omits Clear. A milestone has one date. Its picker shows one field, and picking a day calls `onChange`. `DateRangePicker` gets a `single` mode for this.
 
 ### Reviewing a proposal
 
 - Every affected bar shows its proposed place with the `selected` fill and a `primary` edge, and its old place as a dashed `border-strong` outline. The dependency lines follow the proposed places. Their critical and violated looks stay as delivered.
 - A strip at the bottom of the timeline shows `statusText`, a **Changes** button, **Cancel** and **Apply**. It is a `region` after the panes in tab order. `loading` and `applying` show a spinner, and `applying` disables the buttons. `failed` uses `destructive-text` and offers only Cancel.
-- **Changes** opens a list of the proposed bars with title, old dates, new dates and reason. An entry with a row moves to its bar, like the links of the detail card, and the list scrolls when it is long.
-- `statusText` is announced when it changes. Focus stays where it is. `Escape` in the pane cancels a proposal that is loading, in review or failed.
-- Bars move to a proposed place, and back, in `duration-base`. The move is instant under `prefers-reduced-motion`. A dragged bar follows the pointer without a transition.
+- **Changes** opens a list of the proposed bars with title, struck-through old dates, new dates and reason. An entry with a row moves to its bar, like the links of the detail card, and the list scrolls when it is long.
+- `statusText` is announced when it changes. A new status never moves focus. **Cancel** and **Apply** move it to the pane, because the strip goes away. `Escape` in the pane cancels a proposal that is loading, in review or failed.
+- The pane shows its outline only when the action that moved focus to it came from the keyboard. This covers drags, links, the date picker, **Cancel** and **Apply**.
+- Bars move to a proposed place, and back, in `duration-base`. Every other change of place is instant: new rows, another scale, range or density. The move is instant under `prefers-reduced-motion`. A dragged bar follows the pointer without a transition.
 
 ### Stories and tests
 

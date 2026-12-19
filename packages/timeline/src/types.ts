@@ -10,6 +10,50 @@ import type { TimelineScale, TimelineTick } from './scale'
 
 export type TimelineMode = 'table' | 'split' | 'timeline'
 
+export type TimelineScheduleChange = {
+  readonly barId: string
+  readonly part: 'bar' | 'start' | 'end'
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+}
+
+export type TimelineProposedBar = {
+  readonly barId: string
+  readonly row?: number | undefined
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+  readonly title: string
+  readonly fromText: string
+  readonly toText: string
+  readonly reasonText?: string | undefined
+}
+
+export type TimelineProposal = {
+  readonly change: TimelineScheduleChange
+  readonly status: 'loading' | 'review' | 'applying' | 'failed'
+  readonly statusText: string
+  readonly bars: readonly TimelineProposedBar[]
+}
+
+export type TimelineSchedulingLabels = {
+  readonly editDatesLabel: string
+  readonly changesLabel: string
+  readonly cancelLabel: string
+  readonly applyLabel: string
+  readonly regionLabel: string
+  readonly closeLabel: string
+}
+
+export type TimelineScheduling = {
+  readonly proposal?: TimelineProposal | undefined
+  readonly onChange: (change: TimelineScheduleChange) => void
+  readonly onApply: () => void
+  readonly onCancel: () => void
+  readonly formatDraft: (start: CalendarDate, end: CalendarDate) => string
+  readonly labels: TimelineSchedulingLabels
+  readonly dates: TimelineGridDatesConfig
+}
+
 export type TimelineBarOwner = {
   readonly memberId: string
   readonly name: string
@@ -111,6 +155,7 @@ export type TimelineBar = {
   readonly typeHue: OptionHue
   readonly milestone?: boolean | undefined
   readonly critical?: boolean | undefined
+  readonly editable?: boolean | undefined
   readonly accessibleName: string
   readonly accessibleDescription: string
   readonly detail: TimelineBarDetail
@@ -198,6 +243,7 @@ type TimelineBaseProps = {
 export type TimelineItemProps<Row> = TimelineBaseProps & {
   readonly rowKind: 'item'
   readonly dependencies?: readonly TimelineDependency[] | undefined
+  readonly scheduling?: TimelineScheduling | undefined
   readonly getRow: (index: number) => TimelineItemRow | undefined
 } & (
     | {
@@ -213,6 +259,7 @@ export type TimelineItemProps<Row> = TimelineBaseProps & {
 export type TimelineLaneProps = TimelineBaseProps & {
   readonly rowKind: 'lane'
   readonly dependencies?: never
+  readonly scheduling?: never
   readonly mode: 'split' | 'timeline'
   readonly laneHeaderLabel: string
   readonly laneStatSeparator: string

@@ -18,6 +18,7 @@ import {
   SplitPane,
   SplitPaneMenu,
   TimelineBarPart,
+  TimelineOldBar,
   TimelineFrame,
   TimelineLinks,
   TimelineGridColumn,
@@ -111,10 +112,44 @@ import {
 } from './routing'
 import type {
   TimelineBar,
+  TimelineScheduleChange,
+  TimelineEndpoint,
   TimelineLaneRow,
   TimelineMode,
   TimelineProps,
 } from './types'
+
+import { displayedDates, proposalDates, scheduleZones } from './schedule'
+import {
+  createScheduleSession,
+  ScheduleItem,
+  useScheduleSnapshot,
+  type ScheduleSession,
+} from './schedule-session'
+import { SchedulePicker } from './schedule-picker'
+
+type Preview = {
+  proposed: ReturnType<typeof proposalDates>
+  draft: TimelineScheduleChange | undefined
+}
+function shownBar(
+  bar: TimelineBar,
+  proposed: Preview['proposed'],
+  draft: Preview['draft'],
+): TimelineBar {
+  const dates = displayedDates(bar.id, bar, proposed, draft)
+  return dates === bar ? bar : { ...bar, start: dates.start, end: dates.end }
+}
+function shownEndpoint(
+  endpoint: TimelineEndpoint,
+  { proposed, draft }: Preview,
+) {
+  if (endpoint.row === undefined) return endpoint
+  const dates = displayedDates(endpoint.barId, endpoint, proposed, draft)
+  return dates === endpoint
+    ? endpoint
+    : { ...endpoint, start: dates.start, end: dates.end }
+}
 
 type LayoutBar = {
   readonly id: string
@@ -189,10 +224,16 @@ function isRectInSpan(
   return rect.x + rect.width >= span.start && rect.x <= span.end
 }
 
-function itemCardPayload(bar: TimelineBar): TimelineItemCardPayload {
+function itemCardPayload(
+  bar: TimelineBar,
+  editDatesLabel?: string,
+  onEditDates?: (focusVisible: boolean) => void,
+): TimelineItemCardPayload {
   const { detail } = bar
   return {
     kind: 'item',
+    editDatesLabel,
+    onEditDates,
     title: bar.title,
     typeFieldLabel: detail.typeFieldLabel,
     typeLabel: bar.typeLabel,
@@ -417,6 +458,7 @@ function renderLaneAvatarSkeleton() {
 function getRowBarsState<Row>(
   props: TimelineProps<Row>,
   index: number,
+  proposed: Preview['proposed'],
 ): RowBarsState<LayoutBar> {
   if (index < 0 || index >= props.rowCount) return { status: 'empty' }
   if (props.rowKind === 'lane') {
@@ -428,7 +470,11 @@ function getRowBarsState<Row>(
   const row = props.getRow(index)
   if (row === undefined) return { status: 'unloaded' }
   if (row.kind === 'group') return { status: 'empty' }
-  const bars = clipBarsForLayout([row.bar], props.rangeStart, props.rangeEnd)
+  const bars = clipBarsForLayout(
+    [shownBar(row.bar, proposed, undefined)],
+    props.rangeStart,
+    props.rangeEnd,
+  )
   return bars.length > 0 ? { status: 'bars', bars } : { status: 'empty' }
 }
 
@@ -462,6 +508,15 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     rowKind,
   } = props
 
+  const proposal = props.scheduling?.proposal
+  const { proposed } = useMemo(
+    () => ({
+      proposed: proposalDates(proposal, rowCount, props.getRow),
+      layoutRevision,
+      resultKey,
+    }),
+    [proposal, rowCount, props.getRow, layoutRevision, resultKey],
+  )
   const density = useDensity()
   const showTimeline = mode !== 'table'
   const prefix = useId()
@@ -561,7 +616,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
       setSelectedBarId(undefined)
       setLastMidpoint(undefined)
     } else if (selectedBarId !== undefined) {
-      const state = getRowBarsState(props, activeRow)
+      const state = getRowBarsState(props, activeRow, proposed)
       if (
         state.status !== 'bars' ||
         !state.bars.some((entry) => entry.id === selectedBarId)
@@ -817,7 +872,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const activeLayoutBar = useMemo(() => {
     if (!showTimeline || activeRow < 0 || activeRow >= rowCount)
       return undefined
-    const state = getRowBarsState(props, activeRow)
+    const state = getRowBarsState(props, activeRow, proposed)
     if (state.status !== 'bars') return undefined
     const ordered = sortBarsByTime(state.bars)
     if (selectedBarId !== undefined) {
@@ -827,7 +882,15 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     if (lastMidpoint !== undefined && Number.isFinite(lastMidpoint))
       return findNearestBar(ordered, lastMidpoint)
     return ordered.at(0)
-  }, [showTimeline, activeRow, rowCount, props, selectedBarId, lastMidpoint])
+  }, [
+    showTimeline,
+    activeRow,
+    rowCount,
+    props,
+    selectedBarId,
+    lastMidpoint,
+    proposed,
+  ])
 
   const activeBar = activeLayoutBar?.bar
 
@@ -943,6 +1006,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   )
 
   return {
+    proposed,
     indices,
     index,
     start,
@@ -1005,6 +1069,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
 }
 
 type DependencyLayerProps = {
+  session: ScheduleSession | undefined
+  proposed: Preview['proposed']
   dependencyIndex: ReturnType<typeof indexDependencies>
   windowStart: number
   windowEnd: number
@@ -1020,6 +1086,7 @@ type DependencyLayerProps = {
   canvasWidth: number
 }
 function routeLines({
+  preview,
   dependencyIndex,
   windowStart,
   windowEnd,
@@ -1032,9 +1099,10 @@ function routeLines({
   scale,
   barHeight,
   diamondSize,
-}: Omit<DependencyLayerProps, 'canvasWidth' | 'height'> & {
-  base: ReturnType<typeof selectDependencies>
-}) {
+}: Omit<
+  DependencyLayerProps,
+  'canvasWidth' | 'height' | 'session' | 'proposed'
+> & { preview: Preview; base: ReturnType<typeof selectDependencies> }) {
   const selected = selectDependencies(
     dependencyIndex,
     windowStart,
@@ -1056,12 +1124,22 @@ function routeLines({
       critical: line.critical,
       violated: line.violated,
       highlighted,
-      ...drawDependency(line, layout, highlighted),
+      ...drawDependency(
+        {
+          ...line,
+          from: shownEndpoint(line.from, preview),
+          to: shownEndpoint(line.to, preview),
+        },
+        layout,
+        highlighted,
+      ),
     }
   }
   return selected.map(path)
 }
 const DependencyLayer = memo(function DependencyLayer({
+  session,
+  proposed,
   dependencyIndex,
   windowStart,
   windowEnd,
@@ -1081,8 +1159,10 @@ const DependencyLayer = memo(function DependencyLayer({
       selectDependencies(dependencyIndex, windowStart, windowEnd, undefined),
     [dependencyIndex, windowStart, windowEnd],
   )
+  const draft = useScheduleSnapshot(session).drag?.draft
   function calculateLines() {
     return routeLines({
+      preview: { proposed, draft },
       dependencyIndex,
       windowStart,
       windowEnd,
@@ -1136,6 +1216,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   const reducedMotion = usePrefersReducedMotion()
   const state = useTimeline(props)
   const {
+    proposed,
     showTimeline,
     prefix,
     activeDescId,
@@ -1192,6 +1273,123 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     sharedVertical,
   } = state
 
+  const { scheduling, calendar } = props
+  const proposal = scheduling?.proposal
+  const [session] = useState(createScheduleSession)
+  const [picker, setPicker] = useState<{
+    id: string
+    result: string
+    focusVisible: boolean
+  }>()
+  const [restoreFocus, setRestoreFocus] = useState<boolean>()
+  const focusAfterPicker = useEffectEvent((focusVisible: boolean) => {
+    pane.focus(focusVisible)
+  })
+  useLayoutEffect(() => {
+    if (restoreFocus !== undefined) focusAfterPicker(restoreFocus)
+  }, [restoreFocus])
+  const anchor = useObservedRef()
+  const editable =
+    showTimeline && !!scheduling && !proposal && activeBar?.editable === true
+  if (
+    picker &&
+    (!editable || picker.id !== activeBar.id || picker.result !== resultKey)
+  )
+    setPicker(undefined)
+  useLayoutEffect(() => {
+    const drag = session.read().drag
+    if (
+      drag &&
+      (!editable ||
+        drag.resultKey !== resultKey ||
+        drag.bar.id !== activeBar.id)
+    )
+      session.send({ type: 'cancel' })
+  })
+  function startPicker(row: number, bar: TimelineBar, focusVisible: boolean) {
+    if (!scheduling || proposal || bar.editable !== true) return
+    const clipped = clipBarsForLayout([bar], rangeStart, rangeEnd).at(0)
+    if (!clipped) return
+    card.closeWithoutRestore()
+    selectBar(row, clipped, true)
+    setRestoreFocus(undefined)
+    setPicker({ id: bar.id, result: resultKey, focusVisible })
+  }
+  function detailFor(row: number, bar: TimelineBar) {
+    function open(focusVisible: boolean) {
+      startPicker(row, bar, focusVisible)
+    }
+    return scheduling && !proposal && bar.editable === true
+      ? itemCardPayload(bar, scheduling.labels.editDatesLabel, open)
+      : itemCardPayload(bar)
+  }
+  function showPicker() {
+    if (!picker || !activeBar || !anchor.node || !scheduling || !editable)
+      return null
+    const bar = activeBar
+    const { focusVisible } = picker
+    function close(restore: boolean) {
+      setPicker(undefined)
+      if (restore) setRestoreFocus(focusVisible)
+    }
+    function reveal() {
+      revealBar(activeRow, bar)
+    }
+    return (
+      <SchedulePicker
+        bar={bar}
+        anchor={anchor.node}
+        scheduling={scheduling}
+        today={props.today}
+        calendar={calendar}
+        onClose={close}
+        onReveal={reveal}
+      />
+    )
+  }
+  function movePointer(
+    type: 'move' | 'drop',
+    pointerId: number,
+    x: number,
+    y: number,
+    offset = horizontal.offsets.getSnapshot(),
+  ) {
+    const drag = session.read().drag
+    if (!drag || drag.pointerId !== pointerId) return
+    const change = session.send({
+      type,
+      pointerId,
+      x,
+      y,
+      offset,
+      scale,
+      calendar,
+      rangeStart,
+      rangeEnd,
+    })
+    if (!drag.draft && session.read().drag?.draft) {
+      card.close()
+      pane.focus(false)
+    }
+    if (change) scheduling?.onChange(change)
+    return !!(drag.draft ?? session.read().drag?.draft ?? change)
+  }
+  function scrollDraft(delta: number) {
+    const { drag, pointer } = session.read()
+    if (!drag?.draft || !pointer) return false
+    const offset = horizontal.offsets.getSnapshot()
+    const next = Math.max(
+      0,
+      Math.min(
+        canvasWidth - horizontalViewportWidth,
+        offset + Math.round(delta),
+      ),
+    )
+    if (next === offset) return false
+    horizontal.axis.scrollToOffset(next)
+    movePointer('move', pointer.pointerId, pointer.x, pointer.y, next)
+    return true
+  }
   const diamond = useObservedRef<HTMLDivElement>()
   const diamondSize = useRect(diamond.node).width
   const { index: dependencyIndex, start: windowStart, end: windowEnd } = state
@@ -1216,6 +1414,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       hover ?? (focused && pendingMove === null ? activeBar?.id : undefined)
     return (
       <DependencyLayer
+        proposed={proposed}
+        session={scheduling ? session : undefined}
         dependencyIndex={dependencyIndex}
         windowStart={windowStart}
         windowEnd={windowEnd}
@@ -1279,7 +1479,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       else vertical.axis.scrollToIndex(row, 'auto')
     }
     if (!showTimeline || horizontalViewportWidth <= 0) return
-    const paint = computeBarGeometry(bar, rangeStart, rangeEnd, scale)
+    const paint = computeBarGeometry(
+      shownBar(bar, proposed, session.read().drag?.draft),
+      rangeStart,
+      rangeEnd,
+      scale,
+    )
     if (paint === null) return
     const hit = hitRegion(paint, Math.max(canvasWidth, 1))
     horizontal.axis.revealRange(
@@ -1332,7 +1537,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       resultKey,
       rangeKey,
       rowCount,
-      (row) => getRowBarsState(props, row),
+      (row) => getRowBarsState(props, row, proposed),
     )
     if (resolution.kind === 'cancel') {
       setPendingMove(null)
@@ -1360,7 +1565,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     setSelectedBarId(resolution.barId)
     const meta = getRowIdentity(props, resolution.row)
     setSelectedRowId(meta?.id)
-    const rowState = getRowBarsState(props, resolution.row)
+    const rowState = getRowBarsState(props, resolution.row, proposed)
     if (rowState.status === 'bars') {
       const target = rowState.bars.find((b) => b.id === resolution.barId)
       if (target !== undefined) {
@@ -1386,10 +1591,13 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (reveal) revealBar(row, layoutBar.bar)
   }
 
-  function followLink({ row, barId }: { row: number; barId: string }) {
-    card.close()
-    pane.focus()
-    const target = getRowBarsState(props, row)
+  function followLink(
+    { row, barId }: { row: number; barId: string },
+    focusVisible: boolean,
+  ) {
+    card.closeWithoutRestore()
+    pane.focus(focusVisible)
+    const target = getRowBarsState(props, row, proposed)
     if (target.status === 'bars') {
       const match = target.bars.find((entry) => entry.id === barId)
       if (match) selectBar(row, match, true)
@@ -1418,6 +1626,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
 
   function handleTimelineFocus() {
+    if (session.read().drag) return
     if (pendingMove !== null) return
     if (activeRow >= 0 && activeBar !== undefined) {
       revealBar(activeRow, activeBar)
@@ -1438,6 +1647,23 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget) return
+    if (session.read().drag) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        session.send({ type: 'cancel' })
+      }
+      return
+    }
+    if (event.key === 'Escape' && proposal && proposal.status !== 'applying') {
+      event.preventDefault()
+      scheduling.onCancel()
+      return
+    }
+    if (event.key === 'F2' && editable) {
+      event.preventDefault()
+      startPicker(activeRow, activeBar, true)
+      return
+    }
     const page =
       vertical.view.range === null
         ? 0
@@ -1448,7 +1674,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       activeBar?.id,
       rowCount,
       page,
-      (row) => getRowBarsState(props, row),
+      (row) => getRowBarsState(props, row, proposed),
     )
     if (action === undefined) return
     event.preventDefault()
@@ -1480,7 +1706,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         revealBar(activeRow, activeBar)
         card.open(
           triggerDomId(activeRow, activeBar.id),
-          itemCardPayload(activeBar),
+          detailFor(activeRow, activeBar),
         )
       }
       return
@@ -1501,7 +1727,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     setSelectedBarId(action.barId)
     const meta = getRowIdentity(props, action.row)
     setSelectedRowId(meta?.id)
-    const targetState = getRowBarsState(props, action.row)
+    const targetState = getRowBarsState(props, action.row, proposed)
     if (targetState.status === 'bars') {
       const target = targetState.bars.find((b) => b.id === action.barId)
       if (target !== undefined) {
@@ -1710,14 +1936,30 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     })
   }
 
-  function renderItemBar(
+  function renderItemBar(index: number, bar: TimelineBar, active: boolean) {
+    function render(snapshot: ReturnType<ScheduleSession['read']>) {
+      return paintItemBar(index, bar, active, snapshot)
+    }
+    if (!scheduling) return paintItemBar(index, bar, active)
+    return (
+      <ScheduleItem
+        session={active && activeBar?.id === bar.id ? session : undefined}
+        viewport={timelineViewport.node}
+        scroll={scrollDraft}
+        paint={render}
+      />
+    )
+  }
+  function paintItemBar(
     index: number,
     bar: TimelineBar,
     isActiveRow: boolean,
+    snapshot?: ReturnType<ScheduleSession['read']>,
   ) {
-    const clipped = clipBarsForLayout([bar], rangeStart, rangeEnd).at(0)
+    const draft = snapshot?.drag?.draft
     const barActive = isActiveRow && activeBar?.id === bar.id
-    const paint = computeBarGeometry(bar, rangeStart, rangeEnd, scale)
+    const displayed = shownBar(bar, proposed, draft)
+    const paint = computeBarGeometry(displayed, rangeStart, rangeEnd, scale)
     const hit =
       paint !== null ? hitRegion(paint, Math.max(canvasWidth, 1)) : null
     const barVisible =
@@ -1725,6 +1967,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       visibleSpan !== null &&
       isRectInSpan(hit, visibleSpan, barActive)
     function activateItemBar() {
+      const clipped = clipBarsForLayout([displayed], rangeStart, rangeEnd).at(0)
       if (clipped !== undefined) selectBar(index, clipped)
     }
     const tier = resolveBarTier(paint?.width, barHeight, bar)
@@ -1738,39 +1981,124 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
           ? hit.width
           : paint.width
         : 1
-    if (paint === null || !barVisible) return <TimelineRowPlaceholder />
-    return (
-      <TimelineBarPart
-        ref={barCellRect(cellX, itemBarY(rowHeight, barHeight), cellWidth)}
-        paintRef={
-          needsInnerPaint ? tickRect(paint.x - cellX, paint.width) : undefined
-        }
-        id={barDomId(index, bar.id)}
-        triggerId={triggerDomId(index, bar.id)}
-        colIndex={1}
-        accessibleName={bar.accessibleName}
-        describedById={
-          barActive && activeDescription !== undefined
-            ? activeDescId
-            : undefined
-        }
-        title={bar.title}
-        type={bar.type}
-        typeLabel={bar.typeLabel}
-        typeHue={bar.typeHue}
-        nodeLabel={bar.node?.label}
-        nodeHue={bar.node?.hue}
-        trailingCount={bar.trailingCount}
-        formatCount={formatCount}
-        tier={tier}
-        critical={bar.critical}
-        barId={bar.id}
+
+    const old =
+      draft || proposed.has(bar.id)
+        ? computeBarGeometry(bar, rangeStart, rangeEnd, scale)
+        : null
+    const outline = old && (
+      <TimelineOldBar
         milestone={isMilestone}
-        dimmed={bar.dimmed === true}
-        active={barActive}
-        detail={itemCardPayload(bar)}
-        onActivate={activateItemBar}
+        ref={barCellRect(old.x, itemBarY(rowHeight, barHeight), old.width)}
       />
+    )
+    if (paint === null || !barVisible)
+      return outline ?? <TimelineRowPlaceholder />
+    const left = snapshot?.pointer?.offset ?? 0
+    const right = left + horizontalViewportWidth
+    const draftRight = cellX + cellWidth / 2 > (left + right) / 2
+    const labelOffset = draftRight
+      ? Math.min(0, right - cellX - cellWidth)
+      : Math.max(0, left - cellX)
+    function proposalPosition() {
+      return proposed.has(bar.id) ? [cellX, cellWidth].join('|') : undefined
+    }
+    function motionScope() {
+      if (!scheduling) return undefined
+      return [
+        resultKey,
+        bar.id,
+        rangeKey,
+        scale,
+        rowHeight,
+        barHeight,
+        formatCalendarDate(bar.start),
+        formatCalendarDate(bar.end),
+      ].join('|')
+    }
+    function interactions(width: number) {
+      if (!scheduling || proposal || picker || bar.editable !== true)
+        return undefined
+      function press(
+        part: TimelineScheduleChange['part'],
+        pointerId: number,
+        x: number,
+        y: number,
+      ) {
+        session.send({
+          type: 'press',
+          bar,
+          row: index,
+          resultKey,
+          part,
+          pointerId,
+          x,
+          y,
+          offset: horizontal.offsets.getSnapshot(),
+        })
+      }
+      function cancel(id: number) {
+        if (session.read().drag?.pointerId === id)
+          session.send({ type: 'cancel' })
+      }
+      return {
+        ...scheduleZones(bar, width, calendar, rangeStart, rangeEnd),
+        press,
+        movePointer,
+        cancel,
+      }
+    }
+    return (
+      <>
+        {outline}
+        <TimelineBarPart
+          anchorRef={barActive && scheduling ? anchor.attach : undefined}
+          schedule={interactions(paint.width)}
+          proposalPosition={proposalPosition()}
+          draftRight={draftRight}
+          labelRef={draft ? tickRect(labelOffset, cellWidth) : undefined}
+          draftAbove={
+            snapshot?.pointer && snapshot.drag
+              ? snapshot.pointer.y > snapshot.drag.y
+              : false
+          }
+          motionScope={motionScope()}
+          draftLabel={
+            draft && scheduling
+              ? scheduling.formatDraft(draft.start, draft.end)
+              : undefined
+          }
+          ref={barCellRect(cellX, itemBarY(rowHeight, barHeight), cellWidth)}
+          paintRef={
+            needsInnerPaint ? tickRect(paint.x - cellX, paint.width) : undefined
+          }
+          id={barDomId(index, bar.id)}
+          triggerId={triggerDomId(index, bar.id)}
+          colIndex={1}
+          accessibleName={bar.accessibleName}
+          describedById={
+            barActive && activeDescription !== undefined
+              ? activeDescId
+              : undefined
+          }
+          title={bar.title}
+          type={bar.type}
+          typeLabel={bar.typeLabel}
+          typeHue={bar.typeHue}
+          nodeLabel={bar.node?.label}
+          nodeHue={bar.node?.hue}
+          trailingCount={bar.trailingCount}
+          formatCount={formatCount}
+          tier={tier}
+          critical={bar.critical}
+          barId={bar.id}
+          milestone={isMilestone}
+          dimmed={bar.dimmed === true}
+          active={barActive}
+          detail={detailFor(index, bar)}
+          onActivate={activateItemBar}
+        />
+      </>
     )
   }
   function renderTimelineRows() {
@@ -2053,6 +2381,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   return (
     <TimelineFrame
+      scheduling={scheduling}
       scrollRef={verticalScroll.attach}
       headerProbeRef={headerProbe.attach}
       tableHeaderProbeRef={tableHeaderProbe.attach}
@@ -2067,7 +2396,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       dividerProbeRef={dividerProbe.attach}
       laneHeaderProbeRef={laneHeaderProbe.attach}
       laneSampleText={props.rowKind === 'lane' ? props.laneHeaderLabel : label}
-      paneNode={pane.node}
+      pane={pane}
       card={card}
       todayAction={
         showTimeline ? (
@@ -2122,6 +2451,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         leading={renderLeading()}
         trailing={renderTrailing()}
       />
+      {showPicker()}
     </TimelineFrame>
   )
 }

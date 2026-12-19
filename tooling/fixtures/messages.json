@@ -28,10 +28,15 @@
     "I18N-TRANSLATE <div lang=\"en\"/>": "<div ^translate=\"no\"/>"
   },
   "packages/ui/src/timeline-parts.tsx": {
+    "I18N-LITERAL import {Button} from './controls';<Button variant='primary'/>": [
+      "import {Button} from './controls';<Button variant=^'Save'/>",
+      "import {Button} from './other';<Button variant=^'primary'/>"
+    ],
     "I18N-LITERAL <table onBlur={()=>{move()}}/>": "<td onBlur={()=>^{move()}}/>",
     "I18N-LITERAL <td onPointerLeave={()=>{move()}}/>": "<table onPointerLeave={()=>^{move()}}/>"
   },
   "packages/ui/src/example.tsx": {
+    "I18N-LITERAL import {Button} from './controls';<Button/>": "import {Button} from './controls';<Button variant=^'primary'/>",
     "I18N-LITERAL <div tabIndex={0} onKeyDown={()=>{move()}}/>": [
       "<div onClick={()=>^{move()}}/>",
       "<Widget onKeyDown={()=>^{move()}}/>"

@@ -1,4 +1,5 @@
 export { Timeline } from './timeline'
+export { draftSchedule, needsReview } from './schedule'
 export {
   barRect,
   clipIntervalToRange,
@@ -74,5 +75,10 @@ export type {
   TimelineMode,
   TimelineProps,
   TimelineRow,
+  TimelineProposal,
+  TimelineProposedBar,
+  TimelineScheduleChange,
+  TimelineScheduling,
+  TimelineSchedulingLabels,
   TimelineSplitConfig,
 } from './types'

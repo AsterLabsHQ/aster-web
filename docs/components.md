@@ -87,6 +87,8 @@ The controlled picker follows the APG date picker dialog and grid patterns. Moun
 
 Focus starts in Start. Tab visits End, the previous and next month controls, one day and Clear when enabled. Alt+Down jumps from either field to the day. Arrows move by day or week, Home and End move within the week, and Page Up and Page Down move by month or by year with Shift. A click or Space picks without closing. Enter on the start side advances to the end side. Enter on the end side requests commitment. Escape cancels. In a grid, Tab across a boundary commits a valid edit and moves one cell.
 
+For one date, set `single` and pass an empty `endText`. The picker shows only Start and skips End in the tab order. Clicking a day or pressing Space or Enter on it requests commitment immediately. The `Single` story shows this mode.
+
 ### Grid
 
 The eight UI/Grid stories exercise the parts together. `GridFrame` shows the caller's `emptyText` for zero rows. The leading column has a named check-square icon, a 40 px minimum and room for the measured largest formatted number. The frozen region reserves 96 px for scrolling columns. A narrow frame scrolls around the minimum table width. Option slots allow 80 px per tag, a 4 px gap and 40 px for overflow when needed. Group toggles expose their expanded state on the button in a flat grid. Tree rows expose it on the row as well. Loaded titles use a body `th`, and unloaded rows contain ordinary cells with skeletons. Menus use `gridRef` to return focus to the table.
@@ -120,6 +122,8 @@ The eight UI/Timeline stories (`PlanGantt`, `Dependencies`, `EditableSchedule`, 
 #### Dependencies and the critical path
 
 `@aster/timeline` exports `TimelineDependencyKind`, `TimelineEndpoint`, `TimelineDependency` and `TimelineBarLink`. Item timelines accept caller-supplied dependencies. The caller also controls the critical flags on links and bars and includes the dependency count and critical state only in the accessible description. Lane timelines omit the drawing layer.
+
+Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to move or resize, press F2 on an active bar, or choose Edit dates in the detail card. Milestones use the single field of `DateRangePicker`. The caller owns preview and apply. Use `needsReview` to check whether the preview matches the request. The schedule region announces status and offers Changes, Cancel and Apply. The list shows the old dates struck through above the new dates. A change with a row uses the same navigation as a dependency link. Cancel and Apply focus the pane before the callback runs. Only keyboard actions show the pane outline. The picker keeps the opening action for focus return. Escape in the pane cancels a drag or a proposal before application.
 
 `TimelineLinks` in `@aster/ui` draws the mounted portion of the calendar using `TimelineLink` paths. The background track paints the non-working shading, the row surfaces and the today line. The optional dependency layer sits between them and the bars, shares the calendar translation and ignores pointer events. Hovering a bar or focusing the pane highlights adjacent dependencies. The detail card aligns predecessor and successor text with the list labels. Only buttons have a trailing `muted-foreground` chevron. Their hover fill extends beyond the text. Buttons move focus to the matching bar, requesting an unloaded row first. Press Escape to cancel a pending move.
 

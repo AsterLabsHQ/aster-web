@@ -66,6 +66,8 @@ type Variables = {
   timelineMilestoneName: { title: string; date: string }
   timelineDateShort: { month: string; day: number }
   timelineDateRange: { start: string; end: string }
+  timelineMoves: { count: number }
+  timelineFollows: { title: string }
 }
 export type Message = Exclude<
   keyof typeof resources.en.translation,

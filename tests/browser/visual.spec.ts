@@ -8,6 +8,14 @@ import {
   dependencyStory,
   prepareDependencies,
 } from './timeline-dependencies'
+import {
+  checkDragging,
+  checkPicking,
+  checkProposals,
+  checkScrolling,
+  prepareSchedule,
+  scheduleStory,
+} from './timeline-schedule'
 import { checkEditing, expectActive } from './grid-editing'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
@@ -899,6 +907,31 @@ for (const [theme, density, locale] of [
       if (state === 'hover')
         await expect(page).toHaveScreenshot(file, comparison)
       else await expect(scope).toHaveScreenshot(file, comparison)
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+  for (const state of ['drag', 'review', 'changes', 'failed'] as const) {
+    const name = ['timeline-reschedule', state, theme, density, locale].join(
+      '-',
+    )
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      await scheduleStory(page, storybook, theme, density, locale)
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      await pinFonts(page)
+      await checkFonts(root, scope)
+      await prepareSchedule(page, state, locale)
+      const file = name + '.png'
+      await expect(scope).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
       info.annotations.push({
         type: 'comparison',
         description: browserName + '/' + file,
@@ -3074,6 +3107,21 @@ async function flushScrollObservers(page: Page): Promise<void> {
 
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
+
+  for (const [name, check] of [
+    ['dragging', checkDragging],
+    ['picking', checkPicking],
+    ['proposals', checkProposals],
+    ['scrolling', checkScrolling],
+  ] as const) {
+    storyTest(
+      'timeline schedule ' + name + ' @smoke',
+      async ({ page, storybook }) => {
+        await scheduleStory(page, storybook, 'light', 'comfortable', 'en')
+        await check(page, settleScroll)
+      },
+    )
+  }
 
   storyTest(
     'timeline dependency interactions @smoke',

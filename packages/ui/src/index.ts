@@ -70,6 +70,7 @@ export {
   TimelineRowSurface,
   TimelineRowPlaceholder,
   TimelineBarPart,
+  TimelineOldBar,
   TimelineStripRow,
   TimelineHorizontalStrip,
   TimelineStripSpacer,
@@ -174,3 +175,4 @@ export type {
 } from './overlay-types'
 
 export { TimelineLinks, type TimelineLink } from './timeline-links'
+export { useTimelineScroll } from './timeline-scroll'

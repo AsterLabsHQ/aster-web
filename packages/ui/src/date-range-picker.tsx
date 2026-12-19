@@ -65,6 +65,7 @@ export type DateRangePickerProps = {
   labels: DateRangeLabels
   startText: string
   endText: string
+  single?: boolean | undefined
   placeholder?: string | undefined
   allowClear?: boolean | undefined
   error?: string | undefined
@@ -182,12 +183,13 @@ export function DateRangePicker(props: DateRangePickerProps) {
     weekStartsOn,
     today,
     startText,
-    endText,
+    single = false,
     allowClear = true,
     onChange,
     onExit,
     returnFocus = false,
   } = props
+  const endText = single ? '' : props.endText
   const { host } = useScope()
   const localStart = useRef<HTMLInputElement>(null)
   const startRef = props.inputRef ?? localStart
@@ -270,6 +272,10 @@ export function DateRangePicker(props: DateRangePickerProps) {
   }
   function choose(date: CalendarDate, enter: boolean) {
     const text = formatCalendarDate(date)
+    if (single) {
+      onChange(text, '', true)
+      return
+    }
     const a = editingStart ? text : startText
     const b = editingStart ? endText : text
     setCursor(date)
@@ -328,7 +334,9 @@ export function DateRangePicker(props: DateRangePickerProps) {
     }
     if (key === 'Tab') {
       event.preventDefault()
-      const controls = [startRef, endRef, prevRef, nextRef, dayRef]
+      const controls = single
+        ? [startRef, prevRef, nextRef, dayRef]
+        : [startRef, endRef, prevRef, nextRef, dayRef]
       if (allowClear) controls.push(clearRef)
       const index = controls.findIndex((control) => control.current === target)
       const destination = index + (shiftKey ? -1 : 1)
@@ -504,7 +512,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
             onCompositionEnd={endComposition}
             className="w-72 max-w-(--available-width) origin-(--transform-origin) rounded-md bg-popover p-3 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className={cn('grid gap-2', !single && 'grid-cols-2')}>
               <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
                 {labels.startLabel}
                 <BaseInput
@@ -522,23 +530,25 @@ export function DateRangePicker(props: DateRangePickerProps) {
                   )}
                 />
               </label>
-              <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
-                {labels.endLabel}
-                <BaseInput
-                  ref={endRef}
-                  aria-label={labels.endLabel}
-                  aria-invalid={invalid && (invalidEnd || !invalidStart)}
-                  aria-describedby={described}
-                  value={endText}
-                  placeholder={props.placeholder ?? labels.placeholder}
-                  onFocus={focusEnd}
-                  onValueChange={changeEnd}
-                  className={cn(
-                    'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
-                    editingStart ? 'border-input' : 'border-ring',
-                  )}
-                />
-              </label>
+              {!single && (
+                <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
+                  {labels.endLabel}
+                  <BaseInput
+                    ref={endRef}
+                    aria-label={labels.endLabel}
+                    aria-invalid={invalid && (invalidEnd || !invalidStart)}
+                    aria-describedby={described}
+                    value={endText}
+                    placeholder={props.placeholder ?? labels.placeholder}
+                    onFocus={focusEnd}
+                    onValueChange={changeEnd}
+                    className={cn(
+                      'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
+                      editingStart ? 'border-input' : 'border-ring',
+                    )}
+                  />
+                </label>
+              )}
             </div>
             <div className="mt-2 h-5 overflow-auto text-caption">
               {error !== undefined ? (
