@@ -14,6 +14,8 @@ function compilerEvidence(): Plugin {
     'packages/grid/src/window.ts',
     'apps/storybook/src/timeline.stories.tsx',
     'packages/timeline/src/timeline.tsx',
+    'packages/ui/src/timeline-parts.tsx',
+    'packages/ui/src/timeline-links.tsx',
   ]
   const verified = new Set<string>()
   return {

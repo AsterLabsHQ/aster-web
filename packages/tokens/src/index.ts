@@ -114,6 +114,8 @@ export const colors = [
   'table-row-selected',
   'timeline-nonworking',
   'timeline-today',
+  'timeline-link',
+  'timeline-critical',
   'timeline-bar',
 ] as const
 export type Color = (typeof colors)[number]

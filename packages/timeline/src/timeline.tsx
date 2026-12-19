@@ -5,6 +5,7 @@ import {
   useRect,
   useWindow,
   windowRange,
+  type WindowItem,
   type GridEmbeddedConfig,
   type GridHorizontalLayout,
   type GridSharedVertical,
@@ -18,6 +19,7 @@ import {
   SplitPaneMenu,
   TimelineBarPart,
   TimelineFrame,
+  TimelineLinks,
   TimelineGridColumn,
   TimelineHorizontalStrip,
   TimelineLaneHeaderRow,
@@ -26,6 +28,7 @@ import {
   TimelineNonWorkingColumn,
   TimelinePane,
   TimelineRowPart,
+  TimelineRowSurface,
   TimelineRowPlaceholder,
   TimelineStripDivider,
   TimelineStripGroup,
@@ -47,6 +50,7 @@ import {
   type TimelineLaneDisclosure,
 } from '@aster/ui'
 import {
+  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -100,9 +104,13 @@ import {
   type HitGeometry,
   type TimelineScale,
 } from './scale'
+import {
+  indexDependencies,
+  selectDependencies,
+  drawDependency,
+} from './routing'
 import type {
   TimelineBar,
-  TimelineItemRow,
   TimelineLaneRow,
   TimelineMode,
   TimelineProps,
@@ -205,8 +213,13 @@ function itemCardPayload(bar: TimelineBar): TimelineItemCardPayload {
     estimate: detail.estimate,
     scheduleLabel: detail.scheduleLabel,
     schedule: detail.schedule,
-    dependenciesLabel: detail.dependenciesLabel,
-    dependencies: detail.dependencies,
+    predecessorsLabel: detail.predecessorsLabel,
+    predecessors: detail.predecessors,
+    successorsLabel: detail.successorsLabel,
+    successors: detail.successors,
+    noLinksText: detail.noLinksText,
+    criticalLabel: detail.criticalLabel,
+    criticalText: detail.criticalText,
     closeLabel: detail.closeLabel,
   }
 }
@@ -623,6 +636,27 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
         ? activeRow
         : -1
 
+  const { dependencies, getRow } = props
+  const index = useMemo(
+    () =>
+      dependencies
+        ? {
+            ...indexDependencies(dependencies, rowCount, getRow),
+            resultKey,
+            layoutRevision,
+          }
+        : undefined,
+    [dependencies, rowCount, getRow, resultKey, layoutRevision],
+  )
+  const indices = useMemo(() => {
+    if (!dependencies) return undefined
+    const rows = new Set<number>()
+    for (const { from, to } of dependencies) {
+      if (from.row !== undefined) rows.add(from.row)
+      if (to.row !== undefined) rows.add(to.row)
+    }
+    return rows
+  }, [dependencies])
   const vertical = useWindow(
     verticalScroll.node,
     rowCount,
@@ -645,6 +679,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
       laneHeaderMinHeight,
       rangeKey,
     ].join('|'),
+    undefined,
+    indices,
   )
 
   const { start, end } =
@@ -907,6 +943,10 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   )
 
   return {
+    indices,
+    index,
+    start,
+    end,
     showTimeline,
     prefix,
     activeDescId,
@@ -963,6 +1003,114 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     sharedVertical,
   }
 }
+
+type DependencyLayerProps = {
+  dependencyIndex: ReturnType<typeof indexDependencies>
+  windowStart: number
+  windowEnd: number
+  highlight: string | undefined
+  positions: ReadonlyMap<number, WindowItem>
+  origin: number
+  height: number
+  rangeStart: CalendarDate
+  rangeEnd: CalendarDate
+  scale: TimelineScale
+  barHeight: number
+  diamondSize: number
+  canvasWidth: number
+}
+function routeLines({
+  dependencyIndex,
+  windowStart,
+  windowEnd,
+  highlight,
+  base,
+  positions,
+  origin,
+  rangeStart,
+  rangeEnd,
+  scale,
+  barHeight,
+  diamondSize,
+}: Omit<DependencyLayerProps, 'canvasWidth' | 'height'> & {
+  base: ReturnType<typeof selectDependencies>
+}) {
+  const selected = selectDependencies(
+    dependencyIndex,
+    windowStart,
+    windowEnd,
+    highlight,
+    base,
+  )
+  function row(i: number) {
+    const item = positions.get(i)
+    if (!item) throw Error('TIMELINE_DEPENDENCY_ROW')
+    return { start: item.start - origin, size: item.size }
+  }
+  const layout = { rangeStart, rangeEnd, scale, barHeight, diamondSize, row }
+  function path(line: (typeof selected)[number]) {
+    const highlighted =
+      line.from.barId === highlight || line.to.barId === highlight
+    return {
+      id: line.id,
+      critical: line.critical,
+      violated: line.violated,
+      highlighted,
+      ...drawDependency(line, layout, highlighted),
+    }
+  }
+  return selected.map(path)
+}
+const DependencyLayer = memo(function DependencyLayer({
+  dependencyIndex,
+  windowStart,
+  windowEnd,
+  highlight,
+  positions,
+  origin,
+  height,
+  rangeStart,
+  rangeEnd,
+  scale,
+  barHeight,
+  diamondSize,
+  canvasWidth,
+}: DependencyLayerProps) {
+  const base = useMemo(
+    () =>
+      selectDependencies(dependencyIndex, windowStart, windowEnd, undefined),
+    [dependencyIndex, windowStart, windowEnd],
+  )
+  function calculateLines() {
+    return routeLines({
+      dependencyIndex,
+      windowStart,
+      windowEnd,
+      highlight,
+      base,
+      positions,
+      origin,
+      rangeStart,
+      rangeEnd,
+      scale,
+      barHeight,
+      diamondSize,
+    })
+  }
+  function layerRef(node: HTMLDivElement | null) {
+    if (!node) return
+    setTimelineWidth(node, canvasWidth)
+    setTimelineHeight(node, height)
+    setLaneY(node, origin)
+  }
+  return (
+    <TimelineLinks
+      lines={calculateLines()}
+      highlighting={highlight !== undefined}
+      layerRef={layerRef}
+    />
+  )
+})
 
 export function Timeline<Row = never>(props: TimelineProps<Row>) {
   const {
@@ -1044,6 +1192,46 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     sharedVertical,
   } = state
 
+  const diamond = useObservedRef<HTMLDivElement>()
+  const diamondSize = useRect(diamond.node).width
+  const { index: dependencyIndex, start: windowStart, end: windowEnd } = state
+  const { measurements, items } = vertical.view
+  const top = items.find((item) => item.index === windowStart)?.start
+  const bottom = items.find((item) => item.index === windowEnd - 1)?.end
+  function renderLinks(hover: string | undefined, focused: boolean) {
+    if (
+      !dependencyIndex ||
+      !measurements ||
+      vertical.view.measuredIndices !== state.indices ||
+      top === undefined ||
+      bottom === undefined ||
+      !diamondSize ||
+      !barHeight
+    )
+      return null
+    const origin = top
+    const height = bottom - origin
+    const positions = measurements
+    const highlight =
+      hover ?? (focused && pendingMove === null ? activeBar?.id : undefined)
+    return (
+      <DependencyLayer
+        dependencyIndex={dependencyIndex}
+        windowStart={windowStart}
+        windowEnd={windowEnd}
+        highlight={highlight}
+        positions={positions}
+        origin={origin}
+        height={height}
+        rangeStart={rangeStart}
+        rangeEnd={rangeEnd}
+        scale={scale}
+        barHeight={barHeight}
+        diamondSize={diamondSize}
+        canvasWidth={canvasWidth}
+      />
+    )
+  }
   function barDomId(row: number, barId: string) {
     return prefix + '-bar-' + String(row) + '-' + barId
   }
@@ -1198,6 +1386,29 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (reveal) revealBar(row, layoutBar.bar)
   }
 
+  function followLink({ row, barId }: { row: number; barId: string }) {
+    card.close()
+    pane.focus()
+    const target = getRowBarsState(props, row)
+    if (target.status === 'bars') {
+      const match = target.bars.find((entry) => entry.id === barId)
+      if (match) selectBar(row, match, true)
+    } else if (target.status === 'unloaded') {
+      setPendingMove({
+        resultKey,
+        rangeKey,
+        sourceRow: activeRow,
+        sourceBarId: activeBar?.id,
+        targetBarId: barId,
+        move: {
+          targetRow: row,
+          direction: row > activeRow ? 1 : -1,
+          targetMid: 0,
+        },
+      })
+      vertical.axis.scrollToIndex(row, 'auto')
+    }
+  }
   function handleGridRowChange(row: number) {
     setPendingMove(null)
     setRawActiveRow(row)
@@ -1207,6 +1418,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
 
   function handleTimelineFocus() {
+    if (pendingMove !== null) return
     if (activeRow >= 0 && activeBar !== undefined) {
       revealBar(activeRow, activeBar)
     } else if (activeRow >= 0 && activeRow < rowCount) {
@@ -1302,7 +1514,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
 
   const activeBarId =
-    activeRow >= 0 && activeBar !== undefined
+    pendingMove === null && activeRow >= 0 && activeBar !== undefined
       ? barDomId(activeRow, activeBar.id)
       : undefined
 
@@ -1498,35 +1710,11 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     })
   }
 
-  function renderItemRow(
+  function renderItemBar(
     index: number,
-    startY: number,
-    row: TimelineItemRow,
+    bar: TimelineBar,
     isActiveRow: boolean,
   ) {
-    const isGroup = row.kind === 'group'
-    function itemRowRef(element: HTMLElement | null) {
-      if (element) setLaneY(element, startY)
-      if (mode === 'timeline' || splitCollapsed)
-        vertical.axis.measureElement(element)
-    }
-    if (isGroup) {
-      return (
-        <TimelineRowPart
-          key={index}
-          ref={itemRowRef}
-          index={index}
-          label={row.label}
-          lane={false}
-          group
-          active={isActiveRow}
-          busy={false}
-        >
-          <TimelineRowPlaceholder />
-        </TimelineRowPart>
-      )
-    }
-    const bar = row.bar
     const clipped = clipBarsForLayout([bar], rangeStart, rangeEnd).at(0)
     const barActive = isActiveRow && activeBar?.id === bar.id
     const paint = computeBarGeometry(bar, rangeStart, rangeEnd, scale)
@@ -1550,151 +1738,110 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
           ? hit.width
           : paint.width
         : 1
+    if (paint === null || !barVisible) return <TimelineRowPlaceholder />
     return (
-      <TimelineRowPart
-        key={index}
-        ref={itemRowRef}
-        index={index}
-        label={row.label}
-        lane={false}
-        group={false}
-        active={isActiveRow}
-        busy={false}
-      >
-        {paint === null || !barVisible ? (
-          <TimelineRowPlaceholder />
-        ) : (
-          <TimelineBarPart
-            ref={barCellRect(cellX, itemBarY(rowHeight, barHeight), cellWidth)}
-            paintRef={
-              needsInnerPaint
-                ? tickRect(paint.x - cellX, paint.width)
-                : undefined
-            }
-            id={barDomId(index, bar.id)}
-            triggerId={triggerDomId(index, bar.id)}
-            colIndex={1}
-            accessibleName={bar.accessibleName}
-            describedById={
-              barActive && activeDescription !== undefined
-                ? activeDescId
-                : undefined
-            }
-            title={bar.title}
-            type={bar.type}
-            typeLabel={bar.typeLabel}
-            typeHue={bar.typeHue}
-            nodeLabel={bar.node?.label}
-            nodeHue={bar.node?.hue}
-            trailingCount={bar.trailingCount}
-            formatCount={formatCount}
-            tier={tier}
-            milestone={isMilestone}
-            dimmed={bar.dimmed === true}
-            active={barActive}
-            detail={itemCardPayload(bar)}
-            onActivate={activateItemBar}
-          />
-        )}
-      </TimelineRowPart>
+      <TimelineBarPart
+        ref={barCellRect(cellX, itemBarY(rowHeight, barHeight), cellWidth)}
+        paintRef={
+          needsInnerPaint ? tickRect(paint.x - cellX, paint.width) : undefined
+        }
+        id={barDomId(index, bar.id)}
+        triggerId={triggerDomId(index, bar.id)}
+        colIndex={1}
+        accessibleName={bar.accessibleName}
+        describedById={
+          barActive && activeDescription !== undefined
+            ? activeDescId
+            : undefined
+        }
+        title={bar.title}
+        type={bar.type}
+        typeLabel={bar.typeLabel}
+        typeHue={bar.typeHue}
+        nodeLabel={bar.node?.label}
+        nodeHue={bar.node?.hue}
+        trailingCount={bar.trailingCount}
+        formatCount={formatCount}
+        tier={tier}
+        critical={bar.critical}
+        barId={bar.id}
+        milestone={isMilestone}
+        dimmed={bar.dimmed === true}
+        active={barActive}
+        detail={itemCardPayload(bar)}
+        onActivate={activateItemBar}
+      />
     )
   }
-
   function renderTimelineRows() {
-    if (!showTimeline || !verticalMetricsReady) return null
+    if (!verticalMetricsReady) return []
     return vertical.view.items
       .filter((item) => item.index < rowCount)
       .map((item) => {
-        const isActiveRow = item.index === activeRow
-        if (props.rowKind === 'lane') {
-          const layout = mountedLanes.get(item.index)
-          if (layout === undefined) {
-            const loadingHeight = laneRowHeight(1, laneMetrics)
-            function loadingRef(element: HTMLElement | null) {
-              if (element) {
-                setLaneY(element, item.start)
-                setLaneHeight(element, loadingHeight)
-              }
-              vertical.axis.measureElement(element)
-            }
-            return (
-              <TimelineRowPart
-                key={item.index}
-                ref={loadingRef}
-                index={item.index}
-                lane
-                group={false}
-                active={isActiveRow}
-                busy
-              >
-                <TimelineRowPlaceholder>
-                  <Skeleton shape="block" size="xs" />
-                </TimelineRowPlaceholder>
-              </TimelineRowPart>
-            )
-          }
-          const laneHeight = layout.height
-          function laneRef(element: HTMLElement | null) {
-            if (element) {
-              setLaneY(element, item.start)
-              setLaneHeight(element, laneHeight)
-            }
+        const { index, start } = item
+        const active = index === activeRow
+        const lane = props.rowKind === 'lane'
+        const layout = lane ? mountedLanes.get(index) : undefined
+        const row = props.rowKind === 'item' ? props.getRow(index) : undefined
+        if (
+          props.rowKind === 'item' &&
+          props.mode === 'split' &&
+          !splitCollapsed
+        ) {
+          const gridRow = props.grid.getRow(index)
+          if (gridRow?.kind !== row?.kind || gridRow?.id !== row?.id)
+            throw Error('TIMELINE_GRID_MISMATCH')
+        }
+        const size = row?.kind ?? rowKind
+        const height = lane
+          ? (layout?.height ?? laneRowHeight(1, laneMetrics))
+          : undefined
+        const busy = !layout && !row
+        function position(element: HTMLElement | null) {
+          if (!element) return
+          setLaneY(element, start)
+          if (height !== undefined) setLaneHeight(element, height)
+        }
+        function measure(element: HTMLElement | null) {
+          position(element)
+          if (lane || mode === 'timeline' || splitCollapsed)
             vertical.axis.measureElement(element)
-          }
+        }
+        function content() {
+          if (layout) return renderLaneBars(index, layout)
+          if (row?.kind === 'item') return renderItemBar(index, row.bar, active)
           return (
+            <TimelineRowPlaceholder>
+              {busy ? <Skeleton shape="block" size="xs" /> : undefined}
+            </TimelineRowPlaceholder>
+          )
+        }
+        return {
+          surface: (
+            <TimelineRowSurface
+              key={index}
+              ref={position}
+              index={index}
+              size={size}
+              active={active}
+            />
+          ),
+          cells: (
             <TimelineRowPart
-              key={item.index}
-              ref={laneRef}
-              index={item.index}
-              label={layout.row.header.name}
-              lane
-              group={false}
-              active={isActiveRow}
-              busy={false}
+              key={index}
+              ref={measure}
+              index={index}
+              label={row?.label ?? layout?.row.header.name}
+              size={size}
+              active={active}
+              busy={busy}
             >
-              {renderLaneBars(item.index, layout)}
+              {content()}
             </TimelineRowPart>
-          )
+          ),
         }
-
-        const row = props.getRow(item.index)
-        if (props.mode === 'split' && !splitCollapsed) {
-          const gridRow = props.grid.getRow(item.index)
-          if ((gridRow === undefined) !== (row === undefined))
-            throw Error('TIMELINE_GRID_MISMATCH')
-          if (
-            gridRow !== undefined &&
-            row !== undefined &&
-            (gridRow.kind !== row.kind || gridRow.id !== row.id)
-          )
-            throw Error('TIMELINE_GRID_MISMATCH')
-        }
-        if (row === undefined) {
-          function loadingRef(element: HTMLElement | null) {
-            if (element) setLaneY(element, item.start)
-            if (mode === 'timeline' || splitCollapsed)
-              vertical.axis.measureElement(element)
-          }
-          return (
-            <TimelineRowPart
-              key={item.index}
-              ref={loadingRef}
-              index={item.index}
-              lane={false}
-              group={false}
-              active={isActiveRow}
-              busy
-            >
-              <TimelineRowPlaceholder>
-                <Skeleton shape="block" size="xs" />
-              </TimelineRowPlaceholder>
-            </TimelineRowPart>
-          )
-        }
-        return renderItemRow(item.index, item.start, row, isActiveRow)
       })
   }
-
   function renderLeading() {
     if (props.rowKind === 'item') {
       if (props.grid === undefined) return null
@@ -1776,8 +1923,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   function renderTrailing() {
     if (!showTimeline) return null
+    const rows = renderTimelineRows()
     return (
       <TimelinePane
+        rowSurfaces={rows.map((row) => row.surface)}
         viewportRef={timelineViewport.attach}
         viewportNode={timelineViewport.node}
         panStrip={timelineStrip.node}
@@ -1830,9 +1979,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
             ))}
           </>
         }
+        renderLinks={dependencyIndex ? renderLinks : undefined}
         showTodayLine={todayX !== null}
       >
-        {renderTimelineRows()}
+        {rows.map((row) => row.cells)}
       </TimelinePane>
     )
   }
@@ -1908,6 +2058,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       tableHeaderProbeRef={tableHeaderProbe.attach}
       rowProbeRef={rowProbe.attach}
       groupProbeRef={groupProbe.attach}
+      onFollowLink={followLink}
+      diamondProbeRef={diamond.attach}
       barProbeRef={barProbe.attach}
       gapProbeRef={gapProbe.attach}
       padProbeRef={padProbe.attach}

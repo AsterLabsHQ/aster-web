@@ -67,6 +67,7 @@ export {
   TimelineNonWorkingColumn,
   TimelineGridColumn,
   TimelineRowPart,
+  TimelineRowSurface,
   TimelineRowPlaceholder,
   TimelineBarPart,
   TimelineStripRow,
@@ -171,3 +172,5 @@ export type {
   OverlaySide,
   OverlayTrigger,
 } from './overlay-types'
+
+export { TimelineLinks, type TimelineLink } from './timeline-links'

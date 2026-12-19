@@ -136,6 +136,8 @@
   --color-table-row-selected: var(--table-row-selected);
   --color-timeline-nonworking: var(--timeline-nonworking);
   --color-timeline-today: var(--timeline-today);
+  --color-timeline-link: var(--timeline-link);
+  --color-timeline-critical: var(--timeline-critical);
   --color-timeline-bar: var(--timeline-bar);
   --shadow-raised: var(--elevation-raised);
   --shadow-overlay: var(--elevation-overlay);
@@ -373,6 +375,8 @@
   --table-row-selected: #f3f5fe;
   --timeline-nonworking: #f4f5f7;
   --timeline-today: #4b5bdc;
+  --timeline-link: #868d98;
+  --timeline-critical: #c4282d;
   --timeline-bar: #f7f8fa;
   --elevation-raised: 0 1px 2px rgb(20 24 31 / 0.08);
   --elevation-overlay: 0 6px 16px rgb(20 24 31 / 0.1), 0 1px 3px rgb(20 24 31 / 0.06);
@@ -485,6 +489,8 @@
   --table-row-selected: #1d2140;
   --timeline-nonworking: #131519;
   --timeline-today: #9aa5ff;
+  --timeline-link: #6b7280;
+  --timeline-critical: #ff9f9f;
   --timeline-bar: #1e2127;
   --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.4);
   --elevation-overlay: 0 6px 16px rgb(0 0 0 / 0.45), 0 0 0 1px #2a2e35;

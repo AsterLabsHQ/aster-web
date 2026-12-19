@@ -17,6 +17,14 @@
         "$type": "color",
         "$value": "{primitive.indigo.light.9}"
       },
+      "timeline-link": {
+        "$type": "color",
+        "$value": "{primitive.gray.light.9}"
+      },
+      "timeline-critical": {
+        "$type": "color",
+        "$value": "{primitive.red.light.9}"
+      },
       "timeline-bar": {
         "$type": "color",
         "$value": "{primitive.gray.light.2}"

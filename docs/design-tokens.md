@@ -225,6 +225,8 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | table-row-selected  | #f3f5fe | {primitive.indigo.light.2} | #1d2140 | {primitive.indigo.dark.2}  |
 | timeline-nonworking | #f4f5f7 | {primitive.gray.light.3}   | #131519 | {primitive.gray.dark.2}    |
 | timeline-today      | #4b5bdc | {primitive.indigo.light.9} | #9aa5ff | {primitive.indigo.dark.11} |
+| timeline-link       | #868d98 | {primitive.gray.light.9}   | #6b7280 | {primitive.gray.dark.9}    |
+| timeline-critical   | #c4282d | {primitive.red.light.9}    | #ff9f9f | {primitive.red.dark.11}    |
 | timeline-bar        | #f7f8fa | {primitive.gray.light.2}   | #1e2127 | {primitive.gray.dark.5}    |
 
 ## Font families
@@ -460,6 +462,18 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on table-row-selected  | light | 4.4598  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | light | 4.4477  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | light | 4.5659  | 3         | Pass   |
+| timeline-link on card                        | light | 3.3455  | 3         | Pass   |
+| timeline-link on sunken                      | light | 3.2291  | 3         | Pass   |
+| timeline-link on table-row-hover             | light | 3.0668  | 3         | Pass   |
+| timeline-link on table-row-selected          | light | 3.0752  | 3         | Pass   |
+| timeline-link on timeline-nonworking         | light | 3.0668  | 3         | Pass   |
+| timeline-link on timeline-bar                | light | 3.1483  | 3         | Pass   |
+| timeline-critical on card                    | light | 5.6933  | 3         | Pass   |
+| timeline-critical on sunken                  | light | 5.4952  | 3         | Pass   |
+| timeline-critical on table-row-hover         | light | 5.2190  | 3         | Pass   |
+| timeline-critical on table-row-selected      | light | 5.2332  | 3         | Pass   |
+| timeline-critical on timeline-nonworking     | light | 5.2190  | 3         | Pass   |
+| timeline-critical on timeline-bar            | light | 5.3577  | 3         | Pass   |
 | timeline-today on card                       | light | 5.4844  | 3         | Pass   |
 | timeline-today on sunken                     | light | 5.2935  | 3         | Pass   |
 | timeline-today on table-row-hover            | light | 5.0275  | 3         | Pass   |
@@ -648,6 +662,18 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on table-row-selected  | dark  | 4.6103  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | dark  | 5.3920  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | dark  | 4.7582  | 3         | Pass   |
+| timeline-link on card                        | dark  | 3.6373  | 3         | Pass   |
+| timeline-link on sunken                      | dark  | 3.4147  | 3         | Pass   |
+| timeline-link on table-row-hover             | dark  | 3.4147  | 3         | Pass   |
+| timeline-link on table-row-selected          | dark  | 3.2324  | 3         | Pass   |
+| timeline-link on timeline-nonworking         | dark  | 3.7805  | 3         | Pass   |
+| timeline-link on timeline-bar                | dark  | 3.3361  | 3         | Pass   |
+| timeline-critical on card                    | dark  | 8.9697  | 3         | Pass   |
+| timeline-critical on sunken                  | dark  | 8.4207  | 3         | Pass   |
+| timeline-critical on table-row-hover         | dark  | 8.4207  | 3         | Pass   |
+| timeline-critical on table-row-selected      | dark  | 7.9712  | 3         | Pass   |
+| timeline-critical on timeline-nonworking     | dark  | 9.3229  | 3         | Pass   |
+| timeline-critical on timeline-bar            | dark  | 8.2270  | 3         | Pass   |
 | timeline-today on card                       | dark  | 7.7037  | 3         | Pass   |
 | timeline-today on sunken                     | dark  | 7.2323  | 3         | Pass   |
 | timeline-today on table-row-hover            | dark  | 7.2323  | 3         | Pass   |

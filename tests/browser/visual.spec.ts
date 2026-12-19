@@ -3,6 +3,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
+import {
+  checkDependencies,
+  dependencyStory,
+  prepareDependencies,
+} from './timeline-dependencies'
 import { checkEditing, expectActive } from './grid-editing'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
@@ -874,6 +879,32 @@ for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of ['both', 'ordinary', 'hover'] as const) {
+    const name = ['timeline-dependencies', state, theme, density, locale].join(
+      '-',
+    )
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      await page.goto(dependencyStory(storybook, theme, density, locale))
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      await pinFonts(page)
+      await checkFonts(root, scope)
+      await prepareDependencies(page, state, locale, reach)
+      const file = name + '.png'
+      const comparison = { maxDiffPixels: 0, threshold: 0 }
+      // The portaled detail card extends below the calendar.
+      if (state === 'hover')
+        await expect(page).toHaveScreenshot(file, comparison)
+      else await expect(scope).toHaveScreenshot(file, comparison)
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of ['range', 'open', 'preview', 'invalid'] as const) {
     const name = ['grid-dates', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, browserName, storybook }, info) => {
@@ -3044,6 +3075,13 @@ async function flushScrollObservers(page: Page): Promise<void> {
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 
+  storyTest(
+    'timeline dependency interactions @smoke',
+    async ({ page, storybook }) => {
+      await page.goto(dependencyStory(storybook, 'light', 'comfortable', 'en'))
+      await checkDependencies(page, reach, settleScroll)
+    },
+  )
   storyTest(
     'grid date range interactions @smoke',
     async ({ page, storybook }) => {

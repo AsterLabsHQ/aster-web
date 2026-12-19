@@ -65,7 +65,7 @@ function referencePairs(expanded) {
     3,
   )
   requirePairs(
-    'timeline-today',
+    'timeline-today timeline-link timeline-critical',
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
     3,
   )
@@ -237,6 +237,8 @@ export function fixtures(palette, themes) {
     'timelineBarMuted',
     'timelineNonworkingMuted',
     'timelineTodayLine',
+    'timelineLink',
+    'timelineCritical',
     'timelineFocusIndicator',
     'timelineDiamondOutline',
     'timelineMarkOutline',

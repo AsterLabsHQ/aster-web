@@ -33,6 +33,8 @@ type AxisTarget = Pick<
 export type WindowItem = Readonly<VirtualItem>
 
 export type WindowSnapshot = {
+  readonly measuredIndices?: ReadonlySet<number> | undefined
+  readonly measurements?: ReadonlyMap<number, WindowItem> | undefined
   readonly items: readonly WindowItem[]
   readonly count: number
   readonly totalSize: number
@@ -86,9 +88,12 @@ export function createWindowStore() {
     range: Bounds | null,
     count: number,
     offset = snapshot.offset,
+    measurements?: ReadonlyMap<number, WindowItem>,
   ) {
     // Virtual Core can reuse measurement storage between layouts.
     snapshot = {
+      measurements,
+      measuredIndices: requested,
       items: items.map((item) => ({ ...item })),
       count,
       totalSize,
@@ -104,14 +109,31 @@ export function createWindowStore() {
     notify()
   }
 
-  function onChange(instance: Axis) {
+  let previousCache: readonly VirtualItem[] | undefined
+  let requested: ReadonlySet<number> | undefined
+  function onChange(instance: Axis, indices?: ReadonlySet<number>) {
     const items = instance.getVirtualItems()
+    let measurements = snapshot.measurements
+    if (indices !== requested || previousCache !== instance.measurementsCache) {
+      requested = indices
+      previousCache = instance.measurementsCache
+      measurements = undefined
+      if (indices) {
+        const copy = new Map<number, WindowItem>()
+        for (const i of indices) {
+          const item = instance.measurementsCache.at(i)
+          if (item) copy.set(i, { ...item })
+        }
+        measurements = copy
+      }
+    }
     publish(
       items,
       instance.getTotalSize(),
       instance.range,
       instance.options.count,
       instance.scrollOffset ?? 0,
+      measurements,
     )
   }
 
@@ -346,6 +368,7 @@ export function useWindow(
   horizontal: boolean,
   measurementKey: string,
   onOffset?: (offset: number) => void,
+  measureIndices?: ReadonlySet<number>,
 ): {
   readonly axis: WindowAxis
   readonly view: WindowSnapshot
@@ -370,7 +393,9 @@ export function useWindow(
     observeElementOffset: offsetObserver.observe,
     scrollToFn: elementScroll,
     useAnimationFrameWithResizeObserver: true,
-    onChange: store.onChange,
+    onChange: (axis: Axis) => {
+      store.onChange(axis, measureIndices)
+    },
   }
   const [instance] = useState(
     () => new Virtualizer<HTMLElement, HTMLElement>(options),
@@ -410,7 +435,7 @@ export function useWindow(
   // A change to the retained index or layout can leave the visible range
   // unchanged. Core only notifies for scrolling and measurement changes.
   useLayoutEffect(() => {
-    store.onChange(instance)
+    store.onChange(instance, measureIndices)
   }, [
     store,
     instance,
@@ -421,6 +446,7 @@ export function useWindow(
     size,
     overscan,
     measurementKey,
+    measureIndices,
   ])
   return { axis, view, offsets: offsetObserver.offsets }
 }

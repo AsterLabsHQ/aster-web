@@ -1,4 +1,4 @@
-import { writes } from '../deps/capabilities.mjs'
+import { isDependencyPath, writes } from '../deps/capabilities.mjs'
 import { fields, key, scope, unwrap } from '../conflicts/scope.mjs'
 import { parse, read, visit } from '../deps/source.mjs'
 import { edge } from '../deps/policy.mjs'
@@ -223,6 +223,19 @@ export function scan(file, text) {
         bindings.parent(n).type === 'ObjectPattern')
     )
       report(n, 'UI-STYLE', 'Use static keys')
+    if (
+      n.type === 'JSXAttribute' &&
+      n.name.name === 'd' &&
+      bindings.parent(n).name.name === 'path' &&
+      n.value?.type !== 'Literal' &&
+      (file !== 'packages/ui/src/timeline-links.tsx' ||
+        !isDependencyPath(n.value?.expression, bindings))
+    )
+      report(
+        n,
+        'UI-GEOMETRY',
+        'Supply a routed dependency path through TimelineLinks',
+      )
     if (factory(n, bindings, file))
       report(n, 'UI-STYLE', 'Use checked JSX props')
     if (
