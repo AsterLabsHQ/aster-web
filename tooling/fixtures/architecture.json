@@ -17,7 +17,8 @@
       "^<table onFocus={()=>{}}/>",
       "^<div onBlur={()=>{}}/>",
       "^<div onFocusCapture={()=>{}}/>",
-      "^<div onFocusIn={()=>{}}/>"
+      "^<div onFocusIn={()=>{}}/>",
+      "^<div onScrollCapture={()=>{}}/>"
     ],
     "ARCH-NETWORK class FontFace{}; void new FontFace()": "void new ^FontFace(\"Probe\",\"url(/open/ping)\").load()",
     "ARCH-NETWORK <form {...{id:\"save\"}}/>": "^<form {...{action:\"/open/ping\"}}/>",
@@ -199,6 +200,11 @@
       "^<table onBlur={()=>{}}/>",
       "^<table onFocusCapture={()=>{}}/>",
       "^<table onFocusIn={()=>{}}/>"
+    ],
+    "ARCH-NETWORK <div onScrollCapture={()=>{}}/>": [
+      "^<div onScroll={()=>{}}/>",
+      "^<table onScrollCapture={()=>{}}/>",
+      "^<button onScrollCapture={()=>{}}/>"
     ],
     "ARCH-NETWORK <div tabIndex={0} onKeyDown={()=>{}} onPointerDown={()=>{}} onPointerMove={()=>{}} onPointerUp={()=>{}} onPointerCancel={()=>{}} onLostPointerCapture={()=>{}} translate=\"no\"/>": [
       "^<div onClick={()=>{}}/>",

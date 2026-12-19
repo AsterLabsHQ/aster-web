@@ -247,7 +247,8 @@ function literals(file, text) {
       (['type', 'name'].includes(name) ||
         (ui &&
           (uiHandlers.has(name) ||
-            (tag.name === 'table' && name === 'onFocus'))))
+            (tag.name === 'table' && name === 'onFocus') ||
+            (tag.name === 'div' && name === 'onScrollCapture'))))
     )
       return
     if (
@@ -293,7 +294,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 64, literals)
+checkPairs('messages', 67, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

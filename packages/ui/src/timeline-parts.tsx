@@ -101,6 +101,7 @@ export function useTimelineCard() {
   const [interactive, setInteractive] = useState(false)
   const [override, setOverride] = useState<TimelineItemCardPayload>()
   const closeRef = useRef<HTMLButtonElement>(null)
+  const [scrolled, setScrolled] = useState(false)
 
   function open(triggerId: string, item?: TimelineItemCardPayload) {
     setOverride(item)
@@ -122,6 +123,28 @@ export function useTimelineCard() {
     if (handle.isOpen) handle.close()
   }
 
+  // Hover popups follow their anchor, so scrolling can slide one under the resting pointer, where it would take every later wheel.
+  function dismissHover() {
+    setScrolled(true)
+    if (!interactive) close()
+  }
+
+  // WebKit repeats the last pointermove after a scroll, so only a move with a distance counts.
+  function onPointerMove({ movementX, movementY }: PointerEvent) {
+    if (movementX !== 0 || movementY !== 0) setScrolled(false)
+  }
+
+  // A hover delay that started before a scroll ends over a moved anchor, so hover waits for the pointer to move again.
+  function cancelStaleHover(
+    isOpen: boolean,
+    details:
+      BasePopover.Root.ChangeEventDetails | BaseTooltip.Root.ChangeEventDetails,
+  ) {
+    if (!isOpen || details.reason !== 'trigger-hover' || !scrolled) return false
+    details.cancel()
+    return true
+  }
+
   function selectClusterItem(item: TimelineClusterCardItem) {
     setInteractive(true)
     setOverride(item.getDetail())
@@ -133,6 +156,7 @@ export function useTimelineCard() {
     isOpen: boolean,
     details: BasePopover.Root.ChangeEventDetails,
   ) {
+    if (cancelStaleHover(isOpen, details)) return
     if (!isOpen) {
       setOverride(undefined)
       return
@@ -152,6 +176,9 @@ export function useTimelineCard() {
     open,
     clearOverride,
     close,
+    dismissHover,
+    onPointerMove,
+    cancelStaleHover,
     selectClusterItem,
     onOpenChange,
   }
@@ -446,8 +473,17 @@ export function TimelineFrame({
     )
   }
 
+  function dismissHover() {
+    card.dismissHover()
+    if (hintHandle.isOpen) hintHandle.close()
+  }
+
   const body = (
-    <div className="relative flex min-w-0 flex-col">
+    <div
+      className="relative flex min-w-0 flex-col"
+      onPointerMove={card.onPointerMove}
+      onScrollCapture={dismissHover}
+    >
       <div
         ref={scrollRef}
         data-testid="timeline-scroll"
@@ -516,7 +552,10 @@ export function TimelineFrame({
           )}
         </laneHintContext.Provider>
       </cardContext.Provider>
-      <BaseTooltip.Root handle={hintHandle}>
+      <BaseTooltip.Root
+        handle={hintHandle}
+        onOpenChange={card.cancelStaleHover}
+      >
         {renderTooltipPayload}
       </BaseTooltip.Root>
       <BasePopover.Root handle={card.handle} onOpenChange={card.onOpenChange}>

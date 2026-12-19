@@ -522,6 +522,7 @@ export function capabilities(source, owner, receivers) {
     if (name === 'lang' && owner === 'storybook') return true
     if (ui && (name === 'translate' || uiHandlers.has(name))) return true
     if (ui && tag === 'table' && name === 'onFocus') return true
+    if (ui && tag === 'div' && name === 'onScrollCapture') return true
     if (ui && name === 'tabIndex')
       return (
         (value?.type === 'Literal' && value.value === 0) ||
