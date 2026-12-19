@@ -55,7 +55,10 @@ const auxiliary = {
 const owners = new Map(
   production.map((p) => [json(p + '/package.json').name, p]),
 )
-for (const path of expected) {
+const worker = 'packages/grid/tsconfig.worker.json'
+const workerSource = 'packages/grid/src/worker/'
+const checked = [...expected, worker]
+for (const path of checked) {
   const file = path.endsWith('.json') ? path : path + '/tsconfig.json'
   const config = JSON.parse(pnpm(['exec', 'tsc', '-p', file, '--showConfig']))
   check(file, config.compilerOptions)
@@ -81,8 +84,41 @@ for (const path of expected) {
     )
   assert(config.files?.length, 'TS_EMPTY ' + file)
   const included = config.files.map((p) => posix.join(posix.dirname(file), p))
+  if (path === worker) {
+    const isolated = ({ lib, types }) =>
+      assert(
+        lib.length === 2 &&
+          lib[0] === 'es2023' &&
+          lib[1] === 'webworker' &&
+          !types.length,
+        'TS_HOST ' + file,
+      )
+    isolated(config.compilerOptions)
+    assert.throws(
+      () =>
+        isolated({
+          ...config.compilerOptions,
+          lib: ['es2023', 'webworker', 'dom'],
+        }),
+      { message: 'TS_HOST ' + file },
+    )
+    assert.deepEqual(config.references ?? [], [], 'TS_REFERENCE ' + file)
+    assert.deepEqual(
+      included.sort((a, b) => a.localeCompare(b)),
+      inputs
+        .filter((f) => f.startsWith(workerSource))
+        .sort((a, b) => a.localeCompare(b)),
+      'TS_COVERAGE ' + file,
+    )
+    continue
+  }
   const entries =
-    auxiliary[path] ?? inputs.filter((f) => f.startsWith(path + '/'))
+    auxiliary[path] ??
+    inputs.filter(
+      (f) => f.startsWith(path + '/') && !f.startsWith(workerSource),
+    )
+  if (path === 'packages/grid')
+    assert(!included.some((f) => f.startsWith(workerSource)), 'TS_HOST ' + file)
   for (const entry of entries)
     assert(included.includes(entry), 'TS_COVERAGE ' + entry)
   if (auxiliary[path]) continue
@@ -91,6 +127,7 @@ for (const path of expected) {
     .flatMap((section) => Object.keys(pkg[section] ?? {}))
     .filter((name) => owners.has(name))
     .map((name) => owners.get(name))
+  if (path === 'packages/grid') dependencies.push(worker)
   assert.deepEqual(
     config.references
       ?.map((ref) => posix.join(path, ref.path))
@@ -101,7 +138,7 @@ for (const path of expected) {
 }
 pnpm(['exec', 'tsc', '-b', '--force'])
 pnpm(['exec', 'tsc', '-b'])
-for (const path of expected)
+for (const path of checked)
   declarations(path.endsWith('.json') ? path : path + '/tsconfig.json')
 fs.mkdirSync('.work', { recursive: true })
 const dir = fs.mkdtempSync('.work/graph-')
@@ -188,7 +225,7 @@ void adapter.verify(^2739{aborted:true})`)
     result,
   )
   console.log(
-    expected.length,
+    checked.length,
     'strict projects, cold, warm and upstream invalidation at domains/identity/src/index.ts:' +
       consumer,
     'TS2339',

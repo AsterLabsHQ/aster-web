@@ -44,6 +44,13 @@ const smokeProbes = [
   'grid date range interactions @smoke',
   'grid cell ranges @smoke',
   'grid copying @smoke',
+  'grid clipboard transfers @smoke',
+  'grid clipboard input @smoke',
+  'grid clipboard late paste @smoke',
+  'grid clipboard single fill @smoke',
+  'grid clipboard resolving @smoke',
+  'grid clipboard cancellation @smoke',
+  'grid clipboard filling @smoke',
   'timeline dependency interactions @smoke',
   'timeline schedule dragging @smoke',
   'timeline schedule scrolling @smoke',
@@ -65,6 +72,11 @@ const grid = existsSync('packages/grid/package.json')
   ? [
       ...gridStories.flatMap((name) =>
         cells.map((cell) => 'grid-' + name + '-' + cell),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['handle', 'fill', 'resolving', 'skipped'].map(
+          (state) => 'grid-clipboard-' + state + '-' + cell,
+        ),
       ),
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['range', 'selected-rows'].map(

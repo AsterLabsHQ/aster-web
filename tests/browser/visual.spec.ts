@@ -17,6 +17,16 @@ import {
   scheduleStory,
 } from './timeline-schedule'
 import { checkEditing, expectActive } from './grid-editing'
+import {
+  checkTransfers,
+  checkClipboardInput,
+  checkLatePaste,
+  checkSingleFill,
+  checkPasteCancellation,
+  checkResolving,
+  checkFilling,
+  prepareClipboard,
+} from './grid-clipboard'
 import { checkCopy, checkRanges, prepareRange } from './grid-ranges'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
@@ -893,12 +903,39 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   await assertUnzoomedViewport(page)
 }
+const clipboardStory =
+  '/iframe.html?viewMode=story&embed=true&id=ui-grid--clipboard&args='
 const rangesStory =
   '/iframe.html?viewMode=story&embed=true&id=ui-grid--ranges&args='
 for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of ['handle', 'fill', 'resolving', 'skipped'] as const) {
+    const name = ['grid-clipboard', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(storybook + clipboardStory + args)
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      await pinFonts(page)
+      await prepareClipboard(page, state, locale)
+      await checkFonts(root, scope)
+      const file = name + '.png'
+      await expect(scope).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of ['range', 'selected-rows'] as const) {
     const name = ['grid-ranges', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, browserName, storybook }, info) => {
@@ -3157,6 +3194,28 @@ storyTest.describe(() => {
       async ({ page, storybook }) => {
         await scheduleStory(page, storybook, 'light', 'comfortable', 'en')
         await check(page, settleScroll)
+      },
+    )
+  }
+  for (const [name, check] of [
+    ['transfers', checkTransfers],
+    ['input', checkClipboardInput],
+    ['late paste', checkLatePaste],
+    ['single fill', checkSingleFill],
+    ['resolving', checkResolving],
+    ['cancellation', checkPasteCancellation],
+    ['filling', checkFilling],
+  ] as const) {
+    storyTest(
+      'grid clipboard ' + name + ' @smoke',
+      async ({ page, storybook, browserName }) => {
+        await page.goto(
+          storybook +
+            clipboardStory +
+            'theme:light;density:comfortable;locale:en',
+        )
+        await expect(page.getByRole('grid')).toBeVisible()
+        await check(page, browserName)
       },
     )
   }

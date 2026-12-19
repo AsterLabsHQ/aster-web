@@ -23,7 +23,18 @@ const choices: readonly GridOptionChoice[] = [
 ]
 const search = () => Promise.resolve([a, b])
 const options = { kind: 'options', choices, allowClear: true } as const
-const person = { kind: 'person', search, allowClear: true } as const
+const person = {
+  kind: 'person',
+  search,
+  resolve: () =>
+    Promise.resolve(
+      new Map([
+        [a.name, a],
+        [b.name, b],
+      ]),
+    ),
+  allowClear: true,
+} as const
 const required = (value: readonly unknown[]) =>
   value.length === 0 ? 'Required' : undefined
 type Item = readonly GridPerson[]
@@ -108,7 +119,7 @@ describe('picker labels', () => {
     searchingText: 'Searching',
     searchErrorText: 'Failed',
   }
-  const grid = { columns, onCellCommit: () => undefined }
+  const grid = { columns, onCommit: () => undefined }
   it('requires the label group for each editable picker kind', () => {
     expect(() => {
       assertEditLabels(grid)

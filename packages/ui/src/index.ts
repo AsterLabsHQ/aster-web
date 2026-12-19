@@ -51,7 +51,7 @@ export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { usePrefersReducedMotion } from './motion'
 export { horizontalWheelDelta } from './pan-bridge'
 export { useEdgeScroll } from './edge-scroll'
-export { useGridCopy } from './grid-copy'
+export { useGridClipboard } from './grid-clipboard'
 export { useRangeAnnouncement } from './range-announcement'
 export {
   SplitPane,

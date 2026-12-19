@@ -127,7 +127,7 @@ const PAN_MEMBERS = new Set([
 ])
 const MOTION_FILE = 'packages/ui/src/motion.ts'
 const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
-const GRID_COPY = 'packages/ui/src/grid-copy.ts'
+const GRID_CLIPBOARD = 'packages/ui/src/grid-clipboard.ts'
 const EDGE_SCROLL = 'packages/ui/src/edge-scroll.ts'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOTION_MEMBERS = new Set([
@@ -144,6 +144,9 @@ const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
     'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Console.error',
+  'packages/grid/src/paste-job.ts':
+    'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
+  'packages/grid/src/worker/entry.ts': 'MessageEvent.data',
   'packages/grid/src/person-search.ts':
     'AbortController.signal AbortController.abort',
   'packages/platform/src/index.ts':
@@ -256,7 +259,7 @@ function isReassigned(sym, ownerFn, checker) {
 
 function gridMembers(file, source, checker) {
   const approved = new Map()
-  if (file !== EDGE_SCROLL && file !== GRID_COPY) return approved
+  if (file !== EDGE_SCROLL && file !== GRID_CLIPBOARD) return approved
   const edge = file === EDGE_SCROLL
   const fn = source.statements.find(
     (s) =>
@@ -305,7 +308,8 @@ function gridMembers(file, source, checker) {
       if (sym && !isReassigned(sym, owner, checker)) return param.name
     }
   }
-  const [binding, handler, add, cleanup] = fn.body.statements
+  const [binding, handler, ...registrations] = fn.body.statements
+  const cleanup = registrations.pop()
   const receiver = parameter(fn, edge ? 'HTMLElement' : 'HTMLTableElement')
   const target = constant(binding)
   if (!receiver || !target) return approved
@@ -328,8 +332,7 @@ function gridMembers(file, source, checker) {
     !ts.isFunctionDeclaration(handler) ||
     !handler.body ||
     !handler.name ||
-    !add ||
-    !ts.isExpressionStatement(add) ||
+    registrations.length !== 3 ||
     !cleanup ||
     !ts.isReturnStatement(cleanup) ||
     !cleanup.expression ||
@@ -356,47 +359,55 @@ function gridMembers(file, source, checker) {
     guard.elseStatement
   )
     return approved
-  function listener(node, name) {
-    return (
-      call(node, target.name, name, 2) &&
-      ts.isStringLiteral(node.arguments[0]) &&
-      node.arguments[0].text === 'copy' &&
-      matches(node.arguments[1], handler.name)
-    )
-  }
   const block = cleanup.expression.body
   if (
     !ts.isBlock(block) ||
-    block.statements.length !== 1 ||
-    !ts.isExpressionStatement(block.statements[0])
-  )
-    return approved
-  const remove = block.statements[0].expression
-  if (
-    !listener(add.expression, 'addEventListener') ||
-    !listener(remove, 'removeEventListener') ||
+    block.statements.length !== 3 ||
     isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker)
   )
     return approved
+  const listeners = new Map()
+  for (const [index, type] of ['copy', 'cut', 'paste'].entries()) {
+    for (const [statement, name] of [
+      [registrations[index], 'addEventListener'],
+      [block.statements[index], 'removeEventListener'],
+    ]) {
+      if (!ts.isExpressionStatement(statement)) return approved
+      const expr = statement.expression
+      if (
+        !call(expr, target.name, name, 2) ||
+        !ts.isStringLiteral(expr.arguments[0]) ||
+        expr.arguments[0].text !== type ||
+        !matches(expr.arguments[1], handler.name)
+      )
+        return approved
+      listeners.set(expr.expression, 'Document.' + name)
+    }
+  }
+  for (const [node, name] of listeners) approved.set(node, name)
   approved.set(target.initializer, 'Element.ownerDocument')
   approved.set(guard.expression.left, 'DocumentOrShadowRoot.activeElement')
   approved.set(data.initializer, 'ClipboardEvent.clipboardData')
-  approved.set(add.expression.expression, 'Document.addEventListener')
-  approved.set(remove.expression, 'Document.removeEventListener')
-  for (const statement of handler.body.statements) {
-    if (!ts.isExpressionStatement(statement)) continue
-    const expr = statement.expression
+  function inspect(expr) {
+    if (ts.isFunctionLike(expr)) return
+    if (access(expr, event, 'type') && !isWriteTarget(expr))
+      approved.set(expr, 'Event.type')
+    if (access(expr, data.name, 'types') && !isWriteTarget(expr))
+      approved.set(expr, 'DataTransfer.types')
     if (call(expr, event, 'preventDefault', 0))
       approved.set(expr.expression, 'Event.preventDefault')
     if (
-      call(expr, data.name, 'setData', 2) &&
+      (call(expr, data.name, 'setData', 2) ||
+        call(expr, data.name, 'getData', 1)) &&
       ts.isStringLiteral(expr.arguments[0]) &&
       ['text/plain', 'text/html', 'application/x-aster-cells+json'].includes(
         expr.arguments[0].text,
       )
     )
-      approved.set(expr.expression, 'DataTransfer.setData')
+      approved.set(expr.expression, 'DataTransfer.' + expr.expression.name.text)
+    ts.forEachChild(expr, inspect)
   }
+  inspect(handler.body)
   return approved
 }
 

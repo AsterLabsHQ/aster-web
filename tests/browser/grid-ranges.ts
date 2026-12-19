@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { expectActive } from './grid-editing'
 
-function cell(grid: Locator, row: number, column: number) {
+export function cell(grid: Locator, row: number, column: number) {
   return grid.locator(
     'tbody tr[data-index="' +
       String(row) +
@@ -11,7 +11,7 @@ function cell(grid: Locator, row: number, column: number) {
   )
 }
 
-function selected(grid: Locator) {
+export function selected(grid: Locator) {
   return grid.locator('tbody [aria-colindex][aria-selected="true"]')
 }
 

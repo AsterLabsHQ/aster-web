@@ -12,6 +12,7 @@ import {
   type PickerEditSession,
   isImeKeyEvent,
 } from './editing'
+import { canClear } from './write'
 import { usePersonSearch } from './person-search'
 import type {
   GridDatesConfig,
@@ -122,7 +123,7 @@ export function Picker<Row>({
             inputRef={inputRef}
             startText={session.startText}
             endText={session.endText}
-            allowClear={edit.allowClear}
+            allowClear={canClear(edit)}
             placeholder={edit.placeholder}
             error={session.error}
             conflictHint={conflictHint}
@@ -163,7 +164,7 @@ export function Picker<Row>({
         kind={edit.kind}
         labels={labels.options}
         multiple={edit.multiple === true}
-        allowClear={edit.allowClear === true}
+        allowClear={canClear(edit)}
         items={edit.choices}
         selected={
           session.kind === 'options-multiple'
@@ -187,7 +188,7 @@ export function Picker<Row>({
         kind={edit.kind}
         labels={labels.person}
         multiple={edit.multiple === true}
-        allowClear={edit.allowClear === true}
+        allowClear={canClear(edit)}
         items={results.people}
         selected={
           session.kind === 'person-multiple'

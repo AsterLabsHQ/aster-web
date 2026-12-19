@@ -10,7 +10,7 @@ import { useMessages } from '@aster/i18n'
 import { Button, Inline } from '@aster/ui'
 import { useCallback, useState } from 'react'
 
-function useDirectory() {
+function useDirectory(ambiguous: boolean) {
   const t = useMessages()
   const [directory] = useState(() =>
     (
@@ -21,35 +21,37 @@ function useDirectory() {
         'gridPersonC',
         'gridPersonD',
       ] as const
-    ).map((memberId) => ({
+    ).map<GridPerson>((memberId) => ({
       memberId,
       name: t(memberId),
       agent: memberId === 'gridAgent',
     })),
   )
+  const [owners] = useState(() =>
+    ambiguous
+      ? [...directory, { memberId: 'other', name: t('gridPersonA') }]
+      : directory,
+  )
   const [hold, setHold] = useState(false)
   const [fail, setFail] = useState(false)
   const [canceled, setCanceled] = useState(false)
   const [waiting, setWaiting] = useState<(() => void)[]>([])
-  const search = useCallback(
-    async (query: string, signal: GridSearchSignal) => {
+  const wait = useCallback(
+    async (signal: GridSearchSignal, queried: boolean) => {
       if (fail) throw new Error('GRID_DIRECTORY_UNAVAILABLE')
-      if (hold && query !== '') {
+      if (hold && queried) {
         const cancel = () => {
           setCanceled(true)
         }
         signal.addEventListener('abort', cancel, { once: true })
         // Let canceled requests finish too, so a newer result can arrive first.
-        await new Promise<void>((resolve) => {
-          setWaiting((current) => [...current, resolve])
+        await new Promise<void>((release) => {
+          setWaiting((current) => [...current, release])
         })
         signal.removeEventListener('abort', cancel)
       }
-      return directory.filter((person) =>
-        person.name.toLowerCase().includes(query.toLowerCase()),
-      )
     },
-    [directory, hold, fail],
+    [hold, fail],
   )
   function toggleHold() {
     for (const release of waiting) release()
@@ -58,8 +60,8 @@ function useDirectory() {
     setHold(!hold)
   }
   return {
-    directory,
-    search,
+    owners: useLookup(owners, wait),
+    reviewers: useLookup(directory, wait),
     controls: (
       <Inline className="gap-2">
         <Button onClick={toggleHold}>
@@ -87,16 +89,46 @@ function useDirectory() {
   }
 }
 
-export function usePickers(locale: 'en' | 'zh-CN') {
+function useLookup(
+  directory: readonly GridPerson[],
+  wait: (signal: GridSearchSignal, queried: boolean) => Promise<void>,
+) {
+  const search = useCallback(
+    async (query: string, signal: GridSearchSignal) => {
+      await wait(signal, query !== '')
+      return directory.filter((person) =>
+        person.name.toLowerCase().includes(query.toLowerCase()),
+      )
+    },
+    [directory, wait],
+  )
+  const resolve = useCallback(
+    async (names: readonly string[], signal: GridSearchSignal) => {
+      await wait(signal, true)
+      const found = new Map<string, GridPerson>()
+      for (const name of names) {
+        const matches = directory.filter((person) => person.name === name)
+        if (matches.length === 1 && matches[0]) found.set(name, matches[0])
+      }
+      return found
+    },
+    [directory, wait],
+  )
+  return { directory, search, resolve }
+}
+
+export function usePickers(
+  locale: 'en' | 'zh-CN',
+  cells: ReadonlyMap<string, GridCellCommit>,
+  ambiguous: boolean,
+) {
   const names = new Intl.ListFormat(locale)
   const t = useMessages()
-  const { search, directory, controls } = useDirectory()
-  const [cells, setCells] = useState(new Map<string, GridCellCommit>())
-  function onCellCommit(commit: GridCellCommit) {
-    setCells((current) =>
-      new Map(current).set(commit.rowId + ':' + commit.columnId, commit),
-    )
-  }
+  const {
+    owners,
+    reviewers: reviewerLookup,
+    controls,
+  } = useDirectory(ambiguous)
   const statuses: GridOptionChoice[] = [
     { id: 'active', label: t('gridInProgress'), hue: 'blue' },
     { id: 'review', label: t('gridReview'), hue: 'purple' },
@@ -140,13 +172,13 @@ export function usePickers(locale: 'en' | 'zh-CN') {
     const cell = cells.get(String(row) + ':owner')
     return cell?.kind === 'person-single'
       ? cell.value
-      : (directory.at(row % directory.length) ?? null)
+      : (owners.directory.at(row % owners.directory.length) ?? null)
   }
   function reviewers(row: number) {
     const cell = cells.get(String(row) + ':reviewers')
     return cell?.kind === 'person-multiple'
       ? cell.value
-      : directory.slice(0, 4 - (row % 3))
+      : reviewerLookup.directory.slice(0, 4 - (row % 3))
   }
   const columns: GridColumnWithoutDateRange<number>[] = [
     {
@@ -193,7 +225,13 @@ export function usePickers(locale: 'en' | 'zh-CN') {
         const value = owner(row)
         return value === null ? { kind: 'empty' } : { kind: 'person', ...value }
       },
-      edit: { kind: 'person', search, allowClear: true, value: owner },
+      edit: {
+        kind: 'person',
+        search: owners.search,
+        resolve: owners.resolve,
+        allowClear: true,
+        value: owner,
+      },
     },
     {
       id: 'reviewers',
@@ -217,7 +255,8 @@ export function usePickers(locale: 'en' | 'zh-CN') {
       },
       edit: {
         kind: 'person',
-        search,
+        search: reviewerLookup.search,
+        resolve: reviewerLookup.resolve,
         multiple: true,
         allowClear: true,
         value: reviewers,
@@ -238,5 +277,5 @@ export function usePickers(locale: 'en' | 'zh-CN') {
       searchErrorText: t('gridSearchFailed'),
     },
   }
-  return { columns, editLabels, onCellCommit, controls }
+  return { columns, editLabels, controls }
 }

@@ -5,6 +5,10 @@ import {
   type GridColumnWithoutDateRange,
   type GridProps,
   type GridCellCommit,
+  type GridCommit,
+  type GridSkipped,
+  createHistory,
+  invertCells,
   type GridCellStatus,
   type GridCommitErrorContext,
 } from '@aster/grid'
@@ -19,6 +23,7 @@ import {
   StoryLocale,
   useCountFormat,
   useRangeLabels,
+  usePasteLabels,
   type Hue,
 } from './story-locale'
 
@@ -30,6 +35,7 @@ type Example =
   | 'loading'
   | 'empty'
   | 'editable'
+  | 'clipboard'
   | 'pickers'
   | 'dates'
 type ServerChange = 'none' | 'update' | 'replace' | 'remove' | 'lock'
@@ -383,26 +389,44 @@ function fixtureColumns(
   ] satisfies GridColumnWithoutDateRange<number>[]
 }
 
-type SavedCell = { value: string; status: GridCellStatus }
-
 function useMockEdits(
   t: Translate,
   record: (row: number) => string,
   serverChange: ServerChange,
 ) {
-  const [cells, setCells] = useState(new Map<string, SavedCell>())
+  const [cells, setCells] = useState(new Map<string, GridCellCommit>())
+  const [statuses, setStatuses] = useState(new Map<string, GridCellStatus>())
+  const [history] = useState(() => createHistory<GridCommit['cells']>())
+  const [notice, setNotice] = useState('')
+  const [conflict, setConflict] = useState(false)
+  function text(row: number, column: string) {
+    const saved = cells.get(String(row) + ':' + column)
+    return saved?.kind === 'text' ? saved.value : undefined
+  }
   const [revision, setRevision] = useState(0)
   const [removed, setRemoved] = useState(false)
   const [locked, setLocked] = useState(false)
   const [previousChange, setPreviousChange] = useState<ServerChange>('none')
   const firstRemoved = removed || serverChange === 'remove'
   function updateMilestone() {
+    setStatuses((current) => {
+      const next = new Map(current)
+      next.delete('0:milestone')
+      return next
+    })
     setCells((current) => {
+      const currentCell = current.get('0:milestone')
+      const previous =
+        currentCell?.kind === 'text' ? currentCell.value : t('gridBeta')
       const value =
-        current.get('0:milestone')?.value === t('gridLaunch')
-          ? t('gridBeta')
-          : t('gridLaunch')
-      return new Map(current).set('0:milestone', { value, status: undefined })
+        previous === t('gridLaunch') ? t('gridBeta') : t('gridLaunch')
+      return new Map(current).set('0:milestone', {
+        kind: 'text',
+        columnId: 'milestone',
+        rowId: '0',
+        value,
+        previous,
+      })
     })
   }
   if (previousChange !== serverChange) {
@@ -427,28 +451,83 @@ function useMockEdits(
     })
     setHold({ pending, release })
   }
-  async function onCellCommit(commit: GridCellCommit) {
-    if (commit.kind !== 'text') throw new Error('GRID_FIXTURE_TEXT')
-    const { rowId, columnId, value, previous } = commit
-    const key = rowId + ':' + columnId
-    setCells((current) =>
-      new Map(current).set(key, { value, status: 'pending' }),
-    )
-    setFail(false)
-    await (hold?.pending ?? Promise.resolve())
-    setCells((current) =>
-      new Map(current).set(
-        key,
-        fail
-          ? { value: previous, status: { error: message } }
-          : { value, status: undefined },
-      ),
-    )
+  function save(changes: readonly GridCellCommit[], status: GridCellStatus) {
+    setCells((current) => {
+      const next = new Map(current)
+      for (const cell of changes)
+        next.set(cell.rowId + ':' + cell.columnId, cell)
+      return next
+    })
+    setStatuses((current) => {
+      if (status === undefined && current.size === 0) return current
+      const next = new Map(current)
+      for (const { rowId, columnId } of changes) {
+        const key = rowId + ':' + columnId
+        if (status !== undefined) next.set(key, status)
+        else next.delete(key)
+      }
+      return next
+    })
+  }
+  async function onCommit({ cells: changes }: GridCommit) {
+    setNotice('')
+    setConflict(false)
+    if (hold || fail) {
+      save(changes, 'pending')
+      setFail(false)
+      await hold?.pending
+      if (fail) {
+        save(invertCells(changes), { error: message })
+        return
+      }
+    }
+    save(changes, undefined)
+    history.record(changes)
+  }
+  function replay(direction: 'undo' | 'redo') {
+    const changes = direction === 'undo' ? history.undo() : history.redo()
+    if (!changes) return
+    const batch = direction === 'undo' ? invertCells(changes) : changes
+    if (
+      batch.some(({ rowId, columnId, previous }) => {
+        const key = rowId + ':' + columnId
+        return (
+          statuses.get(key) === 'pending' ||
+          cells.get(key)?.value !== previous ||
+          (rowId === '0' && (firstRemoved || locked || serverChange === 'lock'))
+        )
+      })
+    ) {
+      if (direction === 'undo') history.redo()
+      else history.undo()
+      setConflict(true)
+      return
+    }
+    setConflict(false)
+    save(batch, undefined)
+    setNotice('')
   }
   return {
     cells,
+    text,
+    notice,
     firstRemoved,
     props: {
+      pasteLabels: usePasteLabels(),
+      onCommit,
+      onSkip: ({ cells: missed, outside, unreadable }: GridSkipped) => {
+        setNotice(
+          unreadable
+            ? t('gridUnreadable')
+            : t('gridSkipped', { count: missed.length + outside }),
+        )
+      },
+      onUndo: () => {
+        replay('undo')
+      },
+      onRedo: () => {
+        replay('redo')
+      },
       resultKey:
         'editable-' + String(revision) + String(serverChange === 'replace'),
       layoutRevision: Number(firstRemoved),
@@ -457,7 +536,7 @@ function useMockEdits(
       conflictHintText: t('gridConflictHint'),
       pendingLabel: t('gridSaving'),
       cellStatus: (rowId: string, columnId: string) =>
-        cells.get(rowId + ':' + columnId)?.status,
+        statuses.get(rowId + ':' + columnId),
       formatCommitError: ({
         row,
         header,
@@ -465,10 +544,10 @@ function useMockEdits(
       }: GridCommitErrorContext<number>) =>
         t('gridCommitError', { record: record(row), header, error }),
       editDiscardedText: (header: string) => t('gridDiscarded', { header }),
-      onCellCommit,
     },
     controls: (
       <>
+        {conflict && <output>{t('gridHistoryConflict')}</output>}
         <Input
           label={t('gridFailureMessage')}
           value={message}
@@ -517,53 +596,22 @@ function useMockEdits(
   }
 }
 
-function DatesFixture(props: FixtureProps & { locale: Args['locale'] }) {
-  const dateColumns = useDateColumns(props.locale)
-  return (
-    <Fixture
-      example={props.example}
-      serverChange={props.serverChange}
-      onOpenRow={props.onOpenRow}
-      onRangeChange={props.onRangeChange}
-      onColumnResize={props.onColumnResize}
-      dateColumns={dateColumns}
-    />
-  )
-}
-
-function PickerFixture(props: FixtureProps & { locale: Args['locale'] }) {
-  const pickers = usePickers(props.locale)
-  return (
-    <Fixture
-      example={props.example}
-      serverChange={props.serverChange}
-      onOpenRow={props.onOpenRow}
-      onRangeChange={props.onRangeChange}
-      onColumnResize={props.onColumnResize}
-      pickers={pickers}
-    />
-  )
-}
-
 type FixtureProps = Pick<
   Args,
   'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'
 > & {
   serverChange: ServerChange
+  locale: Args['locale']
 }
 
 function Fixture({
   example,
-  pickers,
-  dateColumns,
+  locale,
   serverChange,
   onOpenRow,
   onRangeChange,
   onColumnResize,
-}: FixtureProps & {
-  pickers?: ReturnType<typeof usePickers>
-  dateColumns?: ReturnType<typeof useDateColumns>
-}) {
+}: FixtureProps) {
   const t = useMessages()
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
@@ -583,9 +631,12 @@ function Fixture({
   }
   const record = (row: number) => t('gridRecord', { id: String(1001 + row) })
   const edits = useMockEdits(t, record, serverChange)
+  const clipboard = example === 'clipboard'
+  const pickers = usePickers(locale, edits.cells, clipboard)
+  const dateColumns = useDateColumns(locale, edits.cells)
   const title = (row: number) => {
-    const saved = edits.cells.get(String(row) + ':title')
-    if (saved) return saved.value
+    const saved = edits.text(row, 'title')
+    if (saved !== undefined) return saved
     const name = t(pick(titles, row))
     return row < titles.length
       ? name
@@ -596,8 +647,7 @@ function Fixture({
     onOpenRow(row)
   }
   const milestone = (row: number) =>
-    edits.cells.get(String(row) + ':milestone')?.value ??
-    t(row < 10 ? 'gridBeta' : 'gridLaunch')
+    edits.text(row, 'milestone') ?? t(row < 10 ? 'gridBeta' : 'gridLaunch')
   const editableColumns: GridColumnWithoutDateRange<number>[] = [
     {
       id: 'title',
@@ -644,7 +694,7 @@ function Fixture({
   const columns = (
     example === 'editable'
       ? editableColumns
-      : pickers
+      : example === 'pickers'
         ? [...reading.slice(0, 1), ...pickers.columns, ...reading.slice(7, 16)]
         : reading
   ).map((column) => ({
@@ -706,61 +756,78 @@ function Fixture({
     narrowLabel: t('gridNarrow'),
     widenLabel: t('gridWiden'),
   } satisfies GridProps<number>
+  const editing = {
+    layoutRevision: edits.props.layoutRevision,
+    onCommit: edits.props.onCommit,
+    onSkip: edits.props.onSkip,
+    onUndo: edits.props.onUndo,
+    onRedo: edits.props.onRedo,
+    pasteLabels: edits.props.pasteLabels,
+    pendingLabel: edits.props.pendingLabel,
+    formatCommitError: edits.props.formatCommitError,
+    editDiscardedText: edits.props.editDiscardedText,
+    conflictHintText: edits.props.conflictHintText,
+  }
   return (
     <>
-      {dateColumns ? (
+      {clipboard || example === 'dates' ? (
         <Grid
           {...shared}
-          columns={[
-            ...columns.slice(0, 1),
-            ...dateColumns.columns.map((column) => ({
-              ...column,
-              width: widths.get(column.id) ?? column.width,
-            })),
-            ...columns.slice(4, 13),
-          ]}
-          resultKey="dates"
-          layoutRevision={1}
+          {...editing}
+          columns={(clipboard
+            ? [
+                ...editableColumns.slice(0, 2),
+                ...pickers.columns,
+                ...dateColumns.columns,
+              ]
+            : [
+                ...columns.slice(0, 1),
+                ...dateColumns.columns,
+                ...columns.slice(4, 13),
+              ]
+          ).map((column) => ({
+            ...column,
+            width: widths.get(column.id) ?? column.width,
+          }))}
+          resultKey={example}
           dates={dateColumns.dates}
-          onCellCommit={dateColumns.onCellCommit}
-          canEdit={() => true}
-          pendingLabel={edits.props.pendingLabel}
-          cellStatus={() => undefined}
-          formatCommitError={edits.props.formatCommitError}
-          editDiscardedText={edits.props.editDiscardedText}
+          editLabels={clipboard ? pickers.editLabels : undefined}
+          canEdit={(row) => !clipboard || row !== 1}
+          cellStatus={(rowId, columnId) =>
+            clipboard && rowId === '2' && columnId === 'milestone'
+              ? 'pending'
+              : undefined
+          }
         />
-      ) : pickers ? (
+      ) : example === 'pickers' ? (
         <Grid
           {...shared}
+          {...editing}
+          cellStatus={edits.props.cellStatus}
           resultKey="pickers"
-          layoutRevision={1}
-          onCellCommit={pickers.onCellCommit}
           editLabels={pickers.editLabels}
           canEdit={() => true}
-          pendingLabel={edits.props.pendingLabel}
-          cellStatus={() => undefined}
-          formatCommitError={edits.props.formatCommitError}
-          editDiscardedText={edits.props.editDiscardedText}
-          conflictHintText={edits.props.conflictHintText}
         />
       ) : example === 'editable' ? (
         <Grid
           {...shared}
+          {...editing}
           resultKey={edits.props.resultKey}
-          layoutRevision={edits.props.layoutRevision}
-          onCellCommit={edits.props.onCellCommit}
           canEdit={edits.props.canEdit}
-          pendingLabel={edits.props.pendingLabel}
           cellStatus={edits.props.cellStatus}
-          formatCommitError={edits.props.formatCommitError}
-          editDiscardedText={edits.props.editDiscardedText}
-          conflictHintText={edits.props.conflictHintText}
         />
       ) : (
         <Grid {...shared} />
       )}
-      {dateColumns?.controls}
-      {pickers?.controls}
+      {clipboard && (
+        <Inline className="gap-2">
+          <Button onClick={edits.props.onUndo}>{t('gridUndo')}</Button>
+          <Button onClick={edits.props.onRedo}>{t('gridRedo')}</Button>
+          {edits.notice && <output>{edits.notice}</output>}
+        </Inline>
+      )}
+      {example === 'dates' && dateColumns.controls}
+      {(example === 'pickers' || clipboard) && pickers.controls}
       {example === 'editable' && edits.controls}
       {example === 'loading' && (
         <>
@@ -826,19 +893,13 @@ function GridExample({
 }: Args) {
   const [override, setOverride] = useState<Args['density']>()
   const current = override ?? density
-  const Contents =
-    example === 'dates'
-      ? DatesFixture
-      : example === 'pickers'
-        ? PickerFixture
-        : Fixture
   return (
     <StoryLocale locale={locale}>
       <div className="min-w-0">
         <Scope theme={theme} density={current}>
-          <Contents
+          <Fixture
             locale={locale}
-            key={example === 'pickers' ? locale : undefined}
+            key={example + locale}
             example={example}
             serverChange={example === 'editable' ? serverChange : 'none'}
             onOpenRow={onOpenRow}
@@ -1082,6 +1143,7 @@ export const Grouped: Story = {
     await expect(grid).toHaveAttribute('aria-rowcount', '14')
   },
 }
+export const Clipboard: Story = { args: { example: 'clipboard' } }
 export const Ranges: Story = {
   args: { example: 'ranges' },
 }

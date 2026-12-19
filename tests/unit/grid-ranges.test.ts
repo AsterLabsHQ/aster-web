@@ -1,4 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import {
+  clearCells,
+  fillRange,
+  fillCells,
+  pasteWindow,
+  sameSelection,
+} from '../../packages/grid/src/bulk'
 import { copyCells } from '../../packages/grid/src/clipboard'
 import {
   corner,
@@ -206,6 +213,8 @@ describe('clipboard documents', () => {
 
   it('keeps typed values apart from external text and omits avatar URLs', () => {
     const search = () => Promise.resolve(people)
+    const resolve = () =>
+      Promise.resolve(new Map(people.map((p) => [p.name, p])))
     const dates = { start: { year: 2026, month: 12, day: 1 } }
     const result = copyRow([
       {
@@ -225,14 +234,23 @@ describe('clipboard documents', () => {
       },
       {
         ...column('D'),
-        edit: { kind: 'person', search, value: () => people[0] },
+        edit: { kind: 'person', search, resolve, value: () => people[0] },
       },
       {
         ...column('E'),
-        edit: { kind: 'person', search, multiple: true, value: () => people },
+        edit: {
+          kind: 'person',
+          search,
+          resolve,
+          multiple: true,
+          value: () => people,
+        },
       },
       { ...column('F'), edit: { kind: 'dateRange', value: () => dates } },
-      { ...column('G'), edit: { kind: 'person', search, value: () => null } },
+      {
+        ...column('G'),
+        edit: { kind: 'person', search, resolve, value: () => null },
+      },
       { ...column('H'), edit: { kind: 'options', choices, value: () => null } },
     ])
     expect(result?.text).toBe('\tB0\tC0\tD0\tE0\tF0\tG0\tH0')
@@ -501,5 +519,195 @@ describe('range extension', () => {
     expect(corner(sparse, start)).toBeUndefined()
     expect(extendRange(sparse, start, anchor)).toBeUndefined()
     expect(copyCells(sparse, start, undefined)).toBeUndefined()
+  })
+})
+
+describe('writing a range', () => {
+  it('does not cut a block too large for a typed paste', () => {
+    const input = {
+      ...grid,
+      columns: Array.from({ length: 201 }, (_, i) => column(String(i))),
+    }
+    const from = cell(0, 1)
+    const range = extendRange(input, from, cell(499, 201))
+    expect(copyCells(input, from, range, true)).toBeUndefined()
+  })
+  const data: RangeSource<number> = {
+    ...source([2, 5, 8], [11]),
+    columns: [{ ...column('A'), edit: { kind: 'text', value: String } }],
+  }
+  const start = cell(3, 1)
+  const range: CellRange = {
+    top: 3,
+    bottom: 6,
+    left: 1,
+    right: 1,
+    rows: 3,
+    far: cell(6, 1),
+  }
+  it('clears only loaded item cells and fills down from the first item', () => {
+    expect(clearCells(data, start, undefined)).toEqual([
+      { rowIndex: 3, columnIndex: 1, value: '' },
+    ])
+    expect(clearCells(data, start, range)).toEqual(
+      [3, 4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '' })),
+    )
+    expect(fillCells(data, range)).toEqual(
+      [4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+  })
+  it('repeats outwards, skipping groups and stopping at unloaded rows or the row limit', () => {
+    const up = fillRange(data, range, 0),
+      down = fillRange(data, range, 20)
+    expect(fillRange(data, range, 5)).toBeUndefined()
+    expect(up?.top).toBe(0)
+    expect(down?.bottom).toBe(10)
+    expect(fillRange(grid, range, 1000)?.bottom).toBe(502)
+    expect(fillCells(data, range, up)).toEqual([
+      { rowIndex: 1, columnIndex: 1, value: '6' },
+      { rowIndex: 0, columnIndex: 1, value: '4' },
+    ])
+    expect(fillCells(data, range, down)).toEqual([
+      { rowIndex: 7, columnIndex: 1, value: '3' },
+      { rowIndex: 9, columnIndex: 1, value: '4' },
+      { rowIndex: 10, columnIndex: 1, value: '6' },
+    ])
+  })
+  it('repeats a single cell down or up over groups', () => {
+    const single = { ...range, bottom: 3, rows: 1, far: start }
+    expect(fillCells(data, single, fillRange(data, single, 6))).toEqual(
+      [4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+    expect(fillCells(data, single, fillRange(data, single, 0))).toEqual(
+      [1, 0].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+  })
+  it('keeps a fill across a refetch and checks the two corners before selecting pasted cells', () => {
+    const input = {
+      ...data,
+      columns: [
+        {
+          ...column('A'),
+          copyText: undefined,
+          edit: {
+            kind: 'text' as const,
+            value: (row: { n: number }) => String(row.n),
+          },
+          cell: (row: { n: number }) => ({
+            kind: 'text' as const,
+            text: String(row.n),
+          }),
+        },
+      ],
+      getRow: (i: number) => ({ ...item(i), row: { n: i } }),
+    }
+    expect(pasteWindow(input, 3, 1).unchanged(input, range)).toBe(true)
+    expect(sameSelection(data, start, range, data, start, { ...range })).toBe(
+      true,
+    )
+    expect(sameSelection(data, start, range, data, start, undefined)).toBe(
+      false,
+    )
+    expect(
+      sameSelection(data, start, range, data, start, {
+        ...range,
+        far: cell(7, 1),
+      }),
+    ).toBe(false)
+    expect(
+      sameSelection(data, start, undefined, data, cell(4, 1), undefined),
+    ).toBe(false)
+    expect(sameSelection(data, start, undefined, data, start, undefined)).toBe(
+      true,
+    )
+    expect(
+      sameSelection(
+        data,
+        start,
+        undefined,
+        { ...data, getRow: () => item(0) },
+        start,
+        undefined,
+      ),
+    ).toBe(false)
+  })
+  it('checks each value separately and reports the original ids of lost targets', () => {
+    let first = 'old'
+    const a = {
+      ...column('A'),
+      edit: { kind: 'text' as const, value: () => first },
+    }
+    const b = { ...column('B'), edit: { kind: 'text' as const, value: String } }
+    const input = { ...data, columns: [a, b] }
+    const check = pasteWindow(input, 3, 1).captureValues()
+    const proposed = [3, 4].flatMap((rowIndex) =>
+      [1, 2].map((columnIndex) => ({ rowIndex, columnIndex, value: 'pasted' })),
+    )
+    first = 'new'
+    const changed = (rowId: string, columnId: string) => ({
+      rowId,
+      columnId,
+      reason: 'changed',
+    })
+    expect(
+      check(
+        { ...input, getRow: (i) => (i === 4 ? undefined : data.getRow(i)) },
+        proposed,
+      ),
+    ).toMatchObject({
+      proposals: [proposed[1]],
+      changed: [changed('3', 'A'), changed('4', 'A'), changed('4', 'B')],
+    })
+    first = 'old'
+    for (const fields of [
+      [a],
+      [
+        a,
+        {
+          ...column('B'),
+          edit: { kind: 'dateRange' as const, value: () => ({}) },
+        },
+      ],
+    ]) {
+      expect(check({ ...input, columns: fields }, proposed)).toMatchObject({
+        proposals: [proposed[0], proposed[2]],
+        changed: [changed('3', 'B'), changed('4', 'B')],
+      })
+    }
+    expect(
+      check(
+        { ...input, getRow: (i) => data.getRow(i === 3 ? 4 : i === 4 ? 3 : i) },
+        proposed,
+      ),
+    ).toEqual({
+      changed: [],
+      moved: true,
+      proposals: proposed.map((p) => ({ ...p, rowIndex: 7 - p.rowIndex })),
+    })
+  })
+  it('stops a fill when the result, group positions, fields or values change', () => {
+    const { unchanged } = pasteWindow(data, 3, 1)
+    expect(unchanged(data, range)).toBe(true)
+    for (const change of [
+      { resultKey: 'new' },
+      { rowCount: 6 },
+      { getRow: (i: number) => (i === 4 ? undefined : data.getRow(i)) },
+      { getRow: (i: number) => (i === 4 ? item(90) : data.getRow(i)) },
+      {
+        getRow: (i: number) =>
+          i === 4 ? { ...item(4), row: 90 } : data.getRow(i),
+      },
+      { getRow: (i: number) => (i === 5 ? item(5) : data.getRow(i)) },
+      { columns: [column('B')] },
+      {
+        columns: [
+          {
+            ...column('A'),
+            edit: { kind: 'text' as const, value: () => 'changed' },
+          },
+        ],
+      },
+    ])
+      expect(unchanged({ ...data, ...change }, range)).toBe(false)
   })
 })

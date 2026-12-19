@@ -19,6 +19,7 @@ type Row = GridDateRangeValue
 const start = { year: 2024, month: 2, day: 29 }
 const end = { year: 2024, month: 3, day: 1 }
 const dates: GridDatesConfig = {
+  parse: () => undefined,
   today: start,
   weekStartsOn: 1,
   locale: 'en',
@@ -110,7 +111,7 @@ describe('date range configuration', () => {
   it('requires calendar configuration for editable date columns', () => {
     type Editable = Extract<
       GridProps<Row>,
-      { onCellCommit: (...args: never[]) => unknown; embedded?: undefined }
+      { onCommit: (...args: never[]) => unknown; embedded?: undefined }
     >
     type Missing = Omit<Editable, 'columns' | 'dates'> & {
       columns: readonly [typeof column]
@@ -125,7 +126,7 @@ describe('date range configuration', () => {
     >
     expectTypeOf<Omit<Embedded, 'dates'>>().not.toExtend<GridProps<Row>>()
     expectTypeOf<Embedded>().not.toBeNever()
-    const props = { columns: [column], onCellCommit: () => undefined }
+    const props = { columns: [column], onCommit: () => undefined }
     expect(() => {
       assertEditLabels(props)
     }).toThrow('GRID_DATES_CONFIG')

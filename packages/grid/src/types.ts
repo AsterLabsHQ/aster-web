@@ -60,31 +60,31 @@ export type GridOptionsEdit<Row> =
         ((value: readonly string[]) => string | undefined) | undefined
     }
 
-export type GridPersonEdit<Row> =
+export type GridPersonEdit<Row> = {
+  readonly kind: 'person'
+  readonly search: (
+    query: string,
+    signal: GridSearchSignal,
+  ) => Promise<readonly GridPerson[]>
+  readonly resolve: (
+    names: readonly string[],
+    signal: GridSearchSignal,
+  ) => Promise<ReadonlyMap<string, GridPerson>>
+  readonly allowClear?: boolean | undefined
+} & (
   | {
-      readonly kind: 'person'
-      readonly search: (
-        query: string,
-        signal: GridSearchSignal,
-      ) => Promise<readonly GridPerson[]>
-      readonly allowClear?: boolean | undefined
       readonly multiple?: false | undefined
       readonly value: (row: Row) => GridPerson | null
       readonly validate?:
         ((value: GridPerson | null) => string | undefined) | undefined
     }
   | {
-      readonly kind: 'person'
-      readonly search: (
-        query: string,
-        signal: GridSearchSignal,
-      ) => Promise<readonly GridPerson[]>
-      readonly allowClear?: boolean | undefined
       readonly multiple: true
       readonly value: (row: Row) => readonly GridPerson[]
       readonly validate?:
         ((value: readonly GridPerson[]) => string | undefined) | undefined
     }
+)
 
 export type GridDateRangeEdit<Row> = {
   readonly kind: 'dateRange'
@@ -123,6 +123,7 @@ export type GridEditLabels = {
 }
 
 export type GridDatesConfig = {
+  readonly parse: (text: string) => GridDateRangeValue | undefined
   readonly locale: string // BCP 47 tag, e.g. 'zh-CN' or 'en'
   readonly weekStartsOn: 0 | 1 // 0 = Sunday (en), 1 = Monday (zh-CN)
   readonly today: CalendarDate
@@ -232,6 +233,25 @@ export type GridCellCommit =
       readonly previous: GridDateRangeValue
     }
 
+export type GridCommit = {
+  readonly origin: 'edit' | 'clear' | 'cut' | 'paste' | 'fill'
+  readonly cells: readonly [GridCellCommit, ...GridCellCommit[]]
+}
+
+export type GridSkippedCell = {
+  readonly rowId: string
+  readonly columnId: string
+  readonly reason: 'read-only' | 'pending' | 'invalid' | 'changed'
+  readonly message?: string | undefined
+}
+
+export type GridSkipped = {
+  readonly origin: GridCommit['origin']
+  readonly cells: readonly GridSkippedCell[]
+  readonly outside: number
+  readonly unreadable: boolean
+}
+
 export type GridCommitErrorContext<Row> = {
   readonly row: Row
   readonly rowId: string
@@ -319,7 +339,11 @@ export type GridCommonProps<Row> = {
 export type GridEditingProps<Row, Dates = GridDatesConfig> =
   | {
       readonly columns: readonly GridColumn<Row>[]
-      readonly onCellCommit?: undefined
+      readonly onCommit?: undefined
+      readonly onSkip?: never
+      readonly onUndo?: never
+      readonly onRedo?: never
+      readonly pasteLabels?: never
       readonly canEdit?: never
       readonly cellStatus?: never
       readonly pendingLabel?: never
@@ -331,7 +355,14 @@ export type GridEditingProps<Row, Dates = GridDatesConfig> =
     }
   | ({
       readonly canEdit: (row: Row, columnId: string) => boolean
-      readonly onCellCommit: (commit: GridCellCommit) => void | Promise<void>
+      readonly onCommit: (commit: GridCommit) => void | Promise<void>
+      readonly onSkip: (skipped: GridSkipped) => void
+      readonly onUndo: () => void
+      readonly onRedo: () => void
+      readonly pasteLabels: {
+        readonly resolving: string
+        readonly cancel: string
+      }
       readonly cellStatus: (rowId: string, columnId: string) => GridCellStatus
       readonly pendingLabel: string
       readonly formatCommitError: (
@@ -352,11 +383,11 @@ export type GridEditingProps<Row, Dates = GridDatesConfig> =
     ))
 
 type GridStandaloneEditingProps<Row> =
-  | (Extract<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+  | (Extract<GridEditingProps<Row>, { readonly onCommit?: undefined }> & {
       readonly resultKey?: string | undefined
       readonly layoutRevision?: string | number | undefined
     })
-  | (Exclude<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+  | (Exclude<GridEditingProps<Row>, { readonly onCommit?: undefined }> & {
       readonly resultKey: string
       readonly layoutRevision: string | number
     })

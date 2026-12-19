@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { assertValidMaxLength } from '../../packages/grid/src/write'
 import {
-  assertValidMaxLength,
   canStartEditing,
   diffCommitErrors,
   idleEditSession,
@@ -507,6 +507,30 @@ describe('active editing transitions', () => {
     )
     return { session: expectEditing(res.state), snapshot }
   }
+
+  it('checks permission and pending status again before a single write', () => {
+    const { session, snapshot } = openNotes()
+    const { state } = reduceEditSession(
+      session,
+      { type: 'change', value: 'Changed' },
+      snapshot,
+    )
+    for (const reason of ['pending', 'read-only'] as const) {
+      const result = reduceEditSession(
+        state,
+        { type: 'enter', input: { key: 'Enter' }, composing: false },
+        {
+          ...snapshot,
+          canEdit: () => reason !== 'read-only',
+          cellStatus: () => 'pending',
+        },
+      )
+      expect(result.effects).toEqual([
+        { kind: 'skip', skipped: { rowId: 'r0', columnId: 'notes', reason } },
+        { kind: 'focus-table', origin: 'keyboard' },
+      ])
+    }
+  })
 
   it('returns focus according to the opener unless another press takes focus', () => {
     const snapshot = makeSnapshot()

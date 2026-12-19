@@ -335,7 +335,7 @@ Type glyphs:
 
 - Rows are `--row-h` tall with `border-subtle` row and column lines. Group and tree expand toggles rotate a single `ChevronRight` 90° when expanded while rows appear instantly.
 - Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `ring` outline.
-- Cell ranges use `selected` over plain, hovered and selected rows. The anchor keeps its row fill and its 2 px outline inside the 1 px `ring` range boundary. Close the boundary on each side of a group row. Pinned and scrolling cells meet without a gap.
+- Cell ranges use `selected` over plain, hovered and selected rows. The anchor keeps its row fill and its 2 px outline inside the 1 px `ring` range boundary. Close the boundary on each side of a group row. Pinned and scrolling cells meet without a gap. A standalone editable grid shows a square `ring` handle inside the lower right corner of a range or a single editable active cell. Hide it during editing and in the timeline. The 14 × 14 px target leaves the edit arrow accessible. `Ctrl` + `D` fills down without using the handle. Use a dashed outline for the rows a fill would change. Float the name lookup status and Cancel button at the bottom of the grid.
 - The first column holds the checkbox and the row number. The title column is the row header.
 
 **Cell renderers**

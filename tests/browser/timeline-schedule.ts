@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { expectActive } from './grid-editing'
 
 export async function scheduleStory(
   page: Page,
@@ -264,6 +265,12 @@ export async function checkProposals(page: Page) {
   await expect(strip(page)).toHaveCount(0)
   await expectPaneFocus(page, false)
   await expect(bar).toHaveAccessibleName(/starts Dec 3, ends Dec 7/)
+  await other.click()
+  await expectActive(grid, other)
+  await expect(grid.locator('[data-grid-fill]')).toHaveCount(0)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expect(other).toHaveAttribute('aria-selected', 'true')
+  await expect(grid.locator('[data-grid-fill]')).toHaveCount(0)
 }
 
 export async function checkScrolling(

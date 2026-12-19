@@ -1,7 +1,6 @@
 import {
   type useGridFocus,
   useEdgeScroll,
-  useGridCopy,
   useRangeAnnouncement,
 } from '@aster/ui'
 import {
@@ -12,6 +11,7 @@ import {
   type ReactNode,
   type PointerEvent,
 } from 'react'
+import { fillRange, pasteWindow } from './bulk'
 import { copyCells } from './clipboard'
 import {
   corner,
@@ -41,23 +41,31 @@ function createSelection() {
   function publish<Row>(
     source: RangeSource<Row>,
     range: CellRange | undefined,
+    preview?: CellRange,
   ) {
-    far = range && corner(source, range.far)
+    // A single fill source has no far corner until the fill is committed.
+    const single = range?.rows === 1 && range.left === range.right
+    far = range && !single ? corner(source, range.far) : undefined
     const next = new Map<number, Band>()
-    if (range) {
-      for (let row = range.top; row <= range.bottom; row++) {
-        const edges = rangeBand(source, range, row)
+    if (range && (!single || preview)) {
+      const area = preview ?? range
+      for (let row = area.top; row <= area.bottom; row++) {
+        const edges = rangeBand(source, area, row)
         if (!edges) continue
         const { top, bottom, left, right } = edges
+        const handle = row === area.bottom
+        const filling = row < range.top || row > range.bottom
         const previous = bands.get(row)
         next.set(
           row,
           previous?.left === left &&
             previous.right === right &&
             previous.top === top &&
-            previous.bottom === bottom
+            previous.bottom === bottom &&
+            previous.handle === handle &&
+            previous.filling === filling
             ? previous
-            : edges,
+            : { ...edges, handle, filling },
         )
       }
     }
@@ -67,7 +75,7 @@ function createSelection() {
   return {
     subscribe,
     publish,
-    hasRange: () => far !== undefined,
+    hasRange: () => bands.size !== 0,
     corner: () => far,
     band: (row: number) => bands.get(row),
   }
@@ -118,14 +126,25 @@ export function useRangeSelection<Row>(
   const { schedule, cancel } = useRangeAnnouncement(announce)
   const [pointer] = useState(() => {
     let drag: {
+      original?: RangeSource<Row> | undefined
+      fill?: CellRange | undefined
+      preview?: CellRange | undefined
       pointer: number
       resultKey: string | undefined
     } | null = null
     let suppress = false
     return {
       read: () => drag,
-      begin: (id: number, key: string | undefined) => {
-        drag = { pointer: id, resultKey: key }
+      begin: (
+        id: number,
+        key: string | undefined,
+        fill?: CellRange,
+        original?: RangeSource<Row>,
+      ) => {
+        drag = { pointer: id, resultKey: key, fill, original }
+      },
+      preview: (preview: CellRange | undefined) => {
+        if (drag) drag = { ...drag, preview }
       },
       end: () => {
         drag = null
@@ -155,14 +174,14 @@ export function useRangeSelection<Row>(
     schedule(labels.selected(range.rows, range.right - range.left + 1))
   }
 
-  useGridCopy(layout.table, () => {
-    const value = copyCells(source, anchor, current())
+  function copy(cut: boolean) {
+    const value = copyCells(source, anchor, current(), cut)
     if (value) {
       cancel()
       announce(labels.copied(value.count))
     }
     return value
-  })
+  }
 
   function key(key: string, ctrl: boolean, page: number) {
     const range = moveRange(source, anchor, current(), key, ctrl, page)
@@ -206,6 +225,20 @@ export function useRangeSelection<Row>(
       (item) => item.start <= at && item.end > at,
     )
     if (!item) return true
+    if (gesture.fill) {
+      const preview = fillRange(source, gesture.fill, item.index)
+      if (preview?.far.row !== gesture.preview?.far.row) {
+        pointer.preview(preview)
+        selection.publish(source, gesture.fill, preview)
+      }
+      if (
+        dy &&
+        (preview?.far.row === item.index ||
+          source.getRow(item.index)?.kind === 'group')
+      )
+        vertical.axis.scrollToOffset(offset + dy)
+      return true
+    }
     const target = { row: item.index, column: hitColumn(x) }
     if (
       !pointer.suppressed() &&
@@ -238,19 +271,44 @@ export function useRangeSelection<Row>(
     const far = selection.corner()
     const range =
       identity && far ? resolveRange(source, anchor, far) : undefined
-    if (range) selection.publish(source, range)
+    const gesture = pointer.read()
+    if (gesture?.original && gesture.fill) {
+      const area = gesture.preview ?? gesture.fill
+      const { unchanged } = pasteWindow(gesture.original, area.top, area.left)
+      if (!unchanged(source, area)) {
+        pointer.end()
+        stop()
+      }
+    }
     if (!identity || (far && !range)) {
       collapse()
       pointer.end()
       stop()
+    } else if (range || gesture?.fill) {
+      const drag = pointer.read()
+      selection.publish(source, drag?.fill ?? range, drag?.preview)
     }
   }, [selection, source, anchor, identity, collapse, pointer, stop])
 
   function interrupt() {
-    if (!pointer.read()) return
+    const gesture = pointer.read()
+    if (!gesture) return
+    if (gesture.fill) selection.publish(source, current())
     pointer.suppress(true)
     pointer.end()
     stop()
+  }
+  function beginFill(event: PointerEvent) {
+    const range = current() ?? {
+      far: anchor,
+      top: anchor.row,
+      bottom: anchor.row,
+      left: anchor.column,
+      right: anchor.column,
+      rows: 1,
+    }
+    pointer.suppress(true)
+    pointer.begin(event.pointerId, source.resultKey, range, source)
   }
   function press(event: PointerEvent, cell: Cell) {
     pointer.suppress(false)
@@ -272,12 +330,22 @@ export function useRangeSelection<Row>(
       moveEdge(event.clientX, event.clientY)
   }
   function end(event: PointerEvent) {
-    if (pointer.read()?.pointer !== event.pointerId) return
+    const gesture = pointer.read()
+    if (gesture?.pointer !== event.pointerId) return
     pointer.end()
     stop()
+    if (gesture.fill) {
+      selection.publish(source, current())
+      if (event.type === 'pointerup' && gesture.preview)
+        return { range: gesture.fill, extended: gesture.preview }
+    }
   }
   return {
     selection,
+    beginFill,
+    current,
+    change,
+    copy,
     collapse,
     key,
     press,

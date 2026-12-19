@@ -157,6 +157,31 @@ export function Button({
   )
 }
 
+export function CancelButton({
+  children,
+  onCancel,
+}: {
+  children: string
+  onCancel: () => void
+}) {
+  function key(event: React.KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      onCancel()
+    }
+  }
+  return (
+    <BaseButton
+      type="button"
+      className={button({ size: 'sm' })}
+      onClick={onCancel}
+      onKeyDown={key}
+    >
+      {children}
+    </BaseButton>
+  )
+}
+
 export function ErrorMessage({
   children,
   id,

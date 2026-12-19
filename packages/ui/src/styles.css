@@ -115,6 +115,9 @@
     pointer-events: none;
     border-color: var(--ring);
   }
+  [data-grid-range][data-grid-filling]::after {
+    border-style: dashed;
+  }
   [data-grid-range] [data-grid-edit-affordance] {
     color: var(--muted-foreground);
   }

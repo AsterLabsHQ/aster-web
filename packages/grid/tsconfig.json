@@ -5,7 +5,11 @@
     "rootDir": "."
   },
   "include": ["src", "src/**/*.json"],
+  "exclude": ["src/worker"],
   "references": [
+    {
+      "path": "./tsconfig.worker.json"
+    },
     {
       "path": "../../packages/tokens"
     },
