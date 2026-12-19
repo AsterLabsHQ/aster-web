@@ -10,13 +10,17 @@ type Args = {
   theme: 'light' | 'dark'
   density: 'comfortable' | 'compact'
   locale: 'en' | 'zh-CN'
+  single: boolean
 }
-function Example({ locale }: Pick<Args, 'locale'>) {
+function Example({ locale, single }: Pick<Args, 'locale' | 'single'>) {
   const t = useMessages()
   const config = useDateConfig(locale)
   const [anchor, setAnchor] =
     useState<ComponentProps<typeof DateRangePicker>['anchor']>(null)
-  const [saved, setSaved] = useState({ start: '2026-12-11', end: '2026-12-22' })
+  const [saved, setSaved] = useState({
+    start: '2026-12-11',
+    end: single ? '' : '2026-12-22',
+  })
   const [draft, setDraft] = useState(saved)
   function save(value: typeof saved) {
     setSaved(value)
@@ -29,14 +33,21 @@ function Example({ locale }: Pick<Args, 'locale'>) {
           {t('dateChoose')}
         </DateRangeTrigger>
         <output>
-          {t('timelineDateRange', {
-            start: saved.start === '' ? t('gridBlank') : saved.start,
-            end: saved.end === '' ? t('gridBlank') : saved.end,
-          })}
+          {single
+            ? t('timelineMilestoneName', {
+                title: t('gridSchedule'),
+                date: saved.start,
+              })
+            : t('timelineDateRange', {
+                start: saved.start === '' ? t('gridBlank') : saved.start,
+                end: saved.end === '' ? t('gridBlank') : saved.end,
+              })}
         </output>
       </Inline>
       {anchor && (
         <DateRangePicker
+          single={single}
+          allowClear={!single}
           locale={locale}
           labels={config.labels}
           weekStartsOn={config.weekStartsOn}
@@ -62,11 +73,11 @@ function Example({ locale }: Pick<Args, 'locale'>) {
     </>
   )
 }
-function DateExample({ theme, density, locale }: Args) {
+function DateExample({ theme, density, locale, single }: Args) {
   return (
     <StoryLocale locale={locale}>
       <Scope theme={theme} density={density}>
-        <Example locale={locale} />
+        <Example locale={locale} single={single} />
       </Scope>
     </StoryLocale>
   )
@@ -74,9 +85,26 @@ function DateExample({ theme, density, locale }: Args) {
 const meta = {
   title: 'UI/DateRangePicker',
   component: DateExample,
-  args: { theme: 'light', density: 'comfortable', locale: 'en' },
+  args: { theme: 'light', density: 'comfortable', locale: 'en', single: false },
 } satisfies Meta<typeof DateExample>
 export default meta
+export const Single: StoryObj<typeof meta> = {
+  args: { single: true },
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole('button', { name: 'Choose dates' })
+    await userEvent.click(trigger)
+    const dialog = await canvas.findByRole('dialog', { name: 'Schedule' })
+    const input = within(dialog).getByRole('textbox')
+    await waitFor(async () => {
+      await expect(input).toHaveFocus()
+    })
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}{ArrowRight} ')
+    await expect(canvas.getByText(/milestone 2026-12-12/)).toBeVisible()
+    await waitFor(async () => {
+      await expect(trigger).toHaveFocus()
+    })
+  },
+}
 export const Controlled: StoryObj<typeof meta> = {
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole('button', { name: 'Choose dates' })

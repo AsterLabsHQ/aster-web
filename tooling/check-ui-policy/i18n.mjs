@@ -252,6 +252,13 @@ function literals(file, text) {
     )
       return
     if (
+      file === 'packages/ui/src/timeline-parts.tsx' &&
+      name === 'variant' &&
+      n?.value === 'primary' &&
+      imported(tag, new Map([['./controls', ['Button']]])) === 'Button'
+    )
+      return
+    if (
       file === 'packages/ui/src/date-range-picker.tsx' &&
       name === 'aria-haspopup' &&
       n?.value === 'dialog' &&
@@ -324,7 +331,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 78, literals)
+checkPairs('messages', 81, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

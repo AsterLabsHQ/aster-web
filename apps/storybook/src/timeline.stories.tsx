@@ -3,6 +3,11 @@ import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
 import {
   Timeline,
+  needsReview,
+  type TimelineProposal,
+  type TimelineProposedBar,
+  type TimelineScheduleChange,
+  type TimelineScheduling,
   timelineScales,
   type TimelineBar,
   type TimelineDependency,
@@ -23,6 +28,7 @@ import {
   TabList,
   Tabs,
   addDays,
+  diffDays,
   dayOfWeek,
   isWeekend,
   type CalendarDate,
@@ -36,6 +42,7 @@ import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 type Example =
   | 'plan-gantt'
   | 'dependencies'
+  | 'reschedule'
   | 'people-schedule'
   | 'scales'
   | 'scales-year'
@@ -505,10 +512,11 @@ function releaseBar(
   t: Translate,
   formatCount: (count: number, capped: boolean) => string,
   row: number,
-  links: TimelineDependency[],
+  links: readonly TimelineDependency[],
   showCritical: boolean,
+  schedule: Schedule | undefined,
 ): PlannedBar {
-  const bar = planBar(t, formatCount, row, releaseDates(row))
+  const bar = planBar(t, formatCount, row, schedule)
   const critical = showCritical && criticalRows.has(row)
   function linked(link: TimelineDependency, other: TimelineEndpoint) {
     return {
@@ -840,6 +848,79 @@ function laneRow(
 
 type WindowBounds = { readonly start: number; readonly end: number }
 
+type Schedule = Pick<TimelineScheduleChange, 'start' | 'end'>
+
+function itemId(rowId: string) {
+  return 'item-' + rowId.slice('row-'.length)
+}
+
+function scheduleText(t: Translate, { start, end }: Schedule) {
+  const first = formatShortDate(t, start)
+  return diffDays(start, end) === 0
+    ? first
+    : t('timelineDateRange', { start: first, end: formatShortDate(t, end) })
+}
+
+function previewRelease(
+  t: Translate,
+  change: TimelineScheduleChange,
+  read: (index: number) => PlannedBar,
+  stale: boolean,
+): TimelineProposal {
+  const row = Number(change.barId.slice('item-'.length))
+  const previous = read(row)
+  const bars: TimelineProposedBar[] = []
+  function include(index: number, requested: Schedule, reasonText?: string) {
+    const current = read(index)
+    bars.push({
+      barId: current.id,
+      row: index,
+      title: current.title,
+      start: requested.start,
+      end: requested.end,
+      fromText: scheduleText(t, current),
+      toText: scheduleText(t, requested),
+      reasonText,
+    })
+  }
+  include(row, change)
+  for (const { from, to, kind } of criticalLinks) {
+    if (from.barId !== change.barId || to.row === undefined) continue
+    const delta =
+      kind === 'start-to-finish'
+        ? diffDays(previous.start, change.start)
+        : diffDays(previous.end, change.end)
+    if (delta === 0) continue
+    const shift = stale ? delta + 1 : delta
+    const successor = read(to.row)
+    include(
+      to.row,
+      {
+        start: addDays(successor.start, shift),
+        end: addDays(successor.end, shift),
+      },
+      t('timelineFollows', { title: previous.title }),
+    )
+  }
+  return {
+    change,
+    bars,
+    status: 'review',
+    statusText: stale
+      ? t('timelinePlanChanged')
+      : t('timelineMoves', { count: bars.length }),
+  }
+}
+
+function updateEndpoint(
+  endpoint: TimelineEndpoint,
+  schedules: ReadonlyMap<string, Schedule>,
+): TimelineEndpoint {
+  if (endpoint.row === undefined) return endpoint
+  const saved = schedules.get('row-' + String(endpoint.row))
+  return saved ? { ...endpoint, ...saved } : endpoint
+}
+
 function Fixture({
   locale,
   editableSchedule,
@@ -866,23 +947,25 @@ function Fixture({
 >) {
   const t = useMessages()
   const formatCount = useCountFormat()
-  const linked = example === 'dependencies'
+  const reschedule = example === 'reschedule'
+  const linked = example === 'dependencies' || reschedule
   const [showLinks, setShowLinks] = useState(true)
   const [showCritical, setShowCritical] = useState(true)
-  const links = showCritical ? criticalLinks : ordinaryLinks
+  const originalLinks = showCritical ? criticalLinks : ordinaryLinks
 
   const isScales = example === 'scales' || example === 'scales-year'
   const [mode, setMode] = useState<TimelineMode>(initialMode ?? 'split')
   const [scale, setScale] = useState<TimelineScale>(
     example === 'scales-year' ? 'year' : example === 'scales' ? 'week' : 'day',
   )
-  const defaultWidth = linked
-    ? 302
-    : editableSchedule === true
-      ? 520
-      : example === 'plan-gantt'
-        ? 420
-        : 256
+  const defaultWidth =
+    example === 'dependencies'
+      ? 302
+      : editableSchedule === true
+        ? 520
+        : example === 'plan-gantt'
+          ? 420
+          : 256
   const [paneWidth, setPaneWidth] = useState(defaultWidth)
   const [reportedWindows, setReportedWindows] = useState<
     readonly WindowBounds[]
@@ -942,13 +1025,89 @@ function Fixture({
   const [schedules, setSchedules] = useState(
     new Map<string, { start: CalendarDate; end: CalendarDate }>(),
   )
-  const scheduledBar = useCallback(
-    (row: number) =>
-      planBar(t, formatCount, row, schedules.get('row-' + String(row))),
-    [t, formatCount, schedules],
+  const links = reschedule
+    ? originalLinks.map((link) => ({
+        ...link,
+        from: updateEndpoint(link.from, schedules),
+        to: updateEndpoint(link.to, schedules),
+      }))
+    : originalLinks
+  const [proposal, setProposal] = useState<TimelineProposal>()
+  const pendingBars = new Set(
+    proposal?.status === 'loading'
+      ? [proposal.change.barId]
+      : proposal?.bars.map((bar) => bar.barId),
   )
+  const [fail, setFail] = useState(false)
+  const [stale, setStale] = useState(false)
+  const scheduledBar = useCallback(
+    (row: number) => {
+      const saved = schedules.get('row-' + String(row))
+      if (!linked) return planBar(t, formatCount, row, saved)
+      const bar = releaseBar(
+        t,
+        formatCount,
+        row,
+        links,
+        showCritical,
+        saved ?? releaseDates(row),
+      )
+      return reschedule ? { ...bar, editable: row !== 6 } : bar
+    },
+    [t, formatCount, schedules, linked, links, showCritical, reschedule],
+  )
+  function applyPlan(plan: TimelineProposal) {
+    if (stale) {
+      setStale(false)
+      setProposal(previewRelease(t, plan.change, scheduledBar, true))
+      return
+    }
+    const updated = new Map(schedules)
+    for (const { row, start, end } of plan.bars) {
+      if (row !== undefined) updated.set('row-' + String(row), { start, end })
+    }
+    setSchedules(updated)
+    setProposal(undefined)
+    setLayoutRevision((rev) => rev + 1)
+  }
+  function preview(change: TimelineScheduleChange) {
+    if (fail) {
+      setFail(false)
+      setProposal({
+        change,
+        status: 'failed',
+        statusText: t('timelinePreviewFailed'),
+        bars: [],
+      })
+      return
+    }
+    const plan = previewRelease(t, change, scheduledBar, false)
+    if (needsReview(change, plan)) setProposal(plan)
+    else applyPlan(plan)
+  }
+  const scheduling: TimelineScheduling = {
+    proposal,
+    onChange: preview,
+    onApply: () => {
+      if (proposal?.status === 'review') applyPlan(proposal)
+    },
+    onCancel: () => {
+      setProposal(undefined)
+    },
+    formatDraft: (start, end) => scheduleText(t, { start, end }),
+    dates,
+    labels: {
+      editDatesLabel: t('timelineEditDates'),
+      changesLabel: t('timelineChanges'),
+      closeLabel: t('close'),
+      regionLabel: t('timelineScheduleChanges'),
+      applyLabel: t('timelineApply'),
+      cancelLabel: t('timelineCancel'),
+    },
+  }
   const awaitingRelease =
-    linked && !deliveredWindows.some((w) => w.start <= 5000 && 5000 < w.end)
+    example === 'dependencies' &&
+    !deliveredWindows.some((w) => w.start <= 5000 && 5000 < w.end)
   const getItemRow = useCallback(
     (index: number): TimelineItemRow | undefined => {
       if (index < 0 || index >= rowCount) return undefined
@@ -961,9 +1120,7 @@ function Fixture({
         }
       }
       const dataIndex = grouped === true ? index - 1 : index
-      const bar = linked
-        ? releaseBar(t, formatCount, dataIndex, links, showCritical)
-        : scheduledBar(dataIndex)
+      const bar = scheduledBar(dataIndex)
       return {
         kind: 'item',
         id: 'row-' + String(dataIndex),
@@ -971,17 +1128,7 @@ function Fixture({
         bar,
       }
     },
-    [
-      rowCount,
-      grouped,
-      t,
-      scheduledBar,
-      formatCount,
-      awaitingRelease,
-      linked,
-      links,
-      showCritical,
-    ],
+    [rowCount, grouped, t, scheduledBar, awaitingRelease],
   )
 
   const getLaneRow = useCallback(
@@ -1112,7 +1259,39 @@ function Fixture({
     },
   ]
 
-  const toolbar = linked ? (
+  const toolbar = reschedule ? (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={fail}
+        onClick={() => {
+          setFail(true)
+        }}
+      >
+        {t('timelineFailNext')}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={stale}
+        onClick={() => {
+          setStale(true)
+        }}
+      >
+        {t('timelineStaleNext')}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          setScale(scale === 'quarter' ? 'day' : 'quarter')
+        }}
+      >
+        {t(scale === 'quarter' ? 'timelineScaleDay' : 'timelineScaleQuarter')}
+      </Button>
+    </>
+  ) : linked ? (
     <>
       <Checkbox
         label={t('timelineShowDependencies')}
@@ -1211,8 +1390,17 @@ function Fixture({
       ? {
           ...gridBase,
           dates,
-          canEdit: (row) => scheduledBar(row).milestone !== true,
-          cellStatus: () => undefined,
+          canEdit: (row) => {
+            const bar = scheduledBar(row)
+            if (proposal && !pendingBars.has(bar.id)) return false
+            return (
+              bar.milestone !== true && (!reschedule || bar.editable === true)
+            )
+          },
+          cellStatus: (rowId, column) =>
+            column === 'schedule' && pendingBars.has(itemId(rowId))
+              ? 'pending'
+              : undefined,
           onCellCommit: (commit) => {
             if (
               commit.kind !== 'dateRange' ||
@@ -1221,6 +1409,15 @@ function Fixture({
             )
               throw new Error('INVALID_SCHEDULE')
             const { start, end } = commit.value
+            if (reschedule) {
+              preview({
+                barId: itemId(commit.rowId),
+                part: 'bar',
+                start,
+                end,
+              })
+              return
+            }
             setSchedules((current) =>
               new Map(current).set(commit.rowId, { start, end }),
             )
@@ -1281,6 +1478,7 @@ function Fixture({
           getRow={getItemRow}
           grid={gridConfig}
           dependencies={showLinks ? links : undefined}
+          scheduling={reschedule ? scheduling : undefined}
         />
       ) : example === 'plan-gantt' ? (
         <Tabs
@@ -1438,6 +1636,33 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+export const Reschedule: Story = {
+  args: { example: 'reschedule', editableSchedule: true },
+  play: async ({ canvas, userEvent }) => {
+    const pane = await canvas.findByRole('grid', { name: 'Plan Gantt' })
+    const first = await within(pane).findByRole('button', {
+      name: /Prepare the release plan, starts/,
+    })
+    await userEvent.click(first)
+    const dialog = await canvas.findByRole('dialog')
+    await userEvent.click(
+      await within(dialog).findByRole('button', { name: 'Edit dates' }),
+    )
+    const end = await canvas.findByRole('textbox', { name: 'End' })
+    await userEvent.clear(end)
+    await userEvent.type(end, '2026-12-08{Enter}')
+    const strip = await canvas.findByRole('region', {
+      name: 'Schedule changes',
+    })
+    await expect(strip).toHaveTextContent('Items moving: 3')
+    await expect(pane).toHaveFocus()
+    await userEvent.click(within(strip).getByRole('button', { name: 'Apply' }))
+    await waitFor(async () => {
+      await expect(first).toHaveAccessibleName(/starts Dec 2, ends Dec 8/)
+    })
+  },
+}
 
 export const Dependencies: Story = {
   args: { example: 'dependencies' },

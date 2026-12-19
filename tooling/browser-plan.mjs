@@ -43,6 +43,10 @@ const smokeProbes = [
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
   'timeline dependency interactions @smoke',
+  'timeline schedule dragging @smoke',
+  'timeline schedule scrolling @smoke',
+  'timeline schedule picking @smoke',
+  'timeline schedule proposals @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -93,6 +97,11 @@ const timeline = existsSync('packages/timeline/package.json')
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['both', 'ordinary', 'hover'].map(
           (state) => 'timeline-dependencies-' + state + '-' + cell,
+        ),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['drag', 'review', 'changes', 'failed'].map(
+          (state) => 'timeline-reschedule-' + state + '-' + cell,
         ),
       ),
     ]

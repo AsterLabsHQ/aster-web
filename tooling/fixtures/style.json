@@ -245,7 +245,13 @@
   },
   "packages/ui/src/timeline-parts.tsx": {
     "UI-GEOMETRY <path d='M0 0L1 1'/>": "<path ^d={line.d}/>",
-    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "prefix": "import {cva} from \"class-variance-authority\";import {cn} from './cn';const barCell=cva('block');\n",
+    "UI-DATA-SURFACE export function TimelineBarPart({animate}){return (<td className={cn(barCell(),animate && 'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter')}/>)}": [
+      "export function TimelineBarPart({animate}){return <tr ^className={^cn(barCell(),animate && 'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter')}/>}",
+      "export function Row({animate}){return <td ^className={^cn(barCell(),animate && 'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter')}/>}",
+      "export function TimelineBarPart({animate}){return <td ^className={^cn(barCell(),animate && 'motion-safe:transition-colors')}/>}",
+      "export function TimelineBarPart(){return <td ^className='motion-safe:transition-[translate,width]'/>}"
+    ],
     "UI-DATA-SURFACE function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
       "export function TimelineRowPart(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
       "export function TimelineLaneHeaderRow(){return <div ^className=\"motion-safe:animate-pulse\"/>}",

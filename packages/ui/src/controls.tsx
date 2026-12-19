@@ -4,7 +4,12 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
-import { useId, type ComponentType, type ReactNode } from 'react'
+import {
+  useId,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
 import { useScope } from './scope'
@@ -119,7 +124,7 @@ export type ButtonProps = {
   trailingIcon?: IconName | undefined
   type?: 'button' | 'submit'
   disabled?: boolean
-  onClick?: (() => void) | undefined
+  onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   testId?: string | undefined
 }
 

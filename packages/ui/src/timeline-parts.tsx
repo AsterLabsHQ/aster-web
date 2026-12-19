@@ -13,11 +13,14 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type Ref,
 } from 'react'
 import { cn } from './cn'
+import { ActionTrigger, Button } from './controls'
+import { Spinner } from './spinner'
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
@@ -36,7 +39,10 @@ type CardLink = {
   readonly violatedText?: string | undefined
   readonly target?: LinkTarget | undefined
 }
-type FollowLink = (target: LinkTarget) => void
+type FollowLink = (target: LinkTarget, focusVisible: boolean) => void
+function keyboardClick(event: MouseEvent<HTMLButtonElement>) {
+  return event.detail === 0
+}
 
 export type TimelineItemCardPayload = {
   readonly kind: 'item'
@@ -59,6 +65,8 @@ export type TimelineItemCardPayload = {
   readonly estimate: string
   readonly scheduleLabel: string
   readonly schedule: string
+  readonly editDatesLabel?: string | undefined
+  readonly onEditDates?: ((focusVisible: boolean) => void) | undefined
   readonly predecessorsLabel: string
   readonly predecessors: readonly CardLink[]
   readonly successorsLabel: string
@@ -106,8 +114,8 @@ export type TimelineLaneDisclosure = {
 
 export function useTimelineFocus() {
   const [node, setNode] = useState<HTMLTableElement | null>(null)
-  function focus() {
-    node?.focus({ preventScroll: true })
+  function focus(focusVisible = true) {
+    node?.focus({ preventScroll: true, focusVisible })
   }
   return { node, attach: setNode, focus }
 }
@@ -116,6 +124,7 @@ export function useTimelineCard() {
   const [handle] = useState(() =>
     BasePopover.createHandle<TimelineCardPayload>(),
   )
+  const [pressed, setPressed] = useState<HTMLElement>()
   const [interactive, setInteractive] = useState(false)
   const [override, setOverride] = useState<TimelineItemCardPayload>()
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -146,6 +155,11 @@ export function useTimelineCard() {
     if (handle.isOpen) handle.close()
   }
 
+  function closeWithoutRestore() {
+    setInteractive(false)
+    close()
+  }
+
   function dismissHover() {
     markScroll()
     if (!interactive) close()
@@ -162,6 +176,15 @@ export function useTimelineCard() {
     isOpen: boolean,
     details: BasePopover.Root.ChangeEventDetails,
   ) {
+    if (
+      isOpen &&
+      details.reason === 'trigger-hover' &&
+      pressed &&
+      details.trigger === pressed
+    ) {
+      details.cancel()
+      return
+    }
     if (cancelStaleHover(isOpen, details)) return
     if (!isOpen) {
       setOverride(undefined)
@@ -176,12 +199,15 @@ export function useTimelineCard() {
 
   return {
     handle,
+    pressed,
+    setPressed,
     interactive,
     override,
     closeRef,
     open,
     clearOverride,
     close,
+    closeWithoutRestore,
     scrolled,
     dismissHover,
     onPointerMove,
@@ -275,31 +301,24 @@ function ClusterItem({
   )
 }
 
-function DetailLink({
-  link,
+function TimelineLinkRow({
+  title,
+  target,
+  children,
   onFollowLink,
 }: {
-  link: CardLink
+  title: string
+  target: LinkTarget | undefined
+  children: ReactNode
   onFollowLink: FollowLink
 }) {
-  const { target } = link
-  function follow() {
-    if (target) onFollowLink(target)
+  function follow(event: MouseEvent<HTMLButtonElement>) {
+    if (target) onFollowLink(target, keyboardClick(event))
   }
   const content = (
     <span className="flex min-w-0 grow flex-col gap-0.5">
-      <span className="font-medium wrap-anywhere text-foreground">
-        {link.title}
-      </span>
-      <span className="wrap-anywhere text-muted-foreground">
-        {link.relationText}
-      </span>
-      {link.violatedText !== undefined && (
-        <span className="inline-flex items-center gap-1 text-warning-text">
-          <CircleAlert size="xs" />
-          {link.violatedText}
-        </span>
-      )}
+      <span className="font-medium wrap-anywhere text-foreground">{title}</span>
+      {children}
     </span>
   )
   return (
@@ -346,11 +365,22 @@ function DetailLinks({
       {links.length > 0 && (
         <ul aria-label={label} className="-mx-2">
           {links.map((link) => (
-            <DetailLink
+            <TimelineLinkRow
               key={link.dependencyId}
-              link={link}
+              title={link.title}
+              target={link.target}
               onFollowLink={onFollowLink}
-            />
+            >
+              <span className="wrap-anywhere text-muted-foreground">
+                {link.relationText}
+              </span>
+              {link.violatedText !== undefined && (
+                <span className="inline-flex items-center gap-1 text-warning-text">
+                  <CircleAlert size="xs" />
+                  {link.violatedText}
+                </span>
+              )}
+            </TimelineLinkRow>
           ))}
         </ul>
       )}
@@ -378,11 +408,179 @@ function TimelineCardPopup({
   )
 }
 
-function TimelineDisclosurePopup({ children }: { children: ReactNode }) {
+function TimelineDisclosurePopup({
+  children,
+  restoreFocus = true,
+}: {
+  children: ReactNode
+  restoreFocus?: boolean
+}) {
   return (
-    <BasePopover.Popup className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+    <BasePopover.Popup
+      finalFocus={restoreFocus}
+      className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+    >
       {children}
     </BasePopover.Popup>
+  )
+}
+
+type ScheduleEntry = {
+  readonly barId: string
+  readonly row?: number | undefined
+  readonly title: string
+  readonly fromText: string
+  readonly toText: string
+  readonly reasonText?: string | undefined
+}
+
+type ScheduleProposal = {
+  readonly status: 'loading' | 'review' | 'applying' | 'failed'
+  readonly statusText: string
+  readonly bars: readonly ScheduleEntry[]
+}
+
+type ScheduleControls = {
+  readonly labels: {
+    readonly regionLabel: string
+    readonly changesLabel: string
+    readonly closeLabel: string
+    readonly cancelLabel: string
+    readonly applyLabel: string
+  }
+  readonly proposal?: ScheduleProposal | undefined
+  readonly onCancel: () => void
+  readonly onApply: () => void
+}
+
+function entryTarget({ row, barId }: ScheduleEntry) {
+  return row === undefined ? undefined : { row, barId }
+}
+
+function scheduleActions(status: ScheduleProposal['status']) {
+  const applying = status === 'applying'
+  return {
+    applying,
+    busy: applying || status === 'loading',
+    failed: status === 'failed',
+  }
+}
+
+function ScheduleStrip({
+  focusPane,
+  controls,
+  proposal,
+  onFollowLink,
+  side,
+}: {
+  focusPane: (focusVisible: boolean) => void
+  controls: ScheduleControls
+  proposal: ScheduleProposal
+  onFollowLink: FollowLink
+  side: 'top' | 'bottom'
+}) {
+  const { host } = useScope()
+  const { labels } = controls
+  const { status, statusText, bars } = proposal
+  const { applying, busy, failed } = scheduleActions(status)
+  const [list, setList] = useState({ open: false, restoreFocus: true })
+  function toggle(open: boolean) {
+    setList({ open, restoreFocus: true })
+  }
+  function follow(target: LinkTarget, focusVisible: boolean) {
+    setList({ open: false, restoreFocus: false })
+    onFollowLink(target, focusVisible)
+  }
+  function cancel(event: MouseEvent<HTMLButtonElement>) {
+    focusPane(keyboardClick(event))
+    controls.onCancel()
+  }
+  function apply(event: MouseEvent<HTMLButtonElement>) {
+    focusPane(keyboardClick(event))
+    controls.onApply()
+  }
+  function changesTrigger() {
+    return { label: labels.changesLabel, disabled: busy }
+  }
+  return (
+    <section
+      aria-label={labels.regionLabel}
+      className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-3 py-2 text-body"
+    >
+      <div
+        className={cn(
+          'flex min-w-0 grow items-center gap-2 wrap-anywhere',
+          failed && 'text-destructive-text',
+        )}
+      >
+        {busy && (
+          <span aria-hidden="true" className="inline-flex">
+            <Spinner size="sm" label={statusText} />
+          </span>
+        )}
+        {statusText}
+      </div>
+      {!failed && (
+        <BasePopover.Root open={list.open} onOpenChange={toggle}>
+          <ActionTrigger
+            Trigger={BasePopover.Trigger}
+            trigger={changesTrigger()}
+          />
+          <BasePopover.Portal container={host}>
+            <BasePopover.Positioner
+              side={side}
+              align="end"
+              sideOffset={6}
+              className="z-popover"
+            >
+              <TimelineDisclosurePopup restoreFocus={list.restoreFocus}>
+                <div className="mb-1.5 flex items-start justify-between gap-2">
+                  <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
+                    {labels.changesLabel}
+                  </BasePopover.Title>
+                  <BasePopover.Close
+                    aria-label={labels.closeLabel}
+                    className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <X size="sm" />
+                  </BasePopover.Close>
+                </div>
+                <ul className="-mx-2 text-body">
+                  {bars.map((bar) => (
+                    <TimelineLinkRow
+                      key={bar.barId}
+                      title={bar.title}
+                      target={entryTarget(bar)}
+                      onFollowLink={follow}
+                    >
+                      <del className="text-caption text-muted-foreground tabular-nums">
+                        {bar.fromText}
+                      </del>
+                      <ins className="text-caption text-foreground tabular-nums no-underline">
+                        {bar.toText}
+                      </ins>
+                      {bar.reasonText !== undefined && (
+                        <span className="text-caption text-muted-foreground">
+                          {bar.reasonText}
+                        </span>
+                      )}
+                    </TimelineLinkRow>
+                  ))}
+                </ul>
+              </TimelineDisclosurePopup>
+            </BasePopover.Positioner>
+          </BasePopover.Portal>
+        </BasePopover.Root>
+      )}
+      <Button disabled={applying} onClick={cancel}>
+        {labels.cancelLabel}
+      </Button>
+      {!failed && (
+        <Button variant="primary" disabled={busy} onClick={apply}>
+          {labels.applyLabel}
+        </Button>
+      )}
+    </section>
   )
 }
 
@@ -400,7 +598,7 @@ export function TimelineFrame({
   dividerProbeRef,
   laneHeaderProbeRef,
   laneSampleText,
-  paneNode,
+  pane,
   card,
   todayAction,
   renderCardOwner,
@@ -409,6 +607,7 @@ export function TimelineFrame({
   tabPanelValue,
   emptyText,
   bottomStrip,
+  scheduling,
   side = 'top',
   align = 'start',
   children,
@@ -426,7 +625,7 @@ export function TimelineFrame({
   dividerProbeRef: Ref<HTMLDivElement>
   laneHeaderProbeRef: Ref<HTMLDivElement>
   laneSampleText: string
-  paneNode: HTMLTableElement | null
+  pane: ReturnType<typeof useTimelineFocus>
   card: TimelineCardHandle
   todayAction?: ReactNode
   onFollowLink: FollowLink
@@ -435,6 +634,7 @@ export function TimelineFrame({
   tabPanelValue?: string | undefined
   emptyText?: string | undefined
   bottomStrip?: ReactNode
+  scheduling?: ScheduleControls | undefined
   side?: 'top' | 'bottom'
   align?: 'start' | 'center' | 'end'
   children: ReactNode
@@ -449,6 +649,10 @@ export function TimelineFrame({
     payload: TimelineCardPayload | undefined
   }) {
     const activePayload = card.override ?? payload
+    function editDates(event: MouseEvent<HTMLButtonElement>) {
+      if (activePayload?.kind === 'item')
+        activePayload.onEditDates?.(keyboardClick(event))
+    }
     if (activePayload === undefined) return null
     return (
       <BasePopover.Portal container={host}>
@@ -458,7 +662,10 @@ export function TimelineFrame({
           sideOffset={6}
           className="z-popover"
         >
-          <TimelineCardPopup interactive={card.interactive} paneNode={paneNode}>
+          <TimelineCardPopup
+            interactive={card.interactive}
+            paneNode={pane.node}
+          >
             <div className="mb-2 flex items-start justify-between gap-2">
               <BasePopover.Title className="min-w-0 grow text-title-sm wrap-anywhere text-popover-foreground">
                 {activePayload.title}
@@ -562,6 +769,12 @@ export function TimelineFrame({
                       </span>
                     </div>
                   )}
+                {activePayload.editDatesLabel !== undefined &&
+                  activePayload.onEditDates !== undefined && (
+                    <Button onClick={editDates}>
+                      {activePayload.editDatesLabel}
+                    </Button>
+                  )}
                 <DetailLinks
                   label={activePayload.predecessorsLabel}
                   links={activePayload.predecessors}
@@ -612,6 +825,20 @@ export function TimelineFrame({
         </div>
       )}
       {bottomStrip}
+      {scheduling && (
+        <>
+          <output className="sr-only">{scheduling.proposal?.statusText}</output>
+          {scheduling.proposal && (
+            <ScheduleStrip
+              focusPane={pane.focus}
+              controls={scheduling}
+              proposal={scheduling.proposal}
+              onFollowLink={onFollowLink}
+              side={side}
+            />
+          )}
+        </>
+      )}
     </div>
   )
 
@@ -1228,7 +1455,7 @@ const timelineRow = cva(
       },
       layer: {
         surface: 'border-border-subtle data-active:bg-table-row-selected/50',
-        content: 'border-transparent',
+        content: 'border-transparent has-data-schedule-draft:z-sticky',
       },
     },
     compoundVariants: [
@@ -1359,14 +1586,16 @@ const milestoneDiamond = cva(
 )
 
 const barCell = cva(
-  'absolute top-0 left-0 block w-(--bar-width) translate-x-(--bar-x) translate-y-(--lane-y)',
+  'absolute top-0 left-0 w-(--bar-width) translate-x-(--bar-x) translate-y-(--lane-y)',
   {
     variants: {
+      old: { true: 'flex items-center justify-center', false: 'block' },
       pointerPassthrough: {
         true: 'pointer-events-none',
         false: '',
       },
     },
+    defaultVariants: { old: false },
   },
 )
 
@@ -1376,15 +1605,26 @@ const barTrigger = cva(
     variants: {
       surface: {
         mark: 'group rounded-sm bg-transparent',
-        bar: 'overflow-hidden rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
+        proposed:
+          'overflow-hidden rounded-xs border border-primary bg-selected text-foreground',
+        bar: 'rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
         dimmed:
-          'overflow-hidden rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
+          'rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
       },
-      clustered: {
-        true: 'pointer-events-none',
-        false: 'cursor-pointer',
+      pointer: {
+        cluster: 'pointer-events-none',
+        normal: 'cursor-pointer',
+        move: 'group cursor-grab select-none',
+        drag: 'cursor-grabbing select-none',
       },
     },
+    compoundVariants: [
+      {
+        surface: ['bar', 'dimmed'],
+        pointer: ['normal', 'cluster'],
+        className: 'overflow-hidden',
+      },
+    ],
   },
 )
 
@@ -1404,7 +1644,56 @@ export type TimelineClusterOverlay = {
   readonly accessibleName: string
 }
 
+type BarSchedule = {
+  start: boolean
+  end: boolean
+  press: (
+    part: 'start' | 'end' | 'bar',
+    id: number,
+    x: number,
+    y: number,
+  ) => void
+  movePointer: (
+    type: 'move' | 'drop',
+    id: number,
+    x: number,
+    y: number,
+  ) => boolean | undefined
+  cancel: (id: number) => void
+}
+
+export function TimelineOldBar({
+  ref,
+  milestone,
+}: {
+  ref: Ref<HTMLTableCellElement>
+  milestone: boolean
+}) {
+  return (
+    <td
+      ref={ref}
+      data-schedule-old=""
+      aria-hidden="true"
+      className={cn(
+        barCell({ pointerPassthrough: true, old: true }),
+        !milestone && 'rounded-xs border border-dashed border-border-strong',
+      )}
+    >
+      {milestone && (
+        <span className="block size-3 shrink-0 rotate-45 border border-dashed border-border-strong" />
+      )}
+    </td>
+  )
+}
 export function TimelineBarPart({
+  anchorRef,
+  schedule,
+  draftLabel,
+  draftAbove,
+  draftRight,
+  labelRef,
+  motionScope,
+  proposalPosition,
   ref,
   paintRef,
   id,
@@ -1431,6 +1720,14 @@ export function TimelineBarPart({
   detail,
   onActivate,
 }: {
+  anchorRef?: Ref<HTMLButtonElement> | undefined
+  schedule?: BarSchedule | undefined
+  draftLabel?: string | undefined
+  draftAbove?: boolean
+  draftRight?: boolean
+  labelRef?: Ref<HTMLSpanElement> | undefined
+  motionScope?: string | undefined
+  proposalPosition?: string | undefined
   ref?: Ref<HTMLTableCellElement>
   paintRef?: Ref<HTMLSpanElement> | undefined
   id: string
@@ -1461,10 +1758,77 @@ export function TimelineBarPart({
   if (!card) throw Error('TIMELINE_CARD_CONTEXT')
 
   const highlight = useContext(hoverBarContext)
+
+  const start = useRef<HTMLSpanElement>(null)
+  const end = useRef<HTMLSpanElement>(null)
+  const [blocked, setBlocked] = useState(false)
+  const dragging = draftLabel !== undefined
+  const proposed = proposalPosition !== undefined
+  const [motion, setMotion] = useState({
+    proposalPosition,
+    motionScope,
+    animate: false,
+  })
+  if (
+    proposalPosition !== motion.proposalPosition ||
+    motionScope !== motion.motionScope ||
+    (dragging && motion.animate)
+  ) {
+    setMotion({
+      proposalPosition,
+      motionScope,
+      animate:
+        !dragging &&
+        motionScope === motion.motionScope &&
+        proposalPosition !== motion.proposalPosition,
+    })
+  }
+  const animate = motion.animate
+  function click(
+    event: Parameters<NonNullable<BasePopover.Trigger.Props['onClick']>>[0],
+  ) {
+    if (blocked || dragging) event.preventBaseUIHandler()
+  }
+  function move(event: PointerEvent<HTMLElement>) {
+    if (
+      !blocked &&
+      !dragging &&
+      event.buttons === 0 &&
+      card?.pressed === event.currentTarget
+    )
+      card.setPressed(undefined)
+    if (
+      event.currentTarget.hasPointerCapture(event.pointerId) &&
+      schedule?.movePointer(
+        'move',
+        event.pointerId,
+        event.clientX,
+        event.clientY,
+      ) === true
+    )
+      setBlocked(true)
+  }
+  function drop(event: PointerEvent<HTMLElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    if (
+      schedule?.movePointer(
+        'drop',
+        event.pointerId,
+        event.clientX,
+        event.clientY,
+      ) === true
+    )
+      setBlocked(true)
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+  function cancel(event: PointerEvent<HTMLElement>) {
+    schedule?.cancel(event.pointerId)
+  }
   function enterBar(event: PointerEvent<HTMLElement>) {
     if (event.movementX !== 0 || event.movementY !== 0) highlight?.(barId)
   }
   function leaveBar() {
+    setBlocked(false)
     highlight?.(undefined)
   }
   const outline = critical && 'inset-ring-2 inset-ring-timeline-critical'
@@ -1472,6 +1836,26 @@ export function TimelineBarPart({
     if (event.button !== 0) return
     event.stopPropagation()
     card?.clearOverride()
+
+    if (
+      schedule &&
+      event.isPrimary &&
+      (event.pointerType === 'mouse' || event.pointerType === 'pen')
+    ) {
+      event.preventDefault()
+      // Refocusing an already focused pane can keep its keyboard outline.
+      event.currentTarget.focus({ preventScroll: true, focusVisible: false })
+      card?.setPressed(event.currentTarget)
+      const part =
+        event.target === start.current
+          ? 'start'
+          : event.target === end.current
+            ? 'end'
+            : 'bar'
+      event.currentTarget.setPointerCapture(event.pointerId)
+      schedule.press(part, event.pointerId, event.clientX, event.clientY)
+    }
+    setBlocked(false)
     onActivate()
   }
 
@@ -1482,7 +1866,20 @@ export function TimelineBarPart({
   }
 
   const surface =
-    milestone || tier === 'mark-only' ? 'mark' : dimmed ? 'dimmed' : 'bar'
+    milestone || tier === 'mark-only'
+      ? 'mark'
+      : proposed
+        ? 'proposed'
+        : dimmed
+          ? 'dimmed'
+          : 'bar'
+  const pointer = clustered
+    ? 'cluster'
+    : dragging
+      ? 'drag'
+      : schedule
+        ? 'move'
+        : 'normal'
   const pointerPassthrough = clustered && clusterOverlay === undefined
 
   return (
@@ -1499,24 +1896,36 @@ export function TimelineBarPart({
       data-dimmed={dimmed ? '' : undefined}
       data-clustered={clustered ? '' : undefined}
       data-tier={milestone ? 'milestone' : tier}
-      className={barCell({ pointerPassthrough })}
+      className={cn(
+        barCell({ pointerPassthrough }),
+        animate &&
+          'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter',
+      )}
     >
       <BasePopover.Trigger
         handle={card.handle}
         id={triggerId}
         payload={clustered ? undefined : detail}
-        openOnHover={!clustered}
+        ref={anchorRef}
+        openOnHover={!clustered && !blocked && !dragging}
+        onClick={click}
+        onPointerMove={move}
+        onPointerUp={drop}
+        onLostPointerCapture={cancel}
+        onPointerCancel={cancel}
         delay={250}
         closeDelay={100}
         tabIndex={-1}
         type="button"
         aria-describedby={describedById}
         data-timeline-bar-face=""
+        data-schedule-draft={dragging ? '' : undefined}
+        data-proposed={proposed ? '' : undefined}
         data-critical={critical ? '' : undefined}
         data-active={active ? '' : undefined}
         onPointerDown={clustered ? undefined : activateBar}
         className={cn(
-          barTrigger({ surface, clustered }),
+          barTrigger({ surface, pointer }),
           tier !== 'mark-only' && !milestone && !active && outline,
         )}
       >
@@ -1535,7 +1944,14 @@ export function TimelineBarPart({
             className="pointer-events-none absolute inset-y-0 left-0 flex w-(--bar-width) translate-x-(--bar-x) items-center justify-center"
           >
             <span className="inline-flex shrink-0 rotate-45">
-              {dimmed ? (
+              {proposed ? (
+                <span
+                  className={cn(
+                    'block size-3 shrink-0 border border-primary bg-selected',
+                    outline,
+                  )}
+                />
+              ) : dimmed ? (
                 <span
                   className={cn(
                     'block size-3 shrink-0 border border-border-strong bg-sunken group-hover:border-foreground',
@@ -1548,7 +1964,17 @@ export function TimelineBarPart({
             </span>
           </span>
         ) : tier === 'mark-only' ? (
-          dimmed ? (
+          proposed ? (
+            <span
+              ref={paintRef}
+              aria-hidden="true"
+              data-timeline-mark=""
+              className={cn(
+                'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs bg-selected ring ring-primary',
+                outline,
+              )}
+            />
+          ) : dimmed ? (
             <span
               ref={paintRef}
               aria-hidden="true"
@@ -1569,9 +1995,14 @@ export function TimelineBarPart({
         ) : (
           <span
             aria-hidden="true"
-            className="flex h-full min-w-0 grow items-center"
+            className={cn(
+              'flex h-full min-w-0 grow items-center',
+              schedule && 'overflow-hidden rounded-xs',
+            )}
           >
-            {dimmed ? (
+            {proposed ? (
+              <span className="shrink-0 self-stretch border-l-3 border-primary" />
+            ) : dimmed ? (
               <span className="shrink-0 self-stretch border-l-3 border-border-strong" />
             ) : (
               <span className={barEdge({ type })} />
@@ -1606,7 +2037,40 @@ export function TimelineBarPart({
             )}
           </span>
         )}
+
+        {schedule?.start === true && (
+          <span
+            ref={start}
+            data-schedule-part="start"
+            aria-hidden="true"
+            className="absolute -inset-y-px -left-px flex w-2 cursor-col-resize items-center justify-center opacity-0 group-hover:opacity-100"
+          >
+            <span className="pointer-events-none absolute right-px h-3 w-0.5 rounded-full bg-muted-foreground" />
+          </span>
+        )}
+        {schedule?.end === true && (
+          <span
+            ref={end}
+            data-schedule-part="end"
+            aria-hidden="true"
+            className="absolute -inset-y-px -right-px flex w-2 cursor-col-resize items-center justify-center opacity-0 group-hover:opacity-100"
+          >
+            <span className="pointer-events-none absolute left-px h-3 w-0.5 rounded-full bg-muted-foreground" />
+          </span>
+        )}
       </BasePopover.Trigger>
+      {draftLabel !== undefined && (
+        <span
+          ref={labelRef}
+          className={cn(
+            'pointer-events-none absolute translate-x-(--bar-x) rounded-xs bg-tooltip px-2 py-1 text-caption whitespace-nowrap text-tooltip-foreground',
+            draftRight === true ? 'right-0' : 'left-0',
+            draftAbove === true ? 'bottom-full mb-1' : 'top-full mt-1',
+          )}
+        >
+          {draftLabel}
+        </span>
+      )}
       {clusterOverlay !== undefined && (
         <BasePopover.Trigger
           ref={clusterOverlay.widthRef}

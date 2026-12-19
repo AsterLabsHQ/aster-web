@@ -59,6 +59,7 @@
     height: var(--timeline-group-h);
   }
 
+  [data-schedule-old],
   [data-timeline-bar-face] {
     height: var(--timeline-bar-h);
   }
