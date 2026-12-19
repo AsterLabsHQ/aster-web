@@ -1,5 +1,11 @@
 import type { OptionHue } from '@aster/tokens'
-import { ArrowUp, SquareCheck, ChevronRight } from '@aster/ui/icons'
+import {
+  ArrowUp,
+  ChevronRight,
+  CircleAlert,
+  Pencil,
+  SquareCheck,
+} from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { TooltipPortal } from './tooltip'
@@ -12,6 +18,7 @@ import {
   useContext,
   useId,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type FocusEvent,
@@ -23,6 +30,7 @@ import {
 } from 'react'
 import { Checkbox } from './checkbox'
 import { CountBadge } from './badge'
+import { useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
 import { Tag } from './tag'
 
@@ -82,6 +90,12 @@ export function GridHint({
     }
   }, [active, handle, id])
   if (!handle) throw Error('GRID_HINT')
+  function pressLink(event: PointerEvent<HTMLElement>) {
+    if (!onOpen || event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    onOpen()
+  }
   function activate(event: MouseEvent<HTMLElement>) {
     if (event.detail !== 0) return
     if (onOpen) onOpen()
@@ -95,6 +109,7 @@ export function GridHint({
       tabIndex={-1}
       type="button"
       closeOnClick={false}
+      onPointerDown={pressLink}
       onClick={activate}
       className="flex min-w-0 items-center gap-1"
     >
@@ -108,25 +123,47 @@ export function GridFrame({
   number,
   children,
   emptyText,
+  announcement,
   embedded = false,
 }: {
   children: ReactNode
   emptyText: string | undefined
+  announcement?: string | undefined
   ref: Ref<HTMLDivElement>
   sampleRef: Ref<HTMLDivElement>
   number: string | undefined
   embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
+  const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
+    useHoverGuard()
+  const [hoverOpen, setHoverOpen] = useState(false)
+
+  function onOpenChange(
+    open: boolean,
+    details: BaseTooltip.Root.ChangeEventDetails,
+  ) {
+    if (cancelStaleHover(open, details)) return
+    setHoverOpen(open && details.reason === 'trigger-hover')
+  }
+
+  // Revealing a keyboard-active cell scrolls too. Keep its explicit hint open.
+  useLayoutEffect(() => {
+    if (scrolled && hoverOpen && handle.isOpen) handle.close()
+  }, [scrolled, hoverOpen, handle])
+
   return (
     <div
       data-aster-scroll={embedded ? undefined : ''}
+      onPointerMove={embedded ? undefined : onPointerMove}
+      onScrollCapture={embedded ? undefined : dismissHover}
       className={
         embedded
           ? 'relative w-full min-w-0 overflow-x-clip overflow-y-visible'
           : 'relative min-w-0 overflow-x-auto'
       }
     >
+      <output className="sr-only">{announcement ?? ''}</output>
       <div className="sr-only" aria-hidden="true">
         <div
           ref={sampleRef}
@@ -148,7 +185,7 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
-      <BaseTooltip.Root handle={handle}>
+      <BaseTooltip.Root handle={handle} onOpenChange={onOpenChange}>
         {({ payload }) =>
           typeof payload === 'string' ? (
             <TooltipPortal content={payload} />
@@ -186,6 +223,9 @@ export function GridRoot({
   activeId,
   onKey,
   onFocus,
+  editingInvalid = false,
+  onInvalidGridPointerDown,
+  onSurfacePointerDown,
   embedded = false,
   panStrip,
   children,
@@ -198,14 +238,27 @@ export function GridRoot({
   activeId: string | undefined
   onKey: (event: KeyboardEvent<HTMLElement>) => void
   onFocus?: (() => void) | undefined
+  editingInvalid?: boolean | undefined
+  onInvalidGridPointerDown?: (() => void) | undefined
+  onSurfacePointerDown: () => void
   embedded?: boolean
   panStrip?: HTMLElement | null | undefined
 }) {
   useHorizontalPanBridge(rootNode ?? null, panStrip ?? null, embedded)
   function focusGrid(event: PointerEvent<HTMLTableElement>) {
-    if (event.button !== 0 || event.target === event.currentTarget) return
+    if (event.button !== 0) return
+    if (editingInvalid) {
+      event.preventDefault()
+      onInvalidGridPointerDown?.()
+      return
+    }
+    if (event.target === event.currentTarget) {
+      if (activeId === undefined) event.preventDefault()
+      onSurfacePointerDown()
+      return
+    }
     event.preventDefault()
-    event.currentTarget.focus({ preventScroll: true })
+    if (activeId !== undefined) onSurfacePointerDown()
   }
   function handleFocus(event: FocusEvent<HTMLTableElement>) {
     if (event.target !== event.currentTarget) return
@@ -407,41 +460,91 @@ export function GridSpacer({
   )
 }
 
-const cell = cva(
-  'flex min-w-0 shrink-0 items-center gap-1 overflow-hidden border-border-subtle tabular-nums data-active:outline-2 data-active:-outline-offset-2 data-active:outline-primary',
+const headerCell = cva(
+  'group flex w-(--column-width) min-w-0 shrink-0 items-center gap-1 overflow-hidden border-r border-border-subtle bg-sunken font-medium tabular-nums',
   {
     variants: {
       leading: { true: 'px-1', false: 'px-2' },
-      full: {
-        true: 'w-full',
-        false: 'w-(--column-width) border-r',
-      },
       position: {
         sticky: 'sticky start-(--pinned-start) z-sticky',
         fixed: 'relative z-sticky',
         flow: 'relative',
         panned: 'relative translate-x-(--grid-x)',
       },
-      header: { true: 'group bg-sunken font-medium', false: '' },
       align: { start: 'text-left', end: 'justify-end text-end' },
+      outline: {
+        none: '',
+        active: 'outline-2 -outline-offset-2 outline-ring',
+      },
     },
-    compoundVariants: [
-      { header: false, full: false, className: 'font-normal' },
-      {
-        position: 'sticky',
-        header: false,
-        className:
-          'bg-card group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
-      },
-      {
-        position: 'fixed',
-        header: false,
-        className:
-          'bg-card group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
-      },
-    ],
   },
 )
+
+const bodyCell = cva(
+  'flex min-w-0 shrink-0 items-center gap-1 overflow-hidden border-border-subtle tabular-nums',
+  {
+    variants: {
+      surface: {
+        pinnedSticky:
+          'sticky start-(--pinned-start) z-sticky bg-card font-normal group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+        pinnedFixed:
+          'relative z-sticky bg-card font-normal group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+        flow: 'relative font-normal',
+        panned: 'relative translate-x-(--grid-x) font-normal',
+        group: 'relative',
+        editingSticky:
+          'sticky start-(--pinned-start) z-sticky bg-card font-normal',
+        editingFixed: 'relative z-sticky bg-card font-normal',
+        editingFlow: 'relative bg-card font-normal',
+        editingPanned: 'relative translate-x-(--grid-x) bg-card font-normal',
+      },
+      layout: {
+        leading: 'w-(--column-width) cursor-default border-r px-1',
+        start: 'w-(--column-width) cursor-default border-r px-2 text-left',
+        end: 'w-(--column-width) cursor-default justify-end border-r px-2 text-end',
+        startText: 'w-(--column-width) cursor-text border-r px-2 text-left',
+        endText:
+          'w-(--column-width) cursor-text justify-end border-r px-2 text-end',
+        full: 'w-full cursor-default px-2 text-left',
+      },
+      outline: {
+        none: '',
+        active: 'outline-2 -outline-offset-2 outline-ring',
+        invalid: 'outline-2 -outline-offset-2 outline-invalid',
+      },
+    },
+  },
+)
+
+function resolveBodySurface(
+  pinned: boolean,
+  embedded: boolean,
+  full: boolean,
+  editing: boolean,
+) {
+  if (full) return 'group' as const
+  if (editing) {
+    if (pinned)
+      return embedded ? ('editingFixed' as const) : ('editingSticky' as const)
+    return embedded ? ('editingPanned' as const) : ('editingFlow' as const)
+  }
+  if (pinned)
+    return embedded ? ('pinnedFixed' as const) : ('pinnedSticky' as const)
+  return embedded ? ('panned' as const) : ('flow' as const)
+}
+
+function resolveBodyLayout(
+  leading: boolean,
+  full: boolean,
+  align: 'start' | 'end',
+  editableText: boolean,
+) {
+  if (full) return 'full' as const
+  if (leading) return 'leading' as const
+  if (editableText)
+    return align === 'end' ? ('endText' as const) : ('startText' as const)
+  return align === 'end' ? ('end' as const) : ('start' as const)
+}
 
 export function GridCell({
   ref,
@@ -455,8 +558,14 @@ export function GridCell({
   pinned,
   embedded = false,
   active,
+  editing = false,
+  readOnly = false,
+  busy = false,
+  invalid = false,
+  editableText = false,
   align = 'start',
   onActivate,
+  onRelease,
 }: Part<HTMLTableCellElement> & {
   id: string
   headerLabel?: string | undefined
@@ -467,23 +576,33 @@ export function GridCell({
   pinned: boolean
   embedded?: boolean
   active: boolean
+  editing?: boolean | undefined
+  readOnly?: boolean | undefined
+  busy?: boolean | undefined
+  invalid?: boolean | undefined
+  editableText?: boolean | undefined
   align?: 'start' | 'end' | undefined
   onActivate: () => void
+  onRelease?: (() => void) | undefined
 }) {
   function activate(event: PointerEvent<HTMLTableCellElement>) {
     if (event.button === 0) onActivate()
   }
+  function release(event: PointerEvent<HTMLTableCellElement>) {
+    if (event.button === 0) onRelease?.()
+  }
   const full = span !== undefined
   const leading = colIndex === 1 && !full
   const header = headerLabel !== undefined
-  const position = pinned
-    ? embedded
-      ? 'fixed'
-      : 'sticky'
-    : embedded && !full
-      ? 'panned'
-      : 'flow'
-  if (header || rowHeader)
+  if (header) {
+    const position = pinned
+      ? embedded
+        ? 'fixed'
+        : 'sticky'
+      : embedded
+        ? 'panned'
+        : 'flow'
+    const outline = active ? 'active' : 'none'
     return (
       <th
         ref={ref}
@@ -492,14 +611,36 @@ export function GridCell({
         aria-colindex={colIndex}
         aria-sort={sort}
         data-active={active ? '' : undefined}
-        className={cell({
-          leading,
-          full: false,
-          position,
-          header,
-          align,
-        })}
+        className={headerCell({ leading, position, align, outline })}
         onPointerDown={activate}
+      >
+        {children}
+      </th>
+    )
+  }
+  const surface = resolveBodySurface(pinned, embedded, full, editing)
+  const layout = resolveBodyLayout(
+    leading,
+    full,
+    align,
+    editableText && !editing && !busy,
+  )
+  const outline = invalid ? 'invalid' : active || editing ? 'active' : 'none'
+  const cellClass = bodyCell({ surface, layout, outline })
+  if (rowHeader)
+    return (
+      <th
+        ref={ref}
+        id={id}
+        aria-colindex={colIndex}
+        aria-readonly={readOnly ? true : undefined}
+        aria-busy={busy ? true : undefined}
+        aria-invalid={invalid ? true : undefined}
+        data-active={active ? '' : undefined}
+        data-editing={editing ? '' : undefined}
+        className={cellClass}
+        onPointerDown={activate}
+        onPointerUp={release}
       >
         {children}
       </th>
@@ -510,18 +651,89 @@ export function GridCell({
       id={id}
       aria-colindex={colIndex}
       aria-colspan={span}
+      aria-readonly={readOnly ? true : undefined}
+      aria-busy={busy ? true : undefined}
+      aria-invalid={invalid ? true : undefined}
       data-active={active ? '' : undefined}
-      className={cell({
-        leading,
-        full,
-        position,
-        header: false,
-        align,
-      })}
+      data-editing={editing ? '' : undefined}
+      className={cellClass}
       onPointerDown={activate}
+      onPointerUp={release}
     >
       {children}
     </td>
+  )
+}
+
+export function GridCellTrailing({ children }: { children: ReactNode }) {
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1">{children}</span>
+  )
+}
+
+export function GridPendingMarker({ label }: { label: string }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-grid-pending=""
+        className="size-1.5 shrink-0 rounded-full bg-info-text"
+      />
+      <span className="sr-only">{label}</span>
+    </>
+  )
+}
+
+export function GridErrorMarker() {
+  return (
+    <span
+      aria-hidden="true"
+      data-grid-error=""
+      className="inline-flex shrink-0 items-center text-destructive-text"
+    >
+      <CircleAlert size="xs" />
+    </span>
+  )
+}
+
+export function GridEditAffordance({
+  active,
+  onEdit,
+}: {
+  active: boolean
+  onEdit: () => void
+}) {
+  const [pressed, setPressed] = useState(false)
+  function handleDown(event: PointerEvent<HTMLSpanElement>) {
+    if (event.button !== 0) return
+    setPressed(true)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  function handleUp(event: PointerEvent<HTMLSpanElement>) {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    if (!pressed) return
+    setPressed(false)
+    onEdit()
+  }
+  function handleCancel() {
+    setPressed(false)
+  }
+  return (
+    <span
+      aria-hidden="true"
+      data-grid-edit-affordance=""
+      onPointerDown={handleDown}
+      onPointerUp={handleUp}
+      onPointerCancel={handleCancel}
+      className={cn(
+        'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-faint-foreground hover:bg-accent',
+        active ? 'opacity-100' : 'group-hover:opacity-100 can-hover:opacity-0',
+      )}
+    >
+      <Pencil size="xs" />
+    </span>
   )
 }
 
@@ -545,26 +757,29 @@ export function GridSelection({
   )
 }
 
-function isolateToggle(event: PointerEvent<HTMLElement>) {
-  event.stopPropagation()
-}
-
 export function GridToggle({
   expanded,
   label,
   onToggle,
+  onGuardPointerDown,
 }: {
   expanded: boolean
   label: string
   onToggle: () => void
+  onGuardPointerDown?: (() => boolean) | undefined
 }) {
+  function handlePointerDown(event: PointerEvent<HTMLElement>) {
+    event.stopPropagation()
+    if (event.button === 0 && onGuardPointerDown?.() === true)
+      event.preventDefault()
+  }
   return (
     <BaseButton
       type="button"
       tabIndex={-1}
       aria-label={label}
       aria-expanded={expanded}
-      onPointerDown={isolateToggle}
+      onPointerDown={handlePointerDown}
       onClick={onToggle}
       className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
     >

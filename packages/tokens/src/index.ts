@@ -36,6 +36,7 @@ export const colors = [
   'border-strong',
   'input',
   'ring',
+  'invalid',
   'scrollbar-thumb',
   'scrollbar-thumb-hover',
   'scrim',

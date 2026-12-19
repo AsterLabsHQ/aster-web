@@ -1,5 +1,4 @@
-import type { TimelineBarTier } from '@aster/ui'
-import { dayNumber, type CalendarDate } from './calendar'
+import { dayNumber, type CalendarDate, type TimelineBarTier } from '@aster/ui'
 
 export type DateInterval = {
   readonly start: CalendarDate

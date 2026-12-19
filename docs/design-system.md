@@ -80,9 +80,10 @@ Rules:
 |                 | `border-subtle`                                                                                                                                   | Row separators, table column lines and inner dividers.                                                                                       |
 |                 | `border-strong`                                                                                                                                   | Workflow nodes and connectors, and dashed add buttons.                                                                                       |
 |                 | `input`                                                                                                                                           | Boundaries of inputs, checkboxes, radios and selects. Meets 3:1.                                                                             |
-|                 | `ring`                                                                                                                                            | Focus-visible outline.                                                                                                                       |
+|                 | `ring`                                                                                                                                            | Focus-visible outline and the active cell outline.                                                                                           |
+|                 | `invalid`                                                                                                                                         | Invalid control boundaries and grid error outlines. Meets 3:1.                                                                               |
 |                 | `scrollbar-thumb`, `scrollbar-thumb-hover`                                                                                                        | Thin native scrollbar thumb and hovered thumb on scrollable data panes and horizontal strips. Meets 3:1.                                     |
-| Brand           | `primary`, `primary-hover`, `primary-foreground`                                                                                                  | Primary buttons, the current node ring and the selected cell outline.                                                                        |
+| Brand           | `primary`, `primary-hover`, `primary-foreground`                                                                                                  | Primary buttons and the current node ring.                                                                                                   |
 |                 | `link`                                                                                                                                            | Links.                                                                                                                                       |
 |                 | `selected`, `selected-hover`, `selected-foreground`                                                                                               | Selected navigation, chips, menus, pressed icon buttons and the active section tab underline. Pressed buttons use `selected-hover` on hover. |
 | Status          | `destructive`, `destructive-hover`, `warning`, `success`, `info`, each with `-foreground`, `-subtle` and `-text`                                  | Destructive buttons and the unread badge (`destructive`). Risk and result text: overdue, due today, passed. Banners and inline messages.     |
@@ -242,7 +243,7 @@ Panels on `shell` use a `border`, not a shadow.
 - Do not use other icon sets, icon fonts, emoji or copied SVG in product UI. The logo lives inside `@aster/ui`.
 - To add a glyph, add it to the curated set together with its entry in the icon gallery story.
 
-Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`.
+Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
 Type glyphs:
 
@@ -329,7 +330,7 @@ Type glyphs:
 **Rows and cells**
 
 - Rows are `--row-h` tall with `border-subtle` row and column lines. Group and tree expand toggles rotate a single `ChevronRight` 90° when expanded while rows appear instantly.
-- Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `primary` outline.
+- Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `ring` outline.
 - The first column holds the checkbox and the row number. The title column is the row header.
 
 **Cell renderers**

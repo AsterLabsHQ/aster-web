@@ -13,6 +13,8 @@ type Variables = {
   gridRecord: { id: string }
   gridUnique: { title: string; record: string }
   gridOpened: { title: string }
+  gridCommitError: { record: string; header: string; error: string }
+  gridDiscarded: { header: string }
   gridMore: { count: number }
   gridMoreLabel: { count: number }
   gridItems: { count: number }

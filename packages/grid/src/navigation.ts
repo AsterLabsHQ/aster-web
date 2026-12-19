@@ -26,7 +26,8 @@ export function ariaIndices({ row, column }: Cell) {
   return { rowIndex: row + 2, colIndex: column + 1 }
 }
 
-type Action = Cell | 'toggle' | 'select' | 'expand' | 'activate' | 'resize'
+type Action =
+  Cell | 'toggle' | 'select' | 'expand' | 'activate' | 'resize' | 'edit'
 type Key = { key: string; ctrlKey?: boolean; shiftKey?: boolean }
 export function navigate(
   { key, ctrlKey = false, shiftKey = false }: Key,
@@ -64,6 +65,6 @@ export function navigate(
     case 'Enter':
       return 'activate'
     case 'F2':
-      return 'resize'
+      return row < 0 ? 'resize' : 'edit'
   }
 }

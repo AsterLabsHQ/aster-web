@@ -77,6 +77,7 @@ const swatches: Record<Color, string> = {
   'border-strong': 'bg-border-strong',
   input: 'bg-input',
   ring: 'bg-ring',
+  invalid: 'bg-invalid',
   'scrollbar-thumb': 'bg-scrollbar-thumb',
   'scrollbar-thumb-hover': 'bg-scrollbar-thumb-hover',
   scrim: 'bg-scrim',

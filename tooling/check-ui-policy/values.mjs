@@ -116,6 +116,8 @@ export const remedies = {
   'UI-DATA-SURFACE':
     'Keep virtualized data-surface parts free of transition-* and animate-* utilities',
   'UI-ROUND-ACTION': 'Use rounded-sm on buttons and links',
+  'UI-FOCUS':
+    'Keep the focus outline on the control unless the grid editor cell draws it',
   'UI-COLOR': 'Choose a semantic color role from @aster/tokens',
 }
 
@@ -144,6 +146,7 @@ const edges = {
 export function utilityRule(token, rounded, context) {
   const parts = token.split(':')
   const name = parts.pop().replace(/^!|!$/g, '')
+  if (name === 'outline-none' && !context?.gridEditorInput) return 'UI-FOCUS'
   if (name.startsWith('transition-[')) {
     if (!isRegisteredTransitionList(name)) return 'UI-TRANSITION'
   } else if (token.includes('[') || token.includes('-(')) {

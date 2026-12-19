@@ -3,6 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
+import { checkEditing } from './grid-editing'
+import { prepareGridState } from './grid-states'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
 const styles =
   [400, 500, 600]
@@ -645,6 +647,35 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     const sibling = grid.locator('[aria-rowindex="6"]')
     expect.soft(await sibling.getAttribute('aria-posinset')).toBe('2')
     expect.soft(await sibling.getAttribute('aria-setsize')).toBe('2')
+    const cell = first.getByRole('rowheader')
+    const link = cell.getByRole('button', { name: 'Prepare the release plan' })
+    const opened = page.getByText('Opened Prepare the release plan', {
+      exact: true,
+    })
+    await expect(cell).toHaveAttribute('aria-readonly', 'true')
+    const blank = await cell.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      const x =
+        rect.right - parseFloat(getComputedStyle(element).paddingRight) / 2
+      const y = rect.top + rect.height / 2
+      if (document.elementFromPoint(x, y) !== element)
+        throw Error('Missing title padding')
+      return { x, y }
+    })
+    await page.mouse.click(blank.x, blank.y)
+    await expect(grid).toBeFocused()
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      await cell.evaluate((el) => el.id),
+    )
+    await expect(opened).toHaveCount(0)
+    await link.hover()
+    await page.mouse.down()
+    try {
+      await expect(opened).toBeVisible()
+    } finally {
+      await page.mouse.up()
+    }
   }
   if (name === 'grid-grouped-dark-compact-en') {
     await expect(title).toHaveAttribute('aria-sort', 'descending')
@@ -746,6 +777,7 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   if (name === 'grid-work-items-dark-compact-en') {
     await page.setViewportSize({ width: 600, height: 700 })
     await grid.focus()
+    await key('Control+Home')
     await key('F2')
     for (let i = 0; i < 9; i++) await key('Shift+ArrowRight')
     await key('Enter')
@@ -780,7 +812,8 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   if (name === 'grid-work-items-dark-comfortable-en') {
     await grid.focus()
-    await key('Control+End')
+    await key('Control+Home')
+    await key('End')
     const last = grid.locator('thead [aria-colindex="31"]')
     await expect(last).toBeInViewport()
     await grid.evaluate((e) => {
@@ -813,21 +846,68 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     expect
       .soft(await number.evaluate((e) => e.scrollWidth <= e.clientWidth))
       .toBe(true)
-    await key('Home')
+    await key('Control+Home')
     await key('ArrowRight')
     await key('F2')
     for (let i = 0; i < 6; i++) await key('Shift+ArrowLeft')
     await key('Enter')
+    await key('Control+End')
+    await key('Home')
+    await key('ArrowRight')
     const value = last.getByRole('rowheader')
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
     await key('ArrowLeft')
     await expect(page.getByRole('tooltip')).toHaveCount(0)
-    await value.hover()
+    await reach(page, value)
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
   }
   await assertUnzoomedViewport(page)
 }
-for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
+for (const [theme, density, locale] of [
+  ['light', 'comfortable', 'zh-CN'],
+  ['dark', 'compact', 'en'],
+] as const) {
+  for (const state of ['saves', 'invalid', 'conflict'] as const) {
+    const name = ['grid-editable', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--editable&args=' +
+          args,
+      )
+      const scope = page.locator('#storybook-root [data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
+        'lang',
+        locale,
+      )
+      const grid = scope.getByRole('grid')
+      await pinFonts(page)
+      await prepareGridState(page, grid, locale, state)
+      const file = name + '.png'
+      await expect(grid).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+}
+
+for (const story of [
+  'work-items',
+  'grouped',
+  'tree',
+  'loading',
+  'empty',
+  'editable',
+])
   for (const theme of ['light', 'dark'])
     for (const density of ['compact', 'comfortable'])
       for (const locale of ['en', 'zh-CN']) {
@@ -845,6 +925,10 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
           await assertUnzoomedViewport(page)
           const root = page.locator('#storybook-root')
           const grid = root.getByRole(story === 'tree' ? 'treegrid' : 'grid')
+          if (name === 'grid-editable-light-comfortable-en') {
+            await checkEditing(page, grid, browserName)
+            await page.reload()
+          }
           await expect(root.locator('[data-theme]')).toHaveAttribute(
             'data-theme',
             theme,
@@ -904,6 +988,9 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
             'true',
           )
           const handle = grid.getByRole('separator').first()
+          await page.keyboard.press('F2')
+          await expect(grid).toBeFocused()
+          await page.keyboard.press('Control+Home')
           await page.keyboard.press('F2')
           await expect(handle).toBeFocused()
           await page.keyboard.press('ArrowRight')
@@ -1082,6 +1169,29 @@ async function assertZoomWheelIgnored(page: Page, surface: Locator) {
     })
 }
 
+// A hand reaches a target over several moves. One jump would enter it before the page sees any movement.
+async function reach(page: Page, target: Locator) {
+  const box = await target.boundingBox()
+  if (!box) throw Error('Missing pointer target')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+    steps: 5,
+  })
+}
+async function settleScroll(scroller: Locator) {
+  await expect
+    .poll(() =>
+      scroller.evaluate(async (element) => {
+        const top = element.scrollTop
+        const left = element.scrollLeft
+        await new Promise<number>((resolve) => {
+          requestAnimationFrame(resolve)
+        })
+        return element.scrollTop === top && element.scrollLeft === left
+      }),
+    )
+    .toBe(true)
+}
+
 async function checkTimeline(
   page: Page,
   root: Locator,
@@ -1093,6 +1203,7 @@ async function checkTimeline(
   if (name === 'timeline-plan-gantt-light-comfortable-en') {
     const grid = root.getByRole('grid', { name: 'Work items' })
     const timeline = root.getByRole('grid', { name: 'Plan Gantt' })
+    await settleScroll(scroller)
 
     // 1. Synchronous single-evaluation native vertical scroll proof on the exact same connected nodes,
     // verifying zero body/ancestor Y rewrites before and after event delivery.
@@ -1409,6 +1520,8 @@ async function checkTimeline(
           titleBg: getComputedStyle(title).backgroundColor,
         }
       })
+    await settleScroll(scroller)
+    await settleScroll(gridStrip)
     const cellsBefore = await readGridCells()
     if (!cellsBefore) throw Error('Missing real Grid selection/th/center cells')
     expect(cellsBefore.selBg).not.toBe('rgba(0, 0, 0, 0)')
@@ -1455,6 +1568,7 @@ async function checkTimeline(
 
     // Move to last column with End, reset X back to 0, then press F2 ALONE and assert X pans & handle is visible.
     await grid.focus()
+    await page.keyboard.press('Control+Home')
     await page.keyboard.press('End')
     await gridStrip.evaluate(
       (el) =>
@@ -1877,6 +1991,7 @@ async function checkTimeline(
         .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
         .toBeGreaterThan(200)
       // Wheel bridge continues working after remount.
+      await settleScroll(remountStrip)
       const beforeWheel = await remountStrip.evaluate((el) => el.scrollLeft)
       const vpBox = await root.getByTestId('timeline-viewport').boundingBox()
       if (!vpBox) throw Error('Missing remounted viewport box')
@@ -2155,6 +2270,7 @@ async function checkTimeline(
     const barFace = root
       .locator('[data-timeline-row][data-index="0"] [data-timeline-bar-face]')
       .first()
+    await settleScroll(scroller)
     const barBeforeHover = await barFace.evaluate((el) => {
       const r = el.getBoundingClientRect()
       const s = getComputedStyle(el)
@@ -2849,6 +2965,77 @@ async function flushScrollObservers(page: Page): Promise<void> {
 
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
+
+  storyTest(
+    'grid hover hint never blocks scrolling @smoke',
+    async ({ page, storybook }) => {
+      for (const story of ['ui-grid--work-items', 'ui-timeline--plan-gantt']) {
+        await page.mouse.move(0, 0)
+        await page.goto(
+          storybook +
+            '/iframe.html?viewMode=story&embed=true&id=' +
+            story +
+            '&args=theme:light;density:comfortable;locale:en',
+        )
+        const grid = page.getByRole('grid', { name: 'Work items' })
+        const scroller =
+          story === 'ui-grid--work-items'
+            ? grid
+            : page.getByTestId('timeline-scroll')
+        const hint = page.getByRole('tooltip')
+        const target = grid.locator('tbody tr[data-index="4"] th button')
+        await expect(target).toBeInViewport()
+        await settleScroll(scroller)
+        const rowHeight = await target.evaluate((button) => {
+          const row = button.closest('tr')
+          if (!row) throw Error('Missing grid row')
+          return row.getBoundingClientRect().height
+        })
+        await target.hover()
+        await expect(hint).toHaveText(await target.innerText())
+        const top = () => scroller.evaluate((element) => element.scrollTop)
+        // Reverse direction so a hint following the anchor would cross the pointer.
+        for (const [direction, count] of [
+          [1, 8],
+          [-1, 6],
+        ] as const) {
+          if (direction < 0) {
+            await page.mouse.move(0, 0)
+            const lower = grid.locator('tbody tr[data-index="12"] th button')
+            await reach(page, lower)
+            await expect(hint).toHaveText(await lower.innerText())
+          }
+          for (let step = 0; step < count; step++) {
+            await settleScroll(scroller)
+            const before = await top()
+            await page.mouse.wheel(0, direction * rowHeight)
+            await expect
+              .poll(async () => direction * ((await top()) - before))
+              .toBeGreaterThan(0)
+            await expect(hint).toBeHidden()
+          }
+        }
+
+        await page.mouse.move(0, 0)
+        await grid.focus()
+        await page.keyboard.press('Control+Home')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowRight')
+        const active = grid.locator('tbody th[data-active]')
+        await expect(hint).toHaveText(await active.innerText())
+        await settleScroll(scroller)
+        const before = await top()
+        await page.keyboard.press('PageDown')
+        await page.keyboard.press('PageDown')
+        await expect.poll(top).toBeGreaterThan(before)
+        await settleScroll(scroller)
+        await flushScrollObservers(page)
+        await expect(active).toBeInViewport()
+        await expect(hint).toHaveText(await active.innerText())
+        await expect(hint).toBeVisible()
+      }
+    },
+  )
 
   storyTest(
     'timeline hover card never blocks scrolling @smoke',

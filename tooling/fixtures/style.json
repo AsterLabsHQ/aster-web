@@ -211,12 +211,28 @@
   },
   "packages/ui/src/grid-parts.tsx": {
     "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-FOCUS <input className=\"outline-ring\"/>": [
+      "<input ^className=\"outline-none\"/>",
+      "<button ^className=\"focus-visible:outline-none\"/>"
+    ],
     "UI-DATA-SURFACE export function GridToggle(){return <span className=\"motion-safe:transition-transform\"/>} export function GridHeaderLabel(){return <span className=\"motion-safe:transition-transform\"/>}": [
       "export function GridRow(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
       "export function GridCell(){return <td ^className=\"motion-safe:transition-opacity\"/>}",
       "export function GridCell(){return <td ^className=\"motion-safe:animate-pulse\"/>}",
       "export function GridValue(){return <span ^className=\"transition-none\"/>}",
       "const row=^cva(\"motion-safe:transition-colors\")"
+    ]
+  },
+  "packages/ui/src/grid-editor.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"; import {Input as BaseInput} from \"@base-ui/react/input\"\n",
+    "UI-FOCUS <BaseInput className=\"outline-none\"/>": [
+      "<input ^className=\"outline-none\"/>",
+      "function Other(BaseInput){return <BaseInput ^className=\"outline-none\"/>}"
+    ],
+    "UI-DATA-SURFACE function GridTextMessagePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
+      "export function GridTextEditor(){return <input ^className=\"motion-safe:transition-colors\"/>}",
+      "export function GridTextEditor(){return <input ^className=\"motion-safe:animate-pulse\"/>}",
+      "const editor=^cva(\"motion-safe:transition-opacity\")"
     ]
   },
   "packages/ui/src/timeline-parts.tsx": {

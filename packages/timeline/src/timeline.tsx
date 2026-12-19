@@ -32,10 +32,12 @@ import {
   TimelineStripRow,
   TimelineStripSpacer,
   TimelineUpperTick,
+  formatCalendarDate,
   useDensity,
   usePrefersReducedMotion,
   useTimelineCard,
   useTimelineFocus,
+  type CalendarDate,
   type SplitPaneMode,
   type TimelineBarTier,
   type TimelineClusterCardItem,
@@ -55,7 +57,6 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
-import { formatCalendarDate, type CalendarDate } from './calendar'
 import {
   setBarWidth,
   setBarX,
@@ -1696,11 +1697,57 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (props.rowKind === 'item') {
       if (props.grid === undefined) return null
       const { grid } = props
+      const embedded = buildEmbeddedGridConfig(
+        sharedVertical,
+        activeRow,
+        handleGridRowChange,
+        gridStrip.node,
+        setGridLayout,
+        showTimeline,
+      )
+      if (grid.onCellCommit !== undefined) {
+        return (
+          <Grid
+            label={grid.label}
+            columns={grid.columns}
+            rowCount={rowCount}
+            resultKey={resultKey}
+            layoutRevision={layoutRevision}
+            getRow={grid.getRow}
+            selection={grid.selection}
+            onSelectionChange={grid.onSelectionChange}
+            selectRowLabel={grid.selectRowLabel}
+            onGroupToggle={grid.onGroupToggle}
+            onExpandToggle={grid.onExpandToggle}
+            onColumnResize={grid.onColumnResize}
+            resizeLabel={grid.resizeLabel}
+            emptyText={grid.emptyText}
+            rowNumbers={grid.rowNumbers}
+            tree={grid.tree}
+            formatRowNumber={grid.formatRowNumber}
+            formatCount={formatCount}
+            selectionHeader={grid.selectionHeader}
+            resizeMenu={grid.resizeMenu}
+            narrowLabel={grid.narrowLabel}
+            widenLabel={grid.widenLabel}
+            canEdit={grid.canEdit}
+            onCellCommit={grid.onCellCommit}
+            cellStatus={grid.cellStatus}
+            pendingLabel={grid.pendingLabel}
+            formatCommitError={grid.formatCommitError}
+            editDiscardedText={grid.editDiscardedText}
+            conflictHintText={grid.conflictHintText}
+            embedded={embedded}
+          />
+        )
+      }
       return (
         <Grid
           label={grid.label}
           columns={grid.columns}
           rowCount={rowCount}
+          resultKey={resultKey}
+          layoutRevision={layoutRevision}
           getRow={grid.getRow}
           selection={grid.selection}
           onSelectionChange={grid.onSelectionChange}
@@ -1713,19 +1760,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
           rowNumbers={grid.rowNumbers}
           tree={grid.tree}
           formatRowNumber={grid.formatRowNumber}
-          formatCount={grid.formatCount}
+          formatCount={formatCount}
           selectionHeader={grid.selectionHeader}
           resizeMenu={grid.resizeMenu}
           narrowLabel={grid.narrowLabel}
           widenLabel={grid.widenLabel}
-          embedded={buildEmbeddedGridConfig(
-            sharedVertical,
-            activeRow,
-            handleGridRowChange,
-            gridStrip.node,
-            setGridLayout,
-            showTimeline,
-          )}
+          embedded={embedded}
         />
       )
     }

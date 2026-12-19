@@ -75,6 +75,7 @@ function referencePairs(expanded) {
     rows + ' timeline-nonworking timeline-bar',
     3,
   )
+  requirePairs('invalid', rows, 3)
   for (const pair of baseline)
     assert.ok(actual.has(pair), 'TOKEN_PAIRS contrast.json:1 restore ' + pair)
 }
@@ -242,7 +243,22 @@ export function fixtures(palette, themes) {
     'timelineMarkFocus',
     'scrollbarThumb',
     'scrollbarThumbHover',
+    'gridEditingOutline',
+    'gridInvalidOutline',
+    'gridPendingDot',
   ])
+  assert.deepEqual(config.control.on.invalid, ['fields', 'rows'])
+  for (const [state, foreground] of [
+    ['gridEditingOutline', 'ring'],
+    ['gridInvalidOutline', 'invalid'],
+    ['gridPendingDot', 'info-text'],
+  ]) {
+    assert.deepEqual(config.control.states[state], [
+      foreground,
+      'fields',
+      'rows',
+    ])
+  }
   assert.deepEqual(config.control.states.sectionTabIndicator, [
     'selected-foreground',
     'popover',

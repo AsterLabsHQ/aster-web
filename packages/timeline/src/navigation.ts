@@ -1,4 +1,4 @@
-import { dayNumber, type CalendarDate } from './calendar'
+import { dayNumber, type CalendarDate } from '@aster/ui'
 
 export const horizontalOverscan = 4
 

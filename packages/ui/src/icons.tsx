@@ -39,6 +39,7 @@ import {
   Calendar as LucideCalendar,
   Minus as LucideMinus,
   ListTodo as LucideListTodo,
+  CircleAlert as LucideCircleAlert,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -105,6 +106,7 @@ export const ArrowUp = icon(LucideArrowUp)
 export const Calendar = icon(LucideCalendar)
 export const Minus = icon(LucideMinus)
 export const ListTodo = icon(LucideListTodo)
+export const CircleAlert = icon(LucideCircleAlert)
 
 export type IconName =
   | 'Inbox'
@@ -146,3 +148,4 @@ export type IconName =
   | 'Calendar'
   | 'Minus'
   | 'ListTodo'
+  | 'CircleAlert'

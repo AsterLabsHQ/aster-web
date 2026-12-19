@@ -22,6 +22,10 @@ export {
   GridRow,
   GridSpacer,
   GridCell,
+  GridCellTrailing,
+  GridPendingMarker,
+  GridErrorMarker,
+  GridEditAffordance,
   GridSelection,
   GridToggle,
   GridIndent,
@@ -29,6 +33,12 @@ export {
   useGridFocus,
   useHandleFocus,
 } from './grid-parts'
+export {
+  GridTextEditor,
+  isNativeComposing,
+  useEditorFocus,
+  type GridTextEditorProps,
+} from './grid-editor'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { usePrefersReducedMotion } from './motion'
 export { horizontalWheelDelta } from './pan-bridge'
@@ -68,6 +78,23 @@ export {
   type TimelineLaneDisclosure,
 } from './timeline-parts'
 export { cn } from './cn'
+export {
+  addDays,
+  compareDates,
+  dateFromDayNumber,
+  dayNumber,
+  dayOfWeek,
+  daysInMonth,
+  diffDays,
+  formatCalendarDate,
+  isLeapYear,
+  isValidDate,
+  isWeekend,
+  parseCalendarDate,
+  type CalendarDate,
+  type Weekday,
+  type WorkCalendar,
+} from './calendar'
 export { TypeIcon } from './type-icon'
 export { Tag, type TagProps } from './tag'
 export {

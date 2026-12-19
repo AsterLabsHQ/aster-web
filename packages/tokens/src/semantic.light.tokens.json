@@ -58,6 +58,7 @@
       },
       "input": { "$type": "color", "$value": "{primitive.gray.light.9}" },
       "ring": { "$type": "color", "$value": "{primitive.indigo.light.9}" },
+      "invalid": { "$type": "color", "$value": "{primitive.red.light.9}" },
       "scrollbar-thumb": {
         "$type": "color",
         "$value": "{primitive.gray.light.9}"

@@ -198,7 +198,13 @@ describe('APG navigation', () => {
     expect(press(' ')).toBe('toggle')
     expect(navigate({ key: ' ', shiftKey: true }, at, 20, 8, 9)).toBe('select')
     expect(press('Enter')).toBe('activate')
-    expect(press('F2')).toBe('resize')
+    expect(press('F2')).toBe('edit')
+    expect(navigate({ key: 'F2' }, { row: -1, column: 0 }, 20, 8, 9)).toBe(
+      'resize',
+    )
+    expect(navigate({ key: 'F2' }, { row: -1, column: 3 }, 20, 8, 9)).toBe(
+      'resize',
+    )
     expect(navigate({ key: 'ArrowRight' }, at, 20, 8, 9, false)).toBe('expand')
     expect(navigate({ key: 'ArrowLeft' }, at, 20, 8, 9, true)).toBe('expand')
     expect(navigate({ key: 'ArrowLeft' }, at, 20, 8, 9, false)).toEqual({
