@@ -21,13 +21,14 @@ import {
   type FormArgs,
 } from './form-examples'
 
-function Notes() {
+function Notes({ fit = 'limited' }: { fit?: 'limited' | 'content' }) {
   const t = useMessages()
   const [description, setDescription] = useState('')
   const [invalid, setInvalid] = useState('')
   return (
     <>
       <Textarea
+        fit={fit}
         label={t('formDescription')}
         placeholder={t('formPrompt')}
         value={description}
@@ -65,7 +66,7 @@ const meta = {
   args: formArgs,
 } satisfies Meta<typeof Examples>
 export default meta
-export const All: StoryObj<typeof meta> = {
+export const All = {
   play: async ({ canvas, userEvent, args }) => {
     const zh = args.locale === 'zh-CN'
     const area = canvas.getByRole('textbox', {
@@ -86,7 +87,7 @@ export const All: StoryObj<typeof meta> = {
       zh ? '请先填写改动说明。' : 'Describe the change before saving.',
     )
   },
-}
+} satisfies StoryObj<typeof meta>
 
 function SizedRow({ size }: { size: 'sm' | 'md' }) {
   const t = useMessages()
@@ -242,4 +243,13 @@ export const Sheet: StoryObj<typeof meta> = {
       <SheetContent />
     </FormExample>
   ),
+}
+
+export const Content: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <Notes fit="content" />
+    </FormExample>
+  ),
+  play: All.play,
 }

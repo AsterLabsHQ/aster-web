@@ -6,24 +6,10 @@ export type TextareaProps = {
   labelHidden?: boolean
   value: string
   onValueChange: (value: string) => void
+  fit?: 'limited' | 'content'
   placeholder?: string
   error?: string
   disabled?: boolean
-}
-
-export function TextareaMirror({ value }: { value: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        controlBox({ size: 'area' }),
-        'invisible max-h-textarea-max min-h-textarea-min overflow-hidden',
-      )}
-    >
-      {value}
-      {'\n'}
-    </div>
-  )
 }
 
 export function Textarea({
@@ -31,6 +17,7 @@ export function Textarea({
   labelHidden,
   value,
   onValueChange,
+  fit = 'limited',
   placeholder,
   error,
   disabled,
@@ -38,8 +25,18 @@ export function Textarea({
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
       {({ id, invalid, description }) => (
-        <div className="grid min-w-0">
-          <TextareaMirror value={value} />
+        <div className="relative min-w-0">
+          <div
+            aria-hidden="true"
+            className={cn(
+              controlBox({ size: 'mirror' }),
+              'invisible overflow-hidden',
+              fit === 'limited' && 'max-h-textarea-max min-h-textarea-min',
+            )}
+          >
+            {value}
+            {'\n'}
+          </div>
           <textarea
             id={id}
             value={value}
@@ -52,7 +49,7 @@ export function Textarea({
             aria-describedby={description}
             className={cn(
               controlBox({ size: 'area' }),
-              'min-h-0 resize-none self-stretch overflow-y-auto',
+              'absolute inset-0 resize-none overflow-y-auto',
             )}
           />
         </div>

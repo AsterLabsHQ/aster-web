@@ -467,3 +467,20 @@ export function IconSamples({
     </>
   )
 }
+
+export function FormDateAnchor({
+  attach,
+  children,
+}: {
+  attach: (node: HTMLDivElement | null) => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      ref={attach}
+      className="flex h-control-md items-center rounded-sm border border-input bg-card px-3"
+    >
+      {children}
+    </div>
+  )
+}

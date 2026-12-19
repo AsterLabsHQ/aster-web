@@ -71,7 +71,7 @@ export function Block({
         data-block-flush={padding === 'none' ? '' : undefined}
         className={
           padding === 'md'
-            ? 'flex min-w-0 grow flex-col p-4'
+            ? 'flex min-w-0 grow flex-col px-4 pb-4'
             : 'flex min-w-0 grow flex-col'
         }
       >

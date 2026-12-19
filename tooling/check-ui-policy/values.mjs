@@ -147,7 +147,7 @@ const edges = {
 export function utilityRule(token, rounded, context) {
   const parts = token.split(':')
   const name = parts.pop().replace(/^!|!$/g, '')
-  if (name === 'outline-none' && !context?.gridEditorInput) return 'UI-FOCUS'
+  if (name === 'outline-none' && !context?.sharedFocus) return 'UI-FOCUS'
   if (name.startsWith('transition-[')) {
     if (!isRegisteredTransitionList(name)) return 'UI-TRANSITION'
   } else if (token.includes('[') || token.includes('-(')) {

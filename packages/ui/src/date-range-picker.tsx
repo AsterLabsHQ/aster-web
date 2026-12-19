@@ -69,6 +69,7 @@ export type DateRangePickerProps = {
   single?: boolean | undefined
   placeholder?: string | undefined
   allowClear?: boolean | undefined
+  commitOnPick?: boolean | undefined
   error?: string | undefined
   conflictHint?: string | undefined
   onChange: (startText: string, endText: string, commit: boolean) => void
@@ -284,7 +285,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
     onChange(
       a,
       b,
-      enter &&
+      (enter || props.commitOnPick === true) &&
         !editingStart &&
         parseDateRange(a, b, labels).error === undefined,
     )

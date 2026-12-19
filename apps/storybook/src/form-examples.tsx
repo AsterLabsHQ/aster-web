@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n'
 import { Scope, type Choice } from '@aster/ui'
 import { FormFrame } from '@aster/ui/foundations'
 import type { ReactNode } from 'react'
+import { expect, waitFor } from 'storybook/test'
 import { StoryLocale } from './story-locale'
 
 export type FormArgs = {
@@ -81,4 +82,14 @@ export function useFormChoices() {
     overflowLabel: (count: number) => t('avatarOverflow', { count }),
   }
   return { statuses, people, options, labels, directory }
+}
+
+// A popup keeps its focus guards until it has faded out, and the accessibility check would report them.
+export async function popupGone(canvas: {
+  queryByRole: (role: string) => unknown
+}) {
+  await waitFor(async () => {
+    await expect(canvas.queryByRole('dialog')).toBeNull()
+    await expect(canvas.queryByRole('listbox')).toBeNull()
+  })
 }

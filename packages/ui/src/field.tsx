@@ -1,7 +1,6 @@
-import { Button as BaseButton } from '@base-ui/react/button'
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
 import {
-  isValidElement,
   useEffectEvent,
   useId,
   useLayoutEffect,
@@ -14,7 +13,8 @@ import { ErrorMessage, FieldStatusContext } from './form-control'
 import { imeConfirmation, isNativeComposing } from './grid-editor'
 import { IconButtonControl } from './icon-button'
 import { Spinner } from './spinner'
-import { Textarea, TextareaMirror, type TextareaProps } from './textarea'
+import { TooltipPortal } from './tooltip'
+import { useMeasurements, useWidth } from './use-width'
 
 export type FieldListProps = { columns?: 1 | 2; children: ReactNode }
 
@@ -22,7 +22,6 @@ export type FieldProps = {
   label: string
   required?: string
   emptyText: string
-  children?: ReactNode
   status?:
     | { readonly kind: 'saving'; readonly label: string }
     | { readonly kind: 'error'; readonly text: string }
@@ -33,7 +32,10 @@ export type FieldProps = {
     readonly editor: ReactNode
     readonly via?: 'value' | 'button'
   }
-}
+} & (
+  | { multiline: true; children: string }
+  | { multiline?: never; children?: ReactNode }
+)
 
 export function FieldList({ columns = 1, children }: FieldListProps) {
   return (
@@ -53,7 +55,7 @@ const valueBox = cva(
         true: 'cursor-pointer hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast',
       },
       multiline: {
-        true: 'col-start-1 row-start-1 max-h-textarea-max items-start overflow-hidden py-2 text-body-lg wrap-anywhere whitespace-pre-wrap',
+        true: 'items-start py-2 text-body-lg wrap-anywhere whitespace-pre-wrap',
         false: 'items-center text-body',
       },
     },
@@ -65,6 +67,7 @@ export function Field({
   required,
   emptyText,
   children,
+  multiline: multipleLines,
   status,
   edit,
 }: FieldProps) {
@@ -78,12 +81,23 @@ export function Field({
   const error = status?.kind === 'error' ? status.text : undefined
   const invalid = error !== undefined
   const separate = edit?.via === 'button'
-  const content = edit?.editor
-  const area =
-    isValidElement<TextareaProps>(content) && content.type === Textarea
-      ? content.props
-      : undefined
-  const multiline = Boolean(area)
+  const interactive = edit !== undefined && !separate
+  const multiline = multipleLines === true
+  const empty =
+    children === null ||
+    children === undefined ||
+    (multiline && children === '')
+  const text = !multiline && typeof children === 'string' ? children : undefined
+  const { widths, report } = useMeasurements<0 | 1>()
+  const frame = useWidth(0, report)
+  const probe = useWidth(1, report)
+  const available = widths.get(0)
+  const natural = widths.get(1)
+  const clipped =
+    text !== undefined &&
+    available !== undefined &&
+    natural !== undefined &&
+    natural > available
   const description =
     [required !== undefined && requiredId, status && statusId]
       .filter(Boolean)
@@ -129,8 +143,22 @@ export function Field({
   }
 
   const value = (
-    <span id={valueId} className={area ? 'min-w-0' : 'min-w-0 truncate'}>
-      {children ?? <span className="text-placeholder">{emptyText}</span>}
+    <span
+      id={valueId}
+      ref={text === undefined ? undefined : frame}
+      className={multiline ? 'w-full min-w-0' : 'relative min-w-0 truncate'}
+    >
+      {empty ? <span className="text-placeholder">{emptyText}</span> : children}
+      {multiline && '\n'}
+      {text !== undefined && (
+        <span
+          aria-hidden="true"
+          ref={probe}
+          className="invisible absolute inset-0 w-max"
+        >
+          {text}
+        </span>
+      )}
     </span>
   )
   return (
@@ -142,7 +170,7 @@ export function Field({
     >
       <dt
         className={
-          area
+          multiline
             ? 'w-field-label shrink-0 py-2.5 text-body wrap-anywhere text-muted-foreground'
             : 'w-field-label shrink-0 py-1.5 text-body wrap-anywhere text-muted-foreground'
         }
@@ -163,8 +191,8 @@ export function Field({
       </dt>
       <dd
         className="min-w-0 grow"
-        aria-describedby={edit ? undefined : description}
-        aria-invalid={edit ? undefined : invalid}
+        aria-describedby={edit || clipped ? undefined : description}
+        aria-invalid={edit || clipped ? undefined : invalid}
       >
         <div className="flex min-h-control-md items-start gap-2">
           <div className="grid min-w-0 grow">
@@ -176,31 +204,27 @@ export function Field({
                 className="min-w-0"
               >
                 <FieldStatusContext.Provider value={{ invalid, description }}>
-                  {content}
+                  {edit.editor}
                 </FieldStatusContext.Provider>
               </div>
+            ) : interactive || clipped ? (
+              <BaseTooltip.Root disabled={!clipped}>
+                <BaseTooltip.Trigger
+                  ref={interactive ? action : undefined}
+                  type="button"
+                  aria-describedby={description}
+                  aria-invalid={invalid}
+                  closeOnClick={interactive}
+                  onClick={interactive ? begin : undefined}
+                  className={valueBox({ interactive, multiline })}
+                >
+                  {interactive && <span className="sr-only">{edit.label}</span>}
+                  {value}
+                </BaseTooltip.Trigger>
+                {clipped && <TooltipPortal content={text} />}
+              </BaseTooltip.Root>
             ) : (
-              <>
-                {area && <TextareaMirror value={area.value} />}
-                {edit && !separate ? (
-                  <BaseButton
-                    ref={action}
-                    type="button"
-                    aria-describedby={description}
-                    aria-invalid={invalid}
-                    onClick={begin}
-                    className={valueBox({
-                      interactive: true,
-                      multiline,
-                    })}
-                  >
-                    <span className="sr-only">{edit.label}</span>
-                    {value}
-                  </BaseButton>
-                ) : (
-                  <div className={valueBox({ multiline })}>{value}</div>
-                )}
-              </>
+              <div className={valueBox({ multiline })}>{value}</div>
             )}
           </div>
           {separate && (

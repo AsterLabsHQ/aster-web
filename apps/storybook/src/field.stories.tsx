@@ -6,7 +6,6 @@ import {
   Block,
   Button,
   DateRangePicker,
-  DateRangeTrigger,
   Field,
   FieldList,
   GridValue,
@@ -19,13 +18,15 @@ import {
   type DateRangePickerProps,
   type FieldProps,
 } from '@aster/ui'
+import { FormDateAnchor } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { useState, type ReactNode } from 'react'
 import { useDateConfig } from './date-examples'
 import {
-  FormExample,
   formArgs,
+  FormExample,
+  popupGone,
   useFormChoices,
   type FormArgs,
 } from './form-examples'
@@ -35,9 +36,11 @@ function Schedule({
   locale,
   value,
   onChange,
+  onClose,
 }: {
   locale: FormArgs['locale']
   value: Dates
+  onClose: () => void
   onChange: (dates: Dates) => void
 }) {
   const t = useMessages()
@@ -46,9 +49,9 @@ function Schedule({
   const [draft, setDraft] = useState(value)
   return (
     <>
-      <DateRangeTrigger open={anchor !== null} onOpen={setAnchor}>
-        {t('dateChoose')}
-      </DateRangeTrigger>
+      <FormDateAnchor attach={setAnchor}>
+        <GridValue tone="date">{t('timelineDateRange', value)}</GridValue>
+      </FormDateAnchor>
       {anchor && (
         <DateRangePicker
           anchor={anchor}
@@ -61,17 +64,17 @@ function Schedule({
           startText={draft.start}
           endText={draft.end}
           returnFocus
+          commitOnPick
           onChange={(start, end, commit) => {
             setDraft({ start, end })
             if (commit) {
               onChange({ start, end })
-              setAnchor(null)
+              onClose()
             }
           }}
           onExit={(reason) => {
-            if (reason === 'escape') setDraft(value)
-            else onChange(draft)
-            setAnchor(null)
+            if (reason !== 'escape') onChange(draft)
+            onClose()
           }}
         />
       )}
@@ -109,6 +112,9 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
   const [link, setLink] = useState(t('gridPlan'))
   const [milestone, setMilestone] = useState('')
   const empty = t('formEmpty')
+  function popupChanged(open: boolean) {
+    if (!open) setActive(null)
+  }
   function edit(
     field: string,
     editor: ReactNode,
@@ -170,6 +176,8 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
               edit={edit(
                 t('gridStatus'),
                 <SearchSelect
+                  defaultOpen
+                  onOpenChange={popupChanged}
                   label={t('gridStatus')}
                   labelHidden
                   placeholder={empty}
@@ -194,19 +202,23 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
               <Tag hue="orange">{t('gridHigh')}</Tag>
             </Field>
             <Field
+              multiline
               label={t('formDescription')}
               emptyText={empty}
               edit={edit(
                 t('formDescription'),
-                <Textarea
-                  label={t('formDescription')}
-                  labelHidden
-                  value={notes}
-                  onValueChange={setNotes}
-                />,
+                <div>
+                  <Textarea
+                    fit="content"
+                    label={t('formDescription')}
+                    labelHidden
+                    value={notes}
+                    onValueChange={setNotes}
+                  />
+                </div>,
               )}
             >
-              {notes || null}
+              {notes}
             </Field>
             <Field
               label={t('formLink')}
@@ -245,6 +257,8 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
             edit={edit(
               t('gridOwner'),
               <SearchSelect
+                defaultOpen
+                onOpenChange={popupChanged}
                 label={t('gridOwner')}
                 labelHidden
                 placeholder={empty}
@@ -264,6 +278,8 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
             edit={edit(
               t('gridReviewers'),
               <SearchSelect
+                defaultOpen
+                onOpenChange={popupChanged}
                 multiple
                 label={t('gridReviewers')}
                 labelHidden
@@ -298,7 +314,14 @@ function WorkItem({ locale }: { locale: FormArgs['locale'] }) {
             emptyText={empty}
             edit={edit(
               t('gridSchedule'),
-              <Schedule locale={locale} value={dates} onChange={setDates} />,
+              <Schedule
+                locale={locale}
+                value={dates}
+                onChange={setDates}
+                onClose={() => {
+                  setActive(null)
+                }}
+              />,
             )}
           >
             <GridValue tone="date">{t('timelineDateRange', dates)}</GridValue>
@@ -360,11 +383,6 @@ export const Details: StoryObj<typeof meta> = {
     })
     const date = zh ? /^编辑排期/ : /^Edit schedule/
     await userEvent.click(canvas.getByRole('button', { name: date }))
-    const trigger = canvas.getByRole('button', {
-      name: zh ? '选择日期' : 'Choose dates',
-    })
-    await expect(trigger).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
     const start = await canvas.findByRole('textbox', {
       name: zh ? '开始' : 'Start',
     })
@@ -373,11 +391,8 @@ export const Details: StoryObj<typeof meta> = {
     })
     await userEvent.keyboard('{Escape}')
     await waitFor(async () => {
-      await expect(trigger).toHaveFocus()
-    })
-    await userEvent.keyboard('{Escape}')
-    await waitFor(async () => {
       await expect(canvas.getByRole('button', { name: date })).toHaveFocus()
     })
+    await popupGone(canvas)
   },
 }

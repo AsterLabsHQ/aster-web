@@ -15,6 +15,8 @@ export type SelectProps = {
   options: readonly SelectOption[]
   value: string
   onValueChange: (value: string) => void
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   size?: 'sm' | 'md' // default 'md'
   disabled?: boolean
   error?: string
@@ -25,6 +27,8 @@ export function Select({
   options,
   value,
   onValueChange,
+  defaultOpen,
+  onOpenChange,
   size,
   disabled,
   error,
@@ -42,6 +46,8 @@ export function Select({
           value={value}
           disabled={disabled}
           onValueChange={change}
+          defaultOpen={defaultOpen}
+          onOpenChange={onOpenChange}
         >
           <BaseSelect.Trigger
             aria-labelledby={labelId}

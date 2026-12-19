@@ -86,7 +86,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 The controlled picker follows the APG date picker dialog and grid patterns. Mount it with an anchor, localized labels, a work calendar, today, a week start and the two input strings. Keep both strings in the caller, including partially typed dates. `parseDateRange` validates civil dates and order. `DateRangeTrigger` provides a standalone anchor. Pass it `open`, so it announces its state and a second press closes the picker. The dialog is non-modal so a press outside can move focus to another control.
 
-Focus starts in Start. Tab visits End, the previous and next month controls, one day and Clear when enabled. Alt+Down jumps from either field to the day. Arrows move by day or week, Home and End move within the week, and Page Up and Page Down move by month or by year with Shift. A click or Space picks without closing. Enter on the start side advances to the end side. Enter on the end side requests commitment. Escape cancels. In a grid, Tab across a boundary commits a valid edit and moves one cell.
+Focus starts in Start. Tab visits End, the previous and next month controls, one day and Clear when enabled. Alt+Down jumps from either field to the day. Arrows move by day or week, Home and End move within the week, and Page Up and Page Down move by month or by year with Shift. A click or Space picks without closing. With `commitOnPick`, choosing a valid end date also requests commitment. Use it where the picker opens from a single click, as in a `Field`. Enter on the start side advances to the end side. Enter on the end side requests commitment. Escape cancels. In a grid, Tab across a boundary commits a valid edit and moves one cell.
 
 For one date, set `single` and pass an empty `endText`. The picker shows only Start and skips End in the tab order. Clicking a day or pressing Space or Enter on it requests commitment immediately. The `Single` story shows this mode.
 
@@ -464,6 +464,7 @@ Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). U
 
 ```ts
 type TextareaProps = {
+  fit?: 'limited' | 'content'
   label: string
   labelHidden?: boolean
   value: string
@@ -475,7 +476,7 @@ type TextareaProps = {
 ```
 
 - The surface, label, focus, invalid and disabled states match `Input`. The text is `text-body-lg` with `px-3 py-2`.
-- **It grows with its text** from 3 to 12 lines and then scrolls. The text also sits in a hidden copy in the same grid cell, and the copy sets the height. Nothing is measured and no script sets a size. The limits are the component tokens `textarea-min` and `textarea-max`.
+- With the default `fit="limited"`, it grows from 3 to 12 lines and then scrolls. The limits are `textarea-min` and `textarea-max`. With `fit="content"`, it grows from one line without a limit. A hidden copy of the text sets the height in CSS.
 - The page does not jump while the field grows or shrinks. The caret stays visible.
 
 ### Select (`select.tsx`)
@@ -489,6 +490,8 @@ type SelectOption = {
   readonly disabled?: boolean | undefined
 }
 type SelectProps = {
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   label: string
   labelHidden?: boolean
   options: readonly SelectOption[]
@@ -500,6 +503,7 @@ type SelectProps = {
 }
 ```
 
+- Both selects start open when `defaultOpen` is true. `onOpenChange` reports opening and closing.
 - **Trigger:** the border and surface of `Input`, the label of the chosen option, and a `ChevronDown` at `sm`. It is as wide as its container. A long label is cut with an ellipsis.
 - **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check marks the chosen option. Opening it scrolls to that option.
 - Typing a letter, arrows, `Home`, `End` and `Escape` come from Base UI. Closing returns the focus to the trigger.
@@ -528,6 +532,8 @@ type Choice =
     }
 
 type SearchSelectProps = {
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   label: string
   labelHidden?: boolean
   placeholder: string
@@ -564,11 +570,11 @@ type SearchSelectProps = {
 ) & { allowClear?: boolean }
 ```
 
-- **Trigger:** the same box as `Select`. One value shows as its tag, as an avatar with the name, or as text. Several values stay on one line. Those that do not fit become `+N`, settled before the first paint, using the grid fit calculation with measured choices and localized counts. Grid cells keep their fixed estimates.
-- **Popup:** the search input is on top, then the list, then a footer with Clear when `allowClear` is set. The popup is at least 240 px wide and never narrower than the trigger.
+- **Trigger:** the same box as `Select`. One value shows as its tag, as an avatar with the name, or as text. Several values stay on one line. Leave 4 px between tags, 4 px between avatar and name and 12 px between people. The combobox announces its label, expanded state and all selected names, including hidden values, or the placeholder when empty. Those that do not fit become `+N`, settled before the first paint, using the grid fit calculation with measured choices and localized counts. Grid cells keep their fixed estimates.
+- **Popup:** a `control-md` search row has a muted `sm` Search icon, a borderless input aligned with the list labels and space for a spinner at the end. A full-width `border-subtle` line separates the row from the list. The caret and the highlighted row show where the focus is, so the popup needs no ring. A footer shows Clear when `allowClear` is set. The popup is at least 240 px wide and never narrower than the trigger.
 - **One list.** The rows are the same parts that the grid's picker uses. Move them out of `grid-picker.tsx` so that both import them. Nothing is copied.
 - **The rules of the grid's picker hold here too.**
-  - Nothing in the open popup moves while the person works. Progress is a spinner inside the search input, and earlier matches stay until new ones arrive.
+  - Nothing in the open popup moves while the person works. Progress is a spinner at the end of the search row, and earlier matches stay until new ones arrive.
   - `Enter` takes the highlighted match or the first one, and never one from an earlier search.
   - A disabled choice that was picked earlier can still be removed.
   - Keys that belong to an input method never pick or close anything.
@@ -583,7 +589,6 @@ type FieldProps = {
   label: string
   required?: string // accessible text of the asterisk, such as "Required"
   emptyText: string // "To fill in"
-  children?: ReactNode // the value; null or undefined shows emptyText
   status?:
     | { readonly kind: 'saving'; readonly label: string }
     | { readonly kind: 'error'; readonly text: string }
@@ -594,16 +599,19 @@ type FieldProps = {
     readonly editor: ReactNode
     readonly via?: 'value' | 'button' // default 'value'
   }
-}
+} & (
+  | { multiline: true; children: string }
+  | { multiline?: never; children?: ReactNode }
+)
 ```
 
 - **Semantics.** `FieldList` is a description list: each label is a `dt` and each value a `dd`.
 - **Label column:** 96 px, from the component token `field-label`. A long label wraps. Labels are `muted-foreground`, and the asterisk is `destructive-text`.
-- **Row:** at least `control-md` high. Use an md control with a hidden label. Pass Textarea directly so the row reserves its height. The value and editor share a box.
+- **Row:** at least `control-md` high. Use an md control with a hidden label. Show `emptyText` for missing values. Hover or focus reveals clipped single-line text in the grid tooltip. A `multiline` field shows the whole string from one line up. Use `Textarea` with `fit="content"` so editing keeps the same height, even with a wrapper.
 - **`via: 'value'`:** the whole value is a button named by `edit.label` followed by the visible value for voice control, with the `accent` fill on hover. The value must not contain a link or a button.
 - **`via: 'button'`:** for values with links. A pencil `IconButton` sits at the end of the row. It shows on hover, on focus inside the row, and always on devices without hover.
-- **Editing.** When it starts, the focus goes into the editor. `Escape` calls `onEditingChange(false)` unless a popup or an input method used the key. When editing ends, by `Escape` or by the caller, the focus returns to the button, but only if it was still inside the field. Saving belongs to the caller.
-- **Status.** Saving shows a spinner at the end of the row. An error is shown under the value, describes it, and is announced.
+- **Editing.** When it starts, the focus goes into the editor. `Escape` calls `onEditingChange(false)` unless a popup or an input method used the key. When editing ends, by `Escape` or by the caller, the focus returns to the button, but only if it was still inside the field. Saving belongs to the caller. In Details, option, person and date editors open immediately. Closing the popup ends the edit. One Escape returns focus to the value. In a field, choosing a valid end date also commits the range.
+- **Status.** Saving shows a spinner at the end of the row. An error is shown under the value at the same text inset, describes it, and is announced.
 - **Two columns** apply when the list is at least 560 px wide. This is a container query with the named size `field-list`.
 
 ### Block (`block.tsx`)
@@ -625,6 +633,7 @@ type BlockProps = {
 ```
 
 - A `section` named by its heading, on `card` with a border and `rounded-md`. Content with `padding: 'none'` is clipped to the rounded corners, but focus outlines inside stay visible.
+- The default `md` body padding is 16 px on both sides and below the content. The header provides the space above it.
 - The header is 44 px high, with the title in `text-title-sm`. A long title is cut before the actions are.
 
 ### EmptyState (`empty-state.tsx`)
@@ -657,7 +666,7 @@ Each component has a story file with every variant, both themes and both locales
 
 Browser flows in three engines:
 
-- a text area grows, stops at 12 lines and shrinks again, and the page does not scroll;
-- `SearchSelect` with an input method, with a late search answer, and with the keyboard only;
-- a field is edited by mouse and by keyboard, and the focus comes back;
-- opening and closing a field's editor changes the position of no other element.
+- a text area grows, stops at 12 lines in limited mode and shrinks again, and the page does not scroll;
+- `SearchSelect` with an input method, with a late search answer, and with the keyboard only. Check the trigger with one, many and no values;
+- a field is edited by mouse and by keyboard, and the focus comes back. Check the clipped value on hover and focus;
+- opening and closing a field's editor moves no other element, including with one and twenty lines. The value and error start at the same edge.

@@ -381,7 +381,7 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 
 ### Form controls
 
-Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows between three and twelve lines. A search popup keeps its input above the list and Clear below it. Empty states center a muted circular icon, a heading and an optional action.
+Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
 
 ### Fields
 

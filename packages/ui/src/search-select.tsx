@@ -1,4 +1,4 @@
-import { ChevronDown } from '@aster/ui/icons'
+import { ChevronDown, Search } from '@aster/ui/icons'
 import { Combobox } from '@base-ui/react/combobox'
 import { useRef, useState } from 'react'
 import { Button } from './controls'
@@ -27,6 +27,8 @@ export type SearchSelectProps = {
   placeholder: string
   size?: 'sm' | 'md'
   disabled?: boolean
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   error?: string
   items: readonly Choice[]
   labels: {
@@ -61,16 +63,16 @@ export function SearchSelect(props: SearchSelectProps) {
   const { host } = useScope()
   const { items, search, labels, label, size, placeholder } = props
   const inputRef = useRef<HTMLInputElement>(null)
-  const [open, setOpen] = useState(false)
+  const multiple = props.multiple === true
+  const selected = multiple ? props.value : props.value ? [props.value] : []
+  const [open, setOpen] = useState(props.defaultOpen ?? false)
   const [localQuery, setLocalQuery] = useState('')
-  const [initial, setInitial] = useState<readonly Choice[]>([])
+  const [initial, setInitial] = useState<readonly Choice[]>(selected)
   const [matches, setMatches] = useState(items)
   const phase = search?.phase ?? 'ready'
   if (phase === 'ready' && matches !== items) setMatches(items)
   const query = search?.query ?? localQuery
   const onQuery = search?.onQueryChange ?? setLocalQuery
-  const multiple = props.multiple === true
-  const selected = multiple ? props.value : props.value ? [props.value] : []
   const ids = selected.map(idOf)
   const removable = selectedIds(ids)
   const results = chosenFirst(
@@ -86,6 +88,7 @@ export function SearchSelect(props: SearchSelectProps) {
   function changeOpen(next: boolean) {
     if (next) setInitial(selected)
     setOpen(next)
+    props.onOpenChange?.(next)
   }
   function finish(next: boolean) {
     if (!next && query !== '') onQuery('')
@@ -99,7 +102,6 @@ export function SearchSelect(props: SearchSelectProps) {
       )
     } else {
       props.onValueChange(disabledChoice(item) ? null : item)
-      setOpen(false)
     }
   }
   function change(
@@ -116,7 +118,9 @@ export function SearchSelect(props: SearchSelectProps) {
   }
   function pickFirst() {
     const item = results.find((row) => !disabledChoice(row, removable))
-    if (item) pick(item)
+    if (!item) return
+    pick(item)
+    if (!multiple) changeOpen(false)
   }
   function clear() {
     if (props.multiple === true) {
@@ -124,7 +128,7 @@ export function SearchSelect(props: SearchSelectProps) {
       inputRef.current?.focus({ preventScroll: true })
     } else {
       props.onValueChange(null)
-      setOpen(false)
+      changeOpen(false)
     }
   }
   const { input, keyDown, start, end, setHighlight } = usePickerFilter(
@@ -200,8 +204,12 @@ export function SearchSelect(props: SearchSelectProps) {
                 initialFocus={inputRef}
                 className={popupSurface({ kind: 'search' })}
               >
-                <div className="relative shrink-0 p-1">
+                <div className="relative flex h-control-md shrink-0 items-center gap-2 border-b border-border-subtle px-3">
+                  <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+                    <Search size="sm" />
+                  </span>
                   <PickerInput
+                    popup
                     inputRef={inputRef}
                     label={labels.search}
                     placeholder={labels.search}
@@ -213,36 +221,39 @@ export function SearchSelect(props: SearchSelectProps) {
                     }
                   />
                 </div>
-                <Combobox.Empty>
-                  {phase !== 'searching' && (
-                    <div
-                      className={
-                        phase === 'failed'
-                          ? 'px-2 py-1 text-caption text-destructive-text'
-                          : 'px-2 py-1 text-caption text-muted-foreground'
-                      }
-                    >
-                      {phase === 'failed' ? labels.failed : labels.empty}
+                <div className="flex min-h-0 flex-col p-1">
+                  <Combobox.Empty>
+                    {phase !== 'searching' && (
+                      <div
+                        className={
+                          phase === 'failed'
+                            ? 'px-2 py-1 text-caption text-destructive-text'
+                            : 'px-2 py-1 text-caption text-muted-foreground'
+                        }
+                      >
+                        {phase === 'failed' ? labels.failed : labels.empty}
+                      </div>
+                    )}
+                  </Combobox.Empty>
+                  <PickerList
+                    popup
+                    label={label}
+                    items={results}
+                    removable={removable}
+                  />
+                  {props.allowClear === true && (
+                    <div className="flex shrink-0 justify-end border-t border-border-subtle pt-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={!first}
+                        onClick={clear}
+                      >
+                        {labels.clear}
+                      </Button>
                     </div>
                   )}
-                </Combobox.Empty>
-                <PickerList
-                  label={label}
-                  items={results}
-                  removable={removable}
-                />
-                {props.allowClear === true && (
-                  <div className="flex shrink-0 justify-end border-t border-border-subtle pt-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={!first}
-                      onClick={clear}
-                    >
-                      {labels.clear}
-                    </Button>
-                  </div>
-                )}
+                </div>
               </Combobox.Popup>
             </Combobox.Positioner>
           </Combobox.Portal>

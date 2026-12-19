@@ -4,8 +4,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { useState } from 'react'
 import {
-  FormExample,
   formArgs,
+  FormExample,
+  popupGone,
   useFormChoices,
   type FormArgs,
 } from './form-examples'
@@ -96,5 +97,41 @@ export const All: StoryObj<typeof meta> = {
     await waitFor(async () => {
       await expect(trigger).toHaveTextContent(zh ? '待开始' : 'Planned')
     })
+    await popupGone(canvas)
+  },
+}
+
+function OpenStatus() {
+  const t = useMessages()
+  const { options } = useFormChoices()
+  const [status, setStatus] = useState('active')
+  const [open, setOpen] = useState(true)
+  return open ? (
+    <Select
+      defaultOpen
+      label={t('gridStatus')}
+      options={options}
+      value={status}
+      onValueChange={setStatus}
+      onOpenChange={setOpen}
+    />
+  ) : (
+    <span>{options.find((option) => option.value === status)?.label}</span>
+  )
+}
+export const Open: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <OpenStatus />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const label = args.locale === 'zh-CN' ? '评审中' : 'In review'
+    const option = await canvas.findByRole('option', { name: label })
+    await userEvent.click(option)
+    await waitFor(async () => {
+      await expect(canvas.queryByRole('combobox')).toBeNull()
+    })
+    await expect(canvas.getByText(label)).toBeVisible()
   },
 }

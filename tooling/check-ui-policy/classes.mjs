@@ -258,7 +258,9 @@ export function classes(
     const origin = binding(receiver.object)
     return origin?.from === '@base-ui/react/tabs' && origin.name === 'Tabs'
   }
-  function isGridEditorInput(receiver) {
+  function hasSharedFocus(receiver) {
+    if (file === 'packages/ui/src/picker-parts.tsx')
+      return basePart(receiver, 'Combobox', 'Input')
     if (file !== 'packages/ui/src/grid-editor.tsx') return false
     const origin = binding(receiver)
     return origin?.from === '@base-ui/react/input' && origin.name === 'Input'
@@ -304,7 +306,7 @@ export function classes(
     implicit = [],
     action = false,
     tabsIndicator = false,
-    gridEditorInput = false,
+    sharedFocus = false,
   ) {
     const dataSurfaceBan =
       isDataSurfaceBanned(file, n, parentOf) && !proposalMotion(n)
@@ -318,7 +320,7 @@ export function classes(
       file,
       dataSurfaceBan,
       tabsIndicator,
-      gridEditorInput,
+      sharedFocus,
       anchor,
     }
     for (const row of rows) {
@@ -438,7 +440,7 @@ export function classes(
       actions.has(declaration(receiver)) ||
         isAction(parentOf(n), lookup, spread),
       isTabsIndicator(receiver),
-      isGridEditorInput(receiver),
+      hasSharedFocus(receiver),
     )
   }
   visit(program, (n) => {

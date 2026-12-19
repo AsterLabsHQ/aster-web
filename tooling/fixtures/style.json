@@ -248,6 +248,13 @@
       "const row=^cva(\"motion-safe:transition-colors\")"
     ]
   },
+  "packages/ui/src/picker-parts.tsx": {
+    "prefix": "import {Combobox} from '@base-ui/react/combobox'\n",
+    "UI-FOCUS <Combobox.Input className='outline-none'/>": [
+      "<Combobox.Trigger ^className='outline-none'/>",
+      "function Other(Combobox){return <Combobox.Input ^className='outline-none'/>}"
+    ]
+  },
   "packages/ui/src/grid-editor.tsx": {
     "prefix": "import {cva} from \"class-variance-authority\"; import {Input as BaseInput} from \"@base-ui/react/input\"\n",
     "UI-FOCUS <BaseInput className=\"outline-none\"/>": [

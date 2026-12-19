@@ -6,6 +6,7 @@ export const FieldStatusContext = createContext<{
   description: string | undefined
 } | null>(null)
 
+const area = 'px-3 py-2 text-body-lg wrap-anywhere whitespace-pre-wrap'
 export const controlBox = cva(
   'w-full min-w-0 rounded-sm border border-input bg-card text-card-foreground placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-invalid',
   {
@@ -14,7 +15,8 @@ export const controlBox = cva(
         sm: 'h-control-sm px-2 text-body',
         md: 'h-control-md px-3 text-body',
         lg: 'h-control-lg px-3',
-        area: 'col-start-1 row-start-1 px-3 py-2 text-body-lg wrap-anywhere whitespace-pre-wrap',
+        mirror: area,
+        area: [area, 'h-full'],
       },
       trigger: {
         false: '',

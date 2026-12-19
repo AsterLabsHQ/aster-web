@@ -246,15 +246,18 @@ async function editing(page: Page, base: string) {
   const status = edit(page, 'status')
   await focus(status)
   await status.press('Enter')
-  const trigger = combo(page, 'Status')
-  await focus(trigger)
-  await trigger.press('Enter')
   const search = combo(page, 'Filter options')
   await focus(search)
   await search.press('Escape')
-  await focus(trigger)
-  await trigger.press('Escape')
   await focus(status)
+  await status.click()
+  await page.getByRole('option', { name: 'Done' }).click()
+  await focus(status)
+  await expect(status).toHaveAccessibleName('Edit status Done')
+  await status.click()
+  await focus(search)
+  await title.click()
+  await focus(input)
 }
 async function positions(page: Page, base: string) {
   await openForm(page, base, formStories.details)
@@ -264,6 +267,28 @@ async function positions(page: Page, base: string) {
     await document.fonts.ready
   })
   await expect(terms).toHaveCount(10)
+  const edges = await page
+    .getByRole('definition')
+    .last()
+    .evaluate((node) => {
+      function edge(text: string) {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+        for (let child = walker.nextNode(); child; child = walker.nextNode()) {
+          if (
+            child.textContent !== text ||
+            child.parentElement?.closest('[aria-hidden]')
+          )
+            continue
+          const range = document.createRange()
+          range.setStart(child, 0)
+          range.setEnd(child, 1)
+          return range.getBoundingClientRect().left
+        }
+        throw Error(text)
+      }
+      return [edge('8 hours'), edge('Save failed')]
+    })
+  expect(edges[0]).toBe(edges[1])
   const rows = await page.evaluateHandle(() =>
     Array.from(document.querySelectorAll('dt,dd,h2,header'), (node) => ({
       node,
@@ -297,13 +322,144 @@ async function positions(page: Page, base: string) {
     const button = edit(page, name)
     await button.click()
     await expect(button).toBeHidden()
+    if (name === 'assignee' || name === 'reviewers')
+      await focus(combo(page, 'Search people'))
+    if (name === 'schedule')
+      await focus(page.getByRole('textbox', { name: 'Start' }))
     await stable()
     await page.keyboard.press('Escape')
     await focus(button)
     await stable()
   }
 }
+
+async function schedule(page: Page, base: string) {
+  await openForm(page, base, formStories.details)
+  const button = edit(page, 'schedule')
+  await button.click()
+  await focus(page.getByRole('textbox', { name: 'Start' }))
+  for (const day of [14, 18])
+    await page
+      .getByRole('button', {
+        name: new RegExp('December ' + String(day) + ', 2026'),
+      })
+      .click()
+  await focus(button)
+  await expect(button).toContainText('2026-12-14 → 2026-12-18')
+}
+async function multiline(page: Page, base: string) {
+  await openForm(page, base, formStories.details)
+  const button = edit(page, 'description')
+  const input = page.getByRole('textbox', { name: 'Description' })
+  await button.click()
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  for (const n of [1, 20]) {
+    const text = Array<string>(n).fill('Description').join('\n')
+    await input.fill(text)
+    const height = String(18 + n * 22) + 'px'
+    await expect(input).toHaveCSS('height', height)
+    const next = await page
+      .getByRole('term')
+      .nth(4)
+      .evaluateHandle((node) => ({ node, y: node.getBoundingClientRect().y }))
+    await input.press('Escape')
+    await expect(button).toBeFocused()
+    await expect(button).toHaveCSS('height', height)
+    expect(
+      await next.evaluate(
+        ({ node, y }) =>
+          node.isConnected && node.getBoundingClientRect().y === y,
+      ),
+    ).toBe(true)
+    await button.press('Enter')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue(text)
+    expect(
+      await next.evaluate(
+        ({ node, y }) =>
+          node.isConnected && node.getBoundingClientRect().y === y,
+      ),
+    ).toBe(true)
+  }
+}
+async function hint(page: Page, base: string) {
+  await openForm(page, base, formStories.details)
+  const button = edit(page, 'title')
+  const tip = page.getByRole('tooltip')
+  const title =
+    'Prepare the release plan for the next maintenance window and confirm delivery dates'
+  await button.click()
+  const input = page.getByRole('textbox', { name: 'Title' })
+  await input.fill(title)
+  await page.mouse.move(0, 0)
+  await input.press('Escape')
+  await focus(button)
+  await expect(tip).toHaveText(title)
+  await button.press('Tab')
+  await expect(tip).toBeHidden()
+  await button.hover()
+  await expect(tip).toHaveText(title)
+  await button.click()
+  await focus(input)
+  await expect(tip).toBeHidden()
+}
+async function accessible(page: Page, base: string) {
+  await openForm(page, base, formStories.options)
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  const tags = combo(page, 'Labels')
+  await expect(
+    tags.getByText('+1', { exact: true }).filter({ visible: true }),
+  ).toBeVisible()
+  const values = [
+    ['Status', 'In progress'],
+    ['Labels', 'In progress Planned In review Blocked 1 more option Done'],
+    ['Assignee', 'To fill in'],
+  ] as const
+  for (const [name, value] of values) {
+    const trigger = page.getByRole('combobox', {
+      name,
+      exact: true,
+      expanded: false,
+    })
+    await expect(trigger).toHaveAccessibleDescription('')
+    await expect(trigger).toMatchAriaSnapshot(
+      '- combobox "' + name + '": ' + value,
+    )
+  }
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const session = await page.context().newCDPSession(page)
+    try {
+      const { nodes } = await session.send('Accessibility.getFullAXTree')
+      for (const [name, value] of values) {
+        const trigger = nodes.find(
+          (node) =>
+            node.role?.value === 'combobox' && node.name?.value === name,
+        )
+        expect(trigger?.value?.value).toBe(value)
+      }
+    } finally {
+      await session.detach()
+    }
+  }
+  const empty = combo(page, 'Assignee')
+  await empty.click()
+  await focus(combo(page, 'Search people'))
+  await expect(
+    page.getByRole('combobox', { name: 'Assignee', expanded: true }),
+  ).toBeVisible()
+  await page.getByRole('option', { name: 'Maya Patel' }).click()
+  await focus(empty)
+  await expect(empty).toContainText('Maya Patel')
+}
 export const formFlows = {
+  accessible,
+  hint,
+  multiline,
+  schedule,
   textarea,
   composition,
   remote,

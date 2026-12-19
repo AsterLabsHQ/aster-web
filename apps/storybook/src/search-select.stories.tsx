@@ -4,8 +4,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { useState } from 'react'
 import {
-  FormExample,
   formArgs,
+  FormExample,
+  popupGone,
   useFormChoices,
   type FormArgs,
 } from './form-examples'
@@ -134,6 +135,7 @@ export const All: Story = {
     const trigger = canvas.getByRole('combobox', {
       name: zh ? '状态' : 'Status',
     })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(trigger)
     const input = await canvas.findByRole('combobox', {
       name: zh ? '筛选选项' : 'Filter options',
@@ -141,6 +143,7 @@ export const All: Story = {
     await waitFor(async () => {
       await expect(input).toHaveFocus()
     })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
     await userEvent.keyboard('zzz')
     await waitFor(async () => {
       await expect(
@@ -164,6 +167,7 @@ export const All: Story = {
     await waitFor(async () => {
       await expect(trigger).toHaveTextContent(zh ? '待填' : 'To fill in')
     })
+    await popupGone(canvas)
   },
 }
 
@@ -209,6 +213,7 @@ export const Multiple: Story = {
     await waitFor(async () => {
       await expect(tags).toHaveFocus()
     })
+    await popupGone(canvas)
   },
 }
 
@@ -251,6 +256,7 @@ export const Directory: Story = {
       await expect(trigger).toHaveFocus()
     })
     await expect(trigger).toHaveTextContent(zh ? '陈佳宁' : 'Amelia Chen')
+    await popupGone(canvas)
   },
 }
 

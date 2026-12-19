@@ -1,9 +1,23 @@
 import { Fragment, type ReactNode } from 'react'
+import { cn } from './cn'
 import { useMeasurements, useWidth } from './use-width'
 import { PickerValue } from './picker-parts'
-import { visibleChoices, type Choice } from './picker-items'
+import { labelOf, visibleChoices, type Choice } from './picker-items'
 
 type Slot = number | null
+
+function TriggerValue({ item, last }: { item: Choice; last: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1',
+        !last && (item.kind === 'person' ? 'pr-3' : 'pr-1'),
+      )}
+    >
+      <PickerValue item={item} />
+    </span>
+  )
+}
 
 function Probe({
   slot,
@@ -45,7 +59,7 @@ export function PickerValues({
   return (
     <span
       ref={frame}
-      className="relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap"
+      className="relative flex min-w-0 flex-1 items-center overflow-hidden whitespace-nowrap"
     >
       <span
         aria-hidden="true"
@@ -61,15 +75,7 @@ export function PickerValues({
             ])}
           >
             <Probe slot={index} report={report}>
-              <span
-                className={
-                  index === values.length - 1
-                    ? 'inline-flex items-center gap-1'
-                    : 'inline-flex items-center gap-1 pr-1'
-                }
-              >
-                <PickerValue item={item} />
-              </span>
+              <TriggerValue item={item} last={index === values.length - 1} />
             </Probe>
             <Probe slot={-(index + 1)} report={report}>
               <span className="text-caption">{overflowText(index + 1)}</span>
@@ -77,12 +83,12 @@ export function PickerValues({
           </Fragment>
         ))}
       </span>
-      {values.slice(0, count).map((item) => (
-        <Fragment key={item.id}>
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <PickerValue item={item} />
-          </span>
-        </Fragment>
+      {values.slice(0, count).map((item, index) => (
+        <TriggerValue
+          key={item.id}
+          item={item}
+          last={index === values.length - 1}
+        />
       ))}
       {hidden > 0 && (
         <>
@@ -92,7 +98,9 @@ export function PickerValues({
           >
             {overflowText(hidden)}
           </span>
-          <span className="sr-only">{overflowLabel(hidden)}</span>
+          <span className="sr-only">
+            {overflowLabel(hidden)} {values.slice(count).map(labelOf).join(' ')}
+          </span>
         </>
       )}
     </span>

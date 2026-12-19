@@ -9,7 +9,13 @@ import { disabledChoice, idOf, labelOf, type PickerItem } from './picker-items'
 import { Spinner } from './spinner'
 import { Tag } from './tag'
 
-export function PickerValue({ item }: { item: PickerItem }) {
+export function PickerValue({
+  item,
+  popup = false,
+}: {
+  item: PickerItem
+  popup?: boolean
+}) {
   if ('memberId' in item || ('kind' in item && item.kind === 'person')) {
     const name = labelOf(item)
     return (
@@ -25,14 +31,24 @@ export function PickerValue({ item }: { item: PickerItem }) {
   }
   if (item.hue !== undefined)
     return (
-      <Tag hue={item.hue} variant={item.variant}>
-        {item.label}
-      </Tag>
+      <>
+        {popup && <span className="w-3.5 shrink-0" />}
+        <Tag hue={item.hue} variant={item.variant}>
+          {item.label}
+        </Tag>
+      </>
     )
+  const icon = 'icon' in item && item.icon !== undefined && (
+    <Glyph name={item.icon} size="sm" />
+  )
   return (
     <>
-      {'icon' in item && item.icon !== undefined && (
-        <Glyph name={item.icon} size="sm" />
+      {popup ? (
+        <span className="flex size-5 shrink-0 items-center justify-center">
+          {icon}
+        </span>
+      ) : (
+        icon
       )}
       <span className="min-w-0 truncate">{item.label}</span>
     </>
@@ -129,10 +145,12 @@ export function PickerList({
   items,
   label,
   removable,
+  popup = false,
 }: {
   items: readonly PickerItem[]
   label: string
   removable?: ReadonlySet<string>
+  popup?: boolean
 }) {
   return (
     <Combobox.List
@@ -145,7 +163,7 @@ export function PickerList({
           value={idOf(item)}
           disabled={disabledChoice(item, removable)}
         >
-          <PickerValue item={item} />
+          <PickerValue item={item} popup={popup} />
         </PickerRow>
       ))}
     </Combobox.List>
@@ -163,6 +181,7 @@ export function PickerInput({
   start,
   end,
   progress,
+  popup = false,
 }: {
   inputRef: RefObject<HTMLInputElement | null>
   label: string
@@ -175,6 +194,7 @@ export function PickerInput({
   start: () => void
   end: () => void
   progress?: string | undefined
+  popup?: boolean
 }) {
   return (
     <>
@@ -189,7 +209,11 @@ export function PickerInput({
         onKeyDown={onKeyDown}
         onFocus={onFocus}
         onBlur={onBlur}
-        className="h-control-md w-full rounded-sm border border-input bg-card pr-8 pl-2 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
+        className={
+          popup
+            ? 'min-w-0 flex-1 bg-transparent pr-8 outline-none placeholder:text-placeholder'
+            : 'h-control-md w-full rounded-sm border border-input bg-card pr-8 pl-2 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid'
+        }
       />
       {progress !== undefined && <PickerProgress label={progress} />}
     </>
