@@ -13,6 +13,7 @@ import type {
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
+import { popupSurface } from './popup-surface'
 import { useScope } from './scope'
 
 export type MenuProps = {
@@ -169,7 +170,7 @@ export function MenuParts({
             finalFocus={returnToTrigger ? gridRef : false}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
-            className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+            className={popupSurface({ kind: 'menu' })}
           >
             {children}
           </BaseMenu.Popup>

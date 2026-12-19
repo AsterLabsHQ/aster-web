@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { keepOpen, usePickerFilter } from './picker-filter'
-import { Spinner } from './spinner'
+import { PickerRow, PickerProgress } from './picker-parts'
 import { Tag } from './tag'
 import { TabPanel } from './tabs'
 import { cn } from './cn'
@@ -35,13 +35,14 @@ function CandidateOption({
   const name = useId()
   const reason = useId()
   return (
-    <Combobox.Item
+    <PickerRow
       value={item.barId}
-      onClick={pick}
       disabled={item.disabledReason !== undefined}
-      aria-labelledby={name}
-      aria-describedby={item.disabledReason !== undefined ? reason : undefined}
-      className="flex w-full cursor-pointer flex-col gap-1 rounded-sm px-2 py-1.5 text-left text-body select-none data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-highlighted:bg-accent"
+      candidate={{
+        name,
+        reason: item.disabledReason !== undefined ? reason : undefined,
+        onClick: pick,
+      }}
     >
       <span id={name} className="flex w-full min-w-0 items-center gap-2">
         <Tag hue={item.typeHue}>{item.typeLabel}</Tag>
@@ -52,7 +53,7 @@ function CandidateOption({
           {item.disabledReason}
         </span>
       )}
-    </Combobox.Item>
+    </PickerRow>
   )
 }
 export function TimelineCandidates({
@@ -121,11 +122,7 @@ export function TimelineCandidates({
             onKeyDown={keyDown}
             className="h-control-lg w-full rounded-sm border border-input bg-card pr-8 pl-3 text-card-foreground"
           />
-          {searching && (
-            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-muted-foreground">
-              <Spinner label={labels.searchingText} size="sm" />
-            </span>
-          )}
+          {searching && <PickerProgress label={labels.searchingText} />}
         </div>
         {children}
         <div className="w-full">

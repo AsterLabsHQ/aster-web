@@ -24,6 +24,7 @@ const {
   layer,
   ease,
   animation,
+  form,
   control,
   rows,
   layoutClasses,
@@ -120,6 +121,7 @@ function stylesheet() {
   defineGroup(ease, 'ease-')
   defineGroup(animation, 'animate-', (ms, name) => renderAnimation(name, ms))
   defineGroup(layer, 'z-index-')
+  defineGroup(form, 'spacing-', rem)
   defineGroup(control, 'spacing-control-', rem)
   // Tailwind needs concrete lengths to order responsive variants at build time.
   function scale(namespace, values) {
@@ -301,6 +303,7 @@ function reference() {
   }
   lengths('Component geometry', [
     ['Spacing step', spacingPx],
+    ...Object.entries(form),
     ...Object.entries(control).map(([name, v]) => ['h-control-' + name, v]),
     ...Object.entries(rows).map(([name, v]) => [
       'Row height (' + name + ')',

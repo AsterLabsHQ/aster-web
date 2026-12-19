@@ -4,6 +4,7 @@ import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
+import type { Ref } from 'react'
 import { Glyph } from './glyph'
 import type { IconButtonSize, IconButtonVariant } from './overlay-types'
 import { TooltipPortal } from './tooltip'
@@ -113,16 +114,31 @@ export function ToolbarIcon({
   )
 }
 
-export function IconButton({
-  icon,
-  label,
-  variant = 'ghost',
-  size = 'sm',
-  pressed: pressedProp,
-  disabled = false,
-  onClick,
-  tooltip = true,
-}: IconButtonProps) {
+export function IconButton(props: IconButtonProps) {
+  return <IconButtonControl action={props} />
+}
+
+export function IconButtonControl({
+  action,
+  attach,
+  description,
+  invalid,
+}: {
+  action: IconButtonProps
+  attach?: Ref<HTMLButtonElement>
+  description?: string | undefined
+  invalid?: boolean
+}) {
+  const {
+    icon,
+    label,
+    variant = 'ghost',
+    size = 'sm',
+    pressed: pressedProp,
+    disabled = false,
+    onClick,
+    tooltip = true,
+  } = action
   const pressed = pressedProp === true
   const glyph = (
     <IconFace icon={icon} size={size} variant={variant} pressed={pressed} />
@@ -130,6 +146,9 @@ export function IconButton({
   if (!tooltip || disabled) {
     return (
       <BaseButton
+        ref={attach}
+        aria-describedby={description}
+        aria-invalid={invalid}
         type="button"
         disabled={disabled}
         onClick={onClick}
@@ -144,6 +163,9 @@ export function IconButton({
   return (
     <BaseTooltip.Root>
       <BaseTooltip.Trigger
+        ref={attach}
+        aria-describedby={description}
+        aria-invalid={invalid}
         type="button"
         onClick={onClick}
         aria-label={label}

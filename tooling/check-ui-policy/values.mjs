@@ -16,6 +16,7 @@ const activeTabGeometry = new Map([
 export const geometry = new Map([
   ['--row-h', ['size', 'h', 'min-h']],
   ['--transform-origin', ['origin']],
+  ['--anchor-width', ['min-w']],
   ['--available-width', ['max-w']],
   ['--available-height', ['max-h']],
   ...activeTabGeometry,
@@ -146,7 +147,7 @@ const edges = {
 export function utilityRule(token, rounded, context) {
   const parts = token.split(':')
   const name = parts.pop().replace(/^!|!$/g, '')
-  if (name === 'outline-none' && !context?.gridEditorInput) return 'UI-FOCUS'
+  if (name === 'outline-none' && !context?.sharedFocus) return 'UI-FOCUS'
   if (name.startsWith('transition-[')) {
     if (!isRegisteredTransitionList(name)) return 'UI-TRANSITION'
   } else if (token.includes('[') || token.includes('-(')) {
@@ -156,6 +157,7 @@ export function utilityRule(token, rounded, context) {
     )
     if (!match || !geometry.get(match[2])?.includes(match[1]))
       return 'UI-ARBITRARY'
+    if (match[2] === '--anchor-width' && !context?.anchor) return 'UI-ARBITRARY'
     if (
       activeTabGeometry.has(match[2]) &&
       !(context?.file === 'packages/ui/src/tabs.tsx' && context?.tabsIndicator)

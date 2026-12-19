@@ -1,0 +1,45 @@
+import type { IconName } from '@aster/ui/icons'
+import { SectionTitle } from './block'
+import { Button } from './controls'
+import { Glyph } from './glyph'
+
+export type EmptyStateProps = {
+  icon: IconName
+  title: string
+  level?: 2 | 3
+  description?: string
+  action?: {
+    readonly label: string
+    readonly icon?: IconName
+    readonly onClick: () => void
+  }
+}
+
+export function EmptyState({
+  icon,
+  title,
+  level = 3,
+  description,
+  action,
+}: EmptyStateProps) {
+  return (
+    <div className="flex min-h-full grow flex-col items-center justify-center gap-2 px-4 py-6 text-center wrap-anywhere">
+      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Glyph name={icon} size="lg" />
+      </span>
+      <SectionTitle level={level}>{title}</SectionTitle>
+      {description !== undefined && (
+        <p className="max-w-80 text-body text-muted-foreground">
+          {description}
+        </p>
+      )}
+      {action && (
+        <div className="mt-2">
+          <Button icon={action.icon} onClick={action.onClick}>
+            {action.label}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
-import { fields, unwrap } from '../conflicts/scope.mjs'
-import { json, parse, visit } from '../deps/source.mjs'
+import { fields, scope, unwrap } from '../conflicts/scope.mjs'
+import { json, parse, read, visit } from '../deps/source.mjs'
 import {
   actionAttribute,
   reducedMotionRule,
@@ -134,6 +134,61 @@ export function classes(
   const imported = (n) => resolve(n, helpers)
   const variants = new Map()
   const combinations = []
+  const shared = [
+    [
+      './form-control',
+      'controlBox',
+      'tsx',
+      ['controls', 'textarea', 'select', 'search-select'],
+    ],
+    [
+      './popup-surface',
+      'popupSurface',
+      'ts',
+      ['menu', 'select', 'search-select'],
+    ],
+  ]
+  for (const [from, name, ext, consumers] of shared) {
+    if (
+      !consumers.some((owner) => file === 'packages/ui/src/' + owner + '.tsx')
+    )
+      continue
+    const path = 'packages/ui/src/' + from.slice(2) + '.' + ext
+    const source = parse(path, read(path))
+    const bindings = scope(source)
+    for (const stmt of source.program.body) {
+      if (
+        stmt.type !== 'ExportNamedDeclaration' ||
+        stmt.declaration?.kind !== 'const'
+      )
+        continue
+      for (const { id, init } of stmt.declaration.declarations) {
+        if (
+          id.name !== name ||
+          init?.type !== 'CallExpression' ||
+          bindings.imported(init.callee, helpers) !== 'cva'
+        )
+          continue
+        visit(program, (n) => {
+          if (n.type !== 'CallExpression') return
+          const ref = binding(n.callee)
+          if (ref?.from === from && ref.name === name)
+            variants.set(
+              declaration(n.callee),
+              defineVariant(
+                init,
+                expand({
+                  ...bindings,
+                  layoutProps: new Set(),
+                  variants: new Map(),
+                  imported: (x) => bindings.imported(x, helpers),
+                }),
+              ),
+            )
+        })
+      }
+    }
+  }
   const tokens = new Set()
   const layoutProps = new Set()
   const actions = new Set()
@@ -203,7 +258,9 @@ export function classes(
     const origin = binding(receiver.object)
     return origin?.from === '@base-ui/react/tabs' && origin.name === 'Tabs'
   }
-  function isGridEditorInput(receiver) {
+  function hasSharedFocus(receiver) {
+    if (file === 'packages/ui/src/picker-parts.tsx')
+      return basePart(receiver, 'Combobox', 'Input')
     if (file !== 'packages/ui/src/grid-editor.tsx') return false
     const origin = binding(receiver)
     return origin?.from === '@base-ui/react/input' && origin.name === 'Input'
@@ -249,11 +306,23 @@ export function classes(
     implicit = [],
     action = false,
     tabsIndicator = false,
-    gridEditorInput = false,
+    sharedFocus = false,
   ) {
     const dataSurfaceBan =
       isDataSurfaceBanned(file, n, parentOf) && !proposalMotion(n)
-    const context = { file, dataSurfaceBan, tabsIndicator, gridEditorInput }
+    const tag = parentOf(n)?.name
+    const anchor =
+      (file === 'packages/ui/src/select.tsx' &&
+        basePart(tag, 'Select', 'Positioner')) ||
+      (file === 'packages/ui/src/search-select.tsx' &&
+        basePart(tag, 'Combobox', 'Positioner'))
+    const context = {
+      file,
+      dataSurfaceBan,
+      tabsIndicator,
+      sharedFocus,
+      anchor,
+    }
     for (const row of rows) {
       const groups = new Map()
       const rounded = action && []
@@ -371,7 +440,7 @@ export function classes(
       actions.has(declaration(receiver)) ||
         isAction(parentOf(n), lookup, spread),
       isTabsIndicator(receiver),
-      isGridEditorInput(receiver),
+      hasSharedFocus(receiver),
     )
   }
   visit(program, (n) => {

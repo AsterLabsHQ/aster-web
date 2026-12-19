@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cva } from 'class-variance-authority'
 import {
   avatarTints,
   optionHues,
@@ -31,6 +32,46 @@ export function swatchValues(theme: Theme) {
 
 export function ThemePair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-4">{children}</div>
+}
+
+const frame = cva('grid w-full gap-3 p-4', {
+  variants: {
+    width: {
+      control: 'max-w-sm',
+      details: 'max-w-145',
+      sheet: 'max-w-224',
+    },
+  },
+})
+
+export function FormFrame({
+  width,
+  children,
+}: {
+  width: 'control' | 'details' | 'sheet'
+  children: ReactNode
+}) {
+  return <div className={frame({ width })}>{children}</div>
+}
+
+export function FormRow({
+  children,
+  multiline,
+}: {
+  children: ReactNode
+  multiline?: boolean
+}) {
+  return (
+    <div
+      className={
+        multiline === true
+          ? 'grid grid-cols-3 items-start gap-3'
+          : 'grid grid-cols-4 items-end gap-3'
+      }
+    >
+      {children}
+    </div>
+  )
 }
 
 export function Panel({
@@ -424,5 +465,22 @@ export function IconSamples({
         ))}
       </div>
     </>
+  )
+}
+
+export function FormDateAnchor({
+  attach,
+  children,
+}: {
+  attach: (node: HTMLDivElement | null) => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      ref={attach}
+      className="flex h-control-md items-center rounded-sm border border-input bg-card px-3"
+    >
+      {children}
+    </div>
   )
 }

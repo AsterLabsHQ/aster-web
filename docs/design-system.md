@@ -379,6 +379,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
   - Header: the node name, its status tag, the primary "完成节点" action and more actions.
   - Body: the owner, the schedule and the dependencies, as fields.
 
+### Form controls
+
+Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
+
 ### Fields
 
 - A field has a 96 px label column and a value column. Labels are `muted-foreground`.

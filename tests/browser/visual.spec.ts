@@ -1,3 +1,10 @@
+import {
+  formFlows,
+  formStories,
+  openForm,
+  prepareForm,
+  type FormState,
+} from './form-parts'
 import { preview } from 'vite'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -113,18 +120,21 @@ async function checkFonts(root: Locator, sample: Locator) {
       element.getBoundingClientRect()
       await document.fonts.ready
       const weights = new Map<string, Set<string>>()
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement
-        const text = node.textContent ?? ''
-        if (!text.trim() || !parent || parent.getClientRects().length === 0)
-          continue
-        const weight = getComputedStyle(parent).fontWeight
+      const add = (owner: Element, text: string) => {
+        if (!text.trim() || owner.getClientRects().length === 0) return
+        const weight = getComputedStyle(owner).fontWeight
         const chars = weights.get(weight) ?? new Set<string>()
         for (const char of text.trim())
           if (!/[\n\r\t]/.test(char)) chars.add(char)
         weights.set(weight, chars)
       }
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        if (node.parentElement) add(node.parentElement, node.textContent ?? '')
+      for (const control of element.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >('textarea, input:not([type="checkbox"], [type="hidden"])'))
+        add(control, control.value || control.placeholder)
       if (!weights.size) throw Error('No rendered font samples')
       const ranges = (range: string) =>
         range.split(',').map((part) => {
@@ -186,6 +196,7 @@ async function checkFonts(root: Locator, sample: Locator) {
         return { face, detail }
       })
       // WebKit can mark a face unloaded again right after its load resolves, so load until every face stays loaded.
+      // Only the faces that the visible text needs count: WebKit can also ask for another weight and drop it at once.
       do {
         await Promise.all(
           loads.map(async ({ face, detail }) => {
@@ -198,9 +209,6 @@ async function checkFonts(root: Locator, sample: Locator) {
         )
         await document.fonts.ready
       } while (loads.some(({ face }) => face.status !== 'loaded'))
-      for (const f of faces)
-        if (f.status === 'error')
-          throw Error([f.family, f.weight, f.unicodeRange, f.status].join(' '))
     }, pinned)
   } catch (error) {
     throw Error(String(error) + ' ' + [...failed].join(', '), { cause: error })
@@ -360,6 +368,50 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const [name, run] of Object.entries(formFlows)) {
+  storyTest('form ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
+for (const [theme, density, locale] of [
+  ['light', 'comfortable', 'zh-CN'],
+  ['dark', 'compact', 'en'],
+] as const) {
+  for (const state of Object.keys(formStories) as FormState[]) {
+    const name = ['form', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, storybook, browserName }, info) => {
+      await page.setViewportSize({
+        width:
+          state === 'sheet' || state === 'two'
+            ? 928
+            : ['options', 'select', 'people', 'searching'].includes(state)
+              ? 416
+              : 612,
+        height: state === 'details' || state === 'sheet' ? 800 : 640,
+      })
+      const scope = await openForm(
+        page,
+        storybook,
+        formStories[state],
+        theme,
+        density,
+        locale,
+      )
+      await pinFonts(page)
+      await checkFonts(scope, scope)
+      await prepareForm(page, state, locale)
+      const file = name + '.png'
+      await expect(scope).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+}
 storyTest('component interactions', async ({ page, storybook }) => {
   async function open(story: string, width = 800) {
     await page.setViewportSize({ width, height: 520 })

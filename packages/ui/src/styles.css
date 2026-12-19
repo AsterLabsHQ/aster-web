@@ -22,6 +22,30 @@
 }
 
 @layer base {
+  [data-required-mark]::before {
+    content: '*';
+  }
+
+  [data-field-list] {
+    container-type: inline-size;
+  }
+
+  @container (width >= theme(--container-field-list)) {
+    [data-field-list] > dl[data-columns='2'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  [data-block-flush] {
+    overflow: clip;
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+
+  [data-block-flush] :focus-visible {
+    outline-offset: -2px;
+  }
+
   /* Keep the root font size at the user's preference for rem-based scales. */
   :root {
     @apply bg-background font-sans text-foreground;

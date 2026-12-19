@@ -7,6 +7,7 @@ type Filter = {
   query: string
   onQuery: (query: string) => void
   isImeKey: (event: KeyboardEvent<HTMLElement>) => boolean
+  enterOnEmpty?: boolean
   onEditorKey?: (event: KeyboardEvent<HTMLElement>, handled: boolean) => void
 }
 
@@ -18,7 +19,7 @@ export function keepOpen(
 }
 
 export function usePickerFilter(
-  { query, onQuery, isImeKey, onEditorKey }: Filter,
+  { query, onQuery, isImeKey, onEditorKey, enterOnEmpty = false }: Filter,
   searching: boolean,
   pickFirst: () => void,
 ) {
@@ -31,7 +32,8 @@ export function usePickerFilter(
     const ime = composing || isNativeComposing(event) || isImeKey(event)
     const filtering = query.trim() !== ''
     const selecting =
-      event.key === 'Enter' && (filtering || highlight !== undefined)
+      event.key === 'Enter' &&
+      (enterOnEmpty || filtering || highlight !== undefined)
     if (onEditorKey || ime || selecting) event.stopPropagation()
     onEditorKey?.(event, ime || selecting)
     if (ime || event.defaultPrevented) {

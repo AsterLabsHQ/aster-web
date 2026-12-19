@@ -6,6 +6,10 @@
       "lg": { "$type": "dimension", "$value": { "value": 960, "unit": "px" } }
     },
     "container": {
+      "field-list": {
+        "$type": "dimension",
+        "$value": { "value": 560, "unit": "px" }
+      },
       "sm": { "$type": "dimension", "$value": { "value": 384, "unit": "px" } },
       "md": { "$type": "dimension", "$value": { "value": 448, "unit": "px" } }
     },

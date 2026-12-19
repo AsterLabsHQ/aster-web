@@ -7,6 +7,7 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  formEdit: { field: string }
   bulkIds: { action: string; ids: string }
   bulkExcept: { action: string; ids: string }
   bulkSelected: { count: number }

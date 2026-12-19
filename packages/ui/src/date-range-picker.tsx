@@ -31,6 +31,7 @@ import {
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
 import {
+  imeConfirmation,
   isNativeComposing,
   selectEditorText,
   stillFocused,
@@ -68,6 +69,7 @@ export type DateRangePickerProps = {
   single?: boolean | undefined
   placeholder?: string | undefined
   allowClear?: boolean | undefined
+  commitOnPick?: boolean | undefined
   error?: string | undefined
   conflictHint?: string | undefined
   onChange: (startText: string, endText: string, commit: boolean) => void
@@ -121,9 +123,6 @@ function same(a: CalendarDate, b: CalendarDate) {
   return compareDates(a, b) === 0
 }
 
-function imeConfirmation(event: { readonly keyCode: number }) {
-  return event.keyCode === 229
-}
 function calendarFormats(locale: string) {
   return {
     month: formatter(locale, { year: 'numeric', month: 'long' }),
@@ -286,7 +285,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
     onChange(
       a,
       b,
-      enter &&
+      (enter || props.commitOnPick === true) &&
         !editingStart &&
         parseDateRange(a, b, labels).error === undefined,
     )

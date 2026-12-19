@@ -599,6 +599,11 @@ const defaults = {
   'h-full': 'height:100%',
   'min-h-0': 'min-height:0',
   'min-h-full': 'min-height:100%',
+  'whitespace-pre-wrap': 'white-space:pre-wrap',
+  'resize-none': 'resize:none',
+  'items-end': 'align-items:flex-end',
+  'col-start-1': 'grid-column-start:1',
+  'row-start-1': 'grid-row-start:1',
   'whitespace-nowrap': 'white-space:nowrap',
   'border-x': 'border-inline-style:solid;border-inline-width:1px',
   'border-l-3': 'border-left-style:solid;border-left-width:3px',
@@ -638,6 +643,7 @@ const defaults = {
   'inline-block': 'display:inline-block',
   block: 'display:block',
   hidden: 'display:none',
+  'flex-1': 'flex:1',
   'flex-col': 'flex-direction:column',
   'flex-wrap': 'flex-wrap:wrap',
   'items-center': 'align-items:center',
@@ -764,6 +770,9 @@ function declaration(name, index, size) {
     ['max-w-', inventory.container, 'max-width', 'rem'],
     ['font-', weight, 'font-weight'],
     ['font-', font, 'font-family'],
+    ['w-', inventory.form, 'width', 'rem'],
+    ['min-h-', inventory.form, 'min-height', 'rem'],
+    ['max-h-', inventory.form, 'max-height', 'rem'],
     ['h-control-', control, 'height', 'rem'],
     ['min-h-control-', control, 'min-height', 'rem'],
     ['duration-', duration, 'transition-duration', 'ms'],
@@ -1424,7 +1433,7 @@ const css = result.output.filter((o) => o.fileName.endsWith('.css'))
 assert.equal(css.length, 1)
 const negative = await selectors(css[0].source)
 assert.deepEqual(inventory.breakpoint, { md: 720, lg: 960 })
-assert.deepEqual(inventory.container, { sm: 384, md: 448 })
+assert.deepEqual(inventory.container, { 'field-list': 560, sm: 384, md: 448 })
 for (const prefix of ['sm', 'md', 'lg', 'xl']) {
   assert.equal(
     css[0].source.includes(prefix + '\\:block'),

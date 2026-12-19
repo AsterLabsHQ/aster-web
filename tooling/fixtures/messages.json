@@ -132,5 +132,38 @@
     "I18N-LITERAL import {Button} from \"./controls\";<Button size=\"sm\"/>": "import {Button} from \"./controls\";function wrap(Button){return <Button size=^\"sm\"/>}",
     "I18N-LITERAL import {IconButton} from \"./icon-button\";<IconButton icon=\"X\"/>": "import {IconButton} from \"./icon-button\";function wrap(IconButton){return <IconButton icon=^\"X\"/>}",
     "I18N-LITERAL import {ToolbarIcon} from \"./icon-button\";<ToolbarIcon icon=\"Ellipsis\"/>": "import {ToolbarIcon} from \"./icon-button\";function wrap(ToolbarIcon){return <ToolbarIcon icon=^\"Ellipsis\"/>}"
+  },
+  "packages/ui/src/field.tsx": {
+    "I18N-LITERAL <div onFocus={()=>{move()}} onBlur={()=>{move()}}/>": [
+      "<dd onFocus={()=>^\"Save\"}/>",
+      "<dt onBlur={()=>^\"Save\"}/>"
+    ],
+    "I18N-LITERAL import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label}}/>": [
+      "import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label:^'Save'}}/>"
+    ],
+    "I18N-LITERAL import {FieldStatusContext} from './form-control';<FieldStatusContext.Provider value={{invalid,description}}/>": [
+      "import {FieldStatusContext} from './form-control';<FieldStatusContext.Provider value={{invalid,description:^'Save'}}/>"
+    ]
+  },
+  "packages/ui/src/textarea.tsx": {
+    "I18N-LITERAL <textarea onChange={()=>{move()}}/>": [
+      "<input onChange={()=>^\"Save\"}/>"
+    ]
+  },
+  "packages/ui/src/block.tsx": {
+    "I18N-LITERAL import {TypeIcon} from './type-icon';<TypeIcon size=\"lg\"/>": [
+      "import {TypeIcon} from './type-icon';<TypeIcon size=^\"Save\"/>"
+    ]
+  },
+  "packages/ui/src/timeline-candidates.tsx": {
+    "I18N-LITERAL import {PickerRow} from './picker-parts';<PickerRow candidate={{name,reason,onClick}}/>": [
+      "import {PickerRow} from './picker-parts';<PickerRow candidate={{name,reason:^'Save',onClick}}/>"
+    ]
+  },
+  "packages/ui/src/search-select.tsx": {
+    "I18N-LITERAL import {Button} from './controls';<Button size=\"sm\" variant=\"ghost\"/>": [
+      "import {Button} from './controls';<Button size=^\"Save\"/>",
+      "import {Button} from './controls';<Button variant=^\"Save\"/>"
+    ]
   }
 }

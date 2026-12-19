@@ -121,7 +121,7 @@
   },
   "spacingPx": 4,
   "breakpoint": { "md": 720, "lg": 960 },
-  "container": { "sm": 384, "md": 448 },
+  "container": { "field-list": 560, "sm": 384, "md": 448 },
   "layoutClasses": [
     "gap-1",
     "gap-1.5",
@@ -170,6 +170,7 @@
     "dialog": 60,
     "toast": 70
   },
+  "form": { "textarea-min": 84, "textarea-max": 282, "field-label": 96 },
   "control": { "xs": 22, "sm": 28, "md": 32, "lg": 36, "xl": 44 },
   "rows": { "comfortable": 40, "compact": 32 },
   "tableHeader": 36,

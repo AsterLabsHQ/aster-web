@@ -7,12 +7,9 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
-import {
-  useId,
-  type ComponentType,
-  type MouseEvent,
-  type ReactNode,
-} from 'react'
+import { type ComponentType, type MouseEvent, type ReactNode } from 'react'
+import { FormControl, controlBox } from './form-control'
+export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
 import { useScope } from './scope'
@@ -222,49 +219,37 @@ export function CancelButton({
   )
 }
 
-export function ErrorMessage({
-  children,
-  id,
-}: {
-  children: ReactNode
-  id?: string
-}) {
-  return (
-    <p id={id} className="font-medium text-destructive-text" role="alert">
-      {children}
-    </p>
-  )
-}
-
 export function Input({
   label,
+  labelHidden,
   error,
   value,
   onChange,
+  size = 'lg',
+  disabled,
 }: {
   label: string
+  labelHidden?: boolean
   error?: string
   value: string
   onChange: (value: string) => void
+  size?: 'sm' | 'md' | 'lg'
+  disabled?: boolean
 }) {
-  const invalid = Boolean(error)
-  const errorId = useId()
-  const inputId = useId()
   return (
-    <div className="grid gap-2">
-      <label htmlFor={inputId} className="font-medium">
-        {label}
-      </label>
-      <BaseInput
-        id={inputId}
-        value={value}
-        onValueChange={onChange}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-        className="h-control-lg rounded-sm border border-input bg-card px-3 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
-      />
-      {invalid && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
-    </div>
+    <FormControl label={label} labelHidden={labelHidden} error={error}>
+      {({ id, invalid, description }) => (
+        <BaseInput
+          id={id}
+          value={value}
+          disabled={disabled}
+          onValueChange={onChange}
+          aria-invalid={invalid}
+          aria-describedby={description}
+          className={controlBox({ size })}
+        />
+      )}
+    </FormControl>
   )
 }
 
