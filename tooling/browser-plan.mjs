@@ -38,6 +38,7 @@ const smokeProbes = [
   'motion-reduce @smoke',
   'grid hover hint never blocks scrolling @smoke',
   'grid picker interactions @smoke',
+  'timeline focus outline frames the visible pane @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]

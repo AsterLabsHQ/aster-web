@@ -33,6 +33,7 @@ import { Checkbox } from './checkbox'
 import { CountBadge } from './badge'
 import { useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
+import { PaneFocusRing } from './pane-focus-ring'
 import { Tag } from './tag'
 
 type Part<T extends HTMLElement> = { ref?: Ref<T>; children: ReactNode }
@@ -279,7 +280,9 @@ export function GridRoot({
     onFocus?.()
   }
   // Rows and pinned cells paint over the focus outline, so draw it above them.
-  const focusRing = !embedded && (
+  const focusRing = embedded ? (
+    <PaneFocusRing />
+  ) : (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-sticky hidden rounded-md outline-2 -outline-offset-2 outline-ring peer-focus-visible:block"
