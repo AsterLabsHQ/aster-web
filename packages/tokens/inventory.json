@@ -27,6 +27,7 @@
     "border-strong": ["#868d98", "#6b7280"],
     "input": ["#868d98", "#6b7280"],
     "ring": ["#4b5bdc", "#9aa5ff"],
+    "invalid": ["#c4282d", "#ff9f9f"],
     "scrollbar-thumb": ["#868d98", "#6b7280"],
     "scrollbar-thumb-hover": ["#6b727d", "#858c97"],
     "scrim": ["#14182066", "#000000a3"],

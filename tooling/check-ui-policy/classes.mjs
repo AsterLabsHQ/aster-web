@@ -13,6 +13,7 @@ const dataSurfaceChrome = new Map([
     'packages/ui/src/grid-parts.tsx',
     new Set(['GridToggle', 'GridHeaderLabel']),
   ],
+  ['packages/ui/src/grid-editor.tsx', new Set(['GridTextMessagePopup'])],
   [
     'packages/ui/src/timeline-parts.tsx',
     new Set(['TimelineCardPopup', 'TimelineDisclosurePopup']),

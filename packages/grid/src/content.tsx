@@ -25,32 +25,66 @@ function label(cell: CellContent, empty: string) {
       return cell.text
   }
 }
-type Props = { cell: CellContent; width: number; emptyText: string }
+
+type Props = {
+  cell: CellContent
+  width: number
+  emptyText: string
+  pending?: boolean | undefined
+}
+
 export function Content({
   active,
   cell,
   width,
   emptyText,
-}: Props & { active: boolean }) {
+  pending = false,
+  errorText,
+  suppressLink = false,
+  onLinkPress,
+}: Props & {
+  active: boolean
+  errorText?: string | undefined
+  suppressLink?: boolean | undefined
+  onLinkPress: () => void
+}) {
+  function openLink() {
+    if (cell.kind !== 'link') return
+    onLinkPress()
+    cell.onOpen()
+  }
   return (
     <GridHint
-      onOpen={cell.kind === 'link' ? cell.onOpen : undefined}
+      onOpen={cell.kind === 'link' && !suppressLink ? openLink : undefined}
       active={active}
-      label={label(cell, emptyText)}
+      label={errorText ?? label(cell, emptyText)}
     >
-      <Value cell={cell} width={width} emptyText={emptyText} />
+      <Value
+        cell={cell}
+        width={width}
+        emptyText={emptyText}
+        pending={pending}
+      />
     </GridHint>
   )
 }
 
-function Value({ cell, width, emptyText }: Props) {
+function Value({ cell, width, emptyText, pending = false }: Props) {
   switch (cell.kind) {
     case 'text':
     case 'link':
     case 'date':
-      return <GridValue tone={cell.kind}>{cell.text}</GridValue>
+      return (
+        <GridValue tone={cell.kind} muted={pending}>
+          {cell.text}
+        </GridValue>
+      )
     case 'risk':
-      return <GridValue tone={cell.tone}>{cell.text}</GridValue>
+      return (
+        <GridValue tone={cell.tone} muted={pending}>
+          {cell.text}
+        </GridValue>
+      )
     case 'empty':
       return <GridValue muted>{emptyText}</GridValue>
     case 'person':
@@ -61,14 +95,14 @@ function Value({ cell, width, emptyText }: Props) {
           ) : (
             <Avatar memberId={cell.memberId} name={cell.name} decorative />
           )}
-          <GridValue>{cell.name}</GridValue>
+          <GridValue muted={pending}>{cell.name}</GridValue>
         </>
       )
     case 'node':
       return (
         <>
           <StatusDot hue={cell.hue} />
-          <GridValue>{cell.name}</GridValue>
+          <GridValue muted={pending}>{cell.name}</GridValue>
           <GridValue muted>{cell.state}</GridValue>
         </>
       )

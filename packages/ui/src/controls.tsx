@@ -191,7 +191,7 @@ export function Input({
         onValueChange={onChange}
         aria-invalid={invalid}
         aria-describedby={invalid ? errorId : undefined}
-        className="h-control-lg rounded-sm border border-input bg-card px-3 text-card-foreground placeholder:text-placeholder aria-invalid:border-destructive"
+        className="h-control-lg rounded-sm border border-input bg-card px-3 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
       />
       {invalid && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>

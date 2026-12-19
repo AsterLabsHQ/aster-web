@@ -219,6 +219,14 @@
       "const row=^cva(\"motion-safe:transition-colors\")"
     ]
   },
+  "packages/ui/src/grid-editor.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-DATA-SURFACE function GridTextMessagePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
+      "export function GridTextEditor(){return <input ^className=\"motion-safe:transition-colors\"/>}",
+      "export function GridTextEditor(){return <input ^className=\"motion-safe:animate-pulse\"/>}",
+      "const editor=^cva(\"motion-safe:transition-opacity\")"
+    ]
+  },
   "packages/ui/src/timeline-parts.tsx": {
     "prefix": "import {cva} from \"class-variance-authority\"\n",
     "UI-DATA-SURFACE function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [

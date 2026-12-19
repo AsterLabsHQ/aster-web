@@ -6,6 +6,10 @@ export type CalendarDate = {
 
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
+export type WorkCalendar = {
+  readonly isNonWorking: (date: CalendarDate) => boolean
+}
+
 export function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 }
@@ -28,7 +32,7 @@ export function daysInMonth(year: number, month: number): number {
     case 2:
       return isLeapYear(year) ? 29 : 28
     default:
-      throw new RangeError('TIMELINE_INVALID_MONTH')
+      throw new RangeError('CALENDAR_INVALID_MONTH')
   }
 }
 
@@ -44,7 +48,7 @@ export function isValidDate(date: CalendarDate): boolean {
 }
 
 function assertValidDate(date: CalendarDate) {
-  if (!isValidDate(date)) throw new RangeError('TIMELINE_INVALID_DATE')
+  if (!isValidDate(date)) throw new RangeError('CALENDAR_INVALID_DATE')
 }
 
 // Howard Hinnant's civil-to-days formula over proleptic Gregorian dates; epoch 1970-01-01 = 0.
@@ -60,7 +64,7 @@ export function dayNumber(date: CalendarDate): number {
 }
 
 export function dateFromDayNumber(serial: number): CalendarDate {
-  if (!Number.isInteger(serial)) throw new RangeError('TIMELINE_INVALID_SERIAL')
+  if (!Number.isInteger(serial)) throw new RangeError('CALENDAR_INVALID_SERIAL')
   const shifted = serial + 719468
   const era = Math.floor(shifted / 146097)
   const doe = shifted - era * 146097
@@ -81,7 +85,7 @@ export function dateFromDayNumber(serial: number): CalendarDate {
 }
 
 export function addDays(date: CalendarDate, delta: number): CalendarDate {
-  if (!Number.isInteger(delta)) throw new RangeError('TIMELINE_INVALID_DELTA')
+  if (!Number.isInteger(delta)) throw new RangeError('CALENDAR_INVALID_DELTA')
   return dateFromDayNumber(dayNumber(date) + delta)
 }
 
@@ -106,7 +110,7 @@ export function dayOfWeek(date: CalendarDate): Weekday {
     case 6:
       return index
     default:
-      throw new RangeError('TIMELINE_INVALID_WEEKDAY')
+      throw new RangeError('CALENDAR_INVALID_WEEKDAY')
   }
 }
 
@@ -125,7 +129,7 @@ export function formatCalendarDate(date: CalendarDate): string {
 
 export function parseCalendarDate(iso: string): CalendarDate {
   const match = /^(-?\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  if (!match) throw new RangeError('TIMELINE_INVALID_ISO')
+  if (!match) throw new RangeError('CALENDAR_INVALID_ISO')
   const date: CalendarDate = {
     year: Number(match[1]),
     month: Number(match[2]),

@@ -6,7 +6,7 @@ import {
   diffDays,
   formatCalendarDate,
   type CalendarDate,
-} from './calendar'
+} from '@aster/ui'
 
 export const timelineScales = [
   'day',

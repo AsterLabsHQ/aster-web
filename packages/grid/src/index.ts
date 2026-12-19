@@ -16,9 +16,14 @@ export {
 export type {
   CellContent,
   DisplayRow,
+  GridCellCommit,
+  GridCellStatus,
   GridColumn,
+  GridColumnEdit,
+  GridCommitErrorContext,
   GridEmbeddedConfig,
   GridHorizontalLayout,
   GridProps,
   GridSharedVertical,
+  GridTextEdit,
 } from './types'

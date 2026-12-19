@@ -2,14 +2,9 @@ import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
 import {
   Timeline,
-  addDays,
-  dayOfWeek,
-  isWeekend,
   timelineScales,
-  type CalendarDate,
   type TimelineBar,
   type TimelineBarNode,
-  type TimelineCalendar,
   type TimelineGridConfig,
   type TimelineItemRow,
   type TimelineLaneRow,
@@ -17,7 +12,18 @@ import {
   type TimelineScale,
   type TimelineTick,
 } from '@aster/timeline'
-import { Button, Scope, Tab, TabList, Tabs } from '@aster/ui'
+import {
+  Button,
+  Scope,
+  Tab,
+  TabList,
+  Tabs,
+  addDays,
+  dayOfWeek,
+  isWeekend,
+  type CalendarDate,
+  type WorkCalendar,
+} from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useCallback, useState } from 'react'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
@@ -61,7 +67,7 @@ const SCALES_END: CalendarDate = { year: 2027, month: 12, day: 31 }
 const SCALES_JAN1_END: CalendarDate = { year: 2027, month: 1, day: 1 }
 const HOLIDAY: CalendarDate = { year: 2026, month: 12, day: 23 }
 
-const calendar: TimelineCalendar = {
+const calendar: WorkCalendar = {
   isNonWorking: (date) =>
     isWeekend(date) ||
     (date.year === HOLIDAY.year &&
@@ -965,7 +971,6 @@ function Fixture({
     emptyText: t('gridEmpty'),
     rowNumbers: true,
     formatRowNumber: (value: number) => t('metricNumber', { value }),
-    formatCount,
     selectionHeader: t('gridSelection'),
     resizeMenu: (header: string) => t('gridColumnMenu', { header }),
     narrowLabel: t('gridNarrow'),

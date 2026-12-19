@@ -126,6 +126,7 @@ const PAN_MEMBERS = new Set([
   'scrollLeft',
 ])
 const MOTION_FILE = 'packages/ui/src/motion.ts'
+const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOTION_MEMBERS = new Set([
   'matchMedia',
@@ -147,6 +148,8 @@ const grants = {
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',
   [PAN_BRIDGE]:
     'WheelEvent.deltaX WheelEvent.deltaY WheelEvent.deltaMode MouseEvent.shiftKey MouseEvent.ctrlKey MouseEvent.metaKey',
+  [GRID_EDITOR]:
+    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }

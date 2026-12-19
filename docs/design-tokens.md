@@ -127,6 +127,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | border-strong          | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
 | input                  | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
 | ring                   | #4b5bdc   | {primitive.indigo.light.9}  | #9aa5ff   | {primitive.indigo.dark.11} |
+| invalid                | #c4282d   | {primitive.red.light.9}     | #ff9f9f   | {primitive.red.dark.11}    |
 | scrollbar-thumb        | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
 | scrollbar-thumb-hover  | #6b727d   | {primitive.gray.light.10}   | #858c97   | {primitive.gray.dark.10}   |
 | scrim                  | #14182066 | {primitive.scrim.light}     | #000000a3 | {primitive.scrim.dark}     |
@@ -465,6 +466,12 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | timeline-today on table-row-selected         | light | 5.0412  | 3         | Pass   |
 | timeline-today on timeline-nonworking        | light | 5.0275  | 3         | Pass   |
 | timeline-today on timeline-bar               | light | 5.1611  | 3         | Pass   |
+| invalid on background                        | light | 5.3577  | 3         | Pass   |
+| invalid on card                              | light | 5.6933  | 3         | Pass   |
+| invalid on popover                           | light | 5.6933  | 3         | Pass   |
+| invalid on sunken                            | light | 5.4952  | 3         | Pass   |
+| invalid on table-row-hover                   | light | 5.2190  | 3         | Pass   |
+| invalid on table-row-selected                | light | 5.2332  | 3         | Pass   |
 | type-foreground on type-requirement          | light | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | light | 3.9137  | 3         | Pass   |
 | type-foreground on type-task                 | light | 6.1411  | 3         | Pass   |
@@ -647,6 +654,12 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | timeline-today on table-row-selected         | dark  | 6.8462  | 3         | Pass   |
 | timeline-today on timeline-nonworking        | dark  | 8.0071  | 3         | Pass   |
 | timeline-today on timeline-bar               | dark  | 7.0659  | 3         | Pass   |
+| invalid on background                        | dark  | 9.3229  | 3         | Pass   |
+| invalid on card                              | dark  | 8.9697  | 3         | Pass   |
+| invalid on popover                           | dark  | 8.2270  | 3         | Pass   |
+| invalid on sunken                            | dark  | 8.4207  | 3         | Pass   |
+| invalid on table-row-hover                   | dark  | 8.4207  | 3         | Pass   |
+| invalid on table-row-selected                | dark  | 7.9712  | 3         | Pass   |
 | type-foreground on type-requirement          | dark  | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | dark  | 3.9137  | 3         | Pass   |
 | type-foreground on type-task                 | dark  | 6.1411  | 3         | Pass   |

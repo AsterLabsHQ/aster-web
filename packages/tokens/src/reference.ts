@@ -109,6 +109,10 @@ export const colorReference = {
       alias: '{primitive.indigo.light.9}',
       value: '#4b5bdc',
     },
+    invalid: {
+      alias: '{primitive.red.light.9}',
+      value: '#c4282d',
+    },
     'scrollbar-thumb': {
       alias: '{primitive.gray.light.9}',
       value: '#868d98',
@@ -530,6 +534,10 @@ export const colorReference = {
     ring: {
       alias: '{primitive.indigo.dark.11}',
       value: '#9aa5ff',
+    },
+    invalid: {
+      alias: '{primitive.red.dark.11}',
+      value: '#ff9f9f',
     },
     'scrollbar-thumb': {
       alias: '{primitive.gray.dark.9}',

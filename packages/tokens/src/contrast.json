@@ -101,7 +101,10 @@
         "fields",
         "rows",
         "timeline"
-      ]
+      ],
+      "gridEditingOutline": ["ring", "fields", "rows"],
+      "gridInvalidOutline": ["invalid", "fields", "rows"],
+      "gridPendingDot": ["info-text", "fields", "rows"]
     },
     "on": {
       "input": ["fields", "rows"],
@@ -119,7 +122,8 @@
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
-      "timeline-today": ["card", "sunken", "rows", "timeline"]
+      "timeline-today": ["card", "sunken", "rows", "timeline"],
+      "invalid": ["fields", "rows"]
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
+  CircleAlert,
   CircleCheck,
   CircleHelp,
   Ellipsis,
@@ -82,6 +83,7 @@ const glyphs = {
   Calendar,
   ListTodo,
   Minus,
+  CircleAlert,
 } satisfies Record<IconName, typeof Inbox>
 
 export function Glyph({

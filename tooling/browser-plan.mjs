@@ -40,7 +40,14 @@ const smokeProbes = [
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
 const probes = ['missing font subset', 'component interactions', ...smokeProbes]
-const gridStories = ['work-items', 'grouped', 'tree', 'loading', 'empty']
+const gridStories = [
+  'work-items',
+  'grouped',
+  'tree',
+  'loading',
+  'empty',
+  'editable',
+]
 const grid = existsSync('packages/grid/package.json')
   ? gridStories.flatMap((name) =>
       cells.map((cell) => 'grid-' + name + '-' + cell),

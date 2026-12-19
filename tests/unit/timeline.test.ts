@@ -3,26 +3,31 @@ import { build, type PluginOption } from 'vite'
 import { horizontalWheelDelta } from '../../packages/ui/src/pan-bridge'
 import {
   addDays,
+  compareDates,
+  dateFromDayNumber,
+  dayNumber,
+  dayOfWeek,
+  daysInMonth,
+  diffDays,
+  formatCalendarDate,
+  isLeapYear,
+  isValidDate,
+  isWeekend,
+  parseCalendarDate,
+  type CalendarDate,
+} from '../../packages/ui/src'
+import * as timelineEntry from '../../packages/timeline/src'
+import {
   barContentTier,
   barMidpoint,
   barRect,
   barSubLaneY,
   clipIntervalToRange,
-  compareDates,
   crowdedBarClusters,
-  dateFromDayNumber,
   dateToX,
-  dayNumber,
-  dayOfWeek,
-  daysInMonth,
-  diffDays,
   findNearestBar,
-  formatCalendarDate,
   generateTicks,
   hitRegion,
-  isLeapYear,
-  isValidDate,
-  isWeekend,
   itemBarY,
   laneRowHeight,
   maxOverlapDepth,
@@ -30,7 +35,6 @@ import {
   navigateTimeline,
   nonWorkingSpans,
   packIntervals,
-  parseCalendarDate,
   resolveBoundPendingMove,
   resolvePendingMove,
   revealHorizontalOffset,
@@ -42,7 +46,6 @@ import {
   totalTimelineWidth,
   visibleUpperTickRect,
   xToDate,
-  type CalendarDate,
   type MeasuredLaneMetrics,
   type NavigableBar,
   type RowBarsState,
@@ -142,6 +145,12 @@ describe('plain calendar dates', () => {
       expect(dayNumber(date)).toBe(serial)
       expect(parseCalendarDate(formatCalendarDate(date))).toEqual(date)
     }
+  })
+
+  it('exports calendar helpers from @aster/ui with no timeline re-export shim', () => {
+    expect('addDays' in timelineEntry).toBe(false)
+    expect('parseCalendarDate' in timelineEntry).toBe(false)
+    expect('formatCalendarDate' in timelineEntry).toBe(false)
   })
 
   it('validates dates and rejects invalid calendar inputs', () => {

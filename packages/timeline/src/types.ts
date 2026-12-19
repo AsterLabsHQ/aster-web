@@ -1,7 +1,7 @@
-import type { GridProps } from '@aster/grid'
+import type { GridEmbeddedConfig, GridProps } from '@aster/grid'
+import type { CalendarDate, WorkCalendar } from '@aster/ui'
 import type { OptionHue, WorkItemType } from '@aster/tokens'
 import type { ReactNode } from 'react'
-import type { CalendarDate } from './calendar'
 import type { TimelineScale, TimelineTick } from './scale'
 
 export type TimelineMode = 'table' | 'split' | 'timeline'
@@ -108,10 +108,6 @@ export type TimelineLaneRow = {
 
 export type TimelineRow = TimelineItemRow | TimelineLaneRow
 
-export type TimelineCalendar = {
-  readonly isNonWorking: (date: CalendarDate) => boolean
-}
-
 export type TimelineSplitConfig = {
   readonly width: number
   readonly min: number
@@ -127,9 +123,18 @@ export type TimelineSplitConfig = {
   readonly restoreLabel: string
 }
 
-export type TimelineGridConfig<Row> = Omit<
-  Extract<GridProps<Row>, { embedded: unknown }>,
-  'rowCount' | 'embedded' | 'onRangeChange'
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never
+
+export type TimelineGridConfig<Row> = DistributiveOmit<
+  Extract<GridProps<Row>, { embedded: GridEmbeddedConfig }>,
+  | 'rowCount'
+  | 'embedded'
+  | 'onRangeChange'
+  | 'resultKey'
+  | 'layoutRevision'
+  | 'formatCount'
 >
 
 type TimelineBaseProps = {
@@ -138,7 +143,7 @@ type TimelineBaseProps = {
   readonly rangeStart: CalendarDate
   readonly rangeEnd: CalendarDate
   readonly today: CalendarDate
-  readonly calendar: TimelineCalendar
+  readonly calendar: WorkCalendar
   readonly rowCount: number
   readonly resultKey: string
   readonly layoutRevision: string | number

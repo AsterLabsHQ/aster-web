@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
+import { checkEditing } from './grid-editing'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
 const styles =
   [400, 500, 600]
@@ -746,6 +747,7 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   if (name === 'grid-work-items-dark-compact-en') {
     await page.setViewportSize({ width: 600, height: 700 })
     await grid.focus()
+    await key('Control+Home')
     await key('F2')
     for (let i = 0; i < 9; i++) await key('Shift+ArrowRight')
     await key('Enter')
@@ -780,7 +782,8 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   if (name === 'grid-work-items-dark-comfortable-en') {
     await grid.focus()
-    await key('Control+End')
+    await key('Control+Home')
+    await key('End')
     const last = grid.locator('thead [aria-colindex="31"]')
     await expect(last).toBeInViewport()
     await grid.evaluate((e) => {
@@ -813,11 +816,14 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     expect
       .soft(await number.evaluate((e) => e.scrollWidth <= e.clientWidth))
       .toBe(true)
-    await key('Home')
+    await key('Control+Home')
     await key('ArrowRight')
     await key('F2')
     for (let i = 0; i < 6; i++) await key('Shift+ArrowLeft')
     await key('Enter')
+    await key('Control+End')
+    await key('Home')
+    await key('ArrowRight')
     const value = last.getByRole('rowheader')
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
     await key('ArrowLeft')
@@ -827,7 +833,14 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   await assertUnzoomedViewport(page)
 }
-for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
+for (const story of [
+  'work-items',
+  'grouped',
+  'tree',
+  'loading',
+  'empty',
+  'editable',
+])
   for (const theme of ['light', 'dark'])
     for (const density of ['compact', 'comfortable'])
       for (const locale of ['en', 'zh-CN']) {
@@ -845,6 +858,10 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
           await assertUnzoomedViewport(page)
           const root = page.locator('#storybook-root')
           const grid = root.getByRole(story === 'tree' ? 'treegrid' : 'grid')
+          if (name === 'grid-editable-light-comfortable-en') {
+            await checkEditing(page, grid, browserName)
+            await page.reload()
+          }
           await expect(root.locator('[data-theme]')).toHaveAttribute(
             'data-theme',
             theme,
@@ -904,6 +921,9 @@ for (const story of ['work-items', 'grouped', 'tree', 'loading', 'empty'])
             'true',
           )
           const handle = grid.getByRole('separator').first()
+          await page.keyboard.press('F2')
+          await expect(grid).toBeFocused()
+          await page.keyboard.press('Control+Home')
           await page.keyboard.press('F2')
           await expect(handle).toBeFocused()
           await page.keyboard.press('ArrowRight')
@@ -1082,6 +1102,21 @@ async function assertZoomWheelIgnored(page: Page, surface: Locator) {
     })
 }
 
+async function settleScroll(scroller: Locator) {
+  await expect
+    .poll(() =>
+      scroller.evaluate(async (element) => {
+        const top = element.scrollTop
+        const left = element.scrollLeft
+        await new Promise<number>((resolve) => {
+          requestAnimationFrame(resolve)
+        })
+        return element.scrollTop === top && element.scrollLeft === left
+      }),
+    )
+    .toBe(true)
+}
+
 async function checkTimeline(
   page: Page,
   root: Locator,
@@ -1093,6 +1128,7 @@ async function checkTimeline(
   if (name === 'timeline-plan-gantt-light-comfortable-en') {
     const grid = root.getByRole('grid', { name: 'Work items' })
     const timeline = root.getByRole('grid', { name: 'Plan Gantt' })
+    await settleScroll(scroller)
 
     // 1. Synchronous single-evaluation native vertical scroll proof on the exact same connected nodes,
     // verifying zero body/ancestor Y rewrites before and after event delivery.
@@ -1409,6 +1445,8 @@ async function checkTimeline(
           titleBg: getComputedStyle(title).backgroundColor,
         }
       })
+    await settleScroll(scroller)
+    await settleScroll(gridStrip)
     const cellsBefore = await readGridCells()
     if (!cellsBefore) throw Error('Missing real Grid selection/th/center cells')
     expect(cellsBefore.selBg).not.toBe('rgba(0, 0, 0, 0)')
@@ -1455,6 +1493,7 @@ async function checkTimeline(
 
     // Move to last column with End, reset X back to 0, then press F2 ALONE and assert X pans & handle is visible.
     await grid.focus()
+    await page.keyboard.press('Control+Home')
     await page.keyboard.press('End')
     await gridStrip.evaluate(
       (el) =>
@@ -1877,6 +1916,7 @@ async function checkTimeline(
         .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
         .toBeGreaterThan(200)
       // Wheel bridge continues working after remount.
+      await settleScroll(remountStrip)
       const beforeWheel = await remountStrip.evaluate((el) => el.scrollLeft)
       const vpBox = await root.getByTestId('timeline-viewport').boundingBox()
       if (!vpBox) throw Error('Missing remounted viewport box')
@@ -2155,6 +2195,7 @@ async function checkTimeline(
     const barFace = root
       .locator('[data-timeline-row][data-index="0"] [data-timeline-bar-face]')
       .first()
+    await settleScroll(scroller)
     const barBeforeHover = await barFace.evaluate((el) => {
       const r = el.getBoundingClientRect()
       const s = getComputedStyle(el)

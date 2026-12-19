@@ -3,15 +3,20 @@ import {
   type CellContent,
   type DisplayRow,
   type GridColumn,
+  type GridProps,
+  type GridCellCommit,
+  type GridCellStatus,
+  type GridCommitErrorContext,
 } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
-import { Button, Scope } from '@aster/ui'
+import { Button, Input, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
 import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 
-type Example = 'work-items' | 'grouped' | 'tree' | 'loading' | 'empty'
+type Example =
+  'work-items' | 'grouped' | 'tree' | 'loading' | 'empty' | 'editable'
 type Args = {
   example: Example
   theme: 'light' | 'dark'
@@ -357,6 +362,89 @@ function fixtureColumns(
   ] satisfies GridColumn<number>[]
 }
 
+type SavedCell = { value: string; status: GridCellStatus }
+
+function useMockEdits(t: Translate, record: (row: number) => string) {
+  const [cells, setCells] = useState(new Map<string, SavedCell>())
+  const [hold, setHold] = useState<{
+    pending: Promise<void>
+    release: () => void
+  }>()
+  const [message, setMessage] = useState(t('gridFailure'))
+  const [fail, setFail] = useState(false)
+  function toggleDelay() {
+    if (hold) {
+      hold.release()
+      setHold(undefined)
+      return
+    }
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    setHold({ pending, release })
+  }
+  async function onCellCommit({
+    rowId,
+    columnId,
+    value,
+    previous,
+  }: GridCellCommit) {
+    const key = rowId + ':' + columnId
+    setCells((current) =>
+      new Map(current).set(key, { value, status: 'pending' }),
+    )
+    setFail(false)
+    await (hold?.pending ?? Promise.resolve())
+    setCells((current) =>
+      new Map(current).set(
+        key,
+        fail
+          ? { value: previous, status: { error: message } }
+          : { value, status: undefined },
+      ),
+    )
+  }
+  return {
+    cells,
+    props: {
+      resultKey: 'editable',
+      layoutRevision: 1,
+      canEdit: (row: number) => row !== 1,
+      pendingLabel: t('gridSaving'),
+      cellStatus: (rowId: string, columnId: string) =>
+        cells.get(rowId + ':' + columnId)?.status,
+      formatCommitError: ({
+        row,
+        header,
+        error,
+      }: GridCommitErrorContext<number>) =>
+        t('gridCommitError', { record: record(row), header, error }),
+      editDiscardedText: (header: string) => t('gridDiscarded', { header }),
+      onCellCommit,
+    },
+    controls: (
+      <>
+        <Input
+          label={t('gridFailureMessage')}
+          value={message}
+          onChange={setMessage}
+        />
+        <Button onClick={toggleDelay}>
+          {t(hold ? 'gridReleaseSaves' : 'gridHoldSaves')}
+        </Button>
+        <Button
+          onClick={() => {
+            setFail(!fail)
+          }}
+        >
+          {t(fail ? 'gridUndoFailure' : 'gridFailNext')}
+        </Button>
+      </>
+    ),
+  }
+}
+
 function Fixture({
   example,
   onOpenRow,
@@ -378,16 +466,69 @@ function Fixture({
     setCollapsed(next)
   }
   const record = (row: number) => t('gridRecord', { id: String(1001 + row) })
+  const edits = useMockEdits(t, record)
   const title = (row: number) => {
+    const saved = edits.cells.get(String(row) + ':title')
+    if (saved) return saved.value
     const name = t(pick(titles, row))
     return row < titles.length
       ? name
       : t('gridUnique', { title: name, record: record(row) })
   }
-  const columns = fixtureColumns(t, example, title, record, (row) => {
+  const open = (row: number) => {
     setOpened(row)
     onOpenRow(row)
-  }).map((column) => ({
+  }
+  const milestone = (row: number) =>
+    edits.cells.get(String(row) + ':milestone')?.value ??
+    t(row < 10 ? 'gridBeta' : 'gridLaunch')
+  const editableColumns: GridColumn<number>[] = [
+    {
+      id: 'title',
+      header: t('gridTitle'),
+      width: 300,
+      minWidth: 180,
+      maxWidth: 560,
+      rowHeader: true,
+      pinned: 'start',
+      cell: (row) => ({
+        kind: 'link',
+        text: title(row),
+        onOpen: () => {
+          open(row)
+        },
+      }),
+      edit: { kind: 'text', value: title },
+    },
+    {
+      id: 'milestone',
+      header: t('gridMilestone'),
+      width: 240,
+      minWidth: 140,
+      maxWidth: 420,
+      cell: (row) => ({ kind: 'text', text: milestone(row) }),
+      edit: {
+        kind: 'text',
+        value: milestone,
+        maxLength: 12,
+        validate: (value) =>
+          value.trim() === '' ? t('gridMilestoneRequired') : undefined,
+      },
+    },
+    {
+      id: 'id',
+      header: t('gridId'),
+      width: 148,
+      minWidth: 140,
+      maxWidth: 420,
+      cell: (row) => ({ kind: 'text', text: record(row) }),
+    },
+  ]
+  const columns = (
+    example === 'editable'
+      ? editableColumns
+      : fixtureColumns(t, example, title, record, open)
+  ).map((column) => ({
     ...column,
     width: widths.get(column.id) ?? column.width,
   }))
@@ -403,38 +544,54 @@ function Fixture({
       : example === 'tree'
         ? t('gridHierarchy')
         : t('gridItemsTitle')
+  const shared = {
+    label,
+    columns,
+    rowCount: rows?.length ?? (example === 'empty' ? 0 : limit),
+    getRow: (index) => {
+      if (rows !== undefined) return rows.at(index)
+      if (example === 'loading' && !loaded && index >= 50) return undefined
+      return item(index)
+    },
+    tree: example === 'tree',
+    onRangeChange,
+    selection,
+    onSelectionChange: setSelection,
+    selectRowLabel: (row) => t('gridSelectRow', { title: title(row) }),
+    onGroupToggle: toggle,
+    onExpandToggle: toggle,
+    onColumnResize: (id, width) => {
+      setWidths(new Map(widths).set(id, width))
+      onColumnResize(id, width)
+    },
+    resizeLabel: (header) => t('gridResize', { header }),
+    emptyText: t(example === 'empty' ? 'gridEmpty' : 'gridBlank'),
+    rowNumbers: example !== 'empty',
+    formatRowNumber: (value) => t('metricNumber', { value }),
+    formatCount,
+    selectionHeader: t('gridSelection'),
+    resizeMenu: (header) => t('gridColumnMenu', { header }),
+    narrowLabel: t('gridNarrow'),
+    widenLabel: t('gridWiden'),
+  } satisfies GridProps<number>
   return (
     <>
-      <Grid
-        label={label}
-        columns={columns}
-        rowCount={rows?.length ?? (example === 'empty' ? 0 : limit)}
-        getRow={(index) => {
-          if (rows !== undefined) return rows.at(index)
-          if (example === 'loading' && !loaded && index >= 50) return undefined
-          return item(index)
-        }}
-        tree={example === 'tree'}
-        onRangeChange={onRangeChange}
-        selection={selection}
-        onSelectionChange={setSelection}
-        selectRowLabel={(row) => t('gridSelectRow', { title: title(row) })}
-        onGroupToggle={toggle}
-        onExpandToggle={toggle}
-        onColumnResize={(id, width) => {
-          setWidths(new Map(widths).set(id, width))
-          onColumnResize(id, width)
-        }}
-        resizeLabel={(header) => t('gridResize', { header })}
-        emptyText={t(example === 'empty' ? 'gridEmpty' : 'gridBlank')}
-        rowNumbers={example !== 'empty'}
-        formatRowNumber={(value) => t('metricNumber', { value })}
-        formatCount={formatCount}
-        selectionHeader={t('gridSelection')}
-        resizeMenu={(header) => t('gridColumnMenu', { header })}
-        narrowLabel={t('gridNarrow')}
-        widenLabel={t('gridWiden')}
-      />
+      {example === 'editable' ? (
+        <Grid
+          {...shared}
+          resultKey={edits.props.resultKey}
+          layoutRevision={edits.props.layoutRevision}
+          onCellCommit={edits.props.onCellCommit}
+          canEdit={edits.props.canEdit}
+          pendingLabel={edits.props.pendingLabel}
+          cellStatus={edits.props.cellStatus}
+          formatCommitError={edits.props.formatCommitError}
+          editDiscardedText={edits.props.editDiscardedText}
+        />
+      ) : (
+        <Grid {...shared} />
+      )}
+      {example === 'editable' && edits.controls}
       {example === 'loading' && (
         <>
           <Button
@@ -613,6 +770,8 @@ export const WorkItems: Story = {
     await expect(checkbox).not.toBeChecked()
     const handle = canvas.getAllByRole('separator').at(0)
     await userEvent.keyboard('{F2}')
+    await expect(grid).toHaveFocus()
+    await userEvent.keyboard('{Control>}{Home}{/Control}{F2}')
     await expect(handle).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}')
     await expect(handle).toHaveAttribute('aria-valuenow', '308')
@@ -826,6 +985,73 @@ export const Loading: Story = {
         [0, count],
       ])
     }
+  },
+}
+export const Editable: Story = {
+  args: { example: 'editable' },
+  play: async ({ canvas, userEvent }) => {
+    const grid = canvas.getByRole('grid')
+    const row = await canvas.findByRole('row', { name: /WEB-1001/ })
+    const milestone = within(row).getByRole('cell', { name: 'Public beta' })
+    const failure = canvas.getByRole('button', { name: 'Fail next save' })
+    const delay = canvas.getByRole('button', { name: 'Hold saves' })
+    await userEvent.click(delay)
+    await userEvent.click(milestone)
+    await userEvent.keyboard('{ArrowLeft}{F2}')
+    const title = within(grid).getByRole('textbox', { name: 'Title' })
+    await expect(title).toHaveFocus()
+    await userEvent.keyboard('Discard{ArrowLeft}')
+    await fireEvent.scroll(grid, {
+      target: { scrollTop: Number.MAX_SAFE_INTEGER },
+    })
+    await canvas.findByText('WEB-11000')
+    await expect(title).toHaveFocus()
+    await userEvent.keyboard('X')
+    await expect(title).toHaveValue('DiscarXd')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => {
+      await expect(canvas.queryByText('WEB-11000')).toBeNull()
+    })
+    await expect(grid).toHaveFocus()
+    await expect(
+      within(row).getByText('Prepare the release plan'),
+    ).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}{Enter}')
+    const input = within(grid).getByRole('textbox', { name: 'Milestone' })
+    await expect(input).toHaveFocus()
+    await userEvent.clear(input)
+    await userEvent.keyboard('{Enter}{Tab}')
+    await expect(input).toHaveFocus()
+    await expect(input).toHaveAccessibleDescription('Milestone is required')
+    const outside = canvas.getByRole('textbox', { name: 'Failure message' })
+    await userEvent.click(outside)
+    await expect(outside).toHaveFocus()
+    await expect(input).toHaveValue('')
+    await userEvent.tab({ shift: true })
+    await expect(input).toHaveFocus()
+    await userEvent.keyboard('Alpha{Tab}')
+    await expect(grid).toHaveFocus()
+    await expect(milestone).toHaveTextContent('Alpha')
+    await expect(milestone).toHaveAttribute('aria-busy', 'true')
+    await userEvent.keyboard('{F2}')
+    await expect(grid).toHaveFocus()
+    await userEvent.click(delay)
+    await waitFor(async () => {
+      await expect(milestone).not.toHaveAttribute('aria-busy', 'true')
+    })
+    await userEvent.click(delay)
+    await userEvent.click(failure)
+    await userEvent.click(milestone)
+    await userEvent.keyboard('Beta{Enter}')
+    await expect(milestone).toHaveTextContent('Beta')
+    await expect(grid).toHaveFocus()
+    await userEvent.click(delay)
+    await waitFor(async () => {
+      await expect(milestone).toHaveTextContent('Alpha')
+      await expect(canvas.getByRole('status')).toHaveTextContent(
+        'WEB-1001, Milestone: Save failed',
+      )
+    })
   },
 }
 export const Empty: Story = {

@@ -244,6 +244,34 @@ pair(
   'function f(el:HTMLElement){return el}',
   'function f(){return ^~window.matchMedia("(prefers-reduced-motion: reduce)").matches}',
 )
+const gridEditor = 'packages/ui/src/grid-editor.tsx'
+const gridEditorOk =
+  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing}'
+for (const bad of [
+  'function f(el:HTMLInputElement){^el.setSelectionRange(0,1)}',
+  'function f(el:HTMLInputElement){^el.blur()}',
+  'function f(el:HTMLInputElement){return ^el.value}',
+  'function f(el:HTMLInputElement){^el.setPointerCapture(1)}',
+  'function f(e:KeyboardEvent){return ^e.key}',
+  'function f(e:KeyboardEvent){^e.preventDefault()}',
+  'function f(c:AbortController){^c.abort()}',
+])
+  pair(gridEditor, gridEditorOk, bad)
+for (const bad of [
+  'function f(el:HTMLInputElement){^el.select()}',
+  'function f(e:KeyboardEvent){return ^e.isComposing}',
+])
+  pair(ui, '<div ref={el=>{el?.focus()}}/>', bad)
+pair(
+  'packages/grid/src/refs.ts',
+  'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}',
+  'function f(e:^KeyboardEvent){return ^e.isComposing}',
+)
+pair(
+  'packages/grid/src/refs.ts',
+  'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}',
+  'function f(el:^HTMLInputElement){^el.select()}',
+)
 for (const owner of ['grid', 'timeline']) {
   const file = 'packages/' + owner + '/src/'
   const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'

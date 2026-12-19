@@ -1,21 +1,5 @@
 export { Timeline } from './timeline'
 export {
-  addDays,
-  compareDates,
-  dateFromDayNumber,
-  dayNumber,
-  dayOfWeek,
-  daysInMonth,
-  diffDays,
-  formatCalendarDate,
-  isLeapYear,
-  isValidDate,
-  isWeekend,
-  parseCalendarDate,
-  type CalendarDate,
-  type Weekday,
-} from './calendar'
-export {
   barRect,
   clipIntervalToRange,
   dateToX,
@@ -76,7 +60,6 @@ export type {
   TimelineBarDetail,
   TimelineBarNode,
   TimelineBarOwner,
-  TimelineCalendar,
   TimelineGridConfig,
   TimelineItemProps,
   TimelineItemRow,
