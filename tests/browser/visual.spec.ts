@@ -1426,6 +1426,13 @@ async function reach(page: Page, target: Locator) {
   })
 }
 async function settleScroll(scroller: Locator) {
+  // WebKit can need more than the time limit below for the first frame of a page.
+  await scroller.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve)
+      }),
+  )
   await expect
     .poll(() =>
       scroller.evaluate(async (element) => {
