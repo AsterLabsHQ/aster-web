@@ -16,6 +16,7 @@
   "gridCancel": "Cancel",
   "gridSkipped_one": "Skipped {{count, number}} cell",
   "gridSkipped_other": "Skipped {{count, number}} cells",
+  "gridUnreadable": "Could not read the clipboard.",
   "gridSelectRow": "Select {{title}}",
   "gridResize": "Resize {{header}}",
   "gridColumnMenu": "Column options for {{header}}",

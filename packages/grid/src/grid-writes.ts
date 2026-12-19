@@ -1,15 +1,21 @@
 import { useGridClipboard, type useGridFocus } from '@aster/ui'
 import { useLayoutEffect, useState, type KeyboardEvent } from 'react'
-import { clearCells, fillCells, pasteWindow, type Bounds } from './bulk'
+import {
+  clearCells,
+  fillCells,
+  pasteWindow,
+  sameSelection,
+  type Bounds,
+} from './bulk'
 import type { copyCells } from './clipboard'
 import type { GridEditSnapshot } from './editing'
 import type { Cell } from './navigation'
-import { planPaste, type ClipboardInput } from './paste'
+import { planPaste, resolvePeople, type ClipboardInput } from './paste'
 import { parsePaste } from './paste-job'
 import { afterPause } from './paste-status'
 import { createSearch } from './person-search'
 import { corner, type RangeSource, type CellRange } from './range'
-import type { GridCommit, GridPerson, GridProps } from './types'
+import type { GridCommit, GridSkippedCell, GridProps } from './types'
 import { write, type Proposal } from './write'
 
 function startPaste() {
@@ -41,7 +47,14 @@ export function useGridWrites<Row>(
   const [resolving, setResolving] = useState(false)
   const [session] = useState(() => {
     let pending: ReturnType<typeof startPaste> | undefined
-    let latest = { source, apply, select }
+    let latest = {
+      source,
+      apply,
+      select,
+      anchor,
+      current,
+      onSkip: props.onSkip,
+    }
     return {
       bind(next: typeof latest) {
         latest = next
@@ -64,7 +77,14 @@ export function useGridWrites<Row>(
   })
   const { cancel } = session
   useLayoutEffect(() => {
-    session.bind({ source, apply, select })
+    session.bind({
+      source,
+      apply,
+      select,
+      anchor,
+      current,
+      onSkip: props.onSkip,
+    })
   })
   useLayoutEffect(
     () => () => {
@@ -76,6 +96,7 @@ export function useGridWrites<Row>(
     origin: GridCommit['origin'],
     proposals: readonly Proposal[],
     outside = 0,
+    changed: readonly GridSkippedCell[] = [],
   ) {
     const { cells, skipped } = write(snapshot, proposals)
     const [first, ...rest] = cells
@@ -84,39 +105,62 @@ export function useGridWrites<Row>(
         { origin, cells: [first, ...rest] },
         new Set(proposals.map((p) => p.rowIndex)),
       )
-    if (skipped.length || outside)
-      props.onSkip?.({ origin, cells: skipped, outside })
+    if (skipped.length || outside || changed.length)
+      props.onSkip?.({
+        origin,
+        cells: [...skipped, ...changed],
+        outside,
+        unreadable: false,
+      })
   }
   async function paste(input: ClipboardInput) {
     cancel()
     if (!corner(source, anchor)) return
     const range = current()
-    const { captured, unchanged } = pasteWindow(
+    const { captured, captureValues } = pasteWindow(
       source,
       range?.top ?? anchor.row,
       range?.left ?? anchor.column,
     )
+    const recheck = captureValues()
     const task = session.begin()
     try {
-      const doc = await parsePaste(input, task.signal)
-      if (!doc || !session.active(task)) return
+      const doc = await parsePaste(input, task.signal).catch(() => undefined)
+      if (!session.active(task)) return
+      if (!doc) {
+        session.read().onSkip?.({
+          origin: 'paste',
+          cells: [],
+          outside: 0,
+          unreadable: true,
+        })
+        return
+      }
       const plan = planPaste(captured, anchor, range, doc, snapshot.dates)
       if (!plan) return
-      let people: ReadonlyMap<string, GridPerson> = new Map()
-      if (plan.resolve && plan.names.length) {
+      if (plan.resolvers.size)
         task.delay(() => {
           setResolving(true)
         })
-        try {
-          people = await plan.resolve(plan.names, task.signal)
-        } catch {
-          // Names without a unique match are invalid. Other cells can still be written.
-        }
-      }
+      const people = await resolvePeople(plan.resolvers, task.signal)
+      if (task.signal.aborted) return
       const latest = session.read()
-      if (task.signal.aborted || !unchanged(latest.source, plan)) return
-      latest.apply('paste', plan.proposals(people), plan.outside)
-      latest.select(plan)
+      const { proposals, changed, moved } = recheck(
+        latest.source,
+        plan.proposals(people),
+      )
+      const selectPasted =
+        !moved &&
+        sameSelection(
+          captured,
+          anchor,
+          range,
+          latest.source,
+          latest.anchor,
+          latest.current(),
+        )
+      latest.apply('paste', proposals, plan.outside, changed)
+      if (selectPasted) latest.select(plan)
     } finally {
       cancel(task)
     }

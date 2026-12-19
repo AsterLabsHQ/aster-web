@@ -16,6 +16,7 @@
   "gridCancel": "取消",
   "gridSkipped_one": "已跳过 {{count, number}} 个单元格",
   "gridSkipped_other": "已跳过 {{count, number}} 个单元格",
+  "gridUnreadable": "无法读取剪贴板内容。",
   "gridSelectRow": "选择“{{title}}”",
   "gridResize": "调整“{{header}}”列宽",
   "gridColumnMenu": "“{{header}}”列选项",

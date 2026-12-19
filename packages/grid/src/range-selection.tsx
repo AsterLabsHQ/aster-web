@@ -43,9 +43,11 @@ function createSelection() {
     range: CellRange | undefined,
     preview?: CellRange,
   ) {
-    far = range && corner(source, range.far)
+    // A single fill source has no far corner until the fill is committed.
+    const single = range?.rows === 1 && range.left === range.right
+    far = range && !single ? corner(source, range.far) : undefined
     const next = new Map<number, Band>()
-    if (range) {
+    if (range && (!single || preview)) {
       const area = preview ?? range
       for (let row = area.top; row <= area.bottom; row++) {
         const edges = rangeBand(source, area, row)
@@ -73,7 +75,7 @@ function createSelection() {
   return {
     subscribe,
     publish,
-    hasRange: () => far !== undefined,
+    hasRange: () => bands.size !== 0,
     corner: () => far,
     band: (row: number) => bands.get(row),
   }
@@ -273,16 +275,18 @@ export function useRangeSelection<Row>(
     if (gesture?.original && gesture.fill) {
       const area = gesture.preview ?? gesture.fill
       const { unchanged } = pasteWindow(gesture.original, area.top, area.left)
-      if (!range || !unchanged(source, area)) {
+      if (!unchanged(source, area)) {
         pointer.end()
         stop()
       }
     }
-    if (range) selection.publish(source, range, pointer.read()?.preview)
     if (!identity || (far && !range)) {
       collapse()
       pointer.end()
       stop()
+    } else if (range || gesture?.fill) {
+      const drag = pointer.read()
+      selection.publish(source, drag?.fill ?? range, drag?.preview)
     }
   }, [selection, source, anchor, identity, collapse, pointer, stop])
 
@@ -295,8 +299,14 @@ export function useRangeSelection<Row>(
     stop()
   }
   function beginFill(event: PointerEvent) {
-    const range = current()
-    if (!range) return
+    const range = current() ?? {
+      far: anchor,
+      top: anchor.row,
+      bottom: anchor.row,
+      left: anchor.column,
+      right: anchor.column,
+      rows: 1,
+    }
     pointer.suppress(true)
     pointer.begin(event.pointerId, source.resultKey, range, source)
   }

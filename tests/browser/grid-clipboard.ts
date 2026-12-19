@@ -1,17 +1,21 @@
 import { expect, type Page } from '@playwright/test'
+import { expectActive } from './grid-editing'
 import { cell, selected } from './grid-ranges'
 
-async function pasteText(page: Page, text: string) {
-  await page.evaluate((value) => {
-    const event = new ClipboardEvent('paste', {
-      bubbles: true,
-      cancelable: true,
-    })
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    Object.defineProperty(event, 'clipboardData', { value: data })
-    document.body.dispatchEvent(event)
-  }, text)
+async function pasteText(page: Page, text: string, type = 'text/plain') {
+  await page.evaluate(
+    ({ value, format }) => {
+      const event = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+      })
+      const data = new DataTransfer()
+      data.setData(format, value)
+      Object.defineProperty(event, 'clipboardData', { value: data })
+      document.body.dispatchEvent(event)
+    },
+    { value: text, format: type },
+  )
 }
 
 async function transfer(page: Page, browser: string, type: 'cut' | 'copy') {
@@ -152,12 +156,82 @@ export async function checkPasteCancellation(page: Page) {
   await expect(page.getByText('Skipped 1 cell', { exact: true })).toBeVisible()
 }
 
+export async function checkClipboardInput(page: Page) {
+  const grid = await start(page, 0)
+  const title = cell(grid, 0, 2)
+  const notice = page.getByText('Could not read the clipboard.')
+  await pasteText(page, '{', 'application/x-aster-cells+json')
+  await expect(notice).toBeVisible()
+  await expect(title).toContainText('Prepare the release plan')
+  await pasteText(page, '"Foo" is broken\t"abc')
+  await expect(title).toContainText('"Foo" is broken')
+  await expect(cell(grid, 0, 3)).toContainText('"abc')
+  await expect(notice).toBeHidden()
+  await pasteText(page, 'image', 'image/png')
+  await expect(notice).toBeVisible()
+  await expect(title).toContainText('"Foo" is broken')
+}
+
+export async function checkLatePaste(page: Page) {
+  await page.getByRole('button', { name: 'Hold searches' }).click()
+  const grid = await start(page, 0, 3)
+  const milestone = cell(grid, 0, 3)
+  await pasteText(page, 'Sprint')
+  await expect(milestone).toContainText('Sprint')
+  await pasteText(page, 'Phase\tDone\tWeb\tLeo Park\tMaya Patel')
+  await expect(
+    page.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page
+    .getByRole('button', { name: 'Undo', exact: true })
+    .dispatchEvent('click')
+  await expect(milestone).toContainText('Public beta')
+  await page
+    .getByRole('button', { name: 'Release all searches' })
+    .dispatchEvent('click')
+  await expect(cell(grid, 0, 6)).toContainText('Leo Park')
+  // Only the reviewer directory has a single match for this name.
+  await expect(cell(grid, 0, 7)).toHaveAccessibleName(
+    'Participants: Maya Patel',
+  )
+  await expect(page.getByText('Skipped 1 cell', { exact: true })).toBeVisible()
+  await expect(milestone).toContainText('Public beta')
+  await expectActive(grid, cell(grid, 0, 2))
+  await expect(selected(grid)).toHaveCount(2)
+  await expect(cell(grid, 1, 2)).toHaveAttribute('aria-selected', 'true')
+}
+
 async function drag(page: Page) {
   const grid = page.getByRole('grid')
   await grid.locator('[data-grid-fill]').hover()
   await page.mouse.down()
   await cell(grid, 7, 2).hover()
   await expect(cell(grid, 7, 2)).toHaveAttribute('data-grid-filling', '')
+}
+
+export async function checkSingleFill(page: Page) {
+  const grid = await start(page, 1)
+  const handle = grid.locator('[data-grid-fill]')
+  await expect(handle).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  await expect(handle).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  const status = cell(grid, 2, 4)
+  await expect(status.locator('[data-grid-fill]')).toBeVisible()
+  expect(await handle.boundingBox()).toMatchObject({ width: 14, height: 14 })
+  await status.locator('[data-grid-edit-affordance]').click()
+  await expect(page.getByRole('combobox')).toBeFocused()
+  await expect(handle).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await start(page, 3)
+  await drag(page)
+  await page.mouse.up()
+  for (let row = 4; row <= 7; row++)
+    await expect(cell(grid, row, 2)).toContainText('Set default views')
+  await expect(selected(grid)).toHaveCount(5)
 }
 
 export async function checkFilling(page: Page) {

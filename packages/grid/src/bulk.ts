@@ -1,4 +1,4 @@
-import type { DisplayRow } from './types'
+import type { DisplayRow, GridColumn, GridSkippedCell } from './types'
 import { columnKind } from './clipboard'
 import type { Cell } from './navigation'
 import { corner, extendRange, type CellRange, type RangeSource } from './range'
@@ -85,6 +85,49 @@ export function fillCells<Row>(
   return proposals
 }
 
+function sameColumn<Row>(before: GridColumn<Row>, after: GridColumn<Row>) {
+  if (
+    before.id !== after.id ||
+    columnKind(before) !== columnKind(after) ||
+    Boolean(before.edit) !== Boolean(after.edit)
+  )
+    return false
+  const a = before.edit,
+    b = after.edit
+  if (a?.kind !== 'options' || b?.kind !== 'options' || a.choices === b.choices)
+    return true
+  const labels = new Map(b.choices.map((choice) => [choice.id, choice.label]))
+  return (
+    a.choices.length === b.choices.length &&
+    a.choices.every(({ id, label }) => labels.get(id) === label)
+  )
+}
+
+export function sameSelection<Row>(
+  source: RangeSource<Row>,
+  anchor: Cell,
+  range: CellRange | undefined,
+  latest: RangeSource<Row>,
+  active: Cell,
+  selected: CellRange | undefined,
+) {
+  function matches(a: Cell, b: Cell) {
+    const first = corner(source, a),
+      last = corner(latest, b)
+    return (
+      a.row === b.row &&
+      a.column === b.column &&
+      first !== undefined &&
+      first.rowId === last?.rowId &&
+      first.columnId === last.columnId
+    )
+  }
+  return (
+    matches(anchor, active) &&
+    (range && selected ? matches(range.far, selected.far) : range === selected)
+  )
+}
+
 // Capture the loaded window before parsing leaves the main thread.
 export function pasteWindow<Row>(
   source: RangeSource<Row>,
@@ -105,28 +148,9 @@ export function pasteWindow<Row>(
     if (latest.resultKey !== source.resultKey || bottom >= latest.rowCount)
       return false
     for (let i = left - 1; i < right; i++) {
-      const a = source.columns.at(i)?.edit,
-        b = latest.columns.at(i)?.edit
       const before = source.columns.at(i),
         after = latest.columns.at(i)
-      if (
-        !before ||
-        !after ||
-        before.id !== after.id ||
-        columnKind(before) !== columnKind(after) ||
-        Boolean(a) !== Boolean(b)
-      )
-        return false
-      if (
-        a?.kind === 'options' &&
-        b?.kind === 'options' &&
-        (a.choices.length !== b.choices.length ||
-          a.choices.some(({ id, label }, j) => {
-            const choice = b.choices.at(j)
-            return id !== choice?.id || label !== choice.label
-          }))
-      )
-        return false
+      if (!before || !after || !sameColumn(before, after)) return false
     }
     for (let row = top; row <= bottom; row++) {
       const before = captured.getRow(row)
@@ -139,7 +163,6 @@ export function pasteWindow<Row>(
       )
         return false
       if (before.kind !== 'item' || after.kind !== 'item') continue
-      if (!Object.is(before.row, after.row)) return false
       for (let i = left - 1; i < right; i++) {
         const a = source.columns.at(i),
           b = latest.columns.at(i)
@@ -153,5 +176,84 @@ export function pasteWindow<Row>(
     }
     return true
   }
-  return { captured, unchanged }
+  function captureValues() {
+    const columns = source.columns.slice(left - 1)
+    const originals = rows.map((item) =>
+      item.kind === 'item'
+        ? {
+            id: item.id,
+            values: columns.map((column) => column.edit?.value(item.row)),
+          }
+        : undefined,
+    )
+    return (latest: RangeSource<Row>, proposed: readonly Proposal[]) => {
+      const indices = new Map(
+        latest.columns.map((column, i) => [column.id, i + 1]),
+      )
+      const fields = columns.map((column) => {
+        const index = indices.get(column.id)
+        const current =
+          index === undefined ? undefined : latest.columns.at(index - 1)
+        return current && index !== undefined && sameColumn(column, current)
+          ? { index, current }
+          : undefined
+      })
+      const changed: GridSkippedCell[] = []
+      const proposals: Proposal[] = []
+      let positions: Map<string, number> | undefined
+      function locate(id: string, index: number) {
+        if (positions) return positions.get(id)
+        if (index < latest.rowCount && latest.getRow(index)?.id === id)
+          return index
+        // Only a moved or missing row needs a search beyond the paste window.
+        positions = new Map()
+        const wanted = new Set(originals.map((row) => row?.id))
+        for (let i = 0; i < latest.rowCount; i++) {
+          const item = latest.getRow(i)
+          if (item?.kind === 'item' && wanted.has(item.id))
+            positions.set(item.id, i)
+        }
+        return positions.get(id)
+      }
+      let moved = false
+      for (const proposal of proposed) {
+        const original = originals.at(proposal.rowIndex - top)
+        const offset = proposal.columnIndex - left
+        const column = columns.at(offset)
+        if (!original || !column) continue
+        const field = fields.at(offset)
+        const rowIndex = locate(original.id, proposal.rowIndex)
+        const item =
+          rowIndex === undefined ? undefined : latest.getRow(rowIndex)
+        const previous = original.values.at(offset)
+        if (
+          rowIndex !== proposal.rowIndex ||
+          field?.index !== proposal.columnIndex
+        )
+          moved = true
+        if (
+          !field ||
+          rowIndex === undefined ||
+          item?.kind !== 'item' ||
+          item.id !== original.id ||
+          (field.current.edit &&
+            (previous === undefined ||
+              !sameValue(previous, field.current.edit.value(item.row))))
+        ) {
+          changed.push({
+            rowId: original.id,
+            columnId: column.id,
+            reason: 'changed',
+          })
+        } else
+          proposals.push({
+            rowIndex,
+            columnIndex: field.index,
+            value: proposal.value,
+          })
+      }
+      return { proposals, changed, moved }
+    }
+  }
+  return { captured, unchanged, captureValues }
 }

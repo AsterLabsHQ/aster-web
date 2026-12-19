@@ -7,6 +7,7 @@ import type {
   GridOptionsEdit,
   GridPerson,
   GridPersonEdit,
+  GridSearchSignal,
 } from './types'
 import { rowLimit } from './worker/limits'
 import type { ClipboardCell, ClipboardDocument } from './worker/paste'
@@ -14,8 +15,27 @@ import { clearValue, type Proposal } from './write'
 
 export { parseClipboard, type ClipboardInput } from './worker/paste'
 
-type Matches = ReadonlyMap<string, GridPerson>
+type Resolver = GridPersonEdit<unknown>['resolve']
+type People = ReadonlyMap<string, GridPerson>
+type Matches = ReadonlyMap<Resolver, People>
 type Conversion = Proposal['value'] | ((people: Matches) => Proposal['value'])
+
+export async function resolvePeople(
+  resolvers: ReadonlyMap<Resolver, ReadonlySet<string>>,
+  signal: GridSearchSignal,
+): Promise<Matches> {
+  const matches = new Map<Resolver, People>()
+  await Promise.all(
+    Array.from(resolvers, async ([resolve, names]) => {
+      try {
+        matches.set(resolve, await resolve([...names], signal))
+      } catch {
+        // Only cells using this directory lack matches.
+      }
+    }),
+  )
+  return matches
+}
 
 function parts(text: string, multiple: boolean | undefined) {
   return multiple === true
@@ -63,7 +83,7 @@ function convert<Row>(
   kind: ClipboardDocument['columns'][number],
   { text, value }: ClipboardCell,
   dates: Pick<GridDatesConfig, 'parse'> | undefined,
-  collect: (edit: GridPersonEdit<Row>, name: string) => void,
+  resolvers: Map<Resolver, Set<string>>,
 ): Conversion {
   const edit = column.edit
   if (!edit) return
@@ -80,12 +100,17 @@ function convert<Row>(
     case 'options':
       return options(edit, text, copied)
     case 'person': {
+      const { resolve } = edit
       const names = parts(text, edit.multiple)
-      for (const name of names) collect(edit, name)
+      const requested = resolvers.get(resolve) ?? new Set<string>()
+      for (const name of names) requested.add(name)
+      resolvers.set(resolve, requested)
       return (people) => {
+        const directory = people.get(resolve)
+        if (!directory) return
         const matches: GridPerson[] = []
         for (const name of names) {
-          const person = people.get(name)
+          const person = directory.get(name)
           if (!person) return
           matches.push(person)
         }
@@ -116,12 +141,7 @@ export function planPaste<Row>(
     tile ? range.right : left + width - 1,
   )
   const count = tile ? range.rows : height
-  const names = new Set<string>()
-  let resolve: GridPersonEdit<Row>['resolve'] | undefined
-  function collect(edit: GridPersonEdit<Row>, name: string) {
-    resolve ??= edit.resolve
-    names.add(name)
-  }
+  const resolvers = new Map<Resolver, Set<string>>()
 
   // A repeated block converts each source cell just once per target column.
   const targets: {
@@ -158,7 +178,7 @@ export function planPaste<Row>(
       if (!cell || !kind || !column) continue
       const key = (index % height) * source.columns.length + columnIndex
       if (!converted.has(key))
-        converted.set(key, convert(column, kind, cell, dates, collect))
+        converted.set(key, convert(column, kind, cell, dates, resolvers))
       targets.push({
         rowIndex: bottom,
         columnIndex,
@@ -175,8 +195,7 @@ export function planPaste<Row>(
     bottom,
     right,
     outside,
-    names: [...names],
-    resolve,
+    resolvers,
     proposals(people: Matches): Proposal[] {
       return targets.map(({ rowIndex, columnIndex, conversion }) => ({
         rowIndex,

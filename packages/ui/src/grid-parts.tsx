@@ -749,7 +749,7 @@ export function GridCell({
     <span
       aria-hidden="true"
       data-grid-fill=""
-      className="absolute right-0 bottom-0 z-sticky size-6 cursor-grab"
+      className="absolute right-0 bottom-0 z-sticky size-3.5 cursor-crosshair"
       onPointerDown={startFill}
     >
       <span className="absolute right-0 bottom-0 size-2 bg-ring" />

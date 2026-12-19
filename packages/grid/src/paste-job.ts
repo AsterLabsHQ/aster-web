@@ -57,10 +57,14 @@ export async function parsePaste(
           : undefined,
       )
     })
-    worker.postMessage({
-      ...job,
-      type: 'parse',
-      input: selected,
-    } satisfies Message)
+    try {
+      worker.postMessage({
+        ...job,
+        type: 'parse',
+        input: selected,
+      } satisfies Message)
+    } catch {
+      finish()
+    }
   })
 }

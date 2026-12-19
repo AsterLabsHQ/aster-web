@@ -4,6 +4,7 @@ import {
   fillRange,
   fillCells,
   pasteWindow,
+  sameSelection,
 } from '../../packages/grid/src/bulk'
 import { copyCells } from '../../packages/grid/src/clipboard'
 import {
@@ -572,7 +573,119 @@ describe('writing a range', () => {
       { rowIndex: 10, columnIndex: 1, value: '6' },
     ])
   })
-  it('rechecks result, intermediate row ids, group positions, fields and values after resolving names', () => {
+  it('repeats a single cell down or up over groups', () => {
+    const single = { ...range, bottom: 3, rows: 1, far: start }
+    expect(fillCells(data, single, fillRange(data, single, 6))).toEqual(
+      [4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+    expect(fillCells(data, single, fillRange(data, single, 0))).toEqual(
+      [1, 0].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+  })
+  it('keeps a fill across a refetch and checks the two corners before selecting pasted cells', () => {
+    const input = {
+      ...data,
+      columns: [
+        {
+          ...column('A'),
+          copyText: undefined,
+          edit: {
+            kind: 'text' as const,
+            value: (row: { n: number }) => String(row.n),
+          },
+          cell: (row: { n: number }) => ({
+            kind: 'text' as const,
+            text: String(row.n),
+          }),
+        },
+      ],
+      getRow: (i: number) => ({ ...item(i), row: { n: i } }),
+    }
+    expect(pasteWindow(input, 3, 1).unchanged(input, range)).toBe(true)
+    expect(sameSelection(data, start, range, data, start, { ...range })).toBe(
+      true,
+    )
+    expect(sameSelection(data, start, range, data, start, undefined)).toBe(
+      false,
+    )
+    expect(
+      sameSelection(data, start, range, data, start, {
+        ...range,
+        far: cell(7, 1),
+      }),
+    ).toBe(false)
+    expect(
+      sameSelection(data, start, undefined, data, cell(4, 1), undefined),
+    ).toBe(false)
+    expect(sameSelection(data, start, undefined, data, start, undefined)).toBe(
+      true,
+    )
+    expect(
+      sameSelection(
+        data,
+        start,
+        undefined,
+        { ...data, getRow: () => item(0) },
+        start,
+        undefined,
+      ),
+    ).toBe(false)
+  })
+  it('checks each value separately and reports the original ids of lost targets', () => {
+    let first = 'old'
+    const a = {
+      ...column('A'),
+      edit: { kind: 'text' as const, value: () => first },
+    }
+    const b = { ...column('B'), edit: { kind: 'text' as const, value: String } }
+    const input = { ...data, columns: [a, b] }
+    const check = pasteWindow(input, 3, 1).captureValues()
+    const proposed = [3, 4].flatMap((rowIndex) =>
+      [1, 2].map((columnIndex) => ({ rowIndex, columnIndex, value: 'pasted' })),
+    )
+    first = 'new'
+    const changed = (rowId: string, columnId: string) => ({
+      rowId,
+      columnId,
+      reason: 'changed',
+    })
+    expect(
+      check(
+        { ...input, getRow: (i) => (i === 4 ? undefined : data.getRow(i)) },
+        proposed,
+      ),
+    ).toMatchObject({
+      proposals: [proposed[1]],
+      changed: [changed('3', 'A'), changed('4', 'A'), changed('4', 'B')],
+    })
+    first = 'old'
+    for (const fields of [
+      [a],
+      [
+        a,
+        {
+          ...column('B'),
+          edit: { kind: 'dateRange' as const, value: () => ({}) },
+        },
+      ],
+    ]) {
+      expect(check({ ...input, columns: fields }, proposed)).toMatchObject({
+        proposals: [proposed[0], proposed[2]],
+        changed: [changed('3', 'B'), changed('4', 'B')],
+      })
+    }
+    expect(
+      check(
+        { ...input, getRow: (i) => data.getRow(i === 3 ? 4 : i === 4 ? 3 : i) },
+        proposed,
+      ),
+    ).toEqual({
+      changed: [],
+      moved: true,
+      proposals: proposed.map((p) => ({ ...p, rowIndex: 7 - p.rowIndex })),
+    })
+  })
+  it('stops a fill when the result, group positions, fields or values change', () => {
     const { unchanged } = pasteWindow(data, 3, 1)
     expect(unchanged(data, range)).toBe(true)
     for (const change of [

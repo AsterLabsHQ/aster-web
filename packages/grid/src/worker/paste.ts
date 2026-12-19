@@ -137,6 +137,19 @@ function textDocument(rows: ClipboardCell[][]): ClipboardDocument | undefined {
   }
 }
 
+function quotedEnd(text: string, start: number) {
+  if (text.at(start) !== '"') return
+  let next = start + 1
+  for (;;) {
+    const quote = text.indexOf('"', next)
+    if (quote < 0) return
+    const end = quote + 1
+    if (end === text.length || /[\r\n\t]/.test(text.charAt(end))) return end
+    if (text.at(end) !== '"') return
+    next = end + 1
+  }
+}
+
 function plain(text: string) {
   const rows: ClipboardCell[][] = []
   let row: ClipboardCell[] = []
@@ -145,20 +158,12 @@ function plain(text: string) {
   // Tabs and line breaks are separators only outside a quoted field.
   do {
     if (++count > maxCells || row.length >= maxColumns) return
-    let end = start
+    let end = quotedEnd(text, start)
     let content: string
-    if (text.at(start) === '"') {
-      end = start + 1
-      for (;;) {
-        const quote = text.indexOf('"', end)
-        if (quote < 0) return
-        end = quote + 1
-        if (text.at(end) !== '"') break
-        end++
-      }
-      if (end !== text.length && !/[\r\n\t]/.test(text.charAt(end))) return
+    if (end !== undefined) {
       content = text.slice(start + 1, end - 1).replaceAll('""', '"')
     } else {
+      end = start
       while (end < text.length && !/[\t\r\n]/.test(text.charAt(end))) end++
       content = text.slice(start, end)
     }

@@ -397,7 +397,7 @@ function useMockEdits(
   const [cells, setCells] = useState(new Map<string, GridCellCommit>())
   const [statuses, setStatuses] = useState(new Map<string, GridCellStatus>())
   const [history] = useState(() => createHistory<GridCommit['cells']>())
-  const [skipped, setSkipped] = useState(0)
+  const [notice, setNotice] = useState('')
   const [conflict, setConflict] = useState(false)
   function text(row: number, column: string) {
     const saved = cells.get(String(row) + ':' + column)
@@ -470,7 +470,7 @@ function useMockEdits(
     })
   }
   async function onCommit({ cells: changes }: GridCommit) {
-    setSkipped(0)
+    setNotice('')
     setConflict(false)
     if (hold || fail) {
       save(changes, 'pending')
@@ -505,18 +505,22 @@ function useMockEdits(
     }
     setConflict(false)
     save(batch, undefined)
-    setSkipped(0)
+    setNotice('')
   }
   return {
     cells,
     text,
-    skipped,
+    notice,
     firstRemoved,
     props: {
       pasteLabels: usePasteLabels(),
       onCommit,
-      onSkip: ({ cells: missed, outside }: GridSkipped) => {
-        setSkipped(missed.length + outside)
+      onSkip: ({ cells: missed, outside, unreadable }: GridSkipped) => {
+        setNotice(
+          unreadable
+            ? t('gridUnreadable')
+            : t('gridSkipped', { count: missed.length + outside }),
+        )
       },
       onUndo: () => {
         replay('undo')
@@ -819,9 +823,7 @@ function Fixture({
         <Inline className="gap-2">
           <Button onClick={edits.props.onUndo}>{t('gridUndo')}</Button>
           <Button onClick={edits.props.onRedo}>{t('gridRedo')}</Button>
-          {edits.skipped > 0 && (
-            <output>{t('gridSkipped', { count: edits.skipped })}</output>
-          )}
+          {edits.notice && <output>{edits.notice}</output>}
         </Inline>
       )}
       {example === 'dates' && dateColumns.controls}

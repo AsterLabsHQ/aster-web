@@ -860,13 +860,14 @@ type GridCommit = {
 type GridSkippedCell = {
   readonly rowId: string
   readonly columnId: string
-  readonly reason: 'read-only' | 'pending' | 'invalid'
+  readonly reason: 'read-only' | 'pending' | 'invalid' | 'changed'
   readonly message?: string | undefined // from `validate`, for 'invalid'
 }
 
 type GridSkipped = {
   readonly origin: GridCommit['origin']
   readonly cells: readonly GridSkippedCell[]
+  readonly unreadable: boolean
   readonly outside: number // pasted cells past the last column, row or the row limit
 }
 
@@ -901,21 +902,25 @@ readonly parse: (text: string) => GridDateRangeValue | undefined
 | `Ctrl` + `Z`                         | `onUndo`                              |
 | `Ctrl` + `Shift` + `Z`, `Ctrl` + `Y` | `onRedo`                              |
 
-**Where a paste goes.** It starts at the top left cell of the range. One copied cell fills the whole range. A block fills a range whose rows and columns are both multiples of the block. In every other case the block is pasted once. Group rows are passed over, and the next line goes to the next item row. The range then covers the pasted cells. A paste never adds rows.
+**Where a paste goes.** It starts at the top left cell of the range. One copied cell fills the whole range. A block fills a range whose rows and columns are both multiples of the block. In every other case the block is pasted once. Group rows are passed over, and the next line goes to the next item row. Select the pasted cells only if the active cell and the range have stayed in place and the targets still occupy the same rectangle. A paste never adds rows.
 
-**Input.** Read the Aster format first, then plain text, then the first simple HTML table without merged cells. Use only the first available format. Ignore malformed data. The worker reads table text without mounting any markup. Missing cells in short rows leave their targets alone. Reject inputs above 16,777,216 UTF-16 code units, 16,384 columns or 100,000 cells. Aster data also has the 500-row limit. Cut leaves cells alone if the grid could not paste the resulting Aster data.
+**Input.** Read the Aster format first, then plain text, then the first simple HTML table without merged cells. Use only the first available format. A leading quote opens a quoted field only if the closing quote comes just before a tab, line break or the end. Otherwise read the field literally up to the next separator. The worker reads table text without mounting any markup. Missing cells in short rows leave their targets alone. Reject inputs above 16,777,216 UTF-16 code units, 16,384 columns or 100,000 cells. Aster data also has the 500-row limit. Cut leaves cells alone if the grid could not paste the resulting Aster data.
+
+If the clipboard has no supported format, the chosen data is malformed or too large, or the worker fails, call `onSkip` with `origin: 'paste'`, `cells: []`, `outside: 0` and `unreadable: true`. Every other skip has `unreadable: false`. Canceling a paste reports nothing.
 
 **How text becomes a value.** The Aster format wins when the kind matches. A copied option id must exist in the target column, or else its label is used. All other content goes through its text:
 
 - **text:** as it is, with line breaks turned into spaces. Text that is too long is skipped as invalid, never cut off.
 - **options:** by label, ignoring case and outer spaces. A multiple value is split at commas, also at the Chinese `，` and `、`. One unknown label makes the cell invalid.
-- **person:** by exact name through one `resolve` call for all distinct names. A name with no match or several is invalid.
+- **person:** by exact name. Call each distinct `resolve` function once with the unique names from its columns. Start all calls together. A name with no match or several is invalid.
 - **dateRange:** through `dates.parse`.
 - Empty text clears the cell.
 
-**While names are resolved,** a small status with `resolving` and a **Cancel** button floats at the bottom of the grid after 300 ms. `Escape`, an edit, another paste and a new `resultKey` cancel the paste. A rejected `resolve` makes its cells invalid. Person columns share one directory. The grid uses the first matching column's resolver. Before writing, it checks the target row and column ids, kinds and original values again. A missing, moved or changed target cancels the whole paste. Keep the row value stable while its data is unchanged and replace it when the data changes.
+**While names are resolved,** a small status with `resolving` and a **Cancel** button floats at the bottom of the grid after 300 ms. `Escape`, an edit, another paste and a new `resultKey` cancel the paste. A failed lookup makes only its own cells invalid.
 
-**Filling.** A handle sits at the bottom right corner of the range in editable grids. Dragging it up or down repeats the values of the range over the rows it passes. It copies and never continues a series. Filling upwards starts with the last source row. Only new rows are written. The outline is dashed over the preview. `Ctrl` + `D` and pasting one cell into a range do the same without a drag.
+Before writing, find each row and column by id again. Follow a moved row if its cell still has the original value. A new row object alone makes no difference. Report each changed value, missing or unloaded row, missing column or changed column kind as `changed` using the original ids. Keep the other cells and check their current permissions and validation rules.
+
+**Filling.** In a standalone editable grid, the fill handle sits inside the bottom right corner of a range or a single editable active cell. Hide it during editing, on a single pending cell and in the timeline. Its 14 × 14 px target leaves the edit arrow accessible. A refetch with the same ids and values keeps the drag in progress. Dragging it up or down repeats the values of the range over the rows it passes. It copies and never continues a series. Filling upwards starts with the last source row. Only new rows are written. The outline is dashed over the preview. `Ctrl` + `D` and pasting one cell into a range do the same without a drag.
 
 **Undo belongs to the caller**, because one history also covers schedule changes and edits outside the grid.
 

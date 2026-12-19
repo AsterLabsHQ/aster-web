@@ -662,6 +662,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     if (gesture) fill(gesture.range, gesture.extended)
   }
   function onFill(event: React.PointerEvent) {
+    bindAnchor()
     root.focus(false)
     if (event.isTrusted) root.capture(event.pointerId)
     beginFill(event)
@@ -696,6 +697,7 @@ export function Grid<Row>(props: GridProps<Row>) {
             origin: 'edit',
             cells: [effect.skipped],
             outside: 0,
+            unreadable: false,
           })
           break
         case 'announce-discarded':
@@ -872,6 +874,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   }
 
   function move(row: number, column: number) {
+    interruptDrag()
     if (row >= 0 && props.getRow(row)?.kind === 'group') column = 0
     updateCursor(row, column)
     revealCell(row, column)
@@ -1382,6 +1385,13 @@ export function Grid<Row>(props: GridProps<Row>) {
         !isPending
       const editableText = editable && c.rowHeader !== true && !isPending
       const isCellActive = active && column === activeColumn
+      const fillHandle =
+        !embedded &&
+        !editing &&
+        editSnapshot.enabled &&
+        (band
+          ? band.handle === true && column === band.right
+          : isCellActive && editable && !isPending)
 
       function activate(event: React.PointerEvent) {
         if (editSession.status === 'editing') {
@@ -1442,11 +1452,7 @@ export function Grid<Row>(props: GridProps<Row>) {
             column >= band.left &&
             column <= band.right
           }
-          onFill={
-            props.onCommit && band?.handle === true && column === band.right
-              ? onFill
-              : undefined
-          }
+          onFill={fillHandle ? onFill : undefined}
           editing={isEditingCell}
           readOnly={isReadOnly}
           busy={isPending}

@@ -1434,8 +1434,12 @@ function Fixture({
           onRedo: () => {
             replay('redo')
           },
-          onSkip: ({ cells, outside }) => {
-            setNotice(t('gridSkipped', { count: cells.length + outside }))
+          onSkip: ({ cells, outside, unreadable }) => {
+            setNotice(
+              unreadable
+                ? t('gridUnreadable')
+                : t('gridSkipped', { count: cells.length + outside }),
+            )
           },
           onCommit: ({ cells }) => {
             if (reschedule && cells.length > 1) {

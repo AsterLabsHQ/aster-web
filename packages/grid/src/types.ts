@@ -241,7 +241,7 @@ export type GridCommit = {
 export type GridSkippedCell = {
   readonly rowId: string
   readonly columnId: string
-  readonly reason: 'read-only' | 'pending' | 'invalid'
+  readonly reason: 'read-only' | 'pending' | 'invalid' | 'changed'
   readonly message?: string | undefined
 }
 
@@ -249,6 +249,7 @@ export type GridSkipped = {
   readonly origin: GridCommit['origin']
   readonly cells: readonly GridSkippedCell[]
   readonly outside: number
+  readonly unreadable: boolean
 }
 
 export type GridCommitErrorContext<Row> = {

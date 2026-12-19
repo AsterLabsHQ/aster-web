@@ -21,17 +21,16 @@ function useDirectory(ambiguous: boolean) {
         'gridPersonC',
         'gridPersonD',
       ] as const
-    )
-      .map<GridPerson>((memberId) => ({
-        memberId,
-        name: t(memberId),
-        agent: memberId === 'gridAgent',
-      }))
-      .concat(
-        ambiguous
-          ? [{ memberId: 'other', name: t('gridPersonA'), agent: false }]
-          : [],
-      ),
+    ).map<GridPerson>((memberId) => ({
+      memberId,
+      name: t(memberId),
+      agent: memberId === 'gridAgent',
+    })),
+  )
+  const [owners] = useState(() =>
+    ambiguous
+      ? [...directory, { memberId: 'other', name: t('gridPersonA') }]
+      : directory,
   )
   const [hold, setHold] = useState(false)
   const [fail, setFail] = useState(false)
@@ -54,27 +53,6 @@ function useDirectory(ambiguous: boolean) {
     },
     [hold, fail],
   )
-  const search = useCallback(
-    async (query: string, signal: GridSearchSignal) => {
-      await wait(signal, query !== '')
-      return directory.filter((person) =>
-        person.name.toLowerCase().includes(query.toLowerCase()),
-      )
-    },
-    [directory, wait],
-  )
-  const resolve = useCallback(
-    async (names: readonly string[], signal: GridSearchSignal) => {
-      await wait(signal, true)
-      const found = new Map<string, GridPerson>()
-      for (const name of names) {
-        const matches = directory.filter((person) => person.name === name)
-        if (matches.length === 1 && matches[0]) found.set(name, matches[0])
-      }
-      return found
-    },
-    [directory, wait],
-  )
   function toggleHold() {
     for (const release of waiting) release()
     setWaiting([])
@@ -82,9 +60,8 @@ function useDirectory(ambiguous: boolean) {
     setHold(!hold)
   }
   return {
-    directory,
-    search,
-    resolve,
+    owners: useLookup(owners, wait),
+    reviewers: useLookup(directory, wait),
     controls: (
       <Inline className="gap-2">
         <Button onClick={toggleHold}>
@@ -112,6 +89,34 @@ function useDirectory(ambiguous: boolean) {
   }
 }
 
+function useLookup(
+  directory: readonly GridPerson[],
+  wait: (signal: GridSearchSignal, queried: boolean) => Promise<void>,
+) {
+  const search = useCallback(
+    async (query: string, signal: GridSearchSignal) => {
+      await wait(signal, query !== '')
+      return directory.filter((person) =>
+        person.name.toLowerCase().includes(query.toLowerCase()),
+      )
+    },
+    [directory, wait],
+  )
+  const resolve = useCallback(
+    async (names: readonly string[], signal: GridSearchSignal) => {
+      await wait(signal, true)
+      const found = new Map<string, GridPerson>()
+      for (const name of names) {
+        const matches = directory.filter((person) => person.name === name)
+        if (matches.length === 1 && matches[0]) found.set(name, matches[0])
+      }
+      return found
+    },
+    [directory, wait],
+  )
+  return { directory, search, resolve }
+}
+
 export function usePickers(
   locale: 'en' | 'zh-CN',
   cells: ReadonlyMap<string, GridCellCommit>,
@@ -119,7 +124,11 @@ export function usePickers(
 ) {
   const names = new Intl.ListFormat(locale)
   const t = useMessages()
-  const { search, resolve, directory, controls } = useDirectory(ambiguous)
+  const {
+    owners,
+    reviewers: reviewerLookup,
+    controls,
+  } = useDirectory(ambiguous)
   const statuses: GridOptionChoice[] = [
     { id: 'active', label: t('gridInProgress'), hue: 'blue' },
     { id: 'review', label: t('gridReview'), hue: 'purple' },
@@ -163,13 +172,13 @@ export function usePickers(
     const cell = cells.get(String(row) + ':owner')
     return cell?.kind === 'person-single'
       ? cell.value
-      : (directory.at(row % directory.length) ?? null)
+      : (owners.directory.at(row % owners.directory.length) ?? null)
   }
   function reviewers(row: number) {
     const cell = cells.get(String(row) + ':reviewers')
     return cell?.kind === 'person-multiple'
       ? cell.value
-      : directory.slice(0, 4 - (row % 3))
+      : reviewerLookup.directory.slice(0, 4 - (row % 3))
   }
   const columns: GridColumnWithoutDateRange<number>[] = [
     {
@@ -216,7 +225,13 @@ export function usePickers(
         const value = owner(row)
         return value === null ? { kind: 'empty' } : { kind: 'person', ...value }
       },
-      edit: { kind: 'person', search, resolve, allowClear: true, value: owner },
+      edit: {
+        kind: 'person',
+        search: owners.search,
+        resolve: owners.resolve,
+        allowClear: true,
+        value: owner,
+      },
     },
     {
       id: 'reviewers',
@@ -240,8 +255,8 @@ export function usePickers(
       },
       edit: {
         kind: 'person',
-        search,
-        resolve,
+        search: reviewerLookup.search,
+        resolve: reviewerLookup.resolve,
         multiple: true,
         allowClear: true,
         value: reviewers,

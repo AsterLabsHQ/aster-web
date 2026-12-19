@@ -12,12 +12,12 @@ function listen(gridRoot: HTMLTableElement, actions: () => Clipboard) {
   function handle(event: ClipboardEvent) {
     if (doc.activeElement !== gridRoot) return
     const data = event.clipboardData
-    if (!data) return
     const { copy, cut, paste } = actions()
     if (event.type === 'paste') {
       if (!paste) return
       event.preventDefault()
-      if (data.types.includes('application/x-aster-cells+json'))
+      if (!data) paste({})
+      else if (data.types.includes('application/x-aster-cells+json'))
         paste({ json: data.getData('application/x-aster-cells+json') })
       else if (data.types.includes('text/plain'))
         paste({ text: data.getData('text/plain') })
@@ -26,7 +26,7 @@ function listen(gridRoot: HTMLTableElement, actions: () => Clipboard) {
       else paste({})
       return
     }
-    if (event.type === 'cut' && !cut) return
+    if (!data || (event.type === 'cut' && !cut)) return
     const formats = copy(event.type === 'cut')
     if (!formats) return
     event.preventDefault()

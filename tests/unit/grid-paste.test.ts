@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { copyCells } from '../../packages/grid/src/clipboard'
 import {
   parseClipboard,
   planPaste,
+  resolvePeople,
   type ClipboardInput,
 } from '../../packages/grid/src/paste'
 import { extendRange, type RangeSource } from '../../packages/grid/src/range'
@@ -42,8 +43,15 @@ describe('clipboard parsing', () => {
     ])
     expect(texts({ text: '' })).toEqual([['']])
     expect(texts({ text: 'a\n\n' })).toEqual([['a'], ['']])
-    expect(parseClipboard({ text: '"unfinished' })).toBeUndefined()
-    expect(parseClipboard({ text: '"a"b' })).toBeUndefined()
+  })
+  it('keeps a leading quote literal unless a closing quote ends the field', () => {
+    expect(texts({ text: '"Foo" is broken' })).toEqual([['"Foo" is broken']])
+    expect(texts({ text: '"abc' })).toEqual([['"abc']])
+    expect(texts({ text: 'a\t"b" c\td' })).toEqual([['a', '"b" c', 'd']])
+    expect(texts({ text: '"a""b"c\r\n"quoted"\t"unfinished' })).toEqual([
+      ['"a""b"c'],
+      ['quoted', '"unfinished'],
+    ])
   })
   it('uses a typed document before text and only reads HTML without either', () => {
     const html =
@@ -149,7 +157,7 @@ function grid(
   }
 }
 const anchor = { row: 0, column: 1 }
-const matches = new Map<string, GridPerson>()
+const matches: Awaited<ReturnType<typeof resolvePeople>> = new Map()
 describe('placement', () => {
   it('tiles across item rows from the top left, whichever cell is active', () => {
     const source = grid()
@@ -241,7 +249,7 @@ const choices = [
 ] as const
 const sam = { memberId: 'm', name: 'Sam' }
 const search = () => Promise.resolve([])
-const resolve = () => Promise.resolve(matches)
+const resolve = () => Promise.resolve(new Map<string, GridPerson>())
 const dates = { start: { year: 2026, month: 1, day: 2 } }
 const all = grid([
   column('a', { ...text, maxLength: 2 }),
@@ -272,18 +280,64 @@ function convert(raw: ClipboardInput) {
 }
 
 describe('conversions', () => {
+  it('starts one lookup per directory and isolates its results and failures', async () => {
+    const lee = { memberId: 'lee', name: 'Lee' }
+    const otherSam = { memberId: 'other', name: 'Sam' }
+    const first = vi.fn(() =>
+      Promise.resolve(
+        new Map([
+          ['Sam', sam],
+          ['Lee', lee],
+        ]),
+      ),
+    )
+    const second = vi.fn(() => Promise.resolve(new Map([['Sam', otherSam]])))
+    const failed = vi.fn(() => Promise.reject(new Error('Unavailable')))
+    const person = { kind: 'person', search, value: () => null } as const
+    const source = grid([
+      column('a', { ...person, resolve: first }),
+      column('b', { ...person, resolve: second }),
+      column('c', {
+        ...person,
+        resolve: first,
+        multiple: true,
+        value: () => [],
+      }),
+      column('d', { ...person, resolve: failed }),
+    ])
+    const plan = planPaste(
+      source,
+      anchor,
+      undefined,
+      input({ text: 'Sam\tSam\tLee, Sam\tSam' }),
+      undefined,
+    )
+    if (!plan) throw Error('Missing plan')
+    const { signal } = new AbortController()
+    const pending = resolvePeople(plan.resolvers, signal)
+    expect(first).toHaveBeenCalledExactlyOnceWith(['Sam', 'Lee'], signal)
+    expect(second).toHaveBeenCalledExactlyOnceWith(['Sam'], signal)
+    expect(failed).toHaveBeenCalledExactlyOnceWith(['Sam'], signal)
+    expect(plan.proposals(await pending).map((p) => p.value)).toEqual([
+      sam,
+      otherSam,
+      [lee, sam],
+      undefined,
+    ])
+  })
   it('keeps text intact for validation, matches labels and collects exact names once', () => {
     const plan = convert({
       text: '"A\r\nB\nC\rD"\t rED \tred， blue、GREEN\tSam\tSam, Lee\tJan 2\tX',
     })
-    expect(plan.resolve).toBe(resolve)
-    expect(plan.names).toEqual(['Sam', 'Lee'])
+    expect(plan.resolvers.size).toBe(1)
+    expect(plan.resolvers.get(resolve)).toEqual(new Set(['Sam', 'Lee']))
     const lee = { memberId: 'l', name: 'Lee' }
     const people = new Map([
       ['Sam', sam],
       ['Lee', lee],
     ])
-    expect(plan.proposals(people).map((p) => p.value)).toEqual([
+    const values = plan.proposals(new Map([[resolve, people]]))
+    expect(values.map((p) => p.value)).toEqual([
       'A B C D',
       'r',
       ['r', 'b', 'g'],
@@ -297,13 +351,14 @@ describe('conversions', () => {
     const plan = convert({
       text: 'X\tUnknown\tBlue,unknown\tsam\tSam，Lee\tJan',
     })
-    expect(plan.proposals(new Map([['Sam', sam]])).map((p) => p.value)).toEqual(
-      ['X', undefined, undefined, undefined, undefined, undefined],
-    )
+    const people = new Map([['Sam', sam]])
+    expect(
+      plan.proposals(new Map([[resolve, people]])).map((p) => p.value),
+    ).toEqual(['X', undefined, undefined, undefined, undefined, undefined])
   })
   it('clears empty cells without requesting people', () => {
     const plan = convert({ text: '\t\t\t\t\t' })
-    expect(plan.names).toEqual([])
+    expect(plan.resolvers.size).toBe(0)
     expect(plan.proposals(matches).map((p) => p.value)).toEqual([
       '',
       null,
@@ -321,7 +376,7 @@ describe('conversions', () => {
     )
     if (!copied) throw Error('Missing copy')
     const plan = convert(copied)
-    expect(plan.names).toEqual([])
+    expect(plan.resolvers.size).toBe(0)
     expect(plan.proposals(matches).map((p) => p.value)).toEqual([
       '',
       'g',

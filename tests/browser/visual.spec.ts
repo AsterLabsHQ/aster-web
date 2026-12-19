@@ -19,6 +19,9 @@ import {
 import { checkEditing, expectActive } from './grid-editing'
 import {
   checkTransfers,
+  checkClipboardInput,
+  checkLatePaste,
+  checkSingleFill,
   checkPasteCancellation,
   checkResolving,
   checkFilling,
@@ -3196,6 +3199,9 @@ storyTest.describe(() => {
   }
   for (const [name, check] of [
     ['transfers', checkTransfers],
+    ['input', checkClipboardInput],
+    ['late paste', checkLatePaste],
+    ['single fill', checkSingleFill],
     ['resolving', checkResolving],
     ['cancellation', checkPasteCancellation],
     ['filling', checkFilling],
