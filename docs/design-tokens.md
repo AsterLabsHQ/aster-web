@@ -463,6 +463,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on table-row-selected  | light | 4.4598  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | light | 4.4477  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | light | 4.5659  | 3         | Pass   |
+| primary on card                              | light | 5.4844  | 3         | Pass   |
 | timeline-link on card                        | light | 3.3455  | 3         | Pass   |
 | timeline-link on sunken                      | light | 3.2291  | 3         | Pass   |
 | timeline-link on table-row-hover             | light | 3.0668  | 3         | Pass   |
@@ -669,6 +670,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on table-row-selected  | dark  | 4.6103  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | dark  | 5.3920  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | dark  | 4.7582  | 3         | Pass   |
+| primary on card                              | dark  | 3.2063  | 3         | Pass   |
 | timeline-link on card                        | dark  | 3.6373  | 3         | Pass   |
 | timeline-link on sunken                      | dark  | 3.4147  | 3         | Pass   |
 | timeline-link on table-row-hover             | dark  | 3.4147  | 3         | Pass   |

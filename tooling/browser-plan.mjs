@@ -56,6 +56,11 @@ const smokeProbes = [
   'timeline schedule scrolling @smoke',
   'timeline schedule picking @smoke',
   'timeline schedule proposals @smoke',
+  'timeline linking drag @smoke',
+  'timeline linking scroll @smoke',
+  'timeline linking picker @smoke',
+  'timeline linking menu @smoke',
+  'timeline linking refusal @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -121,6 +126,11 @@ const timeline = existsSync('packages/timeline/package.json')
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['drag', 'review', 'changes', 'failed'].map(
           (state) => 'timeline-reschedule-' + state + '-' + cell,
+        ),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['handle', 'drag', 'add', 'review'].map(
+          (state) => 'timeline-linking-' + state + '-' + cell,
         ),
       ),
     ]

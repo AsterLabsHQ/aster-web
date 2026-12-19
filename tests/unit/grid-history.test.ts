@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import { createHistory, invertCells } from '../../packages/grid/src/history'
+import {
+  createHistory,
+  historyKey,
+  invertCells,
+} from '../../packages/grid/src/history'
 import type { GridCommit } from '../../packages/grid/src/types'
 
 it('inverts each kind in order and keeps the original values for redo', () => {
@@ -85,4 +89,21 @@ it('retains exactly the last 100 entries', () => {
   expect(history.undo()).toBeUndefined()
   for (let i = 20; i < 120; i++) expect(history.redo()).toBe(i)
   expect(history.redo()).toBeUndefined()
+})
+
+it('reads the undo and redo keys of both platforms', () => {
+  const none = {
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+  }
+  const ctrl = { ...none, ctrlKey: true }
+  expect(historyKey({ ...ctrl, key: 'z' })).toBe('undo')
+  expect(historyKey({ ...none, metaKey: true, key: 'z' })).toBe('undo')
+  expect(historyKey({ ...ctrl, shiftKey: true, key: 'Z' })).toBe('redo')
+  expect(historyKey({ ...ctrl, key: 'y' })).toBe('redo')
+  expect(historyKey({ ...ctrl, shiftKey: true, key: 'Y' })).toBeUndefined()
+  expect(historyKey({ ...ctrl, altKey: true, key: 'z' })).toBeUndefined()
+  expect(historyKey({ ...none, key: 'z' })).toBeUndefined()
 })

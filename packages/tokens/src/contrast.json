@@ -72,6 +72,7 @@
         "rows",
         "timeline"
       ],
+      "timelineHandle": ["primary", "card"],
       "timelineLink": ["timeline-link", "card", "sunken", "rows", "timeline"],
       "timelineCritical": [
         "timeline-critical",
@@ -132,6 +133,7 @@
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
+      "primary": ["card"],
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],

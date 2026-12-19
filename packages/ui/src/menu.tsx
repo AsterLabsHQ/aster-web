@@ -1,7 +1,7 @@
 import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
-import type { ReactNode, RefObject, PointerEvent } from 'react'
+import type { ReactNode, RefObject, PointerEvent, MouseEvent } from 'react'
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
@@ -30,7 +30,7 @@ export type MenuItemProps = {
   shortcut?: string | undefined
   tone?: 'default' | 'destructive'
   disabled?: boolean
-  onSelect?: (() => void) | undefined
+  onSelect?: ((event: MouseEvent<HTMLElement>) => void) | undefined
   children: string
 }
 
@@ -39,6 +39,19 @@ export type MenuCheckboxItemProps = {
   onCheckedChange?: ((checked: boolean) => void) | undefined
   disabled?: boolean
   children: string
+}
+
+export type MenuRadioGroupProps = {
+  label: string
+  value: string
+  children: ReactNode
+}
+
+export type MenuRadioItemProps = Pick<
+  MenuItemProps,
+  'onSelect' | 'disabled' | 'children'
+> & {
+  value: string
 }
 
 const menuItem = cva(
@@ -184,6 +197,42 @@ export function MenuCheckboxItem({
       </span>
       <span className="min-w-0">{children}</span>
     </BaseMenu.CheckboxItem>
+  )
+}
+
+export function MenuRadioGroup({
+  label,
+  value,
+  children,
+}: MenuRadioGroupProps) {
+  return (
+    <BaseMenu.RadioGroup aria-label={label} value={value}>
+      {children}
+    </BaseMenu.RadioGroup>
+  )
+}
+
+export function MenuRadioItem({
+  value,
+  disabled = false,
+  onSelect,
+  children,
+}: MenuRadioItemProps) {
+  return (
+    <BaseMenu.RadioItem
+      value={value}
+      closeOnClick
+      disabled={disabled}
+      onClick={onSelect}
+      className={menuItem({ tone: 'default' })}
+    >
+      <span className="inline-flex size-4 shrink-0 items-center justify-center">
+        <BaseMenu.RadioItemIndicator className="inline-flex items-center justify-center">
+          <Check size="sm" />
+        </BaseMenu.RadioItemIndicator>
+      </span>
+      <span className="min-w-0">{children}</span>
+    </BaseMenu.RadioItem>
   )
 }
 

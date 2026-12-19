@@ -33,7 +33,9 @@ import { TypeIcon } from './type-icon'
 
 type LinkTarget = { readonly row: number; readonly barId: string }
 type CardLink = {
+  readonly editable?: boolean | undefined
   readonly dependencyId: string
+  readonly kind: string
   readonly title: string
   readonly relationText: string
   readonly violatedText?: string | undefined
@@ -67,6 +69,13 @@ export type TimelineItemCardPayload = {
   readonly schedule: string
   readonly editDatesLabel?: string | undefined
   readonly onEditDates?: ((focusVisible: boolean) => void) | undefined
+  readonly linkActions?:
+    | {
+        readonly predecessor: ReactNode
+        readonly successor: ReactNode
+        readonly menu: (id: string, kind: string) => ReactNode
+      }
+    | undefined
   readonly predecessorsLabel: string
   readonly predecessors: readonly CardLink[]
   readonly successorsLabel: string
@@ -302,12 +311,14 @@ function ClusterItem({
 }
 
 function TimelineLinkRow({
+  menu,
   title,
   target,
   children,
   onFollowLink,
 }: {
   title: string
+  menu?: ReactNode
   target: LinkTarget | undefined
   children: ReactNode
   onFollowLink: FollowLink
@@ -322,12 +333,12 @@ function TimelineLinkRow({
     </span>
   )
   return (
-    <li>
+    <li className={cn(menu !== undefined && 'flex items-center gap-1')}>
       {target ? (
         <BaseButton
           type="button"
           onClick={follow}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           {content}
           <span className="shrink-0 text-muted-foreground">
@@ -335,27 +346,40 @@ function TimelineLinkRow({
           </span>
         </BaseButton>
       ) : (
-        <div className="px-2 py-1.5">{content}</div>
+        <div className="min-w-0 grow px-2 py-1.5">{content}</div>
       )}
+      {menu}
     </li>
   )
 }
 
 function DetailLinks({
+  add,
+  menu,
   label,
   links,
   empty,
   onFollowLink,
 }: {
   label: string
+  add: ReactNode
+  menu: ((id: string, kind: string) => ReactNode) | undefined
   links: readonly CardLink[]
   empty: string
   onFollowLink: FollowLink
 }) {
   return (
     <div>
-      <div className="flex items-start justify-between gap-2">
-        <span className="shrink-0 text-muted-foreground">{label}</span>
+      <div
+        className={cn(
+          'flex justify-between gap-2',
+          add !== undefined ? 'items-center' : 'items-start',
+        )}
+      >
+        <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+          {label}
+          {add}
+        </span>
         {links.length === 0 && (
           <span className="text-end wrap-anywhere text-foreground">
             {empty}
@@ -367,6 +391,11 @@ function DetailLinks({
           {links.map((link) => (
             <TimelineLinkRow
               key={link.dependencyId}
+              menu={
+                link.editable === true
+                  ? menu?.(link.dependencyId, link.kind)
+                  : undefined
+              }
               title={link.title}
               target={link.target}
               onFollowLink={onFollowLink}
@@ -591,6 +620,7 @@ export function TimelineFrame({
   rowProbeRef,
   groupProbeRef,
   barProbeRef,
+  handleProbeRef,
   diamondProbeRef,
   gapProbeRef,
   padProbeRef,
@@ -617,6 +647,7 @@ export function TimelineFrame({
   tableHeaderProbeRef: Ref<HTMLDivElement>
   rowProbeRef: Ref<HTMLDivElement>
   groupProbeRef: Ref<HTMLDivElement>
+  handleProbeRef: Ref<HTMLDivElement>
   diamondProbeRef: Ref<HTMLDivElement>
   barProbeRef: Ref<HTMLDivElement>
   gapProbeRef: Ref<HTMLDivElement>
@@ -776,12 +807,16 @@ export function TimelineFrame({
                     </Button>
                   )}
                 <DetailLinks
+                  add={activePayload.linkActions?.predecessor}
+                  menu={activePayload.linkActions?.menu}
                   label={activePayload.predecessorsLabel}
                   links={activePayload.predecessors}
                   empty={activePayload.noLinksText}
                   onFollowLink={onFollowLink}
                 />
                 <DetailLinks
+                  add={activePayload.linkActions?.successor}
+                  menu={activePayload.linkActions?.menu}
                   label={activePayload.successorsLabel}
                   links={activePayload.successors}
                   empty={activePayload.noLinksText}
@@ -849,6 +884,7 @@ export function TimelineFrame({
         <div ref={tableHeaderProbeRef} data-grid-header="" />
         <div ref={rowProbeRef} className="h-(--row-h)" />
         <div ref={groupProbeRef} data-timeline-group="" />
+        <div ref={handleProbeRef} className="h-4 w-2.5" />
         <div ref={diamondProbeRef} className="size-3" />
         <div ref={barProbeRef} data-timeline-bar-face="" />
         <div ref={gapProbeRef} data-timeline-probe="gap" />
@@ -1191,6 +1227,7 @@ export function TimelinePane({
   upperTicks,
   lowerTicks,
   nonWorkingMarks,
+  linkLabel,
   rowSurfaces,
   showTodayLine,
   renderLinks,
@@ -1217,6 +1254,7 @@ export function TimelinePane({
   upperTicks: ReactNode
   lowerTicks: ReactNode
   nonWorkingMarks: ReactNode
+  linkLabel?: ReactNode
   rowSurfaces: ReactNode
   renderLinks?:
     ((hover: string | undefined, focused: boolean) => ReactNode) | undefined
@@ -1335,6 +1373,14 @@ export function TimelinePane({
             </hoverBarContext.Provider>
           </tbody>
         </table>
+        {linkLabel !== undefined && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 translate-x-(--timeline-x)"
+          >
+            {linkLabel}
+          </div>
+        )}
         <PaneFocusRing underHeader />
       </div>
     </div>
@@ -1590,6 +1636,7 @@ const barCell = cva(
   {
     variants: {
       old: { true: 'flex items-center justify-center', false: 'block' },
+      linking: { true: 'group', false: '' },
       pointerPassthrough: {
         true: 'pointer-events-none',
         false: '',
@@ -1685,7 +1732,83 @@ export function TimelineOldBar({
     </td>
   )
 }
+
+type HandleActions = {
+  move: (id: number, x: number, y: number) => void
+  drop: (id: number, x: number, y: number) => void
+  cancel: (id: number) => void
+}
+type LinkRole = 'source' | 'target' | 'blocked'
+type StartLink = (id: number, x: number, y: number) => void
+function LinkHandle({
+  actions,
+  start,
+  role,
+  ref,
+}: {
+  actions: HandleActions
+  start: StartLink
+  role: LinkRole | undefined
+  ref: Ref<HTMLSpanElement>
+}) {
+  function press(event: PointerEvent<HTMLElement>) {
+    if (
+      !event.isPrimary ||
+      event.button !== 0 ||
+      (event.pointerType !== 'mouse' && event.pointerType !== 'pen')
+    )
+      return
+    event.stopPropagation()
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true, focusVisible: false })
+    event.currentTarget.setPointerCapture(event.pointerId)
+    start(event.pointerId, event.clientX, event.clientY)
+  }
+  function move(event: PointerEvent<HTMLElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    event.stopPropagation()
+    actions.move(event.pointerId, event.clientX, event.clientY)
+  }
+  function drop(event: PointerEvent<HTMLElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    actions.drop(event.pointerId, event.clientX, event.clientY)
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+  function cancel(event: PointerEvent<HTMLElement>) {
+    actions.cancel(event.pointerId)
+  }
+  const held = role === 'source' || role === 'blocked'
+  return (
+    <span
+      aria-hidden="true"
+      ref={ref}
+      className="absolute inset-y-0 left-0 flex translate-x-(--bar-x) items-center"
+    >
+      <BaseButton
+        type="button"
+        tabIndex={-1}
+        data-link-handle=""
+        onPointerDown={press}
+        onPointerMove={move}
+        onPointerUp={drop}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
+        className={cn(
+          'flex size-4 items-center justify-end rounded-sm pr-0.5 select-none',
+          !held && 'opacity-0 group-hover:opacity-100',
+          role === 'blocked' ? 'cursor-not-allowed' : 'cursor-crosshair',
+        )}
+      >
+        <span className="pointer-events-none size-2 rounded-full border-2 border-primary bg-card ring-1 ring-card" />
+      </BaseButton>
+    </span>
+  )
+}
 export function TimelineBarPart({
+  linkHandle,
+  linkStart,
+  linkRole,
+  linkRef,
   anchorRef,
   schedule,
   draftLabel,
@@ -1720,6 +1843,10 @@ export function TimelineBarPart({
   detail,
   onActivate,
 }: {
+  linkHandle?: HandleActions | undefined
+  linkStart?: StartLink
+  linkRole?: LinkRole | undefined
+  linkRef?: Ref<HTMLSpanElement>
   anchorRef?: Ref<HTMLButtonElement> | undefined
   schedule?: BarSchedule | undefined
   draftLabel?: string | undefined
@@ -1880,6 +2007,8 @@ export function TimelineBarPart({
       : schedule
         ? 'move'
         : 'normal'
+  const linking = linkHandle !== undefined
+  const outlined = active || linkRole === 'target'
   const pointerPassthrough = clustered && clusterOverlay === undefined
 
   return (
@@ -1897,7 +2026,7 @@ export function TimelineBarPart({
       data-clustered={clustered ? '' : undefined}
       data-tier={milestone ? 'milestone' : tier}
       className={cn(
-        barCell({ pointerPassthrough }),
+        barCell({ pointerPassthrough, linking }),
         animate &&
           'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter',
       )}
@@ -1907,7 +2036,9 @@ export function TimelineBarPart({
         id={triggerId}
         payload={clustered ? undefined : detail}
         ref={anchorRef}
-        openOnHover={!clustered && !blocked && !dragging}
+        openOnHover={
+          !clustered && !blocked && !dragging && linkRole === undefined
+        }
         onClick={click}
         onPointerMove={move}
         onPointerUp={drop}
@@ -1922,15 +2053,16 @@ export function TimelineBarPart({
         data-schedule-draft={dragging ? '' : undefined}
         data-proposed={proposed ? '' : undefined}
         data-critical={critical ? '' : undefined}
-        data-active={active ? '' : undefined}
+        data-active={outlined ? '' : undefined}
+        data-link-target={linkRole === 'target' ? '' : undefined}
         onPointerDown={clustered ? undefined : activateBar}
         className={cn(
           barTrigger({ surface, pointer }),
-          tier !== 'mark-only' && !milestone && !active && outline,
+          tier !== 'mark-only' && !milestone && !outlined && outline,
         )}
       >
         <span className="sr-only">{accessibleName}</span>
-        {critical && active && !milestone && tier !== 'mark-only' && (
+        {critical && outlined && !milestone && tier !== 'mark-only' && (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-px rounded-xs inset-ring-2 inset-ring-timeline-critical"
@@ -2059,6 +2191,14 @@ export function TimelineBarPart({
           </span>
         )}
       </BasePopover.Trigger>
+      {linkHandle && linkStart && linkRef && (
+        <LinkHandle
+          actions={linkHandle}
+          start={linkStart}
+          role={linkRole}
+          ref={linkRef}
+        />
+      )}
       {draftLabel !== undefined && (
         <span
           ref={labelRef}

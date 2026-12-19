@@ -9,6 +9,8 @@ import {
   type TimelineProposedBar,
   type TimelineScheduleChange,
   type TimelineScheduling,
+  type TimelineLinkChange,
+  type TimelineLinking,
   timelineScales,
   type TimelineBar,
   type TimelineDependency,
@@ -50,6 +52,7 @@ type Example =
   | 'plan-gantt'
   | 'dependencies'
   | 'reschedule'
+  | 'linking'
   | 'people-schedule'
   | 'scales'
   | 'scales-year'
@@ -351,6 +354,7 @@ function makeBar(
     { length: seed === 0 ? 0 : seed === 1 ? 5 : 1 },
     (_, index) => ({
       dependencyId: id + '-' + String(index),
+      kind: 'finish-to-start' as const,
       title: t('gridRecord', {
         id: String(seed === 1 ? 2001 + index : 2000 + seed),
       }),
@@ -528,6 +532,8 @@ function releaseBar(
   function linked(link: TimelineDependency, other: TimelineEndpoint) {
     return {
       dependencyId: link.id,
+      kind: link.kind,
+      editable: link.editable,
       title:
         other.row === undefined
           ? t('timelineExternal')
@@ -856,6 +862,13 @@ function laneRow(
 type WindowBounds = { readonly start: number; readonly end: number }
 
 type Schedule = Pick<TimelineScheduleChange, 'start' | 'end'>
+type ReleasePlan = TimelineProposal & {
+  readonly links?: readonly TimelineDependency[]
+}
+
+function itemRow(id: string) {
+  return Number(id.slice('item-'.length))
+}
 
 function itemId(rowId: string) {
   return 'item-' + rowId.slice('row-'.length)
@@ -873,8 +886,9 @@ function previewRelease(
   change: TimelineScheduleChange,
   read: (index: number) => PlannedBar,
   stale: boolean,
+  dependencies: readonly TimelineDependency[],
 ): TimelineProposal {
-  const row = Number(change.barId.slice('item-'.length))
+  const row = itemRow(change.barId)
   const previous = read(row)
   const bars: TimelineProposedBar[] = []
   function include(index: number, requested: Schedule, reasonText?: string) {
@@ -891,7 +905,7 @@ function previewRelease(
     })
   }
   include(row, change)
-  for (const { from, to, kind } of criticalLinks) {
+  for (const { from, to, kind } of dependencies) {
     if (from.barId !== change.barId || to.row === undefined) continue
     const delta =
       kind === 'start-to-finish'
@@ -916,6 +930,95 @@ function previewRelease(
     statusText: stale
       ? t('timelinePlanChanged')
       : t('timelineMoves', { count: bars.length }),
+  }
+}
+
+function previewLink(
+  t: Translate,
+  change: TimelineLinkChange,
+  read: (index: number) => PlannedBar,
+  stale: boolean,
+  dependencies: readonly TimelineDependency[],
+): ReleasePlan {
+  if (
+    change.type === 'add' &&
+    change.from === 'item-3' &&
+    change.to === 'item-0'
+  ) {
+    return {
+      change,
+      status: 'failed',
+      statusText: t('timelineCycle'),
+      bars: [],
+    }
+  }
+  if (change.type === 'remove') {
+    return {
+      change,
+      status: 'review',
+      statusText: t('timelineMoves', { count: 0 }),
+      bars: [],
+      links: dependencies.filter((link) => link.id !== change.dependencyId),
+    }
+  }
+  function locate(id: string) {
+    const row = itemRow(id)
+    const { start, end, milestone } = read(row)
+    return { barId: id, row, start, end, milestone }
+  }
+  const links: TimelineDependency[] =
+    change.type === 'add'
+      ? [
+          ...dependencies,
+          {
+            id:
+              'link-' +
+              String(itemRow(change.from)) +
+              '-' +
+              String(itemRow(change.to)),
+            from: locate(change.from),
+            to: locate(change.to),
+            kind: change.kind,
+            editable: true,
+            proposed: true,
+            critical: false,
+            violated: false,
+          },
+        ]
+      : dependencies.map((link) =>
+          link.id === change.dependencyId
+            ? { ...link, kind: change.kind, proposed: true }
+            : link,
+        )
+  const edited = links.find((link) => link.proposed === true)
+  if (edited?.to.row === undefined || edited.from.row === undefined)
+    throw Error('MISSING_RELEASE_LINK')
+  const target = read(edited.to.row)
+  const shift = stale ? 2 : 1
+  const dates = {
+    start: addDays(target.start, shift),
+    end: addDays(target.end, shift),
+  }
+  return {
+    change,
+    links,
+    status: 'review',
+    statusText: stale
+      ? t('timelinePlanChanged')
+      : t('timelineMoves', { count: 1 }),
+    bars: [
+      {
+        barId: target.id,
+        row: edited.to.row,
+        title: target.title,
+        ...dates,
+        fromText: scheduleText(t, target),
+        toText: scheduleText(t, dates),
+        reasonText: t('timelineFollows', {
+          title: read(edited.from.row).title,
+        }),
+      },
+    ],
   }
 }
 
@@ -954,11 +1057,23 @@ function Fixture({
 >) {
   const t = useMessages()
   const formatCount = useCountFormat()
-  const reschedule = example === 'reschedule'
+  const linking = example === 'linking'
+  const reschedule = example === 'reschedule' || linking
   const linked = example === 'dependencies' || reschedule
   const [showLinks, setShowLinks] = useState(true)
   const [showCritical, setShowCritical] = useState(true)
-  const originalLinks = showCritical ? criticalLinks : ordinaryLinks
+  const [savedLinks, setSavedLinks] = useState<readonly TimelineDependency[]>(
+    () =>
+      criticalLinks.map((link) => ({
+        ...link,
+        editable: link.from.row !== undefined,
+      })),
+  )
+  const originalLinks = linking
+    ? savedLinks
+    : showCritical
+      ? criticalLinks
+      : ordinaryLinks
 
   const isScales = example === 'scales' || example === 'scales-year'
   const [mode, setMode] = useState<TimelineMode>(initialMode ?? 'split')
@@ -1032,34 +1147,39 @@ function Fixture({
   const [schedules, setSchedules] = useState(
     new Map<string, { start: CalendarDate; end: CalendarDate }>(),
   )
+  const [proposal, setProposal] = useState<ReleasePlan>()
   const pasteLabels = usePasteLabels()
   const [notice, setNotice] = useState('')
+  type Plan = { schedules: typeof schedules; links: typeof savedLinks }
   const [history] = useState(() =>
-    createHistory<{ before: typeof schedules; after: typeof schedules }>(),
+    createHistory<{ before: Plan; after: Plan }>(),
   )
-  function recordSchedule(after: typeof schedules) {
-    history.record({ before: schedules, after })
-    setSchedules(after)
+  function showPlan(plan: Plan) {
+    setSchedules(plan.schedules)
+    setSavedLinks(plan.links)
     setNotice('')
+  }
+  function recordPlan(dates: typeof schedules, edited = savedLinks) {
+    const after = { schedules: dates, links: edited }
+    history.record({ before: { schedules, links: savedLinks }, after })
+    showPlan(after)
   }
   function replay(direction: 'undo' | 'redo') {
     if (proposal) return
     const entry = direction === 'undo' ? history.undo() : history.redo()
     if (!entry) return
-    setSchedules(direction === 'undo' ? entry.before : entry.after)
+    showPlan(direction === 'undo' ? entry.before : entry.after)
     setLayoutRevision((rev) => rev + 1)
-    setNotice('')
   }
   const links = reschedule
-    ? originalLinks.map((link) => ({
+    ? (proposal?.links ?? originalLinks).map((link) => ({
         ...link,
         from: updateEndpoint(link.from, schedules),
         to: updateEndpoint(link.to, schedules),
       }))
     : originalLinks
-  const [proposal, setProposal] = useState<TimelineProposal>()
   const pendingBars = new Set(
-    proposal?.status === 'loading'
+    proposal?.status === 'loading' && 'barId' in proposal.change
       ? [proposal.change.barId]
       : proposal?.bars.map((bar) => bar.barId),
   )
@@ -1081,21 +1201,32 @@ function Fixture({
     },
     [t, formatCount, schedules, linked, links, showCritical, reschedule],
   )
-  function applyPlan(plan: TimelineProposal) {
+  function planChange(
+    change: TimelineProposal['change'],
+    revised: boolean,
+  ): ReleasePlan {
+    return 'barId' in change
+      ? previewRelease(t, change, scheduledBar, revised, originalLinks)
+      : previewLink(t, change, scheduledBar, revised, originalLinks)
+  }
+  function applyPlan(plan: ReleasePlan) {
     if (stale) {
       setStale(false)
-      setProposal(previewRelease(t, plan.change, scheduledBar, true))
+      setProposal(planChange(plan.change, true))
       return
     }
     const updated = new Map(schedules)
     for (const { row, start, end } of plan.bars) {
       if (row !== undefined) updated.set('row-' + String(row), { start, end })
     }
-    recordSchedule(updated)
+    recordPlan(
+      updated,
+      plan.links?.map((link) => ({ ...link, proposed: false })),
+    )
     setProposal(undefined)
     setLayoutRevision((rev) => rev + 1)
   }
-  function preview(change: TimelineScheduleChange) {
+  function preview(change: TimelineProposal['change']) {
     if (fail) {
       setFail(false)
       setProposal({
@@ -1106,11 +1237,63 @@ function Fixture({
       })
       return
     }
-    const plan = previewRelease(t, change, scheduledBar, false)
-    if (needsReview(change, plan)) setProposal(plan)
+    const plan = planChange(change, false)
+    if (plan.status === 'failed' || needsReview(change, plan)) setProposal(plan)
     else applyPlan(plan)
   }
+  const editingLinks: TimelineLinking = {
+    kinds: [
+      { kind: 'finish-to-start', label: t('timelineFinishStart') },
+      { kind: 'finish-to-finish', label: t('timelineFinishFinish') },
+    ],
+    onChange: preview,
+    search: (barId, _side, query, signal) => {
+      if (signal.aborted) return Promise.resolve([])
+      const linkedIds = new Set<string>()
+      for (const { from, to } of links) {
+        if (from.barId === barId) linkedIds.add(to.barId)
+        if (to.barId === barId) linkedIds.add(from.barId)
+      }
+      const filter = query.trim().toLowerCase()
+      const options = Array.from({ length: 9 }, (_, row) => scheduledBar(row))
+        .filter(
+          (bar) =>
+            bar.id !== barId &&
+            bar.editable === true &&
+            bar.title.toLowerCase().includes(filter),
+        )
+        .map((bar) => ({
+          barId: bar.id,
+          title: bar.title,
+          typeLabel: bar.typeLabel,
+          typeHue: bar.typeHue,
+          disabledReason: linkedIds.has(bar.id)
+            ? t('timelineAlreadyLinked')
+            : undefined,
+        }))
+      return Promise.resolve(options)
+    },
+    formatDraft: (from, to, kind) =>
+      to === undefined
+        ? t('timelineLinkSource', { title: barTitle(t, itemRow(from)) })
+        : t('timelineLinkDraft', {
+            from: barTitle(t, itemRow(from)),
+            to: barTitle(t, itemRow(to)),
+            kind: t(relationLabels[kind]),
+          }),
+    labels: {
+      addLabel: t('timelineAdd'),
+      kindLabel: t('timelineLinkKind'),
+      searchLabel: t('timelineSearch'),
+      searchingText: t('gridSearching'),
+      searchErrorText: t('timelineSearchError'),
+      noResultsText: t('gridNoMatches'),
+      actionsLabel: t('timelineActions'),
+      removeLabel: t('timelineRemove'),
+    },
+  }
   const scheduling: TimelineScheduling = {
+    links: linking ? editingLinks : undefined,
     proposal,
     onChange: preview,
     onApply: () => {
@@ -1466,7 +1649,7 @@ function Fixture({
               }
               updated.set(commit.rowId, { start, end })
             }
-            recordSchedule(updated)
+            recordPlan(updated)
           },
           pendingLabel: t('gridSaving'),
           formatCommitError: ({ error }) => error,
@@ -1683,6 +1866,58 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+export const Linking: Story = {
+  args: { example: 'linking', editableSchedule: true },
+  play: async ({ canvas, userEvent }) => {
+    const pane = await canvas.findByRole('grid', { name: 'Plan Gantt' })
+    const first = await within(pane).findByRole('button', {
+      name: /Prepare the release plan, starts/,
+    })
+    await userEvent.click(first)
+    const card = await canvas.findByRole('dialog', {
+      name: 'Prepare the release plan',
+    })
+    const add = await within(card).findAllByRole('button', { name: 'Add' })
+    await userEvent.click(pick(add, 1))
+    const picker = await canvas.findByRole('dialog', { name: 'Successors' })
+    const disabled = await within(picker).findByRole('option', {
+      name: /Refresh the project dashboard/,
+    })
+    await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+    await expect(disabled).toHaveAccessibleDescription('Already linked')
+    await userEvent.click(disabled)
+    await expect(picker).toBeVisible()
+    await userEvent.type(
+      within(picker).getByRole('combobox', { name: 'Find a work item' }),
+      'permissions',
+    )
+    await userEvent.click(
+      await within(picker).findByRole('option', {
+        name: /Review team permissions/,
+      }),
+    )
+    const strip = await canvas.findByRole('region', {
+      name: 'Schedule changes',
+    })
+    await expect(strip).toHaveTextContent('Items moving: 1')
+    await userEvent.click(within(strip).getByRole('button', { name: 'Apply' }))
+    await waitFor(async () => {
+      await expect(pane).toHaveFocus()
+    })
+    await userEvent.keyboard('{Enter}')
+    const updated = await canvas.findByRole('dialog', {
+      name: 'Prepare the release plan',
+    })
+    await waitFor(async () => {
+      await expect(
+        within(updated).getByRole('button', {
+          name: /Review team permissions Finish to start/,
+        }),
+      ).toBeVisible()
+    })
+  },
+}
 
 export const Reschedule: Story = {
   args: { example: 'reschedule', editableSchedule: true },

@@ -1,5 +1,6 @@
 import {
   Grid,
+  historyKey,
   overscan,
   useObservedRef,
   useRect,
@@ -60,6 +61,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
 import {
@@ -113,6 +115,8 @@ import {
 import type {
   TimelineBar,
   TimelineScheduleChange,
+  TimelineLinkChange,
+  TimelineDependency,
   TimelineEndpoint,
   TimelineLaneRow,
   TimelineMode,
@@ -126,6 +130,16 @@ import {
   useScheduleSnapshot,
   type ScheduleSession,
 } from './schedule-session'
+import type { LinkBar } from './linking'
+import { linkActions } from './link-actions'
+import {
+  useLinkSession,
+  LinkLabel,
+  LinkItem,
+  type LinkRole,
+  type LinkSession,
+} from './link-session'
+import { draftLine, type LinkLayout } from './link-layout'
 import { SchedulePicker } from './schedule-picker'
 
 type Preview = {
@@ -493,6 +507,7 @@ function getRowIdentity<Row>(
     : { id: row.id, isGroup: row.kind === 'group' }
 }
 
+const noLines: readonly TimelineDependency[] = []
 function useTimeline<Row>(props: TimelineProps<Row>) {
   const {
     mode,
@@ -691,7 +706,9 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
         ? activeRow
         : -1
 
-  const { dependencies, getRow } = props
+  const { getRow } = props
+  const dependencies =
+    props.dependencies ?? (props.scheduling?.links ? noLines : undefined)
   const index = useMemo(
     () =>
       dependencies
@@ -780,12 +797,15 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     [showTimeline, rangeStart, rangeEnd, scale, calendar],
   )
 
+  const handleProbe = useObservedRef<HTMLDivElement>()
+  const handleSize = useRect(handleProbe.node)
+  const handleSpace = props.scheduling?.links ? handleSize.height : 0
   const timeWidth = showTimeline
     ? totalTimelineWidth(rangeStart, rangeEnd, scale)
     : 0
   const horizontalViewportWidth = showTimeline ? viewportRect.width : 0
   const canvasWidth = showTimeline
-    ? Math.max(horizontalViewportWidth, timeWidth)
+    ? Math.max(horizontalViewportWidth, timeWidth + handleSpace)
     : 0
   const todayX = showTimeline
     ? todayLineX(today, rangeStart, rangeEnd, scale)
@@ -1046,6 +1066,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     setPendingMove,
     setLastMidpoint,
     verticalRect,
+    headerHeight,
+    visibleHeight,
     rowHeight,
     barHeight,
     laneMetrics,
@@ -1053,6 +1075,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     vertical,
     horizontal,
     horizontalViewportWidth,
+    handleProbe,
+    handleOffset: handleSize.width,
     canvasWidth,
     todayX,
     visibleSpan,
@@ -1069,6 +1093,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
 }
 
 type DependencyLayerProps = {
+  linkSession: LinkSession
+  linkLayout: LinkLayout
   session: ScheduleSession | undefined
   proposed: Preview['proposed']
   dependencyIndex: ReturnType<typeof indexDependencies>
@@ -1101,7 +1127,12 @@ function routeLines({
   diamondSize,
 }: Omit<
   DependencyLayerProps,
-  'canvasWidth' | 'height' | 'session' | 'proposed'
+  | 'canvasWidth'
+  | 'height'
+  | 'session'
+  | 'proposed'
+  | 'linkSession'
+  | 'linkLayout'
 > & { preview: Preview; base: ReturnType<typeof selectDependencies> }) {
   const selected = selectDependencies(
     dependencyIndex,
@@ -1118,9 +1149,12 @@ function routeLines({
   const layout = { rangeStart, rangeEnd, scale, barHeight, diamondSize, row }
   function path(line: (typeof selected)[number]) {
     const highlighted =
-      line.from.barId === highlight || line.to.barId === highlight
+      line.proposed === true ||
+      line.from.barId === highlight ||
+      line.to.barId === highlight
     return {
       id: line.id,
+      proposed: line.proposed,
       critical: line.critical,
       violated: line.violated,
       highlighted,
@@ -1138,6 +1172,8 @@ function routeLines({
   return selected.map(path)
 }
 const DependencyLayer = memo(function DependencyLayer({
+  linkSession,
+  linkLayout,
   session,
   proposed,
   dependencyIndex,
@@ -1159,6 +1195,7 @@ const DependencyLayer = memo(function DependencyLayer({
       selectDependencies(dependencyIndex, windowStart, windowEnd, undefined),
     [dependencyIndex, windowStart, windowEnd],
   )
+  const linking = useSyncExternalStore(linkSession.subscribe, linkSession.read)
   const draft = useScheduleSnapshot(session).drag?.draft
   function calculateLines() {
     return routeLines({
@@ -1185,6 +1222,7 @@ const DependencyLayer = memo(function DependencyLayer({
   }
   return (
     <TimelineLinks
+      draft={draftLine(linking, linkLayout, origin)}
       lines={calculateLines()}
       highlighting={highlight !== undefined}
       layerRef={layerRef}
@@ -1252,6 +1290,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     setPendingMove,
     setLastMidpoint,
     verticalRect,
+    headerHeight,
+    visibleHeight,
     rowHeight,
     barHeight,
     laneMetrics,
@@ -1259,6 +1299,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     vertical,
     horizontal,
     horizontalViewportWidth,
+    handleProbe,
+    handleOffset,
     canvasWidth,
     todayX,
     visibleSpan,
@@ -1281,12 +1323,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     result: string
     focusVisible: boolean
   }>()
-  const [restoreFocus, setRestoreFocus] = useState<boolean>()
-  const focusAfterPicker = useEffectEvent((focusVisible: boolean) => {
+  const [restoreFocus, setRestoreFocus] = useState<{ focusVisible: boolean }>()
+  const focusAfterClose = useEffectEvent((focusVisible: boolean) => {
     pane.focus(focusVisible)
   })
   useLayoutEffect(() => {
-    if (restoreFocus !== undefined) focusAfterPicker(restoreFocus)
+    if (restoreFocus !== undefined) focusAfterClose(restoreFocus.focusVisible)
   }, [restoreFocus])
   const anchor = useObservedRef()
   const editable =
@@ -1319,9 +1361,22 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     function open(focusVisible: boolean) {
       startPicker(row, bar, focusVisible)
     }
-    return scheduling && !proposal && bar.editable === true
-      ? itemCardPayload(bar, scheduling.labels.editDatesLabel, open)
-      : itemCardPayload(bar)
+    if (!scheduling || proposal) return itemCardPayload(bar)
+    function submit(change: TimelineLinkChange, focusVisible: boolean) {
+      card.closeWithoutRestore()
+      setRestoreFocus({ focusVisible })
+      scheduling?.links?.onChange(change)
+    }
+    const detail =
+      bar.editable === true
+        ? itemCardPayload(bar, scheduling.labels.editDatesLabel, open)
+        : itemCardPayload(bar)
+    return scheduling.links
+      ? {
+          ...detail,
+          linkActions: linkActions(bar, scheduling.links, resultKey, submit),
+        }
+      : detail
   }
   function showPicker() {
     if (!picker || !activeBar || !anchor.node || !scheduling || !editable)
@@ -1330,7 +1385,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const { focusVisible } = picker
     function close(restore: boolean) {
       setPicker(undefined)
-      if (restore) setRestoreFocus(focusVisible)
+      if (restore) setRestoreFocus({ focusVisible })
     }
     function reveal() {
       revealBar(activeRow, bar)
@@ -1396,6 +1451,47 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   const { measurements, items } = vertical.view
   const top = items.find((item) => item.index === windowStart)?.start
   const bottom = items.find((item) => item.index === windowEnd - 1)?.end
+  const links =
+    showTimeline && !proposal && !picker ? scheduling?.links : undefined
+  function linkLayout() {
+    return {
+      items,
+      canvasWidth,
+      rangeStart,
+      rangeEnd,
+      scale,
+      barHeight,
+      diamondSize,
+      handleOffset,
+    }
+  }
+  function linkInput() {
+    return {
+      links,
+      viewport: verticalScroll.node,
+      bounds: {
+        left: verticalRect.width - horizontalViewportWidth,
+        top: headerHeight,
+        width: horizontalViewportWidth,
+        height: visibleHeight,
+      },
+      horizontal,
+      vertical,
+      layout: linkLayout(),
+      resultKey,
+      getRow: props.getRow,
+      byBar: dependencyIndex?.byBar,
+      schedule: session,
+      activate({ bar, row }: LinkBar) {
+        const clipped = clipBarsForLayout([bar], rangeStart, rangeEnd).at(0)
+        if (clipped) selectBar(row, clipped)
+        card.dismissHover()
+        card.closeWithoutRestore()
+        pane.focus(false)
+      },
+    }
+  }
+  const linking = useLinkSession(linkInput())
   function renderLinks(hover: string | undefined, focused: boolean) {
     if (
       !dependencyIndex ||
@@ -1414,6 +1510,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       hover ?? (focused && pendingMove === null ? activeBar?.id : undefined)
     return (
       <DependencyLayer
+        linkSession={linking.session}
+        linkLayout={linkLayout()}
         proposed={proposed}
         session={scheduling ? session : undefined}
         dependencyIndex={dependencyIndex}
@@ -1511,7 +1609,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const nextKey =
       resultKey + '|' + String(activeRow) + '|' + (activeBar?.id ?? '')
     revealTracker.sync(showTimeline, ready, nextKey, () => {
-      if (activeRow >= 0 && activeBar !== undefined)
+      if (!linking.session.read() && activeRow >= 0 && activeBar !== undefined)
         revealBar(activeRow, activeBar)
     })
   })
@@ -1626,7 +1724,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
 
   function handleTimelineFocus() {
-    if (session.read().drag) return
+    if (session.read().drag || linking.session.read()) return
     if (pendingMove !== null) return
     if (activeRow >= 0 && activeBar !== undefined) {
       revealBar(activeRow, activeBar)
@@ -1647,6 +1745,13 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget) return
+    if (linking.session.read()) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        linking.cancel()
+      }
+      return
+    }
     if (session.read().drag) {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -1657,6 +1762,14 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (event.key === 'Escape' && proposal && proposal.status !== 'applying') {
       event.preventDefault()
       scheduling.onCancel()
+      return
+    }
+    const step = historyKey(event)
+    const grid = props.rowKind === 'item' ? props.grid : undefined
+    if (step && grid?.onCommit) {
+      event.preventDefault()
+      if (step === 'undo') grid.onUndo()
+      else grid.onRedo()
       return
     }
     if (event.key === 'F2' && editable) {
@@ -1938,7 +2051,14 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   function renderItemBar(index: number, bar: TimelineBar, active: boolean) {
     function render(snapshot: ReturnType<ScheduleSession['read']>) {
-      return paintItemBar(index, bar, active, snapshot)
+      function paint(role: LinkRole) {
+        return paintItemBar(index, bar, active, snapshot, role)
+      }
+      return scheduling?.links ? (
+        <LinkItem row={index} session={linking.session} paint={paint} />
+      ) : (
+        paint(undefined)
+      )
     }
     if (!scheduling) return paintItemBar(index, bar, active)
     return (
@@ -1956,6 +2076,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     bar: TimelineBar,
     isActiveRow: boolean,
     snapshot?: ReturnType<ScheduleSession['read']>,
+    linkRole?: LinkRole,
   ) {
     const draft = snapshot?.drag?.draft
     const barActive = isActiveRow && activeBar?.id === bar.id
@@ -2001,6 +2122,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const labelOffset = draftRight
       ? Math.min(0, right - cellX - cellWidth)
       : Math.max(0, left - cellX)
+    function startLink(pointerId: number, x: number, y: number) {
+      linking.press({ bar, row: index }, pointerId, x, y)
+    }
     function proposalPosition() {
       return proposed.has(bar.id) ? [cellX, cellWidth].join('|') : undefined
     }
@@ -2026,6 +2150,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         x: number,
         y: number,
       ) {
+        if (linking.session.read()) return
         session.send({
           type: 'press',
           bar,
@@ -2054,6 +2179,16 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         {outline}
         <TimelineBarPart
           anchorRef={barActive && scheduling ? anchor.attach : undefined}
+          linkRole={linkRole}
+          linkHandle={
+            links && bar.editable === true && !draft ? linking : undefined
+          }
+          linkStart={startLink}
+          linkRef={todayPositionRef(
+            paint.center -
+              cellX +
+              (isMilestone ? diamondSize * Math.SQRT1_2 : paint.width / 2),
+          )}
           schedule={interactions(paint.width)}
           proposalPosition={proposalPosition()}
           draftRight={draftRight}
@@ -2260,6 +2395,19 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const rows = renderTimelineRows()
     return (
       <TimelinePane
+        linkLabel={
+          links ? (
+            <LinkLabel
+              links={links}
+              session={linking.session}
+              horizontal={horizontal.offsets}
+              vertical={vertical.offsets}
+              width={horizontalViewportWidth}
+              height={visibleHeight}
+              position={barCellRect}
+            />
+          ) : undefined
+        }
         rowSurfaces={rows.map((row) => row.surface)}
         viewportRef={timelineViewport.attach}
         viewportNode={timelineViewport.node}
@@ -2394,6 +2542,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       rowProbeRef={rowProbe.attach}
       groupProbeRef={groupProbe.attach}
       onFollowLink={followLink}
+      handleProbeRef={handleProbe.attach}
       diamondProbeRef={diamond.attach}
       barProbeRef={barProbe.attach}
       gapProbeRef={gapProbe.attach}

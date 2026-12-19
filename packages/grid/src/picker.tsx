@@ -13,7 +13,7 @@ import {
   isImeKeyEvent,
 } from './editing'
 import { canClear } from './write'
-import { usePersonSearch } from './person-search'
+import { useGridSearch } from './person-search'
 import type {
   GridDatesConfig,
   GridColumnEdit,
@@ -36,6 +36,10 @@ type Props<Row> = Pick<
   rowStart: number
   coveredWidth: number
   hidden: boolean
+}
+
+function personId(person: GridPerson) {
+  return person.memberId
 }
 
 export function Picker<Row>({
@@ -63,9 +67,10 @@ export function Picker<Row>({
     offsets.subscribe,
     () => offsets.getSnapshot() >= rowStart + height,
   )
-  const results = usePersonSearch(
+  const results = useGridSearch(
     session.kind === 'dateRange' ? '' : session.query,
     edit.kind === 'person' ? edit.search : undefined,
+    personId,
   )
   function handleClear() {
     dispatch({ type: 'clear' })
@@ -189,7 +194,7 @@ export function Picker<Row>({
         labels={labels.person}
         multiple={edit.multiple === true}
         allowClear={canClear(edit)}
-        items={results.people}
+        items={results.items}
         selected={
           session.kind === 'person-multiple'
             ? session.draft

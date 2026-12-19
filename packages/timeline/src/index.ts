@@ -1,5 +1,6 @@
 export { Timeline } from './timeline'
-export { draftSchedule, needsReview } from './schedule'
+export { draftSchedule } from './schedule'
+export { needsReview } from './linking'
 export {
   barRect,
   clipIntervalToRange,
@@ -72,6 +73,10 @@ export type {
   TimelineLaneHeader,
   TimelineLaneProps,
   TimelineLaneRow,
+  TimelineLinkCandidate,
+  TimelineLinkChange,
+  TimelineLinking,
+  TimelineLinkingLabels,
   TimelineMode,
   TimelineProps,
   TimelineRow,
