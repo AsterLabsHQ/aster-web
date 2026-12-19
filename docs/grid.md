@@ -1336,7 +1336,7 @@ readonly proposed?: boolean | undefined // TimelineDependency only
 ### Dragging a link
 
 - Mouse and pen only. Hovering an editable bar shows a round handle 6 px after its end, with a 16 px target that never covers the resize zone. All kinds that can be created start at the end of the predecessor, so there is one handle.
-- A drag draws a line from the handle to the pointer. Over another editable bar, the line snaps to it: to its start on the first half, and to its end on the second half if `kinds` has `finish-to-finish`. A milestone has one side. The target bar gets a 2 px `ring` outline, and a label shows `formatDraft`. The label grows to 22.5 rem and balances longer text across lines.
+- A drag draws a line from the handle to the pointer. Over another editable bar, the line snaps to it: to its start on the first half, and to its end on the second half if `kinds` has `finish-to-finish`. A milestone has one side. The target bar gets a 2 px `ring` outline, and a label shows `formatDraft`. The label grows to 22.5 rem, and longer text wraps.
 - The bar itself, bars that are not editable and bars already linked to this one in either direction are no targets. The pointer shows `not-allowed` over them.
 - The calendar scrolls near all four edges, faster closer to the edge.
 - Dropping on a target calls `onChange`. Dropping elsewhere, `Escape`, a lost or canceled pointer and a new `resultKey` end the drag without a call.
