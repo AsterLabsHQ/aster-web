@@ -1,7 +1,7 @@
 import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
-import type { ReactNode, RefObject, PointerEvent } from 'react'
+import type { ReactNode, RefObject, PointerEvent, MouseEvent } from 'react'
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
@@ -30,7 +30,7 @@ export type MenuItemProps = {
   shortcut?: string | undefined
   tone?: 'default' | 'destructive'
   disabled?: boolean
-  onSelect?: (() => void) | undefined
+  onSelect?: ((event: MouseEvent<HTMLElement>) => void) | undefined
   children: string
 }
 

@@ -57,16 +57,18 @@ export async function prepareDependencies(
   }
 }
 
-async function aligned(
+export async function aligned(
   page: Page,
   from: number,
   to: number,
   kind: 'fs' | 'ff' | 'sf' = 'fs',
+  draft = false,
 ) {
+  const edge = draft ? page.locator('[data-link-draft]') : line(page, from, to)
   await expect
     .poll(() =>
-      line(page, from, to).evaluate(
-        (path, { rows, kind }) => {
+      edge.evaluate(
+        (path, { rows, kind, draft }) => {
           if (!(path instanceof SVGPathElement)) throw Error('Missing path')
           const matrix = path.getScreenCTM()
           if (!matrix) throw Error('Detached path')
@@ -90,7 +92,14 @@ async function aligned(
             const paint =
               face.querySelector('[data-timeline-diamond] > span > span') ??
               face
-            const rect = paint.getBoundingClientRect()
+            const handle = draft && index === 0
+            const node = handle
+              ? face
+                  .closest('[data-timeline-bar]')
+                  ?.querySelector('[data-link-handle] span')
+              : paint
+            if (!node) return false
+            const rect = node.getBoundingClientRect()
             const right = index === 0 ? kind !== 'sf' : kind !== 'fs'
             const end = path.getPointAtLength(
               index === 0 ? 0 : path.getTotalLength(),
@@ -101,14 +110,19 @@ async function aligned(
               polygon.points.getItem(1).y - marker.refY.baseVal.value
             const tipY = index === 0 ? end.y : end.y + (right ? -shift : shift)
             const point = new DOMPoint(tip, tipY).matrixTransform(matrix)
+            const x = handle
+              ? rect.left + rect.width / 2
+              : right
+                ? rect.right
+                : rect.left
             return (
-              Math.abs(point.x - (right ? rect.right : rect.left)) <= 1 &&
+              Math.abs(point.x - x) <= 1 &&
               Math.abs(point.y - rect.top - rect.height / 2) <=
                 (index === 0 ? 1 : 0.01)
             )
           })
         },
-        { rows: [from, to], kind },
+        { rows: [from, to], kind, draft },
       ),
     )
     .toBe(true)

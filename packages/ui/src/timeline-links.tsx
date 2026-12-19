@@ -4,6 +4,7 @@ import { cn } from './cn'
 export type TimelineLink = {
   readonly id: string
   readonly d: string
+  readonly proposed?: boolean | undefined
   readonly highlighted: boolean
   readonly critical: boolean
   readonly violated: boolean
@@ -101,10 +102,12 @@ function markerDefinitions(prefix: string) {
 }
 
 function DependencyPath({
+  draft = false,
   line,
   prefix,
   highlighting,
 }: {
+  draft?: boolean
   line: TimelineLink
   prefix: string
   highlighting: boolean
@@ -113,7 +116,9 @@ function DependencyPath({
   const id = prefix + tone
   return (
     <path
-      data-dependency={line.id}
+      data-dependency={draft ? undefined : line.id}
+      data-link-draft={draft ? '' : undefined}
+      data-link-proposed={line.proposed === true ? '' : undefined}
       data-highlighted={line.highlighted ? '' : undefined}
       data-critical={line.critical ? '' : undefined}
       d={line.d}
@@ -130,11 +135,13 @@ function DependencyPath({
 }
 
 export function TimelineLinks({
+  draft,
   layerRef,
   lines,
   highlighting,
 }: {
   layerRef: RefCallback<HTMLDivElement>
+  draft?: TimelineLink | undefined
   lines: readonly TimelineLink[]
   highlighting: boolean
 }) {
@@ -159,7 +166,45 @@ export function TimelineLinks({
             highlighting={highlighting}
           />
         ))}
+        {draft && (
+          <DependencyPath
+            draft
+            line={draft}
+            prefix={prefix}
+            highlighting={false}
+          />
+        )}
       </svg>
     </div>
+  )
+}
+
+export function TimelineLinkLabel({
+  ref,
+  text,
+  left,
+  below,
+}: {
+  left: boolean
+  below: boolean
+  ref: RefCallback<HTMLSpanElement>
+  text: string
+}) {
+  return (
+    <span
+      ref={ref}
+      className="pointer-events-none absolute top-0 left-0 translate-x-(--bar-x) translate-y-(--lane-y)"
+    >
+      <span
+        data-link-label=""
+        className={cn(
+          'absolute w-max max-w-70 rounded-xs bg-tooltip px-2 py-1 text-caption text-tooltip-foreground',
+          left ? 'right-2' : 'left-2',
+          below ? 'top-6' : 'bottom-6',
+        )}
+      >
+        {text}
+      </span>
+    </span>
   )
 }

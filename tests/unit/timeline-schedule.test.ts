@@ -7,14 +7,19 @@ import {
 import {
   displayedDates,
   draftSchedule,
-  needsReview,
   proposalDates,
   scheduleDrag,
   schedulePicker,
   scheduleZones,
 } from '../../packages/timeline/src/schedule'
+import {
+  assertLinkKinds,
+  linkDrag,
+  needsReview,
+} from '../../packages/timeline/src/linking'
 import type {
   TimelineBar,
+  TimelineLinkChange,
   TimelineProposal,
   TimelineScheduleChange,
 } from '../../packages/timeline/src/types'
@@ -232,6 +237,159 @@ describe('pointer schedule', () => {
     expect(scheduleDrag(down, { ...move, x: 90 }).state?.draft).toMatchObject(
       dates(5, 9),
     )
+  })
+})
+
+describe('dependency editing', () => {
+  const start = { kind: 'finish-to-start', label: 'Start' } as const
+  const finish = { kind: 'finish-to-finish', label: 'Finish' } as const
+  const source = { row: 0, bar }
+  const hit = { row: 1, bar: { ...bar, id: 'b' }, x: 60, width: 20 }
+  const pointer = {
+    pointerId: 7,
+    resultKey: 'plan',
+    x: 50,
+    y: 20,
+    kinds: [start, finish],
+  }
+  const press = { ...pointer, type: 'press', source } as const
+  const move = {
+    ...pointer,
+    type: 'move',
+    x: 69,
+    y: 60,
+    hit,
+    adjacent: undefined,
+  } as const
+  const drop = { ...move, type: 'drop' } as const
+  const drag = linkDrag(null, press).state
+
+  it('requires the start side, permits either default and rejects duplicate or unsupported kinds', () => {
+    expect(assertLinkKinds([start])).toBe(start.kind)
+    expect(assertLinkKinds([finish, start])).toBe(finish.kind)
+    for (const kinds of [
+      [],
+      [finish],
+      [start, start],
+      [start, { kind: 'start-to-finish', label: 'Other' } as const],
+    ])
+      expect(() => assertLinkKinds(kinds)).toThrow('TIMELINE_LINK_KINDS')
+  })
+
+  it('tracks the pointer and snaps only to the available sides', () => {
+    expect(drag).toMatchObject({
+      source,
+      target: undefined,
+      blocked: false,
+      kind: start.kind,
+    })
+    const snapped = linkDrag(drag, move)
+    expect(snapped.change).toBeUndefined()
+    expect(snapped.state).toMatchObject({
+      x: 69,
+      y: 60,
+      target: hit,
+      kind: start.kind,
+    })
+    expect(linkDrag(snapped.state, { ...move, x: 70 }).state?.kind).toBe(
+      finish.kind,
+    )
+    expect(
+      linkDrag(drag, { ...drop, x: 75, kinds: [start] }).change?.kind,
+    ).toBe(start.kind)
+    expect(
+      linkDrag(drag, {
+        ...drop,
+        x: 75,
+        hit: { ...hit, bar: { ...hit.bar, milestone: true } },
+      }).change?.kind,
+    ).toBe(start.kind)
+    expect(
+      linkDrag(snapped.state, { ...move, hit: undefined }).state,
+    ).toMatchObject({ target: undefined, blocked: false })
+    expect(linkDrag(snapped.state, { ...drop, x: 75 })).toEqual({
+      state: null,
+      change: { type: 'add', from: 'a', to: 'b', kind: finish.kind },
+    })
+  })
+
+  it('blocks self links, read-only bars and existing links in either direction', () => {
+    const from = { barId: bar.id }
+    const to = { barId: hit.bar.id }
+    const line = {
+      id: 'line',
+      from,
+      to,
+      kind: start.kind,
+      violated: false,
+      critical: false,
+    }
+    const readOnly = { ...bar, editable: false }
+    expect(
+      linkDrag(null, { ...press, source: { ...source, bar: readOnly } }).state,
+    ).toBeNull()
+    for (const event of [
+      { ...move, hit: { ...hit, bar } },
+      { ...move, hit: { ...hit, bar: { ...hit.bar, editable: false } } },
+      { ...move, adjacent: [line] },
+      { ...move, adjacent: [{ ...line, from: to, to: from }] },
+    ]) {
+      expect(linkDrag(drag, event).state).toMatchObject({
+        target: undefined,
+        blocked: true,
+      })
+      expect(linkDrag(drag, { ...event, type: 'drop' })).toEqual({
+        state: null,
+        change: undefined,
+      })
+    }
+  })
+
+  it('blocks a dependency listed in the card even when the drawing layer is hidden', () => {
+    const link = {
+      dependencyId: 'line',
+      title: 'B',
+      relationText: 'Before',
+      target: { row: 1, barId: 'b' },
+    }
+    const linked = { ...bar, detail: { ...bar.detail, successors: [link] } }
+    const state = linkDrag(null, {
+      ...press,
+      source: { ...source, bar: linked },
+    }).state
+    expect(linkDrag(state, drop).change).toBeUndefined()
+  })
+
+  it('ignores other pointers and cancels on a result change, cancellation or a missed drop', () => {
+    const state = linkDrag(drag, move).state
+    expect(linkDrag(state, { ...drop, pointerId: 8 }).state).toBe(state)
+    expect(linkDrag(state, { ...press, pointerId: 8 }).state).toBe(state)
+    const idle = { state: null, change: undefined }
+    expect(linkDrag(state, { ...drop, resultKey: 'new' })).toEqual(idle)
+    expect(linkDrag(state, { ...drop, hit: undefined })).toEqual(idle)
+    expect(linkDrag(state, { type: 'cancel' })).toEqual(idle)
+    expect(linkDrag(null, drop)).toEqual(idle)
+  })
+
+  it('only asks about a dependency when dates move, and never borrows a date from the request', () => {
+    const changes: TimelineLinkChange[] = [
+      { type: 'add', from: 'a', to: 'b', kind: start.kind },
+      { type: 'change', dependencyId: 'line', kind: finish.kind },
+      { type: 'remove', dependencyId: 'line' },
+    ]
+    for (const request of changes) {
+      const plan = { ...proposal, change: request }
+      expect(needsReview(request, plan)).toBe(true)
+      expect(needsReview(request, { ...plan, bars: [] })).toBe(false)
+      expect(
+        proposalDates(
+          { ...plan, status: 'loading', bars: [] },
+          1,
+          () => undefined,
+        ).size,
+      ).toBe(0)
+      expect(proposalDates(plan, 1, () => undefined).get('a')).toBe(proposed)
+    }
   })
 })
 

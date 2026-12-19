@@ -1,4 +1,8 @@
 export {
+  TimelineCandidates,
+  TimelineCandidateFilter,
+} from './timeline-candidates'
+export {
   DateRangePicker,
   DateRangeTrigger,
   type DateRangeLabels,
@@ -177,4 +181,8 @@ export type {
   OverlayTrigger,
 } from './overlay-types'
 
-export { TimelineLinks, type TimelineLink } from './timeline-links'
+export {
+  TimelineLinks,
+  TimelineLinkLabel,
+  type TimelineLink,
+} from './timeline-links'

@@ -261,12 +261,15 @@ function windowDependencies(
 ) {
   const ordinary: TimelineDependency[] = []
   const critical: TimelineDependency[] = []
+  const proposed: TimelineDependency[] = []
   for (const line of lines) {
-    if (!visible(line, start, end, line.critical)) continue
-    if (line.critical) critical.push(line)
+    if (!visible(line, start, end, line.critical || line.proposed === true))
+      continue
+    if (line.proposed === true) proposed.push(line)
+    else if (line.critical) critical.push(line)
     else ordinary.push(line)
   }
-  return ordinary.concat(critical)
+  return ordinary.concat(critical, proposed)
 }
 
 export function selectDependencies(

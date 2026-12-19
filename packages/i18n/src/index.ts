@@ -71,6 +71,8 @@ type Variables = {
   timelineDateRange: { start: string; end: string }
   timelineMoves: { count: number }
   timelineFollows: { title: string }
+  timelineLinkDraft: { from: string; to: string; kind: string }
+  timelineLinkSource: { title: string }
 }
 export type Message = Exclude<
   keyof typeof resources.en.translation,

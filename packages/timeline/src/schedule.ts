@@ -19,21 +19,9 @@ import type {
 type Part = TimelineScheduleChange['part']
 type Bar = Pick<TimelineBar, 'id' | 'start' | 'end' | 'milestone'>
 
-function sameDates(a: DateInterval, b: DateInterval) {
+export function sameDates(a: DateInterval, b: DateInterval) {
   return (
     compareDates(a.start, b.start) === 0 && compareDates(a.end, b.end) === 0
-  )
-}
-
-export function needsReview(
-  change: TimelineScheduleChange,
-  proposal: TimelineProposal,
-) {
-  const [bar] = proposal.bars
-  return (
-    proposal.bars.length !== 1 ||
-    bar?.barId !== change.barId ||
-    !sameDates(bar, change)
   )
 }
 
@@ -56,7 +44,7 @@ export function proposalDates(
     if (dates.has(barId)) throw Error('TIMELINE_PROPOSAL_BAR')
     dates.set(barId, bar)
   }
-  if (proposal.status === 'loading')
+  if (proposal.status === 'loading' && 'barId' in proposal.change)
     dates.set(proposal.change.barId, proposal.change)
   if (proposal.status === 'failed') dates.clear()
   return dates

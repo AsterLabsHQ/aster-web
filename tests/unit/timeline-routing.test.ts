@@ -219,6 +219,11 @@ describe('Timeline dependency window', () => {
     expect(selectDependencies(index, 2, 4, '2', base)).toEqual([d, c, a])
     expect(selectDependencies(index, 2, 2, '5')).toEqual([])
   })
+  it('draws a proposed crossing above critical lines', () => {
+    const proposed = { ...b, proposed: true }
+    const index = indexDependencies([proposed, c, a], 6, unloaded)
+    expect(selectDependencies(index, 2, 4, undefined)).toEqual([a, c, proposed])
+  })
   it('rejects duplicate IDs, invalid indices and stale schedules', () => {
     expect(() => indexDependencies([a, a], 6, unloaded)).toThrow(
       'TIMELINE_DEPENDENCY_ID',

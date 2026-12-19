@@ -1287,6 +1287,17 @@ type TimelineLinkCandidate = {
   readonly disabledReason?: string | undefined // such as "Already linked"
 }
 
+type TimelineLinkingLabels = {
+  readonly addLabel: string
+  readonly kindLabel: string
+  readonly searchLabel: string
+  readonly searchingText: string
+  readonly searchErrorText: string
+  readonly noResultsText: string
+  readonly actionsLabel: string
+  readonly removeLabel: string
+}
+
 type TimelineLinking = {
   readonly kinds: readonly {
     readonly kind: TimelineDependencyKind
@@ -1303,7 +1314,7 @@ type TimelineLinking = {
     from: string,
     to: string | undefined,
     kind: TimelineDependencyKind,
-  ) => string // label beside the pointer, from bar titles
+  ) => string // the caller turns bar ids into a label using bar titles
   readonly labels: TimelineLinkingLabels
 }
 
@@ -1316,6 +1327,7 @@ readonly editable?: boolean | undefined
 readonly proposed?: boolean | undefined // TimelineDependency only
 ```
 
+- `kinds` includes `finish-to-start` and may include `finish-to-finish`, once each. Either may come first. Other lists throw `TIMELINE_LINK_KINDS`.
 - **One review for both.** A link change uses the proposal, strip, keys and rules of T3. `needsReview` is false for a link change when the proposal has no bars. The caller then applies at once.
 - **During a proposal** the caller passes the dependencies as they would be, with `proposed` on an added or changed line. A removed line is left out.
 - `editable` on a bar allows linking as well as rescheduling it.
@@ -1336,8 +1348,8 @@ readonly proposed?: boolean | undefined // TimelineDependency only
 
 ### Drawing
 
-- The dragged line and a `proposed` line use the highlighted look of T2. The dragged line is straight until it has a target, then it is routed.
-- The handle is an 8 px `card` circle with a 2 px `primary` edge. It shows on hover and while dragging.
+- The dragged line and a `proposed` line use the highlighted look of T2. The dragged line is straight until it has a target, then it is routed. Proposed lines cross the window even when neither end is mounted.
+- The handle is an 8 px `card` circle with a 2 px `primary` edge. A 1 px `card` surround keeps the edge distinct on the active row. It shows on hover and while dragging. The calendar leaves one target width after the last day.
 
 ### Stories and tests
 

@@ -16,6 +16,15 @@ import {
   prepareSchedule,
   scheduleStory,
 } from './timeline-schedule'
+import {
+  checkLinkDrag,
+  checkLinkMenu,
+  checkLinkPicker,
+  checkLinkRefusal,
+  checkLinkScroll,
+  linkingStory,
+  prepareLinking,
+} from './timeline-linking'
 import { checkEditing, expectActive } from './grid-editing'
 import {
   checkTransfers,
@@ -1007,6 +1016,28 @@ for (const [theme, density, locale] of [
         maxDiffPixels: 0,
         threshold: 0,
       })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+  for (const state of ['handle', 'drag', 'add', 'review'] as const) {
+    const name = ['timeline-linking', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      await linkingStory(page, storybook, theme, density, locale)
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      await pinFonts(page)
+      await checkFonts(root, scope)
+      await prepareLinking(page, state, locale)
+      const file = name + '.png'
+      const comparison = { maxDiffPixels: 0, threshold: 0 }
+      if (state === 'add') await expect(page).toHaveScreenshot(file, comparison)
+      else await expect(scope).toHaveScreenshot(file, comparison)
       info.annotations.push({
         type: 'comparison',
         description: browserName + '/' + file,
@@ -3182,6 +3213,22 @@ async function flushScrollObservers(page: Page): Promise<void> {
 
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
+
+  for (const [name, check] of [
+    ['drag', checkLinkDrag],
+    ['scroll', checkLinkScroll],
+    ['picker', checkLinkPicker],
+    ['menu', checkLinkMenu],
+    ['refusal', checkLinkRefusal],
+  ] as const) {
+    storyTest(
+      'timeline linking ' + name + ' @smoke',
+      async ({ page, storybook }) => {
+        await linkingStory(page, storybook, 'light', 'comfortable', 'en')
+        await check(page, settleScroll)
+      },
+    )
+  }
 
   for (const [name, check] of [
     ['dragging', checkDragging],
