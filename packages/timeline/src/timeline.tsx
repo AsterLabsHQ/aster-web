@@ -2208,11 +2208,15 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         widenLabel: grid.widenLabel,
         embedded,
       }
-      if (grid.onCellCommit === undefined)
+      if (grid.onCommit === undefined)
         return <Grid {...shared} columns={grid.columns} />
       const editing = {
         canEdit: grid.canEdit,
-        onCellCommit: grid.onCellCommit,
+        onCommit: grid.onCommit,
+        onSkip: grid.onSkip,
+        onUndo: grid.onUndo,
+        onRedo: grid.onRedo,
+        pasteLabels: grid.pasteLabels,
         cellStatus: grid.cellStatus,
         pendingLabel: grid.pendingLabel,
         formatCommitError: grid.formatCommitError,

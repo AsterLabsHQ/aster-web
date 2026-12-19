@@ -1,3 +1,4 @@
+import { maxColumns, maxCells, maxLength } from './worker/limits'
 import type { Cell } from './navigation'
 import type { CellRange, RangeSource } from './range'
 import type {
@@ -6,17 +7,7 @@ import type {
   GridColumn,
   GridPerson,
 } from './types'
-
-type ClipboardCell = {
-  readonly text: string
-  readonly value?: GridCellCommit['value']
-}
-
-type ClipboardDocument = {
-  readonly version: 1
-  readonly columns: readonly GridCellCommit['kind'][]
-  readonly rows: readonly (readonly ClipboardCell[])[]
-}
+import type { ClipboardCell, ClipboardDocument } from './worker/paste'
 
 function visibleText(cell: CellContent) {
   switch (cell.kind) {
@@ -38,7 +29,9 @@ function visibleText(cell: CellContent) {
   }
 }
 
-function columnKind<Row>({ edit }: GridColumn<Row>): GridCellCommit['kind'] {
+export function columnKind<Row>({
+  edit,
+}: GridColumn<Row>): GridCellCommit['kind'] {
   if (!edit) return 'text'
   switch (edit.kind) {
     case 'options':
@@ -88,6 +81,7 @@ export function copyCells<Row>(
   source: RangeSource<Row>,
   anchor: Cell,
   range: CellRange | undefined,
+  cut = false,
 ) {
   const { top, bottom, left, right } = range ?? {
     top: anchor.row,
@@ -111,13 +105,17 @@ export function copyCells<Row>(
       rows.push(columns.map((column) => copyCell(column, display.row)))
   }
   if (!rows.length) return
+  const count = rows.length * columns.length
+  if (cut && (columns.length > maxColumns || count > maxCells)) return
   const data: ClipboardDocument = {
     version: 1,
     columns: columns.map(columnKind),
     rows,
   }
+  const json = JSON.stringify(data)
+  if (cut && json.length > maxLength) return
   return {
-    count: rows.length * columns.length,
+    count,
     text: rows.map((row) => row.map(quote).join('\t')).join('\r\n'),
     html:
       '<table>' +
@@ -125,6 +123,6 @@ export function copyCells<Row>(
         .map((row) => '<tr>' + row.map(tableCell).join('') + '</tr>')
         .join('') +
       '</table>',
-    json: JSON.stringify(data),
+    json,
   }
 }

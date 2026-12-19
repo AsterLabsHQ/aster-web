@@ -7,6 +7,17 @@ type Results = {
   people: readonly GridPerson[]
 }
 
+export function createSearch() {
+  const controller = new AbortController()
+  const signal: GridSearchSignal = controller.signal
+  return {
+    signal,
+    abort: () => {
+      controller.abort()
+    },
+  }
+}
+
 export function usePersonSearch<Row>(
   query: string,
   search: GridPersonEdit<Row>['search'] | undefined,
@@ -27,8 +38,7 @@ export function usePersonSearch<Row>(
   )
   useLayoutEffect(() => {
     if (!enabled) return
-    const controller = new AbortController()
-    const signal: GridSearchSignal = controller.signal
+    const { signal, abort } = createSearch()
     void request(query, signal).then(
       (matches) => {
         if (signal.aborted) return
@@ -45,9 +55,7 @@ export function usePersonSearch<Row>(
         if (!signal.aborted) setResults({ query, phase: 'failed', people: [] })
       },
     )
-    return () => {
-      controller.abort()
-    }
+    return abort
   }, [query, enabled])
   return results
 }

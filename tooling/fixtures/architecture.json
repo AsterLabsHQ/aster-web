@@ -157,6 +157,14 @@
   "packages/platform/src/session.ts": {
     "ARCH-EDGE import \"@tanstack/react-query\"": "^import \"@aster/identity\""
   },
+  "packages/grid/src/paste-job.ts": {
+    "ARCH-WORKER new Worker(new URL('./worker/entry.ts',import.meta.url),{type:'module'})": "new ^Worker('./other.ts')",
+    "ARCH-NETWORK new Worker(new URL('./worker/entry.ts',import.meta.url),{type:'module'})": "new ^URL('./worker/entry.ts',import.meta.url)"
+  },
+  "packages/grid/src/worker/entry.ts": {
+    "ARCH-PURE function receive(){};addEventListener('message',receive)": "function receive(){};^addEventListener('error',receive)",
+    "ARCH-PURE postMessage({})": "^postMessage({},[])"
+  },
   "packages/grid/src/person-search.ts": {
     "ARCH-NETWORK new AbortController()": "new ^AbortSignal()"
   },
@@ -272,6 +280,14 @@
       "function nextFrame(tick:FrameRequestCallback){const frame=^requestAnimationFrame(()=>{});return ()=>{^cancelAnimationFrame(frame)}}",
       "const raf=^requestAnimationFrame",
       "^setTimeout(()=>{},400)"
+    ]
+  },
+  "packages/grid/src/paste-status.ts": {
+    "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,300);return ()=>{^clearTimeout(0)}}",
+      "function afterPause(deliver:()=>void){^setTimeout(deliver,300)}",
+      "^requestAnimationFrame(()=>{})"
     ]
   },
   "packages/ui/src/range-announcement.ts": {

@@ -31,6 +31,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { CancelButton } from './controls'
 import { Checkbox } from './checkbox'
 import { CountBadge } from './badge'
 import { useHoverGuard } from './hover-guard'
@@ -50,7 +51,11 @@ function usePartFocus<T extends HTMLElement>() {
 }
 
 export function useGridFocus() {
-  return usePartFocus<HTMLTableElement>()
+  const part = usePartFocus<HTMLTableElement>()
+  function capture(id: number) {
+    part.node?.setPointerCapture(id)
+  }
+  return { ...part, capture }
 }
 
 export function useHandleFocus() {
@@ -128,6 +133,8 @@ export function GridHint({
   )
 }
 export function GridFrame({
+  pasteLabels,
+  cancelPaste,
   rangeSelection,
   ref,
   boundaryRef,
@@ -139,6 +146,8 @@ export function GridFrame({
   announcementKey,
   embedded = false,
 }: {
+  pasteLabels?: { resolving: string; cancel: string } | undefined
+  cancelPaste: () => void
   rangeSelection: {
     subscribe: (listener: () => void) => () => void
     hasRange: () => boolean
@@ -221,6 +230,16 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
+      {pasteLabels && (
+        <div className="sticky bottom-2 left-0 z-sticky flex h-0 w-full flex-col items-center justify-end">
+          <output className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-body text-foreground shadow-floating">
+            {pasteLabels.resolving}
+            <CancelButton onCancel={cancelPaste}>
+              {pasteLabels.cancel}
+            </CancelButton>
+          </output>
+        </div>
+      )}
       <BaseTooltip.Root
         handle={handle}
         disabled={hasRange}
@@ -641,6 +660,8 @@ export function GridCell({
   align = 'start',
   onActivate,
   range,
+  filling,
+  onFill,
   onRelease,
 }: Part<HTMLTableCellElement> & {
   id: string
@@ -659,6 +680,8 @@ export function GridCell({
   picker?: boolean
   editableText?: boolean | undefined
   align?: 'start' | 'end' | undefined
+  filling?: boolean | undefined
+  onFill?: ((event: PointerEvent) => void) | undefined
   range?:
     { top: boolean; bottom: boolean; left: boolean; right: boolean } | undefined
   onActivate: (event: PointerEvent<HTMLTableCellElement>) => boolean
@@ -712,6 +735,26 @@ export function GridCell({
     picker && !editing && !busy,
   )
   const outline = invalid ? 'invalid' : active || editing ? 'active' : 'none'
+  function startFill(event: PointerEvent) {
+    if (
+      event.button !== 0 ||
+      (event.pointerType !== 'mouse' && event.pointerType !== 'pen')
+    )
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    onFill?.(event)
+  }
+  const handle = onFill && (
+    <span
+      aria-hidden="true"
+      data-grid-fill=""
+      className="absolute right-0 bottom-0 z-sticky size-6 cursor-grab"
+      onPointerDown={startFill}
+    >
+      <span className="absolute right-0 bottom-0 size-2 bg-ring" />
+    </span>
+  )
   const cellClass = bodyCell({ surface, layout, outline })
   if (rowHeader)
     return (
@@ -724,6 +767,7 @@ export function GridCell({
         aria-invalid={invalid ? true : undefined}
         data-active={active ? '' : undefined}
         aria-selected={range ? true : undefined}
+        data-grid-filling={filling === true ? '' : undefined}
         data-grid-range={range ? '' : undefined}
         data-range-top={range?.top === true ? '' : undefined}
         data-range-bottom={range?.bottom === true ? '' : undefined}
@@ -735,6 +779,7 @@ export function GridCell({
         onPointerUp={release}
       >
         {children}
+        {handle}
       </th>
     )
   return (
@@ -748,6 +793,7 @@ export function GridCell({
       aria-invalid={invalid ? true : undefined}
       data-active={active ? '' : undefined}
       aria-selected={range ? true : undefined}
+      data-grid-filling={filling === true ? '' : undefined}
       data-grid-range={range ? '' : undefined}
       data-range-top={range?.top === true ? '' : undefined}
       data-range-bottom={range?.bottom === true ? '' : undefined}
@@ -759,6 +805,7 @@ export function GridCell({
       onPointerUp={release}
     >
       {children}
+      {handle}
     </td>
   )
 }

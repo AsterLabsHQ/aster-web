@@ -1,3 +1,4 @@
+export { createHistory, invertCells } from './history'
 export { Grid } from './grid'
 export {
   mountedIndices,
@@ -26,6 +27,9 @@ export type {
   GridDateRangeValue,
   GridDatesConfig,
   GridEditingProps,
+  GridCommit,
+  GridSkippedCell,
+  GridSkipped,
   GridCommitErrorContext,
   GridEditLabels,
   GridEmbeddedConfig,

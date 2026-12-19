@@ -37,6 +37,11 @@ export function useRangeLabels() {
   }
 }
 
+export function usePasteLabels() {
+  const t = useMessages()
+  return { resolving: t('gridResolving'), cancel: t('gridCancel') }
+}
+
 export function StoryLocale({
   locale,
   children,

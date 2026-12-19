@@ -50,11 +50,15 @@ import {
 } from 'react'
 import {
   corner,
+  extendRange,
   rangeEdges,
   resolveCursor,
   rowIndices,
   type Cursor,
 } from './range'
+import { isCommitPending } from './write'
+import { useGridWrites } from './grid-writes'
+import type { Bounds } from './bulk'
 import { RangeRow, useRangeSelection } from './range-selection'
 import { Picker } from './picker'
 import { Content } from './content'
@@ -65,7 +69,6 @@ import {
   diffCommitErrors,
   idleEditSession,
   isCellEditable,
-  isCommitPending,
   isPrintableEditKey,
   isImeKeyEvent,
   reduceEditSession,
@@ -91,7 +94,7 @@ import {
 } from './navigation'
 import type {
   DisplayRow,
-  GridCellCommit,
+  GridCommit,
   GridCellStatus,
   GridColumn,
   GridProps,
@@ -163,15 +166,6 @@ function columnLayout<Row>(
 function need<T>(value: T | undefined): T {
   if (value === undefined) throw Error('GRID_COLUMN')
   return value
-}
-
-function dispatchCommit(
-  onCellCommit: ((commit: GridCellCommit) => void | Promise<void>) | undefined,
-  commit: GridCellCommit,
-) {
-  if (onCellCommit === undefined) return
-  const result = onCellCommit(commit)
-  if (result !== undefined) void result.catch(() => undefined)
 }
 
 function isDateColumn<Row>(column: GridColumn<Row>) {
@@ -517,7 +511,7 @@ export function Grid<Row>(props: GridProps<Row>) {
 
   const editSnapshot: GridEditSnapshot<Row> = {
     dates: props.dates,
-    enabled: props.onCellCommit !== undefined,
+    enabled: props.onCommit !== undefined,
     rowCount,
     columnCount,
     columns: tracks.map((t) => t.definition),
@@ -543,7 +537,11 @@ export function Grid<Row>(props: GridProps<Row>) {
     key: extendByKey,
     press: pressCell,
     move: onRangeMove,
-    end: onRangeEnd,
+    end: endDrag,
+    beginFill,
+    current: currentRange,
+    change: changeRange,
+    copy,
     interrupt: interruptDrag,
     suppressed: suppressClick,
   } = useRangeSelection(
@@ -608,6 +606,67 @@ export function Grid<Row>(props: GridProps<Row>) {
     else horizontal.axis.scrollToOffset(0)
   }
 
+  function selectBounds({ top, bottom, left, right }: Bounds) {
+    updateCursor(top, left)
+    changeRange(
+      extendRange(
+        source,
+        { row: top, column: left },
+        { row: bottom, column: right },
+      ),
+    )
+    revealCell(top, left)
+  }
+
+  function commit(batch: GridCommit, indices: Iterable<number>) {
+    if (!props.onCommit) return
+    const rows = new Map<string, Row>()
+    for (const index of indices) {
+      const item = props.getRow(index)
+      if (item?.kind === 'item') rows.set(item.id, item.row)
+    }
+    const headers = new Map(source.columns.map((c) => [c.id, c.header]))
+    for (const { rowId, columnId } of batch.cells) {
+      const row = rows.get(rowId),
+        header = headers.get(columnId)
+      if (row !== undefined && header !== undefined)
+        recentCommitsRef.current.set(cellKey(rowId, columnId), {
+          row,
+          rowId,
+          columnId,
+          header,
+        })
+    }
+    const result = props.onCommit(batch)
+    if (result !== undefined) void result.catch(() => undefined)
+  }
+  const {
+    key: writeKey,
+    cancel: cancelPaste,
+    fill,
+    dismiss,
+    resolving,
+  } = useGridWrites(
+    props,
+    root,
+    editSnapshot,
+    source,
+    anchor,
+    currentRange,
+    copy,
+    selectBounds,
+    commit,
+  )
+  function onRangeEnd(event: React.PointerEvent) {
+    const gesture = endDrag(event)
+    if (gesture) fill(gesture.range, gesture.extended)
+  }
+  function onFill(event: React.PointerEvent) {
+    root.focus(false)
+    if (event.isTrusted) root.capture(event.pointerId)
+    beginFill(event)
+  }
+
   function applyTransition(transition: EditTransition) {
     setEditingState({ session: transition.state, resultKey, layoutRevision })
     for (const effect of transition.effects) {
@@ -625,29 +684,20 @@ export function Grid<Row>(props: GridProps<Row>) {
         case 'focus-table':
           setFocusRequest(effect)
           break
-        case 'commit': {
+        case 'commit':
           setAnnouncement('')
-          const display =
-            editSession.status === 'editing'
-              ? props.getRow(editSession.rowIndex)
-              : undefined
-          if (
-            display?.kind === 'item' &&
-            display.id === effect.commit.rowId &&
-            editSession.status === 'editing'
-          ) {
-            const commits = recentCommitsRef.current
-            const key = cellKey(effect.commit.rowId, effect.commit.columnId)
-            commits.set(key, {
-              row: display.row,
-              rowId: effect.commit.rowId,
-              columnId: effect.commit.columnId,
-              header: editSession.header,
-            })
-          }
-          dispatchCommit(props.onCellCommit, effect.commit)
+          commit(
+            { origin: 'edit', cells: [effect.commit] },
+            editSession.status === 'editing' ? [editSession.rowIndex] : [],
+          )
           break
-        }
+        case 'skip':
+          props.onSkip?.({
+            origin: 'edit',
+            cells: [effect.skipped],
+            outside: 0,
+          })
+          break
         case 'announce-discarded':
           if (props.editDiscardedText !== undefined)
             setAnnouncement(props.editDiscardedText(effect.header))
@@ -659,6 +709,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   function dispatchEdit(event: EditEvent) {
     const transition = reduceEditSession(editSession, event, editSnapshot)
     if (transition.state.status === 'editing') {
+      cancelPaste()
       interruptDrag()
       collapseRange()
     }
@@ -721,7 +772,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   }, [disruption])
 
   const checkCommitErrors = useEffectEvent(() => {
-    if (props.onCellCommit === undefined) {
+    if (props.onCommit === undefined) {
       recentCommitsRef.current.clear()
       if (announcedErrorsRef.current.size > 0)
         announcedErrorsRef.current.clear()
@@ -841,6 +892,10 @@ export function Grid<Row>(props: GridProps<Row>) {
       isImeKeyEvent(event, isNativeComposing(event))
     )
       return
+    if (writeKey(event)) {
+      event.preventDefault()
+      return
+    }
     const column =
       activeColumn === 0 ? undefined : tracks.at(activeColumn - 1)?.definition
     const expansion =
@@ -1310,7 +1365,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       const isLoadedItem = row >= 0 && display?.kind === 'item'
       const editable = isLoadedItem && isCellEditable(editSnapshot, row, column)
       const status =
-        isLoadedItem && props.onCellCommit !== undefined
+        isLoadedItem && props.onCommit !== undefined
           ? props.cellStatus(display.id, c.id)
           : undefined
       const isPending = isCommitPending(status)
@@ -1382,6 +1437,16 @@ export function Grid<Row>(props: GridProps<Row>) {
           colIndex={colIndex}
           active={isCellActive}
           range={rangeEdges(band, column)}
+          filling={
+            band?.filling === true &&
+            column >= band.left &&
+            column <= band.right
+          }
+          onFill={
+            props.onCommit && band?.handle === true && column === band.right
+              ? onFill
+              : undefined
+          }
           editing={isEditingCell}
           readOnly={isReadOnly}
           busy={isPending}
@@ -1529,7 +1594,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           )
         }
         const rowKey =
-          props.onCellCommit === undefined ? index : rowReactKey(display, index)
+          props.onCommit === undefined ? index : rowReactKey(display, index)
         return (
           <table.Subscribe key={rowKey} selector={selected}>
             {render}
@@ -1541,6 +1606,8 @@ export function Grid<Row>(props: GridProps<Row>) {
   const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
+      pasteLabels={resolving ? props.pasteLabels : undefined}
+      cancelPaste={dismiss}
       rangeSelection={rangeSelection}
       ref={spacer(minWidth)}
       boundaryRef={picking ? attachBoundary : undefined}

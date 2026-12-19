@@ -111,11 +111,11 @@ const capture = [
   'hasPointerCapture',
 ]
 const edge = 'packages/ui/src/edge-scroll.ts'
-const copy = 'packages/ui/src/grid-copy.ts'
+const copy = 'packages/ui/src/grid-clipboard.ts'
 const position =
   'function position(view:HTMLElement,other:HTMLElement){const rect=view.getBoundingClientRect();return [rect.left,rect.top]}'
 const listener =
-  'function listen(table:HTMLTableElement){const doc=table.ownerDocument;function copy(e:ClipboardEvent){if(doc.activeElement!==table)return;const data=e.clipboardData;if(!data)return;e.preventDefault();data.setData("text/plain","");data.setData("text/html","");data.setData("application/x-aster-cells+json","")}doc.addEventListener("copy",copy);return ()=>{doc.removeEventListener("copy",copy)}}'
+  'function listen(table:HTMLTableElement){const doc=table.ownerDocument;function copy(e:ClipboardEvent){if(doc.activeElement!==table)return;const data=e.clipboardData;if(!data)return;if(e.type==="paste"&&data.types.includes("text/plain"))data.getData("text/plain");e.preventDefault();data.setData("text/plain","");data.setData("text/html","");data.setData("application/x-aster-cells+json","")}doc.addEventListener("copy",copy);doc.addEventListener("cut",copy);doc.addEventListener("paste",copy);return ()=>{doc.removeEventListener("copy",copy);doc.removeEventListener("cut",copy);doc.removeEventListener("paste",copy)}}'
 inputs.set(edge, 'export {}\n' + position + '\n')
 inputs.set(copy, 'export {}\n' + listener + '\n')
 for (const bad of [
@@ -274,6 +274,16 @@ pair(
   'function f(){return ^~window.matchMedia("(prefers-reduced-motion: reduce)").matches}',
 )
 pair(
+  'packages/grid/src/paste-job.ts',
+  'function f(w:Worker){w.addEventListener("message",(event:MessageEvent)=>w.postMessage(event.data));w.terminate()}',
+  'function f(w:Worker,event:MessageEvent){return [^w.onerror,^event.origin]}',
+)
+pair(
+  'packages/grid/src/worker/entry.ts',
+  'function f(event:MessageEvent){return event.data}',
+  'function f(event:MessageEvent){return ^event.source}',
+)
+pair(
   'packages/grid/src/person-search.ts',
   'function f(){const c=new AbortController();c.abort();return c.signal}',
   'function f(c:AbortController){return ^c.signal.reason}',
@@ -399,15 +409,20 @@ rejectedGridAccess(
   copy,
   listener.replace(
     'data.setData("text/html","")',
-    '^data.setData("text/other","");^data.getData("text/html")',
+    '^data.setData("text/other","");^data.getData("text/other")',
   ),
 )
 const deniedListener = listener.replace(
-  /(table\.ownerDocument|doc\.|e\.preventDefault|e\.clipboardData|data\.setData)/g,
+  /(table\.ownerDocument|doc\.|e\.preventDefault|e\.clipboardData|e\.type|data\.types|data\.getData|data\.setData)/g,
   '^$1',
 )
 for (const mutation of [
   deniedListener.replace('"copy",copy', '"paste",copy'),
+  deniedListener.replace('"cut",copy', '"drag",copy'),
+  deniedListener.replace(
+    'removeEventListener("paste",copy)',
+    'removeEventListener("cut",copy)',
+  ),
   deniedListener.replace('!==table', '===table'),
   deniedListener
     .replace('return ()=>{^doc', 'const alias=copy;return ()=>{^doc')

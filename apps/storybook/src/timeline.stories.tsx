@@ -1,4 +1,5 @@
 import { useDateLabels } from './date-examples'
+import { createHistory } from '@aster/grid'
 import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
 import {
@@ -41,6 +42,7 @@ import {
   StoryLocale,
   useCountFormat,
   useRangeLabels,
+  usePasteLabels,
   type Hue,
 } from './story-locale'
 
@@ -1030,6 +1032,24 @@ function Fixture({
   const [schedules, setSchedules] = useState(
     new Map<string, { start: CalendarDate; end: CalendarDate }>(),
   )
+  const pasteLabels = usePasteLabels()
+  const [notice, setNotice] = useState('')
+  const [history] = useState(() =>
+    createHistory<{ before: typeof schedules; after: typeof schedules }>(),
+  )
+  function recordSchedule(after: typeof schedules) {
+    history.record({ before: schedules, after })
+    setSchedules(after)
+    setNotice('')
+  }
+  function replay(direction: 'undo' | 'redo') {
+    if (proposal) return
+    const entry = direction === 'undo' ? history.undo() : history.redo()
+    if (!entry) return
+    setSchedules(direction === 'undo' ? entry.before : entry.after)
+    setLayoutRevision((rev) => rev + 1)
+    setNotice('')
+  }
   const links = reschedule
     ? originalLinks.map((link) => ({
         ...link,
@@ -1071,7 +1091,7 @@ function Fixture({
     for (const { row, start, end } of plan.bars) {
       if (row !== undefined) updated.set('row-' + String(row), { start, end })
     }
-    setSchedules(updated)
+    recordSchedule(updated)
     setProposal(undefined)
     setLayoutRevision((rev) => rev + 1)
   }
@@ -1407,26 +1427,42 @@ function Fixture({
             column === 'schedule' && pendingBars.has(itemId(rowId))
               ? 'pending'
               : undefined,
-          onCellCommit: (commit) => {
-            if (
-              commit.kind !== 'dateRange' ||
-              !commit.value.start ||
-              !commit.value.end
-            )
-              throw new Error('INVALID_SCHEDULE')
-            const { start, end } = commit.value
-            if (reschedule) {
-              preview({
-                barId: itemId(commit.rowId),
-                part: 'bar',
-                start,
-                end,
-              })
+          pasteLabels,
+          onUndo: () => {
+            replay('undo')
+          },
+          onRedo: () => {
+            replay('redo')
+          },
+          onSkip: ({ cells, outside }) => {
+            setNotice(t('gridSkipped', { count: cells.length + outside }))
+          },
+          onCommit: ({ cells }) => {
+            if (reschedule && cells.length > 1) {
+              setNotice(t('timelineSingleProposal'))
               return
             }
-            setSchedules((current) =>
-              new Map(current).set(commit.rowId, { start, end }),
-            )
+            const updated = new Map(schedules)
+            for (const commit of cells) {
+              if (
+                commit.kind !== 'dateRange' ||
+                !commit.value.start ||
+                !commit.value.end
+              )
+                throw new Error('INVALID_SCHEDULE')
+              const { start, end } = commit.value
+              if (reschedule) {
+                preview({
+                  barId: itemId(commit.rowId),
+                  part: 'bar',
+                  start,
+                  end,
+                })
+                return
+              }
+              updated.set(commit.rowId, { start, end })
+            }
+            recordSchedule(updated)
           },
           pendingLabel: t('gridSaving'),
           formatCommitError: ({ error }) => error,
@@ -1522,6 +1558,7 @@ function Fixture({
           getRow={getLaneRow}
         />
       )}
+      {notice && <output>{notice}</output>}
       {example === 'loading' && (
         <div className="flex flex-wrap gap-2">
           <Button

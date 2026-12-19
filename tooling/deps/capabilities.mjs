@@ -80,10 +80,75 @@ function isFn(node) {
   ].includes(node?.type)
 }
 
+function pasteGlobals(file, program, { global }) {
+  const approved = new Set()
+  if (file === 'packages/grid/src/paste-job.ts') {
+    visit(program, (node) => {
+      if (
+        node.type !== 'NewExpression' ||
+        node.arguments.length !== 2 ||
+        node.callee.type !== 'Identifier' ||
+        global(node.callee) !== 'Worker'
+      )
+        return
+      const [url, options] = node.arguments
+      if (
+        url.type !== 'NewExpression' ||
+        url.callee.type !== 'Identifier' ||
+        global(url.callee) !== 'URL' ||
+        url.arguments.length !== 2
+      )
+        return
+      const [entry, base] = url.arguments
+      const mode = options.properties?.[0]
+      if (
+        entry.type === 'Literal' &&
+        entry.value === './worker/entry.ts' &&
+        base.type === 'MemberExpression' &&
+        base.object.type === 'MetaProperty' &&
+        base.object.meta.name === 'import' &&
+        !base.computed &&
+        key(base) === 'url' &&
+        options.type === 'ObjectExpression' &&
+        options.properties.length === 1 &&
+        mode.type === 'Property' &&
+        key(mode) === 'type' &&
+        mode.value.type === 'Literal' &&
+        mode.value.value === 'module'
+      ) {
+        approved.add(node.callee)
+        approved.add(url.callee)
+      }
+    })
+  }
+  if (file === 'packages/grid/src/worker/entry.ts') {
+    visit(program, (node) => {
+      if (
+        node.type !== 'CallExpression' ||
+        node.callee.type !== 'Identifier' ||
+        node.optional
+      )
+        return
+      const name = global(node.callee)
+      if (
+        (name === 'postMessage' && node.arguments.length === 1) ||
+        (name === 'addEventListener' &&
+          node.arguments.length === 2 &&
+          node.arguments[0].type === 'Literal' &&
+          node.arguments[0].value === 'message')
+      )
+        approved.add(node.callee)
+    })
+  }
+  return approved
+}
+
 // The scheduler returns a cancellation function for the same request.
 function schedulerGlobals(file, program, { global, declaration }) {
   const frame = file === 'packages/ui/src/edge-scroll.ts'
-  if (!frame && file !== 'packages/ui/src/range-announcement.ts') return
+  const paste = file === 'packages/grid/src/paste-status.ts'
+  if (!frame && !paste && file !== 'packages/ui/src/range-announcement.ts')
+    return
   const fn = program.body.find(
     (node) =>
       node.type === 'FunctionDeclaration' &&
@@ -124,7 +189,7 @@ function schedulerGlobals(file, program, { global, declaration }) {
     init.arguments.length !== (frame ? 1 : 2) ||
     (!frame &&
       (init.arguments[1].type !== 'Literal' ||
-        init.arguments[1].value !== 400)) ||
+        init.arguments[1].value !== (paste ? 300 : 400))) ||
     init.arguments[0].type !== 'Identifier' ||
     declaration(init.arguments[0]) !== fn.params[0].start ||
     cancel.arguments.length !== 1 ||
@@ -663,6 +728,7 @@ export function capabilities(source, owner, receivers) {
   const { global, local, spread, constant } = bindings
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
+  const paste = pasteGlobals(file, program, bindings)
   const schedule = schedulerGlobals(file, program, bindings)
   const reducedMotion = collectReducedMotion(file, program, bindings)
   const links = ui && file === 'packages/ui/src/timeline-links.tsx'
@@ -682,7 +748,7 @@ export function capabilities(source, owner, receivers) {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
       if (name === 'window' && reducedMotion.windows.has(n)) return
-      if (schedule?.has(n)) return
+      if (paste.has(n) || schedule?.has(n)) return
       if (name === 'Object' && allowedObject(n)) return
       if (pure) return deny(n, 'ARCH-PURE')
       if (name === 'Worker' || name === 'SharedWorker')

@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import {
+  clearCells,
+  fillRange,
+  fillCells,
+  pasteWindow,
+} from '../../packages/grid/src/bulk'
 import { copyCells } from '../../packages/grid/src/clipboard'
 import {
   corner,
@@ -206,6 +212,8 @@ describe('clipboard documents', () => {
 
   it('keeps typed values apart from external text and omits avatar URLs', () => {
     const search = () => Promise.resolve(people)
+    const resolve = () =>
+      Promise.resolve(new Map(people.map((p) => [p.name, p])))
     const dates = { start: { year: 2026, month: 12, day: 1 } }
     const result = copyRow([
       {
@@ -225,14 +233,23 @@ describe('clipboard documents', () => {
       },
       {
         ...column('D'),
-        edit: { kind: 'person', search, value: () => people[0] },
+        edit: { kind: 'person', search, resolve, value: () => people[0] },
       },
       {
         ...column('E'),
-        edit: { kind: 'person', search, multiple: true, value: () => people },
+        edit: {
+          kind: 'person',
+          search,
+          resolve,
+          multiple: true,
+          value: () => people,
+        },
       },
       { ...column('F'), edit: { kind: 'dateRange', value: () => dates } },
-      { ...column('G'), edit: { kind: 'person', search, value: () => null } },
+      {
+        ...column('G'),
+        edit: { kind: 'person', search, resolve, value: () => null },
+      },
       { ...column('H'), edit: { kind: 'options', choices, value: () => null } },
     ])
     expect(result?.text).toBe('\tB0\tC0\tD0\tE0\tF0\tG0\tH0')
@@ -501,5 +518,83 @@ describe('range extension', () => {
     expect(corner(sparse, start)).toBeUndefined()
     expect(extendRange(sparse, start, anchor)).toBeUndefined()
     expect(copyCells(sparse, start, undefined)).toBeUndefined()
+  })
+})
+
+describe('writing a range', () => {
+  it('does not cut a block too large for a typed paste', () => {
+    const input = {
+      ...grid,
+      columns: Array.from({ length: 201 }, (_, i) => column(String(i))),
+    }
+    const from = cell(0, 1)
+    const range = extendRange(input, from, cell(499, 201))
+    expect(copyCells(input, from, range, true)).toBeUndefined()
+  })
+  const data: RangeSource<number> = {
+    ...source([2, 5, 8], [11]),
+    columns: [{ ...column('A'), edit: { kind: 'text', value: String } }],
+  }
+  const start = cell(3, 1)
+  const range: CellRange = {
+    top: 3,
+    bottom: 6,
+    left: 1,
+    right: 1,
+    rows: 3,
+    far: cell(6, 1),
+  }
+  it('clears only loaded item cells and fills down from the first item', () => {
+    expect(clearCells(data, start, undefined)).toEqual([
+      { rowIndex: 3, columnIndex: 1, value: '' },
+    ])
+    expect(clearCells(data, start, range)).toEqual(
+      [3, 4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '' })),
+    )
+    expect(fillCells(data, range)).toEqual(
+      [4, 6].map((rowIndex) => ({ rowIndex, columnIndex: 1, value: '3' })),
+    )
+  })
+  it('repeats outwards, skipping groups and stopping at unloaded rows or the row limit', () => {
+    const up = fillRange(data, range, 0),
+      down = fillRange(data, range, 20)
+    expect(fillRange(data, range, 5)).toBeUndefined()
+    expect(up?.top).toBe(0)
+    expect(down?.bottom).toBe(10)
+    expect(fillRange(grid, range, 1000)?.bottom).toBe(502)
+    expect(fillCells(data, range, up)).toEqual([
+      { rowIndex: 1, columnIndex: 1, value: '6' },
+      { rowIndex: 0, columnIndex: 1, value: '4' },
+    ])
+    expect(fillCells(data, range, down)).toEqual([
+      { rowIndex: 7, columnIndex: 1, value: '3' },
+      { rowIndex: 9, columnIndex: 1, value: '4' },
+      { rowIndex: 10, columnIndex: 1, value: '6' },
+    ])
+  })
+  it('rechecks result, intermediate row ids, group positions, fields and values after resolving names', () => {
+    const { unchanged } = pasteWindow(data, 3, 1)
+    expect(unchanged(data, range)).toBe(true)
+    for (const change of [
+      { resultKey: 'new' },
+      { rowCount: 6 },
+      { getRow: (i: number) => (i === 4 ? undefined : data.getRow(i)) },
+      { getRow: (i: number) => (i === 4 ? item(90) : data.getRow(i)) },
+      {
+        getRow: (i: number) =>
+          i === 4 ? { ...item(4), row: 90 } : data.getRow(i),
+      },
+      { getRow: (i: number) => (i === 5 ? item(5) : data.getRow(i)) },
+      { columns: [column('B')] },
+      {
+        columns: [
+          {
+            ...column('A'),
+            edit: { kind: 'text' as const, value: () => 'changed' },
+          },
+        ],
+      },
+    ])
+      expect(unchanged({ ...data, ...change }, range)).toBe(false)
   })
 })

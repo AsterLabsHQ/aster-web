@@ -1,4 +1,5 @@
 import type { Cell } from './navigation'
+import { rowLimit as limit } from './worker/limits'
 import type { GridCommonProps } from './types'
 
 export type RangeSource<Row> = Pick<
@@ -67,8 +68,6 @@ export type CellRange = {
   readonly right: number
   readonly rows: number
 }
-
-const limit = 500
 
 export function corner<Row>(
   source: RangeSource<Row>,
@@ -203,6 +202,8 @@ export function moveRange<Row>(
 }
 
 export type Band = {
+  readonly handle?: boolean
+  readonly filling?: boolean
   readonly left: number
   readonly right: number
   readonly top: boolean

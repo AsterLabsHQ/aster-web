@@ -273,7 +273,7 @@ All strings come from the i18n catalogs. Person names follow the Avatar data rul
 
 The server stays authoritative. `@aster/grid` owns only the **edit session** (which cell is editing, how editing was entered, the column `header` for announcements, the baseline `previous` value when editing began, the live `draft` value, and live validation state) alongside its G1 view states (active cell, scroll position, and resize preview). Session transitions live in a pure reducer (`packages/grid/src/editing.ts`: discriminated events in, next session out), unit-tested exhaustively; React components only read state and dispatch events.
 
-The caller owns row data, `canEdit` permissions, `onCellCommit` mutations, TanStack Query optimistic snapshots with rollback and settle-invalidation (plain field edits only), in-flight `pending` status, and server or conflict `error` messages.
+The caller owns row data, `canEdit` permissions, `onCommit` mutations, TanStack Query optimistic snapshots with rollback and settle-invalidation (plain field edits only), in-flight `pending` status, and server or conflict `error` messages.
 
 Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping a click on the link text and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
 
@@ -375,6 +375,10 @@ type GridPersonEdit<Row> =
         query: string,
         signal: GridSearchSignal,
       ) => Promise<readonly GridPerson[]>
+      readonly resolve: (
+        names: readonly string[],
+        signal: GridSearchSignal,
+      ) => Promise<ReadonlyMap<string, GridPerson>>
       readonly allowClear?: boolean | undefined
       readonly multiple?: false | undefined
       readonly value: (row: Row) => GridPerson | null
@@ -387,6 +391,10 @@ type GridPersonEdit<Row> =
         query: string,
         signal: GridSearchSignal,
       ) => Promise<readonly GridPerson[]>
+      readonly resolve: (
+        names: readonly string[],
+        signal: GridSearchSignal,
+      ) => Promise<ReadonlyMap<string, GridPerson>>
       readonly allowClear?: boolean | undefined
       readonly multiple: true
       readonly value: (row: Row) => readonly GridPerson[]
@@ -431,6 +439,7 @@ type GridEditLabels = {
 }
 
 type GridDatesConfig = {
+  readonly parse: (text: string) => GridDateRangeValue | undefined
   readonly locale: string // BCP 47 tag, e.g. 'zh-CN' or 'en'
   readonly weekStartsOn: 0 | 1 // 0 = Sunday (en), 1 = Monday (zh-CN)
   readonly today: CalendarDate
@@ -552,7 +561,11 @@ type GridCommitErrorContext<Row> = {
 type GridEditingProps<Row, Dates = GridDatesConfig> =
   | {
       readonly columns: readonly GridColumn<Row>[]
-      readonly onCellCommit?: undefined
+      readonly onCommit?: undefined
+      readonly onSkip?: never
+      readonly onUndo?: never
+      readonly onRedo?: never
+      readonly pasteLabels?: never
       readonly canEdit?: never
       readonly cellStatus?: never
       readonly pendingLabel?: never
@@ -564,7 +577,14 @@ type GridEditingProps<Row, Dates = GridDatesConfig> =
     }
   | ({
       readonly canEdit: (row: Row, columnId: string) => boolean
-      readonly onCellCommit: (commit: GridCellCommit) => void | Promise<void>
+      readonly onCommit: (commit: GridCommit) => void | Promise<void>
+      readonly onSkip: (skipped: GridSkipped) => void
+      readonly onUndo: () => void
+      readonly onRedo: () => void
+      readonly pasteLabels: {
+        readonly resolving: string
+        readonly cancel: string
+      }
       readonly cellStatus: (rowId: string, columnId: string) => GridCellStatus
       readonly pendingLabel: string
       readonly formatCommitError: (
@@ -585,11 +605,11 @@ type GridEditingProps<Row, Dates = GridDatesConfig> =
     ))
 
 type GridStandaloneEditingProps<Row> =
-  | (Extract<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+  | (Extract<GridEditingProps<Row>, { readonly onCommit?: undefined }> & {
       readonly resultKey?: string | undefined
       readonly layoutRevision?: string | number | undefined
     })
-  | (Exclude<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+  | (Exclude<GridEditingProps<Row>, { readonly onCommit?: undefined }> & {
       readonly resultKey: string
       readonly layoutRevision: string | number
     })
@@ -631,14 +651,14 @@ type TimelineGridConfig<Row> = Omit<
    - **Filtering in both pickers:** Typing highlights the first match. While a filter is typed, `Enter` picks the highlighted match, or else the first enabled one, and does nothing when there is no match or a search is still running, so it never picks an earlier result or silently closes the popup.
    - **`dateRange`:** Standalone `DateRangePicker` in `@aster/ui`, anchored to the cell as a non-modal dialog (`role="dialog"`, labelled by `column.header`) in `Scope` `host` (`z-popover`), driven by grid-level `dates` (`locale`, `weekStartsOn`, `today`, `calendar: WorkCalendar`, `labels: DateRangeLabels`, sharing `DateRangeLabels` between standalone `DateRangePicker` and `Grid`). Renders `Start` and `End` date inputs (`YYYY-MM-DD`, either side optional, placeholder `edit.placeholder ?? dates.labels.placeholder`, formatted with `formatCalendarDate` and parsed with `parseCalendarDate`) above the shared civil-day calendar grid (`calendar.ts` in `@aster/ui`, `0000`–`9999`, zero `Date` time-zone math) formatted with `Intl.DateTimeFormat(locale, { ..., timeZone: 'UTC' })`, `weekStartsOn`, `today`, and `calendar.isNonWorking`. Built-in validation checks `parseCalendarDate` validity (`labels.invalidDateText`) and `compareDates(start, end) <= 0` when both sides are present (`labels.invalidOrderText`) before calling `validate?.(value)`.
 2. **Permission (`canEdit(row, columnId)`).**
-   - A body data cell (`columnIndex >= 1`) on a loaded `item` row is editable iff `props.onCellCommit !== undefined`, `column.edit !== undefined`, and `props.canEdit(display.row, column.id) === true`.
+   - A body data cell (`columnIndex >= 1`) on a loaded `item` row is editable iff `props.onCommit !== undefined`, `column.edit !== undefined`, and `props.canEdit(display.row, column.id) === true`.
    - Every non-editable loaded body data cell sets `aria-readonly="true"` on its `<td>` or row-header `<th>` and renders zero edit cursor or hover/active affordance. Editable cells omit `aria-readonly`.
    - Leading selection cells (`columnIndex === 0`), header cells (`row === -1`), `group` rows, and unloaded skeleton rows are never editable.
-3. **Commit (`onCellCommit`), optimistic timing and status (`cellStatus`).**
+3. **Commit (`onCommit`), optimistic timing and status (`cellStatus`).**
    - `previous` is captured from `column.edit.value(row)` at the instant editing starts and remains frozen for server-side conflict detection.
-   - **No-op elision:** When the validated `draft` equals `previous` (`Object.is` for scalars, ordered element equality for `options-multiple` and `person-multiple` by `id` / `memberId`, and matching `CalendarDate` endpoints via `compareDates` — or both `undefined` — for `dateRange`), editing exits cleanly without invoking `onCellCommit`.
-   - **Single state owner:** On a valid, changed commit, the grid closes the edit session immediately and calls `onCellCommit(commit)`. If `onCellCommit` returns a `Promise`, the grid attaches `.catch(() => undefined)` only to prevent unhandled rejections; `@aster/grid` never awaits the promise or maintains internal pending/error flags.
-   - **Optimistic timing:** The caller must apply the optimistic value within the same task as `onCellCommit` (TanStack Query `onMutate` qualifies), so the cell never paints an intermediate frame of the old value after the editor closes. A browser test asserts no intermediate frame.
+   - **No-op elision:** When the validated `draft` equals `previous` (`Object.is` for scalars, ordered element equality for `options-multiple` and `person-multiple` by `id` / `memberId`, and matching `CalendarDate` endpoints via `compareDates` — or both `undefined` — for `dateRange`), editing exits cleanly without invoking `onCommit`.
+   - **Single state owner:** On a valid, changed commit, the grid closes the edit session immediately and calls `onCommit({ origin: 'edit', cells: [commit] })`. If `onCommit` returns a `Promise`, the grid attaches `.catch(() => undefined)` only to prevent unhandled rejections; `@aster/grid` never awaits the promise or maintains internal pending/error flags.
+   - **Optimistic timing:** The caller must apply the optimistic value within the same task as `onCommit` (TanStack Query `onMutate` qualifies), so the cell never paints an intermediate frame of the old value after the editor closes. A browser test asserts no intermediate frame.
    - Post-commit status flows exclusively from `cellStatus(rowId, columnId)`:
      - `'pending'`: sets `aria-busy="true"` on the cell and blocks re-entering edit mode on that `(rowId, columnId)` until settled;
      - `{ error }`: sets `aria-invalid="true"` on the cell, surfaces `error` via the cell's `GridHint` tooltip and polite live region, and keeps the cell editable so the user can retry;
@@ -697,16 +717,16 @@ The calendar grid names the month and announces changes politely. Each weekday h
    - Otherwise read `nextUnderlying = column.edit.value(nextRow)`:
      - If `nextUnderlying` equals `previous` (an unrelated column on the row updated), do nothing.
      - If `nextUnderlying` differs from `previous` and the user has **not** modified the draft yet (`draft` still equals `previous` and no unparsed `dateRange` input is dirty), adopt `nextUnderlying` as both `previous` and `draft` and re-validate.
-     - If `nextUnderlying` differs from `previous` and the user **has** modified `draft`, preserve **both** the user's `draft` and the original `previous` baseline (never overwrite `previous` with `nextUnderlying`, so `onCellCommit` still submits the baseline the user edited against for `409 stale_revision` conflict detection) and flag `underlyingChanged = true` (displaying `conflictHintText` inline when supplied).
+     - If `nextUnderlying` differs from `previous` and the user **has** modified `draft`, preserve **both** the user's `draft` and the original `previous` baseline (never overwrite `previous` with `nextUnderlying`, so `onCommit` still submits the baseline the user edited against for `409 stale_revision` conflict detection) and flag `underlyingChanged = true` (displaying `conflictHintText` inline when supplied).
 2. **Editing row or column scrolls out of the window:**
    - Because `activeRow` and `activeColumn` stay locked to `(editRowIndex, editColumnIndex)` throughout the session, `mountedIndices` on both the vertical row virtualizer and the horizontal unpinned-column virtualizer retains the editing `<tr>` (at `--row-y`) and `<td>`/`<th>` (via `GridSpacer` `--spacer-width` / `--grid-x`) in the DOM. The editor never unmounts, and `draft`, caret selection, IME state, and in-flight `person.search` calls remain intact.
    - Inline `text` `<BaseInput>` scrolls and clips natively beneath sticky `thead` and pinned columns (`z-sticky`).
    - Anchored popups (`options`, `person`, `dateRange`) track the cell via Base UI `Positioner` inside a measured unobstructed data boundary probe (below sticky `thead`, and inline-end of `pinnedWidth` for unpinned cells). When the cell is completely occluded behind sticky `thead`, behind `pinnedWidth`, or outside the scrollport (`data-anchor-hidden` / occlusion check), the popup hides (`opacity-0 pointer-events-none`, because `invisible` would drop focus from the filter) without unmounting or losing focus. Any key press inside the focused editor immediately jumps `(editRowIndex, editColumnIndex)` back into the unobstructed viewport (`'auto'`).
 3. **`resultKey` or `layoutRevision` changes:**
-   - **`resultKey` changes** (new filter, sort, grouping, query, or principal): cancel and discard the edit session immediately without calling `onCellCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), and restore focus to `<table>` if the editor held focus.
+   - **`resultKey` changes** (new filter, sort, grouping, query, or principal): cancel and discard the edit session immediately without calling `onCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), and restore focus to `<table>` if the editor held focus.
    - **`layoutRevision` changes with the same `resultKey`** (group/tree toggle or server row insertion/removal shifted display indices): resolve `rowId` across loaded rows (checking `getRow(editRowIndex)` first, then loaded indices) and `columnId` across `columns`. If found and still editable, keep the edit session and `draft` alive at `(nextRowIndex, nextColumnIndex)` and apply rule 1. If `columnId` was removed (or lost `edit`), cancel without committing, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous`, and restore focus to `<table>` if the editor held focus. If `rowId` is absent, apply rule 4.
 4. **Editing row disappears from the result** (deleted, filtered out, collapsed under a group/tree parent, moved to an unloaded window, or `rowCount === 0`):
-   - Cancel and discard the edit session immediately **without** calling `onCellCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), clamp `(activeRow, activeColumn)` to `rowCount <= 0 ? -1 : Math.min(editRowIndex, rowCount - 1)`, and restore focus to `<table>` if focus was inside the unmounting editor so focus never drops to `document.body`.
+   - Cancel and discard the edit session immediately **without** calling `onCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), clamp `(activeRow, activeColumn)` to `rowCount <= 0 ? -1 : Math.min(editRowIndex, rowCount - 1)`, and restore focus to `<table>` if focus was inside the unmounting editor so focus never drops to `document.body`.
 
 ### Focus model and live announcements
 
@@ -829,7 +849,7 @@ readonly rangeLabels: {
 
 ### Writing (G3b)
 
-There is one way to write, for one cell and for many. `onCommit` replaces `onCellCommit`.
+The grid calls `onCommit` once for a single edit or a batch.
 
 ```ts
 type GridCommit = {
@@ -844,13 +864,15 @@ type GridSkippedCell = {
   readonly message?: string | undefined // from `validate`, for 'invalid'
 }
 
-// GridEditingProps, for an editable grid
-readonly onCommit: (commit: GridCommit) => void | Promise<void>
-readonly onSkip: (skipped: {
+type GridSkipped = {
   readonly origin: GridCommit['origin']
   readonly cells: readonly GridSkippedCell[]
   readonly outside: number // pasted cells past the last column, row or the row limit
-}) => void
+}
+
+// GridEditingProps, for an editable grid
+readonly onCommit: (commit: GridCommit) => void | Promise<void>
+readonly onSkip: (skipped: GridSkipped) => void
 readonly onUndo: () => void
 readonly onRedo: () => void
 readonly pasteLabels: { readonly resolving: string; readonly cancel: string }
@@ -866,6 +888,7 @@ readonly parse: (text: string) => GridDateRangeValue | undefined
 ```
 
 - **Every cell is checked first**, with the same rules as its editor: `canEdit`, `cellStatus`, disabled choices, `allowClear`, `maxLength` and `validate`. Cells that fail are left alone and reported through one `onSkip`. Cells whose value would not change are left out silently. `onCommit` is not called when nothing is left.
+- Clearing is allowed for text. Dates allow it by default. Options and people require `allowClear: true`. A disabled choice can stay or be removed but cannot be added.
 - **Order.** `onSkip` follows `onCommit` in the same task, so the caller can show one message for both.
 - The optimistic timing and `cellStatus` rules of G2 hold for every cell of a commit.
 
@@ -880,6 +903,8 @@ readonly parse: (text: string) => GridDateRangeValue | undefined
 
 **Where a paste goes.** It starts at the top left cell of the range. One copied cell fills the whole range. A block fills a range whose rows and columns are both multiples of the block. In every other case the block is pasted once. Group rows are passed over, and the next line goes to the next item row. The range then covers the pasted cells. A paste never adds rows.
 
+**Input.** Read the Aster format first, then plain text, then the first simple HTML table without merged cells. Use only the first available format. Ignore malformed data. The worker reads table text without mounting any markup. Missing cells in short rows leave their targets alone. Reject inputs above 16,777,216 UTF-16 code units, 16,384 columns or 100,000 cells. Aster data also has the 500-row limit. Cut leaves cells alone if the grid could not paste the resulting Aster data.
+
 **How text becomes a value.** The Aster format wins when the kind matches. A copied option id must exist in the target column, or else its label is used. All other content goes through its text:
 
 - **text:** as it is, with line breaks turned into spaces. Text that is too long is skipped as invalid, never cut off.
@@ -888,9 +913,9 @@ readonly parse: (text: string) => GridDateRangeValue | undefined
 - **dateRange:** through `dates.parse`.
 - Empty text clears the cell.
 
-**While names are resolved,** a small status with `resolving` and a **Cancel** button floats at the bottom of the grid after 300 ms. `Escape`, an edit, another paste and a new `resultKey` cancel the paste. A rejected `resolve` makes its cells invalid.
+**While names are resolved,** a small status with `resolving` and a **Cancel** button floats at the bottom of the grid after 300 ms. `Escape`, an edit, another paste and a new `resultKey` cancel the paste. A rejected `resolve` makes its cells invalid. Person columns share one directory. The grid uses the first matching column's resolver. Before writing, it checks the target row and column ids, kinds and original values again. A missing, moved or changed target cancels the whole paste. Keep the row value stable while its data is unchanged and replace it when the data changes.
 
-**Filling.** A handle sits at the bottom right corner of the range in editable grids. Dragging it up or down repeats the values of the range over the rows it passes. It copies and never continues a series. `Ctrl` + `D` and pasting one cell into a range do the same without a drag.
+**Filling.** A handle sits at the bottom right corner of the range in editable grids. Dragging it up or down repeats the values of the range over the rows it passes. It copies and never continues a series. Filling upwards starts with the last source row. Only new rows are written. The outline is dashed over the preview. `Ctrl` + `D` and pasting one cell into a range do the same without a drag.
 
 **Undo belongs to the caller**, because one history also covers schedule changes and edits outside the grid.
 
