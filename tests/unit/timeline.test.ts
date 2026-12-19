@@ -342,7 +342,7 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
     }
   })
 
-  it('preserves isolated 1 px holidays and clipped weekends at year scale', () => {
+  it('shades holidays but no plain weekends below 4 px a day', () => {
     const { lower } = generateTicks(
       d(2026, 12, 14),
       d(2026, 12, 27),
@@ -367,26 +367,62 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
     )
     expect(daySpans.map((span) => span.start.day)).toEqual([19, 20, 23, 26, 27])
 
-    // At year scale (1 px/day), range starting Sunday Dec 20 clips weekend to 1 px
-    // and keeps the isolated Wednesday Dec 23 holiday at 1 px.
-    const yearSpans = nonWorkingSpans(
-      d(2026, 12, 20),
-      d(2026, 12, 27),
-      'year',
-      calendar,
-    )
-    expect(
-      yearSpans.map((span) => ({
+    const spans = (
+      scale: 'quarter' | 'half-year' | 'year',
+      isNonWorking: (date: CalendarDate) => boolean,
+      start = d(2026, 12, 20),
+      end = d(2026, 12, 27),
+    ) =>
+      nonWorkingSpans(start, end, scale, isNonWorking).map((span) => ({
         start: span.start.day,
         end: span.end.day,
         x: span.x,
         width: span.width,
-      })),
-    ).toEqual([
-      { start: 20, end: 20, x: 0, width: 1 },
-      { start: 23, end: 23, x: 3, width: 1 },
-      { start: 26, end: 27, x: 6, width: 2 },
+      }))
+    const holiday = { start: 23, end: 23, x: 3, width: 1 }
+    expect(spans('year', calendar)).toEqual([holiday])
+    expect(spans('half-year', calendar)).toEqual([
+      { ...holiday, x: 6, width: 2 },
     ])
+    expect(spans('quarter', calendar)).toEqual([
+      { start: 20, end: 20, x: 0, width: 4 },
+      { ...holiday, x: 12, width: 4 },
+      { start: 26, end: 27, x: 24, width: 8 },
+    ])
+
+    // Weekly days off come from the calendar, so a Friday and Saturday weekend works too.
+    const fridaySaturday = (date: CalendarDate) =>
+      [5, 6].includes(dayOfWeek(date))
+    expect(spans('year', fridaySaturday)).toEqual([])
+
+    // A holiday keeps the weekends it joins, over one week and over three.
+    const closed =
+      (from: CalendarDate, to: CalendarDate) => (date: CalendarDate) =>
+        isWeekend(date) ||
+        (compareDates(date, from) >= 0 && compareDates(date, to) <= 0)
+    expect(
+      spans(
+        'year',
+        closed(d(2026, 10, 1), d(2026, 10, 7)),
+        d(2026, 9, 1),
+        d(2026, 10, 31),
+      ),
+    ).toEqual([{ start: 1, end: 7, x: 30, width: 7 }])
+    expect(
+      spans(
+        'year',
+        closed(d(2026, 12, 7), d(2026, 12, 25)),
+        d(2026, 12, 1),
+        d(2026, 12, 31),
+      ),
+    ).toEqual([{ start: 5, end: 27, x: 4, width: 23 }])
+
+    // One working Saturday does not turn the Saturdays around it into holidays.
+    const makeUpSaturday = (date: CalendarDate) =>
+      isWeekend(date) && compareDates(date, d(2026, 12, 19)) !== 0
+    expect(
+      spans('year', makeUpSaturday, d(2026, 12, 1), d(2026, 12, 31)),
+    ).toEqual([])
   })
 })
 
