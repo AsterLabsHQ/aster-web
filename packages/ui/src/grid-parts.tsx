@@ -264,7 +264,7 @@ export function GridRoot({
     if (event.target !== event.currentTarget) return
     onFocus?.()
   }
-  // Rows and pinned cells paint over the table's own outline, so the ring sits above them.
+  // Rows and pinned cells paint over the focus outline, so draw it above them.
   const focusRing = !embedded && (
     <div
       aria-hidden="true"

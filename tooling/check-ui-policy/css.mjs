@@ -67,7 +67,7 @@ function register(names, targets, driver) {
 }
 const allTargets = 'self peer group has'
 register('hover', allTargets, 'hover')
-register('focus focus-visible', 'self', 'focus')
+register('focus focus-visible', 'self peer', 'focus')
 register('checked disabled indeterminate invalid', 'self peer', 'native')
 register(
   'aria-busy aria-checked aria-disabled aria-expanded aria-hidden aria-invalid aria-pressed aria-readonly aria-required aria-selected',
@@ -445,6 +445,7 @@ assert.deepEqual(
       .placeholder\:text-placeholder::placeholder{color:var(--placeholder)}
       .has-data-disabled\:cursor-not-allowed:has([data-disabled]){cursor:not-allowed}
       :is(:where(.peer)[data-disabled]~.peer-data-disabled\:opacity-60){opacity:.6}
+      :is(:where(.peer):focus-visible~.peer-focus-visible\:block){display:block}
       :is(:where(.group)[data-active] .group-data-active\:text-foreground){color:var(--foreground)}
       @media (hover:hover){
         .hover\:bg-accent:hover{background-color:var(--accent)}
@@ -484,6 +485,7 @@ assert.deepEqual(
     'placeholder:text-placeholder',
     'has-data-disabled:cursor-not-allowed',
     'peer-data-disabled:opacity-60',
+    'peer-focus-visible:block',
     'group-data-active:text-foreground',
     'hover:bg-accent',
     'group-hover:bg-accent',
