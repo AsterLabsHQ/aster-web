@@ -1,5 +1,5 @@
 import type { OptionHue, WorkItemType } from '@aster/tokens'
-import { CircleHelp, X } from '@aster/ui/icons'
+import { ChevronRight, CircleAlert, CircleHelp, X } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { cn } from './cn'
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
@@ -26,6 +27,16 @@ import { TabPanel } from './tabs'
 import { Tag } from './tag'
 import { TooltipPortal } from './tooltip'
 import { TypeIcon } from './type-icon'
+
+type LinkTarget = { readonly row: number; readonly barId: string }
+type CardLink = {
+  readonly dependencyId: string
+  readonly title: string
+  readonly relationText: string
+  readonly violatedText?: string | undefined
+  readonly target?: LinkTarget | undefined
+}
+type FollowLink = (target: LinkTarget) => void
 
 export type TimelineItemCardPayload = {
   readonly kind: 'item'
@@ -48,8 +59,13 @@ export type TimelineItemCardPayload = {
   readonly estimate: string
   readonly scheduleLabel: string
   readonly schedule: string
-  readonly dependenciesLabel: string
-  readonly dependencies: string
+  readonly predecessorsLabel: string
+  readonly predecessors: readonly CardLink[]
+  readonly successorsLabel: string
+  readonly successors: readonly CardLink[]
+  readonly noLinksText: string
+  readonly criticalLabel?: string | undefined
+  readonly criticalText?: string | undefined
   readonly closeLabel: string
 }
 
@@ -259,6 +275,89 @@ function ClusterItem({
   )
 }
 
+function DetailLink({
+  link,
+  onFollowLink,
+}: {
+  link: CardLink
+  onFollowLink: FollowLink
+}) {
+  const { target } = link
+  function follow() {
+    if (target) onFollowLink(target)
+  }
+  const content = (
+    <span className="flex min-w-0 grow flex-col gap-0.5">
+      <span className="font-medium wrap-anywhere text-foreground">
+        {link.title}
+      </span>
+      <span className="wrap-anywhere text-muted-foreground">
+        {link.relationText}
+      </span>
+      {link.violatedText !== undefined && (
+        <span className="inline-flex items-center gap-1 text-warning-text">
+          <CircleAlert size="xs" />
+          {link.violatedText}
+        </span>
+      )}
+    </span>
+  )
+  return (
+    <li>
+      {target ? (
+        <BaseButton
+          type="button"
+          onClick={follow}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          {content}
+          <span className="shrink-0 text-muted-foreground">
+            <ChevronRight size="sm" />
+          </span>
+        </BaseButton>
+      ) : (
+        <div className="px-2 py-1.5">{content}</div>
+      )}
+    </li>
+  )
+}
+
+function DetailLinks({
+  label,
+  links,
+  empty,
+  onFollowLink,
+}: {
+  label: string
+  links: readonly CardLink[]
+  empty: string
+  onFollowLink: FollowLink
+}) {
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <span className="shrink-0 text-muted-foreground">{label}</span>
+        {links.length === 0 && (
+          <span className="text-end wrap-anywhere text-foreground">
+            {empty}
+          </span>
+        )}
+      </div>
+      {links.length > 0 && (
+        <ul aria-label={label} className="-mx-2">
+          {links.map((link) => (
+            <DetailLink
+              key={link.dependencyId}
+              link={link}
+              onFollowLink={onFollowLink}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function TimelineCardPopup({
   interactive,
   paneNode,
@@ -294,6 +393,7 @@ export function TimelineFrame({
   rowProbeRef,
   groupProbeRef,
   barProbeRef,
+  diamondProbeRef,
   gapProbeRef,
   padProbeRef,
   paneMinProbeRef,
@@ -304,6 +404,7 @@ export function TimelineFrame({
   card,
   todayAction,
   renderCardOwner,
+  onFollowLink,
   toolbar,
   tabPanelValue,
   emptyText,
@@ -317,6 +418,7 @@ export function TimelineFrame({
   tableHeaderProbeRef: Ref<HTMLDivElement>
   rowProbeRef: Ref<HTMLDivElement>
   groupProbeRef: Ref<HTMLDivElement>
+  diamondProbeRef: Ref<HTMLDivElement>
   barProbeRef: Ref<HTMLDivElement>
   gapProbeRef: Ref<HTMLDivElement>
   padProbeRef: Ref<HTMLDivElement>
@@ -327,6 +429,7 @@ export function TimelineFrame({
   paneNode: HTMLTableElement | null
   card: TimelineCardHandle
   todayAction?: ReactNode
+  onFollowLink: FollowLink
   renderCardOwner: (payload: TimelineItemCardPayload) => ReactNode
   toolbar?: ReactNode
   tabPanelValue?: string | undefined
@@ -448,14 +551,29 @@ export function TimelineFrame({
                     {activePayload.schedule}
                   </span>
                 </div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="shrink-0 text-muted-foreground">
-                    {activePayload.dependenciesLabel}
-                  </span>
-                  <span className="text-end wrap-anywhere text-foreground">
-                    {activePayload.dependencies}
-                  </span>
-                </div>
+                {activePayload.criticalLabel !== undefined &&
+                  activePayload.criticalText !== undefined && (
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="shrink-0 text-muted-foreground">
+                        {activePayload.criticalLabel}
+                      </span>
+                      <span className="text-end wrap-anywhere text-foreground">
+                        {activePayload.criticalText}
+                      </span>
+                    </div>
+                  )}
+                <DetailLinks
+                  label={activePayload.predecessorsLabel}
+                  links={activePayload.predecessors}
+                  empty={activePayload.noLinksText}
+                  onFollowLink={onFollowLink}
+                />
+                <DetailLinks
+                  label={activePayload.successorsLabel}
+                  links={activePayload.successors}
+                  empty={activePayload.noLinksText}
+                  onFollowLink={onFollowLink}
+                />
               </div>
             )}
           </TimelineCardPopup>
@@ -504,6 +622,7 @@ export function TimelineFrame({
         <div ref={tableHeaderProbeRef} data-grid-header="" />
         <div ref={rowProbeRef} className="h-(--row-h)" />
         <div ref={groupProbeRef} data-timeline-group="" />
+        <div ref={diamondProbeRef} className="size-3" />
         <div ref={barProbeRef} data-timeline-bar-face="" />
         <div ref={gapProbeRef} data-timeline-probe="gap" />
         <div ref={padProbeRef} data-timeline-probe="pad" />
@@ -820,6 +939,9 @@ export function TimelineLaneHeaderRow({
   )
 }
 
+const hoverBarContext = createContext<
+  ((bar: string | undefined) => void) | null
+>(null)
 export function TimelinePane({
   viewportRef,
   viewportNode,
@@ -842,7 +964,9 @@ export function TimelinePane({
   upperTicks,
   lowerTicks,
   nonWorkingMarks,
+  rowSurfaces,
   showTodayLine,
+  renderLinks,
   children,
 }: {
   viewportRef: Ref<HTMLDivElement>
@@ -866,11 +990,25 @@ export function TimelinePane({
   upperTicks: ReactNode
   lowerTicks: ReactNode
   nonWorkingMarks: ReactNode
+  rowSurfaces: ReactNode
+  renderLinks?:
+    ((hover: string | undefined, focused: boolean) => ReactNode) | undefined
   showTodayLine: boolean
   children: ReactNode
 }) {
   useHorizontalPanBridge(viewportNode, panStrip, true)
 
+  const [hover, setHover] = useState<string>()
+  const [focused, setFocused] = useState(false)
+  const scrolled = useContext(hoverScrollContext)
+  if (scrolled && hover !== undefined) setHover(undefined)
+  function keyPane(event: KeyboardEvent<HTMLTableElement>) {
+    setHover(undefined)
+    onKey(event)
+  }
+  function blurPane() {
+    setFocused(false)
+  }
   function focusPane(event: PointerEvent<HTMLTableElement>) {
     if (event.button !== 0 || event.target === event.currentTarget) return
     event.preventDefault()
@@ -879,6 +1017,8 @@ export function TimelinePane({
 
   function handleFocus(event: FocusEvent<HTMLTableElement>) {
     if (event.target !== event.currentTarget) return
+    setHover(undefined)
+    setFocused(true)
     onFocus?.()
   }
 
@@ -926,6 +1066,7 @@ export function TimelinePane({
           className="pointer-events-none absolute inset-y-0 left-0 w-(--timeline-width) translate-x-(--timeline-x)"
         >
           {nonWorkingMarks}
+          {rowSurfaces}
           {showTodayLine && (
             <div
               ref={todayRef}
@@ -933,6 +1074,7 @@ export function TimelinePane({
               className="pointer-events-none absolute inset-y-0 left-0 w-0.5 translate-x-(--bar-x) bg-timeline-today"
             />
           )}
+          {renderLinks?.(hover, focused)}
         </div>
         {activeBarDescription !== undefined && (
           <div id={activeDescId} className="sr-only">
@@ -950,8 +1092,9 @@ export function TimelinePane({
             activeBarDescription !== undefined ? activeDescId : undefined
           }
           tabIndex={0}
-          onKeyDown={onKey}
+          onKeyDown={keyPane}
           onFocus={handleFocus}
+          onBlur={blurPane}
           onPointerDown={focusPane}
           data-timeline-pane=""
           className="peer relative isolate block h-full w-full"
@@ -960,7 +1103,9 @@ export function TimelinePane({
             ref={bodyTrackRef}
             className="relative block h-full w-(--timeline-width) translate-x-(--timeline-x)"
           >
-            {children}
+            <hoverBarContext.Provider value={renderLinks ? setHover : null}>
+              {children}
+            </hoverBarContext.Provider>
           </tbody>
         </table>
         <PaneFocusRing underHeader />
@@ -1073,24 +1218,53 @@ export function TimelineGridColumn({ ref }: { ref?: Ref<HTMLDivElement> }) {
 }
 
 const timelineRow = cva(
-  'absolute top-0 left-0 block w-full translate-y-(--lane-y) border-b border-border-subtle data-active:bg-table-row-selected/50',
+  'absolute top-0 left-0 block w-full translate-y-(--lane-y) border-b',
   {
     variants: {
       size: {
         item: 'h-(--row-h)',
-        group: 'bg-sunken',
+        group: '',
         lane: 'h-(--lane-height)',
       },
+      layer: {
+        surface: 'border-border-subtle data-active:bg-table-row-selected/50',
+        content: 'border-transparent',
+      },
     },
+    compoundVariants: [
+      { layer: 'surface', size: 'group', className: 'bg-sunken' },
+    ],
   },
 )
+
+type RowSize = 'item' | 'group' | 'lane'
+export function TimelineRowSurface({
+  ref,
+  index,
+  size,
+  active,
+}: {
+  ref: Ref<HTMLDivElement>
+  index: number
+  size: RowSize
+  active: boolean
+}) {
+  return (
+    <div
+      ref={ref}
+      data-timeline-surface={index}
+      data-timeline-group={size === 'group' ? '' : undefined}
+      data-active={active ? '' : undefined}
+      className={timelineRow({ size, layer: 'surface' })}
+    />
+  )
+}
 
 export function TimelineRowPart({
   ref,
   index,
   label,
-  lane = false,
-  group = false,
+  size,
   active,
   busy,
   children,
@@ -1098,13 +1272,12 @@ export function TimelineRowPart({
   ref?: Ref<HTMLTableRowElement>
   index: number
   label?: string | undefined
-  lane?: boolean
-  group?: boolean
+  size: RowSize
   active: boolean
   busy: boolean
   children: ReactNode
 }) {
-  const size = lane ? 'lane' : group ? 'group' : 'item'
+  const group = size === 'group'
   return (
     <tr
       ref={ref}
@@ -1115,7 +1288,7 @@ export function TimelineRowPart({
       aria-rowindex={index + 1}
       aria-label={label}
       aria-busy={busy}
-      className={timelineRow({ size })}
+      className={timelineRow({ size, layer: 'content' })}
     >
       {children}
     </tr>
@@ -1150,7 +1323,7 @@ const barEdge = cva('shrink-0 self-stretch border-l-3', {
 })
 
 const markFill = cva(
-  'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong',
+  'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong group-hover:ring-foreground',
   {
     variants: {
       type: {
@@ -1168,7 +1341,7 @@ const markFill = cva(
 )
 
 const milestoneDiamond = cva(
-  'block size-3 shrink-0 rounded-xs border border-border-strong',
+  'block size-3 shrink-0 border border-border-strong group-hover:border-foreground',
   {
     variants: {
       type: {
@@ -1202,9 +1375,7 @@ const barTrigger = cva(
   {
     variants: {
       surface: {
-        milestone:
-          'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
-        mark: 'rounded-sm bg-transparent hover:bg-accent data-active:bg-card',
+        mark: 'group rounded-sm bg-transparent',
         bar: 'overflow-hidden rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
         dimmed:
           'overflow-hidden rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
@@ -1254,6 +1425,8 @@ export function TimelineBarPart({
   dimmed,
   active,
   clustered = false,
+  critical = false,
+  barId,
   clusterOverlay,
   detail,
   onActivate,
@@ -1277,6 +1450,8 @@ export function TimelineBarPart({
   milestone: boolean
   dimmed: boolean
   active: boolean
+  critical?: boolean | undefined
+  barId?: string
   clustered?: boolean
   clusterOverlay?: TimelineClusterOverlay | undefined
   detail?: TimelineCardPayload | undefined
@@ -1285,6 +1460,14 @@ export function TimelineBarPart({
   const card = useContext(cardContext)
   if (!card) throw Error('TIMELINE_CARD_CONTEXT')
 
+  const highlight = useContext(hoverBarContext)
+  function enterBar(event: PointerEvent<HTMLElement>) {
+    if (event.movementX !== 0 || event.movementY !== 0) highlight?.(barId)
+  }
+  function leaveBar() {
+    highlight?.(undefined)
+  }
+  const outline = critical && 'inset-ring-2 inset-ring-timeline-critical'
   function activateBar(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return
     event.stopPropagation()
@@ -1298,13 +1481,8 @@ export function TimelineBarPart({
     card?.clearOverride()
   }
 
-  const surface = milestone
-    ? 'milestone'
-    : tier === 'mark-only'
-      ? 'mark'
-      : dimmed
-        ? 'dimmed'
-        : 'bar'
+  const surface =
+    milestone || tier === 'mark-only' ? 'mark' : dimmed ? 'dimmed' : 'bar'
   const pointerPassthrough = clustered && clusterOverlay === undefined
 
   return (
@@ -1314,6 +1492,8 @@ export function TimelineBarPart({
       aria-colindex={colIndex}
       aria-describedby={describedById}
       data-timeline-bar=""
+      onPointerMove={enterBar}
+      onPointerLeave={leaveBar}
       data-active={active ? '' : undefined}
       data-milestone={milestone ? '' : undefined}
       data-dimmed={dimmed ? '' : undefined}
@@ -1332,11 +1512,21 @@ export function TimelineBarPart({
         type="button"
         aria-describedby={describedById}
         data-timeline-bar-face=""
+        data-critical={critical ? '' : undefined}
         data-active={active ? '' : undefined}
         onPointerDown={clustered ? undefined : activateBar}
-        className={barTrigger({ surface, clustered })}
+        className={cn(
+          barTrigger({ surface, clustered }),
+          tier !== 'mark-only' && !milestone && !active && outline,
+        )}
       >
         <span className="sr-only">{accessibleName}</span>
+        {critical && active && !milestone && tier !== 'mark-only' && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-px rounded-xs inset-ring-2 inset-ring-timeline-critical"
+          />
+        )}
         {milestone ? (
           <span
             ref={paintRef}
@@ -1344,11 +1534,16 @@ export function TimelineBarPart({
             data-timeline-diamond=""
             className="pointer-events-none absolute inset-y-0 left-0 flex w-(--bar-width) translate-x-(--bar-x) items-center justify-center"
           >
-            <span className="inline-flex shrink-0 rotate-45 items-center justify-center rounded-xs bg-card p-0.5">
+            <span className="inline-flex shrink-0 rotate-45">
               {dimmed ? (
-                <span className="block size-3 shrink-0 rounded-xs border border-border-strong bg-sunken" />
+                <span
+                  className={cn(
+                    'block size-3 shrink-0 border border-border-strong bg-sunken group-hover:border-foreground',
+                    outline,
+                  )}
+                />
               ) : (
-                <span className={milestoneDiamond({ type })} />
+                <span className={cn(milestoneDiamond({ type }), outline)} />
               )}
             </span>
           </span>
@@ -1358,14 +1553,17 @@ export function TimelineBarPart({
               ref={paintRef}
               aria-hidden="true"
               data-timeline-mark=""
-              className="pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs bg-sunken ring ring-border-strong"
+              className={cn(
+                'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs bg-sunken ring ring-border-strong group-hover:ring-foreground',
+                outline,
+              )}
             />
           ) : (
             <span
               ref={paintRef}
               aria-hidden="true"
               data-timeline-mark=""
-              className={markFill({ type })}
+              className={cn(markFill({ type }), outline)}
             />
           )
         ) : (

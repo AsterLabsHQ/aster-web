@@ -58,6 +58,10 @@ export {
 export type {
   TimelineBar,
   TimelineBarDetail,
+  TimelineBarLink,
+  TimelineDependency,
+  TimelineDependencyKind,
+  TimelineEndpoint,
   TimelineBarNode,
   TimelineBarOwner,
   TimelineGridConfig,

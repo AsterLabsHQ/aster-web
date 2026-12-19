@@ -61,6 +61,8 @@ type Variables = {
   timelineBarDescription: { type: string; node: string; count: string }
   timelineBarDescriptionDimmed: { type: string; node: string; count: string }
   timelineClusterTitle: { count: number }
+  timelineLinkCount: { count: number }
+  timelineLinkSummary: { value: string; summary: string }
   timelineMilestoneName: { title: string; date: string }
   timelineDateShort: { month: string; day: number }
   timelineDateRange: { start: string; end: string }

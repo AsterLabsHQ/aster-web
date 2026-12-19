@@ -235,7 +235,16 @@
       "const editor=^cva(\"motion-safe:transition-opacity\")"
     ]
   },
+  "packages/ui/src/timeline-links.tsx": {
+    "UI-GEOMETRY function DependencyPath({line}){return <path d={line.d}/>}": [
+      "<path ^d={other}/>",
+      "function DependencyPath({line}){return <path ^d={line.title}/>}",
+      "function DependencyPath({line,other}){return <path ^d={other.d}/>}",
+      "function DependencyPath({line}){return line.map(line=><path ^d={line.d}/>)}"
+    ]
+  },
   "packages/ui/src/timeline-parts.tsx": {
+    "UI-GEOMETRY <path d='M0 0L1 1'/>": "<path ^d={line.d}/>",
     "prefix": "import {cva} from \"class-variance-authority\"\n",
     "UI-DATA-SURFACE function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
       "export function TimelineRowPart(){return <tr ^className=\"motion-safe:transition-colors\"/>}",

@@ -1,4 +1,8 @@
-import { brandAttributes, uiHandlers } from '../deps/capabilities.mjs'
+import {
+  brandAttributes,
+  timelineHandler,
+  uiHandlers,
+} from '../deps/capabilities.mjs'
 import { scan as architecture } from '../deps/policy.mjs'
 import { checkPairs } from '../pairs.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
@@ -232,6 +236,22 @@ function literals(file, text) {
     if (story || metadata.has(name) || /^data-/.test(name)) return
     const tag = opening.name
     if (
+      file === 'packages/ui/src/timeline-links.tsx' &&
+      tag.type === 'JSXIdentifier' &&
+      ((tag.name === 'marker' &&
+        ((name === 'markerUnits' && n?.value === 'userSpaceOnUse') ||
+          (name === 'orient' && n?.value === 'auto'))) ||
+        (tag.name === 'polygon' &&
+          name === 'points' &&
+          n?.value === '0,0 7,3.5 0,7') ||
+        (tag.name === 'path' &&
+          name === 'strokeDasharray' &&
+          n?.type === 'ConditionalExpression' &&
+          n.consequent.value === '4 3' &&
+          n.alternate.name === 'undefined'))
+    )
+      return
+    if (
       file === 'packages/ui/src/date-range-picker.tsx' &&
       name === 'aria-haspopup' &&
       n?.value === 'dialog' &&
@@ -256,6 +276,7 @@ function literals(file, text) {
       (['type', 'name'].includes(name) ||
         (ui &&
           (uiHandlers.has(name) ||
+            timelineHandler(file, tag.name, name) ||
             (tag.name === 'table' && name === 'onFocus') ||
             (tag.name === 'div' && name === 'onScrollCapture'))))
     )
@@ -303,7 +324,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 71, literals)
+checkPairs('messages', 78, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

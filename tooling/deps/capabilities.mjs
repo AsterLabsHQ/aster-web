@@ -38,6 +38,14 @@ export const uiHandlers = new Set(
   ),
 )
 
+export function timelineHandler(file, tag, name) {
+  return (
+    file === 'packages/ui/src/timeline-parts.tsx' &&
+    ((tag === 'table' && name === 'onBlur') ||
+      (tag === 'td' && name === 'onPointerLeave'))
+  )
+}
+
 const PAN_BRIDGE = 'packages/ui/src/pan-bridge.ts'
 const PAN_MEMBERS = new Set([
   'addEventListener',
@@ -515,6 +523,67 @@ export function writes(file, { global, local, parent }) {
 
   return { allowedObject, dynamic }
 }
+const linkTags = new Set(['defs', 'marker', 'polygon', 'circle'])
+
+export function isDependencyPath(value, { declaration, parent }) {
+  if (
+    value?.type !== 'MemberExpression' ||
+    value.computed ||
+    value.property.name !== 'd' ||
+    value.object.type !== 'Identifier'
+  )
+    return false
+  let owner = parent(value)
+  while (owner && !isFn(owner)) owner = parent(owner)
+  if (
+    owner?.type !== 'FunctionDeclaration' ||
+    owner.id?.name !== 'DependencyPath' ||
+    parent(owner)?.type !== 'Program'
+  )
+    return false
+  const line = owner.params[0]?.properties?.find(
+    (p) => p.type === 'Property' && !p.computed && p.key.name === 'line',
+  )?.value
+  return line?.type === 'Identifier' && declaration(value.object) === line.start
+}
+
+function linkAttribute(tag, attr, bindings, markerUrl) {
+  const name = attr.name.name
+  const value = attr.value?.expression ?? attr.value
+  if (tag === 'marker') {
+    if (name === 'orient') return value?.value === 'auto'
+    if (name === 'markerUnits') return value?.value === 'userSpaceOnUse'
+    if (name === 'refX') return value?.value === 1 || value?.value === 3
+    if (name === 'refY')
+      return value?.value === 3 || value?.value === 3.5 || value?.value === 4
+    return (
+      ['markerHeight', 'markerWidth'].includes(name) &&
+      (value?.value === 6 || value?.value === 7)
+    )
+  }
+  if (tag === 'polygon')
+    return name === 'points' && value?.value === '0,0 7,3.5 0,7'
+  if (tag === 'circle')
+    return name === 'cx' || name === 'cy'
+      ? value?.value === 3
+      : name === 'r' && value?.value === 2
+  if (tag !== 'path') return false
+  if (name === 'd') return isDependencyPath(value, bindings)
+  if (name === 'strokeDasharray')
+    return (
+      value?.type === 'ConditionalExpression' &&
+      value.consequent.value === '4 3' &&
+      bindings.global(value.alternate) === 'undefined'
+    )
+  return (
+    (name === 'markerStart' || name === 'markerEnd') &&
+    markerUrl !== undefined &&
+    value?.type === 'CallExpression' &&
+    value.callee.type === 'Identifier' &&
+    bindings.declaration(value.callee) === markerUrl
+  )
+}
+
 export function capabilities(source, owner, receivers) {
   const brand = brandAttributes(source)
   const ui = owner === 'ui' && source.file.startsWith('packages/ui/src/')
@@ -540,6 +609,10 @@ export function capabilities(source, owner, receivers) {
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
   const reducedMotion = collectReducedMotion(file, program, bindings)
+  const links = ui && file === 'packages/ui/src/timeline-links.tsx'
+  const markerUrl = program.body.find(
+    (n) => n.type === 'FunctionDeclaration' && n.id?.name === 'markerUrl',
+  )?.id.start
   const grants = adapters.get(file)
   const pure = ['worker', 'model', 'fields', 'view-model'].includes(owner)
   const seen = new Set()
@@ -593,10 +666,35 @@ export function capabilities(source, owner, receivers) {
         (/^[a-z]/.test(n.name.name) ? n.name.name : constant(n.name)?.value)
       if (tag !== undefined) {
         const grant = tags.get(tag)
-        if (grant !== '*' && !(ui && grant === owner)) return deny(n)
+        const list =
+          ui &&
+          file === 'packages/ui/src/timeline-parts.tsx' &&
+          tag === n.name.name &&
+          (tag === 'ul' || tag === 'li')
+        if (
+          !list &&
+          grant !== '*' &&
+          !(ui && grant === owner) &&
+          !(links && tag === n.name.name && linkTags.has(tag))
+        )
+          return deny(n)
       }
       for (const attr of n.attributes) {
         if (brand.has(attr)) continue
+        if (
+          links &&
+          tag === n.name.name &&
+          attr.type === 'JSXAttribute' &&
+          linkAttribute(tag, attr, bindings, markerUrl)
+        )
+          continue
+        if (
+          ui &&
+          tag === n.name.name &&
+          attr.type === 'JSXAttribute' &&
+          timelineHandler(file, tag, attr.name.name)
+        )
+          continue
         const entries =
           attr.type === 'JSXSpreadAttribute'
             ? fields(spread(attr.argument))

@@ -96,6 +96,10 @@ Rules:
 - Color never carries meaning alone. Tags carry text. Overdue cells say "延期 2 天", not just red. Priority shows its label.
 - No gradients, glows or colored shadows.
 
+### Timeline dependencies
+
+Use `timeline-link` for quiet 1 px routes and `timeline-critical` for 2 px routes and inset bar outlines. Keep the focus outline visible outside the critical outline. Broken links use a 4 px dash and 3 px gap, with `warning-text` on ordinary routes. A highlighted route uses a 2 px `ring` stroke. Fade unrelated paths to 40% over `duration-fast`, instantly with reduced motion. An 8 px predecessor lead and 12 px successor lead leave room for 4 px corners. Arrowheads are 7 px long and wide in every state. The stroke overlaps the base by at most 1 px. A detour covers the row divider and, for a 2 px stroke, the pixel below it. A 16 px stub with an open circle marks an endpoint outside the result.
+
 ## 3. Option colors
 
 Single- and multi-select options use one of eight hues: `gray`, `blue`, `green`, `orange`, `purple`, `teal`, `red` and `yellow`. Each hue has three roles:
@@ -406,11 +410,12 @@ Join the selected dates into a continuous band, rounding the ends of each week a
 ### Timeline and Gantt
 
 - **Container and headers:** `card` with `border` and `rounded-md`. A single native vertical scroller owns vertical movement; the two-tier time header, lane heading and split-mode grid `thead` stick at `top-0` (`--timeline-header-h`). Separate bottom horizontal scrollbar strips sit outside the vertical scroller on `card` with a top `border-subtle` only, intrinsic native thin scrollbar height (`scrollbar-thumb` / `scrollbar-thumb-hover`), and a `--timeline-strip-min` floor so the strip is never 0 px tall. People-schedule lane headers display muted `tabular-nums` stats separated by decorative `aria-hidden` `·` glyphs while keeping a clean sentence as the accessible name.
-- **Calendar marks:** Non-working days from the caller calendar fill `timeline-nonworking` (preserving 1 px isolated holidays without dividing borders). Today highlights its lower header tick (`selected` / `selected-foreground`) and draws a 2 px `timeline-today` rule above non-working shading and behind opaque bar faces and milestone halos.
+- **Calendar marks:** Non-working days from the caller calendar fill `timeline-nonworking` (preserving 1 px isolated holidays without dividing borders). Today highlights its lower header tick (`selected` / `selected-foreground`) and draws a 2 px `timeline-today` rule. The canvas paints the shading, then the active and group fills and row dividers, the today rule, the dependency lines and the bars.
 - **Bars:** Opaque `timeline-bar` surface with a 1 px `border`, `rounded-xs`, and a 3 px start edge in `type-<kind>`. Height is `--timeline-bar-h`. Hover raises a bar one elevation step (`shadow-raised`) instantly; selected and active bars keep their ring with no layout shift.
 - **Content priority:** Reserve title readability first. As painted bar width narrows, progressively drop trailing `CountBadge`, then the `StatusDot` + node pair, then replace the text type `Tag` with a small `TypeIcon` (`sm`, 18 px), then show title only, and finally draw a plain date mark when no text fits. Full unwrapped values (type, stage, count, filter state, owner, estimate, schedule, dependencies) always live in the scrollable bar detail card.
-- **Dimmed and milestone states:** Bars outside the active filter use opaque `sunken` fill, `border-subtle`, `muted-foreground` text and `border-strong` edges (never reducing text or diamond opacity). Milestones render as rotated 12 px diamonds (`rotate-45`) with a `border-strong` outline inside an opaque `card` gap halo.
-- **Focus:** Active keyboard bars use a 2 px `ring` outline verified at ≥ 3:1 against `timeline-bar`, `sunken`, `accent`, `card` and `timeline-nonworking`.
+- **Dimmed and milestone states:** Bars outside the active filter use opaque `sunken` fill, `border-subtle`, `muted-foreground` text and `border-strong` edges (never reducing text or diamond opacity). Milestones render as rotated 12 px diamonds (`rotate-45`) with sharp corners and a `border-strong` edge. The trigger of a milestone or narrow mark stays transparent in every state. Hover changes the diamond or mark edge to `foreground`.
+- **Focus:** Active keyboard bars use a 2 px `ring` outline verified at ≥ 3:1 against `timeline-bar`, `sunken`, `accent`, `card`, `timeline-nonworking` and `table-row-selected`.
+- **Detail links:** Align list text with the predecessor and successor labels. Extend the hover fill outward and give only actionable links a trailing `muted-foreground` chevron.
 
 ### Space home
 

@@ -663,6 +663,12 @@ const defaults = {
   'cursor-text': 'cursor:text',
   'cursor-not-allowed': 'cursor:not-allowed',
   'opacity-0': 'opacity:0',
+  'opacity-40': 'opacity:.4',
+  'fill-none': 'fill:none',
+  'stroke-1': 'stroke-width:1',
+  'stroke-2': 'stroke-width:2',
+  'inset-ring-2':
+    'box-shadow:0 0 #0000,inset 0 0 0 2px currentColor,0 0 #0000,0 0 #0000,0 0 #0000',
   'opacity-60': 'opacity:.6',
   'opacity-100': 'opacity:1',
   border: 'border-style:solid;border-width:1px',
@@ -672,6 +678,7 @@ const defaults = {
   'border-b': 'border-bottom-style:solid;border-bottom-width:1px',
   'border-l': 'border-left-style:solid;border-left-width:1px',
   'border-t-current': 'border-top-color:currentColor',
+  'border-transparent': 'border-color:transparent',
   'bg-transparent': 'background-color:transparent',
   'bg-current': 'background-color:currentColor',
   'overflow-hidden': 'overflow:hidden',
@@ -804,6 +811,7 @@ function declaration(name, index, size) {
     return {
       css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
     }
+  if (name === '-mx-2') return { css: 'margin-inline:' + rem(-2 * spacingPx) }
   const space = /^(gap|[pm][xytrblse]?)-(\d+(?:\.5)?|px)$/.exec(name)
   if (space) {
     const [, family, n] = space
@@ -839,12 +847,18 @@ function declaration(name, index, size) {
     }
   }
   const match =
-    /^(bg|text|border|accent|ring|outline)-([\w-]+)(?:\/(\d+))?$/.exec(name)
+    /^(bg|text|border|accent|ring|inset-ring|stroke|fill|outline)-([\w-]+)(?:\/(\d+))?$/.exec(
+      name,
+    )
   if (!match || !Object.hasOwn(palette, match[2])) return undefined
   const [, channel, role, alpha] = match
   const color = palette[role][index]
   const opacity = `color-mix(in oklab,${color} ${alpha}%,transparent)`
   const value = alpha ? opacity : color
+  if (channel === 'stroke' || channel === 'fill')
+    return { css: channel + ':' + value }
+  if (channel === 'inset-ring')
+    return { css: 'color:' + value, readVar: '--tw-inset-ring-color' }
   if (channel === 'ring')
     return { css: 'color:' + value, readVar: '--tw-ring-color' }
   const key = {

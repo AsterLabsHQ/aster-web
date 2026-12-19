@@ -5,6 +5,8 @@ import {
   Timeline,
   timelineScales,
   type TimelineBar,
+  type TimelineDependency,
+  type TimelineEndpoint,
   type TimelineBarNode,
   type TimelineGridConfig,
   type TimelineItemRow,
@@ -15,6 +17,7 @@ import {
 } from '@aster/timeline'
 import {
   Button,
+  Checkbox,
   Scope,
   Tab,
   TabList,
@@ -32,6 +35,7 @@ import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 
 type Example =
   | 'plan-gantt'
+  | 'dependencies'
   | 'people-schedule'
   | 'scales'
   | 'scales-year'
@@ -56,7 +60,10 @@ type Args = {
 }
 
 type Translate = ReturnType<typeof useMessages>
-type PlannedBar = TimelineBar & { readonly node: TimelineBarNode }
+type PlannedBar = Extract<
+  TimelineBar,
+  { readonly node: TimelineBarNode; readonly trailingCount: number }
+>
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 18 }
 const TODAY_MIDDLE: CalendarDate = { year: 2027, month: 1, day: 15 }
@@ -291,6 +298,14 @@ function personInfo(t: Translate, index: number) {
   }
 }
 
+function barTitle(t: Translate, seed: number) {
+  const baseTitle = t(pick(titleKeys, seed))
+  const record = t('gridRecord', { id: String(2001 + seed) })
+  return seed < titleKeys.length
+    ? baseTitle
+    : t('gridUnique', { title: baseTitle, record })
+}
+
 function makeBar(
   t: Translate,
   formatCount: (count: number, capped: boolean) => string,
@@ -305,12 +320,7 @@ function makeBar(
     readonly countOverride?: number
   },
 ): PlannedBar {
-  const baseTitle = t(pick(titleKeys, seed))
-  const record = t('gridRecord', { id: String(2001 + seed) })
-  const title =
-    seed < titleKeys.length
-      ? baseTitle
-      : t('gridUnique', { title: baseTitle, record })
+  const title = barTitle(t, seed)
   const kind = pick(barKinds, sample(seed, 3, barKinds.length))
   const typeLabel = t(kind.label)
   const stage = t(pick(stageKeys, sample(seed, 4, stageKeys.length)))
@@ -323,18 +333,16 @@ function makeBar(
   const endLabel = formatShortDate(t, end)
   const milestone = options?.milestone === true
   const dimmed = options?.dimmed === true
-  const dependencies =
-    seed === 0
-      ? t('timelineNoDependencies')
-      : seed === 1
-        ? [
-            t('gridRecord', { id: '2001' }),
-            t('gridRecord', { id: '2002' }),
-            t('gridRecord', { id: '2003' }),
-            t('gridRecord', { id: '2004' }),
-            t('gridRecord', { id: '2005' }),
-          ].join(', ')
-        : t('gridRecord', { id: String(2000 + seed) })
+  const predecessors = Array.from(
+    { length: seed === 0 ? 0 : seed === 1 ? 5 : 1 },
+    (_, index) => ({
+      dependencyId: id + '-' + String(index),
+      title: t('gridRecord', {
+        id: String(seed === 1 ? 2001 + index : 2000 + seed),
+      }),
+      relationText: t('timelineFinishStart'),
+    }),
+  )
 
   const baseDetail = {
     typeFieldLabel: t('timelineCardType'),
@@ -349,8 +357,11 @@ function makeBar(
     schedule: milestone
       ? startLabel
       : t('timelineDateRange', { start: startLabel, end: endLabel }),
-    dependenciesLabel: t('timelineCardDependencies'),
-    dependencies,
+    predecessorsLabel: t('timelinePredecessors'),
+    successorsLabel: t('timelineSuccessors'),
+    predecessors,
+    successors: [],
+    noLinksText: t('timelineNoDependencies'),
     closeLabel: t('close'),
   }
 
@@ -426,6 +437,131 @@ function planBar(
     sample(row, 8, personKeys.length),
     { milestone, dimmed },
   )
+}
+
+const releases = new Map<number, readonly [number, number]>([
+  [0, [1, 5]],
+  [1, [7, 11]],
+  [2, [6, 9]],
+  [3, [13, 13]],
+  [4, [15, 20]],
+  [5, [10, 15]],
+  [6, [5, 8]],
+  [7, [11, 16]],
+  [8, [1, 6]],
+  [9, [95, 100]],
+  [5000, [1, 6]],
+  [5001, [9, 14]],
+])
+function releaseDates(row: number) {
+  const bounds = releases.get(row)
+  if (!bounds) return undefined
+  return {
+    start: addDays(RANGE_START, bounds[0]),
+    end: addDays(RANGE_START, bounds[1]),
+  }
+}
+function endpoint(row: number): TimelineEndpoint {
+  const barId = 'item-' + String(row)
+  if (row < 0) return { barId }
+  const dates = releaseDates(row)
+  if (!dates) throw new Error('MISSING_RELEASE_DATES')
+  return { barId, row, ...dates, milestone: row === 3 }
+}
+const criticalRows = new Set([0, 1, 3, 4, 5])
+function releaseLinks(showCritical: boolean): TimelineDependency[] {
+  return (
+    [
+      [0, 1, 'finish-to-start'],
+      [0, 2, 'finish-to-start'],
+      [1, 3, 'finish-to-start'],
+      [2, 3, 'finish-to-start'],
+      [3, 4, 'finish-to-start'],
+      [4, 5, 'finish-to-start'],
+      [5, 6, 'finish-to-finish'],
+      [7, 6, 'start-to-finish'],
+      [-1, 0, 'finish-to-start'],
+      [8, 9, 'finish-to-start'],
+      [8, 5000, 'start-to-finish'],
+      [5000, 5001, 'finish-to-start'],
+    ] as const
+  ).map(([a, b, kind]) => ({
+    id: 'link-' + String(a) + '-' + String(b),
+    from: endpoint(a),
+    to: endpoint(b),
+    kind,
+    critical: showCritical && criticalRows.has(a) && criticalRows.has(b),
+    violated: a === 4 || a === 7,
+  }))
+}
+const criticalLinks = releaseLinks(true)
+const ordinaryLinks = releaseLinks(false)
+const relationLabels = {
+  'finish-to-start': 'timelineFinishStart',
+  'finish-to-finish': 'timelineFinishFinish',
+  'start-to-finish': 'timelineStartFinish',
+} as const
+function releaseBar(
+  t: Translate,
+  formatCount: (count: number, capped: boolean) => string,
+  row: number,
+  links: TimelineDependency[],
+  showCritical: boolean,
+): PlannedBar {
+  const bar = planBar(t, formatCount, row, releaseDates(row))
+  const critical = showCritical && criticalRows.has(row)
+  function linked(link: TimelineDependency, other: TimelineEndpoint) {
+    return {
+      dependencyId: link.id,
+      title:
+        other.row === undefined
+          ? t('timelineExternal')
+          : barTitle(t, other.row),
+      relationText: t(relationLabels[link.kind]),
+      violatedText: link.violated ? t('timelineViolated') : undefined,
+      target:
+        other.row === undefined || other.row === 9
+          ? undefined
+          : { barId: other.barId, row: other.row },
+    }
+  }
+  const predecessors = links
+    .filter((link) => link.to.row === row)
+    .map((link) => linked(link, link.from))
+  const successors = links
+    .filter((link) => link.from.row === row)
+    .map((link) => linked(link, link.to))
+  const criticalText = critical ? t('timelineNoFloat') : t('timelineFloat')
+  const summary = t('timelineLinkCount', {
+    count: predecessors.length + successors.length,
+  })
+  const extra = {
+    predecessors,
+    successors,
+    criticalLabel: showCritical ? t('timelineCritical') : undefined,
+    criticalText: showCritical ? criticalText : undefined,
+  }
+  const state = {
+    accessibleDescription: t('timelineLinkSummary', {
+      value: bar.accessibleDescription,
+      summary: showCritical
+        ? t('timelineLinkSummary', { value: summary, summary: criticalText })
+        : summary,
+    }),
+    critical,
+  }
+  const detail = { ...bar.detail, ...extra }
+  if (bar.dimmed === true)
+    return {
+      ...bar,
+      ...state,
+      detail: {
+        ...detail,
+        filterFieldLabel: bar.detail.filterFieldLabel,
+        filterStateText: bar.detail.filterStateText,
+      },
+    }
+  return { ...bar, ...state, detail }
 }
 
 function laneRow(
@@ -730,13 +866,23 @@ function Fixture({
 >) {
   const t = useMessages()
   const formatCount = useCountFormat()
+  const linked = example === 'dependencies'
+  const [showLinks, setShowLinks] = useState(true)
+  const [showCritical, setShowCritical] = useState(true)
+  const links = showCritical ? criticalLinks : ordinaryLinks
+
   const isScales = example === 'scales' || example === 'scales-year'
   const [mode, setMode] = useState<TimelineMode>(initialMode ?? 'split')
   const [scale, setScale] = useState<TimelineScale>(
     example === 'scales-year' ? 'year' : example === 'scales' ? 'week' : 'day',
   )
-  const defaultWidth =
-    editableSchedule === true ? 520 : example === 'plan-gantt' ? 420 : 256
+  const defaultWidth = linked
+    ? 302
+    : editableSchedule === true
+      ? 520
+      : example === 'plan-gantt'
+        ? 420
+        : 256
   const [paneWidth, setPaneWidth] = useState(defaultWidth)
   const [reportedWindows, setReportedWindows] = useState<
     readonly WindowBounds[]
@@ -762,7 +908,7 @@ function Fixture({
   const rowCount =
     example === 'empty'
       ? 0
-      : example === 'plan-gantt'
+      : example === 'plan-gantt' || linked
         ? 10000
         : isScales
           ? 24
@@ -773,7 +919,7 @@ function Fixture({
   const handleRangeChange = useCallback(
     (start: number, end: number) => {
       onRangeChange(start, end)
-      if (example === 'loading') {
+      if (example === 'loading' || (linked && start <= 5000 && 5000 < end)) {
         setReportedWindows((prev) => {
           const last = prev.at(-1)
           if (last?.start === start && last.end === end) return prev
@@ -781,7 +927,7 @@ function Fixture({
         })
       }
     },
-    [onRangeChange, example],
+    [onRangeChange, example, linked],
   )
 
   const handleWidthChange = useCallback(
@@ -801,9 +947,12 @@ function Fixture({
       planBar(t, formatCount, row, schedules.get('row-' + String(row))),
     [t, formatCount, schedules],
   )
+  const awaitingRelease =
+    linked && !deliveredWindows.some((w) => w.start <= 5000 && 5000 < w.end)
   const getItemRow = useCallback(
     (index: number): TimelineItemRow | undefined => {
       if (index < 0 || index >= rowCount) return undefined
+      if (awaitingRelease && index === 5000) return undefined
       if (grouped === true && index === 0) {
         return {
           kind: 'group',
@@ -812,7 +961,9 @@ function Fixture({
         }
       }
       const dataIndex = grouped === true ? index - 1 : index
-      const bar = scheduledBar(dataIndex)
+      const bar = linked
+        ? releaseBar(t, formatCount, dataIndex, links, showCritical)
+        : scheduledBar(dataIndex)
       return {
         kind: 'item',
         id: 'row-' + String(dataIndex),
@@ -820,7 +971,17 @@ function Fixture({
         bar,
       }
     },
-    [rowCount, grouped, t, scheduledBar],
+    [
+      rowCount,
+      grouped,
+      t,
+      scheduledBar,
+      formatCount,
+      awaitingRelease,
+      linked,
+      links,
+      showCritical,
+    ],
   )
 
   const getLaneRow = useCallback(
@@ -853,6 +1014,7 @@ function Fixture({
   const getGridRow = useCallback(
     (index: number): DisplayRow<number> | undefined => {
       if (index < 0 || index >= rowCount) return undefined
+      if (awaitingRelease && index === 5000) return undefined
       if (grouped === true && index === 0) {
         return {
           kind: 'group',
@@ -873,7 +1035,7 @@ function Fixture({
         expanded: false,
       }
     },
-    [rowCount, grouped, t, formatCount],
+    [rowCount, grouped, t, formatCount, awaitingRelease],
   )
 
   const gridColumns: GridColumn<number>[] = [
@@ -950,40 +1112,73 @@ function Fixture({
     },
   ]
 
-  const toolbar =
-    example === 'plan-gantt' ? (
-      <TabList label={t('timelineModeList')}>
-        <Tab value="table">{t('timelineModeTable')}</Tab>
-        <Tab value="split">{t('timelineModeSplit')}</Tab>
-        <Tab value="timeline">{t('timelineModeTimeline')}</Tab>
-      </TabList>
-    ) : isScales ? (
-      <>
-        {timelineScales.map((step) => (
-          <Button
-            key={step}
-            size="sm"
-            variant={scale === step ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setScale(step)
-            }}
-          >
-            {t(scaleLabels[step])}
-          </Button>
-        ))}
-      </>
-    ) : example === 'loading' ? (
+  const toolbar = linked ? (
+    <>
+      <Checkbox
+        label={t('timelineShowDependencies')}
+        checked={showLinks}
+        onCheckedChange={setShowLinks}
+      />
+      <Checkbox
+        label={t('timelineCritical')}
+        checked={showCritical}
+        onCheckedChange={setShowCritical}
+      />
       <Button
         size="sm"
         variant="outline"
         onClick={() => {
-          setDeliveredWindows((prev) => [...prev, ...reportedWindows])
-          setLayoutRevision((rev) => rev + 1)
+          setScale(scale === 'week' ? 'day' : 'week')
         }}
       >
-        {t('timelineLoad')}
+        {t(scale === 'week' ? 'timelineScaleDay' : 'timelineScaleWeek')}
       </Button>
-    ) : undefined
+      {awaitingRelease &&
+        reportedWindows.some((w) => w.start <= 5000 && 5000 < w.end) && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setDeliveredWindows(reportedWindows)
+              setLayoutRevision((rev) => rev + 1)
+            }}
+          >
+            {t('timelineLoad')}
+          </Button>
+        )}
+    </>
+  ) : example === 'plan-gantt' ? (
+    <TabList label={t('timelineModeList')}>
+      <Tab value="table">{t('timelineModeTable')}</Tab>
+      <Tab value="split">{t('timelineModeSplit')}</Tab>
+      <Tab value="timeline">{t('timelineModeTimeline')}</Tab>
+    </TabList>
+  ) : isScales ? (
+    <>
+      {timelineScales.map((step) => (
+        <Button
+          key={step}
+          size="sm"
+          variant={scale === step ? 'secondary' : 'ghost'}
+          onClick={() => {
+            setScale(step)
+          }}
+        >
+          {t(scaleLabels[step])}
+        </Button>
+      ))}
+    </>
+  ) : example === 'loading' ? (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => {
+        setDeliveredWindows((prev) => [...prev, ...reportedWindows])
+        setLayoutRevision((rev) => rev + 1)
+      }}
+    >
+      {t('timelineLoad')}
+    </Button>
+  ) : undefined
 
   const gridBase = {
     label: t('gridItemsTitle'),
@@ -1037,7 +1232,9 @@ function Fixture({
       : gridBase
 
   const primaryPane =
-    example === 'plan-gantt' ? t('gridItemsTitle') : t('timelinePeopleColumn')
+    example === 'plan-gantt' || linked
+      ? t('gridItemsTitle')
+      : t('timelinePeopleColumn')
   const splitConfig = {
     width: paneWidth,
     min: 180,
@@ -1075,7 +1272,17 @@ function Fixture({
 
   return (
     <>
-      {example === 'plan-gantt' ? (
+      {linked ? (
+        <Timeline
+          {...shared}
+          rowKind="item"
+          label={t('timelinePlanTitle')}
+          mode="split"
+          getRow={getItemRow}
+          grid={gridConfig}
+          dependencies={showLinks ? links : undefined}
+        />
+      ) : example === 'plan-gantt' ? (
         <Tabs
           variant="segmented"
           value={mode}
@@ -1203,7 +1410,7 @@ function TimelineExample({
             onRangeChange={onRangeChange}
             onSplitWidthChange={onSplitWidthChange}
           />
-          {example === 'plan-gantt' && (
+          {(example === 'plan-gantt' || example === 'dependencies') && (
             <DensitySwitch density={current} onChange={setOverride} />
           )}
         </Scope>
@@ -1232,6 +1439,55 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+export const Dependencies: Story = {
+  args: { example: 'dependencies' },
+  play: async ({ canvas, userEvent }) => {
+    const timeline = await canvas.findByRole('grid', { name: 'Plan Gantt' })
+    const first = await within(timeline).findByRole('button', {
+      name: /Prepare the release plan, starts/,
+    })
+    await expect(first).not.toHaveAccessibleName(/Dependencies|Critical/)
+    await expect(first).toHaveAccessibleDescription(
+      /Dependencies: 3.*Critical, no float/,
+    )
+    await userEvent.click(first)
+    const dialog = await canvas.findByRole('dialog')
+    await waitFor(async () => {
+      await expect(within(dialog).getByText('Critical, no float')).toBeVisible()
+      await expect(
+        within(dialog).getByText('Confirm release budget'),
+      ).toBeVisible()
+    })
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: /Refresh the project dashboard/,
+      }),
+    )
+    await waitFor(async () => {
+      await expect(timeline).toHaveFocus()
+      await expect(timeline).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringMatching(/item-1$/),
+      )
+    })
+    await waitFor(async () => {
+      await expect(dialog).not.toBeInTheDocument()
+    })
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => {
+      await expect(
+        within(canvas.getByRole('dialog')).getByRole('button', {
+          name: /Prepare the release plan/,
+        }),
+      ).toBeVisible()
+    })
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Critical path' }),
+    )
+    await expect(timeline).toHaveAccessibleDescription(/Dependencies: 2$/)
+  },
+}
 export const EditableSchedule: Story = {
   args: { example: 'plan-gantt', editableSchedule: true, initialMode: 'split' },
   play: async ({ canvas, userEvent }) => {
@@ -1638,12 +1894,8 @@ export const PeopleSchedule: Story = {
       await expect(within(dialog).getByText('Owner')).toBeVisible()
       await expect(within(dialog).getByText('Estimate')).toBeVisible()
       await expect(within(dialog).getByText('Schedule')).toBeVisible()
-      await expect(within(dialog).getByText('Dependencies')).toBeVisible()
-      await expect(
-        within(dialog).getByText(
-          'WEB-2001, WEB-2002, WEB-2003, WEB-2004, WEB-2005',
-        ),
-      ).toBeVisible()
+      await expect(within(dialog).getByText('Predecessors')).toBeVisible()
+      await expect(within(dialog).getByText('WEB-2005')).toBeVisible()
     })
     await userEvent.keyboard('{Escape}')
     await waitFor(async () => {
@@ -1824,7 +2076,7 @@ export const ScalesYear: Story = {
       await expect(
         within(directCard).queryByText('3 overlapping items'),
       ).toBeNull()
-      await expect(within(directCard).getByText('Dependencies')).toBeVisible()
+      await expect(within(directCard).getByText('Predecessors')).toBeVisible()
     })
     await userEvent.keyboard('{Escape}')
     await waitFor(async () => {

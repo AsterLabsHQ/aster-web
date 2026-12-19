@@ -119,6 +119,8 @@ const swatches: Record<Color, string> = {
   'table-row-selected': 'bg-table-row-selected',
   'timeline-nonworking': 'bg-timeline-nonworking',
   'timeline-today': 'bg-timeline-today',
+  'timeline-link': 'bg-timeline-link',
+  'timeline-critical': 'bg-timeline-critical',
   'timeline-bar': 'bg-timeline-bar',
   'option-gray': 'bg-option-gray',
   'option-gray-subtle': 'bg-option-gray-subtle',

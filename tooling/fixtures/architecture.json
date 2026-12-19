@@ -1,4 +1,21 @@
 {
+  "packages/ui/src/timeline-links.tsx": {
+    "ARCH-NETWORK <marker refY={4}/>": "^<marker refY={5}/>",
+    "ARCH-NETWORK <defs><marker markerUnits='userSpaceOnUse' markerHeight={7} markerWidth={7} refX={1} refY={3.5} orient='auto'><polygon points='0,0 7,3.5 0,7'/></marker><marker markerUnits='userSpaceOnUse' markerHeight={6} markerWidth={6} refX={3} refY={3}><circle cx={3} cy={3} r={2}/></marker></defs>": [
+      "^<marker markerWidth={8}/>",
+      "^<polygon points='1,2 3,4'/>",
+      "^<circle r={4}/>",
+      "^<circle href='url'/>"
+    ],
+    "ARCH-NETWORK function markerUrl(){};function DependencyPath({line}){return <path d={line.d} markerEnd={markerUrl()} strokeDasharray={line.broken?'4 3':undefined}/>}": [
+      "function DependencyPath({line}){return ^<path d={line.title}/>}",
+      "function DependencyPath({line,other}){return ^<path d={other.d}/>}",
+      "function DependencyPath({line}){return line.map(line=>^<path d={line.d}/>)}",
+      "^<path markerEnd='url(x)'/>",
+      "function markerUrl(){};function f(markerUrl){return ^<path markerStart={markerUrl()}/>}",
+      "^<path strokeDasharray='1 2'/>"
+    ]
+  },
   "domains/alpha/src/index.tsx": {
     "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [
       "^import \"@aster/grid\"",
@@ -195,13 +212,21 @@
       "^// @vite-ignore"
     ]
   },
+  "packages/ui/src/timeline-parts.tsx": {
+    "ARCH-NETWORK <ul><li/></ul>": "^<ol/>",
+    "ARCH-NETWORK <table onBlur={()=>{}}/>": "^<td onBlur={()=>{}}/>",
+    "ARCH-NETWORK <td onPointerLeave={()=>{}}/>": "^<table onPointerLeave={()=>{}}/>"
+  },
   "packages/ui/src/controls.tsx": {
+    "ARCH-NETWORK <div/>": ["^<ul/>", "^<li/>"],
+    "ARCH-NETWORK <svg/>": ["^<marker/>", "const line={};^<path d={line.d}/>"],
     "ARCH-NETWORK <table><thead><tr><th/></tr></thead><tbody><tr><td/></tr></tbody></table>": "^<td colSpan={2}/>",
     "ARCH-NETWORK <table onFocus={()=>{}}/>": [
       "^<div onFocus={()=>{}}/>",
       "^<td onFocus={()=>{}}/>",
       "^<button onFocus={()=>{}}/>",
       "^<table onBlur={()=>{}}/>",
+      "^<td onPointerLeave={()=>{}}/>",
       "^<table onFocusCapture={()=>{}}/>",
       "^<table onFocusIn={()=>{}}/>"
     ],

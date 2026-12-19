@@ -421,6 +421,14 @@ export const colorReference = {
       alias: '{primitive.indigo.light.9}',
       value: '#4b5bdc',
     },
+    'timeline-link': {
+      alias: '{primitive.gray.light.9}',
+      value: '#868d98',
+    },
+    'timeline-critical': {
+      alias: '{primitive.red.light.9}',
+      value: '#c4282d',
+    },
     'timeline-bar': {
       alias: '{primitive.gray.light.2}',
       value: '#f7f8fa',
@@ -846,6 +854,14 @@ export const colorReference = {
     'timeline-today': {
       alias: '{primitive.indigo.dark.11}',
       value: '#9aa5ff',
+    },
+    'timeline-link': {
+      alias: '{primitive.gray.dark.9}',
+      value: '#6b7280',
+    },
+    'timeline-critical': {
+      alias: '{primitive.red.dark.11}',
+      value: '#ff9f9f',
     },
     'timeline-bar': {
       alias: '{primitive.gray.dark.5}',

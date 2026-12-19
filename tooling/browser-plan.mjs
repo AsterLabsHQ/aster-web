@@ -42,6 +42,7 @@ const smokeProbes = [
   'grid and pane outlines follow keyboard focus @smoke',
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
+  'timeline dependency interactions @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -85,9 +86,16 @@ const timelineStories = [
   'empty',
 ]
 const timeline = existsSync('packages/timeline/package.json')
-  ? timelineStories.flatMap((name) =>
-      cells.map((cell) => 'timeline-' + name + '-' + cell),
-    )
+  ? [
+      ...timelineStories.flatMap((name) =>
+        cells.map((cell) => 'timeline-' + name + '-' + cell),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['both', 'ordinary', 'hover'].map(
+          (state) => 'timeline-dependencies-' + state + '-' + cell,
+        ),
+      ),
+    ]
   : []
 const baselines = engines.flatMap((engine) => [
   ...cells.flatMap((cell) =>

@@ -30,6 +30,7 @@ export type BoundPendingMove = {
   readonly rangeKey: string
   readonly sourceRow: number
   readonly sourceBarId: string | undefined
+  readonly targetBarId?: string | undefined
   readonly move: PendingTimelineMove
 }
 
@@ -56,8 +57,7 @@ export function resolveBoundPendingMove(
     rowCount <= 0
   )
     return { kind: 'cancel' }
-  const next = resolvePendingMove(bound.move, rowCount, getRowState)
-  if (next === undefined || next === 'open' || next === 'close') {
+  function restore(): BoundPendingResolution {
     const restoredRow =
       bound.sourceRow < 0 ? -1 : Math.min(rowCount - 1, bound.sourceRow)
     return {
@@ -66,6 +66,25 @@ export function resolveBoundPendingMove(
       barId: restoredRow === bound.sourceRow ? bound.sourceBarId : undefined,
     }
   }
+  const {
+    targetBarId,
+    move: { targetRow },
+  } = bound
+  if (targetBarId !== undefined) {
+    if (!Number.isInteger(targetRow) || targetRow < 0 || targetRow >= rowCount)
+      return restore()
+    const target = getRowState(targetRow)
+    if (target.status === 'unloaded') return { kind: 'pending', pending: bound }
+    if (
+      target.status === 'bars' &&
+      target.bars.some((bar) => bar.id === targetBarId)
+    )
+      return { kind: 'focus', row: targetRow, barId: targetBarId }
+    return restore()
+  }
+  const next = resolvePendingMove(bound.move, rowCount, getRowState)
+  if (next === undefined || next === 'open' || next === 'close')
+    return restore()
   if (next.kind === 'pending') {
     return {
       kind: 'pending',
