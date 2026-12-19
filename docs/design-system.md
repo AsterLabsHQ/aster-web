@@ -335,6 +335,7 @@ Type glyphs:
 
 - Rows are `--row-h` tall with `border-subtle` row and column lines. Group and tree expand toggles rotate a single `ChevronRight` 90° when expanded while rows appear instantly.
 - Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `ring` outline.
+- Cell ranges use `selected` over plain, hovered and selected rows. The anchor keeps its row fill and its 2 px outline inside the 1 px `ring` range boundary. Close the boundary on each side of a group row. Pinned and scrolling cells meet without a gap.
 - The first column holds the checkbox and the row number. The title column is the row header.
 
 **Cell renderers**
@@ -344,7 +345,7 @@ Type glyphs:
 - person: an avatar and the name;
 - date and range: tabular figures, such as `12-10 → 12-24`;
 - current node: a status dot, the node name and its state;
-- link: `link`;
+- link: `link`, opened by clicking the text or pressing Enter. Dragging from the text selects cells;
 - empty: "暂无" in `muted-foreground`.
 
 **Risk** shows in the schedule cell as text: "延期 N 天" in `destructive-text` and "今日到期" in `warning-text`.

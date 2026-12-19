@@ -15,11 +15,17 @@ import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
 import { useDateColumns } from './date-examples'
 import { usePickers } from './grid-pickers'
-import { StoryLocale, useCountFormat, type Hue } from './story-locale'
+import {
+  StoryLocale,
+  useCountFormat,
+  useRangeLabels,
+  type Hue,
+} from './story-locale'
 
 type Example =
   | 'work-items'
   | 'grouped'
+  | 'ranges'
   | 'tree'
   | 'loading'
   | 'empty'
@@ -114,12 +120,16 @@ function treeItem(
   }
 }
 
-function grouped(t: Translate, collapsed: ReadonlySet<string>) {
+function grouped(
+  t: Translate,
+  collapsed: ReadonlySet<string>,
+  planned: number,
+) {
   const rows: DisplayRow<number>[] = []
   for (const [first, count, label] of [
     [0, 4, 'gridInProgress'],
     [4, 8, 'gridReview'],
-    [12, 6, 'gridPlanned'],
+    [12, planned, 'gridPlanned'],
   ] as const) {
     const closed = collapsed.has(label)
     rows.push({
@@ -214,7 +224,7 @@ function fixtureColumns(
       }
     }
   const status = (row: number) =>
-    example === 'grouped'
+    example === 'grouped' || example === 'ranges'
       ? pick(statuses, row < 4 ? 0 : row < 12 ? 1 : 2)
       : pick(statuses, sample(row, 3, statuses.length))
   const start = (row: number) => 5 + sample(row, 1, 13)
@@ -242,7 +252,7 @@ function fixtureColumns(
       pinned: 'start',
       sort: example === 'grouped' ? 'descending' : 'ascending',
       cell: (row) =>
-        example === 'tree' && row === 0
+        (example === 'tree' && row === 0) || example === 'ranges'
           ? {
               kind: 'link',
               text: title(row),
@@ -560,7 +570,10 @@ function Fixture({
   const [limit, setLimit] = useState(10000)
   const [selection, setSelection] = useState(new Set<string>())
   const [widths, setWidths] = useState(new Map<string, number>())
-  const [collapsed, setCollapsed] = useState(new Set(['gridReview']))
+  const [collapsed, setCollapsed] = useState(
+    new Set(example === 'ranges' ? [] : ['gridReview']),
+  )
+  const [loadedRows, setLoadedRows] = useState(new Set<number>())
   const [opened, setOpened] = useState<number>()
   const toggle = (id: string) => {
     const next = new Set(collapsed)
@@ -639,13 +652,13 @@ function Fixture({
     width: widths.get(column.id) ?? column.width,
   }))
   const rows =
-    example === 'grouped'
-      ? grouped(t, collapsed)
+    example === 'grouped' || example === 'ranges'
+      ? grouped(t, collapsed, example === 'ranges' ? 512 : 6)
       : example === 'tree'
         ? hierarchy(collapsed)
         : undefined
   const label =
-    example === 'grouped'
+    example === 'grouped' || example === 'ranges'
       ? t('gridByStatus')
       : example === 'tree'
         ? t('gridHierarchy')
@@ -657,12 +670,22 @@ function Fixture({
       rows?.length ??
       (example === 'empty' ? 0 : limit - Number(edits.firstRemoved)),
     getRow: (index) => {
+      if (example === 'ranges' && !loadedRows.has(index)) return undefined
       if (rows !== undefined) return rows.at(index)
       if (example === 'loading' && !loaded && index >= 50) return undefined
       return item(index + Number(edits.firstRemoved))
     },
     tree: example === 'tree',
-    onRangeChange,
+    onRangeChange: (start, end) => {
+      onRangeChange(start, end)
+      if (example === 'ranges') {
+        setLoadedRows((current) => {
+          const next = new Set(current)
+          for (let index = start; index < end; index++) next.add(index)
+          return next.size === current.size ? current : next
+        })
+      }
+    },
     selection,
     onSelectionChange: setSelection,
     selectRowLabel: (row) => t('gridSelectRow', { title: title(row) }),
@@ -678,6 +701,7 @@ function Fixture({
     formatRowNumber: (value) => t('metricNumber', { value }),
     formatCount,
     selectionHeader: t('gridSelection'),
+    rangeLabels: useRangeLabels(),
     resizeMenu: (header) => t('gridColumnMenu', { header }),
     narrowLabel: t('gridNarrow'),
     widenLabel: t('gridWiden'),
@@ -1057,6 +1081,9 @@ export const Grouped: Story = {
     await userEvent.keyboard('{Enter}')
     await expect(grid).toHaveAttribute('aria-rowcount', '14')
   },
+}
+export const Ranges: Story = {
+  args: { example: 'ranges' },
 }
 export const Tree: Story = {
   args: { example: 'tree' },

@@ -7,6 +7,8 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  gridRangeSelected: { rows: number; columns: number }
+  gridCopied: { count: number }
   gridSelectRow: { title: string }
   gridResize: { header: string }
   gridColumnMenu: { header: string }

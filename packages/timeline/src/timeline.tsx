@@ -1945,6 +1945,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       <ScheduleItem
         session={active && activeBar?.id === bar.id ? session : undefined}
         viewport={timelineViewport.node}
+        width={horizontalViewportWidth}
         scroll={scrollDraft}
         paint={render}
       />
@@ -2201,6 +2202,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         formatRowNumber: grid.formatRowNumber,
         formatCount,
         selectionHeader: grid.selectionHeader,
+        rangeLabels: grid.rangeLabels,
         resizeMenu: grid.resizeMenu,
         narrowLabel: grid.narrowLabel,
         widenLabel: grid.widenLabel,

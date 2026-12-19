@@ -42,6 +42,8 @@ const smokeProbes = [
   'grid and pane outlines follow keyboard focus @smoke',
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
+  'grid cell ranges @smoke',
+  'grid copying @smoke',
   'timeline dependency interactions @smoke',
   'timeline schedule dragging @smoke',
   'timeline schedule scrolling @smoke',
@@ -63,6 +65,11 @@ const grid = existsSync('packages/grid/package.json')
   ? [
       ...gridStories.flatMap((name) =>
         cells.map((cell) => 'grid-' + name + '-' + cell),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['range', 'selected-rows'].map(
+          (state) => 'grid-ranges-' + state + '-' + cell,
+        ),
       ),
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['saves', 'invalid', 'conflict'].map(

@@ -5,7 +5,7 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
 - **Grid**
   - G1: read-only grid (done)
   - G2: cell editing
-  - G3: bulk actions and the clipboard
+  - G3: cell ranges, the clipboard, undo and bulk actions
   - G4: trees and window eviction
 - **Timeline**
   - T1: read-only timeline (done)
@@ -13,7 +13,7 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
   - T3: schedule editing
   - T4: dependency editing on the canvas
 
-This document holds the contracts for G1, G2 and T1 to T3. Later phases get their contracts when they start.
+This document holds the contract of every phase that has started.
 
 ## Decisions
 
@@ -130,7 +130,7 @@ type GridProps<Row> = {
 
 The grid owns these states:
 
-- the active cell;
+- the active cell and the far corner of a cell range;
 - the scroll position;
 - an in-progress resize.
 
@@ -166,17 +166,17 @@ Follow design-system §10 Table exactly:
 - **Rows that are not loaded yet** render `Skeleton` bars in their cells.
 - **Cell contents** use only existing `@aster/ui` components:
 
-  | Kind    | How it renders                                                                                                                     |
-  | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-  | text    | one line with an ellipsis and a full-value hint                                                                                    |
-  | options | `Tag`s that fit, then `+N` from `overflowText`, with `overflowLabel` as its accessible text                                        |
-  | person  | `Avatar` with optional image or `AgentAvatar`, and the name                                                                        |
-  | people  | `AvatarGroup` with localized overflow and an accessible label                                                                      |
-  | date    | tabular figures                                                                                                                    |
-  | node    | `StatusDot`, then the name and the state                                                                                           |
-  | risk    | `destructive-text` or `warning-text`                                                                                               |
-  | link    | a native button styled as link text, outside the tab order. Pointer-down on the link text, Enter and assistive clicks open it once |
-  | empty   | `emptyText` in `muted-foreground`                                                                                                  |
+  | Kind    | How it renders                                                                                                              |
+  | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | text    | one line with an ellipsis and a full-value hint                                                                             |
+  | options | `Tag`s that fit, then `+N` from `overflowText`, with `overflowLabel` as its accessible text                                 |
+  | person  | `Avatar` with optional image or `AgentAvatar`, and the name                                                                 |
+  | people  | `AvatarGroup` with localized overflow and an accessible label                                                               |
+  | date    | tabular figures                                                                                                             |
+  | node    | `StatusDot`, then the name and the state                                                                                    |
+  | risk    | `destructive-text` or `warning-text`                                                                                        |
+  | link    | a native button styled as link text, outside the tab order. Clicking the link text, Enter and assistive clicks open it once |
+  | empty   | `emptyText` in `muted-foreground`                                                                                           |
 
 - **New visual parts** go in `packages/ui/src/grid-parts.tsx` and are exported from `@aster/ui`. They are presentational only, and they forward refs and ARIA attributes. Give them a story and add them to `docs/components.md`.
 
@@ -275,7 +275,7 @@ The server stays authoritative. `@aster/grid` owns only the **edit session** (wh
 
 The caller owns row data, `canEdit` permissions, `onCellCommit` mutations, TanStack Query optimistic snapshots with rollback and settle-invalidation (plain field edits only), in-flight `pending` status, and server or conflict `error` messages.
 
-Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping a press on the link text and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
+Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping a click on the link text and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
 
 ### Public API
 
@@ -762,9 +762,149 @@ The Editable story models an update to the first milestone, a result replacement
 
 ### Known limits (G2)
 
-- **Single-key clear (`Delete` / `Backspace`), undo and redo, and range/clipboard actions (copy, paste, fill handle, and multi-cell range selection):** Deferred to G3. Single-key destructive edits ship together with undo and redo so an accidental keypress in navigation mode is always reversible.
 - **CJK / IME type-to-edit from navigation mode:** Navigation focus stays on `<table role="grid" | "treegrid">` with no persistent hidden `<input>`, and browsers disable the OS IME on a non-editable focus target (`TEXT_INPUT_TYPE_NONE`). Chinese, Japanese, and Korean IME users start editing with `Enter` (on non-title cells), `F2`, a click on the active cell, or the trailing affordance; existing text is pre-selected.
 - **OS IME verification boundary:** Real OS IME candidate-window behavior across macOS, Windows, and Linux stays a manual release check. Automated CI covers synthetic DOM composition events, `composing` / `isComposing` / `keyCode === 229` `Enter` guards across all three engines, and real Chromium Blink composition lifecycles via CDP `Input.imeSetComposition` and `Input.insertText`.
+
+## G3: ranges, clipboard and undo
+
+G3 works on many cells at once. It ships in three pull requests:
+
+- **G3a:** cell ranges and copying, in read-only grids too.
+- **G3b:** clearing, cutting, pasting, filling, and undo.
+- **G3c:** selecting every row of the result, `Shift`-click on row checkboxes, and the bulk action bar. It gets its contract when it starts.
+
+### Backend requirements
+
+- **Write many cells in one request.** Each row has its own values and its own revision. The request succeeds or fails as a whole and names the cause for each refused cell. One request covers at least 500 rows.
+- **Resolve names.** Find people by a list of exact names in one request, so that pasted text can become people.
+
+### Ranges (G3a)
+
+A range is a rectangle of cells between two corners. The **anchor** is the active cell. The **far corner** moves.
+
+- **Loaded rows only.** A range never contains a row that is not loaded. Extending stops at the last loaded row and scrolls there, which loads more rows. So copying and writing never wait for data. A range covers at most 500 display rows, including groups. Only item rows count in announcements and clipboard data. Returning to the anchor collapses the range.
+- **Group rows** inside a range are skipped by every action. The selection column is never part of a range.
+- **Pointer.** Dragging from one cell into another selects a range, with mouse and pen only. `Shift`-click moves the far corner. Near an edge of the data area the grid scrolls, faster closer to the edge. Touch scrolls the grid.
+- **Links** open on click and no longer on pointer-down, so that a drag can start on their text. A press that became a range opens nothing and starts no editor.
+- **Several cells, one active cell.** `Enter`, `F2` and typing edit the active cell and collapse the range. Moving without `Shift` collapses it too.
+- **Changes underneath.** The corners are remembered by row and column id. The range collapses to the active cell when a corner is gone, when a row inside is no longer loaded, or when `resultKey` changes.
+
+| Key                                | Action                                                     |
+| ---------------------------------- | ---------------------------------------------------------- |
+| `Shift` + arrow                    | Move the far corner by one cell                            |
+| `Shift` + `Home` or `End`          | Move it to the first or last column                        |
+| `Shift` + `Page Up` or `Page Down` | Move it by the visible row count                           |
+| `Ctrl` + `Shift` + arrow           | Move it to the last loaded row or the last column that way |
+| `Escape`                           | Collapse the range                                         |
+| `Ctrl` + `C`                       | Copy the range, or the active cell                         |
+
+`Ctrl` stands for `Cmd` on macOS. `Shift` + `Space` still selects the row. On a tree row header, `Shift` + `Left` and `Right` move the far corner and never collapse or expand.
+
+**Look.** Cells of a range use the `selected` fill, also in selected rows. The cells at the edges draw a 1 px `ring` outline across pinned columns and windows. It closes above and below each group. In light mode `ring` matches `primary`. In dark mode `primary` falls below 3:1 against selected rows. The active cell keeps its own fill and its 2 px `ring` outline. Nothing is animated.
+
+**Hints.** Hide active and hover hints while the range contains more than one cell. Hints can open again after the range collapses.
+
+**Screen readers.** Cells in a range have `aria-selected="true"`. The size is announced once the range has stopped changing for 400 ms. Collapsing the range cancels any pending announcement and clears the live region silently.
+
+### Copying (G3a)
+
+```ts
+// GridColumn
+readonly copyText?: ((row: Row) => string) | undefined // what other programs get
+
+// GridCommonProps
+readonly rangeLabels: {
+  readonly selected: (rows: number, columns: number) => string
+  readonly copied: (cells: number) => string
+}
+```
+
+- **Text.** `copyText` defaults to the visible text of the cell: labels and names joined with a comma and a space, and nothing for an empty cell.
+- **Three formats** go to the clipboard at once:
+  - `text/plain`: tab-separated lines with CRLF between rows and no final line break. A cell that contains a tab, a line break or a quote is quoted as spreadsheets do it.
+  - `text/html`: a plain table, with all text escaped.
+  - `application/x-aster-cells+json`: kind and value of every cell, so that a paste inside Aster keeps option and member ids. The document contains `version: 1`, `columns` (commit kinds in display order) and `rows` (arrays of cells). Each cell carries `text` and its typed edit `value`. Columns without `edit` have kind `text` and carry only the cell text.
+- **Events.** Use the `copy`, `cut` and `paste` events, which need no permission prompt. Never use `navigator.clipboard`. When the page has a text selection, Chromium and Firefox send these events to the selected node or to `body`, not to the focused table. So listen on the document, and act only while the table itself has focus. An open editor keeps the browser's own copy and paste.
+- `copied` is announced. The range stays as it is.
+
+### Writing (G3b)
+
+There is one way to write, for one cell and for many. `onCommit` replaces `onCellCommit`.
+
+```ts
+type GridCommit = {
+  readonly origin: 'edit' | 'clear' | 'cut' | 'paste' | 'fill'
+  readonly cells: readonly [GridCellCommit, ...GridCellCommit[]] // each cell once
+}
+
+type GridSkippedCell = {
+  readonly rowId: string
+  readonly columnId: string
+  readonly reason: 'read-only' | 'pending' | 'invalid'
+  readonly message?: string | undefined // from `validate`, for 'invalid'
+}
+
+// GridEditingProps, for an editable grid
+readonly onCommit: (commit: GridCommit) => void | Promise<void>
+readonly onSkip: (skipped: {
+  readonly origin: GridCommit['origin']
+  readonly cells: readonly GridSkippedCell[]
+  readonly outside: number // pasted cells past the last column, row or the row limit
+}) => void
+readonly onUndo: () => void
+readonly onRedo: () => void
+readonly pasteLabels: { readonly resolving: string; readonly cancel: string }
+
+// GridPersonEdit
+readonly resolve: (
+  names: readonly string[],
+  signal: GridSearchSignal,
+) => Promise<ReadonlyMap<string, GridPerson>> // only names with exactly one match
+
+// GridDatesConfig
+readonly parse: (text: string) => GridDateRangeValue | undefined
+```
+
+- **Every cell is checked first**, with the same rules as its editor: `canEdit`, `cellStatus`, disabled choices, `allowClear`, `maxLength` and `validate`. Cells that fail are left alone and reported through one `onSkip`. Cells whose value would not change are left out silently. `onCommit` is not called when nothing is left.
+- **Order.** `onSkip` follows `onCommit` in the same task, so the caller can show one message for both.
+- The optimistic timing and `cellStatus` rules of G2 hold for every cell of a commit.
+
+| Key                                  | Action                                |
+| ------------------------------------ | ------------------------------------- |
+| `Delete` or `Backspace`              | Clear the range or the active cell    |
+| `Ctrl` + `X`                         | Copy, then clear in one commit        |
+| `Ctrl` + `V`                         | Paste at the range or the active cell |
+| `Ctrl` + `D`                         | Fill the range from its first row     |
+| `Ctrl` + `Z`                         | `onUndo`                              |
+| `Ctrl` + `Shift` + `Z`, `Ctrl` + `Y` | `onRedo`                              |
+
+**Where a paste goes.** It starts at the top left cell of the range. One copied cell fills the whole range. A block fills a range whose rows and columns are both multiples of the block. In every other case the block is pasted once. Group rows are passed over, and the next line goes to the next item row. The range then covers the pasted cells. A paste never adds rows.
+
+**How text becomes a value.** The Aster format wins when the kind matches. A copied option id must exist in the target column, or else its label is used. All other content goes through its text:
+
+- **text:** as it is, with line breaks turned into spaces. Text that is too long is skipped as invalid, never cut off.
+- **options:** by label, ignoring case and outer spaces. A multiple value is split at commas, also at the Chinese `，` and `、`. One unknown label makes the cell invalid.
+- **person:** by exact name through one `resolve` call for all distinct names. A name with no match or several is invalid.
+- **dateRange:** through `dates.parse`.
+- Empty text clears the cell.
+
+**While names are resolved,** a small status with `resolving` and a **Cancel** button floats at the bottom of the grid after 300 ms. `Escape`, an edit, another paste and a new `resultKey` cancel the paste. A rejected `resolve` makes its cells invalid.
+
+**Filling.** A handle sits at the bottom right corner of the range in editable grids. Dragging it up or down repeats the values of the range over the rows it passes. It copies and never continues a series. `Ctrl` + `D` and pasting one cell into a range do the same without a drag.
+
+**Undo belongs to the caller**, because one history also covers schedule changes and edits outside the grid.
+
+- `invertCells(commit.cells)` is a pure export that swaps `value` and `previous`.
+- `createHistory` is a pure export with `record`, `undo` and `redo` for entries of any type. It keeps the last 100 entries, and a new entry drops everything that was undone.
+- An undo is an ordinary write with the value it expects. The server refuses it when someone has changed the cell since, and the caller says so.
+- The shortcuts work while the table has focus. An open editor keeps the browser's own undo.
+
+### Stories and tests
+
+- **Story `Ranges`** (G3a): a read-only grid with groups, pinned columns and rows that load on demand.
+- **Story `Clipboard`** (G3b): the plan of `Editable` with every kind of column, read-only and pending cells, a name that matches two people, undo and redo buttons and a message that reports skipped cells.
+- **Unit tests:** range moves from every corner, loaded rows, group rows and the limit; the three formats and the parser, including quoted cells, `\r\n` and a trailing line break as Excel writes it; paste placement; every text conversion; skipped reasons; `invertCells` and `createHistory`.
+- **Browser flows:** ranges by mouse and keyboard, with scrolling at both edges, and links, in three engines. Copy and paste with real keys in Chromium, also while other text on the page is selected. Playwright's Firefox does not press the browser's own copy key, and its WebKit for Windows reads an empty clipboard back, so both get synthetic events. Copying to and from Excel, and between tabs in Firefox and Safari, stays a manual release check.
 
 ## T1: read-only timeline
 
@@ -1054,7 +1194,7 @@ The draft is an estimate for the person who drags. The proposal decides, and can
 - **Zones.** The last 8 px at each end of a bar resize it, if at least 12 px are left to move it. A narrower bar only moves. An end outside the visible range has no zone. On hover, an editable bar shows a grip at each end, clear of the type edge and the critical outline, and the matching cursor.
 - A drag starts after 4 px. Before that, the press is a click and opens the detail card as it does today. A drag closes the card and keeps it closed until the pointer has left the bar after the drop.
 - The bar follows the pointer in whole days at every scale. Its old place stays visible as an outline, and a label at the bar shows `formatDraft`. The dependency lines of the bar follow it.
-- Near the left or right edge of the pane, the canvas scrolls, faster closer to the edge. It stops at the end of the range.
+- Near the left or right edge of the pane, the canvas scrolls horizontally. It uses the same edge zone and speed as grid range selection. Scrolling stops at the end of the range.
 - Nothing is sent while dragging. Dropping on new dates calls `onChange`. Dropping on the old dates does nothing.
 - `Escape`, a lost pointer, a canceled pointer, a new `resultKey` and a bar that is no longer editable put the bar back.
 

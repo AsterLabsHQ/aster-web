@@ -8,7 +8,7 @@
   "text": {
     "minimum": 4.5,
     "families": ["option"],
-    "statusOn": ["fields", "rows"],
+    "statusOn": ["fields", "rows", "selected"],
     "on": {
       "foreground": [
         "fields",
@@ -33,6 +33,7 @@
       "placeholder": ["fields"],
       "popover-foreground": ["accent"],
       "destructive-text": ["accent"],
+      "card-foreground": ["selected"],
       "card": ["foreground"]
     }
   },
@@ -110,9 +111,10 @@
         "rows",
         "timeline"
       ],
+      "gridRangeOutline": ["ring", "card", "rows", "selected"],
       "gridEditingOutline": ["ring", "fields", "rows"],
-      "gridInvalidOutline": ["invalid", "fields", "rows"],
-      "gridPendingDot": ["info-text", "fields", "rows"]
+      "gridInvalidOutline": ["invalid", "fields", "rows", "selected"],
+      "gridPendingDot": ["info-text", "fields", "rows", "selected"]
     },
     "on": {
       "input": ["fields", "rows"],
@@ -133,7 +135,7 @@
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],
-      "invalid": ["fields", "rows"]
+      "invalid": ["fields", "rows", "selected"]
     }
   }
 }

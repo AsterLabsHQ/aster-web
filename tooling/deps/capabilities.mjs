@@ -80,6 +80,61 @@ function isFn(node) {
   ].includes(node?.type)
 }
 
+// The scheduler returns a cancellation function for the same request.
+function schedulerGlobals(file, program, { global, declaration }) {
+  const frame = file === 'packages/ui/src/edge-scroll.ts'
+  if (!frame && file !== 'packages/ui/src/range-announcement.ts') return
+  const fn = program.body.find(
+    (node) =>
+      node.type === 'FunctionDeclaration' &&
+      node.id?.name === (frame ? 'nextFrame' : 'afterPause'),
+  )
+  if (
+    fn?.params.length !== 1 ||
+    fn.params[0].type !== 'Identifier' ||
+    fn.body?.body.length !== 2
+  )
+    return
+  const [binding, result] = fn.body.body
+  if (
+    binding.type !== 'VariableDeclaration' ||
+    binding.kind !== 'const' ||
+    binding.declarations.length !== 1 ||
+    result.type !== 'ReturnStatement' ||
+    result.argument?.type !== 'ArrowFunctionExpression' ||
+    result.argument.params.length !== 0 ||
+    result.argument.body.type !== 'BlockStatement' ||
+    result.argument.body.body.length !== 1 ||
+    result.argument.body.body[0].type !== 'ExpressionStatement'
+  )
+    return
+  const [{ id, init }] = binding.declarations
+  const cancel = result.argument.body.body[0].expression
+  if (
+    id.type !== 'Identifier' ||
+    init?.type !== 'CallExpression' ||
+    init.optional ||
+    cancel.type !== 'CallExpression' ||
+    cancel.optional ||
+    init.callee.type !== 'Identifier' ||
+    cancel.callee.type !== 'Identifier' ||
+    global(init.callee) !== (frame ? 'requestAnimationFrame' : 'setTimeout') ||
+    global(cancel.callee) !==
+      (frame ? 'cancelAnimationFrame' : 'clearTimeout') ||
+    init.arguments.length !== (frame ? 1 : 2) ||
+    (!frame &&
+      (init.arguments[1].type !== 'Literal' ||
+        init.arguments[1].value !== 400)) ||
+    init.arguments[0].type !== 'Identifier' ||
+    declaration(init.arguments[0]) !== fn.params[0].start ||
+    cancel.arguments.length !== 1 ||
+    cancel.arguments[0].type !== 'Identifier' ||
+    declaration(cancel.arguments[0]) !== id.start
+  )
+    return
+  return new Set([init.callee, cancel.callee])
+}
+
 function collectPanBridge(file, program, { declaration, parent }) {
   const approved = new Set()
   if (file !== PAN_BRIDGE) return approved
@@ -608,19 +663,13 @@ export function capabilities(source, owner, receivers) {
   const { global, local, spread, constant } = bindings
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
+  const schedule = schedulerGlobals(file, program, bindings)
   const reducedMotion = collectReducedMotion(file, program, bindings)
   const links = ui && file === 'packages/ui/src/timeline-links.tsx'
   const markerUrl = program.body.find(
     (n) => n.type === 'FunctionDeclaration' && n.id?.name === 'markerUrl',
   )?.id.start
   const grants = adapters.get(file)
-  const scrolling = file === 'packages/ui/src/timeline-scroll.ts'
-  const frames = new Set()
-  if (scrolling)
-    visit(program, (node) => {
-      if (node.type === 'FunctionDeclaration' && node.id)
-        frames.add(node.id.start)
-    })
   const pure = ['worker', 'model', 'fields', 'view-model'].includes(owner)
   const seen = new Set()
   function deny(n, id = 'ARCH-NETWORK') {
@@ -632,23 +681,8 @@ export function capabilities(source, owner, receivers) {
     if (n.type === 'Identifier' || n.type === 'JSXIdentifier') {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
-      if (
-        scrolling &&
-        parent.type === 'CallExpression' &&
-        parent.callee === n &&
-        !parent.optional &&
-        parent.arguments.length === 1 &&
-        parent.arguments[0].type === 'Identifier'
-      ) {
-        const [arg] = parent.arguments
-        if (
-          name === 'requestAnimationFrame' &&
-          frames.has(bindings.declaration(arg))
-        )
-          return
-        if (name === 'cancelAnimationFrame' && !global(arg)) return
-      }
       if (name === 'window' && reducedMotion.windows.has(n)) return
+      if (schedule?.has(n)) return
       if (name === 'Object' && allowedObject(n)) return
       if (pure) return deny(n, 'ARCH-PURE')
       if (name === 'Worker' || name === 'SharedWorker')

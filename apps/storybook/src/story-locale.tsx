@@ -28,6 +28,15 @@ export function useCountFormat() {
     capped ? t('badgeOverflow', { count }) : t('badgeCount', { count })
 }
 
+export function useRangeLabels() {
+  const t = useMessages()
+  return {
+    selected: (rows: number, columns: number) =>
+      t('gridRangeSelected', { rows, columns }),
+    copied: (count: number) => t('gridCopied', { count }),
+  }
+}
+
 export function StoryLocale({
   locale,
   children,

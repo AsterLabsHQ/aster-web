@@ -23,6 +23,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -79,7 +80,7 @@ export function GridHint({
   children,
 }: {
   active: boolean
-  onOpen: (() => void) | undefined
+  onOpen: ((assistive: boolean) => void) | undefined
   label: string
   children: ReactNode
 }) {
@@ -96,13 +97,18 @@ export function GridHint({
   function pressLink(event: PointerEvent<HTMLElement>) {
     if (!onOpen || event.button !== 0) return
     event.preventDefault()
-    event.stopPropagation()
-    onOpen()
+    if (
+      event.isTrusted &&
+      (event.pointerType === 'mouse' || event.pointerType === 'pen')
+    )
+      event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function releaseLink(event: PointerEvent<HTMLElement>) {
+    if (onOpen) event.preventDefault()
   }
   function activate(event: MouseEvent<HTMLElement>) {
-    if (event.detail !== 0) return
-    if (onOpen) onOpen()
-    else handle?.open(id)
+    if (onOpen) onOpen(event.detail === 0)
+    else if (event.detail === 0) handle?.open(id)
   }
   return (
     <BaseTooltip.Trigger
@@ -113,6 +119,7 @@ export function GridHint({
       type="button"
       closeOnClick={false}
       onPointerDown={pressLink}
+      onPointerUp={releaseLink}
       onClick={activate}
       className="flex min-w-0 items-center gap-1"
     >
@@ -121,6 +128,7 @@ export function GridHint({
   )
 }
 export function GridFrame({
+  rangeSelection,
   ref,
   boundaryRef,
   sampleRef,
@@ -128,11 +136,17 @@ export function GridFrame({
   children,
   emptyText,
   announcement,
+  announcementKey,
   embedded = false,
 }: {
+  rangeSelection: {
+    subscribe: (listener: () => void) => () => void
+    hasRange: () => boolean
+  }
   children: ReactNode
   emptyText: string | undefined
   announcement?: string | undefined
+  announcementKey?: number
   ref: Ref<HTMLDivElement>
   boundaryRef?: Ref<HTMLDivElement> | undefined
   sampleRef: Ref<HTMLDivElement>
@@ -140,6 +154,10 @@ export function GridFrame({
   embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
+  const hasRange = useSyncExternalStore(
+    rangeSelection.subscribe,
+    rangeSelection.hasRange,
+  )
   const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
     useHoverGuard()
   const [hoverOpen, setHoverOpen] = useState(false)
@@ -168,7 +186,9 @@ export function GridFrame({
           : 'relative min-w-0 overflow-x-auto'
       }
     >
-      <output className="sr-only">{announcement ?? ''}</output>
+      <output className="sr-only">
+        <Fragment key={announcementKey}>{announcement ?? ''}</Fragment>
+      </output>
       <div className="sr-only" aria-hidden="true">
         <div
           ref={sampleRef}
@@ -201,9 +221,13 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
-      <BaseTooltip.Root handle={handle} onOpenChange={onOpenChange}>
+      <BaseTooltip.Root
+        handle={handle}
+        disabled={hasRange}
+        onOpenChange={onOpenChange}
+      >
         {({ payload }) =>
-          typeof payload === 'string' ? (
+          !hasRange && typeof payload === 'string' ? (
             <TooltipPortal content={payload} />
           ) : null
         }
@@ -242,6 +266,8 @@ export function GridRoot({
   editingInvalid = false,
   onInvalidGridPointerDown,
   onSurfacePointerDown,
+  onRangeMove,
+  onRangeEnd,
   embedded = false,
   panStrip,
   children,
@@ -257,6 +283,8 @@ export function GridRoot({
   editingInvalid?: boolean | undefined
   onInvalidGridPointerDown?: (() => void) | undefined
   onSurfacePointerDown: () => void
+  onRangeMove: (event: PointerEvent<HTMLTableElement>) => void
+  onRangeEnd: (event: PointerEvent<HTMLTableElement>) => void
   embedded?: boolean
   panStrip?: HTMLElement | null | undefined
 }) {
@@ -305,6 +333,10 @@ export function GridRoot({
           onKeyDown={onKey}
           onFocus={handleFocus}
           onPointerDown={focusGrid}
+          onPointerMove={onRangeMove}
+          onPointerUp={onRangeEnd}
+          onPointerCancel={onRangeEnd}
+          onLostPointerCapture={onRangeEnd}
           className={gridTable({ embedded })}
         >
           {children}
@@ -327,6 +359,10 @@ export function GridRoot({
         onKeyDown={onKey}
         onFocus={handleFocus}
         onPointerDown={focusGrid}
+        onPointerMove={onRangeMove}
+        onPointerUp={onRangeEnd}
+        onPointerCancel={onRangeEnd}
+        onLostPointerCapture={onRangeEnd}
         className={gridTable({ embedded })}
       >
         {children}
@@ -517,12 +553,12 @@ const bodyCell = cva(
     variants: {
       surface: {
         pinnedSticky:
-          'sticky start-(--pinned-start) z-sticky bg-card font-normal group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+          'sticky start-(--pinned-start) z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
         pinnedFixed:
-          'relative z-sticky bg-card font-normal group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
-        flow: 'relative font-normal',
-        panned: 'relative translate-x-(--grid-x) font-normal',
-        group: 'relative',
+          'relative z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+        flow: 'relative font-normal select-none',
+        panned: 'relative translate-x-(--grid-x) font-normal select-none',
+        group: 'relative select-none',
         editingSticky:
           'sticky start-(--pinned-start) z-sticky bg-card font-normal',
         editingFixed: 'relative z-sticky bg-card font-normal',
@@ -604,6 +640,7 @@ export function GridCell({
   editableText = false,
   align = 'start',
   onActivate,
+  range,
   onRelease,
 }: Part<HTMLTableCellElement> & {
   id: string
@@ -622,14 +659,22 @@ export function GridCell({
   picker?: boolean
   editableText?: boolean | undefined
   align?: 'start' | 'end' | undefined
-  onActivate: () => void
+  range?:
+    { top: boolean; bottom: boolean; left: boolean; right: boolean } | undefined
+  onActivate: (event: PointerEvent<HTMLTableCellElement>) => boolean
   onRelease?: (() => void) | undefined
 }) {
   function activate(event: PointerEvent<HTMLTableCellElement>) {
-    if (event.button === 0) onActivate()
+    if (
+      event.button === 0 &&
+      onActivate(event) &&
+      event.isTrusted &&
+      !event.defaultPrevented
+    )
+      event.currentTarget.setPointerCapture(event.pointerId)
   }
   function release(event: PointerEvent<HTMLTableCellElement>) {
-    if (event.button === 0) onRelease?.()
+    if (event.button === 0 && !event.defaultPrevented) onRelease?.()
   }
   const full = span !== undefined
   const leading = colIndex === 1 && !full
@@ -678,6 +723,12 @@ export function GridCell({
         aria-busy={busy ? true : undefined}
         aria-invalid={invalid ? true : undefined}
         data-active={active ? '' : undefined}
+        aria-selected={range ? true : undefined}
+        data-grid-range={range ? '' : undefined}
+        data-range-top={range?.top === true ? '' : undefined}
+        data-range-bottom={range?.bottom === true ? '' : undefined}
+        data-range-left={range?.left === true ? '' : undefined}
+        data-range-right={range?.right === true ? '' : undefined}
         data-editing={editing ? '' : undefined}
         className={cellClass}
         onPointerDown={activate}
@@ -696,6 +747,12 @@ export function GridCell({
       aria-busy={busy ? true : undefined}
       aria-invalid={invalid ? true : undefined}
       data-active={active ? '' : undefined}
+      aria-selected={range ? true : undefined}
+      data-grid-range={range ? '' : undefined}
+      data-range-top={range?.top === true ? '' : undefined}
+      data-range-bottom={range?.bottom === true ? '' : undefined}
+      data-range-left={range?.left === true ? '' : undefined}
+      data-range-right={range?.right === true ? '' : undefined}
       data-editing={editing ? '' : undefined}
       className={cellClass}
       onPointerDown={activate}
