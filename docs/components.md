@@ -46,7 +46,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done    |
 | `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later   |
 | `Switch`              | Boolean setting                                                   | Switch    | later   |
-| `Select`              | Single and multi select with option tags                          | Select    | batch 3 |
+| `Select`              | Single choice from a short list                                   | Select    | batch 3 |
+| `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | batch 3 |
 | `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done    |
 | `CountBadge`          | Numeric count, destructive or neutral                             | —         | done    |
 | `StatusDot`           | Small hue dot paired with text                                    | —         | done    |
@@ -68,9 +69,9 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Component                               | Purpose                                                                                   | Status  |
 | --------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
 | `MetricCard`                            | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | batch 2 |
-| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                             | batch 2 |
-| `EmptyState`                            | Empty view with art, text and action                                                      | batch 2 |
+| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | batch 3 |
+| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                             | batch 4 |
+| `EmptyState`                            | Empty view with art, text and action                                                      | batch 3 |
 | `Field`, `FieldList`                    | Label column and inline-editable value                                                    | batch 3 |
 | `@aster/grid` and grid parts            | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
 | `SplitPane`, `SplitPaneMenu`            | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
@@ -448,3 +449,213 @@ type IconButtonProps = {
   - `IconButton pressed` toggles `aria-pressed`.
 - Unit-test any pure helper.
 - Do not register visual baselines in this batch.
+
+## Batch 3 contracts
+
+Batch 3 contains the form parts and two containers that every workbench and drawer needs:
+
+- `Textarea`, `Select` and `SearchSelect`
+- `Field` and `FieldList`
+- `Block` and `EmptyState`
+
+### Textarea (`textarea.tsx`)
+
+```ts
+type TextareaProps = {
+  label: string
+  labelHidden?: boolean
+  value: string
+  onValueChange: (value: string) => void
+  placeholder?: string
+  error?: string
+  disabled?: boolean
+}
+```
+
+- The surface, label, focus, invalid and disabled states match `Input`. The text is `text-body-lg` with `px-3 py-2`.
+- **It grows with its text** from 3 to 12 lines and then scrolls. The text also sits in a hidden copy in the same grid cell, and the copy sets the height. Nothing is measured and no script sets a size. The limits are the component tokens `textarea-min` and `textarea-max`.
+- The page does not jump while the field grows or shrinks. The caret stays visible.
+
+### Select (`select.tsx`)
+
+For short lists that need no search, such as an operator or a page size. It wraps Base UI Select.
+
+```ts
+type SelectOption = {
+  readonly value: string
+  readonly label: string
+  readonly disabled?: boolean | undefined
+}
+type SelectProps = {
+  label: string
+  labelHidden?: boolean
+  options: readonly SelectOption[]
+  value: string
+  onValueChange: (value: string) => void
+  size?: 'sm' | 'md' // default 'md'
+  disabled?: boolean
+  error?: string
+}
+```
+
+- **Trigger:** the border and surface of `Input`, the label of the chosen option, and a `ChevronDown` at `sm`. It is as wide as its container. A long label is cut with an ellipsis.
+- **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check marks the chosen option. Opening it scrolls to that option.
+- Typing a letter, arrows, `Home`, `End` and `Escape` come from Base UI. Closing returns the focus to the trigger.
+
+### SearchSelect (`search-select.tsx`)
+
+For fields, options and people. It wraps Base UI Combobox with the input inside the popup.
+
+```ts
+type Choice =
+  | {
+      readonly kind: 'option'
+      readonly id: string
+      readonly label: string
+      readonly hue?: OptionHue | undefined // shown as a Tag
+      readonly variant?: 'subtle' | 'solid' | undefined
+      readonly icon?: IconName | undefined // shown before plain text
+      readonly disabled?: boolean | undefined
+    }
+  | {
+      readonly kind: 'person'
+      readonly id: string
+      readonly label: string
+      readonly agent?: boolean | undefined
+      readonly src?: string | undefined
+    }
+
+type SearchSelectProps = {
+  label: string
+  labelHidden?: boolean
+  placeholder: string
+  size?: 'sm' | 'md'
+  disabled?: boolean
+  error?: string
+  items: readonly Choice[]
+  labels: {
+    search: string // names the input and is its placeholder
+    empty: string
+    searching: string
+    failed: string
+    clear: string
+    overflowText: (hidden: number) => string
+    overflowLabel: (hidden: number) => string
+  }
+  search?: {
+    // The server searches. Without it, the popup filters `items` by label.
+    readonly query: string
+    readonly onQueryChange: (query: string) => void
+    readonly phase: 'searching' | 'failed' | 'ready'
+  }
+} & (
+  | {
+      multiple?: false
+      value: Choice | null
+      onValueChange: (value: Choice | null) => void
+    }
+  | {
+      multiple: true
+      value: readonly Choice[]
+      onValueChange: (value: readonly Choice[]) => void
+    }
+) & { allowClear?: boolean }
+```
+
+- **Trigger:** the same box as `Select`. One value shows as its tag, as an avatar with the name, or as text. Several values stay on one line. Those that do not fit become `+N`, settled before the first paint, the way grid cells do it.
+- **Popup:** the search input is on top, then the list, then a footer with Clear when `allowClear` is set. The popup is at least 240 px wide and never narrower than the trigger.
+- **One list.** The rows are the same parts that the grid's picker uses. Move them out of `grid-picker.tsx` so that both import them. Nothing is copied.
+- **The rules of the grid's picker hold here too.**
+  - Nothing in the open popup moves while the person works. Progress is a spinner inside the search input, and earlier matches stay until new ones arrive.
+  - `Enter` takes the highlighted match or the first one, and never one from an earlier search.
+  - A disabled choice that was picked earlier can still be removed.
+  - Keys that belong to an input method never pick or close anything.
+- **Single** closes after a pick. **Multiple** stays open. Chosen items are listed first when the popup opens and do not move while it is open. `Backspace` in an empty search removes the last one.
+- `Escape` closes the popup and returns the focus to the trigger.
+
+### Field and FieldList (`field.tsx`)
+
+```ts
+type FieldListProps = { columns?: 1 | 2; children: ReactNode }
+type FieldProps = {
+  label: string
+  required?: string // accessible text of the asterisk, such as "Required"
+  emptyText: string // "To fill in"
+  children?: ReactNode // the value; null or undefined shows emptyText
+  status?:
+    | { readonly kind: 'saving'; readonly label: string }
+    | { readonly kind: 'error'; readonly text: string }
+  edit?: {
+    readonly label: string // "Edit priority"
+    readonly editing: boolean
+    readonly onEditingChange: (editing: boolean) => void
+    readonly editor: ReactNode
+    readonly via?: 'value' | 'button' // default 'value'
+  }
+}
+```
+
+- **Semantics.** `FieldList` is a description list: each label is a `dt` and each value a `dd`.
+- **Label column:** 96 px, from the component token `field-label`. A long label wraps. Labels are `muted-foreground`, and the asterisk is `destructive-text`.
+- **Row:** at least `control-md` high. The value and the editor share the same box, so nothing moves when editing starts or ends.
+- **`via: 'value'`:** the whole value is a button named by `edit.label`, with the `accent` fill on hover. The value must not contain a link or a button.
+- **`via: 'button'`:** for values with links. A pencil `IconButton` sits at the end of the row. It shows on hover, on focus inside the row, and always on devices without hover.
+- **Editing.** When it starts, the focus goes into the editor. `Escape` calls `onEditingChange(false)` unless a popup or an input method used the key. When editing ends, by `Escape` or by the caller, the focus returns to the button, but only if it was still inside the field. Saving belongs to the caller.
+- **Status.** Saving shows a spinner at the end of the row. An error is shown under the value, describes it, and is announced.
+- **Two columns** apply when the list is at least 560 px wide. This is a container query with the named size `field-list`.
+
+### Block (`block.tsx`)
+
+```ts
+type BlockProps = {
+  title: string
+  level?: 2 | 3 // heading level, default 2
+  type?: WorkItemType // TypeIcon before the title
+  count?: {
+    readonly value: number
+    readonly label: string
+    readonly format: CountBadgeProps['format']
+  }
+  actions?: ReactNode
+  padding?: 'none' | 'md' // 'none' for tables
+  children: ReactNode
+}
+```
+
+- A `section` named by its heading, on `card` with a border and `rounded-md`. Content with `padding: 'none'` is clipped to the rounded corners, but focus outlines inside stay visible.
+- The header is 44 px high, with the title in `text-title-sm`. A long title is cut before the actions are.
+
+### EmptyState (`empty-state.tsx`)
+
+```ts
+type EmptyStateProps = {
+  icon: IconName
+  title: string
+  level?: 2 | 3 // default 3
+  description?: string
+  action?: {
+    readonly label: string
+    readonly icon?: IconName
+    readonly onClick: () => void
+  }
+}
+```
+
+- A centered stack with the icon in a 40 px `muted` circle, the title in `text-title-sm`, and a description of at most 320 px in `muted-foreground`. The action is a `secondary` button.
+- It centers itself in the space its container gives it and needs no fixed height.
+
+### Stories and tests
+
+Each component has a story file with every variant, both themes and both locales, and a play test for each behavior named above. Visual baselines cover:
+
+- the form parts in all states on one sheet;
+- `Select` and `SearchSelect` open, the latter with options, with people and while searching;
+- `FieldList` with one and two columns, with one field in edit, one saving and one failed;
+- `Block` around a list, and `EmptyState` inside a block.
+
+Browser flows in three engines:
+
+- a text area grows, stops at 12 lines and shrinks again, and the page does not scroll;
+- `SearchSelect` with an input method, with a late search answer, and with the keyboard only;
+- a field is edited by mouse and by keyboard, and the focus comes back;
+- opening and closing a field's editor changes the position of no other element.
