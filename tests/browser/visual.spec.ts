@@ -134,18 +134,19 @@ async function checkFonts(root: Locator, sample: Locator) {
         if (!face) throw Error(detail())
         return { face, detail }
       })
-      await Promise.all(
-        loads.map(async ({ face, detail }) => {
-          try {
-            await Promise.all([face.load(), face.loaded])
-          } catch {
-            throw Error(detail())
-          }
-        }),
-      )
-      await document.fonts.ready
-      for (const { face, detail } of loads)
-        if (face.status !== 'loaded') throw Error(detail())
+      // WebKit can mark a face unloaded again right after its load resolves, so load until every face stays loaded.
+      do {
+        await Promise.all(
+          loads.map(async ({ face, detail }) => {
+            try {
+              await Promise.all([face.load(), face.loaded])
+            } catch {
+              throw Error(detail())
+            }
+          }),
+        )
+        await document.fonts.ready
+      } while (loads.some(({ face }) => face.status !== 'loaded'))
       for (const f of faces)
         if (f.status === 'error')
           throw Error([f.family, f.weight, f.unicodeRange, f.status].join(' '))
