@@ -18,6 +18,7 @@ Use this skill to build or change anything a user sees in aster-web.
 - **A visual primitive or reusable pattern** goes in `@aster/ui`. Examples: tag, avatar, type icon, table cell renderer, drawer and node graph. Give it semantic props, a story, and component and visual tests.
 - **A screen or domain view** goes in its domain. Compose `@aster/ui` components and layout primitives. Domain code may add layout utilities on layout elements only. The UI policy gate rejects anything else.
 - If a screen needs a look that no `ui` variant provides, add the variant to `ui` first, then use it.
+- Use `Input` for one line and `Textarea` for longer text. `Select` is for short lists, `SearchSelect` for fields, options and people. Put fields of a work item into a `FieldList`. Use `Block` for a titled section and `EmptyState` when there is nothing to show.
 
 ## Build inside `@aster/ui`
 
