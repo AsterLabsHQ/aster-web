@@ -21,6 +21,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useDateColumns } from './date-examples'
 import { usePickers } from './grid-pickers'
 import { bulkActions, hiddenItem, useRowSelection } from './grid-selection'
+import { countRender, storyRows } from './render-counts'
 import {
   StoryLocale,
   useCountFormat,
@@ -267,8 +268,9 @@ function fixtureColumns(
       rowHeader: true,
       pinned: 'start',
       sort: example === 'grouped' ? 'descending' : 'ascending',
-      cell: (row) =>
-        (example === 'tree' && row === 0) || example === 'ranges'
+      cell: (row) => {
+        countRender('title', row)
+        return (example === 'tree' && row === 0) || example === 'ranges'
           ? {
               kind: 'link',
               text: title(row),
@@ -276,7 +278,8 @@ function fixtureColumns(
                 onOpen(row)
               },
             }
-          : text(title(row)),
+          : text(title(row))
+      },
     },
     column('status', 'gridStatus', 140, (row) => options(status(row))),
     column('owner', 'gridOwner', 172, person(5)),
@@ -838,12 +841,12 @@ function Fixture({
     resultKey,
     layoutRevision: [...collapsed].join(','),
     itemCount,
-    getRow: (index) => {
+    getRow: storyRows('grid', (index) => {
       if (windowed && !loadedRows.has(index)) return undefined
       if (rows !== undefined) return rows.at(index)
       if (example === 'loading' && !loaded && index >= 50) return undefined
       return item(index + Number(edits.firstRemoved))
-    },
+    }),
     tree: example === 'tree',
     onRangeChange: (start, end) => {
       onRangeChange(start, end)

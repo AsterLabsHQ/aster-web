@@ -43,7 +43,27 @@ export type WindowSnapshot = {
   readonly count: number
   readonly totalSize: number
   readonly range: Readonly<Bounds> | null
-  readonly offset: number
+}
+
+function sameItem(a: WindowItem | undefined, b: WindowItem) {
+  return (
+    a?.index === b.index &&
+    a.key === b.key &&
+    a.start === b.start &&
+    a.end === b.end &&
+    a.size === b.size &&
+    a.lane === b.lane
+  )
+}
+
+export function sameIndices(
+  a: ReadonlySet<number> | undefined,
+  b: ReadonlySet<number> | undefined,
+) {
+  if (a === b) return true
+  if (!a || !b || a.size !== b.size) return false
+  for (const i of a) if (!b.has(i)) return false
+  return true
 }
 
 export type WindowAxis = {
@@ -71,7 +91,6 @@ export function createWindowStore() {
     count: -1,
     totalSize: 0,
     range: null,
-    offset: 0,
   }
   const listeners = new Set<() => void>()
 
@@ -91,25 +110,41 @@ export function createWindowStore() {
     totalSize: number,
     range: Bounds | null,
     count: number,
-    offset = snapshot.offset,
     measurements?: ReadonlyMap<number, WindowItem>,
+    indices?: ReadonlySet<number>,
   ) {
-    // Virtual Core can reuse measurement storage between layouts.
+    const sameItems =
+      items.length === snapshot.items.length &&
+      items.every((item, i) => sameItem(snapshot.items.at(i), item))
+    const previous = snapshot.measuredIndices
+    const unchangedIndices = sameIndices(indices, previous)
+    const sameMeasurements =
+      measurements === snapshot.measurements ||
+      (measurements !== undefined &&
+        measurements.size === snapshot.measurements?.size &&
+        [...measurements].every(([i, item]) =>
+          sameItem(snapshot.measurements?.get(i), item),
+        ))
+    if (
+      sameItems &&
+      unchangedIndices &&
+      sameMeasurements &&
+      count === snapshot.count &&
+      totalSize === snapshot.totalSize &&
+      range?.startIndex === snapshot.range?.startIndex &&
+      range?.endIndex === snapshot.range?.endIndex
+    )
+      return
+
+    // Core can reuse measurement storage between layouts.
     snapshot = {
-      measurements,
-      measuredIndices: requested,
-      items: items.map((item) => ({ ...item })),
+      measurements: sameMeasurements ? snapshot.measurements : measurements,
+      measuredIndices: unchangedIndices ? previous : indices,
+      items: sameItems ? snapshot.items : items.map((item) => ({ ...item })),
       count,
       totalSize,
       range: range === null ? null : { ...range },
-      offset,
     }
-    notify()
-  }
-
-  function setOffset(offset: number) {
-    if (snapshot.offset === offset) return
-    snapshot = { ...snapshot, offset }
     notify()
   }
 
@@ -118,26 +153,27 @@ export function createWindowStore() {
   function onChange(instance: Axis, indices?: ReadonlySet<number>) {
     const items = instance.getVirtualItems()
     let measurements = snapshot.measurements
-    if (indices !== requested || previousCache !== instance.measurementsCache) {
-      requested = indices
-      previousCache = instance.measurementsCache
-      measurements = undefined
-      if (indices) {
-        const copy = new Map<number, WindowItem>()
-        for (const i of indices) {
-          const item = instance.measurementsCache.at(i)
-          if (item) copy.set(i, { ...item })
-        }
-        measurements = copy
+    if (!indices) measurements = undefined
+    else if (
+      indices !== requested ||
+      previousCache !== instance.measurementsCache
+    ) {
+      const copy = new Map<number, WindowItem>()
+      for (const i of indices) {
+        const item = instance.measurementsCache.at(i)
+        if (item) copy.set(i, { ...item })
       }
+      measurements = copy
     }
+    previousCache = instance.measurementsCache
+    requested = indices
     publish(
       items,
       instance.getTotalSize(),
       instance.range,
       instance.options.count,
-      instance.scrollOffset ?? 0,
       measurements,
+      indices,
     )
   }
 
@@ -145,7 +181,6 @@ export function createWindowStore() {
     subscribe,
     getSnapshot: () => snapshot,
     publish,
-    setOffset,
     onChange,
   }
 }
@@ -299,11 +334,13 @@ function createOffsetObserver() {
     offsets,
     observe: (inst: Axis, cb: (offset: number, isScrolling: boolean) => void) =>
       observeElementOffset(inst, (offset, isScrolling) => {
+        // Core reads the scroll bounds before the strip writes its translation.
+        cb(offset, isScrolling)
+        if (offset === current) return
         publish(offset)
         listener?.(offset)
-        cb(offset, isScrolling)
       }),
-    setListener: (next: (offset: number) => void) => {
+    setListener: (next: ((offset: number) => void) | undefined) => {
       listener = next
     },
     reset: () => {
@@ -415,23 +452,19 @@ export function useWindow(
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot)
 
   useLayoutEffect(() => {
-    offsetObserver.setListener((offset) => {
-      onOffset?.(offset)
-      if (horizontal) store.setOffset(offset)
-    })
+    offsetObserver.setListener(onOffset)
     instance.setOptions(options)
   })
   useLayoutEffect(() => {
     if (element === null) {
       offsetObserver.reset()
-      store.setOffset(0)
       instance._willUpdate()
       return
     }
     const dispose = instance._didMount()
     instance._willUpdate()
     return dispose
-  }, [instance, element, store, offsetObserver])
+  }, [instance, element, offsetObserver])
   useLayoutEffect(() => {
     instance._willUpdate()
   })

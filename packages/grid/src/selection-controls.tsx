@@ -161,7 +161,7 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
       pointer.remember()
       cancel()
     }
-  })
+  }, [pointer, rowCount, getRow, layoutRevision, cancel])
   function change(next: GridSelection) {
     cancel()
     onSelectionChange(next)

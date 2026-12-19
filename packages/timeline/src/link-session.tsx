@@ -16,6 +16,7 @@ import {
 import { linkHit, type LinkLayout } from './link-layout'
 import type { TimelineLinking, TimelineRow, TimelineDependency } from './types'
 import type { ScheduleSession } from './schedule-session'
+import { useRowEvent } from './bar-parts'
 
 type Listener = () => void
 function createLinkSession() {
@@ -172,7 +173,16 @@ export function useLinkSession({
     })
     if (change && drag.target) links.onChange(change)
   }
-  return { session, press, move, drop, cancel }
+  return {
+    session,
+    press: useRowEvent(press),
+    cancel,
+    handle: {
+      move: useRowEvent(move),
+      drop: useRowEvent(drop),
+      cancel: useRowEvent(cancel),
+    },
+  }
 }
 
 export type LinkRole = 'source' | 'blocked' | 'target' | undefined

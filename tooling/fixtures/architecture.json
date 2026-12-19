@@ -136,7 +136,14 @@
     ],
     "ARCH-EDGE import \"@base-ui/react\"": "^import \"react-aria-components\""
   },
+  "apps/storybook/src/render-counts.ts": {
+    "ARCH-NETWORK const calls=(globalThis as Counts).rowCalls": [
+      "const calls=(^globalThis as Counts).fetch",
+      "const calls=^globalThis"
+    ]
+  },
   "apps/storybook/src/controls.tsx": {
+    "ARCH-NETWORK const calls=[]": "const calls=^globalThis.rowCalls",
     "ARCH-EDGE import \"@aster/grid\"": "^import \"echarts\"",
     "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/virtual-core\"",
     "ARCH-NETWORK <div/>": [

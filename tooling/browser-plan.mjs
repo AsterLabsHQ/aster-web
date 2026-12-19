@@ -36,6 +36,13 @@ const galleries = [
 const smokeProbes = [
   'motion @smoke',
   'motion-reduce @smoke',
+  'grid horizontal row calls @smoke',
+  'grid vertical row calls @smoke',
+  'timeline horizontal row calls @smoke',
+  'timeline vertical row calls @smoke',
+  'lanes horizontal row calls @smoke',
+  'lanes vertical row calls @smoke',
+  'timeline selection row calls @smoke',
   'grid hover hint never blocks scrolling @smoke',
   'grid option picker interactions @smoke',
   'grid person picker interactions @smoke',

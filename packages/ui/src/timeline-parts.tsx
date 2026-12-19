@@ -228,7 +228,19 @@ export function useTimelineCard() {
 
 export type TimelineCardHandle = ReturnType<typeof useTimelineCard>
 
-const cardContext = createContext<TimelineCardHandle | null>(null)
+type CardTrigger = Pick<
+  TimelineCardHandle,
+  'handle' | 'setPressed' | 'clearOverride'
+>
+
+function cardTrigger(
+  handle: CardTrigger['handle'],
+  setPressed: CardTrigger['setPressed'],
+  clearOverride: CardTrigger['clearOverride'],
+): CardTrigger {
+  return { handle, setPressed, clearOverride }
+}
+const cardContext = createContext<CardTrigger | null>(null)
 const laneHintContext = createContext<ReturnType<
   typeof BaseTooltip.createHandle<string>
 > | null>(null)
@@ -919,7 +931,9 @@ export function TimelineFrame({
           )}
         </div>
       )}
-      <cardContext.Provider value={card}>
+      <cardContext.Provider
+        value={cardTrigger(card.handle, card.setPressed, card.clearOverride)}
+      >
         <laneHintContext.Provider value={hintHandle}>
           {tabPanelValue !== undefined ? (
             <TabPanel value={tabPanelValue} focusable={false}>
@@ -1920,13 +1934,10 @@ export function TimelineBarPart({
     if (blocked || dragging) event.preventBaseUIHandler()
   }
   function move(event: PointerEvent<HTMLElement>) {
-    if (
-      !blocked &&
-      !dragging &&
-      event.buttons === 0 &&
-      card?.pressed === event.currentTarget
-    )
-      card.setPressed(undefined)
+    if (!blocked && !dragging && event.buttons === 0) {
+      const target = event.currentTarget
+      card?.setPressed((pressed) => (pressed === target ? undefined : pressed))
+    }
     if (
       event.currentTarget.hasPointerCapture(event.pointerId) &&
       schedule?.movePointer(
