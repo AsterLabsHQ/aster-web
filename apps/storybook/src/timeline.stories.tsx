@@ -1560,6 +1560,8 @@ export const PeopleSchedule: Story = {
     await expect(firstBar).toHaveAccessibleName(
       'Prepare the release plan, starts Dec 3, ends Dec 9',
     )
+    // After a scroll only a pointer move with a distance opens a card, and a simulated hover has none.
+    await fireEvent.pointerMove(firstBar, { movementX: 1 })
     await userEvent.hover(firstBar)
     const hoverCard = await canvas.findByRole('dialog')
     await waitFor(async () => {
