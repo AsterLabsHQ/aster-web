@@ -150,6 +150,8 @@ const grants = {
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',
   [PAN_BRIDGE]:
     'WheelEvent.deltaX WheelEvent.deltaY WheelEvent.deltaMode MouseEvent.shiftKey MouseEvent.ctrlKey MouseEvent.metaKey',
+  'packages/ui/src/date-range-picker.tsx':
+    'Node.contains HTMLOrSVGElement.focus',
   [GRID_EDITOR]:
     'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Node.ownerDocument Element.ownerDocument',
   'apps/storybook/src/foundation.stories.tsx':

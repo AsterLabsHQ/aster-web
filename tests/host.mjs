@@ -254,6 +254,16 @@ pair(
   'function f(){return true}',
   'function f(c:^AbortController){^c.abort()}',
 )
+pair(
+  'packages/ui/src/date-range-picker.tsx',
+  'function f(node:HTMLElement, child:HTMLElement){return node.contains(child)}',
+  'function f(node:HTMLElement){return ^node.parentNode}',
+)
+pair(
+  'packages/ui/src/grid-picker.tsx',
+  'function f(node:HTMLElement){node.focus()}',
+  'function f(node:HTMLElement,child:HTMLElement){return ^node.contains(child)}',
+)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
   'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.ownerDocument.activeElement === el}'

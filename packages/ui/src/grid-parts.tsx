@@ -1,6 +1,7 @@
 import type { OptionHue } from '@aster/tokens'
 import {
   ArrowUp,
+  Calendar,
   ChevronDown,
   ChevronRight,
   CircleAlert,
@@ -737,11 +738,13 @@ export function GridErrorMarker() {
 }
 
 export function GridEditAffordance({
+  date,
   picker,
   active,
   onEdit,
 }: {
   active: boolean
+  date: boolean
   picker: boolean
   onEdit: () => void
 }) {
@@ -774,7 +777,13 @@ export function GridEditAffordance({
         active ? 'opacity-100' : 'group-hover:opacity-100 can-hover:opacity-0',
       )}
     >
-      {picker ? <ChevronDown size="xs" /> : <Pencil size="xs" />}
+      {date ? (
+        <Calendar size="xs" />
+      ) : picker ? (
+        <ChevronDown size="xs" />
+      ) : (
+        <Pencil size="xs" />
+      )}
     </span>
   )
 }

@@ -296,6 +296,9 @@ type DateRangeLabels = {
   readonly startLabel: string
   readonly endLabel: string
   readonly placeholder: string
+  readonly todayLabel: string
+  readonly inRangeLabel: string
+  readonly nonWorkingLabel: string
   readonly previousMonthLabel: string
   readonly nextMonthLabel: string
   readonly clearLabel: string
@@ -683,6 +686,8 @@ Arrow keys inside a text input move the text caret, so they never simultaneously
 4. **Calendar grid keys:** `ArrowLeft` / `ArrowRight` (±1 day), `ArrowUp` / `ArrowDown` (±1 week), `Home` / `End` (week start/end per `weekStartsOn`), and `PageUp` / `PageDown` (previous/next month; with `Shift`, previous/next year) act **only** while the calendar grid holds focus.
 5. **Side selection flow:** Focusing `Start` or `End` sets the active side being edited. Entering the calendar grid directly defaults to `Start`. Picking a day writes that `CalendarDate` to the active side and advances `Start` → `End` (`Start` then `End` is the default flow).
 6. **Boundary `Tab` and `Shift+Tab`:** Pressing `Tab` past the last popup control (`Clear`, or the calendar grid when `allowClear === false`) commits if changed, exits to navigation mode on `<table>`, and moves one cell right. Pressing `Shift+Tab` before `Start` commits if changed, exits to navigation mode on `<table>`, and moves one cell left.
+
+The calendar grid names the month and announces changes politely. Each weekday has a full column name. Day names include the full localized date and any applicable start, end, in-range, today and non-working labels. Both endpoints expose `aria-selected`. Clear remains focusable when disabled so the tab sequence stays stable.
 
 #### Asynchronous data, scroll and layout disruptions while editing
 

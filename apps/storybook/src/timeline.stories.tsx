@@ -1,3 +1,4 @@
+import { useDateLabels } from './date-examples'
 import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
 import {
@@ -44,6 +45,7 @@ type Args = {
   theme: 'light' | 'dark'
   density: 'comfortable' | 'compact'
   locale: 'en' | 'zh-CN'
+  editableSchedule?: boolean | undefined
   initialMode?: TimelineMode | undefined
   todayPreset?: TodayPreset | undefined
   grouped?: boolean | undefined
@@ -401,6 +403,7 @@ function planBar(
   t: Translate,
   formatCount: (count: number, capped: boolean) => string,
   row: number,
+  schedule?: { start: CalendarDate; end: CalendarDate },
 ): PlannedBar {
   const milestone = row === 3 || (row > 0 && row % 11 === 0)
   const dimmed = row === 4 || (row > 0 && row % 9 === 0)
@@ -411,8 +414,8 @@ function planBar(
         ? 14
         : 1 + sample(row, 1, 14)
   const duration = milestone ? 0 : 4 + sample(row, 2, 7)
-  const start = addDays(RANGE_START, offset)
-  const end = addDays(start, duration)
+  const start = schedule?.start ?? addDays(RANGE_START, offset)
+  const end = schedule?.end ?? addDays(start, duration)
   return makeBar(
     t,
     formatCount,
@@ -702,6 +705,8 @@ function laneRow(
 type WindowBounds = { readonly start: number; readonly end: number }
 
 function Fixture({
+  locale,
+  editableSchedule,
   example,
   initialMode,
   todayPreset,
@@ -712,6 +717,8 @@ function Fixture({
   onSplitWidthChange,
 }: Pick<
   Args,
+  | 'locale'
+  | 'editableSchedule'
   | 'example'
   | 'initialMode'
   | 'todayPreset'
@@ -728,9 +735,9 @@ function Fixture({
   const [scale, setScale] = useState<TimelineScale>(
     example === 'scales-year' ? 'year' : example === 'scales' ? 'week' : 'day',
   )
-  const [paneWidth, setPaneWidth] = useState(
-    example === 'plan-gantt' ? 420 : 256,
-  )
+  const defaultWidth =
+    editableSchedule === true ? 520 : example === 'plan-gantt' ? 420 : 256
+  const [paneWidth, setPaneWidth] = useState(defaultWidth)
   const [reportedWindows, setReportedWindows] = useState<
     readonly WindowBounds[]
   >([])
@@ -785,6 +792,15 @@ function Fixture({
     [onSplitWidthChange],
   )
 
+  const dates = useDateLabels(locale)
+  const [schedules, setSchedules] = useState(
+    new Map<string, { start: CalendarDate; end: CalendarDate }>(),
+  )
+  const scheduledBar = useCallback(
+    (row: number) =>
+      planBar(t, formatCount, row, schedules.get('row-' + String(row))),
+    [t, formatCount, schedules],
+  )
   const getItemRow = useCallback(
     (index: number): TimelineItemRow | undefined => {
       if (index < 0 || index >= rowCount) return undefined
@@ -796,7 +812,7 @@ function Fixture({
         }
       }
       const dataIndex = grouped === true ? index - 1 : index
-      const bar = planBar(t, formatCount, dataIndex)
+      const bar = scheduledBar(dataIndex)
       return {
         kind: 'item',
         id: 'row-' + String(dataIndex),
@@ -804,7 +820,7 @@ function Fixture({
         bar,
       }
     },
-    [rowCount, grouped, t, formatCount],
+    [rowCount, grouped, t, scheduledBar],
   )
 
   const getLaneRow = useCallback(
@@ -864,7 +880,8 @@ function Fixture({
     {
       id: 'title',
       header: t('gridTitle'),
-      width: columnWidths.get('title') ?? 220,
+      width:
+        columnWidths.get('title') ?? (editableSchedule === true ? 140 : 220),
       minWidth: 140,
       maxWidth: 420,
       rowHeader: true,
@@ -893,13 +910,27 @@ function Fixture({
     {
       id: 'schedule',
       header: t('gridSchedule'),
-      width: columnWidths.get('schedule') ?? 160,
+      width:
+        columnWidths.get('schedule') ?? (editableSchedule === true ? 196 : 160),
       minWidth: 120,
       maxWidth: 260,
       cell: (row): CellContent => ({
         kind: 'date',
-        text: planBar(t, formatCount, row).detail.schedule,
+        text: scheduledBar(row).detail.schedule,
       }),
+      edit:
+        editableSchedule === true
+          ? {
+              kind: 'dateRange',
+              allowClear: false,
+              value: (row) => {
+                const { start, end } = scheduledBar(row)
+                return { start, end }
+              },
+              validate: ({ start, end }) =>
+                start && end ? undefined : t('dateBothRequired'),
+            }
+          : undefined,
     },
     {
       id: 'stage',
@@ -954,9 +985,12 @@ function Fixture({
       </Button>
     ) : undefined
 
-  const gridConfig: TimelineGridConfig<number> = {
+  const gridBase = {
     label: t('gridItemsTitle'),
-    columns: gridColumns,
+    columns:
+      editableSchedule === true
+        ? gridColumns.filter((column) => column.id !== 'owner')
+        : gridColumns,
     getRow: getGridRow,
     selection,
     onSelectionChange: setSelection,
@@ -977,13 +1011,38 @@ function Fixture({
     widenLabel: t('gridWiden'),
   }
 
+  const gridConfig: TimelineGridConfig<number> =
+    editableSchedule === true
+      ? {
+          ...gridBase,
+          dates,
+          canEdit: (row) => scheduledBar(row).milestone !== true,
+          cellStatus: () => undefined,
+          onCellCommit: (commit) => {
+            if (
+              commit.kind !== 'dateRange' ||
+              !commit.value.start ||
+              !commit.value.end
+            )
+              throw new Error('INVALID_SCHEDULE')
+            const { start, end } = commit.value
+            setSchedules((current) =>
+              new Map(current).set(commit.rowId, { start, end }),
+            )
+          },
+          pendingLabel: t('gridSaving'),
+          formatCommitError: ({ error }) => error,
+          editDiscardedText: (header) => t('gridDiscarded', { header }),
+        }
+      : gridBase
+
   const primaryPane =
     example === 'plan-gantt' ? t('gridItemsTitle') : t('timelinePeopleColumn')
   const splitConfig = {
     width: paneWidth,
     min: 180,
     max: 640,
-    defaultWidth: example === 'plan-gantt' ? 420 : 256,
+    defaultWidth,
     onWidthChange: handleWidthChange,
     resizeLabel: t('timelineSplitResize', { pane: primaryPane }),
     menuLabel: t('timelineSplitMenu'),
@@ -1113,6 +1172,7 @@ function DensitySwitch({
 }
 
 function TimelineExample({
+  editableSchedule,
   theme,
   density,
   locale,
@@ -1132,6 +1192,8 @@ function TimelineExample({
       <div className="min-w-0">
         <Scope theme={theme} density={current}>
           <Fixture
+            locale={locale}
+            editableSchedule={editableSchedule}
             example={example}
             initialMode={initialMode}
             todayPreset={todayPreset}
@@ -1170,6 +1232,42 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+export const EditableSchedule: Story = {
+  args: { example: 'plan-gantt', editableSchedule: true, initialMode: 'split' },
+  play: async ({ canvas, userEvent }) => {
+    const grid = await canvas.findByRole('grid', { name: 'Work items' })
+    const title = await within(grid).findByText('Prepare the release plan')
+    await userEvent.click(title)
+    await userEvent.keyboard('{ArrowRight}{F2}')
+    const dialog = await canvas.findByRole('dialog', { name: 'Schedule' })
+    const start = within(dialog).getByRole('textbox', { name: 'Start' })
+    await waitFor(async () => {
+      await expect(start).toHaveFocus()
+    })
+    await expect(start).toHaveValue('2026-12-02')
+    await expect(
+      within(dialog).getByRole('button', {
+        name: /December 23, 2026.*Non-working day/,
+      }),
+    ).toBeVisible()
+    await expect(
+      within(dialog).getByRole('button', { name: /December 18, 2026.*Today/ }),
+    ).toBeVisible()
+    await userEvent.keyboard('2026-12-01{Enter}')
+    await expect(grid).toHaveFocus()
+    await expect(
+      within(grid)
+        .getAllByText(/^Dec 1 .*Dec /)
+        .at(0),
+    ).toBeVisible()
+    const gantt = canvas.getByRole('grid', { name: 'Plan Gantt' })
+    await expect(
+      within(gantt).getByRole('cell', {
+        name: /Prepare the release plan, starts Dec 1, ends Dec/,
+      }),
+    ).toBeVisible()
+  },
+}
 export const PlanGantt: Story = {
   args: { example: 'plan-gantt' },
   play: async ({ canvas, userEvent, args }) => {

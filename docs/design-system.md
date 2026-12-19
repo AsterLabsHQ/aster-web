@@ -378,6 +378,14 @@ Type glyphs:
 - Editing happens inline on click and keeps the same row height.
 - Group fields under `text-title-sm` headings, such as 基本信息 and 人员安排. Use two columns when the drawer is at least 560 wide.
 
+### Date ranges
+
+Use one month with six weeks of seven equal columns. Each day has a target of at least 28 CSS px in both densities and uses tabular figures. Mute adjacent-month and non-working days while keeping them selectable. The localized month and year sit between previous and next icon buttons. Month changes are instant. Only the popup uses overlay motion.
+
+Start and End share the width equally, with an 8 px gap. The focused input has the focus outline. While navigating days, a quieter border identifies the side the next pick will set. Reserve a line under both inputs for validation. When clearing is allowed, keep a trailing Clear action in a fixed footer and disable it when both inputs are empty.
+
+Join the selected dates into a continuous band, rounding the ends of each week and the ends of the range, with 2 px between weeks. Use solid primary endpoints. An open range marks only its one endpoint. Hovering or moving the day focus previews the interval to the opposite endpoint in a neutral fill. Reversed dates have no band. Mark today with a persistent shape that remains visible on endpoints and inside both bands.
+
 ### Board
 
 - Columns are workflow nodes or option values on `background`.

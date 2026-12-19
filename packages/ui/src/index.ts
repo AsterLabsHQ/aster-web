@@ -1,4 +1,11 @@
-export { GridPicker } from './grid-picker'
+export {
+  DateRangePicker,
+  DateRangeTrigger,
+  type DateRangeLabels,
+  type DateRangePickerProps,
+} from './date-range-picker'
+export { parseDateRange } from './calendar-grid'
+export { GridPicker, GridPickerAnchor } from './grid-picker'
 export {
   Brand,
   Button,

@@ -1,7 +1,7 @@
 import type {
   CellContent,
   GridCellCommit,
-  GridColumn,
+  GridColumnWithoutDateRange,
   GridOptionChoice,
   GridPerson,
   GridSearchSignal,
@@ -148,7 +148,7 @@ export function usePickers(locale: 'en' | 'zh-CN') {
       ? cell.value
       : directory.slice(0, 4 - (row % 3))
   }
-  const columns: GridColumn<number>[] = [
+  const columns: GridColumnWithoutDateRange<number>[] = [
     {
       id: 'status',
       header: t('gridStatus'),

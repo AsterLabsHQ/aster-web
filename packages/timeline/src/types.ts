@@ -1,4 +1,8 @@
-import type { GridEmbeddedConfig, GridProps } from '@aster/grid'
+import type {
+  GridEditingProps,
+  GridDatesConfig,
+  GridCommonProps,
+} from '@aster/grid'
 import type { CalendarDate, WorkCalendar } from '@aster/ui'
 import type { OptionHue, WorkItemType } from '@aster/tokens'
 import type { ReactNode } from 'react'
@@ -123,19 +127,15 @@ export type TimelineSplitConfig = {
   readonly restoreLabel: string
 }
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-  ? Omit<T, K>
-  : never
-
-export type TimelineGridConfig<Row> = DistributiveOmit<
-  Extract<GridProps<Row>, { embedded: GridEmbeddedConfig }>,
-  | 'rowCount'
-  | 'embedded'
-  | 'onRangeChange'
-  | 'resultKey'
-  | 'layoutRevision'
-  | 'formatCount'
+export type TimelineGridDatesConfig = Omit<
+  GridDatesConfig,
+  'today' | 'calendar'
 >
+export type TimelineGridConfig<Row> = Omit<
+  GridCommonProps<Row>,
+  'columns' | 'rowCount' | 'formatCount'
+> &
+  GridEditingProps<Row, TimelineGridDatesConfig>
 
 type TimelineBaseProps = {
   readonly label: string

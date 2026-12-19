@@ -2,7 +2,7 @@ import {
   Grid,
   type CellContent,
   type DisplayRow,
-  type GridColumn,
+  type GridColumnWithoutDateRange,
   type GridProps,
   type GridCellCommit,
   type GridCellStatus,
@@ -13,6 +13,7 @@ import { Button, Inline, Input, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
+import { useDateColumns } from './date-examples'
 import { usePickers } from './grid-pickers'
 import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 
@@ -24,6 +25,7 @@ type Example =
   | 'empty'
   | 'editable'
   | 'pickers'
+  | 'dates'
 type ServerChange = 'none' | 'update' | 'replace' | 'remove' | 'lock'
 type Args = {
   example: Example
@@ -37,7 +39,7 @@ type Args = {
 }
 type Translate = ReturnType<typeof useMessages>
 type Option = { label: Message; hue: Hue }
-type Cell = GridColumn<number>['cell']
+type Cell = GridColumnWithoutDateRange<number>['cell']
 
 const titles = [
   'gridPlan',
@@ -170,7 +172,7 @@ function fixtureColumns(
     header: Message,
     width: number,
     cell: Cell,
-  ): GridColumn<number> => ({
+  ): GridColumnWithoutDateRange<number> => ({
     id,
     header: t(header),
     width,
@@ -368,7 +370,7 @@ function fixtureColumns(
     column('qa', 'gridQA', 172, person(15)),
     column('approver', 'gridApprover', 172, person(16)),
     column('creator', 'gridCreator', 172, person(17)),
-  ] satisfies GridColumn<number>[]
+  ] satisfies GridColumnWithoutDateRange<number>[]
 }
 
 type SavedCell = { value: string; status: GridCellStatus }
@@ -505,6 +507,20 @@ function useMockEdits(
   }
 }
 
+function DatesFixture(props: FixtureProps & { locale: Args['locale'] }) {
+  const dateColumns = useDateColumns(props.locale)
+  return (
+    <Fixture
+      example={props.example}
+      serverChange={props.serverChange}
+      onOpenRow={props.onOpenRow}
+      onRangeChange={props.onRangeChange}
+      onColumnResize={props.onColumnResize}
+      dateColumns={dateColumns}
+    />
+  )
+}
+
 function PickerFixture(props: FixtureProps & { locale: Args['locale'] }) {
   const pickers = usePickers(props.locale)
   return (
@@ -529,11 +545,15 @@ type FixtureProps = Pick<
 function Fixture({
   example,
   pickers,
+  dateColumns,
   serverChange,
   onOpenRow,
   onRangeChange,
   onColumnResize,
-}: FixtureProps & { pickers?: ReturnType<typeof usePickers> }) {
+}: FixtureProps & {
+  pickers?: ReturnType<typeof usePickers>
+  dateColumns?: ReturnType<typeof useDateColumns>
+}) {
   const t = useMessages()
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
@@ -565,7 +585,7 @@ function Fixture({
   const milestone = (row: number) =>
     edits.cells.get(String(row) + ':milestone')?.value ??
     t(row < 10 ? 'gridBeta' : 'gridLaunch')
-  const editableColumns: GridColumn<number>[] = [
+  const editableColumns: GridColumnWithoutDateRange<number>[] = [
     {
       id: 'title',
       header: t('gridTitle'),
@@ -664,7 +684,28 @@ function Fixture({
   } satisfies GridProps<number>
   return (
     <>
-      {pickers ? (
+      {dateColumns ? (
+        <Grid
+          {...shared}
+          columns={[
+            ...columns.slice(0, 1),
+            ...dateColumns.columns.map((column) => ({
+              ...column,
+              width: widths.get(column.id) ?? column.width,
+            })),
+            ...columns.slice(4, 13),
+          ]}
+          resultKey="dates"
+          layoutRevision={1}
+          dates={dateColumns.dates}
+          onCellCommit={dateColumns.onCellCommit}
+          canEdit={() => true}
+          pendingLabel={edits.props.pendingLabel}
+          cellStatus={() => undefined}
+          formatCommitError={edits.props.formatCommitError}
+          editDiscardedText={edits.props.editDiscardedText}
+        />
+      ) : pickers ? (
         <Grid
           {...shared}
           resultKey="pickers"
@@ -694,6 +735,7 @@ function Fixture({
       ) : (
         <Grid {...shared} />
       )}
+      {dateColumns?.controls}
       {pickers?.controls}
       {example === 'editable' && edits.controls}
       {example === 'loading' && (
@@ -760,7 +802,12 @@ function GridExample({
 }: Args) {
   const [override, setOverride] = useState<Args['density']>()
   const current = override ?? density
-  const Contents = example === 'pickers' ? PickerFixture : Fixture
+  const Contents =
+    example === 'dates'
+      ? DatesFixture
+      : example === 'pickers'
+        ? PickerFixture
+        : Fixture
   return (
     <StoryLocale locale={locale}>
       <div className="min-w-0">
@@ -1096,6 +1143,41 @@ export const Loading: Story = {
     }
   },
 }
+export const Dates: Story = {
+  args: { example: 'dates' },
+  play: async ({ canvas, userEvent }) => {
+    const grid = canvas.getByRole('grid', { name: 'Work items' })
+    const row = await canvas.findByRole('row', {
+      name: /Prepare the release plan/,
+    })
+    const period = within(row).getByText(/2026-12-11/)
+    await userEvent.click(period)
+    await userEvent.keyboard('{Enter}')
+    const start = await canvas.findByRole('textbox', { name: 'Start' })
+    await waitFor(async () => {
+      await expect(start).toHaveFocus()
+    })
+    await userEvent.keyboard('2026-12-25{Enter}')
+    await expect(canvas.getByText('End precedes start')).toBeVisible()
+    await userEvent.clear(start)
+    await userEvent.keyboard('2026-12-14{Enter}')
+    await expect(grid).toHaveFocus()
+    await expect(within(row).getByText(/2026-12-14/)).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}{F2}')
+    const review = await canvas.findByRole('dialog', { name: 'Review dates' })
+    await expect(
+      within(review).queryByRole('button', { name: 'Clear' }),
+    ).toBeNull()
+    await waitFor(async () => {
+      await expect(
+        within(review).getByRole('textbox', { name: 'Start' }),
+      ).toHaveFocus()
+    })
+    await userEvent.keyboard('{Escape}')
+    await expect(grid).toHaveFocus()
+  },
+}
+
 export const Pickers: Story = {
   args: { example: 'pickers' },
   play: async ({ canvas, userEvent }) => {

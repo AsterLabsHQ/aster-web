@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
 import { checkEditing } from './grid-editing'
+import { checkDateRange, prepareDateRange } from './grid-dates'
 import { checkPickers, preparePickerState } from './grid-pickers'
 import { prepareGridState } from './grid-states'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
@@ -869,6 +870,40 @@ for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of ['range', 'open', 'preview', 'invalid'] as const) {
+    const name = ['grid-dates', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      const story =
+        state === 'range' ? 'ui-grid--dates' : 'ui-daterangepicker--controlled'
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=' +
+          story +
+          '&args=' +
+          args,
+      )
+      const scope = page.locator('#storybook-root [data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
+        'lang',
+        locale,
+      )
+      await pinFonts(page)
+      const target = await prepareDateRange(page, state, locale, reach)
+      const file = name + '.png'
+      await expect(target).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of [
     'filter',
     'chips',
@@ -3005,6 +3040,16 @@ async function flushScrollObservers(page: Page): Promise<void> {
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 
+  storyTest(
+    'grid date range interactions @smoke',
+    async ({ page, storybook }) => {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--dates&args=theme:light;density:comfortable;locale:en',
+      )
+      await checkDateRange(page, reach, settleScroll)
+    },
+  )
   storyTest(
     'grid picker interactions @smoke',
     async ({ page, browserName, storybook }) => {

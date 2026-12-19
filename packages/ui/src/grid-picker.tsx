@@ -147,6 +147,14 @@ function keepOpen(
   details.cancel()
 }
 
+export function GridPickerAnchor({
+  anchorRef,
+}: Pick<GridPickerProps, 'anchorRef'>) {
+  return (
+    <span className="pointer-events-none absolute inset-0" ref={anchorRef} />
+  )
+}
+
 export function GridPicker(props: GridPickerProps) {
   const { host } = useScope()
   const { anchor, anchorRef } = props
@@ -272,7 +280,7 @@ export function GridPicker(props: GridPickerProps) {
 
   return (
     <>
-      <span className="pointer-events-none absolute inset-0" ref={anchorRef} />
+      <GridPickerAnchor anchorRef={anchorRef} />
       {anchor && props.boundary && (
         <Combobox.Root<string, boolean>
           open

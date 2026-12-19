@@ -1,4 +1,11 @@
 {
+  "packages/ui/src/date-range-picker.tsx": {
+    "prefix": "import {Button as Trigger} from '@base-ui/react/button';\n",
+    "I18N-LITERAL <Trigger aria-haspopup='dialog'/>": [
+      "<Trigger aria-haspopup=^'Save'/>",
+      "<Other aria-haspopup=^'dialog'/>"
+    ]
+  },
   "packages/ui/src/avatar.tsx": {
     "prefix": "import {Avatar as BaseAvatar} from \"@base-ui/react/avatar\";export function avatarInitial(name){return name}export function Avatar({name}){const initial=avatarInitial(name);return \n",
     "I18N-TRANSLATE <BaseAvatar.Fallback translate=\"no\">{initial}</BaseAvatar.Fallback>}": [

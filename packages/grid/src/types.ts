@@ -1,5 +1,11 @@
+import type { CalendarDate, WorkCalendar, DateRangeLabels } from '@aster/ui'
 import type { OptionHue } from '@aster/tokens'
 import type { WindowAxis, WindowOffsets, WindowSnapshot } from './window'
+
+export type GridDateRangeValue = {
+  readonly start?: CalendarDate | undefined
+  readonly end?: CalendarDate | undefined
+}
 
 export type GridOptionChoice = {
   readonly id: string
@@ -80,8 +86,20 @@ export type GridPersonEdit<Row> =
         ((value: readonly GridPerson[]) => string | undefined) | undefined
     }
 
+export type GridDateRangeEdit<Row> = {
+  readonly kind: 'dateRange'
+  readonly value: (row: Row) => GridDateRangeValue
+  readonly placeholder?: string | undefined
+  readonly allowClear?: boolean | undefined
+  readonly validate?:
+    ((value: GridDateRangeValue) => string | undefined) | undefined
+}
+
 export type GridColumnEdit<Row> =
-  GridTextEdit<Row> | GridOptionsEdit<Row> | GridPersonEdit<Row>
+  | GridTextEdit<Row>
+  | GridOptionsEdit<Row>
+  | GridPersonEdit<Row>
+  | GridDateRangeEdit<Row>
 
 export type GridOptionsEditLabels = {
   readonly filterPlaceholder: string
@@ -102,6 +120,14 @@ export type GridPersonEditLabels = {
 export type GridEditLabels = {
   readonly options?: GridOptionsEditLabels | undefined
   readonly person?: GridPersonEditLabels | undefined
+}
+
+export type GridDatesConfig = {
+  readonly locale: string // BCP 47 tag, e.g. 'zh-CN' or 'en'
+  readonly weekStartsOn: 0 | 1 // 0 = Sunday (en), 1 = Monday (zh-CN)
+  readonly today: CalendarDate
+  readonly calendar: WorkCalendar
+  readonly labels: DateRangeLabels
 }
 
 export type CellContent =
@@ -154,6 +180,11 @@ export type GridColumn<
   edit?: Edit | undefined
 }
 
+export type GridColumnWithoutDateRange<Row> = GridColumn<
+  Row,
+  Exclude<GridColumnEdit<Row>, GridDateRangeEdit<Row>>
+>
+
 export type GridCellStatus = 'pending' | { readonly error: string } | undefined
 
 export type GridCellCommit =
@@ -191,6 +222,13 @@ export type GridCellCommit =
       readonly columnId: string
       readonly value: readonly GridPerson[]
       readonly previous: readonly GridPerson[]
+    }
+  | {
+      readonly kind: 'dateRange'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: GridDateRangeValue
+      readonly previous: GridDateRangeValue
     }
 
 export type GridCommitErrorContext<Row> = {
@@ -250,7 +288,7 @@ export type GridEmbeddedConfig = {
   readonly twoTierHeader?: boolean | undefined
 }
 
-type GridCommonProps<Row> = {
+export type GridCommonProps<Row> = {
   label: string
   columns: readonly GridColumn<Row>[]
   rowCount: number
@@ -273,8 +311,9 @@ type GridCommonProps<Row> = {
   widenLabel: string
 }
 
-type GridEditingProps<Row> =
+export type GridEditingProps<Row, Dates = GridDatesConfig> =
   | {
+      readonly columns: readonly GridColumn<Row>[]
       readonly onCellCommit?: undefined
       readonly canEdit?: never
       readonly cellStatus?: never
@@ -283,8 +322,9 @@ type GridEditingProps<Row> =
       readonly editDiscardedText?: never
       readonly conflictHintText?: never
       readonly editLabels?: never
+      readonly dates?: never
     }
-  | {
+  | ({
       readonly canEdit: (row: Row, columnId: string) => boolean
       readonly onCellCommit: (commit: GridCellCommit) => void | Promise<void>
       readonly cellStatus: (rowId: string, columnId: string) => GridCellStatus
@@ -295,7 +335,16 @@ type GridEditingProps<Row> =
       readonly editDiscardedText: (header: string) => string
       readonly conflictHintText?: string | undefined
       readonly editLabels?: GridEditLabels | undefined
-    }
+    } & (
+      | {
+          readonly columns: readonly GridColumnWithoutDateRange<Row>[]
+          readonly dates?: Dates | undefined
+        }
+      | {
+          readonly columns: readonly GridColumn<Row>[]
+          readonly dates: Dates
+        }
+    ))
 
 type GridStandaloneEditingProps<Row> =
   | (Extract<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
@@ -308,12 +357,12 @@ type GridStandaloneEditingProps<Row> =
     })
 
 export type GridProps<Row> =
-  | (GridCommonProps<Row> &
+  | (Omit<GridCommonProps<Row>, 'columns'> &
       GridStandaloneEditingProps<Row> & {
         embedded?: undefined
         onRangeChange: (start: number, end: number) => void
       })
-  | (GridCommonProps<Row> &
+  | (Omit<GridCommonProps<Row>, 'columns'> &
       GridEditingProps<Row> & {
         readonly resultKey: string
         readonly layoutRevision: string | number
