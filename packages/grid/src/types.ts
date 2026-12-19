@@ -1,20 +1,30 @@
 import type { OptionHue } from '@aster/tokens'
-import type { WindowAxis, WindowSnapshot } from './window'
+import type { WindowAxis, WindowOffsets, WindowSnapshot } from './window'
 
-export type CellContent =
-  | { kind: 'text'; text: string }
-  | {
-      kind: 'options'
-      options: readonly { label: string; hue: OptionHue }[]
-      overflowText: (hidden: number) => string
-      overflowLabel: (hidden: number) => string
-    }
-  | { kind: 'person'; name: string; memberId: string; agent?: boolean }
-  | { kind: 'date'; text: string }
-  | { kind: 'node'; name: string; state: string; hue: OptionHue }
-  | { kind: 'risk'; text: string; tone: 'destructive' | 'warning' }
-  | { kind: 'link'; text: string; onOpen: () => void }
-  | { kind: 'empty' }
+export type GridOptionChoice = {
+  readonly id: string
+  readonly label: string
+  readonly hue: OptionHue
+  readonly variant?: 'subtle' | 'solid' | undefined
+  readonly disabled?: boolean | undefined
+}
+
+export type GridPerson = {
+  readonly memberId: string
+  readonly name: string
+  readonly src?: string | undefined
+  readonly agent?: boolean | undefined
+}
+
+export type GridSearchSignal = {
+  readonly aborted: boolean
+  addEventListener: (
+    type: 'abort',
+    listener: () => void,
+    options?: { once: boolean },
+  ) => void
+  removeEventListener: (type: 'abort', listener: () => void) => void
+}
 
 export type GridTextEdit<Row> = {
   readonly kind: 'text'
@@ -24,9 +34,113 @@ export type GridTextEdit<Row> = {
   readonly validate?: ((value: string) => string | undefined) | undefined
 }
 
-export type GridColumnEdit<Row> = GridTextEdit<Row>
+export type GridOptionsEdit<Row> =
+  | {
+      readonly kind: 'options'
+      readonly choices: readonly GridOptionChoice[]
+      readonly allowClear?: boolean | undefined
+      readonly multiple?: false | undefined
+      readonly value: (row: Row) => string | null
+      readonly validate?:
+        ((value: string | null) => string | undefined) | undefined
+    }
+  | {
+      readonly kind: 'options'
+      readonly choices: readonly GridOptionChoice[]
+      readonly allowClear?: boolean | undefined
+      readonly multiple: true
+      readonly value: (row: Row) => readonly string[]
+      readonly validate?:
+        ((value: readonly string[]) => string | undefined) | undefined
+    }
 
-export type GridColumn<Row> = {
+export type GridPersonEdit<Row> =
+  | {
+      readonly kind: 'person'
+      readonly search: (
+        query: string,
+        signal: GridSearchSignal,
+      ) => Promise<readonly GridPerson[]>
+      readonly allowClear?: boolean | undefined
+      readonly multiple?: false | undefined
+      readonly value: (row: Row) => GridPerson | null
+      readonly validate?:
+        ((value: GridPerson | null) => string | undefined) | undefined
+    }
+  | {
+      readonly kind: 'person'
+      readonly search: (
+        query: string,
+        signal: GridSearchSignal,
+      ) => Promise<readonly GridPerson[]>
+      readonly allowClear?: boolean | undefined
+      readonly multiple: true
+      readonly value: (row: Row) => readonly GridPerson[]
+      readonly validate?:
+        ((value: readonly GridPerson[]) => string | undefined) | undefined
+    }
+
+export type GridColumnEdit<Row> =
+  GridTextEdit<Row> | GridOptionsEdit<Row> | GridPersonEdit<Row>
+
+export type GridOptionsEditLabels = {
+  readonly filterPlaceholder: string
+  readonly emptyResultsText: string
+  readonly clearLabel: string
+  readonly removeLabel: (label: string) => string
+}
+
+export type GridPersonEditLabels = {
+  readonly filterPlaceholder: string
+  readonly emptyResultsText: string
+  readonly searchingText: string
+  readonly searchErrorText: string
+  readonly clearLabel: string
+  readonly removeLabel: (name: string) => string
+}
+
+export type GridEditLabels = {
+  readonly options?: GridOptionsEditLabels | undefined
+  readonly person?: GridPersonEditLabels | undefined
+}
+
+export type CellContent =
+  | { kind: 'text'; text: string }
+  | {
+      kind: 'options'
+      options: readonly {
+        label: string
+        hue: OptionHue
+        variant?: 'subtle' | 'solid' | undefined
+      }[]
+      overflowText: (hidden: number) => string
+      overflowLabel: (hidden: number) => string
+    }
+  | {
+      kind: 'person'
+      name: string
+      memberId: string
+      src?: string | undefined
+      agent?: boolean | undefined
+    }
+  | {
+      kind: 'people'
+      people: readonly GridPerson[]
+      label: string
+      overflowText: (hidden: number) => string
+      overflowLabel: (hidden: number) => string
+    }
+  | { kind: 'date'; text: string }
+  | { kind: 'node'; name: string; state: string; hue: OptionHue }
+  | { kind: 'risk'; text: string; tone: 'destructive' | 'warning' }
+  | { kind: 'link'; text: string; onOpen: () => void }
+  | { kind: 'empty' }
+
+export type GridColumn<
+  Row,
+  Edit extends GridColumnEdit<Row> | undefined =
+    GridColumnEdit<Row> | undefined,
+> = {
   id: string
   header: string
   width: number
@@ -37,18 +151,47 @@ export type GridColumn<Row> = {
   align?: 'start' | 'end'
   sort?: 'ascending' | 'descending'
   cell: (row: Row) => CellContent
-  edit?: GridColumnEdit<Row> | undefined
+  edit?: Edit | undefined
 }
 
 export type GridCellStatus = 'pending' | { readonly error: string } | undefined
 
-export type GridCellCommit = {
-  readonly kind: 'text'
-  readonly rowId: string
-  readonly columnId: string
-  readonly value: string
-  readonly previous: string
-}
+export type GridCellCommit =
+  | {
+      readonly kind: 'text'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: string
+      readonly previous: string
+    }
+  | {
+      readonly kind: 'options-single'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: string | null
+      readonly previous: string | null
+    }
+  | {
+      readonly kind: 'options-multiple'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: readonly string[]
+      readonly previous: readonly string[]
+    }
+  | {
+      readonly kind: 'person-single'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: GridPerson | null
+      readonly previous: GridPerson | null
+    }
+  | {
+      readonly kind: 'person-multiple'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: readonly GridPerson[]
+      readonly previous: readonly GridPerson[]
+    }
 
 export type GridCommitErrorContext<Row> = {
   readonly row: Row
@@ -89,6 +232,8 @@ export type GridHorizontalLayout = {
 }
 
 export type GridSharedVertical = {
+  readonly offsets: WindowOffsets
+  readonly visibleHeight: number
   readonly view: WindowSnapshot
   readonly measureElement: WindowAxis['measureElement']
   readonly scrollToIndex: WindowAxis['scrollToIndex']
@@ -137,6 +282,7 @@ type GridEditingProps<Row> =
       readonly formatCommitError?: never
       readonly editDiscardedText?: never
       readonly conflictHintText?: never
+      readonly editLabels?: never
     }
   | {
       readonly canEdit: (row: Row, columnId: string) => boolean
@@ -148,6 +294,7 @@ type GridEditingProps<Row> =
       ) => string
       readonly editDiscardedText: (header: string) => string
       readonly conflictHintText?: string | undefined
+      readonly editLabels?: GridEditLabels | undefined
     }
 
 type GridStandaloneEditingProps<Row> =

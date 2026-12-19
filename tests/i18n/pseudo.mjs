@@ -11,12 +11,20 @@ const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
 const messages = Object.keys(json('packages/i18n/src/en.json')).map(mark)
 // Preserve and verify list interpolation, including locale-specific punctuation.
-const participants = ['avatarAlice', 'avatarBob', 'avatarAgent'].map(mark)
-for (const locale of ['en', 'zh-CN'])
-  messages.unshift(
-    mark('avatarParticipants') +
-      new Intl.ListFormat(locale).format(participants),
-  )
+const reviewers = ['gridPersonA', 'gridPersonB', 'gridAgent', 'gridPersonC']
+for (const locale of ['en', 'zh-CN']) {
+  const names = new Intl.ListFormat(locale)
+  for (const participants of [
+    ['avatarAlice', 'avatarBob', 'avatarAgent'],
+    reviewers.slice(0, 2),
+    reviewers.slice(0, 3),
+    reviewers,
+  ]) {
+    messages.unshift(
+      mark('avatarParticipants') + names.format(participants.map(mark)),
+    )
+  }
+}
 const stories = Object.values(
   json('apps/storybook/storybook-static/index.json').entries,
 ).filter((entry) => entry.type === 'story')

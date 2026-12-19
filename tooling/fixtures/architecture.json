@@ -140,7 +140,11 @@
   "packages/platform/src/session.ts": {
     "ARCH-EDGE import \"@tanstack/react-query\"": "^import \"@aster/identity\""
   },
+  "packages/grid/src/person-search.ts": {
+    "ARCH-NETWORK new AbortController()": "new ^AbortSignal()"
+  },
   "packages/grid/src/index.ts": {
+    "ARCH-NETWORK new Map()": "new ^AbortController()",
     "ARCH-EDGE import \"@tanstack/react-table\"": "^import \"@tanstack/react-table/legacy\"",
     "ARCH-HEAVY import \"@tanstack/virtual-core\"": "^import \"@aster/timeline\"",
     "ARCH-EDGE import \"@tanstack/virtual-core\"": "^import \"@tanstack/react-virtual\"",

@@ -1,6 +1,7 @@
 import {
   AgentAvatar,
   Avatar,
+  AvatarGroup,
   GridOptions,
   GridHint,
   GridValue,
@@ -12,6 +13,8 @@ function label(cell: CellContent, empty: string) {
   switch (cell.kind) {
     case 'options':
       return cell.options.map((o) => o.label).join(' ')
+    case 'people':
+      return cell.label
     case 'person':
       return cell.name
     case 'empty':
@@ -93,10 +96,24 @@ function Value({ cell, width, emptyText, pending = false }: Props) {
           {cell.agent === true ? (
             <AgentAvatar name={cell.name} decorative />
           ) : (
-            <Avatar memberId={cell.memberId} name={cell.name} decorative />
+            <Avatar
+              src={cell.src}
+              memberId={cell.memberId}
+              name={cell.name}
+              decorative
+            />
           )}
           <GridValue muted={pending}>{cell.name}</GridValue>
         </>
+      )
+    case 'people':
+      return (
+        <AvatarGroup
+          people={cell.people}
+          label={cell.label}
+          overflowText={cell.overflowText}
+          overflowLabel={cell.overflowLabel}
+        />
       )
     case 'node':
       return (

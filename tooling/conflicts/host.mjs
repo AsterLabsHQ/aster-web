@@ -142,6 +142,8 @@ const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
     'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Console.error',
+  'packages/grid/src/person-search.ts':
+    'AbortController.signal AbortController.abort',
   'packages/platform/src/index.ts':
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':

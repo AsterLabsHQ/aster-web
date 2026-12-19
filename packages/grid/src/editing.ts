@@ -3,33 +3,49 @@ import type {
   GridCellCommit,
   GridCellStatus,
   GridColumn,
-  GridTextEdit,
+  GridColumnEdit,
+  GridPerson,
+  GridProps,
 } from './types'
 
 export type IdleEditSession = {
   readonly status: 'idle'
 }
 
-export type ActiveTextEditSession = {
+type SessionBase = {
   readonly status: 'editing'
-  readonly kind: 'text'
   readonly rowIndex: number
   readonly columnIndex: number
   readonly rowId: string
   readonly columnId: string
   readonly header: string
   readonly entry: 'replace-all' | 'typed'
-  readonly previous: string
-  readonly draft: string
-  readonly composing: boolean
-  readonly maxLength?: number | undefined
-  readonly placeholder?: string | undefined
   readonly error: string | undefined
   readonly underlyingChanged: boolean
   readonly focused: boolean
 }
 
-export type EditSession = IdleEditSession | ActiveTextEditSession
+type ValueFields<K extends GridCellCommit['kind']> = {
+  readonly kind: K
+  readonly previous: Extract<GridCellCommit, { kind: K }>['previous']
+  readonly draft: Extract<GridCellCommit, { kind: K }>['value']
+}
+
+type TextFields = ValueFields<'text'> & {
+  readonly composing: boolean
+  readonly maxLength?: number | undefined
+  readonly placeholder?: string | undefined
+}
+type PickerFields = { readonly query: string } & (
+  | ValueFields<'options-single'>
+  | ValueFields<'options-multiple'>
+  | ValueFields<'person-single'>
+  | ValueFields<'person-multiple'>
+)
+export type ActiveTextEditSession = SessionBase & TextFields
+export type PickerEditSession = SessionBase & PickerFields
+type ActiveSession = ActiveTextEditSession | PickerEditSession
+export type EditSession = IdleEditSession | ActiveSession
 
 export const idleEditSession: IdleEditSession = { status: 'idle' }
 
@@ -56,6 +72,10 @@ export type GridEditSnapshot<Row> = {
 }
 
 export type EditEvent =
+  | { readonly type: 'query'; readonly query: string }
+  | { readonly type: 'clear' }
+  | { readonly type: 'pick-option'; readonly id: string }
+  | { readonly type: 'pick-person'; readonly person: GridPerson }
   | {
       readonly type: 'enter-key'
       readonly rowIndex: number
@@ -156,6 +176,18 @@ export type EditTransition = {
   readonly effects: readonly EditEffect[]
 }
 
+export function assertEditLabels<Row>(
+  props: Pick<GridProps<Row>, 'columns' | 'editLabels' | 'onCellCommit'>,
+): void {
+  if (props.onCellCommit === undefined) return
+  for (const { edit } of props.columns) {
+    if (
+      (edit?.kind === 'options' && props.editLabels?.options === undefined) ||
+      (edit?.kind === 'person' && props.editLabels?.person === undefined)
+    )
+      throw new Error('GRID_EDIT_LABELS')
+  }
+}
 export function assertValidMaxLength(maxLength: number | undefined): void {
   if (
     maxLength !== undefined &&
@@ -209,7 +241,7 @@ type EditableCell<Row> = {
   readonly rowId: string
   readonly row: Row
   readonly column: GridColumn<Row>
-  readonly edit: GridTextEdit<Row>
+  readonly edit: GridColumnEdit<Row>
 }
 
 function resolveEditableCell<Row>(
@@ -259,7 +291,97 @@ function limitText(value: string, maxLength: number | undefined): string {
   )
 }
 
-function startTextSession<Row>(
+function readValue<Row>(
+  edit: GridColumnEdit<Row>,
+  row: Row,
+  typedKey?: string,
+): TextFields | PickerFields {
+  const query = typedKey ?? ''
+  switch (edit.kind) {
+    case 'text': {
+      assertValidMaxLength(edit.maxLength)
+      const previous = edit.value(row)
+      return {
+        kind: 'text',
+        previous,
+        draft:
+          typedKey === undefined
+            ? previous
+            : limitText(typedKey, edit.maxLength),
+        maxLength: edit.maxLength,
+        placeholder: edit.placeholder,
+        composing: false,
+      }
+    }
+    case 'options': {
+      if (edit.multiple === true) {
+        const previous = edit.value(row)
+        return { kind: 'options-multiple', previous, draft: previous, query }
+      }
+      const previous = edit.value(row)
+      return { kind: 'options-single', previous, draft: previous, query }
+    }
+    case 'person': {
+      if (edit.multiple === true) {
+        const previous = edit.value(row)
+        return { kind: 'person-multiple', previous, draft: previous, query }
+      }
+      const previous = edit.value(row)
+      return { kind: 'person-single', previous, draft: previous, query }
+    }
+  }
+}
+
+function validate<Row>(
+  value: TextFields | PickerFields,
+  edit: GridColumnEdit<Row>,
+): string | undefined {
+  switch (edit.kind) {
+    case 'text':
+      if (value.kind === 'text') return edit.validate?.(value.draft)
+      break
+    case 'options':
+      if (edit.multiple === true) {
+        if (value.kind === 'options-multiple')
+          return edit.validate?.(value.draft)
+      } else if (value.kind === 'options-single')
+        return edit.validate?.(value.draft)
+      break
+    case 'person':
+      if (edit.multiple === true) {
+        if (value.kind === 'person-multiple')
+          return edit.validate?.(value.draft)
+      } else if (value.kind === 'person-single')
+        return edit.validate?.(value.draft)
+      break
+  }
+  throw new Error('GRID_EDIT_KIND')
+}
+
+function keyOf(item: string | GridPerson | undefined) {
+  return typeof item === 'string' ? item : item?.memberId
+}
+function sameValue(
+  a: GridCellCommit['value'],
+  b: GridCellCommit['value'],
+): boolean {
+  if (Object.is(a, b)) return true
+  if (
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    a === null ||
+    b === null
+  )
+    return false
+  if ('memberId' in a || 'memberId' in b)
+    return 'memberId' in a && 'memberId' in b && a.memberId === b.memberId
+  return (
+    a.length === b.length &&
+    a.every((item, i) => keyOf(item) === keyOf(b.at(i)))
+  )
+}
+
+function startSession<Row>(
   snapshot: GridEditSnapshot<Row>,
   rowIndex: number,
   columnIndex: number,
@@ -271,34 +393,27 @@ function startTextSession<Row>(
   if (cell === undefined) return { state: idleEditSession, effects: [] }
   if (isCommitPending(snapshot.cellStatus?.(cell.rowId, cell.column.id)))
     return { state: idleEditSession, effects: [] }
-  assertValidMaxLength(cell.edit.maxLength)
-  const previous = cell.edit.value(cell.row)
-  const draft =
-    entry === 'typed' && typedKey !== undefined
-      ? limitText(typedKey, cell.edit.maxLength)
-      : previous
-  const error = cell.edit.validate?.(draft)
+  const fields = readValue(cell.edit, cell.row, typedKey)
+  const error = validate(fields, cell.edit)
   const effects: EditEffect[] = []
   if (moveActive) effects.push({ kind: 'move-active', rowIndex, columnIndex })
   effects.push(
     { kind: 'reveal', rowIndex, columnIndex },
-    { kind: 'focus-editor', selectAll: entry === 'replace-all' },
+    {
+      kind: 'focus-editor',
+      selectAll: fields.kind === 'text' && entry === 'replace-all',
+    },
   )
   return {
     state: {
       status: 'editing',
-      kind: 'text',
+      ...fields,
       rowIndex,
       columnIndex,
       rowId: cell.rowId,
       columnId: cell.column.id,
       header: cell.column.header,
       entry,
-      previous,
-      draft,
-      composing: false,
-      maxLength: cell.edit.maxLength,
-      placeholder: cell.edit.placeholder,
       error,
       underlyingChanged: false,
       focused: true,
@@ -308,27 +423,47 @@ function startTextSession<Row>(
 }
 
 function validateSessionDraft<Row>(
-  session: ActiveTextEditSession,
+  session: ActiveSession,
   snapshot: GridEditSnapshot<Row>,
-  draft: string,
 ): string | undefined {
   const column = snapshot.columns.find((c) => c.id === session.columnId)
-  if (column?.edit !== undefined) return column.edit.validate?.(draft)
+  if (column?.edit !== undefined) return validate(session, column.edit)
   return session.error
 }
 
-function commitEffect(session: ActiveTextEditSession): EditEffect | undefined {
-  if (Object.is(session.draft, session.previous)) return undefined
+function commitValue<K extends string, V>(
+  session: SessionBase & { kind: K; draft: V; previous: V },
+) {
   return {
-    kind: 'commit',
-    commit: {
-      kind: 'text',
-      rowId: session.rowId,
-      columnId: session.columnId,
-      value: session.draft,
-      previous: session.previous,
-    },
+    kind: session.kind,
+    rowId: session.rowId,
+    columnId: session.columnId,
+    value: session.draft,
+    previous: session.previous,
   }
+}
+function commitEffect(session: ActiveSession): EditEffect | undefined {
+  if (sameValue(session.draft, session.previous)) return undefined
+  switch (session.kind) {
+    case 'text':
+      return { kind: 'commit', commit: commitValue(session) }
+    case 'options-single':
+      return { kind: 'commit', commit: commitValue(session) }
+    case 'options-multiple':
+      return { kind: 'commit', commit: commitValue(session) }
+    case 'person-single':
+      return { kind: 'commit', commit: commitValue(session) }
+    case 'person-multiple':
+      return { kind: 'commit', commit: commitValue(session) }
+  }
+}
+
+function finish(session: ActiveSession): EditTransition {
+  const commit = commitEffect(session)
+  const effects: EditEffect[] = []
+  if (commit !== undefined) effects.push(commit)
+  effects.push({ kind: 'focus-table' })
+  return { state: idleEditSession, effects }
 }
 
 function clampActiveRow(rowIndex: number, rowCount: number): number {
@@ -340,12 +475,12 @@ function clampActiveColumn(columnIndex: number, columnCount: number): number {
 }
 
 function discardSession(
-  session: ActiveTextEditSession,
+  session: ActiveSession,
   header: string,
   moveTo?: { readonly rowIndex: number; readonly columnIndex: number },
 ): EditTransition {
   const effects: EditEffect[] = []
-  if (!Object.is(session.draft, session.previous))
+  if (!sameValue(session.draft, session.previous))
     effects.push({ kind: 'announce-discarded', header })
   if (moveTo !== undefined)
     effects.push({
@@ -377,7 +512,7 @@ function resolveRowById<Row>(
 }
 
 function syncActiveSession<Row>(
-  session: ActiveTextEditSession,
+  session: ActiveSession,
   snapshot: GridEditSnapshot<Row>,
 ): EditTransition {
   if (!snapshot.enabled) return discardSession(session, session.header)
@@ -434,19 +569,32 @@ function syncActiveSession<Row>(
     )
   }
 
-  assertValidMaxLength(column.edit.maxLength)
-  const nextUnderlying = column.edit.value(resolved.row)
-  const dirty = session.composing || !Object.is(session.draft, session.previous)
-  const underlyingDiffers = !Object.is(nextUnderlying, session.previous)
-
-  const nextPrevious =
-    underlyingDiffers && !dirty ? nextUnderlying : session.previous
-  const nextDraft = underlyingDiffers && !dirty ? nextUnderlying : session.draft
+  const incoming = readValue(
+    column.edit,
+    resolved.row,
+    session.kind === 'text' ? undefined : session.query,
+  )
+  if (incoming.kind !== session.kind)
+    return discardSession(session, column.header)
+  const composing = session.kind === 'text' && session.composing
+  const dirty = composing || !sameValue(session.draft, session.previous)
+  const underlyingDiffers = !sameValue(incoming.previous, session.previous)
   const nextUnderlyingChanged = underlyingDiffers && dirty
-  const nextError = session.composing
-    ? session.error
-    : column.edit.validate?.(nextDraft)
-
+  let next = session
+  if (underlyingDiffers && !dirty) next = { ...session, ...incoming }
+  else if (
+    session.kind === 'text' &&
+    incoming.kind === 'text' &&
+    (session.maxLength !== incoming.maxLength ||
+      session.placeholder !== incoming.placeholder)
+  ) {
+    next = {
+      ...session,
+      maxLength: incoming.maxLength,
+      placeholder: incoming.placeholder,
+    }
+  }
+  const nextError = composing ? session.error : validate(next, column.edit)
   const effects: EditEffect[] = moved
     ? [
         {
@@ -460,10 +608,7 @@ function syncActiveSession<Row>(
   if (
     !moved &&
     session.header === column.header &&
-    Object.is(session.previous, nextPrevious) &&
-    Object.is(session.draft, nextDraft) &&
-    session.maxLength === column.edit.maxLength &&
-    session.placeholder === column.edit.placeholder &&
+    session === next &&
     session.error === nextError &&
     session.underlyingChanged === nextUnderlyingChanged
   ) {
@@ -472,19 +617,36 @@ function syncActiveSession<Row>(
 
   return {
     state: {
-      ...session,
+      ...next,
       rowIndex: resolved.rowIndex,
       columnIndex: nextColumnIndex,
       header: column.header,
-      previous: nextPrevious,
-      draft: nextDraft,
-      maxLength: column.edit.maxLength,
-      placeholder: column.edit.placeholder,
       error: nextError,
       underlyingChanged: nextUnderlyingChanged,
     },
     effects,
   }
+}
+
+function toggle<T extends string | GridPerson>(
+  items: readonly T[],
+  item: T,
+): readonly T[] {
+  const rest = items.filter((candidate) => keyOf(candidate) !== keyOf(item))
+  return rest.length === items.length ? [...items, item] : rest
+}
+
+function applyPick<Row>(
+  session: PickerEditSession,
+  edit: GridColumnEdit<Row>,
+): EditTransition {
+  const error = validate(session, edit)
+  if (
+    error === undefined &&
+    (session.kind === 'options-single' || session.kind === 'person-single')
+  )
+    return finish(session)
+  return { state: { ...session, error }, effects: [] }
 }
 
 export function reduceEditSession<Row>(
@@ -498,7 +660,7 @@ export function reduceEditSession<Row>(
         if (event.columnIndex < 1) return { state: session, effects: [] }
         const column = snapshot.columns.at(event.columnIndex - 1)
         if (column?.rowHeader === true) return { state: session, effects: [] }
-        return startTextSession(
+        return startSession(
           snapshot,
           event.rowIndex,
           event.columnIndex,
@@ -508,7 +670,7 @@ export function reduceEditSession<Row>(
       case 'f2-key': {
         if (event.rowIndex < 0 || event.columnIndex < 1)
           return { state: session, effects: [] }
-        return startTextSession(
+        return startSession(
           snapshot,
           event.rowIndex,
           event.columnIndex,
@@ -518,7 +680,7 @@ export function reduceEditSession<Row>(
       case 'click-active-cell': {
         if (!event.wasActive || event.isLinkText === true)
           return { state: session, effects: [] }
-        return startTextSession(
+        return startSession(
           snapshot,
           event.rowIndex,
           event.columnIndex,
@@ -526,7 +688,7 @@ export function reduceEditSession<Row>(
         )
       }
       case 'click-affordance': {
-        return startTextSession(
+        return startSession(
           snapshot,
           event.rowIndex,
           event.columnIndex,
@@ -538,7 +700,7 @@ export function reduceEditSession<Row>(
       case 'printable-key': {
         if (!isPrintableEditKey(event.input))
           return { state: session, effects: [] }
-        return startTextSession(
+        return startSession(
           snapshot,
           event.rowIndex,
           event.columnIndex,
@@ -546,6 +708,10 @@ export function reduceEditSession<Row>(
           event.input.key,
         )
       }
+      case 'query':
+      case 'pick-option':
+      case 'pick-person':
+      case 'clear':
       case 'change':
       case 'enter':
       case 'escape':
@@ -560,7 +726,7 @@ export function reduceEditSession<Row>(
     }
   }
 
-  if (session.composing) {
+  if (session.kind === 'text' && session.composing) {
     if (
       event.type === 'enter' ||
       event.type === 'escape' ||
@@ -583,14 +749,73 @@ export function reduceEditSession<Row>(
     }
   }
   switch (event.type) {
+    case 'query':
+      return {
+        state:
+          session.kind === 'text' || session.query === event.query
+            ? session
+            : { ...session, query: event.query },
+        effects: [],
+      }
+    case 'pick-option': {
+      const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (
+        edit?.kind === 'options' &&
+        edit.choices.some(
+          (choice) => choice.id === event.id && choice.disabled !== true,
+        )
+      ) {
+        if (session.kind === 'options-single')
+          return applyPick({ ...session, draft: event.id }, edit)
+        if (session.kind === 'options-multiple')
+          return applyPick(
+            { ...session, draft: toggle(session.draft, event.id) },
+            edit,
+          )
+      }
+      return { state: session, effects: [] }
+    }
+    case 'pick-person': {
+      const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (edit?.kind === 'person') {
+        if (session.kind === 'person-single')
+          return applyPick({ ...session, draft: event.person }, edit)
+        if (session.kind === 'person-multiple')
+          return applyPick(
+            { ...session, draft: toggle(session.draft, event.person) },
+            edit,
+          )
+      }
+      return { state: session, effects: [] }
+    }
+    case 'clear': {
+      const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (
+        edit === undefined ||
+        edit.kind === 'text' ||
+        edit.allowClear !== true
+      )
+        return { state: session, effects: [] }
+      switch (session.kind) {
+        case 'text':
+          return { state: session, effects: [] }
+        case 'options-single':
+        case 'person-single':
+          return applyPick({ ...session, draft: null }, edit)
+        case 'options-multiple':
+        case 'person-multiple':
+          return applyPick({ ...session, draft: [] }, edit)
+      }
+    }
     case 'change': {
+      if (session.kind !== 'text') return { state: session, effects: [] }
       const composing = event.composing === true
       const draft = composing
         ? event.value
         : limitText(event.value, session.maxLength)
       const error = composing
         ? session.error
-        : validateSessionDraft(session, snapshot, draft)
+        : validateSessionDraft({ ...session, draft }, snapshot)
       if (
         composing === session.composing &&
         Object.is(draft, session.draft) &&
@@ -605,29 +830,34 @@ export function reduceEditSession<Row>(
     case 'enter': {
       if (!isEnterCommitAllowed(event.input, event.composing))
         return { state: session, effects: [] }
-      const error = validateSessionDraft(session, snapshot, session.draft)
+      const error = validateSessionDraft(session, snapshot)
       if (error !== undefined) {
         return {
           state: { ...session, error, focused: true },
           effects: [{ kind: 'focus-editor', selectAll: false }],
         }
       }
-      const commit = commitEffect(session)
-      const effects: EditEffect[] = []
-      if (commit !== undefined) effects.push(commit)
-      effects.push({ kind: 'focus-table' })
-      return { state: idleEditSession, effects }
+      return finish(session)
     }
     case 'escape': {
       if (isEscapeCancelledByIme(event.input, event.composing))
         return { state: session, effects: [] }
+
+      if (
+        session.kind === 'options-multiple' ||
+        session.kind === 'person-multiple'
+      ) {
+        return validateSessionDraft(session, snapshot) === undefined
+          ? finish(session)
+          : discardSession({ ...session, focused: true }, session.header)
+      }
       return {
         state: idleEditSession,
         effects: [{ kind: 'focus-table' }],
       }
     }
     case 'tab': {
-      const error = validateSessionDraft(session, snapshot, session.draft)
+      const error = validateSessionDraft(session, snapshot)
       if (error !== undefined) {
         return {
           state: { ...session, error, focused: true },
@@ -662,7 +892,7 @@ export function reduceEditSession<Row>(
       ) {
         return { state: session, effects: [] }
       }
-      const error = validateSessionDraft(session, snapshot, session.draft)
+      const error = validateSessionDraft(session, snapshot)
       if (error !== undefined) {
         return {
           state: { ...session, error, focused: true },
@@ -706,7 +936,7 @@ export function reduceEditSession<Row>(
           ],
         }
       }
-      const error = validateSessionDraft(session, snapshot, session.draft)
+      const error = validateSessionDraft(session, snapshot)
       if (error !== undefined) {
         return {
           state: { ...session, error, focused: true },
@@ -721,7 +951,7 @@ export function reduceEditSession<Row>(
         }
       }
       const commit = commitEffect(session)
-      const next = startTextSession(
+      const next = startSession(
         snapshot,
         event.rowIndex,
         event.columnIndex,
@@ -746,7 +976,7 @@ export function reduceEditSession<Row>(
       return { state: idleEditSession, effects }
     }
     case 'pointer-down-outside': {
-      const error = validateSessionDraft(session, snapshot, session.draft)
+      const error = validateSessionDraft(session, snapshot)
       if (error !== undefined) {
         return {
           state: { ...session, error, focused: false },

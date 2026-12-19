@@ -25,7 +25,7 @@ export type AvatarGroupProps = {
     memberId: string
     name: string
     src?: string | undefined
-    agent?: boolean
+    agent?: boolean | undefined
   }[]
   max?: number
   size?: AvatarSize

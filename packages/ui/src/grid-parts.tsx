@@ -1,6 +1,7 @@
 import type { OptionHue } from '@aster/tokens'
 import {
   ArrowUp,
+  ChevronDown,
   ChevronRight,
   CircleAlert,
   Pencil,
@@ -119,6 +120,7 @@ export function GridHint({
 }
 export function GridFrame({
   ref,
+  boundaryRef,
   sampleRef,
   number,
   children,
@@ -130,6 +132,7 @@ export function GridFrame({
   emptyText: string | undefined
   announcement?: string | undefined
   ref: Ref<HTMLDivElement>
+  boundaryRef?: Ref<HTMLDivElement> | undefined
   sampleRef: Ref<HTMLDivElement>
   number: string | undefined
   embedded?: boolean
@@ -182,6 +185,17 @@ export function GridFrame({
               : 'relative min-w-(--spacer-width)'
           }
         >
+          {boundaryRef && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none sticky top-0 h-0"
+            >
+              <div
+                ref={boundaryRef}
+                className="absolute start-(--pinned-start) top-0 h-(--grid-height) w-(--spacer-width) translate-y-(--row-y)"
+              />
+            </div>
+          )}
           {children}
         </div>
       </hints.Provider>
@@ -515,6 +529,10 @@ const bodyCell = cva(
         leading: 'w-(--column-width) cursor-default border-r px-1',
         start: 'w-(--column-width) cursor-default border-r px-2 text-left',
         end: 'w-(--column-width) cursor-default justify-end border-r px-2 text-end',
+        startPicker:
+          'w-(--column-width) cursor-pointer border-r px-2 text-left',
+        endPicker:
+          'w-(--column-width) cursor-pointer justify-end border-r px-2 text-end',
         startText: 'w-(--column-width) cursor-text border-r px-2 text-left',
         endText:
           'w-(--column-width) cursor-text justify-end border-r px-2 text-end',
@@ -551,9 +569,12 @@ function resolveBodyLayout(
   full: boolean,
   align: 'start' | 'end',
   editableText: boolean,
+  picker: boolean,
 ) {
   if (full) return 'full' as const
   if (leading) return 'leading' as const
+  if (picker)
+    return align === 'end' ? ('endPicker' as const) : ('startPicker' as const)
   if (editableText)
     return align === 'end' ? ('endText' as const) : ('startText' as const)
   return align === 'end' ? ('end' as const) : ('start' as const)
@@ -575,6 +596,7 @@ export function GridCell({
   readOnly = false,
   busy = false,
   invalid = false,
+  picker = false,
   editableText = false,
   align = 'start',
   onActivate,
@@ -593,6 +615,7 @@ export function GridCell({
   readOnly?: boolean | undefined
   busy?: boolean | undefined
   invalid?: boolean | undefined
+  picker?: boolean
   editableText?: boolean | undefined
   align?: 'start' | 'end' | undefined
   onActivate: () => void
@@ -637,6 +660,7 @@ export function GridCell({
     full,
     align,
     editableText && !editing && !busy,
+    picker && !editing && !busy,
   )
   const outline = invalid ? 'invalid' : active || editing ? 'active' : 'none'
   const cellClass = bodyCell({ surface, layout, outline })
@@ -710,10 +734,12 @@ export function GridErrorMarker() {
 }
 
 export function GridEditAffordance({
+  picker,
   active,
   onEdit,
 }: {
   active: boolean
+  picker: boolean
   onEdit: () => void
 }) {
   const [pressed, setPressed] = useState(false)
@@ -745,7 +771,7 @@ export function GridEditAffordance({
         active ? 'opacity-100' : 'group-hover:opacity-100 can-hover:opacity-0',
       )}
     >
-      <Pencil size="xs" />
+      {picker ? <ChevronDown size="xs" /> : <Pencil size="xs" />}
     </span>
   )
 }
@@ -911,7 +937,11 @@ export function GridOptions({
   overflowText,
   overflowLabel,
 }: {
-  options: readonly { label: string; hue: OptionHue }[]
+  options: readonly {
+    label: string
+    hue: OptionHue
+    variant?: 'subtle' | 'solid' | undefined
+  }[]
   width: number
   overflowText: (hidden: number) => string
   overflowLabel: (hidden: number) => string
@@ -926,10 +956,12 @@ export function GridOptions({
   const hidden = options.length - visible
   return (
     <div className="flex min-w-0 items-center gap-1">
-      {options.slice(0, visible).map(({ hue, label }, index) => (
+      {options.slice(0, visible).map(({ hue, label, variant }, index) => (
         <Fragment key={index}>
           <span className="inline-flex max-w-20 min-w-0">
-            <Tag hue={hue}>{label}</Tag>
+            <Tag hue={hue} variant={variant}>
+              {label}
+            </Tag>
           </span>
         </Fragment>
       ))}

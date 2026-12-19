@@ -895,13 +895,15 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
 
   const sharedVertical: GridSharedVertical = useMemo(
     () => ({
+      visibleHeight,
+      offsets: vertical.offsets,
       view: vertical.view,
       measureElement: vertical.axis.measureElement,
       scrollToIndex: vertical.axis.scrollToIndex,
       scrollToOffset: vertical.axis.scrollToOffset,
       revealItemSubRange: vertical.axis.revealItemSubRange,
     }),
-    [vertical.view, vertical.axis],
+    [visibleHeight, vertical.view, vertical.axis, vertical.offsets],
   )
 
   return {
@@ -1737,6 +1739,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
             formatCommitError={grid.formatCommitError}
             editDiscardedText={grid.editDiscardedText}
             conflictHintText={grid.conflictHintText}
+            editLabels={grid.editLabels}
             embedded={embedded}
           />
         )

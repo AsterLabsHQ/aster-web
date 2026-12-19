@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
 import { checkEditing } from './grid-editing'
+import { checkPickers, preparePickerState } from './grid-pickers'
 import { prepareGridState } from './grid-states'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
 const styles =
@@ -868,6 +869,43 @@ for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of [
+    'filter',
+    'chips',
+    'searching',
+    'failed',
+    'invalid',
+  ] as const) {
+    const name = ['grid-pickers', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--pickers&args=' +
+          args,
+      )
+      const scope = page.locator('#storybook-root [data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
+        'lang',
+        locale,
+      )
+      const grid = scope.getByRole('grid')
+      await pinFonts(page)
+      await preparePickerState(page, grid, locale, state)
+      const file = name + '.png'
+      await expect(grid).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of ['saves', 'invalid', 'conflict'] as const) {
     const name = ['grid-editable', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, browserName, storybook }, info) => {
@@ -2967,6 +3005,22 @@ async function flushScrollObservers(page: Page): Promise<void> {
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 
+  storyTest(
+    'grid picker interactions @smoke',
+    async ({ page, browserName, storybook }) => {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--pickers&args=theme:light;density:comfortable;locale:en',
+      )
+      await checkPickers(
+        page,
+        page.getByRole('grid'),
+        browserName,
+        reach,
+        settleScroll,
+      )
+    },
+  )
   storyTest(
     'grid hover hint never blocks scrolling @smoke',
     async ({ page, storybook }) => {
