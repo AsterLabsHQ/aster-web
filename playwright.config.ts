@@ -30,7 +30,15 @@ export default defineConfig({
     )
     .map((browserName) => ({
       name: browserName,
-      use: { browserName },
+      use: {
+        browserName,
+        // Partial raster blends old and new edge pixels, so the same page can
+        // differ by one color level depending on what was painted before.
+        launchOptions:
+          browserName === 'chromium'
+            ? { args: ['--disable-partial-raster'] }
+            : {},
+      },
       ...(browserName === 'chromium'
         ? {}
         : { testIgnore: '**/network.spec.ts' }),
