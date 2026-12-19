@@ -314,6 +314,17 @@ export function generateTicks(
   }
 }
 
+// A weekly day off repeats in the weeks around it. A holiday does not.
+function isWeeklyDayOff(
+  date: CalendarDate,
+  isNonWorking: (date: CalendarDate) => boolean,
+) {
+  let repeats = 0
+  for (let week = -4; week <= 4; week++)
+    if (week !== 0 && isNonWorking(addDays(date, week * 7))) repeats++
+  return repeats > 4
+}
+
 export function nonWorkingSpans(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
@@ -325,16 +336,19 @@ export function nonWorkingSpans(
   if (endSerial < startSerial) throw new RangeError('TIMELINE_INVALID_RANGE')
   const dayWidth = scaleDayWidth(scale)
   const mergeAdjacent = scale !== 'day'
+  // Below 4 px a day, weekends turn into a barcode that hides the holidays.
+  const weeklyShading = dayWidth >= 4
   const spans: TimelineSpan[] = []
   let spanStart: CalendarDate | null = null
   let spanStartSerial = 0
   let spanEnd: CalendarDate | null = null
   let spanEndSerial = 0
+  let spanVisible = false
 
   function flush() {
     if (spanStart === null || spanEnd === null) return
     const width = (spanEndSerial - spanStartSerial + 1) * dayWidth
-    if (width > 0) {
+    if (width > 0 && spanVisible) {
       spans.push({
         key: 'nw:' + formatCalendarDate(spanStart),
         start: spanStart,
@@ -345,6 +359,7 @@ export function nonWorkingSpans(
     }
     spanStart = null
     spanEnd = null
+    spanVisible = false
   }
 
   for (let serial = startSerial; serial <= endSerial; serial++) {
@@ -365,6 +380,7 @@ export function nonWorkingSpans(
         spanEnd = date
         spanEndSerial = serial
       }
+      spanVisible ||= weeklyShading || !isWeeklyDayOff(date, isNonWorking)
     } else {
       flush()
     }
