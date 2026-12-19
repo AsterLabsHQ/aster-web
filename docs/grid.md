@@ -12,7 +12,7 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
   - T2: dependencies and the critical path
   - T3: schedule editing
 
-This document holds the contracts for G1, G2 and T1. Later phases get their contracts when they start.
+This document holds the contracts for G1, G2, T1 and T2. Later phases get their contracts when they start.
 
 ## Decisions
 
@@ -841,8 +841,124 @@ The Editable story models an update to the first milestone, a result replacement
 - **Calendar year domain:** `calendar.ts` targets standard 4-digit Gregorian civil years (`0000`–`9999`). Signed negative years and 5+-digit years are outside the supported scheduling domain (`formatCalendarDate` pads to 4 characters without separate sign handling).
 - **Extreme lane and canvas extents:** Geometry bounds cap `--lane-height` at `65,536 px` (above ~2,047 simultaneously overlapping sub-lanes in comfortable density) and horizontal/vertical canvas coordinates at `16,777,216 px`. Coordinate rebasing is deferred until larger extents are needed.
 
-The T2 and T3 contracts follow after T1 ships. They cover these server needs:
+## T2: dependencies and the critical path
 
-- dependencies typed FS, SF and FF, with routing in a Worker;
-- the critical path computed on the server;
-- schedule edits through preview and then confirm, with the confirmation bound to the preview hash.
+T2 draws dependency lines between the bars of item rows and marks the critical path. It is read-only: T3 adds creating, changing and removing dependencies. Lane rows (people schedule) have no dependency lines.
+
+### Backend requirements
+
+The client draws what it is given and derives no scheduling result. For the current result, the server supplies:
+
+- **Dependencies** with a stable ID, a kind (`finish_to_start`, `finish_to_finish` or `start_to_finish`), both endpoints, whether the line is critical, and whether the current schedule breaks it. Working-day offsets and calendars decide that, so the client cannot.
+- **Endpoints** with the bar ID, its dates, and its display row index in the current result. An endpoint outside the result (filtered out, collapsed, or in another project) has a title and no row index.
+- **The critical path** as one flag for each bar, plus the total float and whether the calculation is partial. The caller formats the float and the partial notice.
+
+### Public API
+
+```ts
+type TimelineDependencyKind =
+  'finish-to-start' | 'finish-to-finish' | 'start-to-finish'
+
+type TimelineEndpoint =
+  | {
+      readonly barId: string
+      readonly row: number // zero-based display row in the current result
+      readonly start: CalendarDate
+      readonly end: CalendarDate
+      readonly milestone?: boolean | undefined
+    }
+  | { readonly barId: string; readonly row?: undefined }
+
+type TimelineDependency = {
+  readonly id: string
+  readonly kind: TimelineDependencyKind
+  readonly from: TimelineEndpoint // predecessor
+  readonly to: TimelineEndpoint // successor
+  readonly violated: boolean
+  readonly critical: boolean
+}
+
+// Replaces the plain `dependencies` text of TimelineBarDetail.
+type TimelineBarLink = {
+  readonly dependencyId: string
+  readonly title: string // the other bar
+  readonly relationText: string // such as "Finish to start, 2 days later"
+  readonly violatedText?: string | undefined
+  readonly target?: { readonly barId: string; readonly row: number } | undefined
+}
+
+type TimelineBarDetail = {
+  // ...
+  readonly predecessorsLabel: string
+  readonly predecessors: readonly TimelineBarLink[]
+  readonly successorsLabel: string
+  readonly successors: readonly TimelineBarLink[]
+  readonly noLinksText: string
+  readonly criticalLabel?: string | undefined // field name, when the path is shown
+  readonly criticalText?: string | undefined // such as "Critical, no float"
+}
+
+// TimelineBar
+readonly critical?: boolean | undefined
+
+// TimelineItemProps
+readonly dependencies?: readonly TimelineDependency[] | undefined
+```
+
+- **The caller owns both switches.** Showing dependencies means passing `dependencies`. Showing the critical path means setting `critical` on bars and dependencies. The package has no toggle state, and the story puts both toggles in `toolbar`.
+- **One source for dates.** When an endpoint's row is loaded, its dates must equal its bar's dates. Otherwise the line would miss the bar, so `Timeline` throws `TIMELINE_DEPENDENCY_DATES`. An endpoint row outside `0..rowCount - 1` throws `TIMELINE_DEPENDENCY_ROW`, and a duplicate ID throws `TIMELINE_DEPENDENCY_ID`. While a new `resultKey` or `layoutRevision` is loading, the caller passes the new result's dependencies together with its rows.
+- **`TimelineLaneProps` has `dependencies?: never`.**
+
+### Which lines are drawn
+
+- A line is drawn when at least one endpoint row is in the mounted window. A line that only passes through the window is drawn when it is highlighted or critical.
+- An endpoint outside the result draws a 16 px stub that ends in a small open circle at its known side.
+- An endpoint outside `rangeStart..rangeEnd` ends at the edge of the canvas, without an arrowhead when it is the successor.
+- Selecting the lines is linear in the number of dependencies. Scrolling inside the mounted window neither selects nor routes again.
+
+### Routing (`packages/timeline/src/routing.ts`)
+
+`routeDependency` is a pure function from two endpoint boxes, the kind and the row boundaries to a list of points. A second pure function turns the points into an SVG path with 4 px rounded corners. Both have unit tests.
+
+- Lines are orthogonal. They leave and enter horizontally with a lead of at least 8 px, and the arrowhead touches the successor's edge at its vertical center.
+- **Sides.** Finish-to-start runs from the end side to the start side, finish-to-finish from end to end, and start-to-finish from start to end. A milestone uses the points of its diamond.
+- **Direct route.** When the successor's side is at least 16 px beyond the predecessor's side, the line has one vertical segment, placed 8 px before the successor. Lines that share a successor therefore share their last segments.
+- **Detour.** Otherwise the line leaves by its lead, turns along the boundary next to the predecessor's row in the direction of the successor, and then enters. It never runs back through either bar.
+- **Same row.** Both endpoints in one row use the boundary below that row.
+- Coordinates are whole pixels for horizontal and vertical segments, offset by half a pixel for odd stroke widths, so that lines stay sharp.
+
+There is no Worker. The window limits the work to the mounted rows: routing 500 lines must take less than 4 ms in the unit benchmark, and a Worker would add a frame of delay and stale lines while scrolling.
+
+### Drawing
+
+- One SVG lies in the calendar canvas, above the non-working shading and the today line and below the bars. It moves with the canvas, so scrolling never repositions it. It covers the mounted rows only, and its coordinates start at its own corner, so they stay exact far down the list.
+- The SVG is `aria-hidden` and takes no pointer events. The detail card carries the same information in text.
+- **Line looks.** Color and weight show the critical path, and dashes show a broken dependency. The two combine, and neither relies on color alone.
+
+| State                 | Stroke                            |
+| --------------------- | --------------------------------- |
+| Normal                | 1 px `timeline-link`              |
+| Highlighted           | 2 px `ring`                       |
+| Critical              | 2 px `timeline-critical`          |
+| Violated              | dashed `4 3`, 1 px `warning-text` |
+| Violated and critical | dashed, 2 px `timeline-critical`  |
+
+- **Highlight.** The direct predecessors and successors of the hovered bar, or of the active bar while the pane has keyboard focus, are highlighted. Highlighted lines draw last. The other lines fade to 40% opacity only while a bar is highlighted. The change takes `duration-fast`, and is instant under `prefers-reduced-motion`.
+- **Critical bars** get a 2 px `timeline-critical` outline inside their box, and critical milestones get it around the diamond. The type edge, text and focus outline keep their places. A dimmed bar keeps its critical outline.
+- New tokens `timeline-link` and `timeline-critical` reach 3:1 on every surface under the canvas: `rows`, `timeline`, `timeline-nonworking`, `table-row-hover` and `table-row-selected`. `timeline-critical` also reaches 3:1 on `timeline-bar`, `sunken` and `card`. Each has a failing mutation.
+
+### Detail card and keyboard
+
+- The card lists predecessors and successors, each with its title, its relation text and, when broken, a warning icon with `violatedText`. Long lists scroll inside the card.
+- A link with a `target` is a button. Pressing it closes the card, makes that bar active, reveals it on both axes and focuses the timeline pane. If its row is not loaded yet, the move uses the same bound pending move as the arrow keys. A link without a `target` is plain text.
+- `accessibleName` and `accessibleDescription` still come from the caller and mention the critical state and the number of dependencies.
+
+### Stories and tests
+
+- **Stories:** `Dependencies` shows every kind, a detour, several lines into one successor, a milestone, a broken dependency, an endpoint outside the result and one outside the range, with toolbar toggles for dependencies and the critical path. Both are on at first. `PlanGantt` and the other stories keep their screenshots.
+- **Unit tests:** every kind in both vertical directions, direct and detour, same row, milestones, range edges, rounded corners shorter than their radius, line selection for the mounted window, the three assertions and the benchmark.
+- **Browser flow in three engines:** lines end at the painted edges of their bars at two scales, after scrolling to the middle of 10,000 rows, after a density switch and after a pane resize. Bars stay clickable through and beside lines. Hover and keyboard focus highlight the right lines. A link button moves to a loaded and to an unloaded row. Both toggles work.
+
+## T3: schedule editing
+
+The T3 contract follows after T2 ships. Schedule edits go through preview and then confirm, with the confirmation bound to the preview hash.
