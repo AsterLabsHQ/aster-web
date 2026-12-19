@@ -11,8 +11,9 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
   - T1: read-only timeline (done)
   - T2: dependencies and the critical path
   - T3: schedule editing
+  - T4: dependency editing on the canvas
 
-This document holds the contracts for G1, G2, T1 and T2. Later phases get their contracts when they start.
+This document holds the contracts for G1, G2 and T1 to T3. Later phases get their contracts when they start.
 
 ## Decisions
 
@@ -843,7 +844,7 @@ The Editable story models an update to the first milestone, a result replacement
 
 ## T2: dependencies and the critical path
 
-T2 draws dependency lines between the bars of item rows and marks the critical path. It is read-only: T3 adds creating, changing and removing dependencies. Lane rows (people schedule) have no dependency lines.
+T2 draws dependency lines between the bars of item rows and marks the critical path. It is read-only: T4 adds creating, changing and removing dependencies. Lane rows (people schedule) have no dependency lines.
 
 ### Backend requirements
 
@@ -963,4 +964,108 @@ There is no Worker. The window limits the work to the mounted rows: routing 500 
 
 ## T3: schedule editing
 
-The T3 contract follows after T2 ships. Schedule edits go through preview and then confirm, with the confirmation bound to the preview hash.
+T3 changes the dates of bars on item rows. The server calculates every result. The client sends what the person asked for, shows the proposal, and applies exactly that proposal. Creating and removing dependencies on the canvas is T4. Moving work between people on lane rows gets its own contract.
+
+### Backend requirements
+
+- **Preview** takes one change and returns every affected bar with its current and proposed dates, the reason, and an opaque token that binds the request to the plan it was calculated from.
+- **Apply** takes the token and fails as stale when the plan has changed. It returns a receipt for undo.
+- **Permission** for each bar, so that the client offers editing only where it can succeed. Members who may edit an item may reschedule it.
+
+### Public API
+
+The caller owns the requests. `Timeline` owns the pointer and the date picker, reports what the person asked for, and draws what it is given.
+
+```ts
+type TimelineScheduleChange = {
+  readonly barId: string
+  readonly part: 'bar' | 'start' | 'end' // what the person moved
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+}
+
+type TimelineProposedBar = {
+  readonly barId: string
+  readonly row?: number | undefined // absent outside the current result
+  readonly start: CalendarDate
+  readonly end: CalendarDate
+  readonly title: string
+  readonly fromText: string // such as "Dec 2 → Dec 6"
+  readonly toText: string
+  readonly reasonText?: string | undefined // such as "Follows Prepare the release plan"
+}
+
+type TimelineProposal = {
+  readonly change: TimelineScheduleChange
+  readonly status: 'loading' | 'review' | 'applying' | 'failed'
+  readonly statusText: string // "Checking the plan…", "5 items move, the plan ends 2 days later"
+  readonly bars: readonly TimelineProposedBar[] // empty while loading
+}
+
+type TimelineScheduling = {
+  readonly proposal?: TimelineProposal | undefined
+  readonly onChange: (change: TimelineScheduleChange) => void
+  readonly onApply: () => void
+  readonly onCancel: () => void
+  readonly formatDraft: (start: CalendarDate, end: CalendarDate) => string
+  readonly labels: TimelineSchedulingLabels
+  readonly dates: TimelineGridDatesConfig
+}
+
+// TimelineBar
+readonly editable?: boolean | undefined
+
+// TimelineItemProps. TimelineLaneProps has `scheduling?: never`.
+readonly scheduling?: TimelineScheduling | undefined
+```
+
+- **Applying without a question.** `needsReview(change, proposal)` is a pure export. It is false when the proposal contains only the changed bar, with the dates that the change asked for. The caller then applies at once. In every other case it shows the proposal with status `review`.
+- **Stale.** The caller asks for a new preview of the same change and shows it for review, with a `statusText` that says why. It never applies a proposal that the person has not seen.
+- **After applying** the caller delivers the new rows and removes `proposal` in one update. Undo belongs to the caller's toast.
+- **One change at a time.** While `proposal` is set, bars cannot be dragged and the date picker does not open. The caller marks the date cells of the table as pending.
+- `Timeline` throws `TIMELINE_PROPOSAL_ROW` for a proposed row outside `0..rowCount - 1`, and `TIMELINE_PROPOSAL_BAR` when a loaded row holds another bar or the same bar is proposed twice.
+
+### Drafts (`packages/timeline/src/schedule.ts`)
+
+`draftSchedule` is a pure function from a bar, the moved part, the distance in days and the work calendar to new dates.
+
+- **Moving** a bar keeps its number of working days. Its start goes to a working day.
+- **Moving one end** changes only that end. The end goes to a working day and never passes the other end. The shortest bar has one working day.
+- An edge that would land on a non-working day goes on to the next working day in the direction of the drag.
+- A milestone only moves, to a working day.
+- A bar whose dates hold no working day moves by calendar days and cannot be resized.
+- The result stays inside `rangeStart..rangeEnd` on the side that moves.
+
+The draft is an estimate for the person who drags. The proposal decides, and can differ.
+
+### Dragging
+
+- Mouse and pen only. Touch scrolls the canvas, and the detail card offers the dates.
+- **Zones.** The last 8 px at each end of a bar resize it, if at least 12 px are left to move it. A narrower bar only moves. An end outside the visible range has no zone. On hover, an editable bar shows a grip at each end and the matching cursor.
+- A drag starts after 4 px. Before that, the press is a click and opens the detail card as it does today. A drag closes the card and keeps it closed until the pointer has left the bar after the drop.
+- The bar follows the pointer in whole days at every scale. Its old place stays visible as an outline, and a label at the bar shows `formatDraft`. The dependency lines of the bar follow it.
+- Near the left or right edge of the pane, the canvas scrolls, faster closer to the edge. It stops at the end of the range.
+- Nothing is sent while dragging. Dropping on new dates calls `onChange`. Dropping on the old dates does nothing.
+- `Escape`, a lost pointer, a canceled pointer, a new `resultKey` and a bar that is no longer editable put the bar back.
+
+### Dates by keyboard and by single clicks
+
+No action needs a drag.
+
+- `F2` on the active bar opens the date picker of the table at the bar, with the bar's dates. It has the same keys, checks and messages as a date cell. `Enter` calls `onChange`, and `Escape` closes it. Both return focus to the pane by the rule for edit sessions.
+- The detail card of an editable bar has an **Edit dates** button that closes the card and opens the same picker.
+- A milestone has one date. Its picker shows one field, and picking a day calls `onChange`. `DateRangePicker` gets a `single` mode for this.
+
+### Reviewing a proposal
+
+- Every affected bar shows its proposed place with the `selected` fill and a `primary` edge, and its old place as a dashed `border-strong` outline. The dependency lines follow the proposed places. Their critical and violated looks stay as delivered.
+- A strip at the bottom of the timeline shows `statusText`, a **Changes** button, **Cancel** and **Apply**. It is a `region` after the panes in tab order. `loading` and `applying` show a spinner, and `applying` disables the buttons. `failed` uses `destructive-text` and offers only Cancel.
+- **Changes** opens a list of the proposed bars with title, old dates, new dates and reason. An entry with a row moves to its bar, like the links of the detail card, and the list scrolls when it is long.
+- `statusText` is announced when it changes. Focus stays where it is. `Escape` in the pane cancels a proposal that is loading, in review or failed.
+- Bars move to a proposed place, and back, in `duration-base`. The move is instant under `prefers-reduced-motion`. A dragged bar follows the pointer without a transition.
+
+### Stories and tests
+
+- **Story `Reschedule`**: the plan of `Dependencies` with a simulated server that moves successors, a toolbar button that makes the next preview fail, and one that makes the next apply stale. One bar is not editable.
+- **Unit tests** for `draftSchedule` (each part, both directions, weekends, holidays, adjusted working days, milestones, range ends, a bar without working days), `needsReview`, the drag state and the assertions.
+- **Browser flow in three engines**: move, resize each end, a click that stays a click, a cancel by `Escape`, scrolling at the edge, a narrow bar, the picker by `F2` and from the card, review, apply, cancel, stale and failed.
