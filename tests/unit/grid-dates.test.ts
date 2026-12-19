@@ -78,7 +78,7 @@ const inside = {
   columnIndex: 2,
 } as const
 const outside = { type: 'pointer-down-outside' } as const
-const focus = { kind: 'focus-table' }
+const focus = { kind: 'focus-table', origin: 'keyboard' }
 const discard = { kind: 'announce-discarded', header: 'Schedule' }
 const commit = {
   kind: 'commit',
@@ -180,6 +180,11 @@ describe('date range editing', () => {
     }
   })
   it('keeps picks local until Enter on End and elides equal civil dates', () => {
+    const pressed = step(idleEditSession, { type: 'click-affordance', ...pos })
+    expect(step(pressed.state, input(complete, last, true)).effects).toEqual([
+      commit,
+      { kind: 'focus-table', origin: 'pointer' },
+    ])
     const first = step(opened, input(last, ''))
     expect(first.effects).toEqual([])
     expect(first.state).toMatchObject({ draft: { start: end } })
@@ -254,7 +259,7 @@ describe('date range editing', () => {
     expect(step(dirty, inside).effects).toEqual([
       commit,
       { kind: 'move-active', rowIndex: 0, columnIndex: 2 },
-      focus,
+      { kind: 'focus-table', origin: 'pointer' },
     ])
     expect(step(dirty, outside).effects).toEqual([commit])
     expect(step(dirty, { type: 'escape' })).toEqual({

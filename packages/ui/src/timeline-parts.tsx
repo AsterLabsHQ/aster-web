@@ -874,7 +874,7 @@ export function TimelinePane({
   function focusPane(event: PointerEvent<HTMLTableElement>) {
     if (event.button !== 0 || event.target === event.currentTarget) return
     event.preventDefault()
-    event.currentTarget.focus({ preventScroll: true })
+    event.currentTarget.focus({ preventScroll: true, focusVisible: false })
   }
 
   function handleFocus(event: FocusEvent<HTMLTableElement>) {

@@ -42,8 +42,8 @@ type Part<T extends HTMLElement> = { ref?: Ref<T>; children: ReactNode }
 function usePartFocus<T extends HTMLElement>() {
   const [node, setNode] = useState<T | null>(null)
   const ref = useMemo(() => ({ current: node }), [node])
-  function focus() {
-    node?.focus({ preventScroll: true })
+  function focus(focusVisible = true) {
+    node?.focus({ preventScroll: true, focusVisible })
   }
   return { ref, node, attach: setNode, focus }
 }
