@@ -33,7 +33,12 @@ const galleries = [
   'surfaces',
   'icons',
 ].map((name) => 'foundation-' + name)
-const smokeProbes = ['motion @smoke', 'motion-reduce @smoke']
+const smokeProbes = [
+  'motion @smoke',
+  'motion-reduce @smoke',
+  'timeline hover card never blocks scrolling @smoke',
+  'timeline hover waits for the pointer after a scroll @smoke',
+]
 const probes = ['missing font subset', 'component interactions', ...smokeProbes]
 const gridStories = ['work-items', 'grouped', 'tree', 'loading', 'empty']
 const grid = existsSync('packages/grid/package.json')
