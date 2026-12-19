@@ -13,9 +13,12 @@ updates:
         patterns: ['storybook', '@storybook/*']
       vitest:
         patterns: ['vitest', '@vitest/*']
-    # The Node types follow the runtime's major version.
     ignore:
+      # The Node types follow the runtime's major version.
       - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # The React Compiler plugin still builds on Babel 7.
+      - dependency-name: '@babel/core'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
