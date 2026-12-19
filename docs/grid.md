@@ -220,8 +220,9 @@ The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes th
   | Home and End           | Row start and end                                                                                                                                                 |
   | Ctrl+Home and Ctrl+End | First column header (reset both scroll axes) and last cell                                                                                                        |
   | Page Up and Page Down  | Move by the visible row count                                                                                                                                     |
-  | Space                  | On an item row, toggle its selection                                                                                                                              |
-  | Shift+Space            | Select the row                                                                                                                                                    |
+  | Space                  | Toggle the selection of the row, or of all rows in a range. On the header checkbox, select or clear every row                                                     |
+  | Shift+Space            | Select the row, or all rows in a range                                                                                                                            |
+  | Ctrl+A                 | Select every row of the result                                                                                                                                    |
   | Enter                  | Open the column header menu, toggle a group, open a link (including a linked parent), or toggle a non-link expandable title                                       |
   | F2                     | On a column header cell, focus its resize separator (or the title separator from the selection header); on a body cell, edit when editable (no-op when read-only) |
   | Left and Right         | On a tree row header cell, collapse and expand first, then move                                                                                                   |
@@ -791,12 +792,15 @@ G3 works on many cells at once. It ships in three pull requests:
 
 - **G3a:** cell ranges and copying, in read-only grids too.
 - **G3b:** clearing, cutting, pasting, filling, and undo.
-- **G3c:** selecting every row of the result, `Shift`-click on row checkboxes, and the bulk action bar. It gets its contract when it starts.
+- **G3c:** selecting every row of the result, `Shift`-click on row checkboxes, and the bulk action bar.
 
 ### Backend requirements
 
 - **Write many cells in one request.** Each row has its own values and its own revision. The request succeeds or fails as a whole and names the cause for each refused cell. One request covers at least 500 rows.
 - **Resolve names.** Find people by a list of exact names in one request, so that pasted text can become people.
+- **Act on a whole result.** Every bulk endpoint takes a list of ids, or a result token with exceptions. The token names one query at one point in time, so that rows added later are not touched.
+- **Run large actions as a job** with progress, an outcome for each refused row, and a way to cancel.
+- **List the ids of an interval** of a result without the rows themselves.
 
 ### Ranges (G3a)
 
@@ -929,11 +933,79 @@ Before writing, find each row and column by id again. Follow a moved row if its 
 - An undo is an ordinary write with the value it expects. The server refuses it when someone has changed the cell since, and the caller says so.
 - The shortcuts work while the table has focus, and on the Gantt pane when its table is editable. An open editor keeps the browser's own undo. `historyKey` is the pure export that reads them.
 
+### Selecting rows (G3c)
+
+A result can have more rows than the page has loaded. So a selection is either a list of rows, or the whole result without some rows.
+
+```ts
+type GridSelection =
+  | { readonly mode: 'some'; readonly ids: ReadonlySet<string> }
+  | { readonly mode: 'all'; readonly except: ReadonlySet<string> }
+
+// GridCommonProps
+readonly selection: GridSelection
+readonly onSelectionChange: (selection: GridSelection) => void
+readonly itemCount: number // item rows of the whole result, without groups
+readonly rowIds: (
+  start: number,
+  end: number,
+  signal: GridSearchSignal,
+) => Promise<readonly string[]> // item rows of a half-open interval of display rows
+readonly selectAllLabel: string // replaces `selectionHeader`
+```
+
+- **Header checkbox.** It replaces the icon in the header of the selection column. It is checked when every row of the result is selected: `all` without exceptions, or `some` when every row is loaded and in `ids`. It is clear for an empty selection and mixed for every other one. Pressing a clear or mixed box selects the whole result. Pressing a checked box clears the selection. `Space` and `Enter` on the header cell do the same. An empty result disables it.
+- **`Ctrl` + `A`** selects the whole result while the table has focus.
+- **`Shift`-click on a row checkbox** gives every row from the last clicked checkbox to this one the new state of the clicked row. It never moves the range of cells. The last clicked checkbox is remembered by row id and index. Without one, when that row has moved, or after a new `resultKey`, it is an ordinary click.
+- **Rows that are not loaded.** If a row in between is not loaded, the grid asks `rowIds` once for the whole interval. After 300 ms the clicked checkbox shows a spinner. Another change of the selection, `Escape` and a new `resultKey` cancel the request. A rejected request leaves the selection as it is. The caller reports the failure, because it made the request.
+- **`Space` with a range of cells** gives all item rows of the range one state: selected, or cleared if all of them were selected. `Shift` + `Space` always selects them. So `Shift` + arrow and then `Space` is the keyboard path for neighboring rows.
+- **Normal form.** `all` with every row as an exception becomes an empty `some`. `some` never becomes `all` by itself, because rows can be added to the result.
+- **A new result.** `all` stands for one result. The caller replaces it with an empty `some` in the update that changes `resultKey`. The ids of `some` stay selected when a filter hides them, and the bar says how many are hidden.
+- `isSelected(selection, rowId)` and `selectedCount(selection, itemCount)` are pure exports.
+
+### The bulk bar (G3c)
+
+```ts
+type BulkAction = {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly tone?: 'destructive' | undefined
+  readonly disabledReason?: string | undefined
+  readonly onSelect: () => void
+}
+
+type GridBulkBar = {
+  readonly label: string // names the toolbar
+  readonly countText: string // "12 selected", "All 1,240 selected", "12 selected, 3 hidden"
+  readonly actions: readonly BulkAction[] // in order of importance
+  readonly moreLabel: string
+  readonly clearLabel: string
+  readonly busyText?: string | undefined
+}
+
+// GridCommonProps
+readonly bulkBar?: GridBulkBar | undefined
+```
+
+- **Place.** `BulkBar` in `packages/ui` floats 16 px above the bottom edge of the grid, centered, on the `popover` surface with its border and shadow. It is open while the selection is not empty. In a timeline it belongs to the whole frame and not to the table beside the bars.
+- **It covers no row for good and moves none.** A grid with `bulkBar` always keeps the height of the bar plus 32 px free after its last row, whether the bar is open or not. The status of a paste moves above the open bar.
+- **Content.** `countText`, a divider, up to five actions with icon and label, a menu with the others, and an icon button that clears the selection. Destructive actions always sit in the menu, below a separator. Without any action for the menu there is no menu button. When the bar would be wider than the grid less 32 px, the last visible actions move into the menu until it fits. This is settled before the bar is painted.
+- **Motion.** It comes in with opacity and an 8 px rise in `duration-base`, and leaves in `duration-fast` with its last content. Under `prefers-reduced-motion` only the opacity changes.
+- **Keyboard.** It is a `toolbar` directly after the table in tab order, with one tab stop. Arrow keys, `Home` and `End` move inside it. `Escape` returns to the table. When the bar closes with the focus inside, the focus goes to the table.
+- **Screen readers.** `countText` is announced when the bar opens, and again once it has stopped changing for 400 ms. Closing is silent.
+- **Busy.** With `busyText` the bar shows a spinner and this text in place of the count, and every action and the clear button are disabled but stay focusable. Row checkboxes keep working.
+- **A disabled action** stays focusable and shows its reason as a hint, in the bar and in the menu.
+
+The grid only selects. Every bulk action belongs to the caller: it asks the server what would change, shows that, and applies it after the person has agreed.
+
 ### Stories and tests
 
 - **Story `Ranges`** (G3a): a read-only grid with groups, pinned columns and rows that load on demand.
 - **Story `Clipboard`** (G3b): the plan of `Editable` with every kind of column, read-only and pending cells, a name that matches two people, undo and redo buttons and a message that reports skipped cells.
-- **Unit tests:** range moves from every corner, loaded rows, group rows and the limit; the three formats and the parser, including quoted cells, `\r\n` and a trailing line break as Excel writes it; paste placement; every text conversion; skipped reasons; `invertCells` and `createHistory`.
+- **Story `Bulk`** (G3c): 1,240 items in groups that load on demand, a filter that hides selected rows, more actions than fit, a destructive, a disabled and a slow action, and a message that reports the ids or exceptions each action received.
+- **Unit tests:** range moves from every corner, loaded rows, group rows and the limit; the three formats and the parser, including quoted cells, `\r\n` and a trailing line break as Excel writes it; paste placement; every text conversion; skipped reasons; `invertCells` and `createHistory`; every change of a `GridSelection`, its normal form and counts, also for `all` with exceptions.
+- **Browser flows for rows:** the header checkbox, `Shift`-click across loaded and unloaded rows, canceling that request, `Space` with a range, the bar by keyboard, its menu in a narrow grid, and the focus after clearing.
 - **Browser flows:** ranges by mouse and keyboard, with scrolling at both edges, and links, in three engines. Copy and paste with real keys in Chromium, also while other text on the page is selected. Playwright's Firefox does not press the browser's own copy key, and its WebKit for Windows reads an empty clipboard back, so both get synthetic events. Copying to and from Excel, and between tabs in Firefox and Safari, stays a manual release check.
 
 ## T1: read-only timeline
