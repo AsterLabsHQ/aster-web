@@ -76,6 +76,11 @@ function referencePairs(expanded) {
     3,
   )
   requirePairs('invalid', rows, 3)
+  requirePairs('ring invalid', 'selected', 3)
+  requirePairs(
+    'card-foreground muted-foreground destructive-text warning-text success-text info-text',
+    'selected',
+  )
   for (const pair of baseline)
     assert.ok(actual.has(pair), 'TOKEN_PAIRS contrast.json:1 restore ' + pair)
 }
@@ -245,11 +250,18 @@ export function fixtures(palette, themes) {
     'timelineMarkFocus',
     'scrollbarThumb',
     'scrollbarThumbHover',
+    'gridRangeOutline',
     'gridEditingOutline',
     'gridInvalidOutline',
     'gridPendingDot',
   ])
-  assert.deepEqual(config.control.on.invalid, ['fields', 'rows'])
+  assert.deepEqual(config.control.on.invalid, ['fields', 'rows', 'selected'])
+  assert.deepEqual(config.control.states.gridRangeOutline, [
+    'ring',
+    'card',
+    'rows',
+    'selected',
+  ])
   for (const [state, foreground] of [
     ['gridEditingOutline', 'ring'],
     ['gridInvalidOutline', 'invalid'],
@@ -259,6 +271,7 @@ export function fixtures(palette, themes) {
       foreground,
       'fields',
       'rows',
+      ...(state === 'gridEditingOutline' ? [] : ['selected']),
     ])
   }
   assert.deepEqual(config.control.states.sectionTabIndicator, [
@@ -314,10 +327,24 @@ export function fixtures(palette, themes) {
       { ...palette, [role]: palette[role].with(index, palette[base][index]) },
       themes,
     )
-  assert.throws(
-    () => same('card-foreground', 'card', 0),
-    /TOKEN_CONTRAST contrast.json:1 light card-foreground on card 1\.0000/,
-  )
+  for (const base of ['card', 'selected']) {
+    assert.throws(
+      () =>
+        contrast(
+          { ...palette, 'card-foreground': palette[base] },
+          themes,
+          expanded.filter(
+            (pair) => pair.fg === 'card-foreground' && pair.bg === base,
+          ),
+        ),
+      {
+        message:
+          'TOKEN_CONTRAST contrast.json:1 light card-foreground on ' +
+          base +
+          ' 1.0000 < 4.5 adjust the token values',
+      },
+    )
+  }
   for (const [index, theme] of themes.entries()) {
     assert.throws(() => same('secondary-hover', 'secondary', index), {
       message: `TOKEN_HOVER contrast.json:1 ${theme} distinguish secondary-hover from secondary`,

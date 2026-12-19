@@ -17,6 +17,7 @@ import {
   scheduleStory,
 } from './timeline-schedule'
 import { checkEditing, expectActive } from './grid-editing'
+import { checkCopy, checkRanges, prepareRange } from './grid-ranges'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
   checkOptionPickers,
@@ -692,10 +693,19 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await link.hover()
     await page.mouse.down()
     try {
-      await expect(opened).toBeVisible()
+      await expect(opened).toHaveCount(0)
     } finally {
       await page.mouse.up()
     }
+    await expect(opened).toBeVisible()
+    await key('Shift+ArrowRight')
+    await expect(first).toHaveAttribute('aria-expanded', 'true')
+    await expect(first.locator('[aria-colindex="3"]')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await key('Shift+ArrowLeft')
+    await expect(first).toHaveAttribute('aria-expanded', 'true')
   }
   if (name === 'grid-grouped-dark-compact-en') {
     await expect(title).toHaveAttribute('aria-sort', 'descending')
@@ -883,10 +893,38 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   await assertUnzoomedViewport(page)
 }
+const rangesStory =
+  '/iframe.html?viewMode=story&embed=true&id=ui-grid--ranges&args='
 for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of ['range', 'selected-rows'] as const) {
+    const name = ['grid-ranges', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(storybook + rangesStory + args)
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      const grid = scope.getByRole('grid')
+      await pinFonts(page)
+      await prepareRange(page, grid, state)
+      await checkFonts(root, grid)
+      const file = name + '.png'
+      await expect(grid).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of ['both', 'ordinary', 'hover'] as const) {
     const name = ['timeline-dependencies', state, theme, density, locale].join(
       '-',
@@ -3122,6 +3160,15 @@ storyTest.describe(() => {
       },
     )
   }
+  const ranges = rangesStory + 'theme:light;density:comfortable;locale:en'
+  storyTest('grid cell ranges @smoke', async ({ page, storybook }) => {
+    await page.goto(storybook + ranges)
+    await checkRanges(page)
+  })
+  storyTest('grid copying @smoke', async ({ page, browserName, storybook }) => {
+    await page.goto(storybook + ranges)
+    await checkCopy(page, browserName)
+  })
 
   storyTest(
     'timeline dependency interactions @smoke',

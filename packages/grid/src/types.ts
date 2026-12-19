@@ -176,6 +176,7 @@ export type GridColumn<
   rowHeader?: true
   align?: 'start' | 'end'
   sort?: 'ascending' | 'descending'
+  readonly copyText?: ((row: Row) => string) | undefined
   cell: (row: Row) => CellContent
   edit?: Edit | undefined
 }
@@ -289,6 +290,10 @@ export type GridEmbeddedConfig = {
 }
 
 export type GridCommonProps<Row> = {
+  readonly rangeLabels: {
+    readonly selected: (rows: number, columns: number) => string
+    readonly copied: (cells: number) => string
+  }
   label: string
   columns: readonly GridColumn<Row>[]
   rowCount: number

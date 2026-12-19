@@ -48,6 +48,14 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
+import {
+  corner,
+  rangeEdges,
+  resolveCursor,
+  rowIndices,
+  type Cursor,
+} from './range'
+import { RangeRow, useRangeSelection } from './range-selection'
 import { Picker } from './picker'
 import { Content } from './content'
 import {
@@ -204,10 +212,6 @@ function isInvalidEditing(session: EditSession): boolean {
   return session.status === 'editing' && session.error !== undefined
 }
 
-function* rowIndices(count: number) {
-  for (let index = 0; index < count; index++) yield index
-}
-
 function rowReactKey<Row>(
   display: DisplayRow<Row> | undefined,
   index: number,
@@ -217,27 +221,31 @@ function rowReactKey<Row>(
   return 'unloaded-' + String(index)
 }
 
-type NavigationState = { cursor: Cell; announcement: string }
+type NavigationState = {
+  cursor: Cursor
+  announcement: string
+  sequence: number
+}
 type NavigationAction =
-  { kind: 'cursor'; cursor: Cell } | { kind: 'announce'; message: string }
+  { kind: 'cursor'; cursor: Cursor } | { kind: 'announce'; message: string }
 
 function navigateGrid(
   state: NavigationState,
   action: NavigationAction,
 ): NavigationState {
   if (action.kind === 'announce')
-    return state.announcement === action.message
+    return state.announcement === '' && action.message === ''
       ? state
-      : { ...state, announcement: action.message }
+      : { ...state, announcement: action.message, sequence: state.sequence + 1 }
   return { ...state, cursor: action.cursor }
 }
 
 function useGrid<Row>(props: GridProps<Row>) {
   const { columns, getRow, rowCount, selection, embedded } = props
   const isEmbedded = embedded !== undefined
-  const [{ cursor, announcement }, dispatchNavigation] = useReducer(
+  const [{ cursor, announcement, sequence }, dispatchNavigation] = useReducer(
     navigateGrid,
-    { cursor: { row: 0, column: 0 }, announcement: '' },
+    { cursor: { row: 0, column: 0 }, announcement: '', sequence: 0 },
   )
   const [preview, setPreview] = useState<Preview>()
   const [editingState, setEditingState] = useState<{
@@ -416,6 +424,7 @@ function useGrid<Row>(props: GridProps<Row>) {
     )
 
   return {
+    cursor,
     activeColumn,
     activeRow,
     columnCount,
@@ -445,6 +454,7 @@ function useGrid<Row>(props: GridProps<Row>) {
     horizontal,
     dispatchNavigation,
     announcement,
+    sequence,
     setPreview,
     current,
     tracks,
@@ -456,6 +466,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   const { rowCount, selection, onColumnResize, onGroupToggle, onExpandToggle } =
     props
   const {
+    cursor,
     activeColumn,
     activeRow,
     columnCount,
@@ -485,6 +496,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     horizontal,
     dispatchNavigation,
     announcement,
+    sequence,
     setPreview,
     current,
     tracks,
@@ -518,12 +530,73 @@ export function Grid<Row>(props: GridProps<Row>) {
     cellStatus: props.cellStatus,
   }
 
+  const source = {
+    columns: editSnapshot.columns,
+    getRow: props.getRow,
+    rowCount,
+    resultKey,
+  }
+  const anchor = { row: activeRow, column: activeColumn }
+  const {
+    selection: rangeSelection,
+    collapse: collapseRange,
+    key: extendByKey,
+    press: pressCell,
+    move: onRangeMove,
+    end: onRangeEnd,
+    interrupt: interruptDrag,
+    suppressed: suppressClick,
+  } = useRangeSelection(
+    source,
+    anchor,
+    cursor.identity,
+    props.rangeLabels,
+    {
+      table: root.node,
+      header: headerSize.height,
+      height: embeddedConfig?.sharedVertical.visibleHeight ?? visibleHeight,
+      width: viewport.width,
+      pinnedWidth,
+      selectionWidth,
+      pinned,
+      vertical: { view, axis, offsets },
+      horizontal,
+    },
+    revealCell,
+    setAnnouncement,
+  )
+
+  if (cursor.identity && editSession.status === 'idle') {
+    const resolved = resolveCursor(
+      source,
+      { ...anchor, identity: cursor.identity },
+      embedded,
+    )
+    if (
+      !resolved ||
+      resolved.row !== activeRow ||
+      resolved.column !== activeColumn
+    )
+      dispatchNavigation({ kind: 'cursor', cursor: resolved ?? anchor })
+  }
+  function bindAnchor() {
+    if (!cursor.identity)
+      dispatchNavigation({
+        kind: 'cursor',
+        cursor: { ...anchor, identity: corner(source, anchor) },
+      })
+  }
   function updateCursor(row: number, column: number) {
+    collapseRange()
+    const identity = corner(source, { row, column })
     if (embeddedConfig) {
-      dispatchNavigation({ kind: 'cursor', cursor: { row: 0, column } })
+      dispatchNavigation({
+        kind: 'cursor',
+        cursor: { row: 0, column, identity },
+      })
       embeddedConfig.onActiveRowChange(row)
     } else {
-      dispatchNavigation({ kind: 'cursor', cursor: { row, column } })
+      dispatchNavigation({ kind: 'cursor', cursor: { row, column, identity } })
     }
   }
 
@@ -585,6 +658,10 @@ export function Grid<Row>(props: GridProps<Row>) {
 
   function dispatchEdit(event: EditEvent) {
     const transition = reduceEditSession(editSession, event, editSnapshot)
+    if (transition.state.status === 'editing') {
+      interruptDrag()
+      collapseRange()
+    }
     if (transition.state !== editSession || transition.effects.length > 0)
       applyTransition(transition)
   }
@@ -774,6 +851,31 @@ export function Grid<Row>(props: GridProps<Row>) {
         : undefined
     const page =
       view.range === null ? 1 : view.range.endIndex - view.range.startIndex + 1
+    if (event.key === 'Escape') {
+      interruptDrag()
+      if (collapseRange()) revealCell(activeRow, activeColumn)
+      return
+    }
+    if (
+      event.shiftKey &&
+      corner(source, anchor) &&
+      [
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'PageUp',
+        'PageDown',
+        'Home',
+        'End',
+      ].includes(event.key)
+    ) {
+      event.preventDefault()
+      interruptDrag()
+      bindAnchor()
+      extendByKey(event.key, event.ctrlKey || event.metaKey, page)
+      return
+    }
     const action = navigate(
       event,
       { row: activeRow, column: activeColumn },
@@ -799,6 +901,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       }
       return
     }
+    interruptDrag()
     if (action === 'edit') {
       if (canStartEditing(editSnapshot, activeRow, activeColumn)) {
         event.preventDefault()
@@ -828,6 +931,7 @@ export function Grid<Row>(props: GridProps<Row>) {
         break
       case 'expand':
       case 'activate':
+        if (collapseRange()) revealCell(activeRow, activeColumn)
         if (activeRow < 0 && activeColumn > 0) {
           move(activeRow, activeColumn)
           setMenuColumn(activeColumn)
@@ -992,11 +1096,13 @@ export function Grid<Row>(props: GridProps<Row>) {
       })
     }
 
-    function activateLink() {
+    function activateLink(assistive: boolean) {
+      if (!assistive && suppressClick()) return false
       setPendingClick(null)
       updateCursor(row, column)
       revealCell(row, column)
       setFocusRequest({ kind: 'focus-table', origin: 'pointer' })
+      return true
     }
     const contentActive = active && !editing
     const body =
@@ -1131,7 +1237,12 @@ export function Grid<Row>(props: GridProps<Row>) {
     )
   }
 
-  function cells(row: number, display?: DisplayRow<Row>, selected = false) {
+  function cells(
+    row: number,
+    display?: DisplayRow<Row>,
+    selected = false,
+    band?: Parameters<typeof rangeEdges>[0],
+  ) {
     const active = row === activeRow
     function activateFirst() {
       setPendingClick(null)
@@ -1141,9 +1252,10 @@ export function Grid<Row>(props: GridProps<Row>) {
           rowIndex: row,
           columnIndex: 0,
         })
-        return
+        return false
       }
       updateCursor(row, 0)
+      return false
     }
     if (display?.kind === 'group') {
       const group = display
@@ -1216,20 +1328,27 @@ export function Grid<Row>(props: GridProps<Row>) {
       const editableText = editable && c.rowHeader !== true && !isPending
       const isCellActive = active && column === activeColumn
 
-      function activate() {
+      function activate(event: React.PointerEvent) {
         if (editSession.status === 'editing') {
           setPendingClick(null)
-          if (isEditingCell) return
+          if (isEditingCell) return false
           dispatchEdit({
             type: 'pointer-down-cell',
             rowIndex: row,
             columnIndex: column,
           })
-          return
+          return false
+        }
+        const capture = isLoadedItem && pressCell(event, { row, column })
+        if (isLoadedItem && suppressClick()) {
+          bindAnchor()
+          setPendingClick(null)
+          return false
         }
         const wasActive = row === activeRow && column === activeColumn
         setPendingClick(wasActive && editable ? { row, column } : null)
         updateCursor(row, column)
+        return capture
       }
 
       function release() {
@@ -1237,6 +1356,7 @@ export function Grid<Row>(props: GridProps<Row>) {
         setPendingClick(null)
         if (
           editSession.status === 'editing' ||
+          suppressClick() ||
           pending === null ||
           pending.row !== row ||
           pending.column !== column
@@ -1261,6 +1381,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           sort={row < 0 ? c.sort : undefined}
           colIndex={colIndex}
           active={isCellActive}
+          range={rangeEdges(band, column)}
           editing={isEditingCell}
           readOnly={isReadOnly}
           busy={isPending}
@@ -1369,26 +1490,36 @@ export function Grid<Row>(props: GridProps<Row>) {
         }
         function render(selected: boolean) {
           return (
-            <GridRow
-              index={index}
-              ref={measure}
-              kind={display?.kind}
-              busy={display === undefined}
-              embedded={embedded}
-              level={
-                tree && display?.kind === 'item' ? display.depth + 1 : undefined
-              }
-              posInSet={
-                tree && display?.kind === 'item' ? display.posInSet : undefined
-              }
-              setSize={
-                tree && display?.kind === 'item' ? display.setSize : undefined
-              }
-              expanded={expanded}
-              selected={display?.kind === 'item' ? selected : undefined}
-            >
-              {cells(index, display, selected)}
-            </GridRow>
+            <RangeRow selection={rangeSelection} row={index}>
+              {(band) => (
+                <GridRow
+                  index={index}
+                  ref={measure}
+                  kind={display?.kind}
+                  busy={display === undefined}
+                  embedded={embedded}
+                  level={
+                    tree && display?.kind === 'item'
+                      ? display.depth + 1
+                      : undefined
+                  }
+                  posInSet={
+                    tree && display?.kind === 'item'
+                      ? display.posInSet
+                      : undefined
+                  }
+                  setSize={
+                    tree && display?.kind === 'item'
+                      ? display.setSize
+                      : undefined
+                  }
+                  expanded={expanded}
+                  selected={display?.kind === 'item' ? selected : undefined}
+                >
+                  {cells(index, display, selected, band)}
+                </GridRow>
+              )}
+            </RangeRow>
           )
         }
         function selected(state: typeof table.state) {
@@ -1415,6 +1546,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       sampleRef={metrics.sample}
       embedded={embedded}
       announcement={announcement}
+      announcementKey={sequence}
       number={
         props.rowNumbers === true
           ? props.formatRowNumber(Math.max(1, rowCount))
@@ -1433,6 +1565,8 @@ export function Grid<Row>(props: GridProps<Row>) {
         tree={tree}
         activeId={editing ? undefined : id(activeRow, activeColumn)}
         onKey={onKey}
+        onRangeMove={onRangeMove}
+        onRangeEnd={onRangeEnd}
         onFocus={onTableFocus}
         editingInvalid={editingInvalid}
         onInvalidGridPointerDown={handleInvalidGridPointerDown}

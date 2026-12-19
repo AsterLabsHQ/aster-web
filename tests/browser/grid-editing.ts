@@ -135,6 +135,34 @@ export async function checkEditing(
   await expect(
     grid.getByRole('row').nth(2).getByRole('rowheader'),
   ).toHaveAttribute('aria-readonly', 'true')
+  await cell.hover()
+  await page.mouse.down()
+  try {
+    await id.hover()
+    await expect(id).toHaveAttribute('aria-selected', 'true')
+    await cell.hover()
+  } finally {
+    await page.mouse.up()
+  }
+  await expectActive(grid, cell)
+  await key('Shift+ArrowRight')
+  await expect(id).toHaveAttribute('aria-selected', 'true')
+  await key('Enter')
+  await expect(editor).toBeFocused()
+  await expect(id).not.toHaveAttribute('aria-selected', 'true')
+  expect(
+    await editor.evaluate((input) => {
+      const copy = new ClipboardEvent('copy', {
+        bubbles: true,
+        cancelable: true,
+      })
+      Object.defineProperty(copy, 'clipboardData', {
+        value: new DataTransfer(),
+      })
+      return input.dispatchEvent(copy)
+    }),
+  ).toBe(true)
+  await key('Escape')
   await cell.click()
   await expect(editor).toBeFocused()
   await expect(grid).not.toHaveAttribute('aria-activedescendant', /.*/)

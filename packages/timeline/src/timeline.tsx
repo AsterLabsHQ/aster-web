@@ -2201,6 +2201,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         formatRowNumber: grid.formatRowNumber,
         formatCount,
         selectionHeader: grid.selectionHeader,
+        rangeLabels: grid.rangeLabels,
         resizeMenu: grid.resizeMenu,
         narrowLabel: grid.narrowLabel,
         widenLabel: grid.widenLabel,

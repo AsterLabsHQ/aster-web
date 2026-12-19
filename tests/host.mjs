@@ -115,6 +115,30 @@ const capture = [
   'releasePointerCapture',
   'hasPointerCapture',
 ]
+const edge = 'packages/ui/src/edge-scroll.ts'
+const copy = 'packages/ui/src/grid-copy.ts'
+const position =
+  'function position(view:HTMLElement,other:HTMLElement){const rect=view.getBoundingClientRect();return [rect.left,rect.top]}'
+const listener =
+  'function listen(table:HTMLTableElement){const doc=table.ownerDocument;function copy(e:ClipboardEvent){if(doc.activeElement!==table)return;const data=e.clipboardData;if(!data)return;e.preventDefault();data.setData("text/plain","");data.setData("text/html","");data.setData("application/x-aster-cells+json","")}doc.addEventListener("copy",copy);return ()=>{doc.removeEventListener("copy",copy)}}'
+inputs.set(edge, 'export {}\n' + position + '\n')
+inputs.set(copy, 'export {}\n' + listener + '\n')
+for (const bad of [
+  'function other(view:HTMLElement){^view.getBoundingClientRect()}',
+  'function f(rect:DOMRect){return ^rect.left}',
+  'function f(el:HTMLElement){^el["getBoundingClientRect"]()}',
+])
+  pair(edge, safe, bad)
+for (const bad of [
+  'function f(el:HTMLTableElement){return ^el.ownerDocument}',
+  'function f(doc:Document){return ^doc.activeElement}',
+  'function f(doc:Document){^doc.addEventListener("copy",()=>{})}',
+  'function f(e:ClipboardEvent){^e.preventDefault();return ^e.clipboardData}',
+  'function f(data:DataTransfer){^data.setData("text/plain","");^data.getData("text/plain")}',
+])
+  pair(copy, safe, bad)
+pair(ui, safe, 'function f(el:HTMLElement){^el.getBoundingClientRect()}')
+pair(ui, safe, 'function f(e:ClipboardEvent){return ^e.clipboardData}')
 for (const method of capture)
   pair(
     ui,
@@ -362,6 +386,46 @@ const actual = checkHost([...inputs.keys()], inputs).map(
 )
 const byLocation = (a, b) => a.join().localeCompare(b.join())
 assert.deepEqual(actual.sort(byLocation), expected.sort(byLocation))
+
+function rejectedGridAccess(file, marked) {
+  const code = 'export {}\n' + marked.replaceAll('^', '')
+  const issues = checkHost([file], new Map([[file, code]]))
+  assert.deepEqual(
+    issues.map(({ id, line, column }) => [id, line, column]),
+    [...marked.matchAll(/\^/g)].map((m, i) => ['ARCH-DOM', 2, m.index - i + 1]),
+    code,
+  )
+}
+rejectedGridAccess(
+  edge,
+  position.replace('rect.top', '^rect.width,^other.getBoundingClientRect()'),
+)
+rejectedGridAccess(
+  copy,
+  listener.replace(
+    'data.setData("text/html","")',
+    '^data.setData("text/other","");^data.getData("text/html")',
+  ),
+)
+const deniedListener = listener.replace(
+  /(table\.ownerDocument|doc\.|e\.preventDefault|e\.clipboardData|data\.setData)/g,
+  '^$1',
+)
+for (const mutation of [
+  deniedListener.replace('"copy",copy', '"paste",copy'),
+  deniedListener.replace('!==table', '===table'),
+  deniedListener
+    .replace('return ()=>{^doc', 'const alias=copy;return ()=>{^doc')
+    .replace(
+      'removeEventListener("copy",copy)',
+      'removeEventListener("copy",alias)',
+    ),
+  deniedListener.replace(
+    'return ()=>{^doc',
+    'const alias=doc;return ()=>{^alias',
+  ),
+])
+  rejectedGridAccess(copy, mutation)
 
 // Also verify standalone bridge cases that would affect per-file bridge uniqueness.
 for (const [code, rules] of [

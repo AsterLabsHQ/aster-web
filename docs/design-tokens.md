@@ -400,6 +400,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | placeholder on sunken                        | light | 4.6831  | 4.5       | Pass   |
 | popover-foreground on accent                 | light | 14.4813 | 4.5       | Pass   |
 | destructive-text on accent                   | light | 6.3183  | 4.5       | Pass   |
+| card-foreground on selected                  | light | 14.4223 | 4.5       | Pass   |
 | card on foreground                           | light | 16.3555 | 4.5       | Pass   |
 | option-foreground on option-gray             | light | 6.0607  | 4.5       | Pass   |
 | option-foreground on option-blue             | light | 6.1411  | 4.5       | Pass   |
@@ -486,6 +487,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | invalid on sunken                            | light | 5.4952  | 3         | Pass   |
 | invalid on table-row-hover                   | light | 5.2190  | 3         | Pass   |
 | invalid on table-row-selected                | light | 5.2332  | 3         | Pass   |
+| invalid on selected                          | light | 5.0203  | 3         | Pass   |
 | type-foreground on type-requirement          | light | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | light | 3.9137  | 3         | Pass   |
 | type-foreground on type-task                 | light | 6.1411  | 3         | Pass   |
@@ -515,6 +517,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on sunken                   | light | 6.8878  | 4.5       | Pass   |
 | destructive-text on table-row-hover          | light | 6.5416  | 4.5       | Pass   |
 | destructive-text on table-row-selected       | light | 6.5594  | 4.5       | Pass   |
+| destructive-text on selected                 | light | 6.2926  | 4.5       | Pass   |
 | warning-foreground on warning                | light | 4.7954  | 4.5       | Pass   |
 | warning-text on warning-subtle               | light | 5.3336  | 4.5       | Pass   |
 | warning-text on background                   | light | 5.7128  | 4.5       | Pass   |
@@ -523,6 +526,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | warning-text on sunken                       | light | 5.8594  | 4.5       | Pass   |
 | warning-text on table-row-hover              | light | 5.5650  | 4.5       | Pass   |
 | warning-text on table-row-selected           | light | 5.5801  | 4.5       | Pass   |
+| warning-text on selected                     | light | 5.3531  | 4.5       | Pass   |
 | success-foreground on success                | light | 5.3758  | 4.5       | Pass   |
 | success-text on success-subtle               | light | 5.7578  | 4.5       | Pass   |
 | success-text on background                   | light | 6.1385  | 4.5       | Pass   |
@@ -531,6 +535,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | success-text on sunken                       | light | 6.2960  | 4.5       | Pass   |
 | success-text on table-row-hover              | light | 5.9796  | 4.5       | Pass   |
 | success-text on table-row-selected           | light | 5.9959  | 4.5       | Pass   |
+| success-text on selected                     | light | 5.7520  | 4.5       | Pass   |
 | info-foreground on info                      | light | 6.1411  | 4.5       | Pass   |
 | info-text on info-subtle                     | light | 6.5004  | 4.5       | Pass   |
 | info-text on background                      | light | 7.0887  | 4.5       | Pass   |
@@ -539,6 +544,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | info-text on sunken                          | light | 7.2706  | 4.5       | Pass   |
 | info-text on table-row-hover                 | light | 6.9052  | 4.5       | Pass   |
 | info-text on table-row-selected              | light | 6.9240  | 4.5       | Pass   |
+| info-text on selected                        | light | 6.6423  | 4.5       | Pass   |
 | option-gray-text on option-gray-subtle       | light | 5.3662  | 4.5       | Pass   |
 | option-blue-text on option-blue-subtle       | light | 6.5004  | 4.5       | Pass   |
 | option-green-text on option-green-subtle     | light | 5.7578  | 4.5       | Pass   |
@@ -600,6 +606,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | placeholder on sunken                        | dark  | 4.8703  | 4.5       | Pass   |
 | popover-foreground on accent                 | dark  | 12.5738 | 4.5       | Pass   |
 | destructive-text on accent                   | dark  | 7.7253  | 4.5       | Pass   |
+| card-foreground on selected                  | dark  | 11.8294 | 4.5       | Pass   |
 | card on foreground                           | dark  | 14.5993 | 4.5       | Pass   |
 | option-foreground on option-gray             | dark  | 4.8345  | 4.5       | Pass   |
 | option-foreground on option-blue             | dark  | 6.1411  | 4.5       | Pass   |
@@ -686,6 +693,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | invalid on sunken                            | dark  | 8.4207  | 3         | Pass   |
 | invalid on table-row-hover                   | dark  | 8.4207  | 3         | Pass   |
 | invalid on table-row-selected                | dark  | 7.9712  | 3         | Pass   |
+| invalid on selected                          | dark  | 7.2679  | 3         | Pass   |
 | type-foreground on type-requirement          | dark  | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | dark  | 3.9137  | 3         | Pass   |
 | type-foreground on type-task                 | dark  | 6.1411  | 3         | Pass   |
@@ -715,6 +723,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on sunken                   | dark  | 8.4207  | 4.5       | Pass   |
 | destructive-text on table-row-hover          | dark  | 8.4207  | 4.5       | Pass   |
 | destructive-text on table-row-selected       | dark  | 7.9712  | 4.5       | Pass   |
+| destructive-text on selected                 | dark  | 7.2679  | 4.5       | Pass   |
 | warning-foreground on warning                | dark  | 4.7954  | 4.5       | Pass   |
 | warning-text on warning-subtle               | dark  | 7.8337  | 4.5       | Pass   |
 | warning-text on background                   | dark  | 9.9988  | 4.5       | Pass   |
@@ -723,6 +732,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | warning-text on sunken                       | dark  | 9.0313  | 4.5       | Pass   |
 | warning-text on table-row-hover              | dark  | 9.0313  | 4.5       | Pass   |
 | warning-text on table-row-selected           | dark  | 8.5492  | 4.5       | Pass   |
+| warning-text on selected                     | dark  | 7.7948  | 4.5       | Pass   |
 | success-foreground on success                | dark  | 5.3758  | 4.5       | Pass   |
 | success-text on success-subtle               | dark  | 8.2479  | 4.5       | Pass   |
 | success-text on background                   | dark  | 10.5842 | 4.5       | Pass   |
@@ -731,6 +741,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | success-text on sunken                       | dark  | 9.5600  | 4.5       | Pass   |
 | success-text on table-row-hover              | dark  | 9.5600  | 4.5       | Pass   |
 | success-text on table-row-selected           | dark  | 9.0497  | 4.5       | Pass   |
+| success-text on selected                     | dark  | 8.2512  | 4.5       | Pass   |
 | info-foreground on info                      | dark  | 6.1411  | 4.5       | Pass   |
 | info-text on info-subtle                     | dark  | 7.3972  | 4.5       | Pass   |
 | info-text on background                      | dark  | 9.6353  | 4.5       | Pass   |
@@ -739,6 +750,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | info-text on sunken                          | dark  | 8.7030  | 4.5       | Pass   |
 | info-text on table-row-hover                 | dark  | 8.7030  | 4.5       | Pass   |
 | info-text on table-row-selected              | dark  | 8.2384  | 4.5       | Pass   |
+| info-text on selected                        | dark  | 7.5115  | 4.5       | Pass   |
 | option-gray-text on option-gray-subtle       | dark  | 6.3421  | 4.5       | Pass   |
 | option-blue-text on option-blue-subtle       | dark  | 7.3972  | 4.5       | Pass   |
 | option-green-text on option-green-subtle     | dark  | 8.2479  | 4.5       | Pass   |

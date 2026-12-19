@@ -37,7 +37,12 @@ import {
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useCallback, useState } from 'react'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
-import { StoryLocale, useCountFormat, type Hue } from './story-locale'
+import {
+  StoryLocale,
+  useCountFormat,
+  useRangeLabels,
+  type Hue,
+} from './story-locale'
 
 type Example =
   | 'plan-gantt'
@@ -1380,6 +1385,7 @@ function Fixture({
     rowNumbers: true,
     formatRowNumber: (value: number) => t('metricNumber', { value }),
     selectionHeader: t('gridSelection'),
+    rangeLabels: useRangeLabels(),
     resizeMenu: (header: string) => t('gridColumnMenu', { header }),
     narrowLabel: t('gridNarrow'),
     widenLabel: t('gridWiden'),

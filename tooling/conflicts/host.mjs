@@ -127,6 +127,8 @@ const PAN_MEMBERS = new Set([
 ])
 const MOTION_FILE = 'packages/ui/src/motion.ts'
 const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
+const GRID_COPY = 'packages/ui/src/grid-copy.ts'
+const EDGE_SCROLL = 'packages/ui/src/edge-scroll.ts'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOTION_MEMBERS = new Set([
   'matchMedia',
@@ -252,6 +254,152 @@ function isReassigned(sym, ownerFn, checker) {
   }
   if (ownerFn.body) walk(ownerFn.body)
   return mutated
+}
+
+function gridMembers(file, source, checker) {
+  const approved = new Map()
+  if (file !== EDGE_SCROLL && file !== GRID_COPY) return approved
+  const edge = file === EDGE_SCROLL
+  const fn = source.statements.find(
+    (s) =>
+      ts.isFunctionDeclaration(s) &&
+      s.name?.text === (edge ? 'position' : 'listen'),
+  )
+  if (!fn?.body || !fn.parameters.length) return approved
+  const matches = (node, id) =>
+    ts.isIdentifier(node) &&
+    ts.isIdentifier(id) &&
+    checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
+  function access(node, id, name) {
+    return (
+      node &&
+      ts.isPropertyAccessExpression(node) &&
+      !node.questionDotToken &&
+      node.name.text === name &&
+      matches(node.expression, id)
+    )
+  }
+  function call(node, id, name, count) {
+    return (
+      node &&
+      ts.isCallExpression(node) &&
+      !node.questionDotToken &&
+      access(node.expression, id, name) &&
+      node.arguments.length === count
+    )
+  }
+  function constant(statement) {
+    if (
+      statement &&
+      ts.isVariableStatement(statement) &&
+      statement.declarationList.flags & ts.NodeFlags.Const &&
+      statement.declarationList.declarations.length === 1
+    )
+      return statement.declarationList.declarations[0]
+  }
+  function parameter(owner, type) {
+    const param = owner.parameters[0]
+    if (
+      param?.type &&
+      checker.getTypeAtLocation(param.type).symbol?.name === type
+    ) {
+      const sym = directParam(param.name, owner, checker)
+      if (sym && !isReassigned(sym, owner, checker)) return param.name
+    }
+  }
+  const [binding, handler, add, cleanup] = fn.body.statements
+  const receiver = parameter(fn, edge ? 'HTMLElement' : 'HTMLTableElement')
+  const target = constant(binding)
+  if (!receiver || !target) return approved
+  if (edge) {
+    if (!call(target.initializer, receiver, 'getBoundingClientRect', 0))
+      return approved
+    approved.set(target.initializer.expression, 'Element.getBoundingClientRect')
+    function coordinate(n) {
+      for (const side of ['left', 'top'])
+        if (access(n, target.name, side) && !isWriteTarget(n))
+          approved.set(n, 'DOMRectReadOnly.' + side)
+      ts.forEachChild(n, coordinate)
+    }
+    coordinate(fn.body)
+    return approved
+  }
+  if (
+    !access(target.initializer, receiver, 'ownerDocument') ||
+    !handler ||
+    !ts.isFunctionDeclaration(handler) ||
+    !handler.body ||
+    !handler.name ||
+    !add ||
+    !ts.isExpressionStatement(add) ||
+    !cleanup ||
+    !ts.isReturnStatement(cleanup) ||
+    !cleanup.expression ||
+    !ts.isArrowFunction(cleanup.expression) ||
+    cleanup.expression.parameters.length
+  )
+    return approved
+  const event = parameter(handler, 'ClipboardEvent')
+  const [guard, transfer] = handler.body.statements
+  const data = constant(transfer)
+  if (
+    !event ||
+    !data ||
+    !access(data.initializer, event, 'clipboardData') ||
+    !guard ||
+    !ts.isIfStatement(guard) ||
+    !ts.isBinaryExpression(guard.expression) ||
+    !access(guard.expression.left, target.name, 'activeElement') ||
+    guard.expression.operatorToken.kind !==
+      ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+    !matches(guard.expression.right, receiver) ||
+    !ts.isReturnStatement(guard.thenStatement) ||
+    guard.thenStatement.expression ||
+    guard.elseStatement
+  )
+    return approved
+  function listener(node, name) {
+    return (
+      call(node, target.name, name, 2) &&
+      ts.isStringLiteral(node.arguments[0]) &&
+      node.arguments[0].text === 'copy' &&
+      matches(node.arguments[1], handler.name)
+    )
+  }
+  const block = cleanup.expression.body
+  if (
+    !ts.isBlock(block) ||
+    block.statements.length !== 1 ||
+    !ts.isExpressionStatement(block.statements[0])
+  )
+    return approved
+  const remove = block.statements[0].expression
+  if (
+    !listener(add.expression, 'addEventListener') ||
+    !listener(remove, 'removeEventListener') ||
+    isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker)
+  )
+    return approved
+  approved.set(target.initializer, 'Element.ownerDocument')
+  approved.set(guard.expression.left, 'DocumentOrShadowRoot.activeElement')
+  approved.set(data.initializer, 'ClipboardEvent.clipboardData')
+  approved.set(add.expression.expression, 'Document.addEventListener')
+  approved.set(remove.expression, 'Document.removeEventListener')
+  for (const statement of handler.body.statements) {
+    if (!ts.isExpressionStatement(statement)) continue
+    const expr = statement.expression
+    if (call(expr, event, 'preventDefault', 0))
+      approved.set(expr.expression, 'Event.preventDefault')
+    if (
+      call(expr, data.name, 'setData', 2) &&
+      ts.isStringLiteral(expr.arguments[0]) &&
+      ['text/plain', 'text/html', 'application/x-aster-cells+json'].includes(
+        expr.arguments[0].text,
+      )
+    )
+      approved.set(expr.expression, 'DataTransfer.setData')
+  }
+  return approved
 }
 
 // Match only the exact pan-bridge shape by TypeScript symbol identity.
@@ -664,6 +812,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
     const receivers = new Map(),
       issues = new Map(),
       styles = new Set(),
+      grid = gridMembers(file, source, checker),
       panBridge = collectPanBridge(file, source, checker),
       reducedMotion = collectReducedMotion(file, source, checker)
     function deny(n, detail, id = 'ARCH-DOM') {
@@ -685,6 +834,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           '.' +
           d.name?.getText()
         if (allowed.includes(key)) continue
+        if (grid.get(n) === key) continue
         // The declaration is shared with shadow roots, but the editor reads only the input's document.
         if (
           file === GRID_EDITOR &&

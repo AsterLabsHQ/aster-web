@@ -49,12 +49,11 @@ export function Content({
   active: boolean
   errorText?: string | undefined
   suppressLink?: boolean | undefined
-  onLinkPress: () => void
+  onLinkPress: (assistive: boolean) => boolean
 }) {
-  function openLink() {
+  function openLink(assistive: boolean) {
     if (cell.kind !== 'link') return
-    onLinkPress()
-    cell.onOpen()
+    if (onLinkPress(assistive)) cell.onOpen()
   }
   return (
     <GridHint

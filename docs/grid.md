@@ -130,7 +130,7 @@ type GridProps<Row> = {
 
 The grid owns these states:
 
-- the active cell;
+- the active cell and the far corner of a cell range;
 - the scroll position;
 - an in-progress resize.
 
@@ -166,17 +166,17 @@ Follow design-system §10 Table exactly:
 - **Rows that are not loaded yet** render `Skeleton` bars in their cells.
 - **Cell contents** use only existing `@aster/ui` components:
 
-  | Kind    | How it renders                                                                                                                     |
-  | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-  | text    | one line with an ellipsis and a full-value hint                                                                                    |
-  | options | `Tag`s that fit, then `+N` from `overflowText`, with `overflowLabel` as its accessible text                                        |
-  | person  | `Avatar` with optional image or `AgentAvatar`, and the name                                                                        |
-  | people  | `AvatarGroup` with localized overflow and an accessible label                                                                      |
-  | date    | tabular figures                                                                                                                    |
-  | node    | `StatusDot`, then the name and the state                                                                                           |
-  | risk    | `destructive-text` or `warning-text`                                                                                               |
-  | link    | a native button styled as link text, outside the tab order. Pointer-down on the link text, Enter and assistive clicks open it once |
-  | empty   | `emptyText` in `muted-foreground`                                                                                                  |
+  | Kind    | How it renders                                                                                                              |
+  | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | text    | one line with an ellipsis and a full-value hint                                                                             |
+  | options | `Tag`s that fit, then `+N` from `overflowText`, with `overflowLabel` as its accessible text                                 |
+  | person  | `Avatar` with optional image or `AgentAvatar`, and the name                                                                 |
+  | people  | `AvatarGroup` with localized overflow and an accessible label                                                               |
+  | date    | tabular figures                                                                                                             |
+  | node    | `StatusDot`, then the name and the state                                                                                    |
+  | risk    | `destructive-text` or `warning-text`                                                                                        |
+  | link    | a native button styled as link text, outside the tab order. Clicking the link text, Enter and assistive clicks open it once |
+  | empty   | `emptyText` in `muted-foreground`                                                                                           |
 
 - **New visual parts** go in `packages/ui/src/grid-parts.tsx` and are exported from `@aster/ui`. They are presentational only, and they forward refs and ARIA attributes. Give them a story and add them to `docs/components.md`.
 
@@ -275,7 +275,7 @@ The server stays authoritative. `@aster/grid` owns only the **edit session** (wh
 
 The caller owns row data, `canEdit` permissions, `onCellCommit` mutations, TanStack Query optimistic snapshots with rollback and settle-invalidation (plain field edits only), in-flight `pending` status, and server or conflict `error` messages.
 
-Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping a press on the link text and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
+Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping a click on the link text and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
 
 ### Public API
 
@@ -782,7 +782,7 @@ G3 works on many cells at once. It ships in three pull requests:
 
 A range is a rectangle of cells between two corners. The **anchor** is the active cell. The **far corner** moves.
 
-- **Loaded rows only.** A range never contains a row that is not loaded. Extending stops at the last loaded row and scrolls there, which loads more rows. So copying and writing never wait for data. A range has at most 500 rows.
+- **Loaded rows only.** A range never contains a row that is not loaded. Extending stops at the last loaded row and scrolls there, which loads more rows. So copying and writing never wait for data. A range covers at most 500 display rows, including groups. Only item rows count in announcements and clipboard data. Returning to the anchor collapses the range.
 - **Group rows** inside a range are skipped by every action. The selection column is never part of a range.
 - **Pointer.** Dragging from one cell into another selects a range, with mouse and pen only. `Shift`-click moves the far corner. Near an edge of the data area the grid scrolls, faster closer to the edge. Touch scrolls the grid.
 - **Links** open on click and no longer on pointer-down, so that a drag can start on their text. A press that became a range opens nothing and starts no editor.
@@ -800,7 +800,7 @@ A range is a rectangle of cells between two corners. The **anchor** is the activ
 
 `Ctrl` stands for `Cmd` on macOS. `Shift` + `Space` still selects the row. On a tree row header, `Shift` + `Left` and `Right` move the far corner and never collapse or expand.
 
-**Look.** Cells of a range use the `selected` fill, also in selected rows. The range has a 1 px `primary` outline, drawn by the cells at its edges, so it holds across pinned columns and windows. The active cell keeps its own fill and its 2 px `ring` outline. Nothing is animated.
+**Look.** Cells of a range use the `selected` fill, also in selected rows. The cells at the edges draw a 1 px `ring` outline across pinned columns and windows. It closes above and below each group. In light mode `ring` matches `primary`. In dark mode `primary` falls below 3:1 against selected rows. The active cell keeps its own fill and its 2 px `ring` outline. Nothing is animated.
 
 **Screen readers.** Cells in a range have `aria-selected="true"`. The size is announced once the range has stopped changing for 400 ms.
 
@@ -817,11 +817,11 @@ readonly rangeLabels: {
 }
 ```
 
-- **Text.** `copyText` defaults to the visible text of the cell: labels and names joined with a comma, and nothing for an empty cell.
+- **Text.** `copyText` defaults to the visible text of the cell: labels and names joined with a comma and a space, and nothing for an empty cell.
 - **Three formats** go to the clipboard at once:
-  - `text/plain`: tab-separated lines. A cell that contains a tab, a line break or a quote is quoted as spreadsheets do it.
+  - `text/plain`: tab-separated lines with CRLF between rows and no final line break. A cell that contains a tab, a line break or a quote is quoted as spreadsheets do it.
   - `text/html`: a plain table, with all text escaped.
-  - `application/x-aster-cells+json`: kind and value of every cell, so that a paste inside Aster keeps option and member ids. Columns without `edit` carry their text only.
+  - `application/x-aster-cells+json`: kind and value of every cell, so that a paste inside Aster keeps option and member ids. The document contains `version: 1`, `columns` (commit kinds in display order) and `rows` (arrays of cells). Each cell carries `text` and its typed edit `value`. Columns without `edit` have kind `text` and carry only the cell text.
 - **Events.** Use the `copy`, `cut` and `paste` events, which need no permission prompt. Never use `navigator.clipboard`. When the page has a text selection, Chromium and Firefox send these events to the selected node or to `body`, not to the focused table. So listen on the document, and act only while the table itself has focus. An open editor keeps the browser's own copy and paste.
 - `copied` is announced. The range stays as it is.
 

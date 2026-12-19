@@ -4,6 +4,7 @@ import {
   parseDateRange,
   type CalendarDate,
 } from '@aster/ui'
+import { resolveRowById } from './range'
 import type {
   DisplayRow,
   GridCellCommit,
@@ -585,25 +586,6 @@ function discardSession(
   if (session.focused)
     effects.push({ kind: 'focus-table', origin: session.origin })
   return { state: idleEditSession, effects }
-}
-
-function resolveRowById<Row>(
-  snapshot: GridEditSnapshot<Row>,
-  rowId: string,
-  hintIndex: number,
-): { readonly rowIndex: number; readonly row: Row } | undefined {
-  if (hintIndex >= 0 && hintIndex < snapshot.rowCount) {
-    const direct = snapshot.getRow(hintIndex)
-    if (direct?.kind === 'item' && direct.id === rowId)
-      return { rowIndex: hintIndex, row: direct.row }
-  }
-  for (const index of snapshot.loadedRowIndices) {
-    if (index === hintIndex || index < 0 || index >= snapshot.rowCount) continue
-    const candidate = snapshot.getRow(index)
-    if (candidate?.kind === 'item' && candidate.id === rowId)
-      return { rowIndex: index, row: candidate.row }
-  }
-  return undefined
 }
 
 function syncActiveSession<Row>(

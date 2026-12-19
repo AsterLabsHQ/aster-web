@@ -93,3 +93,44 @@
     touch-action: none;
   }
 }
+
+@layer utilities {
+  /* Include the row divider without moving cell content. */
+  [data-grid-range][aria-selected='true'] {
+    margin-bottom: -1px;
+    padding-bottom: 1px;
+    border-right-width: 0;
+    padding-right: calc(var(--spacing) * 2 + 1px);
+    box-shadow:
+      inset -1px 0 var(--border-subtle),
+      inset 0 -1px var(--border-subtle);
+  }
+  [data-grid-range][aria-selected='true']:not([data-active]) {
+    background-color: var(--selected);
+  }
+  [data-grid-range][aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-color: var(--ring);
+  }
+  [data-grid-range] [data-grid-edit-affordance] {
+    color: var(--muted-foreground);
+  }
+  [data-range-top]::after {
+    border-top-width: 1px;
+  }
+  [data-range-bottom]::after {
+    border-bottom-width: 1px;
+  }
+  [data-range-left]::after {
+    border-left-width: 1px;
+  }
+  [data-range-right]::after {
+    border-right-width: 1px;
+  }
+  [data-grid-range][aria-selected='true'][data-active] {
+    outline-offset: -4px;
+  }
+}
