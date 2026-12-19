@@ -18,6 +18,7 @@ import {
   type Ref,
 } from 'react'
 import { CountBadge, StatusDot } from './badge'
+import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
 import { useScope } from './scope'
 import { TabPanel } from './tabs'
@@ -101,7 +102,12 @@ export function useTimelineCard() {
   const [interactive, setInteractive] = useState(false)
   const [override, setOverride] = useState<TimelineItemCardPayload>()
   const closeRef = useRef<HTMLButtonElement>(null)
-  const [scrolled, setScrolled] = useState(false)
+  const {
+    scrolled,
+    dismissHover: markScroll,
+    onPointerMove,
+    cancelStaleHover,
+  } = useHoverGuard()
 
   function open(triggerId: string, item?: TimelineItemCardPayload) {
     setOverride(item)
@@ -123,26 +129,9 @@ export function useTimelineCard() {
     if (handle.isOpen) handle.close()
   }
 
-  // Hover popups follow their anchor, so scrolling can slide one under the resting pointer, where it would take every later wheel.
   function dismissHover() {
-    setScrolled(true)
+    markScroll()
     if (!interactive) close()
-  }
-
-  // WebKit repeats the last pointermove after a scroll, so only a move with a distance counts.
-  function onPointerMove({ movementX, movementY }: PointerEvent) {
-    if (movementX !== 0 || movementY !== 0) setScrolled(false)
-  }
-
-  // A hover delay that started before a scroll ends over a moved anchor, so hover waits for the pointer to move again.
-  function cancelStaleHover(
-    isOpen: boolean,
-    details:
-      BasePopover.Root.ChangeEventDetails | BaseTooltip.Root.ChangeEventDetails,
-  ) {
-    if (!isOpen || details.reason !== 'trigger-hover' || !scrolled) return false
-    details.cancel()
-    return true
   }
 
   function selectClusterItem(item: TimelineClusterCardItem) {
@@ -176,6 +165,7 @@ export function useTimelineCard() {
     open,
     clearOverride,
     close,
+    scrolled,
     dismissHover,
     onPointerMove,
     cancelStaleHover,
@@ -491,7 +481,9 @@ export function TimelineFrame({
         data-aster-scroll=""
         className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
       >
-        {children}
+        <hoverScrollContext.Provider value={card.scrolled}>
+          {children}
+        </hoverScrollContext.Provider>
       </div>
       {emptyText !== undefined && (
         <div className="pointer-events-none absolute top-1/2 left-0 z-sticky flex w-full -translate-y-1/2 justify-center">

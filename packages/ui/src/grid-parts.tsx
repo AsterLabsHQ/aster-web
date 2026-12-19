@@ -18,6 +18,7 @@ import {
   useContext,
   useId,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type FocusEvent,
@@ -29,6 +30,7 @@ import {
 } from 'react'
 import { Checkbox } from './checkbox'
 import { CountBadge } from './badge'
+import { useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
 import { Tag } from './tag'
 
@@ -133,9 +135,28 @@ export function GridFrame({
   embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
+  const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
+    useHoverGuard()
+  const [hoverOpen, setHoverOpen] = useState(false)
+
+  function onOpenChange(
+    open: boolean,
+    details: BaseTooltip.Root.ChangeEventDetails,
+  ) {
+    if (cancelStaleHover(open, details)) return
+    setHoverOpen(open && details.reason === 'trigger-hover')
+  }
+
+  // Revealing a keyboard-active cell scrolls too. Keep its explicit hint open.
+  useLayoutEffect(() => {
+    if (scrolled && hoverOpen && handle.isOpen) handle.close()
+  }, [scrolled, hoverOpen, handle])
+
   return (
     <div
       data-aster-scroll={embedded ? undefined : ''}
+      onPointerMove={embedded ? undefined : onPointerMove}
+      onScrollCapture={embedded ? undefined : dismissHover}
       className={
         embedded
           ? 'relative w-full min-w-0 overflow-x-clip overflow-y-visible'
@@ -164,7 +185,7 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
-      <BaseTooltip.Root handle={handle}>
+      <BaseTooltip.Root handle={handle} onOpenChange={onOpenChange}>
         {({ payload }) =>
           typeof payload === 'string' ? (
             <TooltipPortal content={payload} />

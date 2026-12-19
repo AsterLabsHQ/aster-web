@@ -9,7 +9,7 @@ import {
   type GridCommitErrorContext,
 } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
-import { Button, Input, Scope } from '@aster/ui'
+import { Button, Inline, Input, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
@@ -17,8 +17,10 @@ import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 
 type Example =
   'work-items' | 'grouped' | 'tree' | 'loading' | 'empty' | 'editable'
+type ServerChange = 'none' | 'update' | 'replace' | 'remove' | 'lock'
 type Args = {
   example: Example
+  serverChange?: ServerChange
   theme: 'light' | 'dark'
   density: 'comfortable' | 'compact'
   locale: 'en' | 'zh-CN'
@@ -364,8 +366,30 @@ function fixtureColumns(
 
 type SavedCell = { value: string; status: GridCellStatus }
 
-function useMockEdits(t: Translate, record: (row: number) => string) {
+function useMockEdits(
+  t: Translate,
+  record: (row: number) => string,
+  serverChange: ServerChange,
+) {
   const [cells, setCells] = useState(new Map<string, SavedCell>())
+  const [revision, setRevision] = useState(0)
+  const [removed, setRemoved] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const [previousChange, setPreviousChange] = useState<ServerChange>('none')
+  const firstRemoved = removed || serverChange === 'remove'
+  function updateMilestone() {
+    setCells((current) => {
+      const value =
+        current.get('0:milestone')?.value === t('gridLaunch')
+          ? t('gridBeta')
+          : t('gridLaunch')
+      return new Map(current).set('0:milestone', { value, status: undefined })
+    })
+  }
+  if (previousChange !== serverChange) {
+    setPreviousChange(serverChange)
+    if (serverChange === 'update') updateMilestone()
+  }
   const [hold, setHold] = useState<{
     pending: Promise<void>
     release: () => void
@@ -407,10 +431,14 @@ function useMockEdits(t: Translate, record: (row: number) => string) {
   }
   return {
     cells,
+    firstRemoved,
     props: {
-      resultKey: 'editable',
-      layoutRevision: 1,
-      canEdit: (row: number) => row !== 1,
+      resultKey:
+        'editable-' + String(revision) + String(serverChange === 'replace'),
+      layoutRevision: Number(firstRemoved),
+      canEdit: (row: number) =>
+        row !== 1 && !(row === 0 && (locked || serverChange === 'lock')),
+      conflictHintText: t('gridConflictHint'),
       pendingLabel: t('gridSaving'),
       cellStatus: (rowId: string, columnId: string) =>
         cells.get(rowId + ':' + columnId)?.status,
@@ -430,16 +458,44 @@ function useMockEdits(t: Translate, record: (row: number) => string) {
           value={message}
           onChange={setMessage}
         />
-        <Button onClick={toggleDelay}>
-          {t(hold ? 'gridReleaseSaves' : 'gridHoldSaves')}
-        </Button>
-        <Button
-          onClick={() => {
-            setFail(!fail)
-          }}
-        >
-          {t(fail ? 'gridUndoFailure' : 'gridFailNext')}
-        </Button>
+        <Inline className="gap-2">
+          <Button onClick={toggleDelay}>
+            {t(hold ? 'gridReleaseSaves' : 'gridHoldSaves')}
+          </Button>
+          <Button
+            onClick={() => {
+              setFail(!fail)
+            }}
+          >
+            {t(fail ? 'gridUndoFailure' : 'gridFailNext')}
+          </Button>
+          <Button onClick={updateMilestone} disabled={firstRemoved}>
+            {t('gridUpdateMilestone')}
+          </Button>
+          <Button
+            onClick={() => {
+              setRevision(revision + 1)
+            }}
+          >
+            {t('gridReplaceResults')}
+          </Button>
+          <Button
+            onClick={() => {
+              setLocked(!locked)
+            }}
+            disabled={firstRemoved || serverChange === 'lock'}
+          >
+            {t(locked ? 'gridUnlockFirst' : 'gridLockFirst')}
+          </Button>
+          <Button
+            onClick={() => {
+              setRemoved(!removed)
+            }}
+            disabled={serverChange === 'remove'}
+          >
+            {t(removed ? 'gridRestoreFirst' : 'gridRemoveFirst')}
+          </Button>
+        </Inline>
       </>
     ),
   }
@@ -447,10 +503,13 @@ function useMockEdits(t: Translate, record: (row: number) => string) {
 
 function Fixture({
   example,
+  serverChange,
   onOpenRow,
   onRangeChange,
   onColumnResize,
-}: Pick<Args, 'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'>) {
+}: Pick<Args, 'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'> & {
+  serverChange: ServerChange
+}) {
   const t = useMessages()
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
@@ -466,7 +525,7 @@ function Fixture({
     setCollapsed(next)
   }
   const record = (row: number) => t('gridRecord', { id: String(1001 + row) })
-  const edits = useMockEdits(t, record)
+  const edits = useMockEdits(t, record, serverChange)
   const title = (row: number) => {
     const saved = edits.cells.get(String(row) + ':title')
     if (saved) return saved.value
@@ -547,11 +606,13 @@ function Fixture({
   const shared = {
     label,
     columns,
-    rowCount: rows?.length ?? (example === 'empty' ? 0 : limit),
+    rowCount:
+      rows?.length ??
+      (example === 'empty' ? 0 : limit - Number(edits.firstRemoved)),
     getRow: (index) => {
       if (rows !== undefined) return rows.at(index)
       if (example === 'loading' && !loaded && index >= 50) return undefined
-      return item(index)
+      return item(index + Number(edits.firstRemoved))
     },
     tree: example === 'tree',
     onRangeChange,
@@ -587,6 +648,7 @@ function Fixture({
           cellStatus={edits.props.cellStatus}
           formatCommitError={edits.props.formatCommitError}
           editDiscardedText={edits.props.editDiscardedText}
+          conflictHintText={edits.props.conflictHintText}
         />
       ) : (
         <Grid {...shared} />
@@ -649,6 +711,7 @@ function GridExample({
   density,
   locale,
   example,
+  serverChange = 'none',
   onOpenRow,
   onRangeChange,
   onColumnResize,
@@ -661,6 +724,7 @@ function GridExample({
         <Scope theme={theme} density={current}>
           <Fixture
             example={example}
+            serverChange={example === 'editable' ? serverChange : 'none'}
             onOpenRow={onOpenRow}
             onRangeChange={onRangeChange}
             onColumnResize={onColumnResize}
@@ -988,7 +1052,13 @@ export const Loading: Story = {
   },
 }
 export const Editable: Story = {
-  args: { example: 'editable' },
+  args: { example: 'editable', serverChange: 'none' },
+  argTypes: {
+    serverChange: {
+      control: 'select',
+      options: ['none', 'update', 'replace', 'remove', 'lock'],
+    },
+  },
   play: async ({ canvas, userEvent }) => {
     const grid = canvas.getByRole('grid')
     const row = await canvas.findByRole('row', { name: /WEB-1001/ })
@@ -1052,6 +1122,44 @@ export const Editable: Story = {
         'WEB-1001, Milestone: Save failed',
       )
     })
+
+    const change = (name: string) =>
+      fireEvent.click(canvas.getByRole('button', { name }))
+    const discard = async (name: string) => {
+      await change(name)
+      await expect(grid).toHaveFocus()
+      await expect(within(grid).queryByRole('textbox')).toBeNull()
+      await expect(canvas.getByRole('status')).toHaveTextContent(
+        'Edits to Milestone were discarded',
+      )
+    }
+    await userEvent.click(within(row).getByText('WEB-1001'))
+    await userEvent.keyboard('{ArrowLeft}{Enter}Draft')
+    const draft = within(grid).getByRole('textbox', { name: 'Milestone' })
+    // A server event arrives without a pointer press taking focus from the editor.
+    await change('Update the first milestone')
+    await expect(draft).toHaveFocus()
+    await expect(draft).toHaveValue('Draft')
+    await expect(draft).toHaveAccessibleDescription(
+      'The milestone changed while you were editing.',
+    )
+    await discard('Replace results')
+    await expect(milestone).toHaveTextContent('Launch')
+    await userEvent.keyboard('{Enter}Review')
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+    await discard('Lock the first row')
+    await expect(milestone).toHaveTextContent('Launch')
+    await expect(milestone).toHaveAttribute('aria-readonly', 'true')
+    await userEvent.keyboard('{Enter}')
+    await expect(grid).toHaveFocus()
+    await change('Unlock the first row')
+    await userEvent.keyboard('{Enter}Planning')
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+    await discard('Remove the first row')
+    await expect(canvas.queryByText('WEB-1001')).toBeNull()
+    await change('Restore the first row')
+    const restored = canvas.getByRole('row', { name: /WEB-1001/ })
+    await expect(within(restored).getByText('Launch')).toBeVisible()
   },
 }
 export const Empty: Story = {

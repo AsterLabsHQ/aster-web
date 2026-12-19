@@ -203,15 +203,21 @@ export function classes(
     const origin = binding(receiver.object)
     return origin?.from === '@base-ui/react/tabs' && origin.name === 'Tabs'
   }
+  function isGridEditorInput(receiver) {
+    if (file !== 'packages/ui/src/grid-editor.tsx') return false
+    const origin = binding(receiver)
+    return origin?.from === '@base-ui/react/input' && origin.name === 'Input'
+  }
   function inspect(
     n,
     rows,
     implicit = [],
     action = false,
     tabsIndicator = false,
+    gridEditorInput = false,
   ) {
     const dataSurfaceBan = isDataSurfaceBanned(file, n, parentOf)
-    const context = { file, dataSurfaceBan, tabsIndicator }
+    const context = { file, dataSurfaceBan, tabsIndicator, gridEditorInput }
     for (const row of rows) {
       const groups = new Map()
       const rounded = action && []
@@ -298,6 +304,7 @@ export function classes(
       actions.has(declaration(receiver)) ||
         isAction(parentOf(n), lookup, spread),
       isTabsIndicator(receiver),
+      isGridEditorInput(receiver),
     )
   }
   visit(program, (n) => {

@@ -139,6 +139,10 @@ export async function checkEditing(
   await expect(editor).toBeFocused()
   await expect(grid).not.toHaveAttribute('aria-activedescendant', /.*/)
   await editor.fill('Draft')
+  await editor.dispatchEvent('focusout', { relatedTarget: null })
+  await expect(editor).toBeFocused()
+  await expect(editor).toHaveValue('Draft')
+  await expect(cell).not.toHaveAttribute('aria-busy', 'true')
   await editor.dispatchEvent('compositionstart', { data: '' })
   await key('Enter')
   await expect(editor).toBeFocused()
@@ -160,7 +164,7 @@ export async function checkEditing(
   await expect(cell).toHaveAttribute('aria-invalid', 'true')
   await expectOutline(cell, '--invalid')
   await expect(
-    page.getByText('Milestone is required', { exact: true }),
+    page.getByRole('status').filter({ hasText: 'Milestone is required' }),
   ).toBeVisible()
   await id.click()
   await expect(editor).toBeFocused()

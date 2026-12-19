@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
 import { checkEditing } from './grid-editing'
+import { prepareGridState } from './grid-states'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
 const styles =
   [400, 500, 600]
@@ -646,6 +647,35 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     const sibling = grid.locator('[aria-rowindex="6"]')
     expect.soft(await sibling.getAttribute('aria-posinset')).toBe('2')
     expect.soft(await sibling.getAttribute('aria-setsize')).toBe('2')
+    const cell = first.getByRole('rowheader')
+    const link = cell.getByRole('button', { name: 'Prepare the release plan' })
+    const opened = page.getByText('Opened Prepare the release plan', {
+      exact: true,
+    })
+    await expect(cell).toHaveAttribute('aria-readonly', 'true')
+    const blank = await cell.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      const x =
+        rect.right - parseFloat(getComputedStyle(element).paddingRight) / 2
+      const y = rect.top + rect.height / 2
+      if (document.elementFromPoint(x, y) !== element)
+        throw Error('Missing title padding')
+      return { x, y }
+    })
+    await page.mouse.click(blank.x, blank.y)
+    await expect(grid).toBeFocused()
+    await expect(grid).toHaveAttribute(
+      'aria-activedescendant',
+      await cell.evaluate((el) => el.id),
+    )
+    await expect(opened).toHaveCount(0)
+    await link.hover()
+    await page.mouse.down()
+    try {
+      await expect(opened).toBeVisible()
+    } finally {
+      await page.mouse.up()
+    }
   }
   if (name === 'grid-grouped-dark-compact-en') {
     await expect(title).toHaveAttribute('aria-sort', 'descending')
@@ -833,6 +863,43 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   }
   await assertUnzoomedViewport(page)
 }
+for (const [theme, density, locale] of [
+  ['light', 'comfortable', 'zh-CN'],
+  ['dark', 'compact', 'en'],
+] as const) {
+  for (const state of ['saves', 'invalid', 'conflict'] as const) {
+    const name = ['grid-editable', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-grid--editable&args=' +
+          args,
+      )
+      const scope = page.locator('#storybook-root [data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
+        'lang',
+        locale,
+      )
+      const grid = scope.getByRole('grid')
+      await pinFonts(page)
+      await prepareGridState(page, grid, locale, state)
+      const file = name + '.png'
+      await expect(grid).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+}
+
 for (const story of [
   'work-items',
   'grouped',
@@ -2890,6 +2957,77 @@ async function flushScrollObservers(page: Page): Promise<void> {
 
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
+
+  storyTest(
+    'grid hover hint never blocks scrolling @smoke',
+    async ({ page, storybook }) => {
+      for (const story of ['ui-grid--work-items', 'ui-timeline--plan-gantt']) {
+        await page.mouse.move(0, 0)
+        await page.goto(
+          storybook +
+            '/iframe.html?viewMode=story&embed=true&id=' +
+            story +
+            '&args=theme:light;density:comfortable;locale:en',
+        )
+        const grid = page.getByRole('grid', { name: 'Work items' })
+        const scroller =
+          story === 'ui-grid--work-items'
+            ? grid
+            : page.getByTestId('timeline-scroll')
+        const hint = page.getByRole('tooltip')
+        const target = grid.locator('tbody tr[data-index="4"] th button')
+        await expect(target).toBeInViewport()
+        await settleScroll(scroller)
+        const rowHeight = await target.evaluate((button) => {
+          const row = button.closest('tr')
+          if (!row) throw Error('Missing grid row')
+          return row.getBoundingClientRect().height
+        })
+        await target.hover()
+        await expect(hint).toHaveText(await target.innerText())
+        const top = () => scroller.evaluate((element) => element.scrollTop)
+        // Reverse direction so a hint following the anchor would cross the pointer.
+        for (const [direction, count] of [
+          [1, 8],
+          [-1, 6],
+        ] as const) {
+          if (direction < 0) {
+            await page.mouse.move(0, 0)
+            const lower = grid.locator('tbody tr[data-index="12"] th button')
+            await lower.hover()
+            await expect(hint).toHaveText(await lower.innerText())
+          }
+          for (let step = 0; step < count; step++) {
+            await settleScroll(scroller)
+            const before = await top()
+            await page.mouse.wheel(0, direction * rowHeight)
+            await expect
+              .poll(async () => direction * ((await top()) - before))
+              .toBeGreaterThan(0)
+            await expect(hint).toBeHidden()
+          }
+        }
+
+        await page.mouse.move(0, 0)
+        await grid.focus()
+        await page.keyboard.press('Control+Home')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowRight')
+        const active = grid.locator('tbody th[data-active]')
+        await expect(hint).toHaveText(await active.innerText())
+        await settleScroll(scroller)
+        const before = await top()
+        await page.keyboard.press('PageDown')
+        await page.keyboard.press('PageDown')
+        await expect.poll(top).toBeGreaterThan(before)
+        await settleScroll(scroller)
+        await flushScrollObservers(page)
+        await expect(active).toBeInViewport()
+        await expect(hint).toHaveText(await active.innerText())
+        await expect(hint).toBeVisible()
+      }
+    },
+  )
 
   storyTest(
     'timeline hover card never blocks scrolling @smoke',

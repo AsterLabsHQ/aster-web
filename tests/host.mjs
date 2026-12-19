@@ -246,20 +246,30 @@ pair(
 )
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
-  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing}'
+  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.ownerDocument.activeElement === el}'
 for (const bad of [
   'function f(el:HTMLInputElement){^el.setSelectionRange(0,1)}',
   'function f(el:HTMLInputElement){^el.blur()}',
   'function f(el:HTMLInputElement){return ^el.value}',
+  'function f(el:HTMLInputElement){return ^el.ownerDocument.title}',
+  'function f(root:ShadowRoot){return ^root.activeElement}',
   'function f(el:HTMLInputElement){^el.setPointerCapture(1)}',
   'function f(e:KeyboardEvent){return ^e.key}',
   'function f(e:KeyboardEvent){^e.preventDefault()}',
   'function f(c:AbortController){^c.abort()}',
 ])
   pair(gridEditor, gridEditorOk, bad)
+pair(
+  gridEditor,
+  'function f(node:Node){return node.ownerDocument}',
+  'function f(node:Node){return ^node.parentNode}',
+)
 for (const bad of [
   'function f(el:HTMLInputElement){^el.select()}',
   'function f(e:KeyboardEvent){return ^e.isComposing}',
+  'function f(el:HTMLInputElement){return ^el.ownerDocument}',
+  'function f(node:Node){return ^node.ownerDocument}',
+  'function f(doc:Document){return ^doc.activeElement}',
 ])
   pair(ui, '<div ref={el=>{el?.focus()}}/>', bad)
 pair(

@@ -4,6 +4,8 @@ import {
   useCallback,
   useId,
   useRef,
+  useState,
+  type FocusEvent,
   type RefObject,
   type KeyboardEvent,
   type PointerEvent,
@@ -54,18 +56,17 @@ function GridTextMessagePopup({
           className="pointer-events-none z-popover"
         >
           <BasePopover.Popup
-            id={id}
-            role={invalid ? 'alert' : 'status'}
+            role="presentation"
             initialFocus={false}
             finalFocus={false}
             className={cn(
-              'max-w-(--available-width) origin-(--transform-origin) rounded-xs px-2 py-1 text-caption font-medium wrap-anywhere shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
+              'block max-w-(--available-width) origin-(--transform-origin) rounded-xs px-2 py-1 text-caption font-medium wrap-anywhere shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
               invalid
                 ? 'bg-destructive-subtle text-destructive-text'
                 : 'bg-warning-subtle text-warning-text',
             )}
           >
-            {message}
+            <output id={id}>{message}</output>
           </BasePopover.Popup>
         </BasePopover.Positioner>
       </BasePopover.Portal>
@@ -90,23 +91,6 @@ function stopEditorPointer(event: PointerEvent<HTMLInputElement>) {
   event.stopPropagation()
 }
 
-function createComposition() {
-  let draft: string | undefined
-  return {
-    start(value: string) {
-      draft = value
-    },
-    active() {
-      return draft !== undefined
-    },
-    end() {
-      const value = draft
-      draft = undefined
-      return value
-    },
-  }
-}
-
 export function GridTextEditor({
   inputRef,
   label,
@@ -119,30 +103,31 @@ export function GridTextEditor({
   onFocusEditor,
   onBlurEditor,
 }: GridTextEditorProps) {
-  const composingRef = useRef(createComposition())
+  const [composing, setComposing] = useState(false)
   const messageId = useId()
 
   function handleCompositionStart() {
-    composingRef.current.start(value)
+    setComposing(true)
   }
 
   function handleCompositionEnd() {
-    const final = composingRef.current.end()
-    if (final !== undefined) onValueChange(final, false)
+    setComposing(false)
+    onValueChange(value, false)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     event.stopPropagation()
-    onEditorKey(
-      event,
-      composingRef.current.active() || isNativeComposing(event),
-    )
+    onEditorKey(event, composing || isNativeComposing(event))
   }
 
   function handleChange(next: string) {
-    const composing = composingRef.current.active()
-    if (composing) composingRef.current.start(next)
     onValueChange(next, composing)
+  }
+
+  function handleBlur({ currentTarget }: FocusEvent<HTMLInputElement>) {
+    // Switching windows blurs the input without moving focus within its document.
+    if (currentTarget.ownerDocument.activeElement !== currentTarget)
+      onBlurEditor()
   }
 
   const invalid = error !== undefined
@@ -163,7 +148,7 @@ export function GridTextEditor({
         onCompositionEnd={handleCompositionEnd}
         onPointerDown={stopEditorPointer}
         onFocus={onFocusEditor}
-        onBlur={onBlurEditor}
+        onBlur={handleBlur}
         className="h-full w-full min-w-0 bg-transparent text-body text-card-foreground outline-none placeholder:text-placeholder"
       />
       {message !== undefined && (

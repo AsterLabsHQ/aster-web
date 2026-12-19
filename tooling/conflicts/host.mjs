@@ -149,7 +149,7 @@ const grants = {
   [PAN_BRIDGE]:
     'WheelEvent.deltaX WheelEvent.deltaY WheelEvent.deltaMode MouseEvent.shiftKey MouseEvent.ctrlKey MouseEvent.metaKey',
   [GRID_EDITOR]:
-    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing',
+    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Node.ownerDocument Element.ownerDocument',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }
@@ -679,6 +679,21 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           '.' +
           d.name?.getText()
         if (allowed.includes(key)) continue
+        // The declaration is shared with shadow roots, but the editor reads only the input's document.
+        if (
+          file === GRID_EDITOR &&
+          key === 'DocumentOrShadowRoot.activeElement' &&
+          ts.isPropertyAccessExpression(n) &&
+          at(n.expression)
+            .getSymbol()
+            ?.declarations?.some(
+              (decl) =>
+                dom(decl) &&
+                ts.isInterfaceDeclaration(decl) &&
+                decl.name.text === 'Document',
+            )
+        )
+          continue
         if (panBridgeMember(panBridge, n, key)) continue
         if (reducedMotionMember(reducedMotion, n, key)) continue
         if (

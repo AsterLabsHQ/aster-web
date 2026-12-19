@@ -36,6 +36,7 @@ const galleries = [
 const smokeProbes = [
   'motion @smoke',
   'motion-reduce @smoke',
+  'grid hover hint never blocks scrolling @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -49,9 +50,16 @@ const gridStories = [
   'editable',
 ]
 const grid = existsSync('packages/grid/package.json')
-  ? gridStories.flatMap((name) =>
-      cells.map((cell) => 'grid-' + name + '-' + cell),
-    )
+  ? [
+      ...gridStories.flatMap((name) =>
+        cells.map((cell) => 'grid-' + name + '-' + cell),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['saves', 'invalid', 'conflict'].map(
+          (state) => 'grid-editable-' + state + '-' + cell,
+        ),
+      ),
+    ]
   : []
 const timelineStories = [
   'plan-gantt',
