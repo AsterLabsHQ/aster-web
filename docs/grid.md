@@ -12,7 +12,7 @@ Work item tables and Gantt views are built on two render packages, `@aster/grid`
   - T2: dependencies and the critical path
   - T3: schedule editing
 
-This document holds the contracts for G1 and T1. Later phases get their contracts when they start.
+This document holds the contracts for G1, G2 and T1. Later phases get their contracts when they start.
 
 ## Decisions
 
@@ -150,7 +150,7 @@ Follow design-system §10 Table exactly:
 - **Rows.**
   - Height is `--row-h`, with `border-subtle` row and column lines.
   - Hover uses `table-row-hover`, and selected rows use `table-row-selected`.
-  - The active cell has a 2 px inset `primary` outline.
+  - The active cell has a 2 px inset `ring` outline.
 - **Pinned columns.**
   - The pinned start columns are the checkbox and optional row number, then the `rowHeader` column.
   - They stay sticky on the inline axis at `z-sticky`.
@@ -209,21 +209,23 @@ The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes th
   - The active cell scrolls into view through the virtualizer, not through `scrollIntoView`.
 - **Keys.**
 
-  | Key                    | Action                                                                                                                      |
-  | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-  | Arrow keys             | Move between cells                                                                                                          |
-  | Home and End           | Row start and end                                                                                                           |
-  | Ctrl+Home and Ctrl+End | First column header (reset both scroll axes) and last cell                                                                  |
-  | Page Up and Page Down  | Move by the visible row count                                                                                               |
-  | Space                  | On an item row, toggle its selection                                                                                        |
-  | Shift+Space            | Select the row                                                                                                              |
-  | Enter                  | Open the column header menu, toggle a group, open a link (including a linked parent), or toggle a non-link expandable title |
-  | Left and Right         | On a tree row header cell, collapse and expand first, then move                                                             |
+  | Key                    | Action                                                                                                                                                            |
+  | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Arrow keys             | Move between cells                                                                                                                                                |
+  | Home and End           | Row start and end                                                                                                                                                 |
+  | Ctrl+Home and Ctrl+End | First column header (reset both scroll axes) and last cell                                                                                                        |
+  | Page Up and Page Down  | Move by the visible row count                                                                                                                                     |
+  | Space                  | On an item row, toggle its selection                                                                                                                              |
+  | Shift+Space            | Select the row                                                                                                                                                    |
+  | Enter                  | Open the column header menu, toggle a group, open a link (including a linked parent), or toggle a non-link expandable title                                       |
+  | F2                     | On a column header cell, focus its resize separator (or the title separator from the selection header); on a body cell, edit when editable (no-op when read-only) |
+  | Left and Right         | On a tree row header cell, collapse and expand first, then move                                                                                                   |
 
 - **Column resize.**
   - Group destinations always use column zero and reveal the group controls. Right expands a collapsed linked parent and Left collapses an expanded one. Enter opens its link.
+  - Keyboard column resize lives on the header row (`activeRow === -1`), through `F2` or the `Enter` menu, giving `F2` one meaning per row type in every grid instead of a grid-mode-dependent shortcut. On body rows, `F2` means edit and is a no-op on read-only cells (including in read-only grids and on the selection column).
   - Enter on a data column header opens the resize menu. Choosing an action or dismissing the menu returns focus to the same header through the table's active descendant.
-  - F2 reveals the trailing edge of the active column and keeps it visible through keyboard width changes. F2 focuses the separator of the active column, or the title from the selection column. Enter or Escape restores table focus. `useGridFocus` and `useHandleFocus` keep focus operations in UI. Checkbox and Menu use their `inGrid` mode to keep one tab stop. The header menu offers 8 px narrower and wider actions and receives `gridRef` to return focus after dismissal.
+  - On a header cell, `F2` reveals the trailing edge of that column, keeps it visible through keyboard width changes, and focuses the column's separator (or the title column's separator from the selection header). Enter or Escape restores table focus. `useGridFocus` and `useHandleFocus` keep focus operations in UI. Checkbox and Menu use their `inGrid` mode to keep one tab stop. The header menu offers 8 px narrower and wider actions and receives `gridRef` to return focus after dismissal.
   - The header edge is a focusable `role="separator"` with `aria-orientation="vertical"`, `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-label={resizeLabel(header)}`.
   - Arrow Left and Right change the width by 8 px. With Shift held, they change it by 32 px.
   - Dragging changes the width live, and `onColumnResize` fires on release. Escape cancels the preview without committing.
@@ -260,15 +262,506 @@ All strings come from the i18n catalogs. Person names follow the Avatar data rul
 - the APG key map;
 - the aria index math.
 
+## G2: cell editing
+
+### Ownership boundary
+
+The server stays authoritative. `@aster/grid` owns only the **edit session** (which cell is editing, how editing was entered, the column `header` for announcements, the baseline `previous` value when editing began, the live `draft` value, and live validation state) alongside its G1 view states (active cell, scroll position, and resize preview). Session transitions live in a pure reducer (`packages/grid/src/editing.ts`: discriminated events in, next session out), unit-tested exhaustively; React components only read state and dispatch events.
+
+The caller owns row data, `canEdit` permissions, `onCellCommit` mutations, TanStack Query optimistic snapshots with rollback and settle-invalidation (plain field edits only), in-flight `pending` status, and server or conflict `error` messages.
+
+Workflow `node` changes are server transitions rather than plain field edits and never appear in `GridColumn.edit`. Computed `risk` columns and standalone `link` columns stay read-only (`edit?: undefined`); an editable `rowHeader` title column whose `cell` renders `link` (or `text`) uses `edit: { kind: 'text', ... }`, keeping click and `Enter` for opening the link while `F2`, printable keys, and the trailing `Pencil` affordance edit the title.
+
+### Public API
+
+`@aster/ui` owns the shared civil-day calendar representation (`CalendarDate`, `Weekday`, `WorkCalendar`, and `calendar.ts` helpers) and the standalone `DateRangePicker` label contract (`DateRangeLabels`). ISO strings (`YYYY-MM-DD`) exist only inside typed date input text and at domain adapter boundaries.
+
+```ts
+// Exported from @aster/ui
+type CalendarDate = {
+  readonly year: number
+  readonly month: number
+  readonly day: number
+}
+
+type WorkCalendar = {
+  readonly isNonWorking: (date: CalendarDate) => boolean
+}
+
+type DateRangeLabels = {
+  readonly startLabel: string
+  readonly endLabel: string
+  readonly placeholder: string
+  readonly previousMonthLabel: string
+  readonly nextMonthLabel: string
+  readonly clearLabel: string
+  readonly invalidDateText: string
+  readonly invalidOrderText: string
+}
+
+// Exported from @aster/grid
+type GridDateRangeValue = {
+  readonly start?: CalendarDate | undefined
+  readonly end?: CalendarDate | undefined
+}
+
+type GridOptionChoice = {
+  readonly id: string
+  readonly label: string
+  readonly hue: OptionHue
+  readonly variant?: 'subtle' | 'solid' | undefined
+  readonly disabled?: boolean | undefined
+}
+
+type GridPerson = {
+  readonly memberId: string
+  readonly name: string
+  readonly src?: string | undefined
+  readonly agent?: boolean | undefined
+}
+
+// Structural match for @aster/platform CancellationSignal and browser AbortSignal,
+// keeping @aster/grid and domains (lib: ['ES2023']) free of lib.dom declarations.
+type GridSearchSignal = {
+  readonly aborted: boolean
+  addEventListener: (
+    type: 'abort',
+    listener: () => void,
+    options?: { once: boolean },
+  ) => void
+  removeEventListener: (type: 'abort', listener: () => void) => void
+}
+
+type GridTextEdit<Row> = {
+  readonly kind: 'text'
+  readonly value: (row: Row) => string
+  readonly maxLength?: number | undefined // positive integer (>= 1 UTF-16 code units)
+  readonly placeholder?: string | undefined
+  readonly validate?: ((value: string) => string | undefined) | undefined
+}
+
+type GridOptionsEdit<Row> =
+  | {
+      readonly kind: 'options'
+      readonly choices: readonly GridOptionChoice[]
+      readonly allowClear?: boolean | undefined
+      readonly multiple?: false | undefined
+      readonly value: (row: Row) => string | null
+      readonly validate?:
+        ((value: string | null) => string | undefined) | undefined
+    }
+  | {
+      readonly kind: 'options'
+      readonly choices: readonly GridOptionChoice[]
+      readonly allowClear?: boolean | undefined
+      readonly multiple: true
+      readonly value: (row: Row) => readonly string[]
+      readonly validate?:
+        ((value: readonly string[]) => string | undefined) | undefined
+    }
+
+type GridPersonEdit<Row> =
+  | {
+      readonly kind: 'person'
+      readonly search: (
+        query: string,
+        signal: GridSearchSignal,
+      ) => Promise<readonly GridPerson[]>
+      readonly allowClear?: boolean | undefined
+      readonly multiple?: false | undefined
+      readonly value: (row: Row) => GridPerson | null
+      readonly validate?:
+        ((value: GridPerson | null) => string | undefined) | undefined
+    }
+  | {
+      readonly kind: 'person'
+      readonly search: (
+        query: string,
+        signal: GridSearchSignal,
+      ) => Promise<readonly GridPerson[]>
+      readonly allowClear?: boolean | undefined
+      readonly multiple: true
+      readonly value: (row: Row) => readonly GridPerson[]
+      readonly validate?:
+        ((value: readonly GridPerson[]) => string | undefined) | undefined
+    }
+
+type GridDateRangeEdit<Row> = {
+  readonly kind: 'dateRange'
+  readonly value: (row: Row) => GridDateRangeValue
+  readonly placeholder?: string | undefined
+  readonly allowClear?: boolean | undefined
+  readonly validate?:
+    ((value: GridDateRangeValue) => string | undefined) | undefined
+}
+
+type GridColumnEdit<Row> =
+  | GridTextEdit<Row>
+  | GridOptionsEdit<Row>
+  | GridPersonEdit<Row>
+  | GridDateRangeEdit<Row>
+
+type GridOptionsEditLabels = {
+  readonly filterPlaceholder: string
+  readonly emptyResultsText: string
+  readonly clearLabel: string
+  readonly removeLabel: (label: string) => string
+}
+
+type GridPersonEditLabels = {
+  readonly filterPlaceholder: string
+  readonly emptyResultsText: string
+  readonly searchingText: string
+  readonly searchErrorText: string
+  readonly clearLabel: string
+  readonly removeLabel: (name: string) => string
+}
+
+type GridEditLabels = {
+  readonly options?: GridOptionsEditLabels | undefined
+  readonly person?: GridPersonEditLabels | undefined
+}
+
+type GridDatesConfig = {
+  readonly locale: string // BCP 47 tag, e.g. 'zh-CN' or 'en'
+  readonly weekStartsOn: 0 | 1 // 0 = Sunday (en), 1 = Monday (zh-CN)
+  readonly today: CalendarDate
+  readonly calendar: WorkCalendar
+  readonly labels: DateRangeLabels
+}
+
+// CellContent adds optional avatar image URLs and multi-person AvatarGroup rendering
+// so read-mode cells match single and multiple 'person' editors.
+type CellContent =
+  | { kind: 'text'; text: string }
+  | {
+      kind: 'options'
+      options: readonly {
+        label: string
+        hue: OptionHue
+        variant?: 'subtle' | 'solid'
+      }[]
+      overflowText: (hidden: number) => string
+      overflowLabel: (hidden: number) => string
+    }
+  | {
+      kind: 'person'
+      name: string
+      memberId: string
+      src?: string | undefined
+      agent?: boolean | undefined
+    }
+  | {
+      kind: 'people'
+      people: readonly GridPerson[]
+      label: string
+      overflowText: (hidden: number) => string
+      overflowLabel: (hidden: number) => string
+    }
+  | { kind: 'date'; text: string }
+  | { kind: 'node'; name: string; state: string; hue: OptionHue }
+  | { kind: 'risk'; text: string; tone: 'destructive' | 'warning' }
+  | { kind: 'link'; text: string; onOpen: () => void }
+  | { kind: 'empty' }
+
+type GridColumn<
+  Row,
+  Edit extends GridColumnEdit<Row> | undefined =
+    GridColumnEdit<Row> | undefined,
+> = {
+  id: string
+  header: string
+  width: number
+  minWidth: number
+  maxWidth: number
+  pinned?: 'start'
+  rowHeader?: true
+  align?: 'start' | 'end'
+  sort?: 'ascending' | 'descending'
+  cell: (row: Row) => CellContent
+  edit?: Edit | undefined
+}
+
+type GridColumnWithoutDateRange<Row> = GridColumn<
+  Row,
+  Exclude<GridColumnEdit<Row>, GridDateRangeEdit<Row>>
+>
+
+type GridCellStatus = 'pending' | { readonly error: string } | undefined
+
+type GridCellCommit =
+  | {
+      readonly kind: 'text'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: string
+      readonly previous: string
+    }
+  | {
+      readonly kind: 'options-single'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: string | null
+      readonly previous: string | null
+    }
+  | {
+      readonly kind: 'options-multiple'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: readonly string[]
+      readonly previous: readonly string[]
+    }
+  | {
+      readonly kind: 'person-single'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: GridPerson | null
+      readonly previous: GridPerson | null
+    }
+  | {
+      readonly kind: 'person-multiple'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: readonly GridPerson[]
+      readonly previous: readonly GridPerson[]
+    }
+  | {
+      readonly kind: 'dateRange'
+      readonly rowId: string
+      readonly columnId: string
+      readonly value: GridDateRangeValue
+      readonly previous: GridDateRangeValue
+    }
+
+type GridCommitErrorContext<Row> = {
+  readonly row: Row
+  readonly rowId: string
+  readonly columnId: string
+  readonly header: string
+  readonly error: string
+}
+
+type GridEditingProps<Row, Dates = GridDatesConfig> =
+  | {
+      readonly columns: readonly GridColumn<Row>[]
+      readonly onCellCommit?: undefined
+      readonly canEdit?: never
+      readonly cellStatus?: never
+      readonly pendingLabel?: never
+      readonly formatCommitError?: never
+      readonly editDiscardedText?: never
+      readonly conflictHintText?: never
+      readonly editLabels?: never
+      readonly dates?: never
+    }
+  | ({
+      readonly canEdit: (row: Row, columnId: string) => boolean
+      readonly onCellCommit: (commit: GridCellCommit) => void | Promise<void>
+      readonly cellStatus: (rowId: string, columnId: string) => GridCellStatus
+      readonly pendingLabel: string
+      readonly formatCommitError: (
+        failure: GridCommitErrorContext<Row>,
+      ) => string
+      readonly editDiscardedText: (header: string) => string
+      readonly conflictHintText?: string | undefined
+      readonly editLabels?: GridEditLabels | undefined
+    } & (
+      | {
+          readonly columns: readonly GridColumnWithoutDateRange<Row>[]
+          readonly dates?: Dates | undefined
+        }
+      | {
+          readonly columns: readonly GridColumn<Row>[]
+          readonly dates: Dates
+        }
+    ))
+
+type GridStandaloneEditingProps<Row> =
+  | (Extract<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+      readonly resultKey?: string | undefined
+      readonly layoutRevision?: string | number | undefined
+    })
+  | (Exclude<GridEditingProps<Row>, { readonly onCellCommit?: undefined }> & {
+      readonly resultKey: string
+      readonly layoutRevision: string | number
+    })
+
+type GridProps<Row> =
+  | (Omit<GridCommonProps<Row>, 'columns'> &
+      GridStandaloneEditingProps<Row> & {
+        embedded?: undefined
+        onRangeChange: (start: number, end: number) => void
+      })
+  | (Omit<GridCommonProps<Row>, 'columns'> &
+      GridEditingProps<Row> & {
+        readonly resultKey: string
+        readonly layoutRevision: string | number
+        embedded: GridEmbeddedConfig
+        onRangeChange?: never
+      })
+
+// In @aster/timeline: Timeline owns rowCount, embedded, onRangeChange, resultKey,
+// layoutRevision, formatCount, and dates.{today, calendar}.
+type TimelineGridDatesConfig = Omit<GridDatesConfig, 'today' | 'calendar'>
+
+type TimelineGridConfig<Row> = Omit<
+  GridCommonProps<Row>,
+  'columns' | 'rowCount' | 'formatCount'
+> &
+  GridEditingProps<Row, TimelineGridDatesConfig>
+```
+
+- **Grid-level calendar and picker labels.** Calendar configuration (`dates`) and generic picker copy (`editLabels`, grouped by `'options'` and `'person'`) live once on the grid rather than repeating per column. Per-column `edit` descriptors carry only data and per-field rules (`value`, `choices`, `search`, `validate`, `maxLength`, `placeholder`, and `allowClear`). `dates` is encoded in the TypeScript union whenever `columns` can include a `dateRange` editor, and `Grid` also asserts at runtime (`GRID_DATES_CONFIG` and `GRID_EDIT_LABELS`, covered by unit tests) that an editable grid mounting a `dateRange`, `options`, or `person` column supplies `dates`, `editLabels.options`, or `editLabels.person`.
+- **Single prop owner in embedded `Timeline` mode.** `resultKey`, `layoutRevision`, `rowCount`, `formatCount`, `onRangeChange`, `embedded`, and `today` / `calendar` each have one owner. When `Grid` runs inside `Timeline`, `TimelineGridConfig<Row>` omits all of them (`TimelineGridDatesConfig` omits `today` and `calendar`), and `Timeline` passes its own values down to `<Grid>`. `grid.label` (the leading table's distinct `aria-label` beside the timeline pane) and `grid.emptyText` (the cell-level placeholder for `{ kind: 'empty' }` cells, separate from `TimelineFrame`'s zero-row empty state) keep distinct per-widget meanings and stay on `TimelineGridConfig`.
+
+### Editors, permissions and commit semantics
+
+1. **Editors (`GridColumn.edit?`).**
+   - **`text`:** Single-line `<BaseInput>` inside the cell, keeping `--row-h`. Enforces optional positive UTF-16 `maxLength` (`>= 1`) and runs `validate(value)` on every edit and before commit.
+   - **`options`:** Anchored Base UI `Combobox` popup portaled into `Scope` `host` (`z-popover`), displaying `Tag` choices (`hue`, optional `variant`) with client-side substring filtering over `label` and copy from `editLabels.options`. Single mode (`multiple?: false`) selects one `id` (or `null` via `clearLabel` when `allowClear: true`) and commits on pick; multiple mode (`multiple: true`) toggles an ordered `readonly string[]` draft with removable `Tag` chips (`removeLabel(label)`) and optional clear (`allowClear: true`), committing when the popup closes.
+   - **`person`:** Anchored Base UI `Combobox` popup with caller-driven async `search(query, signal)` and copy from `editLabels.person`. Renders `Avatar` (`memberId`, `name`, `src`) for people and `AgentAvatar` when `agent === true` (never a person tint). Each query change, close, or `resultKey` reset aborts the previous `GridSearchSignal` and drops stale generations. Non-abort rejections show `editLabels.person.searchErrorText` inline inside the popup without closing the session. Equality and deduplication use `memberId`; single mode commits on pick (or `null` when `allowClear: true`), and multiple mode commits on popup close.
+   - **`dateRange`:** Standalone `DateRangePicker` in `@aster/ui`, anchored to the cell as a non-modal dialog (`role="dialog"`, labelled by `column.header`) in `Scope` `host` (`z-popover`), driven by grid-level `dates` (`locale`, `weekStartsOn`, `today`, `calendar: WorkCalendar`, `labels: DateRangeLabels`, sharing `DateRangeLabels` between standalone `DateRangePicker` and `Grid`). Renders `Start` and `End` date inputs (`YYYY-MM-DD`, either side optional, placeholder `edit.placeholder ?? dates.labels.placeholder`, formatted with `formatCalendarDate` and parsed with `parseCalendarDate`) above the shared civil-day calendar grid (`calendar.ts` in `@aster/ui`, `0000`–`9999`, zero `Date` time-zone math) formatted with `Intl.DateTimeFormat(locale, { ..., timeZone: 'UTC' })`, `weekStartsOn`, `today`, and `calendar.isNonWorking`. Built-in validation checks `parseCalendarDate` validity (`labels.invalidDateText`) and `compareDates(start, end) <= 0` when both sides are present (`labels.invalidOrderText`) before calling `validate?.(value)`.
+2. **Permission (`canEdit(row, columnId)`).**
+   - A body data cell (`columnIndex >= 1`) on a loaded `item` row is editable iff `props.onCellCommit !== undefined`, `column.edit !== undefined`, and `props.canEdit(display.row, column.id) === true`.
+   - Every non-editable loaded body data cell sets `aria-readonly="true"` on its `<td>` or row-header `<th>` and renders zero edit cursor or hover/active affordance. Editable cells omit `aria-readonly`.
+   - Leading selection cells (`columnIndex === 0`), header cells (`row === -1`), `group` rows, and unloaded skeleton rows are never editable.
+3. **Commit (`onCellCommit`), optimistic timing and status (`cellStatus`).**
+   - `previous` is captured from `column.edit.value(row)` at the instant editing starts and remains frozen for server-side conflict detection.
+   - **No-op elision:** When the validated `draft` equals `previous` (`Object.is` for scalars, ordered element equality for `options-multiple` and `person-multiple` by `id` / `memberId`, and matching `CalendarDate` endpoints via `compareDates` — or both `undefined` — for `dateRange`), editing exits cleanly without invoking `onCellCommit`.
+   - **Single state owner:** On a valid, changed commit, the grid closes the edit session immediately and calls `onCellCommit(commit)`. If `onCellCommit` returns a `Promise`, the grid attaches `.catch(() => undefined)` only to prevent unhandled rejections; `@aster/grid` never awaits the promise or maintains internal pending/error flags.
+   - **Optimistic timing:** The caller must apply the optimistic value within the same task as `onCellCommit` (TanStack Query `onMutate` qualifies), so the cell never paints an intermediate frame of the old value after the editor closes. A browser test asserts no intermediate frame.
+   - Post-commit status flows exclusively from `cellStatus(rowId, columnId)`:
+     - `'pending'`: sets `aria-busy="true"` on the cell and blocks re-entering edit mode on that `(rowId, columnId)` until settled;
+     - `{ error }`: sets `aria-invalid="true"` on the cell, surfaces `error` via the cell's `GridHint` tooltip and polite live region, and keeps the cell editable so the user can retry;
+     - `undefined`: normal settled cell.
+
+### Edit session state machine
+
+The grid operates in two modes per the W3C APG Data Grid pattern: **navigation mode** (`editSession.status === 'idle'`) and **editing mode** (`editSession.status === 'editing'`). Navigation focus always stays on the `<table>`; there is no persistent hidden input. All session transitions are implemented in the pure reducer `packages/grid/src/editing.ts`.
+
+#### Entry transitions (navigation mode → editing mode)
+
+| Trigger                                                                                                                                             | Condition                                                                | Action                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Enter` on a non-`rowHeader` cell                                                                                                                   | Editable cell, `cellStatus !== 'pending'`                                | Reveal cell on both axes; snapshot `previous = edit.value(row)` and `draft = previous`; enter editing mode (`text` pre-selects existing text; `options` and `person` open popup; `dateRange` opens dialog with `Start` focused and pre-selected).                |
+| `Enter` on a `rowHeader` (title) cell                                                                                                               | Any `rowHeader` cell (editable or read-only)                             | Preserves G1 meaning: open `link` (including a linked parent), or toggle a non-link expandable title. Title editing uses `F2`, a printable key, or the trailing `Pencil` glyph.                                                                                  |
+| `F2` on a body cell (`activeRow >= 0`)                                                                                                              | Editable data cell (`activeColumn >= 1`, `cellStatus !== 'pending'`)     | Reveal cell on both axes; snapshot `previous` and `draft`; enter editing mode (`text` pre-selects existing text; pickers open popup). On any read-only body cell, selection cell (`activeColumn === 0`), or read-only grid, `F2` is a no-op.                     |
+| `F2` on a header cell (`activeRow === -1`)                                                                                                          | Column resize available                                                  | G1 header resize: reveal trailing column edge and focus `ResizeHandle` (or the title separator from the selection header).                                                                                                                                       |
+| Click on an already-active cell (excluding `GridToggle` and linked `rowHeader` title text)                                                          | Editable cell, `wasActive` at `pointerdown`, `cellStatus !== 'pending'`  | Record whether `(row, column)` was already active at `pointerdown` (never infer from `PointerEvent.detail`, which W3C Pointer Events Level 3 fixes at `0` on `pointerdown`). Enters editing on click; double-clicking an inactive cell activates, then edits it. |
+| First click on trailing affordance (`ChevronDown` on `options`/`person`, `Calendar` on `dateRange`, `Pencil` on editable `rowHeader` titles)        | Editable cell, `cellStatus !== 'pending'`                                | Decorative glyph (`aria-hidden="true"`, `>= 24 × 24` CSS px hit target handled by the cell, no separate button or tab stop). Activates the cell if needed, reveals it, and opens the editor on the first click (providing the pointer path for linked titles).   |
+| Printable key (`key.length === 1`, no `Ctrl`/`Meta`/`Alt`, `key !== ' '`, `!isComposing`, `key !== 'Process'`, `key !== 'Dead'`, `keyCode !== 229`) | Editable `text` cell (including `rowHeader`), `cellStatus !== 'pending'` | `preventDefault()`; reveal cell on both axes; snapshot `previous = edit.value(row)`, set `draft = maxLength !== undefined ? key.slice(0, maxLength) : key`, and place the caret at the end.                                                                      |
+| Printable key (same guard)                                                                                                                          | Editable `options` or `person` cell, `cellStatus !== 'pending'`          | `preventDefault()`; reveal cell on both axes; snapshot `previous = edit.value(row)` and `draft = previous`; open the picker popup with `key` as the initial filter query and caret at the end. (`dateRange` cells ignore printable keys in navigation mode.)     |
+
+IME compositions cannot begin on `<table role="grid" | "treegrid">` because browsers disable the OS IME on non-editable focus targets (`TEXT_INPUT_TYPE_NONE`). Any IME composition key reaching the table (`key === 'Process'`, `keyCode === 229`, or `isComposing === true`) is ignored; IME users enter editing via `Enter` (on non-title cells), `F2`, a click on the active cell, or the trailing affordance, where existing text is pre-selected for single-stroke replacement.
+
+#### Active editing transitions
+
+| Trigger                                                                                    | Valid draft (`error === undefined`)                                                                                                                                                                                                                                                                                                                                                                                             | Invalid draft (`error !== undefined`)                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input / selection change                                                                   | Update `draft` and re-evaluate validation immediately. Single-select `options` and `person` commit immediately on pick (or clear) and restore focus to `<table>` on the same cell; multi-select `options` and `person` update `draft` while keeping the popup open; `dateRange` updates `draft` from typed `YYYY-MM-DD` inputs or calendar picks.                                                                               | Update `draft`; set `aria-invalid="true"` and expose the error message via `aria-describedby`.                                                                                                                                                       |
+| `Enter` (only when `!composingRef.current && !nativeEvent.isComposing && keyCode !== 229`) | Commit if changed, exit to navigation mode on the same `(row, column)`, and restore focus to `<table>`. (Inside the `dateRange` calendar grid, `Enter` on the `'start'` side sets `start` and switches the active side to `'end'`; `Enter` on `'end'` sets `end` and commits when valid, while `Space` or pointer click picks without closing.)                                                                                 | Keep editor open and focused; do not commit.                                                                                                                                                                                                         |
+| `Escape` — `text`, `dateRange`, and single-select `options` / `person`                     | If an inner IME composition is active, the OS cancels composition first; otherwise discard `draft` (single pickers commit on pick, so `Escape` is a plain close), exit to navigation mode on the same cell, and restore focus to `<table>`.                                                                                                                                                                                     | Discard `draft` and validation error, exit to navigation mode on the same cell, and restore focus to `<table>`.                                                                                                                                      |
+| `Escape` — multi-select `options` and `person` (`multiple: true`)                          | Multi-select toggles are the user's intent: closing the popup for any reason, `Escape` included, commits `draft` if changed, exits to navigation mode on the same cell, and restores focus to `<table>` (after any active inner IME composition cancels).                                                                                                                                                                       | Never commit an invalid draft and never trap the keyboard: discard `draft`, announce `editDiscardedText(session.header)` when it differed from `previous`, exit to navigation mode on the same cell, and restore focus to `<table>`.                 |
+| `Tab` / `Shift+Tab` (or boundary `Tab` / `Shift+Tab` out of `dateRange`)                   | `preventDefault()`; commit if changed, exit to navigation mode, restore focus to `<table>`, move `(activeRow, activeColumn)` one column right (`Tab`) or one column left (`Shift+Tab`) to **any** cell in the same row (editable or read-only, staying put at the row's start `0` or end `columnCount - 1`), and reveal it without auto-opening the next editor. The next `Tab` in navigation mode leaves the grid per W3C APG. | `preventDefault()`; keep editor open and focused on the invalid control. (Inside `dateRange`, internal `Tab` / `Shift+Tab` between popup controls continues to move freely so the user can fix either input or press `Clear`; only exit is blocked.) |
+| Pointer down on another cell inside the same grid                                          | Commit if changed (including multi-select `options` and `person`), close editor, activate clicked cell, and focus `<table>`.                                                                                                                                                                                                                                                                                                    | Keep editor open on `(editRowIndex, editColumnIndex)` with `aria-invalid="true"` and refocus the editor.                                                                                                                                             |
+| Pointer down outside the grid                                                              | Commit if changed (including multi-select `options` and `person`) and close editor without stealing focus from the external target.                                                                                                                                                                                                                                                                                             | **Never steal focus back.** Keep the edit session and its error visible and open, unfocused. When focus re-enters the grid (via `Tab` or a click on the table), reveal `(editRowIndex, editColumnIndex)` and move focus into the editor.             |
+
+The `Enter` commit guard tracks `compositionstart` and `compositionend` in a ref (`composingRef`) alongside `event.nativeEvent.isComposing` and `keyCode === 229`, handling WebKit's `compositionend`-before-`keydown` event order as well as Chromium and Firefox.
+
+#### Date range popup focus model (`DateRangePicker` in `@aster/ui`)
+
+Arrow keys inside a text input move the text caret, so they never simultaneously drive the calendar grid:
+
+1. **Non-modal dialog:** The popup is a non-modal dialog anchored to the cell (`role="dialog"`, no `aria-modal`, labelled by the column header). Entry places focus in `Start` with existing text selected.
+2. **Popup tab order:** `Start` input → `End` input → previous month button → next month button → calendar month grid (`role="grid"`, **one roving tab stop** on the focused day button) → `Clear` button (omitted when `allowClear === false`).
+3. **Jumping from input to calendar:** Pressing `Alt+ArrowDown` in either `Start` or `End` moves focus into the calendar grid's roving day stop, following the W3C APG combobox/date-picker convention.
+4. **Calendar grid keys:** `ArrowLeft` / `ArrowRight` (±1 day), `ArrowUp` / `ArrowDown` (±1 week), `Home` / `End` (week start/end per `weekStartsOn`), and `PageUp` / `PageDown` (previous/next month; with `Shift`, previous/next year) act **only** while the calendar grid holds focus.
+5. **Side selection flow:** Focusing `Start` or `End` sets the active side being edited. Entering the calendar grid directly defaults to `Start`. Picking a day writes that `CalendarDate` to the active side and advances `Start` → `End` (`Start` then `End` is the default flow).
+6. **Boundary `Tab` and `Shift+Tab`:** Pressing `Tab` past the last popup control (`Clear`, or the calendar grid when `allowClear === false`) commits if changed, exits to navigation mode on `<table>`, and moves one cell right. Pressing `Shift+Tab` before `Start` commits if changed, exits to navigation mode on `<table>`, and moves one cell left.
+
+#### Asynchronous data, scroll and layout disruptions while editing
+
+1. **Row data changes underneath (server push / SSE patch on the same `rowId`):**
+   - First re-check `canEdit(nextRow, columnId)`. If permission became `false`, immediately cancel the edit session without committing, mark the cell `aria-readonly="true"`, announce `editDiscardedText(session.header)` if `draft` differed from `previous`, and restore focus to `<table>` if focus was inside the editor.
+   - Otherwise read `nextUnderlying = column.edit.value(nextRow)`:
+     - If `nextUnderlying` equals `previous` (an unrelated column on the row updated), do nothing.
+     - If `nextUnderlying` differs from `previous` and the user has **not** modified the draft yet (`draft` still equals `previous` and no unparsed `dateRange` input is dirty), adopt `nextUnderlying` as both `previous` and `draft` and re-validate.
+     - If `nextUnderlying` differs from `previous` and the user **has** modified `draft`, preserve **both** the user's `draft` and the original `previous` baseline (never overwrite `previous` with `nextUnderlying`, so `onCellCommit` still submits the baseline the user edited against for `409 stale_revision` conflict detection) and flag `underlyingChanged = true` (displaying `conflictHintText` inline when supplied).
+2. **Editing row or column scrolls out of the window:**
+   - Because `activeRow` and `activeColumn` stay locked to `(editRowIndex, editColumnIndex)` throughout the session, `mountedIndices` on both the vertical row virtualizer and the horizontal unpinned-column virtualizer retains the editing `<tr>` (at `--row-y`) and `<td>`/`<th>` (via `GridSpacer` `--spacer-width` / `--grid-x`) in the DOM. The editor never unmounts, and `draft`, caret selection, IME state, and in-flight `person.search` calls remain intact.
+   - Inline `text` `<BaseInput>` scrolls and clips natively beneath sticky `thead` and pinned columns (`z-sticky`).
+   - Anchored popups (`options`, `person`, `dateRange`) track the cell via Base UI `Positioner` inside a measured unobstructed data boundary probe (below sticky `thead`, and inline-end of `pinnedWidth` for unpinned cells). When the cell is completely occluded behind sticky `thead`, behind `pinnedWidth`, or outside the scrollport (`data-anchor-hidden` / occlusion check), the popup hides (`invisible pointer-events-none`) without unmounting or losing focus. Any key press inside the focused editor immediately jumps `(editRowIndex, editColumnIndex)` back into the unobstructed viewport (`'auto'`).
+3. **`resultKey` or `layoutRevision` changes:**
+   - **`resultKey` changes** (new filter, sort, grouping, query, or principal): cancel and discard the edit session immediately without calling `onCellCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), and restore focus to `<table>` if the editor held focus.
+   - **`layoutRevision` changes with the same `resultKey`** (group/tree toggle or server row insertion/removal shifted display indices): resolve `rowId` across loaded rows (checking `getRow(editRowIndex)` first, then loaded indices) and `columnId` across `columns`. If found and still editable, keep the edit session and `draft` alive at `(nextRowIndex, nextColumnIndex)` and apply rule 1. If `columnId` was removed (or lost `edit`), cancel without committing, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous`, and restore focus to `<table>` if the editor held focus. If `rowId` is absent, apply rule 4.
+4. **Editing row disappears from the result** (deleted, filtered out, collapsed under a group/tree parent, moved to an unloaded window, or `rowCount === 0`):
+   - Cancel and discard the edit session immediately **without** calling `onCellCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), clamp `(activeRow, activeColumn)` to `rowCount <= 0 ? -1 : Math.min(editRowIndex, rowCount - 1)`, and restore focus to `<table>` if focus was inside the unmounting editor so focus never drops to `document.body`.
+
+### Focus model and live announcements
+
+- **Navigation mode:** `<table role="grid" | "treegrid" tabIndex={0}>` holds DOM focus and exposes `aria-activedescendant={id(activeRow, activeColumn)}`. All internal triggers keep `tabIndex={-1}` (single tab stop).
+- **Editing mode:** `aria-activedescendant` on `<table>` is set to `undefined` while real DOM focus moves into the editor control inside or anchored to the `gridcell` (`{ preventScroll: true }` after virtualizer reveal), preventing duplicate container + control announcements in screen readers. If an invalid draft loses focus to a pointer press outside the grid, the session stays open and unfocused; when focus later re-enters the grid (by `Tab` onto `<table>` or a click on the table), `(editRowIndex, editColumnIndex)` is revealed and focus moves straight into the open editor.
+- **Exit:** Keyboard exit (`Enter`, `Tab`/`Shift+Tab`, `Escape`), single-select pick, or external session cancellation while focus is inside the editor restores focus to `<table>` (`{ preventScroll: true }`) and re-binds `aria-activedescendant` to `id(activeRow, activeColumn)`. Pointer presses outside the grid never steal focus back, whether the draft was valid or invalid.
+- **Polite live announcements (`<output className="sr-only">`):** `GridFrame` mounts one visually hidden `<output className="sr-only">` (implicit polite `role="status"`), announcing three events:
+  1. **Async commit failures:** Whenever `cellStatus(rowId, columnId)` transitions to `{ error }` for a distinct `(rowId, columnId, error)` tuple, `<output>` renders `formatCommitError({ row, rowId, columnId, header, error })` so rollback errors are announced even after the user has moved on to another cell.
+  2. **External draft cancellations:** Whenever an external change (`resultKey` replacement, lost row, lost `canEdit` permission, or removed column) cancels an open session whose `draft` differs from `previous` (including dirty unparsed input in `dateRange`), `<output>` renders `editDiscardedText(header)`. Unmodified sessions cancel silently.
+  3. **Invalid multi-select exits:** When `Escape` closes a multi-select popup whose changed draft is invalid, `<output>` renders `editDiscardedText(header)`, because `Escape` otherwise keeps multi-select toggles.
+
+### Visuals, tokens and contrast pairs
+
+Data surfaces stay instant: **zero transitions and zero animations** on `GridRow`, `GridCell`, inline `text` inputs, hover/active cell affordances, pending markers, or error outlines (`dataSurfaceBan` in `tooling/check-ui-policy/classes.mjs`). Floating popups (`options`, `person`, `dateRange`, and the `text` validation banner) portal into `Scope` `host` at `z-popover` and use the standard overlay enter/exit tokens (`duration-base ease-enter` / `duration-fast ease-exit`, opacity-only under `prefers-reduced-motion`).
+
+| State / part                         | Visual treatment (all semantic / component tokens)                                                                                                                                                                                                                                                                                                                                                                                      | Verified contrast                                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Active cell (navigation)             | 2 px inset `outline-ring` (`outline-2 -outline-offset-2 outline-ring`; `primary` in dark mode reaches only `2.85:1` on `table-row-selected`, whereas `ring` passes across all row surfaces).                                                                                                                                                                                                                                            | `ring` on `fields` & `rows`: `5.03`–`5.48:1` light, `6.85`–`7.70:1` dark (≥ 3:1 in `contrast.json`).               |
+| Read-only cell (`aria-readonly`)     | Inherits row fill (`card` / `table-row-hover` / `table-row-selected`), `cursor-default`, no trailing glyph or hover border.                                                                                                                                                                                                                                                                                                             | `foreground` / `muted-foreground` on `fields` & `rows` ≥ 4.5:1.                                                    |
+| Editable cell (hover / active)       | Non-title `text`: `cursor-text`, no trailing glyph. Editable `rowHeader` title: decorative trailing `Pencil` (`xs`, `faint-foreground`, `aria-hidden="true"`, `cursor-pointer` on its `>= 24 × 24` CSS px hit target). `options` and `person`: `cursor-pointer` plus trailing `ChevronDown`. `dateRange`: `cursor-pointer` plus trailing `Calendar`. Trailing glyphs use `can-hover` hover visibility and are always shown when active. | `faint-foreground` on `fields` & `rows`: `4.45`–`4.85:1` light, `3.23`–`3.64:1` dark (≥ 3:1).                      |
+| Editing cell frame (`data-editing`)  | Opaque `bg-card` fill at fixed `--row-h` with 2 px inset `outline-ring`. Inline `text` `<BaseInput>` fills the cell width (`text-body text-card-foreground placeholder:text-placeholder`).                                                                                                                                                                                                                                              | `ring` on `card`: `5.48:1` light, `7.70:1` dark; `placeholder` on `card`: `4.85:1` light, `5.19:1` dark.           |
+| Invalid open editor (`aria-invalid`) | Frame switches to 2 px inset `outline-invalid`. Popup editors render `<ErrorMessage>` (`text-caption font-medium text-destructive-text`) in the popup; inline `text` anchors a non-interactive `bg-destructive-subtle text-destructive-text shadow-overlay rounded-xs px-2 py-1 text-caption font-medium` status popup at `z-popover` so `--row-h` never grows.                                                                         | `invalid` on `fields` & `rows` ≥ 5.22:1 light, ≥ 7.97:1 dark; `destructive-text` on `destructive-subtle` ≥ 6.04:1. |
+| Pending cell (`'pending'`)           | Optimistic value rendered in `text-muted-foreground` with `aria-busy="true"`, a static trailing `size-1.5 rounded-full bg-info-text` dot (`aria-hidden="true"`), and `<span className="sr-only">{pendingLabel}</span>`. No spinner or pulse.                                                                                                                                                                                            | `muted-foreground` on `fields` & `rows` ≥ 5.56:1; `info-text` on `fields` & `rows` ≥ 6.91:1 (≥ 3:1).               |
+| Commit error cell (`{ error }`)      | Rolled-back value with `aria-invalid="true"`, 2 px inset `outline-invalid`, and a trailing non-color `destructive-text` indicator mark (`!`/`CircleAlert` `xs`), with full `error` text in `GridHint` on hover/active focus.                                                                                                                                                                                                            | `invalid` on `fields` & `rows` ≥ 5.22:1; `destructive-text` on `fields` & `rows` ≥ 6.54:1 (≥ 4.5:1).               |
+
+#### Token and contrast additions
+
+Existing `destructive` (`{primitive.red.dark.9}` = `#c4282d`) reaches only `2.90:1` on `table-row-hover`, `2.74:1` on `table-row-selected`, and `2.83:1` on `popover` in dark mode, below WCAG 1.4.11 (3:1) for control boundaries. Add one semantic line role under `docs/design-system.md` §2 **Lines** (mirroring `ring` = `indigo.light.9` / `indigo.dark.11`, and migrating `Input`'s `aria-invalid` border to it):
+
+- **`semantic.color.invalid`**:
+  - Light: `{primitive.red.light.9}` (`#c4282d`) — contrast `5.36:1` on `background`, `5.69:1` on `card` and `popover`, `5.50:1` on `sunken`, `5.22:1` on `table-row-hover`, `5.23:1` on `table-row-selected`.
+  - Dark: `{primitive.red.dark.11}` (`#ff9f9f`) — contrast `9.34:1` on `background`, `8.97:1` on `card`, `8.23:1` on `popover`, `8.42:1` on `sunken`, `8.42:1` on `table-row-hover`, `7.97:1` on `table-row-selected`.
+- **`packages/tokens/src/contrast.json` additions** (threshold `3`, with failing mutations in `packages/tokens/fixtures.mjs`):
+  - `control.on.invalid`: `["fields", "rows"]`
+  - `control.states.gridEditingOutline`: `["ring", "fields", "rows"]`
+  - `control.states.gridInvalidOutline`: `["invalid", "fields", "rows"]`
+  - `control.states.gridPendingDot`: `["info-text", "fields", "rows"]`
+
+#### Shared calendar and gate capabilities
+
+1. **Shared calendar in `@aster/ui`:** Move `packages/timeline/src/calendar.ts` and `TimelineCalendar` (renamed `WorkCalendar`) into `packages/ui/src/calendar.ts`, exported from `@aster/ui` with **no** re-export shim in `@aster/timeline`. Update all `@aster/timeline`, `@aster/grid`, Storybook, and test imports directly so `@aster/ui`, `@aster/grid`, and `@aster/timeline` share one calendar implementation without changing `tooling/deps/policy.mjs`.
+2. **Owner-scoped DOM and cancellation grants (`tooling/conflicts/host.mjs`):** `React.KeyboardEvent` does not redeclare `isComposing`, so `event.nativeEvent.isComposing` resolves to `KeyboardEvent.isComposing` in `lib.dom.d.ts` (`ARCH-DOM`), and pre-selecting existing text on entry uses `HTMLInputElement.select`. Grant owner-scoped `KeyboardEvent.isComposing` and `HTMLInputElement.select` to the UI grid-editor module, plus a file-scoped `AbortController` grant (matching `packages/platform/src/index.ts`) for `person.search` cancellation, each with passing and failing fixtures.
+
+### G2 delivery
+
+Ship G2 in three single-purpose pull requests:
+
+- **G2a:** `invalid` token and `ring` active-cell outline (including `Input` invalid border migration and updated baselines), `calendar.ts` and `WorkCalendar` move to `@aster/ui`, owner-scoped gate grants (`isComposing`, `select`, `AbortController`) with fixtures, the pure edit-session reducer (`packages/grid/src/editing.ts`) with exhaustive unit tests, entry and exit transitions, focus model, `text` editor (including `rowHeader` trailing `Pencil`), pending/error `cellStatus` rendering, `<output>` live announcements, stories with a mock async commit (configurable latency and failure injection), no-intermediate-frame optimistic commit timing proof, browser tests across Chromium, Firefox and WebKit, and the Chromium CDP `Input.imeSetComposition` + `Input.insertText` composition test.
+- **G2b:** `options` and `person` single/multi-select pickers (including printable-key initial filter query, multi-select commit-on-close, and async `GridSearchSignal` cancellation) plus the unobstructed data positioning boundary and occlusion handling.
+- **G2c:** standalone APG `DateRangePicker` in `@aster/ui` and the grid `dateRange` editor (including embedded `Timeline` shared `today` and `calendar` wiring).
+
+### Known limits (G2)
+
+- **Single-key clear (`Delete` / `Backspace`), undo and redo, and range/clipboard actions (copy, paste, fill handle, and multi-cell range selection):** Deferred to G3. Single-key destructive edits ship together with undo and redo so an accidental keypress in navigation mode is always reversible.
+- **CJK / IME type-to-edit from navigation mode:** Navigation focus stays on `<table role="grid" | "treegrid">` with no persistent hidden `<input>`, and browsers disable the OS IME on a non-editable focus target (`TEXT_INPUT_TYPE_NONE`). Chinese, Japanese, and Korean IME users start editing with `Enter` (on non-title cells), `F2`, a click on the active cell, or the trailing affordance; existing text is pre-selected.
+- **OS IME verification boundary:** Real OS IME candidate-window behavior across macOS, Windows, and Linux stays a manual release check. Automated CI covers synthetic DOM composition events, `composingRef` / `isComposing` / `keyCode === 229` `Enter` guards across all three engines, and real Chromium Blink composition lifecycles via CDP `Input.imeSetComposition` and `Input.insertText`.
+
 ## T1: read-only timeline
 
 ### Public API
 
-`@aster/timeline` exports `Timeline` along with its discriminated-union types (`CalendarDate`, `TimelineScale`, `TimelineMode`, `TimelineCalendar`, `TimelineTick`, `TimelineBarDetail`, `TimelineBar`, `TimelineLaneHeader`, `TimelineItemRow`, `TimelineLaneRow`, `TimelineRow`, `TimelineSplitConfig`, `TimelineGridConfig`, `TimelineItemProps`, `TimelineLaneProps`, `TimelineProps`) and pure helpers (`calendar.ts`, `scale.ts`, `packing.ts`, `navigation.ts`).
+`@aster/timeline` exports `Timeline` along with its discriminated-union types (`TimelineScale`, `TimelineMode`, `TimelineTick`, `TimelineBarDetail`, `TimelineBar`, `TimelineLaneHeader`, `TimelineItemRow`, `TimelineLaneRow`, `TimelineRow`, `TimelineSplitConfig`, `TimelineGridConfig`, `TimelineItemProps`, `TimelineLaneProps`, `TimelineProps`) and pure helpers (`scale.ts`, `packing.ts`, `navigation.ts`). `CalendarDate`, `Weekday`, `WorkCalendar` (renamed from T1's `TimelineCalendar` in G2 so timeline and grid share one type), and `calendar.ts` live in `@aster/ui` with no re-export from `@aster/timeline`.
 
 - **Discriminated row configuration (`types.ts`).** `TimelineProps<Row>` is a union of `TimelineItemProps<Row>` (`rowKind: 'item'`, where `mode: 'table' | 'split'` requires `grid`, scheduled items require a `bar`, and groups are modelled separately as `{ kind: 'group', id, label }`) and `TimelineLaneProps` (`rowKind: 'lane'`, `mode: 'split' | 'timeline'`, required `laneHeaderLabel`, `laneDetailsLabel`, `laneDetailsCloseLabel`, `laneStatSeparator`, and `grid?: never`). Both projections share one `rowCount`, a required `resultKey: string` identifying the logical query result, and a required `layoutRevision: string | number` invalidating cached offscreen measurements and re-resolving pending keyboard moves. `TimelineBar` requires a caller-formatted `accessibleDescription`, and `TimelineBarDetail` requires localized labels/text (`nodeFieldLabel`, `countFieldLabel` + exact uncapped `countText`, `filterFieldLabel` + `filterStateText`) whenever the corresponding field is present.
 - **Shared window adapter (`@aster/grid`).** `@aster/grid`'s main entry exports the immutable window adapter and range helpers (`useObservedRef`, `useRect`, `useWindow`, `windowRange`, `mountedIndices`, `overscan`, `WindowAxis`, `WindowItem`, `WindowSnapshot`, `GridEmbeddedConfig`) used by both `Grid` and `Timeline`. `WindowAxis.scrollToOffset(offset, behavior?)` accepts an optional `'auto' | 'smooth'` scroll behavior (default `'auto'`) for explicit horizontal navigation actions ("Today" and cluster chooser picks, chosen through `usePrefersReducedMotion()`), while `WindowAxis.revealRange` intentionally takes **no** `behavior` parameter because APG keyboard and focus-entry reveal must always jump instantly. `createWindowStore` and the mutable `Virtualizer` instance stay private; `useRect` updates directly from `ResizeObserver` without rAF deferral and clears its retained DOM element reference on detach/unmount; `packages/timeline/src/window.ts` is retired.
-- **Pure calendar helpers (`calendar.ts`).** Plain `{ year, month, day }` calendar dates with civil-day math (no `Date`, no time zones): `dayNumber`, `dateFromDayNumber`, `addDays`, `diffDays`, `dayOfWeek`, `compareDates`, `daysInMonth`, `isLeapYear`, `isValidDate`, `isWeekend`, `parseCalendarDate`, `formatCalendarDate`.
+- **Pure calendar helpers (`packages/ui/src/calendar.ts`, `@aster/ui`).** Plain `{ year, month, day }` calendar dates (`CalendarDate`), `Weekday`, and `WorkCalendar` (`{ isNonWorking }`, renamed from T1's `TimelineCalendar`) with civil-day math (no `Date`, no time zones): `dayNumber`, `dateFromDayNumber`, `addDays`, `diffDays`, `dayOfWeek`, `compareDates`, `daysInMonth`, `isLeapYear`, `isValidDate`, `isWeekend`, `parseCalendarDate`, `formatCalendarDate`.
 - **Scale and ticks (`scale.ts`).** Seven steps (`day` 40 px/day, `week` 20, `month` 10, `two-months` 6, `quarter` 4, `half-year` 2, `year` 1) with `dateToX`, `xToDate`, `clipIntervalToRange`, exact clipped `barRect` (preserving center and omitting out-of-range bars, with no 16 px floor), exact day-centered `milestoneRect`, `hitRegion` (separate `>= 24 × 24` target centered on the fractional date and clamped to `[0, totalWidth]`), `visibleUpperTickRect` (keeping period labels inside their visible fragment until displaced), `totalTimelineWidth`, `todayLineX`, `generateTicks` (two-tier upper/lower headers), and `nonWorkingSpans` (preserving every positive span down to 1 px isolated holidays). Clipped in-range layout dates drive packing, chronological ordering, midpoints, and vertical arrow matching while original caller dates stay for disclosure.
 - **Interval packing and layout (`packing.ts`).** Deterministic greedy earliest-start packing (`packIntervals`) orders clipped in-range intervals by `(start, inputOrder)` and assigns each interval to the first sub-lane whose last bar ends strictly before the interval's start (`end < start`, inclusive calendar days). `maxOverlapDepth` computes the maximum simultaneous overlap via sweep-line and proves `laneCount === maxOverlapDepth`. `laneRowHeight`, `barSubLaneY` and `itemBarY` derive exact pixel heights and vertical offsets strictly from CSS-measured `MeasuredLaneMetrics` (zero hardcoded pixel guesses). `barContentTier` reserves title space (`min-w-12`) first and chooses progressive metadata tiers (`full`, `no-count`, `tag-title`, `icon-title`, `title-only`, `empty-bar` at `>= 24 px`, `mark-only` below `24 px`) from painted bar width and measured bar height; `crowdedBarClusters` groups all intersecting hit regions within a sub-lane (including milestones and wider neighbors) in O(N) time into one shared cluster overlay trigger with lazy detail materialization.
 
@@ -324,7 +817,7 @@ All strings come from the i18n catalogs. Person names follow the Avatar data rul
 - **Stories (`apps/storybook/src/timeline.stories.tsx`):** `PlanGantt` (10,000 item rows beside `Grid`), `PeopleSchedule` (200 people over 3 months with overlapping packed bars, exact count `123`, and isolated Wednesday Dec 23 holiday), `Scales` (all 7 steps starting at week scale), `ScalesYear` (year-scale baseline showing exact tiny marks, milestones, crowded clusters, and 1 px isolated holiday), `Loading` (strictly range-driven loading, pending unloaded keyboard navigation skipping known-empty row 20, `resultKey` replacement, count shrink 200 → 10 → 0 and regrowth), and `Empty`. All 6 stories are registered across all 8 cells in `tooling/browser-plan.mjs` and `tests/browser/visual.spec.ts`.
 - **Play, unit and browser proofs:** synchronous single-evaluation native vertical scroll proof on the same connected row nodes, exact row 500 top relative to sticky header and last row 9999 visibility, identical mounted `data-index` sets, embedded `grouped` group-row height matching `--timeline-group-h`, 20 px root font scaling against mounted bar faces and live density switching at scroll depth, mode remount (`initialMode: 'table'` → `timeline` → `split`) with focus-entry reveal, 15-sub-lane vertical sub-range reveal, trusted individual horizontal wheel and `Shift+wheel` pan gestures (with `Shift+wheel` vertical movement derived from an off-bridge `overflow-y: auto` probe, zoom-predicate exclusion verified via dispatched `Ctrl`/`Meta` `WheelEvent`s leaving both strips and `scrollTop` unchanged, and `innerWidth === viewportWidth` asserted at the start and end of every grid and timeline check), narrow-host (`420 × 720`) leading-yields-first clamping preserving `trailingWidth === timeline-pane-min` with `elementFromPoint` verified inside the timeline surface before centre wheeling and stored preference restored on widening, embedded Grid horizontal strip with real `th`/`td` pins and `F2` reveal after X reset, APG splitter (`aria-controls`, measured usable width & min reserve, mixed menu-collapse + `Enter` restore, committed drag and `Escape` cancel), middle-date Today centering and out-of-range Today disabling, sticky upper-tier labels and 1 px `endOnJan1` final ticks, real `elementsFromPoint` layering, hover focus preservation and hover→Enter transition, Year-scale real-coordinate cluster clicks and direct `Enter` override, active-lane keyboard disclosure, and React Compiler evidence for `timeline.tsx`, `grid.tsx`, `window.ts`, and both stories.
 - **Contract adjustments:**
-  - `GridProps<Row>` is a discriminated union between standalone mode (`embedded?: undefined`, required `onRangeChange`) and embedded mode (`embedded: GridEmbeddedConfig`, `onRangeChange?: never`); standalone `Grid` behavior and all 40 G1 Chromium baselines remain unchanged.
+  - `GridProps<Row>` is a discriminated union between standalone mode (`embedded?: undefined`, required `onRangeChange`) and embedded mode (`embedded: GridEmbeddedConfig`, `onRangeChange?: never`). `TimelineGridConfig<Row>` omits every prop `Timeline` already owns (`rowCount`, `embedded`, `onRangeChange`, `resultKey`, `layoutRevision`, `formatCount`, and `today` / `calendar` inside `dates`) and `Timeline` passes its own values down to the embedded `Grid`; standalone `Grid` behavior remains unchanged.
   - `@aster/grid` exports the shared immutable window hooks and range helpers from its existing main entry without re-exporting `createWindowStore` or adding a new subpath.
   - `packages/ui/src/pan-bridge.ts` holds the sole reviewed passive `wheel` + `strip.scrollLeft +=` capability in `tooling/deps/capabilities.mjs` and `tooling/conflicts/host.mjs`, verified by TypeScript symbol identity with no `Element.scrollLeft` or `Event.target` host grant.
   - `packages/ui/src/motion.ts` holds the sole reviewed `window.matchMedia('(prefers-reduced-motion: reduce)')` + `.matches` + paired `'change'` listener capability in `tooling/deps/capabilities.mjs` and `tooling/conflicts/host.mjs`, verified by TypeScript symbol identity.
