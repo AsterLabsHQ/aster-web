@@ -1707,68 +1707,55 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         setGridLayout,
         showTimeline,
       )
-      if (grid.onCellCommit !== undefined) {
-        return (
-          <Grid
-            label={grid.label}
-            columns={grid.columns}
-            rowCount={rowCount}
-            resultKey={resultKey}
-            layoutRevision={layoutRevision}
-            getRow={grid.getRow}
-            selection={grid.selection}
-            onSelectionChange={grid.onSelectionChange}
-            selectRowLabel={grid.selectRowLabel}
-            onGroupToggle={grid.onGroupToggle}
-            onExpandToggle={grid.onExpandToggle}
-            onColumnResize={grid.onColumnResize}
-            resizeLabel={grid.resizeLabel}
-            emptyText={grid.emptyText}
-            rowNumbers={grid.rowNumbers}
-            tree={grid.tree}
-            formatRowNumber={grid.formatRowNumber}
-            formatCount={formatCount}
-            selectionHeader={grid.selectionHeader}
-            resizeMenu={grid.resizeMenu}
-            narrowLabel={grid.narrowLabel}
-            widenLabel={grid.widenLabel}
-            canEdit={grid.canEdit}
-            onCellCommit={grid.onCellCommit}
-            cellStatus={grid.cellStatus}
-            pendingLabel={grid.pendingLabel}
-            formatCommitError={grid.formatCommitError}
-            editDiscardedText={grid.editDiscardedText}
-            conflictHintText={grid.conflictHintText}
-            editLabels={grid.editLabels}
-            embedded={embedded}
-          />
-        )
+      const shared = {
+        label: grid.label,
+        rowCount,
+        resultKey,
+        layoutRevision,
+        getRow: grid.getRow,
+        selection: grid.selection,
+        onSelectionChange: grid.onSelectionChange,
+        selectRowLabel: grid.selectRowLabel,
+        onGroupToggle: grid.onGroupToggle,
+        onExpandToggle: grid.onExpandToggle,
+        onColumnResize: grid.onColumnResize,
+        resizeLabel: grid.resizeLabel,
+        emptyText: grid.emptyText,
+        rowNumbers: grid.rowNumbers,
+        tree: grid.tree,
+        formatRowNumber: grid.formatRowNumber,
+        formatCount,
+        selectionHeader: grid.selectionHeader,
+        resizeMenu: grid.resizeMenu,
+        narrowLabel: grid.narrowLabel,
+        widenLabel: grid.widenLabel,
+        embedded,
+      }
+      if (grid.onCellCommit === undefined)
+        return <Grid {...shared} columns={grid.columns} />
+      const editing = {
+        canEdit: grid.canEdit,
+        onCellCommit: grid.onCellCommit,
+        cellStatus: grid.cellStatus,
+        pendingLabel: grid.pendingLabel,
+        formatCommitError: grid.formatCommitError,
+        editDiscardedText: grid.editDiscardedText,
+        conflictHintText: grid.conflictHintText,
+        editLabels: grid.editLabels,
+      }
+      if (grid.dates === undefined)
+        return <Grid {...shared} {...editing} columns={grid.columns} />
+      const { dates } = grid
+      const { today, calendar } = props
+      function scheduleConfig() {
+        return { ...dates, today, calendar }
       }
       return (
         <Grid
-          label={grid.label}
+          {...shared}
+          {...editing}
           columns={grid.columns}
-          rowCount={rowCount}
-          resultKey={resultKey}
-          layoutRevision={layoutRevision}
-          getRow={grid.getRow}
-          selection={grid.selection}
-          onSelectionChange={grid.onSelectionChange}
-          selectRowLabel={grid.selectRowLabel}
-          onGroupToggle={grid.onGroupToggle}
-          onExpandToggle={grid.onExpandToggle}
-          onColumnResize={grid.onColumnResize}
-          resizeLabel={grid.resizeLabel}
-          emptyText={grid.emptyText}
-          rowNumbers={grid.rowNumbers}
-          tree={grid.tree}
-          formatRowNumber={grid.formatRowNumber}
-          formatCount={formatCount}
-          selectionHeader={grid.selectionHeader}
-          resizeMenu={grid.resizeMenu}
-          narrowLabel={grid.narrowLabel}
-          widenLabel={grid.widenLabel}
-          embedded={embedded}
+          dates={scheduleConfig()}
         />
       )
     }

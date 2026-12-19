@@ -61,6 +61,7 @@ export type {
   TimelineBarNode,
   TimelineBarOwner,
   TimelineGridConfig,
+  TimelineGridDatesConfig,
   TimelineItemProps,
   TimelineItemRow,
   TimelineLaneHeader,

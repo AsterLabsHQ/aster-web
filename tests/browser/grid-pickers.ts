@@ -80,11 +80,12 @@ async function composition(page: Page, editor: Locator) {
   }
 }
 
-async function checkOcclusion(
+export async function checkOcclusion(
   page: Page,
   grid: Locator,
   cell: Locator,
   editor: Locator,
+  expected: string,
   settle: (grid: Locator) => Promise<void>,
 ) {
   const handle = await editor.elementHandle()
@@ -123,7 +124,7 @@ async function checkOcclusion(
     await expect
       .poll(painted, { message: 'Reveal picker from ' + direction })
       .toBe(true)
-    await expect(editor).toHaveValue('do')
+    await expect(editor).toHaveValue(expected)
     await expect
       .poll(() =>
         cell.evaluate((element) => {
@@ -186,7 +187,7 @@ export async function checkPickers(
   await expect(editor).toBeFocused()
   await expect(editor).toHaveValue('do')
   await expect(option('Done')).toHaveAttribute('data-highlighted')
-  await checkOcclusion(page, grid, status, editor, settle)
+  await checkOcclusion(page, grid, status, editor, 'do', settle)
   await key('Enter')
   await expectActive(grid, status)
   await expect(status).toContainText('Done')

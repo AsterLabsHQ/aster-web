@@ -1,21 +1,34 @@
 import { useSyncExternalStore } from 'react'
 import { useObservedRef, useRect, type WindowOffsets } from './window'
-import { GridPicker, type GridTextEditorProps } from '@aster/ui'
 import {
+  DateRangePicker,
+  GridPickerAnchor,
+  GridPicker,
+  type GridTextEditorProps,
+} from '@aster/ui'
+import {
+  type DateEditSession,
   type EditEvent,
   type PickerEditSession,
   isImeKeyEvent,
 } from './editing'
 import { usePersonSearch } from './person-search'
-import type { GridColumnEdit, GridEditLabels, GridPerson } from './types'
+import type {
+  GridDatesConfig,
+  GridColumnEdit,
+  GridEditLabels,
+  GridPerson,
+} from './types'
 
 type Props<Row> = Pick<
   GridTextEditorProps,
   'inputRef' | 'onEditorKey' | 'onFocusEditor' | 'onBlurEditor' | 'conflictHint'
 > & {
-  session: PickerEditSession
+  session: PickerEditSession | DateEditSession
   edit: GridColumnEdit<Row>
-  labels: GridEditLabels
+  labels: GridEditLabels | undefined
+  dates: GridDatesConfig | undefined
+  revealCell: (row: number, column: number) => void
   dispatch: (event: EditEvent) => void
   boundary: HTMLElement | null
   offsets: WindowOffsets
@@ -28,6 +41,8 @@ export function Picker<Row>({
   session,
   edit,
   labels,
+  dates,
+  revealCell,
   dispatch,
   boundary,
   hidden,
@@ -48,7 +63,7 @@ export function Picker<Row>({
     () => offsets.getSnapshot() >= rowStart + height,
   )
   const results = usePersonSearch(
-    session.query,
+    session.kind === 'dateRange' ? '' : session.query,
     edit.kind === 'person' ? edit.search : undefined,
   )
   function handleClear() {
@@ -63,6 +78,63 @@ export function Picker<Row>({
   function pickPerson(person: GridPerson) {
     dispatch({ type: 'pick-person', person })
   }
+  function reveal() {
+    revealCell(session.rowIndex, session.columnIndex)
+  }
+  function changeDates(startText: string, endText: string, commit: boolean) {
+    dispatch({ type: 'date-input', startText, endText, commit })
+  }
+  function exitDates(
+    reason: 'enter' | 'escape' | 'tab' | 'shift-tab' | 'outside',
+  ) {
+    switch (reason) {
+      case 'outside':
+        onBlurEditor()
+        break
+      case 'escape':
+        dispatch({ type: 'escape' })
+        break
+      case 'enter':
+        dispatch({ type: 'enter', input: { key: 'Enter' }, composing: false })
+        break
+      case 'tab':
+      case 'shift-tab':
+        dispatch({ type: 'tab', shiftKey: reason === 'shift-tab' })
+    }
+  }
+  const occluded = hidden || behindHeader || coveredWidth >= width
+  if (session.kind === 'dateRange') {
+    if (!dates || edit.kind !== 'dateRange') throw Error('GRID_DATES_CONFIG')
+    return (
+      <>
+        <GridPickerAnchor anchorRef={anchor.attach} />
+        {anchor.node && boundary && (
+          <DateRangePicker
+            today={dates.today}
+            calendar={dates.calendar}
+            weekStartsOn={dates.weekStartsOn}
+            locale={dates.locale}
+            labels={dates.labels}
+            anchor={anchor.node}
+            boundary={boundary}
+            hidden={occluded}
+            label={session.header}
+            inputRef={inputRef}
+            startText={session.startText}
+            endText={session.endText}
+            allowClear={edit.allowClear}
+            placeholder={edit.placeholder}
+            error={session.error}
+            conflictHint={conflictHint}
+            onChange={changeDates}
+            onExit={exitDates}
+            onReveal={reveal}
+            onFocusEditor={onFocusEditor}
+          />
+        )}
+      </>
+    )
+  }
   const common = {
     label: session.header,
     query: session.query,
@@ -71,7 +143,7 @@ export function Picker<Row>({
     onQuery: handleQuery,
     isImeKey: isImeKeyEvent,
     boundary,
-    hidden: hidden || behindHeader || coveredWidth >= width,
+    hidden: occluded,
     anchor: anchor.node,
     anchorRef: anchor.attach,
     inputRef,
@@ -82,7 +154,7 @@ export function Picker<Row>({
   }
   if (
     edit.kind === 'options' &&
-    labels.options &&
+    labels?.options &&
     (session.kind === 'options-single' || session.kind === 'options-multiple')
   ) {
     return (
@@ -106,7 +178,7 @@ export function Picker<Row>({
   }
   if (
     edit.kind === 'person' &&
-    labels.person &&
+    labels?.person &&
     (session.kind === 'person-single' || session.kind === 'person-multiple')
   ) {
     return (

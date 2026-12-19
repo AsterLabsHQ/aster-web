@@ -18,9 +18,17 @@ export function isNativeComposing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing
 }
 
+export function selectEditorText(input: HTMLInputElement) {
+  input.select()
+}
+
+export function stillFocused(element: HTMLElement) {
+  return element.ownerDocument.activeElement === element
+}
+
 export function leftEditor({ currentTarget }: FocusEvent<HTMLInputElement>) {
   // Switching windows blurs the input without moving focus within its document.
-  return currentTarget.ownerDocument.activeElement !== currentTarget
+  return !stillFocused(currentTarget)
 }
 
 export function useEditorFocus() {
@@ -29,7 +37,7 @@ export function useEditorFocus() {
     const element = nodeRef.current
     if (!element) return
     element.focus({ preventScroll: true })
-    if (selectAll) element.select()
+    if (selectAll) selectEditorText(element)
   }, [])
   return { attach: nodeRef, focus }
 }

@@ -39,6 +39,7 @@ const smokeProbes = [
   'grid hover hint never blocks scrolling @smoke',
   'grid picker interactions @smoke',
   'timeline focus outline frames the visible pane @smoke',
+  'grid date range interactions @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -59,6 +60,11 @@ const grid = existsSync('packages/grid/package.json')
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['saves', 'invalid', 'conflict'].map(
           (state) => 'grid-editable-' + state + '-' + cell,
+        ),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['range', 'open', 'preview', 'invalid'].map(
+          (state) => 'grid-dates-' + state + '-' + cell,
         ),
       ),
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>

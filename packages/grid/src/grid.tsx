@@ -166,8 +166,11 @@ function dispatchCommit(
   if (result !== undefined) void result.catch(() => undefined)
 }
 
+function isDateColumn<Row>(column: GridColumn<Row>) {
+  return column.edit?.kind === 'dateRange'
+}
 function hasPicker<Row>(column: GridColumn<Row>) {
-  return column.edit?.kind === 'options' || column.edit?.kind === 'person'
+  return column.edit !== undefined && column.edit.kind !== 'text'
 }
 
 function usePickerBoundary(
@@ -501,6 +504,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   const { resultKey, layoutRevision } = props
 
   const editSnapshot: GridEditSnapshot<Row> = {
+    dates: props.dates,
     enabled: props.onCellCommit !== undefined,
     rowCount,
     columnCount,
@@ -787,6 +791,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       const input = event
       if (
         isPrintableEditKey(input) &&
+        column?.edit?.kind !== 'dateRange' &&
         canStartEditing(editSnapshot, activeRow, activeColumn)
       ) {
         event.preventDefault()
@@ -1019,11 +1024,13 @@ export function Grid<Row>(props: GridProps<Row>) {
         />
       ) : (
         <>
-          {isEditingCell && picking && c.edit && props.editLabels && (
+          {isEditingCell && picking && c.edit && (
             <Picker
               session={editSession}
               edit={c.edit}
               labels={props.editLabels}
+              dates={props.dates}
+              revealCell={revealCell}
               dispatch={dispatchEdit}
               boundary={boundary}
               offsets={offsets}
@@ -1075,6 +1082,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           {commitError !== undefined && <GridErrorMarker />}
           {showAffordance && (
             <GridEditAffordance
+              date={isDateColumn(c)}
               picker={hasPicker(c)}
               active={active}
               onEdit={startAffordanceEdit}

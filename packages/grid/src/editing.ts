@@ -1,9 +1,17 @@
+import {
+  compareDates,
+  formatCalendarDate,
+  parseDateRange,
+  type CalendarDate,
+} from '@aster/ui'
 import type {
   DisplayRow,
   GridCellCommit,
   GridCellStatus,
   GridColumn,
   GridColumnEdit,
+  GridDatesConfig,
+  GridDateRangeEdit,
   GridPerson,
   GridProps,
 } from './types'
@@ -36,6 +44,10 @@ type TextFields = ValueFields<'text'> & {
   readonly maxLength?: number | undefined
   readonly placeholder?: string | undefined
 }
+type DateFields = ValueFields<'dateRange'> & {
+  readonly startText: string
+  readonly endText: string
+}
 type PickerFields = { readonly query: string } & (
   | ValueFields<'options-single'>
   | ValueFields<'options-multiple'>
@@ -44,7 +56,8 @@ type PickerFields = { readonly query: string } & (
 )
 export type ActiveTextEditSession = SessionBase & TextFields
 export type PickerEditSession = SessionBase & PickerFields
-type ActiveSession = ActiveTextEditSession | PickerEditSession
+export type DateEditSession = SessionBase & DateFields
+type ActiveSession = ActiveTextEditSession | PickerEditSession | DateEditSession
 export type EditSession = IdleEditSession | ActiveSession
 
 export const idleEditSession: IdleEditSession = { status: 'idle' }
@@ -60,6 +73,7 @@ export type EditKeyInput = {
 }
 
 export type GridEditSnapshot<Row> = {
+  readonly dates?: GridDatesConfig | undefined
   readonly enabled: boolean
   readonly rowCount: number
   readonly columnCount: number
@@ -72,6 +86,12 @@ export type GridEditSnapshot<Row> = {
 }
 
 export type EditEvent =
+  | {
+      readonly type: 'date-input'
+      readonly startText: string
+      readonly endText: string
+      readonly commit: boolean
+    }
   | { readonly type: 'query'; readonly query: string }
   | { readonly type: 'clear' }
   | { readonly type: 'pick-option'; readonly id: string }
@@ -177,10 +197,15 @@ export type EditTransition = {
 }
 
 export function assertEditLabels<Row>(
-  props: Pick<GridProps<Row>, 'columns' | 'editLabels' | 'onCellCommit'>,
+  props: Pick<
+    GridProps<Row>,
+    'columns' | 'editLabels' | 'onCellCommit' | 'dates'
+  >,
 ): void {
   if (props.onCellCommit === undefined) return
   for (const { edit } of props.columns) {
+    if (edit?.kind === 'dateRange' && props.dates === undefined)
+      throw new Error('GRID_DATES_CONFIG')
     if (
       (edit?.kind === 'options' && props.editLabels?.options === undefined) ||
       (edit?.kind === 'person' && props.editLabels?.person === undefined)
@@ -295,9 +320,19 @@ function readValue<Row>(
   edit: GridColumnEdit<Row>,
   row: Row,
   typedKey?: string,
-): TextFields | PickerFields {
+): TextFields | PickerFields | DateFields {
   const query = typedKey ?? ''
   switch (edit.kind) {
+    case 'dateRange': {
+      const previous = edit.value(row)
+      return {
+        kind: 'dateRange',
+        previous,
+        draft: previous,
+        startText: previous.start ? formatCalendarDate(previous.start) : '',
+        endText: previous.end ? formatCalendarDate(previous.end) : '',
+      }
+    }
     case 'text': {
       assertValidMaxLength(edit.maxLength)
       const previous = edit.value(row)
@@ -332,11 +367,31 @@ function readValue<Row>(
   }
 }
 
+function dateDraft<Row>(
+  text: Pick<DateFields, 'startText' | 'endText'>,
+  edit: GridDateRangeEdit<Row>,
+  dates: GridDatesConfig | undefined,
+) {
+  if (!dates) throw new Error('GRID_DATES_CONFIG')
+  const { start, end, error } = parseDateRange(
+    text.startText,
+    text.endText,
+    dates.labels,
+  )
+  const draft = { start, end }
+  return { draft, error: error ?? edit.validate?.(draft) }
+}
+
 function validate<Row>(
-  value: TextFields | PickerFields,
+  value: TextFields | PickerFields | DateFields,
   edit: GridColumnEdit<Row>,
+  dates?: GridDatesConfig,
 ): string | undefined {
   switch (edit.kind) {
+    case 'dateRange': {
+      if (value.kind !== 'dateRange') break
+      return dateDraft(value, edit, dates).error
+    }
     case 'text':
       if (value.kind === 'text') return edit.validate?.(value.draft)
       break
@@ -361,6 +416,20 @@ function validate<Row>(
 function keyOf(item: string | GridPerson | undefined) {
   return typeof item === 'string' ? item : item?.memberId
 }
+function sameDay(a: CalendarDate | undefined, b: CalendarDate | undefined) {
+  return a && b ? compareDates(a, b) === 0 : a === b
+}
+
+function isDirty(session: ActiveSession) {
+  if (
+    session.kind === 'dateRange' &&
+    ((session.startText !== '' && session.draft.start === undefined) ||
+      (session.endText !== '' && session.draft.end === undefined))
+  )
+    return true
+  return !sameValue(session.draft, session.previous)
+}
+
 function sameValue(
   a: GridCellCommit['value'],
   b: GridCellCommit['value'],
@@ -375,6 +444,13 @@ function sameValue(
     return false
   if ('memberId' in a || 'memberId' in b)
     return 'memberId' in a && 'memberId' in b && a.memberId === b.memberId
+  if (!('length' in a) || !('length' in b))
+    return (
+      !('length' in a) &&
+      !('length' in b) &&
+      sameDay(a.start, b.start) &&
+      sameDay(a.end, b.end)
+    )
   return (
     a.length === b.length &&
     a.every((item, i) => keyOf(item) === keyOf(b.at(i)))
@@ -393,15 +469,19 @@ function startSession<Row>(
   if (cell === undefined) return { state: idleEditSession, effects: [] }
   if (isCommitPending(snapshot.cellStatus?.(cell.rowId, cell.column.id)))
     return { state: idleEditSession, effects: [] }
+  if (entry === 'typed' && cell.edit.kind === 'dateRange')
+    return { state: idleEditSession, effects: [] }
   const fields = readValue(cell.edit, cell.row, typedKey)
-  const error = validate(fields, cell.edit)
+  const error = validate(fields, cell.edit, snapshot.dates)
   const effects: EditEffect[] = []
   if (moveActive) effects.push({ kind: 'move-active', rowIndex, columnIndex })
   effects.push(
     { kind: 'reveal', rowIndex, columnIndex },
     {
       kind: 'focus-editor',
-      selectAll: fields.kind === 'text' && entry === 'replace-all',
+      selectAll:
+        fields.kind === 'dateRange' ||
+        (fields.kind === 'text' && entry === 'replace-all'),
     },
   )
   return {
@@ -427,7 +507,8 @@ function validateSessionDraft<Row>(
   snapshot: GridEditSnapshot<Row>,
 ): string | undefined {
   const column = snapshot.columns.find((c) => c.id === session.columnId)
-  if (column?.edit !== undefined) return validate(session, column.edit)
+  if (column?.edit !== undefined)
+    return validate(session, column.edit, snapshot.dates)
   return session.error
 }
 
@@ -445,6 +526,8 @@ function commitValue<K extends string, V>(
 function commitEffect(session: ActiveSession): EditEffect | undefined {
   if (sameValue(session.draft, session.previous)) return undefined
   switch (session.kind) {
+    case 'dateRange':
+      return { kind: 'commit', commit: commitValue(session) }
     case 'text':
       return { kind: 'commit', commit: commitValue(session) }
     case 'options-single':
@@ -480,8 +563,7 @@ function discardSession(
   moveTo?: { readonly rowIndex: number; readonly columnIndex: number },
 ): EditTransition {
   const effects: EditEffect[] = []
-  if (!sameValue(session.draft, session.previous))
-    effects.push({ kind: 'announce-discarded', header })
+  if (isDirty(session)) effects.push({ kind: 'announce-discarded', header })
   if (moveTo !== undefined)
     effects.push({
       kind: 'move-active',
@@ -572,12 +654,12 @@ function syncActiveSession<Row>(
   const incoming = readValue(
     column.edit,
     resolved.row,
-    session.kind === 'text' ? undefined : session.query,
+    'query' in session ? session.query : undefined,
   )
   if (incoming.kind !== session.kind)
     return discardSession(session, column.header)
   const composing = session.kind === 'text' && session.composing
-  const dirty = composing || !sameValue(session.draft, session.previous)
+  const dirty = composing || isDirty(session)
   const underlyingDiffers = !sameValue(incoming.previous, session.previous)
   const nextUnderlyingChanged = underlyingDiffers && dirty
   let next = session
@@ -594,7 +676,9 @@ function syncActiveSession<Row>(
       placeholder: incoming.placeholder,
     }
   }
-  const nextError = composing ? session.error : validate(next, column.edit)
+  const nextError = composing
+    ? session.error
+    : validate(next, column.edit, snapshot.dates)
   const effects: EditEffect[] = moved
     ? [
         {
@@ -708,6 +792,7 @@ export function reduceEditSession<Row>(
           event.input.key,
         )
       }
+      case 'date-input':
       case 'query':
       case 'pick-option':
       case 'pick-person':
@@ -749,10 +834,24 @@ export function reduceEditSession<Row>(
     }
   }
   switch (event.type) {
+    case 'date-input': {
+      if (session.kind !== 'dateRange') return { state: session, effects: [] }
+      const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (edit?.kind !== 'dateRange') return { state: session, effects: [] }
+      const { startText, endText } = event
+      const next = {
+        ...session,
+        startText,
+        endText,
+        ...dateDraft(event, edit, snapshot.dates),
+      }
+      if (event.commit && next.error === undefined) return finish(next)
+      return { state: next, effects: [] }
+    }
     case 'query':
       return {
         state:
-          session.kind === 'text' || session.query === event.query
+          !('query' in session) || session.query === event.query
             ? session
             : { ...session, query: event.query },
         effects: [],
@@ -791,6 +890,15 @@ export function reduceEditSession<Row>(
     }
     case 'clear': {
       const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (session.kind === 'dateRange') {
+        if (edit?.kind !== 'dateRange' || edit.allowClear === false)
+          return { state: session, effects: [] }
+        return reduceEditSession(
+          session,
+          { type: 'date-input', startText: '', endText: '', commit: false },
+          snapshot,
+        )
+      }
       if (
         edit === undefined ||
         edit.kind === 'text' ||
