@@ -11,6 +11,12 @@ updates:
         patterns: ['oxlint*']
       storybook:
         patterns: ['storybook', '@storybook/*']
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+    # The Node types follow the runtime's major version.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
