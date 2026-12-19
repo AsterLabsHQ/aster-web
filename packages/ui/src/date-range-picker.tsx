@@ -31,6 +31,7 @@ import {
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
 import {
+  imeConfirmation,
   isNativeComposing,
   selectEditorText,
   stillFocused,
@@ -121,9 +122,6 @@ function same(a: CalendarDate, b: CalendarDate) {
   return compareDates(a, b) === 0
 }
 
-function imeConfirmation(event: { readonly keyCode: number }) {
-  return event.keyCode === 229
-}
 function calendarFormats(locale: string) {
   return {
     month: formatter(locale, { year: 'numeric', month: 'long' }),

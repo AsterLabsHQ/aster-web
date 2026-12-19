@@ -37,42 +37,42 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Primitives
 
-| Component             | Purpose                                                           | Base UI   | Status  |
-| --------------------- | ----------------------------------------------------------------- | --------- | ------- |
-| `Button`              | Text button: primary, secondary, outline, ghost, destructive      | Button    | done    |
-| `IconButton`          | Icon-only button with a required label                            | Button    | done    |
-| `Input`               | Single-line text field                                            | Input     | done    |
-| `Textarea`            | Multi-line text, autosize                                         | —         | batch 3 |
-| `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done    |
-| `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later   |
-| `Switch`              | Boolean setting                                                   | Switch    | later   |
-| `Select`              | Single choice from a short list                                   | Select    | batch 3 |
-| `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | batch 3 |
-| `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done    |
-| `CountBadge`          | Numeric count, destructive or neutral                             | —         | done    |
-| `StatusDot`           | Small hue dot paired with text                                    | —         | done    |
-| `Avatar`              | Person avatar with image or tinted initial                        | Avatar    | done    |
-| `AgentAvatar`         | Agent avatar, inverts with theme                                  | —         | done    |
-| `AvatarGroup`         | Overlapping avatars with `+N`                                     | —         | done    |
-| `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs      | done    |
-| `Tooltip`             | Hover and focus hint                                              | Tooltip   | done    |
-| `Menu`                | Action menu, context menu                                         | Menu      | done    |
-| `Popover`             | Anchored floating panel                                           | Popover   | done    |
-| `Dialog`              | Modal dialog                                                      | Dialog    | done    |
-| `Toast`               | Transient feedback                                                | Toast     | later   |
-| `Separator`           | Divider                                                           | Separator | done    |
-| `Skeleton`            | Loading placeholder                                               | —         | done    |
-| `Spinner`             | Inline progress                                                   | —         | done    |
+| Component             | Purpose                                                           | Base UI   | Status |
+| --------------------- | ----------------------------------------------------------------- | --------- | ------ |
+| `Button`              | Text button: primary, secondary, outline, ghost, destructive      | Button    | done   |
+| `IconButton`          | Icon-only button with a required label                            | Button    | done   |
+| `Input`               | Single-line text field                                            | Input     | done   |
+| `Textarea`            | Multi-line text, autosize                                         | —         | done   |
+| `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done   |
+| `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later  |
+| `Switch`              | Boolean setting                                                   | Switch    | later  |
+| `Select`              | Single choice from a short list                                   | Select    | done   |
+| `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | done   |
+| `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done   |
+| `CountBadge`          | Numeric count, destructive or neutral                             | —         | done   |
+| `StatusDot`           | Small hue dot paired with text                                    | —         | done   |
+| `Avatar`              | Person avatar with image or tinted initial                        | Avatar    | done   |
+| `AgentAvatar`         | Agent avatar, inverts with theme                                  | —         | done   |
+| `AvatarGroup`         | Overlapping avatars with `+N`                                     | —         | done   |
+| `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs      | done   |
+| `Tooltip`             | Hover and focus hint                                              | Tooltip   | done   |
+| `Menu`                | Action menu, context menu                                         | Menu      | done   |
+| `Popover`             | Anchored floating panel                                           | Popover   | done   |
+| `Dialog`              | Modal dialog                                                      | Dialog    | done   |
+| `Toast`               | Transient feedback                                                | Toast     | later  |
+| `Separator`           | Divider                                                           | Separator | done   |
+| `Skeleton`            | Loading placeholder                                               | —         | done   |
+| `Spinner`             | Inline progress                                                   | —         | done   |
 
 ### Composites
 
 | Component                               | Purpose                                                                                   | Status  |
 | --------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
 | `MetricCard`                            | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | batch 3 |
+| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | done    |
 | `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                             | batch 4 |
-| `EmptyState`                            | Empty view with art, text and action                                                      | batch 3 |
-| `Field`, `FieldList`                    | Label column and inline-editable value                                                    | batch 3 |
+| `EmptyState`                            | Empty view with art, text and action                                                      | done    |
+| `Field`, `FieldList`                    | Label column and inline-editable value                                                    | done    |
 | `@aster/grid` and grid parts            | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
 | `SplitPane`, `SplitPaneMenu`            | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
 | `@aster/timeline` and timeline parts    | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
@@ -458,6 +458,8 @@ Batch 3 contains the form parts and two containers that every workbench and draw
 - `Field` and `FieldList`
 - `Block` and `EmptyState`
 
+Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors.
+
 ### Textarea (`textarea.tsx`)
 
 ```ts
@@ -478,7 +480,7 @@ type TextareaProps = {
 
 ### Select (`select.tsx`)
 
-For short lists that need no search, such as an operator or a page size. It wraps Base UI Select.
+APG select-only combobox. For short lists that need no search, such as an operator or a page size. It wraps Base UI Select.
 
 ```ts
 type SelectOption = {
@@ -504,7 +506,7 @@ type SelectProps = {
 
 ### SearchSelect (`search-select.tsx`)
 
-For fields, options and people. It wraps Base UI Combobox with the input inside the popup.
+APG editable combobox with list autocomplete. For fields, options and people. It wraps Base UI Combobox with the input inside the popup.
 
 ```ts
 type Choice =
@@ -562,7 +564,7 @@ type SearchSelectProps = {
 ) & { allowClear?: boolean }
 ```
 
-- **Trigger:** the same box as `Select`. One value shows as its tag, as an avatar with the name, or as text. Several values stay on one line. Those that do not fit become `+N`, settled before the first paint, the way grid cells do it.
+- **Trigger:** the same box as `Select`. One value shows as its tag, as an avatar with the name, or as text. Several values stay on one line. Those that do not fit become `+N`, settled before the first paint, using the grid fit calculation with measured choices and localized counts. Grid cells keep their fixed estimates.
 - **Popup:** the search input is on top, then the list, then a footer with Clear when `allowClear` is set. The popup is at least 240 px wide and never narrower than the trigger.
 - **One list.** The rows are the same parts that the grid's picker uses. Move them out of `grid-picker.tsx` so that both import them. Nothing is copied.
 - **The rules of the grid's picker hold here too.**
@@ -597,8 +599,8 @@ type FieldProps = {
 
 - **Semantics.** `FieldList` is a description list: each label is a `dt` and each value a `dd`.
 - **Label column:** 96 px, from the component token `field-label`. A long label wraps. Labels are `muted-foreground`, and the asterisk is `destructive-text`.
-- **Row:** at least `control-md` high. The value and the editor share the same box, so nothing moves when editing starts or ends.
-- **`via: 'value'`:** the whole value is a button named by `edit.label`, with the `accent` fill on hover. The value must not contain a link or a button.
+- **Row:** at least `control-md` high. Use an md control with a hidden label. Pass Textarea directly so the row reserves its height. The value and editor share a box.
+- **`via: 'value'`:** the whole value is a button named by `edit.label` followed by the visible value for voice control, with the `accent` fill on hover. The value must not contain a link or a button.
 - **`via: 'button'`:** for values with links. A pencil `IconButton` sits at the end of the row. It shows on hover, on focus inside the row, and always on devices without hover.
 - **Editing.** When it starts, the focus goes into the editor. `Escape` calls `onEditingChange(false)` unless a popup or an input method used the key. When editing ends, by `Escape` or by the caller, the focus returns to the button, but only if it was still inside the field. Saving belongs to the caller.
 - **Status.** Saving shows a spinner at the end of the row. An error is shown under the value, describes it, and is announced.

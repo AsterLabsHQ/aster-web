@@ -1,37 +1,30 @@
-import type { OptionHue } from '@aster/tokens'
-import { Check, X } from '@aster/ui/icons'
-import { Button as BaseButton } from '@base-ui/react/button'
 import { Combobox } from '@base-ui/react/combobox'
 import {
-  Fragment,
   useId,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
-import { AgentAvatar, Avatar } from './avatar'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
 import { leftEditor, type GridTextEditorProps } from './grid-editor'
 import { usePickerFilter, keepOpen } from './picker-filter'
 import { useScope } from './scope'
-import { Spinner } from './spinner'
-import { Tag } from './tag'
-
-type Choice = {
-  id: string
-  label: string
-  hue: OptionHue
-  variant?: 'subtle' | 'solid' | undefined
-  disabled?: boolean | undefined
-}
-
-type Person = {
-  memberId: string
-  name: string
-  agent?: boolean | undefined
-  src?: string | undefined
-}
+import {
+  PickerList,
+  PickerChip,
+  PickerInput,
+  RemoveButton,
+} from './picker-parts'
+import {
+  filterChoices,
+  disabledChoice,
+  changedId,
+  idOf,
+  labelOf,
+  type GridChoice as Choice,
+  type GridPerson as Person,
+} from './picker-items'
 
 type Labels = {
   filterPlaceholder: string
@@ -78,58 +71,6 @@ type GridPickerProps = Pick<
       }
   )
 
-function idOf(item: Choice | Person) {
-  return 'memberId' in item ? item.memberId : item.id
-}
-
-function labelOf(item: Choice | Person) {
-  return 'memberId' in item ? item.name : item.label
-}
-
-function PickerValue({ item }: { item: Choice | Person }) {
-  if ('memberId' in item)
-    return (
-      <>
-        {item.agent === true ? (
-          <AgentAvatar name={item.name} decorative />
-        ) : (
-          <Avatar
-            memberId={item.memberId}
-            name={item.name}
-            src={item.src}
-            decorative
-          />
-        )}
-        <span className="min-w-0 truncate">{item.name}</span>
-      </>
-    )
-  return (
-    <Tag hue={item.hue} variant={item.variant}>
-      {item.label}
-    </Tag>
-  )
-}
-
-function RemoveButton({
-  label,
-  onRemove,
-}: {
-  label: string
-  onRemove: () => void
-}) {
-  return (
-    <BaseButton
-      type="button"
-      aria-label={label}
-      tabIndex={-1}
-      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast"
-      onClick={onRemove}
-    >
-      <X size="xs" />
-    </BaseButton>
-  )
-}
-
 function selectedItems(props: GridPickerProps) {
   if (props.kind === 'person') return props.selected
   const choices = new Map(props.items.map((item) => [item.id, item]))
@@ -152,13 +93,8 @@ export function GridPicker(props: GridPickerProps) {
   const selected =
     props.kind === 'person' ? props.selected.map(idOf) : props.selected
   const chips = selectedItems(props)
-  const normalizedQuery = query.toLocaleLowerCase()
   const results =
-    props.kind === 'person'
-      ? props.items
-      : props.items.filter((item) =>
-          item.label.toLocaleLowerCase().includes(normalizedQuery),
-        )
+    props.kind === 'person' ? props.items : filterChoices(props.items, query)
   const searching = props.kind === 'person' && props.phase === 'searching'
   const failed = props.kind === 'person' && props.phase === 'failed'
   // Earlier matches stay in place during a search, so progress must not push them down.
@@ -180,22 +116,13 @@ export function GridPicker(props: GridPickerProps) {
   }
 
   function handleValueChange(next: string | string[] | null) {
-    if (searching || next === null) return
-    if (typeof next === 'string') {
-      pick(next)
-      return
-    }
-    const changed =
-      next.length > selected.length
-        ? next.at(-1)
-        : selected.find((id) => !next.includes(id))
+    if (searching) return
+    const changed = changedId(next, selected)
     if (changed !== undefined) pick(changed)
   }
 
   function pickFirst() {
-    const first = results.find(
-      (item) => !('disabled' in item && item.disabled === true),
-    )
+    const first = results.find((item) => !disabledChoice(item))
     if (first) pick(idOf(first))
   }
   const { input, keyDown, start, end, setHighlight } = usePickerFilter(
@@ -220,22 +147,6 @@ export function GridPicker(props: GridPickerProps) {
     }
   }
 
-  function renderChip(item: Choice | Person) {
-    function remove() {
-      pick(idOf(item))
-    }
-    return (
-      <Fragment key={idOf(item)}>
-        <span className="inline-flex max-w-full items-center gap-1 rounded-sm bg-muted pl-1 text-caption">
-          <PickerValue item={item} />
-          <RemoveButton
-            label={labels.removeLabel(labelOf(item))}
-            onRemove={remove}
-          />
-        </span>
-      </Fragment>
-    )
-  }
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     event.stopPropagation()
     if (event.target !== inputRef.current) {
@@ -281,28 +192,25 @@ export function GridPicker(props: GridPickerProps) {
               >
                 <div className="flex shrink-0 items-center gap-1">
                   <div className="relative min-w-0 grow">
-                    <Combobox.Input
-                      ref={inputRef}
-                      aria-label={props.label}
-                      aria-invalid={error !== undefined ? true : undefined}
-                      aria-describedby={
+                    <PickerInput
+                      inputRef={inputRef}
+                      label={props.label}
+                      invalid={error !== undefined}
+                      description={
                         error !== undefined || conflictHint !== undefined
                           ? messageId
                           : undefined
                       }
                       placeholder={labels.filterPlaceholder}
-                      onCompositionStart={start}
-                      onCompositionEnd={end}
+                      start={start}
+                      end={end}
                       onKeyDown={handleKeyDown}
                       onFocus={props.onFocusEditor}
                       onBlur={handleBlur}
-                      className="h-control-md w-full rounded-sm border border-input bg-card pr-8 pl-2 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
+                      progress={
+                        refreshing ? props.labels.searchingText : undefined
+                      }
                     />
-                    {refreshing && (
-                      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-muted-foreground">
-                        <Spinner size="sm" label={props.labels.searchingText} />
-                      </span>
-                    )}
                   </div>
                   {props.allowClear && selected.length > 0 && (
                     <RemoveButton
@@ -324,7 +232,14 @@ export function GridPicker(props: GridPickerProps) {
                 )}
                 {multiple && chips.length > 0 && (
                   <div className="flex max-h-24 shrink-0 flex-wrap gap-1 overflow-auto">
-                    {chips.map(renderChip)}
+                    {chips.map((item) => (
+                      <PickerChip
+                        key={idOf(item)}
+                        item={item}
+                        label={labels.removeLabel(labelOf(item))}
+                        onRemove={pick}
+                      />
+                    ))}
                   </div>
                 )}
                 {results.length === 0 && (
@@ -339,27 +254,7 @@ export function GridPicker(props: GridPickerProps) {
                     {emptyText()}
                   </output>
                 )}
-                <Combobox.List
-                  aria-label={props.label}
-                  className={cn(
-                    'overflow-auto',
-                    results.length === 0 && 'hidden',
-                  )}
-                >
-                  {results.map((item) => (
-                    <Combobox.Item
-                      key={idOf(item)}
-                      value={idOf(item)}
-                      disabled={'disabled' in item && item.disabled === true}
-                      className="flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent"
-                    >
-                      <PickerValue item={item} />
-                      <Combobox.ItemIndicator className="ml-auto">
-                        <Check size="sm" />
-                      </Combobox.ItemIndicator>
-                    </Combobox.Item>
-                  ))}
-                </Combobox.List>
+                <PickerList label={props.label} items={results} />
               </Combobox.Popup>
             </Combobox.Positioner>
           </Combobox.Portal>

@@ -259,36 +259,39 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Component geometry
 
-| Role                                | Design | CSS      |
-| ----------------------------------- | ------ | -------- |
-| Spacing step                        | 4px    | 0.25rem  |
-| h-control-xs                        | 22px   | 1.375rem |
-| h-control-sm                        | 28px   | 1.75rem  |
-| h-control-md                        | 32px   | 2rem     |
-| h-control-lg                        | 36px   | 2.25rem  |
-| h-control-xl                        | 44px   | 2.75rem  |
-| Row height (comfortable)            | 40px   | 2.5rem   |
-| Row height (compact)                | 32px   | 2rem     |
-| Table header                        | 36px   | 2.25rem  |
-| Timeline header                     | 56px   | 3.5rem   |
-| Timeline group row                  | 44px   | 2.75rem  |
-| Timeline pane minimum               | 96px   | 6rem     |
-| Timeline strip minimum              | 8px    | 0.5rem   |
-| Timeline bar height (comfortable)   | 28px   | 1.75rem  |
-| Timeline bar height (compact)       | 24px   | 1.5rem   |
-| Timeline bar gap (comfortable)      | 4px    | 0.25rem  |
-| Timeline bar gap (compact)          | 4px    | 0.25rem  |
-| Timeline lane padding (comfortable) | 6px    | 0.375rem |
-| Timeline lane padding (compact)     | 4px    | 0.25rem  |
-| rail                                | 60px   | 3.75rem  |
-| sidebar                             | 224px  | 14rem    |
-| sidebar-min                         | 200px  | 12.5rem  |
-| sidebar-max                         | 320px  | 20rem    |
-| header                              | 52px   | 3.25rem  |
-| drawer                              | 580px  | 36.25rem |
-| drawer-min                          | 480px  | 30rem    |
-| drawer-inset                        | 12px   | 0.75rem  |
-| drawer-max-fraction                 | 50%    | 50%      |
+| Role                                | Design | CSS       |
+| ----------------------------------- | ------ | --------- |
+| Spacing step                        | 4px    | 0.25rem   |
+| textarea-min                        | 84px   | 5.25rem   |
+| textarea-max                        | 282px  | 17.625rem |
+| field-label                         | 96px   | 6rem      |
+| h-control-xs                        | 22px   | 1.375rem  |
+| h-control-sm                        | 28px   | 1.75rem   |
+| h-control-md                        | 32px   | 2rem      |
+| h-control-lg                        | 36px   | 2.25rem   |
+| h-control-xl                        | 44px   | 2.75rem   |
+| Row height (comfortable)            | 40px   | 2.5rem    |
+| Row height (compact)                | 32px   | 2rem      |
+| Table header                        | 36px   | 2.25rem   |
+| Timeline header                     | 56px   | 3.5rem    |
+| Timeline group row                  | 44px   | 2.75rem   |
+| Timeline pane minimum               | 96px   | 6rem      |
+| Timeline strip minimum              | 8px    | 0.5rem    |
+| Timeline bar height (comfortable)   | 28px   | 1.75rem   |
+| Timeline bar height (compact)       | 24px   | 1.5rem    |
+| Timeline bar gap (comfortable)      | 4px    | 0.25rem   |
+| Timeline bar gap (compact)          | 4px    | 0.25rem   |
+| Timeline lane padding (comfortable) | 6px    | 0.375rem  |
+| Timeline lane padding (compact)     | 4px    | 0.25rem   |
+| rail                                | 60px   | 3.75rem   |
+| sidebar                             | 224px  | 14rem     |
+| sidebar-min                         | 200px  | 12.5rem   |
+| sidebar-max                         | 320px  | 20rem     |
+| header                              | 52px   | 3.25rem   |
+| drawer                              | 580px  | 36.25rem  |
+| drawer-min                          | 480px  | 30rem     |
+| drawer-inset                        | 12px   | 0.75rem   |
+| drawer-max-fraction                 | 50%    | 50%       |
 
 ## Breakpoints
 
@@ -299,10 +302,11 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Containers
 
-| Role                      | Design | CSS   |
-| ------------------------- | ------ | ----- |
-| --container-sm (max-w-sm) | 384px  | 24rem |
-| --container-md (max-w-md) | 448px  | 28rem |
+| Role                                      | Design | CSS   |
+| ----------------------------------------- | ------ | ----- |
+| --container-field-list (max-w-field-list) | 560px  | 35rem |
+| --container-sm (max-w-sm)                 | 384px  | 24rem |
+| --container-md (max-w-md)                 | 448px  | 28rem |
 
 ## Radii
 

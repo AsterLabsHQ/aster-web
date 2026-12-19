@@ -164,6 +164,52 @@ const grants = {
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }
 
+function textareaChange(node, checker) {
+  const fn = enclosingFn(node)
+  if (!fn || !ts.isArrowFunction(fn) || !ts.isJsxExpression(fn.parent))
+    return false
+  const attr = fn.parent.parent
+  return (
+    ts.isJsxAttribute(attr) &&
+    attr.name.getText() === 'onChange' &&
+    attr.parent.parent.tagName.getText() === 'textarea' &&
+    ts.isCallExpression(node.parent) &&
+    node.parent.arguments[0] === node &&
+    directParam(node.expression.expression, fn, checker)
+  )
+}
+
+function editorRef(node, checker) {
+  if (
+    !ts.isPropertyAccessExpression(node) ||
+    node.name.text !== 'current' ||
+    !ts.isIdentifier(node.expression)
+  )
+    return false
+  const sym = checker.getSymbolAtLocation(node.expression)
+  const decl = sym?.valueDeclaration
+  if (!decl || !ts.isVariableDeclaration(decl)) return false
+  const fn = enclosingFn(decl)
+  if (!fn || !ts.isFunctionDeclaration(fn) || fn.name?.text !== 'Field')
+    return false
+  let attached = false
+  function find(part) {
+    if (
+      ts.isJsxAttribute(part) &&
+      part.name.getText() === 'ref' &&
+      part.parent.parent.tagName.getText() === 'div' &&
+      part.initializer &&
+      ts.isJsxExpression(part.initializer) &&
+      part.initializer.expression &&
+      checker.getSymbolAtLocation(part.initializer.expression) === sym
+    )
+      attached = true
+    ts.forEachChild(part, find)
+  }
+  find(fn)
+  return attached
+}
+
 function enclosingFn(node) {
   for (let cur = node.parent; cur; cur = cur.parent)
     if (ts.isFunctionLike(cur)) return cur
@@ -312,7 +358,7 @@ function gridMembers(file, source, checker) {
     }
   }
   if (file === BULK_WIDTH) {
-    const receiver = parameter(fn, 'HTMLDivElement')
+    const receiver = parameter(fn, 'HTMLElement')
     const [measure, initial, setup, observe, cleanup] = fn.body.statements
     if (
       !receiver ||
@@ -907,6 +953,29 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           d.name?.getText()
         if (allowed.includes(key)) continue
         if (grid.get(n) === key) continue
+        if (
+          file === 'packages/ui/src/textarea.tsx' &&
+          key === 'HTMLTextAreaElement.value' &&
+          ts.isPropertyAccessExpression(n) &&
+          ts.isPropertyAccessExpression(n.expression) &&
+          n.expression.name.text === 'currentTarget' &&
+          textareaChange(n, checker)
+        )
+          continue
+        if (
+          file === 'packages/ui/src/field.tsx' &&
+          key === 'ParentNode.querySelector' &&
+          ts.isPropertyAccessExpression(n) &&
+          ts.isCallExpression(n.parent) &&
+          n.parent.expression === n &&
+          n.parent.arguments.length === 1 &&
+          ts.isStringLiteral(n.parent.arguments[0]) &&
+          n.parent.arguments[0].text ===
+            'input:not([type="hidden"]):enabled, textarea:enabled, button:enabled' &&
+          editorRef(n.expression, checker) &&
+          at(n.expression).getSymbol()?.name === 'HTMLDivElement'
+        )
+          continue
         // The declaration is shared with shadow roots, but the editor reads only the input's document.
         if (
           file === GRID_EDITOR &&

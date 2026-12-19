@@ -38,6 +38,24 @@ export const uiHandlers = new Set(
   ),
 )
 
+export function formHandler(file, tag, name) {
+  return (
+    (file === 'packages/ui/src/textarea.tsx' &&
+      tag === 'textarea' &&
+      name === 'onChange') ||
+    (file === 'packages/ui/src/field.tsx' &&
+      tag === 'div' &&
+      ['onFocus', 'onBlur'].includes(name))
+  )
+}
+
+const formTags = new Map([
+  ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
+  ['packages/ui/src/textarea.tsx', ['textarea']],
+  ['packages/ui/src/block.tsx', ['h3']],
+  ['apps/storybook/src/field.stories.tsx', ['a']],
+])
+
 export function timelineHandler(file, tag, name) {
   return (
     file === 'packages/ui/src/timeline-parts.tsx' &&
@@ -835,6 +853,7 @@ export function capabilities(source, owner, receivers) {
           tag === n.name.name &&
           (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
         if (
+          !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
           !list &&
           grant !== '*' &&
           !(ui && grant === owner) &&
@@ -844,6 +863,13 @@ export function capabilities(source, owner, receivers) {
       }
       for (const attr of n.attributes) {
         if (brand.has(attr)) continue
+        if (
+          file === 'apps/storybook/src/field.stories.tsx' &&
+          tag === 'a' &&
+          attr.name?.name === 'href' &&
+          attr.value?.value === '#release-plan'
+        )
+          continue
         if (
           links &&
           tag === n.name.name &&
@@ -855,7 +881,11 @@ export function capabilities(source, owner, receivers) {
           ui &&
           tag === n.name.name &&
           attr.type === 'JSXAttribute' &&
-          timelineHandler(file, tag, attr.name.name)
+          (timelineHandler(file, tag, attr.name.name) ||
+            formHandler(file, tag, attr.name.name) ||
+            (file === 'packages/ui/src/textarea.tsx' &&
+              tag === 'textarea' &&
+              attr.name.name === 'placeholder'))
         )
           continue
         const entries =

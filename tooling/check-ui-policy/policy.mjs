@@ -193,6 +193,15 @@ export function scan(file, text) {
         file,
         dataSurfaceBan: isDataSurfaceBanned(file, n, bindings.parent),
       }
+      const parent = bindings.parent(n)
+      if (
+        file === 'packages/ui/src/field.tsx' &&
+        value ===
+          'input:not([type="hidden"]):enabled, textarea:enabled, button:enabled' &&
+        parent?.type === 'CallExpression' &&
+        parent.callee.property?.name === 'querySelector'
+      )
+        return
       for (const token of value.split(/\s+/)) {
         if (/^\[[^\]:]+\]$/.test(token)) continue
         const id = utilityRule(token, undefined, context)

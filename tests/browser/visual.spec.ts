@@ -1,3 +1,10 @@
+import {
+  formFlows,
+  formStories,
+  openForm,
+  prepareForm,
+  type FormState,
+} from './form-parts'
 import { preview } from 'vite'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -360,6 +367,51 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const [name, run] of Object.entries(formFlows)) {
+  storyTest('form ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
+for (const [theme, density, locale] of [
+  ['light', 'comfortable', 'zh-CN'],
+  ['dark', 'compact', 'en'],
+] as const) {
+  for (const state of Object.keys(formStories) as FormState[]) {
+    const name = ['form', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, storybook, browserName }, info) => {
+      await page.setViewportSize({
+        width:
+          state === 'sheet' || state === 'two'
+            ? 928
+            : ['options', 'select', 'people', 'searching'].includes(state)
+              ? 416
+              : 612,
+        height: state === 'details' || state === 'sheet' ? 800 : 640,
+      })
+      const scope = await openForm(
+        page,
+        storybook,
+        formStories[state],
+        theme,
+        density,
+        locale,
+      )
+      await pinFonts(page)
+      await checkFonts(scope, scope)
+      await prepareForm(page, state, locale)
+      if (browserName === 'firefox') return
+      const file = name + '.png'
+      await expect(scope).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
+}
 storyTest('component interactions', async ({ page, storybook }) => {
   async function open(story: string, width = 800) {
     await page.setViewportSize({ width, height: 520 })

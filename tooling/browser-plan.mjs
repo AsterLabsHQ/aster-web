@@ -33,7 +33,29 @@ const galleries = [
   'surfaces',
   'icons',
 ].map((name) => 'foundation-' + name)
+const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  [
+    'sheet',
+    'select',
+    'options',
+    'people',
+    'searching',
+    'one',
+    'two',
+    'block',
+    'empty',
+    'details',
+  ].map((state) => 'form-' + state + '-' + cell),
+)
 const smokeProbes = [
+  ...[
+    'textarea',
+    'composition',
+    'remote',
+    'keyboard',
+    'editing',
+    'positions',
+  ].map((name) => 'form ' + name + ' @smoke'),
   'motion @smoke',
   'motion-reduce @smoke',
   'grid horizontal row calls @smoke',
@@ -162,9 +184,12 @@ const baselines = engines.flatMap((engine) => [
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[...galleries, ...grid, ...timeline].map(
-    (name) => engine + '/' + name + '.png',
-  ),
+  ...[
+    ...(engine === 'firefox' ? [] : forms),
+    ...galleries,
+    ...grid,
+    ...timeline,
+  ].map((name) => engine + '/' + name + '.png'),
 ])
 function checkFiles(files) {
   const missing = baselines.filter((file) => !files.includes(file))
@@ -201,7 +226,7 @@ function plan(matrix) {
       expected.push(...shell.map((title) => engine + '/shell.spec.ts/' + title))
     if (all)
       expected.push(
-        ...[...probes, ...galleries, ...grid, ...timeline].map(
+        ...[...probes, ...forms, ...galleries, ...grid, ...timeline].map(
           (name) => engine + '/visual.spec.ts/' + name,
         ),
       )
@@ -244,6 +269,8 @@ function comparisons(matrix, engine, spec) {
     (matrix !== 'full' && engine !== 'chromium')
   )
     return []
+  if (forms.includes(spec.title))
+    return engine === 'firefox' ? [] : [engine + '/' + spec.title + '.png']
   if (
     galleries.includes(spec.title) ||
     grid.includes(spec.title) ||
@@ -425,6 +452,7 @@ export function fixtures() {
                   (path === engine + '/' + cell + '.png' ||
                     (!path.includes('/grid-') &&
                       !path.includes('/timeline-') &&
+                      !path.includes('/form-') &&
                       path.endsWith('-' + cell + '.png') &&
                       (mode === 'full' ||
                         path.includes('/dialog-') ||
@@ -446,8 +474,8 @@ export function fixtures() {
     assert.equal(
       shots.length,
       mode === 'full'
-        ? 69 + 3 * (grid.length + timeline.length)
-        : 19 + grid.length + timeline.length,
+        ? 69 + 3 * (grid.length + timeline.length) + 2 * forms.length
+        : 19 + grid.length + timeline.length + forms.length,
     )
     if (mode === 'full') checkFiles(shots)
     const verify = () => compare(expected, reports, mode)

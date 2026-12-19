@@ -1,6 +1,5 @@
 import { Toolbar } from '@base-ui/react/toolbar'
 import {
-  useCallback,
   useLayoutEffect,
   useState,
   type KeyboardEvent,
@@ -11,7 +10,7 @@ import { IconButton, ToolbarIcon } from './icon-button'
 import { MenuParts, MenuAction, MenuSeparator } from './menu'
 import { Spinner } from './spinner'
 import { useRangeAnnouncement } from './range-announcement'
-import { watchWidth } from './bulk-width'
+import { useWidth, useMeasurements } from './use-width'
 import {
   frameSlot,
   fixedSlot,
@@ -66,33 +65,6 @@ function useCountAnnouncement(open: boolean, text: string) {
   return message
 }
 
-function useMeasurements() {
-  const [widths, setWidths] = useState<ReadonlyMap<WidthSlot, number>>(
-    () => new Map(),
-  )
-  const report = useCallback((slot: WidthSlot, width: number) => {
-    setWidths((prev) =>
-      prev.get(slot) === width ? prev : new Map(prev).set(slot, width),
-    )
-  }, [])
-  return { widths, report }
-}
-
-function useWidth(
-  slot: WidthSlot,
-  report: (slot: WidthSlot, width: number) => void,
-) {
-  return useCallback(
-    (element: HTMLDivElement | null) => {
-      if (element)
-        return watchWidth(element, (width) => {
-          report(slot, width)
-        })
-    },
-    [report, slot],
-  )
-}
-
 function Probe({
   slot,
   report,
@@ -142,7 +114,7 @@ export function BulkBar(value: Props) {
   const busy = busyText !== undefined
   const normal = actions.filter(ordinaryAction)
   const destructive = actions.filter(destructiveAction)
-  const { widths, report } = useMeasurements()
+  const { widths, report } = useMeasurements<WidthSlot>()
   const frame = useWidth(frameSlot, report)
   const count = visibleActions(normal.length, destructive.length, widths)
   const visible = normal.slice(0, count)

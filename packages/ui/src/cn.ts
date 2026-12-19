@@ -18,6 +18,9 @@ const twMerge = extendTailwindMerge({
       shadow: ['raised', 'overlay', 'floating'],
       ease: ['enter', 'exit'],
       spacing: [
+        'textarea-min',
+        'textarea-max',
+        'field-label',
         'control-xs',
         'control-sm',
         'control-md',

@@ -1,5 +1,19 @@
 {
   "component": {
+    "form": {
+      "textarea-min": {
+        "$type": "dimension",
+        "$value": { "value": 84, "unit": "px" }
+      },
+      "textarea-max": {
+        "$type": "dimension",
+        "$value": { "value": 282, "unit": "px" }
+      },
+      "field-label": {
+        "$type": "dimension",
+        "$value": { "value": 96, "unit": "px" }
+      }
+    },
     "control": {
       "xs": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } },
       "sm": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },

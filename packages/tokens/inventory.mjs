@@ -179,6 +179,7 @@ export function buildInventory(data) {
     ),
     animation: group('semantic.animation', durationMs),
     layer: group('semantic.layer', (path) => value(path, 'number')),
+    form: group('component.form', dimension),
     control: group('component.control', dimension),
     rows: densityGroup('component.rows'),
     tableHeader: dimension('component.table-header'),

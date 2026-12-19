@@ -19,6 +19,9 @@
     "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";<Tooltip.Trigger render={<Menu.Item/>}/>": [
       "import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";<Tooltip.Trigger ^render={<button/>}/>",
       "import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";function wrap(Menu){return <Tooltip.Trigger ^render={<Menu.Item/>}/>}"
+    ],
+    "UI-VARIANT import {popupSurface} from './popup-surface';<div className={popupSurface({kind:'menu'})}/>": [
+      "import {popupSurface} from './popup-surface';<div ^className={popupSurface({kind:'unknown'})}/>"
     ]
   },
   "domains/alpha/src/writers.tsx": {
@@ -374,6 +377,24 @@
       ".x { ^--row-h:713px }",
       ".x { ^--transition-duration-fast:713ms }",
       ".x { ^--aster-transition-duration-base:713ms }"
+    ]
+  },
+  "packages/ui/src/select.tsx": {
+    "UI-ARBITRARY import {Select} from '@base-ui/react/select';<Select.Positioner className=\"min-w-(--anchor-width)\"/>": [
+      "import {Select} from '@base-ui/react/select';<Select.Popup ^className=\"min-w-(--anchor-width)\"/>"
+    ],
+    "UI-VARIANT import {controlBox} from './form-control';<div className={controlBox({size:'sm'})}/>": [
+      "import {controlBox} from './form-control';<div ^className={controlBox({className:'bg-card'})}/>"
+    ]
+  },
+  "packages/ui/src/search-select.tsx": {
+    "UI-ARBITRARY import {Combobox} from '@base-ui/react/combobox';<Combobox.Positioner className=\"min-w-(--anchor-width)\"/>": [
+      "import {Combobox} from '@base-ui/react/combobox';<Combobox.Popup ^className=\"min-w-(--anchor-width)\"/>"
+    ]
+  },
+  "packages/ui/src/field.tsx": {
+    "UI-ARBITRARY el.querySelector('input:not([type=\"hidden\"]):enabled, textarea:enabled, button:enabled')": [
+      "el.querySelector(^'input:not([type=\"text\"]):enabled, textarea:enabled, button:enabled')"
     ]
   }
 }

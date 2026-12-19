@@ -1,5 +1,6 @@
 import {
   brandAttributes,
+  formHandler,
   timelineHandler,
   uiHandlers,
 } from '../deps/capabilities.mjs'
@@ -266,8 +267,42 @@ function literals(file, text) {
         'Button'
     )
       return
-    if (file === 'packages/ui/src/bulk-bar.tsx') {
-      const control = binding(tag)
+    const control = binding(tag)
+    if (
+      file === 'packages/ui/src/block.tsx' &&
+      control?.from === './type-icon' &&
+      control.name === 'TypeIcon' &&
+      name === 'size' &&
+      n?.value === 'lg'
+    )
+      return
+    if (
+      file === 'packages/ui/src/field.tsx' &&
+      control?.from === './icon-button' &&
+      control.name === 'IconButtonControl' &&
+      name === 'action' &&
+      fields(n)?.get('icon')?.value === 'Pencil'
+    )
+      return inspectSlot(n, ['icon', 'onClick'])
+    if (
+      file === 'packages/ui/src/field.tsx' &&
+      binding(tag.object)?.from === './form-control' &&
+      binding(tag.object)?.name === 'FieldStatusContext' &&
+      tag.property?.name === 'Provider' &&
+      name === 'value'
+    )
+      return inspectSlot(n, [])
+    if (
+      file === 'packages/ui/src/timeline-candidates.tsx' &&
+      control?.from === './picker-parts' &&
+      control.name === 'PickerRow' &&
+      name === 'candidate'
+    )
+      return inspectSlot(n, ['onClick'])
+    if (
+      file === 'packages/ui/src/bulk-bar.tsx' ||
+      file === 'packages/ui/src/search-select.tsx'
+    ) {
       if (
         control?.from === './controls' &&
         control.name === 'Button' &&
@@ -276,6 +311,7 @@ function literals(file, text) {
       )
         return
       if (
+        file === 'packages/ui/src/bulk-bar.tsx' &&
         control?.from === './icon-button' &&
         ['IconButton', 'ToolbarIcon'].includes(control.name) &&
         name === 'icon' &&
@@ -300,6 +336,7 @@ function literals(file, text) {
       (['type', 'name'].includes(name) ||
         (ui &&
           (uiHandlers.has(name) ||
+            formHandler(file, tag.name, name) ||
             timelineHandler(file, tag.name, name) ||
             (tag.name === 'table' && name === 'onFocus') ||
             (tag.name === 'div' && name === 'onScrollCapture'))))
@@ -348,7 +385,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 85, literals)
+checkPairs('messages', 94, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

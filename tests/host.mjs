@@ -112,11 +112,11 @@ const capture = [
 ]
 const bulkWidth = 'packages/ui/src/bulk-width.ts'
 const watch =
-  'function watchWidth(element:HTMLDivElement,deliver:(n:number)=>void){function measure(){const rect=element.getBoundingClientRect();deliver(rect.width)} measure();const observer=new ResizeObserver(measure);observer.observe(element);return ()=>{observer.disconnect()}}'
+  'function watchWidth(element:HTMLElement,deliver:(n:number)=>void){function measure(){const rect=element.getBoundingClientRect();deliver(rect.width)} measure();const observer=new ResizeObserver(measure);observer.observe(element);return ()=>{observer.disconnect()}}'
 inputs.set(bulkWidth, 'export ' + watch + '\n')
 pair(
   bulkWidth,
-  'function f(el:HTMLDivElement){watchWidth(el,()=>{})}',
+  'function f(el:HTMLSpanElement){watchWidth(el,()=>{})}',
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
@@ -311,6 +311,36 @@ pair(
   'packages/ui/src/grid-picker.tsx',
   'function f(node:HTMLElement){node.focus()}',
   'function f(node:HTMLElement,child:HTMLElement){return ^node.contains(child)}',
+)
+const editorSelector =
+  'input:not([type="hidden"]):enabled, textarea:enabled, button:enabled'
+const focusSample = `function Field(el:HTMLDivElement){const editor={current:el};<div ref={editor}/>;return editor.current.querySelector('${editorSelector}')}`
+pair(
+  'packages/ui/src/field.tsx',
+  focusSample,
+  focusSample.replace('editor.current.querySelector', '^el.querySelector'),
+)
+pair(
+  'packages/ui/src/field.tsx',
+  focusSample,
+  focusSample
+    .replace(editorSelector, '*')
+    .replace('editor.current', '^editor.current'),
+)
+const changeSample =
+  'function change(value:string){};<textarea onChange={(e:{currentTarget:HTMLTextAreaElement})=>change(e.currentTarget.value)}/>'
+pair(
+  'packages/ui/src/textarea.tsx',
+  changeSample,
+  'function f(e:{currentTarget:HTMLTextAreaElement}){return ^e.currentTarget.value}',
+)
+pair(
+  'packages/ui/src/textarea.tsx',
+  changeSample,
+  changeSample.replace(
+    'change(e.currentTarget.value)',
+    '~^e.currentTarget.value++',
+  ),
 )
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =

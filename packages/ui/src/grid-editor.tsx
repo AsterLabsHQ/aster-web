@@ -14,6 +14,10 @@ import { cn } from './cn'
 import type { OverlayAlign, OverlaySide } from './overlay-types'
 import { useScope } from './scope'
 
+export function imeConfirmation(event: { readonly keyCode: number }) {
+  return event.keyCode === 229
+}
+
 export function isNativeComposing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing
 }

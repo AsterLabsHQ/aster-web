@@ -1,5 +1,5 @@
 export function watchWidth(
-  element: HTMLDivElement,
+  element: HTMLElement,
   deliver: (width: number) => void,
 ) {
   function measure() {

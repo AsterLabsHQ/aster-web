@@ -37,6 +37,7 @@ import { CountBadge } from './badge'
 import { useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
 import { PaneFocusRing } from './pane-focus-ring'
+import { visibleChoices } from './picker-items'
 import { Tag } from './tag'
 
 type Part<T extends HTMLElement> = { ref?: Ref<T>; children: ReactNode }
@@ -1101,11 +1102,12 @@ export function GridOptions({
 }) {
   // Each tag gets up to 80 px. Allow for cell padding, the divider and gaps,
   // reserving 40 px for the localized count only when the tags would overflow.
-  const available = width - 17
-  const visible =
-    options.length * 84 - 4 <= available
-      ? options.length
-      : Math.max(0, Math.floor((available - 40) / 84))
+  const visible = visibleChoices(
+    options.length,
+    width - 17,
+    (index) => (index === options.length - 1 ? 80 : 84),
+    () => 40,
+  )
   const hidden = options.length - visible
   return (
     <div className="flex min-w-0 items-center gap-1">
