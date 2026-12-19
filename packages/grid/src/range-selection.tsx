@@ -5,6 +5,7 @@ import {
   useRangeAnnouncement,
 } from '@aster/ui'
 import {
+  useCallback,
   useLayoutEffect,
   useState,
   useSyncExternalStore,
@@ -66,6 +67,7 @@ function createSelection() {
   return {
     subscribe,
     publish,
+    hasRange: () => far !== undefined,
     corner: () => far,
     band: (row: number) => bands.get(row),
   }
@@ -137,16 +139,20 @@ export function useRangeSelection<Row>(
   function current() {
     return resolveRange(source, anchor, selection.corner())
   }
-  function change(range: CellRange | undefined) {
-    selection.publish(source, range)
-    if (range)
-      schedule(labels.selected(range.rows, range.right - range.left + 1))
-    else cancel()
-  }
-  function collapse() {
-    if (!selection.corner()) return false
-    change(undefined)
+  const collapse = useCallback(() => {
+    if (!selection.hasRange()) return false
+    selection.publish(source, undefined)
+    cancel()
+    announce('')
     return true
+  }, [selection, source, cancel, announce])
+  function change(range: CellRange | undefined) {
+    if (!range) {
+      collapse()
+      return
+    }
+    selection.publish(source, range)
+    schedule(labels.selected(range.rows, range.right - range.left + 1))
   }
 
   useGridCopy(layout.table, () => {
@@ -190,7 +196,7 @@ export function useRangeSelection<Row>(
   }
   function scroll(dx: number, dy: number, x: number, y: number) {
     const gesture = pointer.read()
-    if (!gesture || gesture.resultKey !== source.resultKey) return
+    if (!gesture || gesture.resultKey !== source.resultKey) return false
     const offset = vertical.offsets.getSnapshot()
     const at = Math.min(
       vertical.view.totalSize - 1,
@@ -199,14 +205,14 @@ export function useRangeSelection<Row>(
     const item = vertical.view.items.find(
       (item) => item.start <= at && item.end > at,
     )
-    if (!item) return
+    if (!item) return true
     const target = { row: item.index, column: hitColumn(x) }
     if (
       !pointer.suppressed() &&
       target.row === anchor.row &&
       target.column === anchor.column
     )
-      return
+      return true
 
     pointer.suppress(true)
     const range = extendRange(source, anchor, target)
@@ -221,6 +227,7 @@ export function useRangeSelection<Row>(
       (far.row === target.row || source.getRow(target.row)?.kind === 'group')
     )
       vertical.axis.scrollToOffset(offset + dy)
+    return true
   }
   const { move: moveEdge, stop } = useEdgeScroll(
     layout.table,
@@ -231,13 +238,13 @@ export function useRangeSelection<Row>(
     const far = selection.corner()
     const range =
       identity && far ? resolveRange(source, anchor, far) : undefined
-    if (far) selection.publish(source, range)
+    if (range) selection.publish(source, range)
     if (!identity || (far && !range)) {
-      cancel()
+      collapse()
       pointer.end()
       stop()
     }
-  }, [selection, source, anchor, identity, cancel, pointer, stop])
+  }, [selection, source, anchor, identity, collapse, pointer, stop])
 
   function interrupt() {
     if (!pointer.read()) return

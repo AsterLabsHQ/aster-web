@@ -19,11 +19,6 @@ function pair(file, ok, bad, id = 'ARCH-DOM') {
 const web = 'apps/web/src/cases.tsx',
   ui = 'packages/ui/src/cases.tsx'
 pair(
-  'packages/ui/src/timeline-scroll.ts',
-  'function f(el:HTMLElement){const r=el.getBoundingClientRect();return r.left+r.right}',
-  'function f(el:HTMLElement){const r=el.getBoundingClientRect();return ^r.top}',
-)
-pair(
   ui,
   'function f(el:HTMLElement){el.focus()}',
   'function f(el:HTMLElement){const r=^el.getBoundingClientRect();return ^r.left+^r.right}',

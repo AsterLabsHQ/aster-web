@@ -1,5 +1,5 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { useTimelineScroll } from '@aster/ui'
+import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { useEdgeScroll } from '@aster/ui'
 import {
   scheduleDrag,
   type ScheduleDrag,
@@ -52,19 +52,26 @@ export function useScheduleSnapshot(session: ScheduleSession | undefined) {
 export function ScheduleItem({
   session,
   viewport,
+  width,
   scroll,
   paint,
 }: {
   session: ScheduleSession | undefined
   viewport: HTMLElement | null
+  width: number
   scroll: (delta: number) => boolean
   paint: (state: DragSnapshot) => ReactNode
 }) {
   const snapshot = useScheduleSnapshot(session)
-  useTimelineScroll(
+  const x = snapshot.drag?.draft ? snapshot.pointer?.x : undefined
+  const { move, stop } = useEdgeScroll(
     viewport,
-    snapshot.drag?.draft ? snapshot.pointer?.x : undefined,
-    scroll,
+    { left: 0, top: 0, width, height: 0 },
+    (delta) => delta === 0 || scroll(delta),
   )
+  useLayoutEffect(() => {
+    if (viewport && width > 0 && x !== undefined) move(x, 0)
+    else stop()
+  }, [viewport, width, x, move, stop])
   return paint(snapshot)
 }

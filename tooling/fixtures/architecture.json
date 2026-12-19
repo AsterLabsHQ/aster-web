@@ -1,11 +1,4 @@
 {
-  "packages/ui/src/timeline-scroll.ts": {
-    "ARCH-NETWORK function start(){function frame(){};let handle=requestAnimationFrame(frame);cancelAnimationFrame(handle)}": [
-      "const f=^requestAnimationFrame",
-      "const c=^cancelAnimationFrame",
-      "function frame(){};function f(frame){^requestAnimationFrame(frame)}"
-    ]
-  },
   "packages/ui/src/timeline-links.tsx": {
     "ARCH-NETWORK <marker refY={4}/>": "^<marker refY={5}/>",
     "ARCH-NETWORK <defs><marker markerUnits='userSpaceOnUse' markerHeight={7} markerWidth={7} refX={1} refY={3.5} orient='auto'><polygon points='0,0 7,3.5 0,7'/></marker><marker markerUnits='userSpaceOnUse' markerHeight={6} markerWidth={6} refX={3} refY={3}><circle cx={3} cy={3} r={2}/></marker></defs>": [

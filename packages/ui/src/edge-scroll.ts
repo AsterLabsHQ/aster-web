@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 
 type Bounds = { left: number; top: number; width: number; height: number }
-type Scroll = (dx: number, dy: number, x: number, y: number) => void
+type Scroll = (dx: number, dy: number, x: number, y: number) => boolean
 
 function nextFrame(tick: FrameRequestCallback) {
   const frame = requestAnimationFrame(tick)
@@ -15,6 +15,12 @@ function velocity(offset: number, size: number) {
   const distance = Math.min(offset, size - offset)
   const pressure = Math.max(0, 1 - Math.max(0, distance) / (size / 12))
   return Math.sign(offset - size / 2) * pressure * size
+}
+
+// A subpixel step can round to zero before the scroll limit.
+function step(speed: number, seconds: number) {
+  if (seconds === 0) return 0
+  return Math.sign(speed) * Math.max(1, Math.abs(speed) * seconds)
 }
 
 function position(viewport: HTMLElement, clientX: number, clientY: number) {
@@ -55,8 +61,10 @@ function createScroller() {
       const { x, y } = position(viewport, clientX, clientY)
       const vx = velocity(x - bounds.left, bounds.width)
       const vy = velocity(y - bounds.top, bounds.height)
-      scroll(vx * seconds, vy * seconds, x, y)
-      return vx !== 0 || vy !== 0
+      return (
+        scroll(step(vx, seconds), step(vy, seconds), x, y) &&
+        (vx !== 0 || vy !== 0)
+      )
     }
   }
   return { move, stop, bind }

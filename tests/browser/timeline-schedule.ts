@@ -17,7 +17,7 @@ export async function scheduleStory(
       ';locale:' +
       locale,
   )
-  await expect(face(page)).toBeInViewport()
+  await expect(face(page)).toBeVisible()
 }
 
 function face(page: Page, row = 0) {

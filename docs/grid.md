@@ -802,7 +802,9 @@ A range is a rectangle of cells between two corners. The **anchor** is the activ
 
 **Look.** Cells of a range use the `selected` fill, also in selected rows. The cells at the edges draw a 1 px `ring` outline across pinned columns and windows. It closes above and below each group. In light mode `ring` matches `primary`. In dark mode `primary` falls below 3:1 against selected rows. The active cell keeps its own fill and its 2 px `ring` outline. Nothing is animated.
 
-**Screen readers.** Cells in a range have `aria-selected="true"`. The size is announced once the range has stopped changing for 400 ms.
+**Hints.** Hide active and hover hints while the range contains more than one cell. Hints can open again after the range collapses.
+
+**Screen readers.** Cells in a range have `aria-selected="true"`. The size is announced once the range has stopped changing for 400 ms. Collapsing the range cancels any pending announcement and clears the live region silently.
 
 ### Copying (G3a)
 
@@ -1192,7 +1194,7 @@ The draft is an estimate for the person who drags. The proposal decides, and can
 - **Zones.** The last 8 px at each end of a bar resize it, if at least 12 px are left to move it. A narrower bar only moves. An end outside the visible range has no zone. On hover, an editable bar shows a grip at each end, clear of the type edge and the critical outline, and the matching cursor.
 - A drag starts after 4 px. Before that, the press is a click and opens the detail card as it does today. A drag closes the card and keeps it closed until the pointer has left the bar after the drop.
 - The bar follows the pointer in whole days at every scale. Its old place stays visible as an outline, and a label at the bar shows `formatDraft`. The dependency lines of the bar follow it.
-- Near the left or right edge of the pane, the canvas scrolls, faster closer to the edge. It stops at the end of the range.
+- Near the left or right edge of the pane, the canvas scrolls horizontally. It uses the same edge zone and speed as grid range selection. Scrolling stops at the end of the range.
 - Nothing is sent while dragging. Dropping on new dates calls `onChange`. Dropping on the old dates does nothing.
 - `Escape`, a lost pointer, a canceled pointer, a new `resultKey` and a bar that is no longer editable put the bar back.
 

@@ -23,6 +23,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -127,6 +128,7 @@ export function GridHint({
   )
 }
 export function GridFrame({
+  rangeSelection,
   ref,
   boundaryRef,
   sampleRef,
@@ -137,6 +139,10 @@ export function GridFrame({
   announcementKey,
   embedded = false,
 }: {
+  rangeSelection: {
+    subscribe: (listener: () => void) => () => void
+    hasRange: () => boolean
+  }
   children: ReactNode
   emptyText: string | undefined
   announcement?: string | undefined
@@ -148,6 +154,10 @@ export function GridFrame({
   embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
+  const hasRange = useSyncExternalStore(
+    rangeSelection.subscribe,
+    rangeSelection.hasRange,
+  )
   const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
     useHoverGuard()
   const [hoverOpen, setHoverOpen] = useState(false)
@@ -211,9 +221,13 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
-      <BaseTooltip.Root handle={handle} onOpenChange={onOpenChange}>
+      <BaseTooltip.Root
+        handle={handle}
+        disabled={hasRange}
+        onOpenChange={onOpenChange}
+      >
         {({ payload }) =>
-          typeof payload === 'string' ? (
+          !hasRange && typeof payload === 'string' ? (
             <TooltipPortal content={payload} />
           ) : null
         }

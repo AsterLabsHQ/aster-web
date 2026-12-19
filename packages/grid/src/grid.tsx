@@ -1541,6 +1541,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
+      rangeSelection={rangeSelection}
       ref={spacer(minWidth)}
       boundaryRef={picking ? attachBoundary : undefined}
       sampleRef={metrics.sample}

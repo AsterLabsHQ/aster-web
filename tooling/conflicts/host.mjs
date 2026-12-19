@@ -142,8 +142,6 @@ const MOTION_MEMBERS = new Set([
 
 const grants = {
   __proto__: null,
-  'packages/ui/src/timeline-scroll.ts':
-    'Element.getBoundingClientRect DOMRectReadOnly.left DOMRectReadOnly.right',
   'packages/platform/src/browser.ts':
     'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Console.error',
   'packages/grid/src/person-search.ts':

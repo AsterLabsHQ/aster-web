@@ -670,13 +670,6 @@ export function capabilities(source, owner, receivers) {
     (n) => n.type === 'FunctionDeclaration' && n.id?.name === 'markerUrl',
   )?.id.start
   const grants = adapters.get(file)
-  const scrolling = file === 'packages/ui/src/timeline-scroll.ts'
-  const frames = new Set()
-  if (scrolling)
-    visit(program, (node) => {
-      if (node.type === 'FunctionDeclaration' && node.id)
-        frames.add(node.id.start)
-    })
   const pure = ['worker', 'model', 'fields', 'view-model'].includes(owner)
   const seen = new Set()
   function deny(n, id = 'ARCH-NETWORK') {
@@ -688,22 +681,6 @@ export function capabilities(source, owner, receivers) {
     if (n.type === 'Identifier' || n.type === 'JSXIdentifier') {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
-      if (
-        scrolling &&
-        parent.type === 'CallExpression' &&
-        parent.callee === n &&
-        !parent.optional &&
-        parent.arguments.length === 1 &&
-        parent.arguments[0].type === 'Identifier'
-      ) {
-        const [arg] = parent.arguments
-        if (
-          name === 'requestAnimationFrame' &&
-          frames.has(bindings.declaration(arg))
-        )
-          return
-        if (name === 'cancelAnimationFrame' && !global(arg)) return
-      }
       if (name === 'window' && reducedMotion.windows.has(n)) return
       if (schedule?.has(n)) return
       if (name === 'Object' && allowedObject(n)) return

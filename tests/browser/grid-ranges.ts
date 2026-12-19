@@ -78,12 +78,16 @@ export async function checkRanges(page: Page) {
   const anchor = cell(grid, 4, 2)
   const link = anchor.getByRole('button', { name: 'Set default views' })
   const opened = page.getByText('Opened Set default views', { exact: true })
+  const hint = page.getByRole('tooltip')
+  const status = page.getByRole('status')
   await link.hover()
   await page.mouse.down()
   try {
     await expect(opened).toHaveCount(0)
+    await expect(hint).toHaveText('Set default views')
     await cell(grid, 7, 4).hover()
     await expect(selected(grid)).toHaveCount(9)
+    await expect(hint).toHaveCount(0)
     await expect(cell(grid, 5, 1)).not.toHaveAttribute('aria-selected', 'true')
     await expect(cell(grid, 7, 4)).toHaveAttribute('aria-selected', 'true')
     await checkEdges(page, grid)
@@ -103,15 +107,18 @@ export async function checkRanges(page: Page) {
   await page.keyboard.press('Shift+ArrowUp')
   await expect(selected(grid)).toHaveCount(3)
   await page.keyboard.press('Shift+ArrowDown')
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Selection: 2 × 3' }),
-  ).toBeAttached()
+  await cell(grid, 2, 2).getByRole('button').hover()
+  await expect(status).toHaveText('Selection: 2 × 3')
+  await expect(hint).toHaveCount(0)
   await page.keyboard.press('Shift+Space')
   await expect(cell(grid, 4, 1).getByRole('checkbox')).toBeChecked()
   await expect(selected(grid)).toHaveCount(6)
   await page.keyboard.press('Escape')
   await expect(selected(grid)).toHaveCount(0)
+  await expect(status).toBeEmpty()
   await expectActive(grid, anchor)
+  await link.hover()
+  await expect(hint).toHaveText('Set default views')
 }
 
 function readFormats(data: DataTransfer) {
