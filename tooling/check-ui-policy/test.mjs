@@ -78,7 +78,7 @@ assert.throws(() => verifyExports(barrel.replace('./cn', './custom')), {
 })
 const file = 'domains/alpha/src/route.tsx'
 const internal = 'packages/ui/src/control.tsx'
-checkPairs('style', 236, (file, src) =>
+checkPairs('style', 244, (file, src) =>
   file.endsWith('.css') ? scanCss(file, src) : scan(file, src).diagnostics,
 )
 assert.deepEqual(

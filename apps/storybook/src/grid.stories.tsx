@@ -4,6 +4,7 @@ import {
   type DisplayRow,
   type GridColumnWithoutDateRange,
   type GridProps,
+  type GridCommonProps,
   type GridCellCommit,
   type GridCommit,
   type GridSkipped,
@@ -16,9 +17,10 @@ import { useMessages, type Message } from '@aster/i18n'
 import { Button, Inline, Input, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
-import { useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useDateColumns } from './date-examples'
 import { usePickers } from './grid-pickers'
+import { bulkActions, hiddenItem, useRowSelection } from './grid-selection'
 import {
   StoryLocale,
   useCountFormat,
@@ -31,6 +33,7 @@ type Example =
   | 'work-items'
   | 'grouped'
   | 'ranges'
+  | 'bulk'
   | 'tree'
   | 'loading'
   | 'empty'
@@ -126,18 +129,24 @@ function treeItem(
   }
 }
 
+function groupSize(size: number, filtered: boolean) {
+  return filtered ? (size * 3) / 4 : size
+}
+
 function grouped(
   t: Translate,
   collapsed: ReadonlySet<string>,
   planned: number,
+  filtered = false,
 ) {
   const rows: DisplayRow<number>[] = []
-  for (const [first, count, label] of [
+  for (const [first, size, label] of [
     [0, 4, 'gridInProgress'],
     [4, 8, 'gridReview'],
     [12, planned, 'gridPlanned'],
   ] as const) {
     const closed = collapsed.has(label)
+    const count = groupSize(size, filtered)
     rows.push({
       kind: 'group',
       id: label,
@@ -147,7 +156,8 @@ function grouped(
       collapsed: closed,
     })
     if (!closed) {
-      for (let n = first; n < first + count; n++) rows.push(item(n))
+      for (let n = first; n < first + size; n++)
+        if (!filtered || !hiddenItem(n)) rows.push(item(n))
     }
   }
   return rows
@@ -230,7 +240,7 @@ function fixtureColumns(
       }
     }
   const status = (row: number) =>
-    example === 'grouped' || example === 'ranges'
+    example === 'grouped' || example === 'ranges' || example === 'bulk'
       ? pick(statuses, row < 4 ? 0 : row < 12 ? 1 : 2)
       : pick(statuses, sample(row, 3, statuses.length))
   const start = (row: number) => 5 + sample(row, 1, 13)
@@ -596,6 +606,86 @@ function useMockEdits(
   }
 }
 
+type RowControls = Pick<
+  GridCommonProps<number>,
+  'selection' | 'onSelectionChange' | 'rowIds' | 'bulkBar'
+>
+
+function Selection({
+  bulk,
+  resultKey,
+  itemCount,
+  rowIds,
+  children,
+}: {
+  resultKey: string
+  itemCount: number
+  rowIds: RowControls['rowIds']
+  children: (controls: RowControls) => ReactNode
+  bulk?: { filtered: boolean; toggle: () => void } | undefined
+}) {
+  const t = useMessages()
+  const rows = useRowSelection(resultKey + ':' + String(itemCount))
+  const [notice, report] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [waiting, setWaiting] = useState<(() => void)[]>([])
+  const delayed = useCallback<typeof rowIds>(
+    (start, end, signal) =>
+      new Promise<readonly string[]>((resolve) => {
+        // Hold even canceled replies so a late answer can be tested.
+        setWaiting((previous) => [
+          ...previous,
+          () => {
+            resolve(rowIds(start, end, signal))
+          },
+        ])
+      }),
+    [rowIds],
+  )
+  if (!bulk) return children({ ...rows, rowIds })
+  return (
+    <>
+      {children({
+        ...rows,
+        rowIds: delayed,
+        bulkBar: bulkActions(t, rows.selection, itemCount, report, {
+          filtered: bulk.filtered,
+          busy,
+          start: () => {
+            setBusy(true)
+          },
+          clear: () => {
+            rows.onSelectionChange({ mode: 'some', ids: new Set() })
+          },
+        }),
+      })}
+      <Inline className="gap-2">
+        <Button onClick={bulk.toggle}>
+          {t(bulk.filtered ? 'bulkShow' : 'bulkFilter')}
+        </Button>
+        <Button
+          disabled={waiting.length === 0}
+          onClick={() => {
+            for (const release of waiting) release()
+            setWaiting([])
+          }}
+        >
+          {t('bulkRelease')}
+        </Button>
+        <Button
+          disabled={!busy}
+          onClick={() => {
+            setBusy(false)
+          }}
+        >
+          {t('bulkFinish')}
+        </Button>
+      </Inline>
+      {notice && <output>{notice}</output>}
+    </>
+  )
+}
+
 type FixtureProps = Pick<
   Args,
   'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'
@@ -616,10 +706,11 @@ function Fixture({
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
   const [limit, setLimit] = useState(10000)
-  const [selection, setSelection] = useState(new Set<string>())
   const [widths, setWidths] = useState(new Map<string, number>())
+  const [filtered, setFiltered] = useState(false)
+  const windowed = example === 'ranges' || example === 'bulk'
   const [collapsed, setCollapsed] = useState(
-    new Set(example === 'ranges' ? [] : ['gridReview']),
+    new Set(windowed ? [] : ['gridReview']),
   )
   const [loadedRows, setLoadedRows] = useState(new Set<number>())
   const [opened, setOpened] = useState<number>()
@@ -701,26 +792,54 @@ function Fixture({
     ...column,
     width: widths.get(column.id) ?? column.width,
   }))
-  const rows =
-    example === 'grouped' || example === 'ranges'
-      ? grouped(t, collapsed, example === 'ranges' ? 512 : 6)
-      : example === 'tree'
-        ? hierarchy(collapsed)
-        : undefined
-  const label =
-    example === 'grouped' || example === 'ranges'
-      ? t('gridByStatus')
-      : example === 'tree'
-        ? t('gridHierarchy')
-        : t('gridItemsTitle')
+  const planned = example === 'bulk' ? 1228 : example === 'ranges' ? 512 : 6
+  const byStatus = example === 'grouped' || windowed
+  const rows = byStatus
+    ? grouped(t, collapsed, planned, filtered)
+    : example === 'tree'
+      ? hierarchy(collapsed)
+      : undefined
+  const label = byStatus
+    ? t('gridByStatus')
+    : example === 'tree'
+      ? t('gridHierarchy')
+      : t('gridItemsTitle')
+  const rowCount =
+    rows?.length ??
+    (example === 'empty' ? 0 : limit - Number(edits.firstRemoved))
+  const resultKey =
+    example === 'editable'
+      ? edits.props.resultKey
+      : example === 'loading'
+        ? example + String(limit)
+        : filtered
+          ? 'bulk-filtered'
+          : example
+  const listIds: RowControls['rowIds'] = (start, end) =>
+    Promise.resolve(
+      rows
+        ? rows
+            .slice(start, end)
+            .flatMap((row) => (row.kind === 'item' ? [row.id] : []))
+        : Array.from({ length: end - start }, (_, i) =>
+            String(start + i + Number(edits.firstRemoved)),
+          ),
+    )
+  const itemCount =
+    example === 'tree'
+      ? 48
+      : byStatus
+        ? groupSize(12 + planned, filtered)
+        : rowCount
   const shared = {
     label,
     columns,
-    rowCount:
-      rows?.length ??
-      (example === 'empty' ? 0 : limit - Number(edits.firstRemoved)),
+    rowCount,
+    resultKey,
+    layoutRevision: [...collapsed].join(','),
+    itemCount,
     getRow: (index) => {
-      if (example === 'ranges' && !loadedRows.has(index)) return undefined
+      if (windowed && !loadedRows.has(index)) return undefined
       if (rows !== undefined) return rows.at(index)
       if (example === 'loading' && !loaded && index >= 50) return undefined
       return item(index + Number(edits.firstRemoved))
@@ -728,7 +847,7 @@ function Fixture({
     tree: example === 'tree',
     onRangeChange: (start, end) => {
       onRangeChange(start, end)
-      if (example === 'ranges') {
+      if (windowed) {
         setLoadedRows((current) => {
           const next = new Set(current)
           for (let index = start; index < end; index++) next.add(index)
@@ -736,8 +855,6 @@ function Fixture({
         })
       }
     },
-    selection,
-    onSelectionChange: setSelection,
     selectRowLabel: (row) => t('gridSelectRow', { title: title(row) }),
     onGroupToggle: toggle,
     onExpandToggle: toggle,
@@ -750,12 +867,15 @@ function Fixture({
     rowNumbers: example !== 'empty',
     formatRowNumber: (value) => t('metricNumber', { value }),
     formatCount,
-    selectionHeader: t('gridSelection'),
+    selectAllLabel: t('gridSelectAll'),
     rangeLabels: useRangeLabels(),
     resizeMenu: (header) => t('gridColumnMenu', { header }),
     narrowLabel: t('gridNarrow'),
     widenLabel: t('gridWiden'),
-  } satisfies GridProps<number>
+  } satisfies Omit<
+    GridProps<number>,
+    'selection' | 'onSelectionChange' | 'rowIds'
+  >
   const editing = {
     layoutRevision: edits.props.layoutRevision,
     onCommit: edits.props.onCommit,
@@ -770,55 +890,75 @@ function Fixture({
   }
   return (
     <>
-      {clipboard || example === 'dates' ? (
-        <Grid
-          {...shared}
-          {...editing}
-          columns={(clipboard
-            ? [
-                ...editableColumns.slice(0, 2),
-                ...pickers.columns,
-                ...dateColumns.columns,
-              ]
-            : [
-                ...columns.slice(0, 1),
-                ...dateColumns.columns,
-                ...columns.slice(4, 13),
-              ]
-          ).map((column) => ({
-            ...column,
-            width: widths.get(column.id) ?? column.width,
-          }))}
-          resultKey={example}
-          dates={dateColumns.dates}
-          editLabels={clipboard ? pickers.editLabels : undefined}
-          canEdit={(row) => !clipboard || row !== 1}
-          cellStatus={(rowId, columnId) =>
-            clipboard && rowId === '2' && columnId === 'milestone'
-              ? 'pending'
-              : undefined
-          }
-        />
-      ) : example === 'pickers' ? (
-        <Grid
-          {...shared}
-          {...editing}
-          cellStatus={edits.props.cellStatus}
-          resultKey="pickers"
-          editLabels={pickers.editLabels}
-          canEdit={() => true}
-        />
-      ) : example === 'editable' ? (
-        <Grid
-          {...shared}
-          {...editing}
-          resultKey={edits.props.resultKey}
-          canEdit={edits.props.canEdit}
-          cellStatus={edits.props.cellStatus}
-        />
-      ) : (
-        <Grid {...shared} />
-      )}
+      <Selection
+        resultKey={resultKey}
+        itemCount={itemCount}
+        rowIds={listIds}
+        bulk={
+          example === 'bulk'
+            ? {
+                filtered,
+                toggle: () => {
+                  setFiltered(!filtered)
+                  setLoadedRows(new Set())
+                },
+              }
+            : undefined
+        }
+      >
+        {({ selection, onSelectionChange, rowIds, bulkBar }) => {
+          const selected = { selection, onSelectionChange, rowIds, bulkBar }
+          return clipboard || example === 'dates' ? (
+            <Grid
+              {...shared}
+              {...selected}
+              {...editing}
+              columns={(clipboard
+                ? [
+                    ...editableColumns.slice(0, 2),
+                    ...pickers.columns,
+                    ...dateColumns.columns,
+                  ]
+                : [
+                    ...columns.slice(0, 1),
+                    ...dateColumns.columns,
+                    ...columns.slice(4, 13),
+                  ]
+              ).map((column) => ({
+                ...column,
+                width: widths.get(column.id) ?? column.width,
+              }))}
+              dates={dateColumns.dates}
+              editLabels={clipboard ? pickers.editLabels : undefined}
+              canEdit={(row) => !clipboard || row !== 1}
+              cellStatus={(rowId, columnId) =>
+                clipboard && rowId === '2' && columnId === 'milestone'
+                  ? 'pending'
+                  : undefined
+              }
+            />
+          ) : example === 'pickers' ? (
+            <Grid
+              {...shared}
+              {...selected}
+              {...editing}
+              cellStatus={edits.props.cellStatus}
+              editLabels={pickers.editLabels}
+              canEdit={() => true}
+            />
+          ) : example === 'editable' ? (
+            <Grid
+              {...shared}
+              {...selected}
+              {...editing}
+              canEdit={edits.props.canEdit}
+              cellStatus={edits.props.cellStatus}
+            />
+          ) : (
+            <Grid {...shared} {...selected} />
+          )
+        }}
+      </Selection>
       {clipboard && (
         <Inline className="gap-2">
           <Button onClick={edits.props.onUndo}>{t('gridUndo')}</Button>
@@ -997,8 +1137,9 @@ export const WorkItems: Story = {
     await expect(row).toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard(' ')
     await expect(row).toHaveAttribute('aria-selected', 'false')
-    const checkbox = canvas.getAllByRole('checkbox')[0]
-    if (!checkbox) throw Error('GRID_CHECKBOX')
+    const checkbox = canvas.getByRole('checkbox', {
+      name: 'Select Prepare the release plan',
+    })
     await userEvent.click(checkbox)
     await expect(checkbox).toBeChecked()
     await userEvent.keyboard('{Shift>}{Space}{/Shift}')
@@ -1144,6 +1285,7 @@ export const Grouped: Story = {
   },
 }
 export const Clipboard: Story = { args: { example: 'clipboard' } }
+export const Bulk: Story = { args: { example: 'bulk' } }
 export const Ranges: Story = {
   args: { example: 'ranges' },
 }

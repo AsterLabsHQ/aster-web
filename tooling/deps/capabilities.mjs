@@ -80,6 +80,31 @@ function isFn(node) {
   ].includes(node?.type)
 }
 
+function widthObserver(file, program, { global, declaration }) {
+  if (file !== 'packages/ui/src/bulk-width.ts') return
+  const wrapper = program.body.find(
+    (n) =>
+      n.type === 'ExportNamedDeclaration' &&
+      n.declaration?.type === 'FunctionDeclaration' &&
+      n.declaration.id?.name === 'watchWidth',
+  )
+  if (!wrapper) return
+  const [measure, , setup] = wrapper.declaration.body.body
+  const ctor = setup?.declarations?.[0]?.init
+  if (
+    measure?.type === 'FunctionDeclaration' &&
+    measure.id &&
+    setup?.kind === 'const' &&
+    ctor?.type === 'NewExpression' &&
+    ctor.callee.type === 'Identifier' &&
+    global(ctor.callee) === 'ResizeObserver' &&
+    ctor.arguments.length === 1 &&
+    ctor.arguments[0].type === 'Identifier' &&
+    declaration(ctor.arguments[0]) === measure.id.start
+  )
+    return ctor.callee
+}
+
 function pasteGlobals(file, program, { global }) {
   const approved = new Set()
   if (file === 'packages/grid/src/paste-job.ts') {
@@ -728,6 +753,7 @@ export function capabilities(source, owner, receivers) {
   const { global, local, spread, constant } = bindings
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
+  const observer = widthObserver(file, program, bindings)
   const paste = pasteGlobals(file, program, bindings)
   const schedule = schedulerGlobals(file, program, bindings)
   const reducedMotion = collectReducedMotion(file, program, bindings)
@@ -748,7 +774,7 @@ export function capabilities(source, owner, receivers) {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
       if (name === 'window' && reducedMotion.windows.has(n)) return
-      if (paste.has(n) || schedule?.has(n)) return
+      if (n === observer || paste.has(n) || schedule?.has(n)) return
       if (name === 'Object' && allowedObject(n)) return
       if (pure) return deny(n, 'ARCH-PURE')
       if (name === 'Worker' || name === 'SharedWorker')

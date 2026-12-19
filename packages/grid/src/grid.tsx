@@ -12,7 +12,6 @@ import {
   GridPendingMarker,
   GridRoot,
   GridRow,
-  GridSelection,
   GridSpacer,
   GridTextEditor,
   GridToggle,
@@ -37,6 +36,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -59,6 +59,15 @@ import {
 import { isCommitPending } from './write'
 import { useGridWrites } from './grid-writes'
 import type { Bounds } from './bulk'
+import {
+  SelectionBar,
+  PendingCheckbox,
+  RowCheckbox,
+  SelectionHeader,
+  SelectionContext,
+  useRowSelection,
+} from './selection-controls'
+import { isSelected, type GridSelection } from './row-selection'
 import { RangeRow, useRangeSelection } from './range-selection'
 import { Picker } from './picker'
 import { Content } from './content'
@@ -99,7 +108,7 @@ import type {
   GridColumn,
   GridProps,
 } from './types'
-import { useRect, useWindow } from './window'
+import { useObservedRef, useRect, useWindow } from './window'
 
 const features = tableFeatures({
   columnSizingFeature,
@@ -234,8 +243,16 @@ function navigateGrid(
   return { ...state, cursor: action.cursor }
 }
 
-function useGrid<Row>(props: GridProps<Row>) {
-  const { columns, getRow, rowCount, selection, embedded } = props
+type SurfaceProps<Row, P = GridProps<Row>> =
+  P extends GridProps<Row>
+    ? Omit<P, 'selection' | 'onSelectionChange' | 'bulkBar'> & {
+        aboveBulk: boolean
+        hasBulk: boolean
+        commands: ReturnType<typeof useRowSelection<Row>>['commands']
+      }
+    : never
+function useGrid<Row>(props: SurfaceProps<Row>) {
+  const { columns, getRow, rowCount, embedded } = props
   const isEmbedded = embedded !== undefined
   const [{ cursor, announcement, sequence }, dispatchNavigation] = useReducer(
     navigateGrid,
@@ -253,7 +270,10 @@ function useGrid<Row>(props: GridProps<Row>) {
     layoutRevision: props.layoutRevision,
   })
   const editSession = editingState.session
-  const root = useGridFocus()
+  const ownFocus = useGridFocus()
+  const root = embedded?.tableFocus ?? ownFocus
+  const bulkProbe = useObservedRef<HTMLDivElement>()
+  const bulkHeight = useRect(bulkProbe.node).height
   const handle = useHandleFocus()
   const editorFocus = useEditorFocus()
   const density = useDensity()
@@ -280,7 +300,10 @@ function useGrid<Row>(props: GridProps<Row>) {
   const sample = useRect(metrics.sampleNode)
   const estimate = sample.height
   const visibleHeight =
-    !isEmbedded && estimate > 0 && headerSize.height > 0
+    !isEmbedded &&
+    (!props.hasBulk || bulkHeight > 0) &&
+    estimate > 0 &&
+    headerSize.height > 0
       ? viewport.height - headerSize.height
       : 0
   const vertical = useWindow(
@@ -292,6 +315,9 @@ function useGrid<Row>(props: GridProps<Row>) {
     visibleHeight,
     false,
     [density, estimate, headerSize.height].join(','),
+    undefined,
+    undefined,
+    props.hasBulk ? bulkHeight : 0,
   )
   const view = isEmbedded ? embedded.sharedVertical.view : vertical.view
   const axis = isEmbedded ? embedded.sharedVertical : vertical.axis
@@ -316,7 +342,7 @@ function useGrid<Row>(props: GridProps<Row>) {
       (view.range !== null && (!fits || view.range.startIndex === 0)))
   useEffect(() => {
     if (ready) report(start, end)
-  }, [start, end, ready])
+  }, [start, end, ready, props.resultKey])
 
   const layout = useMemo(
     () => columnLayout(columns, preview),
@@ -329,23 +355,15 @@ function useGrid<Row>(props: GridProps<Row>) {
         .map((v) => ({ position: v, display: getRow(v.index) })),
     [view.items, getRow, rowCount],
   )
-  const rowSelection = useMemo(
-    () =>
-      Object.fromEntries(
-        data.flatMap(({ display }) =>
-          display?.kind === 'item' && selection.has(display.id)
-            ? [[display.id, true as const]]
-            : [],
-        ),
-      ),
-    [data, selection],
+  const table = useTable(
+    {
+      features,
+      columns: layout.definitions,
+      data,
+      state: { columnPinning: layout.columnPinning },
+    },
+    (state) => ({ columnPinning: state.columnPinning }),
   )
-  const table = useTable({
-    features,
-    columns: layout.definitions,
-    data,
-    state: { columnPinning: layout.columnPinning, rowSelection },
-  })
   const selectionWidth = Math.max(40, sample.width + 2)
   const frozen = table.getStartLeafColumns().map((c) => ({
     definition: need(layout.byId.get(c.id)),
@@ -441,6 +459,7 @@ function useGrid<Row>(props: GridProps<Row>) {
     selectionWidth,
     pinned,
     metrics,
+    bulkProbe,
     minWidth,
     scrolling,
     firstScrolling,
@@ -457,7 +476,46 @@ function useGrid<Row>(props: GridProps<Row>) {
 }
 
 export function Grid<Row>(props: GridProps<Row>) {
-  const { rowCount, selection, onColumnResize, onGroupToggle, onExpandToggle } =
+  const { commands, context, busy } = useRowSelection(props)
+  function surface(): SurfaceProps<Row> {
+    const {
+      selection: _selection,
+      onSelectionChange: _change,
+      bulkBar,
+      ...rest
+    } = props
+    return {
+      ...rest,
+      aboveBulk: !!(props.onCommit && bulkBar && context.checked !== false),
+      hasBulk: bulkBar !== undefined && !props.embedded,
+      commands,
+    }
+  }
+  return (
+    <SelectionContext.Provider value={context}>
+      <PendingCheckbox.Provider value={busy}>
+        <Surface<Row> value={surface()} />
+      </PendingCheckbox.Provider>
+    </SelectionContext.Provider>
+  )
+}
+
+// A selection update reaches the header and mounted rows through their subscriptions.
+function sameSurface(a: Record<string, unknown>, b: Record<string, unknown>) {
+  const next = new Map(Object.entries(b))
+  return (
+    Object.keys(a).length === next.size &&
+    Object.entries(a).every(
+      ([key, value]) => next.has(key) && Object.is(next.get(key), value),
+    )
+  )
+}
+const Surface = memo(GridSurface, (prev, next) =>
+  sameSurface(prev.value, next.value),
+) as typeof GridSurface
+
+function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
+  const { rowCount, commands, onColumnResize, onGroupToggle, onExpandToggle } =
     props
   const {
     cursor,
@@ -483,6 +541,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     selectionWidth,
     pinned,
     metrics,
+    bulkProbe,
     minWidth,
     scrolling,
     firstScrolling,
@@ -865,12 +924,16 @@ export function Grid<Row>(props: GridProps<Row>) {
     return prefix + '-' + String(row) + '-' + String(column)
   }
 
-  function select(display: DisplayRow<Row> | undefined, force = false) {
-    if (display?.kind !== 'item') return
-    const next = new Set(selection)
-    if (!force && next.has(display.id)) next.delete(display.id)
-    else next.add(display.id)
-    props.onSelectionChange(next)
+  function project(selection: GridSelection) {
+    table.setRowSelection(
+      Object.fromEntries(
+        data.flatMap(({ display }) =>
+          display?.kind === 'item' && isSelected(selection, display.id)
+            ? [[display.id, true]]
+            : [],
+        ),
+      ),
+    )
   }
 
   function move(row: number, column: number) {
@@ -895,6 +958,26 @@ export function Grid<Row>(props: GridProps<Row>) {
       isImeKeyEvent(event, isNativeComposing(event))
     )
       return
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'a'
+    ) {
+      event.preventDefault()
+      commands.all()
+      return
+    }
+    if (
+      activeRow < 0 &&
+      activeColumn === 0 &&
+      (event.key === ' ' || event.key === 'Enter')
+    ) {
+      event.preventDefault()
+      commands.toggle()
+      return
+    }
+    if (event.key === 'Escape') commands.cancel()
     if (writeKey(event)) {
       event.preventDefault()
       return
@@ -979,7 +1062,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     switch (action) {
       case 'toggle':
       case 'select':
-        select(current, action === 'select')
+        commands.key(activeRow, currentRange(), action === 'select')
         break
       case 'resize':
         if (activeColumn >= firstScrolling)
@@ -1351,12 +1434,18 @@ export function Grid<Row>(props: GridProps<Row>) {
         </GridCell>
       )
     }
-    function toggleSelection() {
+    function toggleSelection(shift: boolean) {
       if (editingInvalid) {
         dispatchEdit({ type: 'reenter-grid' })
         return
       }
-      select(display)
+      if (display?.kind === 'item') {
+        root.focus(false)
+        commands.click(row, display.id, shift)
+      } else if (row < 0) {
+        root.focus(false)
+        commands.toggle()
+      }
     }
     function cell(track: Track<Row>, column: number) {
       const { definition: c, offset } = track
@@ -1499,7 +1588,7 @@ export function Grid<Row>(props: GridProps<Row>) {
         <GridCell
           ref={geometry(selectionWidth, embedded ? undefined : 0)}
           id={id(row, 0)}
-          headerLabel={row < 0 ? props.selectionHeader : undefined}
+          headerLabel={row < 0 ? props.selectAllLabel : undefined}
           colIndex={1}
           pinned
           embedded={embedded}
@@ -1507,12 +1596,18 @@ export function Grid<Row>(props: GridProps<Row>) {
           onActivate={activateFirst}
         >
           {row < 0 ? (
-            <GridSelection label={props.selectionHeader} />
+            <SelectionHeader
+              label={props.selectAllLabel}
+              disabled={props.itemCount === 0}
+              toggle={toggleSelection}
+              project={project}
+            />
           ) : display === undefined ? (
             <Skeleton shape="text" size="xs" />
           ) : (
             <>
-              <GridSelection
+              <RowCheckbox
+                id={display.id}
                 label={props.selectRowLabel(display.row)}
                 checked={selected}
                 onToggle={toggleSelection}
@@ -1593,7 +1688,7 @@ export function Grid<Row>(props: GridProps<Row>) {
             </RangeRow>
           )
         }
-        function selected(state: typeof table.state) {
+        function selected(state: { rowSelection: Record<string, boolean> }) {
           return (
             display?.kind === 'item' &&
             Object.hasOwn(state.rowSelection, display.id)
@@ -1612,6 +1707,9 @@ export function Grid<Row>(props: GridProps<Row>) {
   const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
+      bulkProbe={props.hasBulk ? bulkProbe.attach : undefined}
+      bulk={props.hasBulk ? <SelectionBar focus={root.focus} /> : undefined}
+      aboveBulk={props.aboveBulk || embeddedConfig?.bulkOpen === true}
       pasteLabels={resolving ? props.pasteLabels : undefined}
       cancelPaste={dismiss}
       rangeSelection={rangeSelection}

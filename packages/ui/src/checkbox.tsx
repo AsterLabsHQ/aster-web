@@ -1,7 +1,7 @@
 import { Check, Minus } from '@aster/ui/icons'
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox'
 import { cva } from 'class-variance-authority'
-import { useId } from 'react'
+import { useId, type MouseEvent, type PointerEvent } from 'react'
 
 const checkboxBox = cva(
   'inline-flex size-4 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground group-data-checked:bg-primary group-data-indeterminate:bg-primary',
@@ -36,15 +36,35 @@ function wrapCheckedChange(onCheckedChange: CheckboxProps['onCheckedChange']) {
   }
 }
 
-export function Checkbox({
-  label,
-  labelHidden = false,
-  checked,
-  defaultChecked,
-  onCheckedChange,
-  disabled = false,
-  inGrid = false,
-}: CheckboxProps) {
+export function Checkbox(props: CheckboxProps) {
+  return <CheckboxControl options={props} />
+}
+
+export function CheckboxControl({
+  options,
+  onGridToggle,
+}: {
+  options: CheckboxProps
+  onGridToggle?: (shift: boolean) => void
+}) {
+  const {
+    label,
+    labelHidden = false,
+    checked,
+    defaultChecked,
+    onCheckedChange,
+    disabled = false,
+    inGrid = false,
+  } = options
+  // A press activates the cell. With Shift it must leave the range of cells alone.
+  function press(event: PointerEvent) {
+    if (!event.shiftKey) return
+    event.stopPropagation()
+    event.preventDefault()
+  }
+  function toggle(event: MouseEvent) {
+    if (!disabled) onGridToggle?.(event.shiftKey)
+  }
   const id = useId()
   const indeterminate = isIndeterminate(checked)
   const rootChecked = checked === undefined ? undefined : checked === true
@@ -53,6 +73,8 @@ export function Checkbox({
   const root = (
     <BaseCheckbox.Root
       id={id}
+      onPointerDown={onGridToggle ? press : undefined}
+      onClick={onGridToggle ? toggle : undefined}
       tabIndex={inGrid || disabled ? -1 : 0}
       checked={rootChecked}
       defaultChecked={defaultChecked}

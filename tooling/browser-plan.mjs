@@ -43,6 +43,15 @@ const smokeProbes = [
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
   'grid cell ranges @smoke',
+  'grid bulk header @smoke',
+  'grid bulk range @smoke',
+  'grid bulk unloaded @smoke',
+  'grid bulk late answer @smoke',
+  'grid bulk new result @smoke',
+  'grid bulk keyboard @smoke',
+  'grid bulk menu @smoke',
+  'grid bulk busy @smoke',
+  'timeline bulk actions @smoke',
   'grid copying @smoke',
   'grid clipboard transfers @smoke',
   'grid clipboard input @smoke',
@@ -77,6 +86,11 @@ const grid = existsSync('packages/grid/package.json')
   ? [
       ...gridStories.flatMap((name) =>
         cells.map((cell) => 'grid-' + name + '-' + cell),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['some', 'all', 'narrow', 'busy'].map(
+          (state) => 'grid-bulk-' + state + '-' + cell,
+        ),
       ),
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['handle', 'fill', 'resolving', 'skipped'].map(

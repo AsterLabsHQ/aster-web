@@ -109,8 +109,15 @@ type GridProps<Row> = {
   rowCount: number // total display rows, including group rows
   getRow: (index: number) => DisplayRow<Row> | undefined // undefined = not loaded yet
   onRangeChange: (start: number, end: number) => void // visible range plus overscan
-  selection: ReadonlySet<string>
-  onSelectionChange: (ids: Set<string>) => void
+  selection: GridSelection
+  onSelectionChange: (selection: GridSelection) => void
+  itemCount: number
+  rowIds: (
+    start: number,
+    end: number,
+    signal: GridSearchSignal,
+  ) => Promise<readonly string[]>
+  bulkBar?: GridBulkBar
   selectRowLabel: (row: Row) => string // accessible name of the row checkbox
   onGroupToggle: (groupId: string) => void
   onExpandToggle: (rowId: string) => void
@@ -119,7 +126,7 @@ type GridProps<Row> = {
   resizeMenu: (header: string) => string
   narrowLabel: string
   widenLabel: string
-  selectionHeader: string
+  selectAllLabel: string
   formatCount: (count: number, capped: boolean) => string
   formatRowNumber: (number: number) => string
   tree?: boolean
@@ -138,7 +145,7 @@ The caller owns everything else through these props.
 
 Provide `tree` for hierarchical windows so semantics persist when the rendered rows contain only top-level leaves. The leading column combines selection and the optional one-based display number. The caller supplies the header, number and badge formatters, separate count labels with plural forms, and all resize menu labels. The title stays pinned after the leading column, followed by any other explicitly pinned columns.
 
-The leading column uses compact padding and a check-square icon named by `selectionHeader`. It is at least 40 px wide. A measured sample includes the checkbox slot, gap, padding and the largest row number formatted by the caller. This width also accounts for the divider and pixel rounding. The header icon labels the column and has no bulk action in G1. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
+The leading column uses compact padding and a select-all checkbox named by `selectAllLabel`. It is at least 40 px wide. A measured sample includes the checkbox slot, gap, padding and the largest row number formatted by the caller. This width also accounts for the divider and pixel rounding. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
 
 ### Layout and visuals
 
@@ -223,7 +230,7 @@ The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes th
   | Space                  | Toggle the selection of the row, or of all rows in a range. On the header checkbox, select or clear every row                                                     |
   | Shift+Space            | Select the row, or all rows in a range                                                                                                                            |
   | Ctrl+A                 | Select every row of the result                                                                                                                                    |
-  | Enter                  | Open the column header menu, toggle a group, open a link (including a linked parent), or toggle a non-link expandable title                                       |
+  | Enter                  | Toggle the header checkbox, open a column menu, toggle a group, open a link or toggle a non-link expandable title                                                 |
   | F2                     | On a column header cell, focus its resize separator (or the title separator from the selection header); on a body cell, edit when editable (no-op when read-only) |
   | Left and Right         | On a tree row header cell, collapse and expand first, then move                                                                                                   |
 
@@ -951,7 +958,7 @@ readonly rowIds: (
   end: number,
   signal: GridSearchSignal,
 ) => Promise<readonly string[]> // item rows of a half-open interval of display rows
-readonly selectAllLabel: string // replaces `selectionHeader`
+readonly selectAllLabel: string
 ```
 
 - **Header checkbox.** It replaces the icon in the header of the selection column. It is checked when every row of the result is selected: `all` without exceptions, or `some` when every row is loaded and in `ids`. It is clear for an empty selection and mixed for every other one. Pressing a clear or mixed box selects the whole result. Pressing a checked box clears the selection. `Space` and `Enter` on the header cell do the same. An empty result disables it.

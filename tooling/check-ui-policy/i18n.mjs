@@ -266,6 +266,23 @@ function literals(file, text) {
         'Button'
     )
       return
+    if (file === 'packages/ui/src/bulk-bar.tsx') {
+      const control = binding(tag)
+      if (
+        control?.from === './controls' &&
+        control.name === 'Button' &&
+        ((name === 'variant' && n?.value === 'ghost') ||
+          (name === 'size' && n?.value === 'sm'))
+      )
+        return
+      if (
+        control?.from === './icon-button' &&
+        ['IconButton', 'ToolbarIcon'].includes(control.name) &&
+        name === 'icon' &&
+        ['Ellipsis', 'X'].includes(n?.value)
+      )
+        return
+    }
     const receiver = imported(tag, receivers)
     if (
       receiver &&
@@ -331,7 +348,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 81, literals)
+checkPairs('messages', 85, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

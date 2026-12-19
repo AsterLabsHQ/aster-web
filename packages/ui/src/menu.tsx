@@ -1,7 +1,15 @@
 import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
-import type { ReactNode, RefObject, PointerEvent, MouseEvent } from 'react'
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
+import { TooltipPortal } from './tooltip'
+import type {
+  ReactElement,
+  ReactNode,
+  RefObject,
+  PointerEvent,
+  MouseEvent,
+} from 'react'
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
@@ -11,7 +19,7 @@ export type MenuProps = {
   trigger: OverlayTrigger
   label: string
   inGrid?: boolean
-  gridRef?: RefObject<HTMLElement | null>
+  gridRef?: RefObject<HTMLElement | null> | undefined
   side?: OverlaySide
   align?: OverlayAlign
   open?: boolean | undefined
@@ -88,9 +96,9 @@ function wrapCheckedChange(
 
 export function Menu({
   trigger,
+  label,
   inGrid = false,
   gridRef,
-  label,
   side = 'bottom',
   align = 'start',
   open,
@@ -98,6 +106,37 @@ export function Menu({
   onOpenChange,
   children,
 }: MenuProps) {
+  return (
+    <MenuParts
+      trigger={trigger}
+      label={label}
+      inGrid={inGrid}
+      gridRef={gridRef}
+      side={side}
+      align={align}
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
+      {children}
+    </MenuParts>
+  )
+}
+
+export function MenuParts({
+  toolbarTrigger,
+  returnToTrigger = true,
+  trigger,
+  inGrid = false,
+  gridRef,
+  label,
+  side = 'top',
+  align = 'end',
+  open,
+  defaultOpen,
+  onOpenChange,
+  children,
+}: MenuProps & { toolbarTrigger?: ReactElement; returnToTrigger?: boolean }) {
   const { host } = useScope()
   return (
     <BaseMenu.Root
@@ -105,28 +144,29 @@ export function Menu({
       defaultOpen={defaultOpen}
       onOpenChange={wrapOpenChange(onOpenChange)}
     >
-      {inGrid ? (
-        <BaseMenu.Trigger
-          tabIndex={-1}
-          onPointerDown={keepMenuFocus}
-          aria-label={label}
-          data-grid-menu-trigger=""
-          className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm group-hover:opacity-100 group-data-active:opacity-100 hover:bg-accent data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-fast can-hover:opacity-0"
-        >
-          <Ellipsis size="xs" />
-        </BaseMenu.Trigger>
-      ) : (
-        <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
-      )}
+      {toolbarTrigger ??
+        (inGrid ? (
+          <BaseMenu.Trigger
+            tabIndex={-1}
+            onPointerDown={keepMenuFocus}
+            aria-label={label}
+            data-grid-menu-trigger=""
+            className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm group-hover:opacity-100 group-data-active:opacity-100 hover:bg-accent data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-fast can-hover:opacity-0"
+          >
+            <Ellipsis size="xs" />
+          </BaseMenu.Trigger>
+        ) : (
+          <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
+        ))}
       <BaseMenu.Portal container={host}>
         <BaseMenu.Positioner
           side={side}
           align={align}
-          sideOffset={6}
+          sideOffset={toolbarTrigger ? 14 : 6}
           className="z-popover"
         >
           <BaseMenu.Popup
-            finalFocus={gridRef}
+            finalFocus={returnToTrigger ? gridRef : false}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
             className="max-h-(--available-height) w-45 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-1 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
@@ -160,6 +200,45 @@ export function MenuItem({
   onSelect,
   children,
 }: MenuItemProps) {
+  return (
+    <MenuAction
+      icon={icon}
+      shortcut={shortcut}
+      tone={tone}
+      disabled={disabled}
+      onSelect={onSelect}
+    >
+      {children}
+    </MenuAction>
+  )
+}
+
+export function MenuAction({
+  disabledReason,
+  icon,
+  shortcut,
+  tone = 'default',
+  disabled = false,
+  onSelect,
+  children,
+}: Omit<MenuItemProps, 'tone'> & {
+  disabledReason?: string | undefined
+  tone?: 'default' | 'destructive' | undefined
+}) {
+  if (disabledReason !== undefined)
+    return (
+      <BaseTooltip.Root>
+        <BaseTooltip.Trigger
+          render={
+            <BaseMenu.Item disabled className={menuItem({ tone })}>
+              {icon !== undefined && <Glyph name={icon} size="sm" />}
+              <span className="min-w-0">{children}</span>
+            </BaseMenu.Item>
+          }
+        />
+        <TooltipPortal content={disabledReason} />
+      </BaseTooltip.Root>
+    )
   return (
     <BaseMenu.Item
       disabled={disabled}

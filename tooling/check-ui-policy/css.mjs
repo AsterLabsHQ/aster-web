@@ -589,6 +589,8 @@ const defaults = {
   'overflow-y-hidden': 'overflow-y:hidden',
   isolate: 'isolation:isolate',
   'pointer-events-none': 'pointer-events:none',
+  'pointer-events-auto': 'pointer-events:auto',
+  invisible: 'visibility:hidden',
   'rotate-45': 'rotate:45deg',
   'rotate-90': 'rotate:90deg',
   'rotate-180': 'rotate:180deg',
@@ -785,6 +787,8 @@ function declaration(name, index, size) {
     const length = rem(Number(square[1]) * spacingPx)
     return { css: 'width:' + length + ';height:' + length }
   }
+  if (name === 'translate-y-2')
+    return { css: 'translate:0 ' + rem(2 * spacingPx) }
   const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
   if (dim) {
     const key = lengths[dim[1]]
@@ -1407,7 +1411,7 @@ const result = await build({
           source,
           '@source inline("' +
             samples.join(' ') +
-            ' bg-transparent bg-current sm:block md:block lg:block xl:block font-mono h-control-sm h-control-xl size-control-xs duration-base duration-slow delay-intent ease-enter ease-exit animate-spin animate-pulse motion-safe:animate-pulse motion-reduce:animate-none motion-reduce:data-starting-style:scale-100 can-hover:opacity-0 data-popup-open:opacity-100 origin-(--transform-origin) data-highlighted:bg-accent max-w-lg bg-blue-500 text-sm font-bold rounded-2xl shadow-lg ease-in blur-md animate-ping animate-bounce before:inset-0 after:absolute data-open:bg-popover aria-selected:bg-muted has-data-active:bg-muted peer-aria-invalid:border-destructive group-hover:bg-accent group-data-active:text-foreground space-x-2 -space-y-1 data-active:after:-bottom-px hver:bg-accent aftr:absolute aria-invald:border-destructive grup-hover:bg-accent per-data-disabled:opacity-60 hs-data-disabled:cursor-not-allowed motin-reduce:animate-none nonexistent-utility");',
+            ' pointer-events-auto invisible motion-safe:translate-y-2 bg-transparent bg-current sm:block md:block lg:block xl:block font-mono h-control-sm h-control-xl size-control-xs duration-base duration-slow delay-intent ease-enter ease-exit animate-spin animate-pulse motion-safe:animate-pulse motion-reduce:animate-none motion-reduce:data-starting-style:scale-100 can-hover:opacity-0 data-popup-open:opacity-100 origin-(--transform-origin) data-highlighted:bg-accent max-w-lg bg-blue-500 text-sm font-bold rounded-2xl shadow-lg ease-in blur-md animate-ping animate-bounce before:inset-0 after:absolute data-open:bg-popover aria-selected:bg-muted has-data-active:bg-muted peer-aria-invalid:border-destructive group-hover:bg-accent group-data-active:text-foreground space-x-2 -space-y-1 data-active:after:-bottom-px hver:bg-accent aftr:absolute aria-invald:border-destructive grup-hover:bg-accent per-data-disabled:opacity-60 hs-data-disabled:cursor-not-allowed motin-reduce:animate-none nonexistent-utility");',
         )
       },
     },
@@ -1430,6 +1434,9 @@ for (const prefix of ['sm', 'md', 'lg', 'xl']) {
 }
 for (const name of [
   ...samples,
+  'pointer-events-auto',
+  'invisible',
+  'motion-safe:translate-y-2',
   'md:block',
   'lg:block',
   'bg-transparent',

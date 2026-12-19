@@ -128,6 +128,7 @@ const PAN_MEMBERS = new Set([
 const MOTION_FILE = 'packages/ui/src/motion.ts'
 const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
 const GRID_CLIPBOARD = 'packages/ui/src/grid-clipboard.ts'
+const BULK_WIDTH = 'packages/ui/src/bulk-width.ts'
 const EDGE_SCROLL = 'packages/ui/src/edge-scroll.ts'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOTION_MEMBERS = new Set([
@@ -259,12 +260,14 @@ function isReassigned(sym, ownerFn, checker) {
 
 function gridMembers(file, source, checker) {
   const approved = new Map()
-  if (file !== EDGE_SCROLL && file !== GRID_CLIPBOARD) return approved
+  if (file !== BULK_WIDTH && file !== EDGE_SCROLL && file !== GRID_CLIPBOARD)
+    return approved
   const edge = file === EDGE_SCROLL
   const fn = source.statements.find(
     (s) =>
       ts.isFunctionDeclaration(s) &&
-      s.name?.text === (edge ? 'position' : 'listen'),
+      s.name?.text ===
+        (file === BULK_WIDTH ? 'watchWidth' : edge ? 'position' : 'listen'),
   )
   if (!fn?.body || !fn.parameters.length) return approved
   const matches = (node, id) =>
@@ -307,6 +310,66 @@ function gridMembers(file, source, checker) {
       const sym = directParam(param.name, owner, checker)
       if (sym && !isReassigned(sym, owner, checker)) return param.name
     }
+  }
+  if (file === BULK_WIDTH) {
+    const receiver = parameter(fn, 'HTMLDivElement')
+    const [measure, initial, setup, observe, cleanup] = fn.body.statements
+    if (
+      !receiver ||
+      !measure ||
+      !ts.isFunctionDeclaration(measure) ||
+      !measure.name ||
+      !measure.body ||
+      !initial ||
+      !ts.isExpressionStatement(initial) ||
+      !ts.isCallExpression(initial.expression) ||
+      !matches(initial.expression.expression, measure.name)
+    )
+      return approved
+    const rect = constant(measure.body.statements[0])
+    const observer = constant(setup)
+    const init = observer?.initializer
+    if (
+      !rect ||
+      !call(rect.initializer, receiver, 'getBoundingClientRect', 0) ||
+      !init ||
+      !ts.isNewExpression(init) ||
+      !ts.isIdentifier(init.expression) ||
+      init.expression.text !== 'ResizeObserver' ||
+      !checker.getSymbolAtLocation(init.expression)?.declarations?.some(dom) ||
+      init.arguments?.length !== 1 ||
+      !matches(init.arguments[0], measure.name)
+    )
+      return approved
+    if (
+      !observe ||
+      !ts.isExpressionStatement(observe) ||
+      !call(observe.expression, observer.name, 'observe', 1) ||
+      !matches(observe.expression.arguments[0], receiver) ||
+      !cleanup ||
+      !ts.isReturnStatement(cleanup) ||
+      !cleanup.expression ||
+      !ts.isArrowFunction(cleanup.expression) ||
+      !ts.isBlock(cleanup.expression.body)
+    )
+      return approved
+    const [disconnect] = cleanup.expression.body.statements
+    if (
+      !disconnect ||
+      !ts.isExpressionStatement(disconnect) ||
+      !call(disconnect.expression, observer.name, 'disconnect', 0)
+    )
+      return approved
+    approved.set(rect.initializer.expression, 'Element.getBoundingClientRect')
+    approved.set(observe.expression.expression, 'ResizeObserver.observe')
+    approved.set(disconnect.expression.expression, 'ResizeObserver.disconnect')
+    function readWidth(node) {
+      if (access(node, rect.name, 'width') && !isWriteTarget(node))
+        approved.set(node, 'DOMRect.width')
+      ts.forEachChild(node, readWidth)
+    }
+    readWidth(measure.body)
+    return approved
   }
   const [binding, handler, ...registrations] = fn.body.statements
   const cleanup = registrations.pop()

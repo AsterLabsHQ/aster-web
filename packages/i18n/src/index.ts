@@ -7,6 +7,11 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  bulkIds: { action: string; ids: string }
+  bulkExcept: { action: string; ids: string }
+  bulkSelected: { count: number }
+  bulkAll: { count: number }
+  bulkHidden: { count: number; hidden: number }
   gridRangeSelected: { rows: number; columns: number }
   gridCopied: { count: number }
   gridSkipped: { count: number }

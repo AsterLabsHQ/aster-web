@@ -1,3 +1,5 @@
+export type { BulkAction, GridBulkBar } from '@aster/ui'
+export { isSelected, selectedCount, type GridSelection } from './row-selection'
 export { createHistory, historyKey, invertCells } from './history'
 export { isImeKeyEvent } from './editing'
 export { useGridSearch } from './person-search'

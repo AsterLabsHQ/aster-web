@@ -35,7 +35,7 @@ function startPaste() {
 }
 
 export function useGridWrites<Row>(
-  props: GridProps<Row>,
+  props: Pick<GridProps<Row>, 'onSkip' | 'onUndo' | 'onRedo'>,
   root: ReturnType<typeof useGridFocus>,
   snapshot: GridEditSnapshot<Row>,
   source: RangeSource<Row>,

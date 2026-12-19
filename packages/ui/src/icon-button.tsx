@@ -1,3 +1,5 @@
+import { Toolbar } from '@base-ui/react/toolbar'
+import { Menu as BaseMenu } from '@base-ui/react/menu'
 import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
@@ -51,19 +53,63 @@ const target =
 
 export function IconFace({
   icon,
-  size,
-  variant,
+  size = 'sm',
+  variant = 'ghost',
   pressed = false,
 }: {
   icon: IconName
-  size: IconButtonSize
-  variant: IconButtonVariant
+  size?: IconButtonSize
+  variant?: IconButtonVariant
   pressed?: boolean
 }) {
   return (
     <span className={iconButton({ variant, size, pressed })}>
       <Glyph name={icon} size={size} />
     </span>
+  )
+}
+
+export function ToolbarIcon({
+  label,
+  disabled,
+  attach,
+  onClear,
+  icon,
+}: {
+  icon: IconName
+  label: string
+  disabled: boolean
+  attach: React.Ref<HTMLButtonElement>
+  onClear?: () => void
+}) {
+  if (!onClear)
+    return (
+      <BaseMenu.Trigger
+        aria-label={label}
+        render={
+          <Toolbar.Button ref={attach} disabled={disabled} className={target}>
+            <IconFace icon={icon} />
+          </Toolbar.Button>
+        }
+      />
+    )
+  return (
+    <BaseTooltip.Root>
+      <BaseTooltip.Trigger
+        render={
+          <Toolbar.Button
+            ref={attach}
+            disabled={disabled}
+            aria-label={label}
+            onClick={onClear}
+            className={target}
+          >
+            <IconFace icon={icon} />
+          </Toolbar.Button>
+        }
+      />
+      <TooltipPortal content={label} />
+    </BaseTooltip.Root>
   )
 }
 

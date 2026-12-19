@@ -37,6 +37,18 @@ import {
   prepareClipboard,
 } from './grid-clipboard'
 import { checkCopy, checkRanges, prepareRange } from './grid-ranges'
+import {
+  checkHeader,
+  checkRowRange,
+  checkUnloaded,
+  checkLateRows,
+  checkNewResult,
+  checkBulkKeys,
+  checkBulkMenu,
+  checkBusy,
+  checkTimelineBulk,
+  prepareBulk,
+} from './grid-bulk'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
   checkOptionPickers,
@@ -747,8 +759,13 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await expect(first.getByRole('button')).toBeInViewport()
   }
   if (name === 'grid-empty-light-compact-en') {
-    await expect(headers.first()).toHaveAccessibleName('Select')
-    await expect(headers.first().locator('svg')).toBeVisible()
+    await expect(headers.first()).toHaveAccessibleName('Select all rows')
+    const selectAll = headers
+      .first()
+      .getByRole('checkbox', { name: 'Select all rows' })
+    await expect(selectAll).toBeDisabled()
+    await grid.press('Space')
+    await expect(selectAll).not.toBeChecked()
   }
   if (name === 'grid-work-items-light-compact-en') {
     await expect(first.getByRole('rowheader')).toHaveText(
@@ -916,10 +933,37 @@ const clipboardStory =
   '/iframe.html?viewMode=story&embed=true&id=ui-grid--clipboard&args='
 const rangesStory =
   '/iframe.html?viewMode=story&embed=true&id=ui-grid--ranges&args='
+const bulkStory =
+  '/iframe.html?viewMode=story&embed=true&id=ui-grid--bulk&args='
 for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of ['some', 'all', 'narrow', 'busy'] as const) {
+    const name = ['grid-bulk', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, browserName, storybook }, info) => {
+      const args =
+        'theme:' + theme + ';density:' + density + ';locale:' + locale
+      await page.goto(storybook + bulkStory + args)
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
+      await expect(scope).toHaveAttribute('data-theme', theme)
+      await expect(scope).toHaveAttribute('data-density', density)
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+      await pinFonts(page)
+      await prepareBulk(page, state, locale)
+      await checkFonts(root, scope)
+      const file = name + '.png'
+      await expect(scope).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of ['handle', 'fill', 'resolving', 'skipped'] as const) {
     const name = ['grid-clipboard', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, browserName, storybook }, info) => {
@@ -3273,6 +3317,31 @@ storyTest.describe(() => {
       },
     )
   }
+  for (const [name, check] of [
+    ['header', checkHeader],
+    ['range', checkRowRange],
+    ['unloaded', checkUnloaded],
+    ['late answer', checkLateRows],
+    ['new result', checkNewResult],
+    ['keyboard', checkBulkKeys],
+    ['menu', checkBulkMenu],
+    ['busy', checkBusy],
+  ] as const) {
+    storyTest('grid bulk ' + name + ' @smoke', async ({ page, storybook }) => {
+      await page.goto(
+        storybook + bulkStory + 'theme:light;density:comfortable;locale:en',
+      )
+      await expect(page.getByRole('grid')).toBeVisible()
+      await check(page)
+    })
+  }
+  storyTest('timeline bulk actions @smoke', async ({ page, storybook }) => {
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--editable-schedule&args=theme:light;density:comfortable;locale:en',
+    )
+    await checkTimelineBulk(page)
+  })
   const ranges = rangesStory + 'theme:light;density:comfortable;locale:en'
   storyTest('grid cell ranges @smoke', async ({ page, storybook }) => {
     await page.goto(storybook + ranges)

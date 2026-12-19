@@ -1,5 +1,6 @@
 import {
   Grid,
+  selectedCount,
   historyKey,
   overscan,
   useObservedRef,
@@ -12,6 +13,9 @@ import {
   type GridSharedVertical,
 } from '@aster/grid'
 import {
+  BulkSpace,
+  BulkBar,
+  useGridFocus,
   AgentAvatar,
   Avatar,
   Button,
@@ -377,8 +381,12 @@ function buildEmbeddedGridConfig(
   horizontalStrip: HTMLDivElement | null,
   onHorizontalLayout: (layout: GridHorizontalLayout) => void,
   twoTierHeader: boolean,
+  tableFocus: ReturnType<typeof useGridFocus>,
+  bulkOpen: boolean,
 ): GridEmbeddedConfig {
   return {
+    tableFocus,
+    bulkOpen,
     sharedVertical,
     activeRow,
     onActiveRowChange,
@@ -537,6 +545,16 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const prefix = useId()
   const activeDescId = prefix + '-active-desc'
   const pane = useTimelineFocus()
+  const tableFocus = useGridFocus()
+  const gridConfig = props.rowKind === 'item' ? props.grid : undefined
+  const bulkBar = gridConfig?.bulkBar
+  const bulkOpen = !!(
+    gridConfig &&
+    bulkBar &&
+    selectedCount(gridConfig.selection, gridConfig.itemCount)
+  )
+  const bulkProbe = useObservedRef<HTMLDivElement>()
+  const bulkHeight = useRect(bulkProbe.node).height
   const card = useTimelineCard()
 
   const verticalScroll = useObservedRef<HTMLDivElement>()
@@ -676,6 +694,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   )
 
   const verticalMetricsReady =
+    (!bulkBar || bulkHeight > 0) &&
     verticalRect.height > 0 &&
     headerHeight > 0 &&
     rowHeight > 0 &&
@@ -753,6 +772,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     ].join('|'),
     undefined,
     indices,
+    bulkBar ? bulkHeight : 0,
   )
 
   const { start, end } =
@@ -1036,6 +1056,11 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     activeDescId,
     rangeKey,
     pane,
+    tableFocus,
+    bulkOpen,
+    bulkBar,
+    gridConfig,
+    bulkProbe,
     card,
     verticalScroll,
     timelineViewport,
@@ -1260,6 +1285,11 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     activeDescId,
     rangeKey,
     pane,
+    tableFocus,
+    bulkOpen,
+    bulkBar,
+    gridConfig,
+    bulkProbe,
     card,
     verticalScroll,
     timelineViewport,
@@ -2317,6 +2347,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         gridStrip.node,
         setGridLayout,
         showTimeline,
+        tableFocus,
+        bulkOpen,
       )
       const shared = {
         label: grid.label,
@@ -2336,7 +2368,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         tree: grid.tree,
         formatRowNumber: grid.formatRowNumber,
         formatCount,
-        selectionHeader: grid.selectionHeader,
+        selectAllLabel: grid.selectAllLabel,
+        itemCount: grid.itemCount,
+        rowIds: grid.rowIds,
         rangeLabels: grid.rangeLabels,
         resizeMenu: grid.resizeMenu,
         narrowLabel: grid.narrowLabel,
@@ -2469,6 +2503,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     )
   }
 
+  function clearRows() {
+    gridConfig?.onSelectionChange({ mode: 'some', ids: new Set() })
+  }
+
   function renderBottomStrip() {
     const stripTotalWidth = verticalRect.width
     if (stripTotalWidth <= 0) return null
@@ -2535,6 +2573,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   return (
     <TimelineFrame
+      bulkProbe={bulkBar ? <BulkSpace ref={bulkProbe.attach} /> : undefined}
       scheduling={scheduling}
       scrollRef={verticalScroll.attach}
       headerProbeRef={headerProbe.attach}
@@ -2594,6 +2633,20 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       bottomStrip={renderBottomStrip()}
     >
       <SplitPane
+        bulkBar={
+          bulkBar && gridConfig ? (
+            <BulkBar
+              bar={bulkBar}
+              open={bulkOpen}
+              onClear={clearRows}
+              onReturn={
+                mode === 'timeline' || (mode === 'split' && splitCollapsed)
+                  ? pane.focus
+                  : tableFocus.focus
+              }
+            />
+          ) : undefined
+        }
         mode={resolveSplitMode(mode)}
         width={effectivePaneWidth}
         min={effectiveSplitMin}

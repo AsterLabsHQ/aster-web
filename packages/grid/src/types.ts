@@ -1,4 +1,11 @@
-import type { CalendarDate, WorkCalendar, DateRangeLabels } from '@aster/ui'
+import type { GridSelection } from './row-selection'
+import type {
+  GridBulkBar,
+  useGridFocus,
+  CalendarDate,
+  WorkCalendar,
+  DateRangeLabels,
+} from '@aster/ui'
 import type { OptionHue } from '@aster/tokens'
 import type { WindowAxis, WindowOffsets, WindowSnapshot } from './window'
 
@@ -301,6 +308,8 @@ export type GridSharedVertical = {
 }
 
 export type GridEmbeddedConfig = {
+  readonly tableFocus?: ReturnType<typeof useGridFocus> | undefined
+  readonly bulkOpen?: boolean | undefined
   readonly sharedVertical: GridSharedVertical
   readonly activeRow: number
   readonly onActiveRowChange: (row: number) => void
@@ -318,8 +327,15 @@ export type GridCommonProps<Row> = {
   columns: readonly GridColumn<Row>[]
   rowCount: number
   getRow: (index: number) => DisplayRow<Row> | undefined
-  selection: ReadonlySet<string>
-  onSelectionChange: (ids: Set<string>) => void
+  readonly bulkBar?: GridBulkBar | undefined
+  selection: GridSelection
+  onSelectionChange: (selection: GridSelection) => void
+  readonly itemCount: number
+  readonly rowIds: (
+    start: number,
+    end: number,
+    signal: GridSearchSignal,
+  ) => Promise<readonly string[]>
   selectRowLabel: (row: Row) => string
   onGroupToggle: (groupId: string) => void
   onExpandToggle: (rowId: string) => void
@@ -330,7 +346,7 @@ export type GridCommonProps<Row> = {
   tree?: boolean | undefined
   formatRowNumber: (index: number) => string
   formatCount: (count: number, capped: boolean) => string
-  selectionHeader: string
+  selectAllLabel: string
   resizeMenu: (header: string) => string
   narrowLabel: string
   widenLabel: string

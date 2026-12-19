@@ -1,3 +1,6 @@
+import { Toolbar } from '@base-ui/react/toolbar'
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
+import { TooltipPortal } from './tooltip'
 import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
@@ -59,7 +62,7 @@ const button = cva(
 
 type TextAction = Exclude<OverlayTrigger, string | { iconOnly: true }>
 
-function ActionContent({ label, icon, trailingIcon, size }: TextAction) {
+function ActionContent({ label, icon, trailingIcon, size = 'sm' }: TextAction) {
   const glyph = size === 'sm' ? 'sm' : 'md'
   return (
     <>
@@ -126,6 +129,43 @@ export type ButtonProps = {
   disabled?: boolean
   onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   testId?: string | undefined
+}
+
+export function ToolbarAction({
+  label,
+  icon,
+  disabled,
+  hint,
+  onFocus,
+  onSelect,
+  attach,
+}: {
+  label: string
+  icon: IconName
+  disabled: boolean
+  hint: string | undefined
+  onFocus: () => void
+  onSelect: () => void
+  attach: React.Ref<HTMLButtonElement> | undefined
+}) {
+  return (
+    <BaseTooltip.Root disabled={hint === undefined}>
+      <BaseTooltip.Trigger
+        render={
+          <Toolbar.Button
+            ref={attach}
+            disabled={disabled}
+            onFocus={onFocus}
+            onClick={onSelect}
+            className={button({ size: 'sm', variant: 'ghost' })}
+          >
+            <ActionContent label={label} icon={icon} />
+          </Toolbar.Button>
+        }
+      />
+      {hint !== undefined && <TooltipPortal content={hint} />}
+    </BaseTooltip.Root>
+  )
 }
 
 export function Button({

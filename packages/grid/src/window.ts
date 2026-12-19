@@ -26,7 +26,11 @@ type AxisTarget = Pick<
   | 'scrollOffset'
   | 'getOffsetForIndex'
 > & {
-  readonly options: { readonly horizontal: boolean; readonly count: number }
+  readonly options: {
+    readonly horizontal: boolean
+    readonly count: number
+    readonly scrollPaddingEnd: number
+  }
   readonly getVirtualItems: () => readonly VirtualItem[]
 }
 
@@ -332,7 +336,8 @@ export function createWindowAxis(
     revealRange: (start: number, end: number) => {
       revealBounds(
         instance,
-        viewportSize(instance.options.horizontal),
+        viewportSize(instance.options.horizontal) -
+          instance.options.scrollPaddingEnd,
         start,
         end,
       )
@@ -350,7 +355,8 @@ export function createWindowAxis(
       }
       revealBounds(
         instance,
-        viewportSize(instance.options.horizontal),
+        viewportSize(instance.options.horizontal) -
+          instance.options.scrollPaddingEnd,
         itemStart + subStart,
         itemStart + subEnd,
       )
@@ -369,6 +375,7 @@ export function useWindow(
   measurementKey: string,
   onOffset?: (offset: number) => void,
   measureIndices?: ReadonlySet<number>,
+  paddingEnd = 0,
 ): {
   readonly axis: WindowAxis
   readonly view: WindowSnapshot
@@ -383,6 +390,8 @@ export function useWindow(
   const [offsetObserver] = useState(createOffsetObserver)
   const options = {
     count,
+    paddingEnd,
+    scrollPaddingEnd: paddingEnd,
     horizontal,
     getScrollElement: () => element,
     estimateSize,
@@ -447,6 +456,7 @@ export function useWindow(
     overscan,
     measurementKey,
     measureIndices,
+    paddingEnd,
   ])
   return { axis, view, offsets: offsetObserver.offsets }
 }
