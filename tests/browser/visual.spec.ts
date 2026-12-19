@@ -2850,6 +2850,106 @@ async function flushScrollObservers(page: Page): Promise<void> {
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 
+  storyTest(
+    'timeline hover card never blocks scrolling @smoke',
+    async ({ page, storybook }) => {
+      const story =
+        storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN'
+      const scroller = page.getByTestId('timeline-scroll')
+      const strip = page.getByTestId('timeline-horizontal-strip')
+      const bar = page
+        .locator('[data-timeline-row][data-index="0"] [data-timeline-bar-face]')
+        .first()
+      const card = page.getByRole('dialog')
+      const top = () => scroller.evaluate((el) => Math.round(el.scrollTop))
+      const left = () => strip.evaluate((el) => Math.round(el.scrollLeft))
+
+      // The pointer rests on a bar with its card open; every wheel must still scroll.
+      for (const [read, dx, dy] of [
+        [left, 40, 0],
+        [top, 0, 40],
+      ] as const) {
+        await page.mouse.move(0, 0)
+        await page.goto(story)
+        await bar.hover()
+        await expect(card).toBeVisible()
+        for (let step = 0; step < 6; step += 1) {
+          const before = await read()
+          await page.mouse.wheel(dx, dy)
+          await expect.poll(read).toBeGreaterThan(before)
+        }
+      }
+
+      // A card opened on purpose stays open while the timeline scrolls.
+      await page.mouse.move(0, 0)
+      await page.goto(story)
+      await page.getByRole('grid', { name: '人员排期' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(card).toBeVisible()
+      const before = await top()
+      await scroller.evaluate((el) => {
+        el.scrollTop += 40
+      })
+      await expect.poll(top).not.toBe(before)
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            requestAnimationFrame(() => requestAnimationFrame(done))
+          }),
+      )
+      await expect(card).not.toHaveAttribute('data-closed')
+      await expect(card).toBeVisible()
+    },
+  )
+
+  storyTest(
+    'timeline hover waits for the pointer after a scroll @smoke',
+    async ({ page, storybook }) => {
+      await page.clock.install()
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN',
+      )
+      const scroller = page.getByTestId('timeline-scroll')
+      const bar = page
+        .locator('[data-timeline-row][data-index="0"] [data-timeline-bar-face]')
+        .first()
+      const card = page.getByRole('dialog')
+      const box = await bar.boundingBox()
+      if (!box) throw Error('Missing timeline bar box')
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+
+      // Stop time, so the scroll always lands inside the hover delay.
+      await page.clock.pauseAt(new Date(Date.now() + 60_000))
+      await page.mouse.move(x - 1, y)
+      await page.mouse.move(x, y)
+      await scroller.evaluate(
+        (el) =>
+          new Promise<void>((done) => {
+            el.addEventListener(
+              'scroll',
+              () => {
+                done()
+              },
+              { once: true },
+            )
+            el.scrollTop += 4
+          }),
+      )
+      await page.clock.runFor(2000)
+      await expect(card).toHaveCount(0)
+
+      // Moving the pointer again brings the card back.
+      await page.mouse.move(2, 2)
+      await page.mouse.move(x - 1, y - 4)
+      await page.mouse.move(x, y - 4)
+      await page.clock.runFor(2000)
+      await expect(card).toBeVisible()
+    },
+  )
+
   storyTest('motion @smoke', async ({ page, browserName, storybook }) => {
     await installScrollRecorder(page)
 

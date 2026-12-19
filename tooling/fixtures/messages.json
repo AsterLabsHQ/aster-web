@@ -25,6 +25,11 @@
       "<table onFocusCapture={()=>^{move()}}/>",
       "<table onFocusIn={()=>^{move()}}/>"
     ],
+    "I18N-LITERAL <div onScrollCapture={()=>{move()}}/>": [
+      "<div onScroll={()=>^{move()}}/>",
+      "<table onScrollCapture={()=>^{move()}}/>",
+      "<button onScrollCapture={()=>^{move()}}/>"
+    ],
     "I18N-TRANSLATE <div/>": "<div ^translate=\"no\"/>",
     "I18N-LITERAL import {Glyph} from './glyph';<Glyph size='xs'/>": "function Surface({variant}){return <span>{variant}</span>}<Surface variant=^'Save'/>"
   },
