@@ -858,7 +858,7 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
     await key('ArrowLeft')
     await expect(page.getByRole('tooltip')).toHaveCount(0)
-    await value.hover()
+    await reach(page, value)
     await expect(page.getByRole('tooltip')).toHaveText(await value.innerText())
   }
   await assertUnzoomedViewport(page)
@@ -1169,6 +1169,14 @@ async function assertZoomWheelIgnored(page: Page, surface: Locator) {
     })
 }
 
+// A hand reaches a target over several moves. One jump would enter it before the page sees any movement.
+async function reach(page: Page, target: Locator) {
+  const box = await target.boundingBox()
+  if (!box) throw Error('Missing pointer target')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+    steps: 5,
+  })
+}
 async function settleScroll(scroller: Locator) {
   await expect
     .poll(() =>
@@ -2994,7 +3002,7 @@ storyTest.describe(() => {
           if (direction < 0) {
             await page.mouse.move(0, 0)
             const lower = grid.locator('tbody tr[data-index="12"] th button')
-            await lower.hover()
+            await reach(page, lower)
             await expect(hint).toHaveText(await lower.innerText())
           }
           for (let step = 0; step < count; step++) {

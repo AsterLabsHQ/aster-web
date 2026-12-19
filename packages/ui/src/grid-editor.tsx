@@ -66,7 +66,9 @@ function GridTextMessagePopup({
                 : 'bg-warning-subtle text-warning-text',
             )}
           >
-            <output id={id}>{message}</output>
+            <output>
+              <span id={id}>{message}</span>
+            </output>
           </BasePopover.Popup>
         </BasePopover.Positioner>
       </BasePopover.Portal>
