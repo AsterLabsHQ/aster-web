@@ -5,7 +5,11 @@ import { basename } from 'node:path'
 import axe from 'axe-core'
 import { checkEditing } from './grid-editing'
 import { checkDateRange, prepareDateRange } from './grid-dates'
-import { checkPickers, preparePickerState } from './grid-pickers'
+import {
+  checkOptionPickers,
+  checkPersonPickers,
+  preparePickerState,
+} from './grid-pickers'
 import { prepareGridState } from './grid-states'
 const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
 const styles =
@@ -3050,17 +3054,28 @@ storyTest.describe(() => {
       await checkDateRange(page, reach, settleScroll)
     },
   )
+  const pickers =
+    '/iframe.html?viewMode=story&embed=true&id=ui-grid--pickers&args=theme:light;density:comfortable;locale:en'
   storyTest(
-    'grid picker interactions @smoke',
+    'grid option picker interactions @smoke',
     async ({ page, browserName, storybook }) => {
-      await page.goto(
-        storybook +
-          '/iframe.html?viewMode=story&embed=true&id=ui-grid--pickers&args=theme:light;density:comfortable;locale:en',
-      )
-      await checkPickers(
+      await page.goto(storybook + pickers)
+      await checkOptionPickers(
         page,
         page.getByRole('grid'),
         browserName,
+        reach,
+        settleScroll,
+      )
+    },
+  )
+  storyTest(
+    'grid person picker interactions @smoke',
+    async ({ page, storybook }) => {
+      await page.goto(storybook + pickers)
+      await checkPersonPickers(
+        page,
+        page.getByRole('grid'),
         reach,
         settleScroll,
       )

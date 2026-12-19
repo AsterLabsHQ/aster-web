@@ -147,13 +147,10 @@ export async function checkOcclusion(
   await handle.dispose()
 }
 
-export async function checkPickers(
-  page: Page,
-  grid: Locator,
-  browserName: string,
-  reach: (page: Page, target: Locator) => Promise<void>,
-  settle: (grid: Locator) => Promise<void>,
-) {
+type Reach = (page: Page, target: Locator) => Promise<void>
+type Settle = (grid: Locator) => Promise<void>
+
+function controls(page: Page, grid: Locator, reach: Reach, settle: Settle) {
   const key = (value: string) => page.keyboard.press(value)
   const click = async (target: Locator) => {
     await settle(grid)
@@ -170,10 +167,25 @@ export async function checkPickers(
     else await click(target)
     await expect(editor).toBeFocused()
   }
+  return { key, click, option, button, editor, open }
+}
+
+export async function checkOptionPickers(
+  page: Page,
+  grid: Locator,
+  browserName: string,
+  reach: Reach,
+  settle: Settle,
+) {
+  const { key, click, option, button, editor, open } = controls(
+    page,
+    grid,
+    reach,
+    settle,
+  )
   const status = firstCell(grid, 3)
   const labels = firstCell(grid, 4)
   const owner = firstCell(grid, 5)
-  const reviewers = firstCell(grid, 6)
   await expect(status).toContainText('In progress')
   await grid.focus()
   for (const move of ['Control+Home', 'ArrowDown', 'ArrowRight', 'ArrowRight'])
@@ -243,6 +255,24 @@ export async function checkPickers(
   await click(owner)
   await expectActive(grid, owner)
   await expect(labels).toContainText('Platform')
+}
+
+export async function checkPersonPickers(
+  page: Page,
+  grid: Locator,
+  reach: Reach,
+  settle: Settle,
+) {
+  const { key, click, option, button, editor, open } = controls(
+    page,
+    grid,
+    reach,
+    settle,
+  )
+  const owner = firstCell(grid, 5)
+  const reviewers = firstCell(grid, 6)
+  await click(owner)
+  await expectActive(grid, owner)
   await open(owner)
   await click(option('Release agent'))
   await expectActive(grid, owner)
