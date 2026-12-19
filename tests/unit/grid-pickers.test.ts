@@ -79,7 +79,7 @@ function start(columnIndex: number, grid = snapshot()) {
     grid,
   ).state
 }
-const focus = { kind: 'focus-table' }
+const focus = { kind: 'focus-table', origin: 'keyboard' }
 const discard = { kind: 'announce-discarded', header: 'Field' }
 const outside = { type: 'pointer-down-outside' } as const
 const inside = {
@@ -237,6 +237,22 @@ for (const { single, multiple, first, second, pick, same } of [
         })
       }
     })
+    it('returns quietly after a pointer entry, even on keyboard exit', () => {
+      const press = (columnIndex: number) =>
+        step(idleEditSession, {
+          type: 'click-affordance',
+          rowIndex: 0,
+          columnIndex,
+        }).state
+      const quiet = { kind: 'focus-table', origin: 'pointer' }
+      for (const event of [pick, clear])
+        expect(step(press(single), event).effects.at(-1)).toEqual(quiet)
+      const changed = step(press(multiple), pick).state
+      for (const event of [enter, escape])
+        expect(step(changed, event).effects.at(-1)).toEqual(quiet)
+      const invalid = step(press(multiple), clear).state
+      expect(step(invalid, escape).effects).toEqual([discard, quiet])
+    })
     const opened = start(multiple)
     const toggled = step(opened, pick)
     const commit = {
@@ -270,7 +286,7 @@ for (const { single, multiple, first, second, pick, same } of [
         effects: [
           commit,
           { kind: 'move-active', rowIndex: 0, columnIndex: 1 },
-          focus,
+          { kind: 'focus-table', origin: 'pointer' },
         ],
       })
       const both = start(multiple, snapshot([a, b]))

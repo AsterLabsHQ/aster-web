@@ -39,6 +39,7 @@ const smokeProbes = [
   'grid hover hint never blocks scrolling @smoke',
   'grid option picker interactions @smoke',
   'grid person picker interactions @smoke',
+  'grid and pane outlines follow keyboard focus @smoke',
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
   'timeline hover card never blocks scrolling @smoke',

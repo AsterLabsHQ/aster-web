@@ -158,6 +158,8 @@ function expectEditing(
   return session
 }
 
+const keyboardFocus = { kind: 'focus-table', origin: 'keyboard' }
+
 describe('key classification and maxLength validation', () => {
   it('validates positive integer maxLength values', () => {
     expect(() => {
@@ -252,6 +254,7 @@ describe('editability and entry transitions', () => {
       rowId: 'r0',
       columnId: 'notes',
       header: 'Notes',
+      origin: 'keyboard',
       entry: 'replace-all',
       previous: 'Initial note',
       draft: 'Initial note',
@@ -310,6 +313,7 @@ describe('editability and entry transitions', () => {
       rowIndex: 0,
       columnIndex: 1,
       columnId: 'title',
+      origin: 'keyboard',
       entry: 'replace-all',
       previous: 'Release plan',
       draft: 'Release plan',
@@ -385,6 +389,7 @@ describe('editability and entry transitions', () => {
     )
     expect(expectEditing(activeClick.state)).toMatchObject({
       columnId: 'notes',
+      origin: 'pointer',
       entry: 'replace-all',
       previous: 'Initial note',
       draft: 'Initial note',
@@ -404,6 +409,7 @@ describe('editability and entry transitions', () => {
       rowIndex: 0,
       columnIndex: 1,
       columnId: 'title',
+      origin: 'pointer',
       entry: 'replace-all',
     })
     expect(affordance.effects).toEqual([
@@ -432,6 +438,7 @@ describe('editability and entry transitions', () => {
     )
     expect(expectEditing(typedTitle.state)).toMatchObject({
       columnId: 'title',
+      origin: 'keyboard',
       entry: 'typed',
       previous: 'Release plan',
       draft: 'X',
@@ -454,6 +461,7 @@ describe('editability and entry transitions', () => {
     )
     expect(expectEditing(typedNotes.state)).toMatchObject({
       columnId: 'notes',
+      origin: 'keyboard',
       entry: 'typed',
       previous: 'Initial note',
       draft: 'a',
@@ -499,6 +507,44 @@ describe('active editing transitions', () => {
     )
     return { session: expectEditing(res.state), snapshot }
   }
+
+  it('returns focus according to the opener unless another press takes focus', () => {
+    const snapshot = makeSnapshot()
+    const cell = { rowIndex: 0, columnIndex: 2 }
+    const other = { rowIndex: 0, columnIndex: 3 }
+    for (const [event, origin] of [
+      [{ type: 'enter-key', ...cell }, 'keyboard'],
+      [{ type: 'f2-key', ...cell }, 'keyboard'],
+      [{ type: 'printable-key', input: { key: 'x' }, ...cell }, 'keyboard'],
+      [{ type: 'click-active-cell', wasActive: true, ...cell }, 'pointer'],
+      [{ type: 'click-affordance', ...cell }, 'pointer'],
+    ] as const) {
+      const { state } = reduceEditSession(idleEditSession, event, snapshot)
+      expect(expectEditing(state).origin).toBe(origin)
+      for (const exit of [
+        { type: 'enter', input: { key: 'Enter' }, composing: false },
+        { type: 'escape' },
+        { type: 'tab', shiftKey: false },
+        { type: 'tab', shiftKey: true },
+        { type: 'result-change' },
+        { type: 'sync' },
+      ] as const) {
+        const result = reduceEditSession(state, exit, {
+          ...snapshot,
+          enabled: exit.type !== 'sync',
+        })
+        expect(result.state).toBe(idleEditSession)
+        expect(result.effects.at(-1)).toEqual({ kind: 'focus-table', origin })
+      }
+      for (const type of ['pointer-down-cell', 'click-affordance'] as const) {
+        const result = reduceEditSession(state, { type, ...other }, snapshot)
+        expect(result.effects.at(-1)).toEqual({
+          kind: 'focus-table',
+          origin: 'pointer',
+        })
+      }
+    }
+  })
 
   it('updates draft, enforces maxLength, and re-evaluates validation on change', () => {
     const { session, snapshot } = openNotes()
@@ -611,7 +657,7 @@ describe('active editing transitions', () => {
       snapshot,
     )
     expect(unchanged.state).toEqual(idleEditSession)
-    expect(unchanged.effects).toEqual([{ kind: 'focus-table' }])
+    expect(unchanged.effects).toEqual([keyboardFocus])
 
     // Changed valid draft commits immediately with frozen previous.
     const changed = expectEditing(
@@ -654,7 +700,7 @@ describe('active editing transitions', () => {
           previous: 'Initial note',
         },
       },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // Invalid draft stays open and focused on Enter.
@@ -691,7 +737,7 @@ describe('active editing transitions', () => {
 
     const escValid = reduceEditSession(changed, { type: 'escape' }, snapshot)
     expect(escValid.state).toEqual(idleEditSession)
-    expect(escValid.effects).toEqual([{ kind: 'focus-table' }])
+    expect(escValid.effects).toEqual([keyboardFocus])
 
     const invalid = expectEditing(
       reduceEditSession(session, { type: 'change', value: 'x' }, snapshot)
@@ -699,7 +745,7 @@ describe('active editing transitions', () => {
     )
     const escInvalid = reduceEditSession(invalid, { type: 'escape' }, snapshot)
     expect(escInvalid.state).toEqual(idleEditSession)
-    expect(escInvalid.effects).toEqual([{ kind: 'focus-table' }])
+    expect(escInvalid.effects).toEqual([keyboardFocus])
   })
 
   it('handles Tab and Shift+Tab movement (including bounds and read-only neighbors) and blocks invalid exit', () => {
@@ -729,7 +775,7 @@ describe('active editing transitions', () => {
       },
       { kind: 'move-active', rowIndex: 0, columnIndex: 3 },
       { kind: 'reveal', rowIndex: 0, columnIndex: 3 },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // Shift+Tab moves left to column 1 (unchanged -> no commit).
@@ -742,7 +788,7 @@ describe('active editing transitions', () => {
     expect(tabLeft.effects).toEqual([
       { kind: 'move-active', rowIndex: 0, columnIndex: 1 },
       { kind: 'reveal', rowIndex: 0, columnIndex: 1 },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // Boundary clamping: Shift+Tab from column 1 reaches column 0; Tab from last column stays put.
@@ -833,7 +879,7 @@ describe('active editing transitions', () => {
         },
       },
       { kind: 'move-active', rowIndex: 1, columnIndex: 1 },
-      { kind: 'focus-table' },
+      { kind: 'focus-table', origin: 'pointer' },
     ])
 
     // Another cell with invalid draft keeps editor open and refocuses it.
@@ -955,6 +1001,7 @@ describe('active editing transitions', () => {
       rowIndex: 0,
       columnIndex: 1,
       columnId: 'title',
+      origin: 'pointer',
       entry: 'replace-all',
     })
     expect(switched.effects).toEqual([
@@ -1110,7 +1157,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
 
     const revokedClean = reduceEditSession(clean, { type: 'sync' }, revokedSnap)
     expect(revokedClean.state).toEqual(idleEditSession)
-    expect(revokedClean.effects).toEqual([{ kind: 'focus-table' }])
+    expect(revokedClean.effects).toEqual([keyboardFocus])
 
     const dirty = expectEditing(
       reduceEditSession(
@@ -1123,7 +1170,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(revokedDirty.state).toEqual(idleEditSession)
     expect(revokedDirty.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // Unfocused invalid draft whose permission is revoked does not steal focus.
@@ -1166,7 +1213,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(removed.state).toEqual(idleEditSession)
     expect(removed.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     const readOnlyColumnSnap = makeSnapshot({
@@ -1180,7 +1227,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(lostEdit.state).toEqual(idleEditSession)
     expect(lostEdit.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
   })
 
@@ -1204,7 +1251,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
       snapshot,
     )
     expect(cleanReset.state).toEqual(idleEditSession)
-    expect(cleanReset.effects).toEqual([{ kind: 'focus-table' }])
+    expect(cleanReset.effects).toEqual([keyboardFocus])
 
     const dirtyReset = reduceEditSession(
       dirty,
@@ -1214,7 +1261,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(dirtyReset.state).toEqual(idleEditSession)
     expect(dirtyReset.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     const unfocusedReset = reduceEditSession(
@@ -1316,7 +1363,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(vanished.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
       { kind: 'move-active', rowIndex: 1, columnIndex: 2 },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // Vanished row clamping onto a group row clamps column to 0.
@@ -1331,7 +1378,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(groupClamped.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
       { kind: 'move-active', rowIndex: 0, columnIndex: 0 },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
 
     // rowCount === 0 clamps activeRow to -1 (header row) and announces dirty discard.
@@ -1341,7 +1388,7 @@ describe('asynchronous data, permission, layout, and result disruptions', () => 
     expect(emptied.effects).toEqual([
       { kind: 'announce-discarded', header: 'Notes' },
       { kind: 'move-active', rowIndex: -1, columnIndex: 2 },
-      { kind: 'focus-table' },
+      keyboardFocus,
     ])
   })
 })

@@ -116,10 +116,10 @@ type Track<Row> = {
   offset: number | undefined
 }
 
-type FocusRequest = {
-  readonly target: 'editor' | 'table'
-  readonly selectAll: boolean
-}
+type FocusRequest = Extract<
+  EditTransition['effects'][number],
+  { kind: 'focus-editor' | 'focus-table' }
+>
 
 type TrackedCommit<Row> = {
   readonly row: Row
@@ -535,10 +535,6 @@ export function Grid<Row>(props: GridProps<Row>) {
     else horizontal.axis.scrollToOffset(0)
   }
 
-  function scheduleFocus(target: 'editor' | 'table', selectAll = false) {
-    setFocusRequest({ target, selectAll })
-  }
-
   function applyTransition(transition: EditTransition) {
     setEditingState({ session: transition.state, resultKey, layoutRevision })
     for (const effect of transition.effects) {
@@ -551,10 +547,10 @@ export function Grid<Row>(props: GridProps<Row>) {
           break
         case 'focus-editor':
           if (editSession.status === 'idle') setAnnouncement('')
-          scheduleFocus('editor', effect.selectAll)
+          setFocusRequest(effect)
           break
         case 'focus-table':
-          scheduleFocus('table')
+          setFocusRequest(effect)
           break
         case 'commit': {
           setAnnouncement('')
@@ -593,16 +589,14 @@ export function Grid<Row>(props: GridProps<Row>) {
       applyTransition(transition)
   }
 
-  const runFocus = useEffectEvent(
-    (target: 'editor' | 'table', selectAll: boolean) => {
-      if (target === 'editor') editorFocus.focus(selectAll)
-      else root.focus()
-    },
-  )
+  const runFocus = useEffectEvent((request: FocusRequest) => {
+    if (request.kind === 'focus-editor') editorFocus.focus(request.selectAll)
+    else root.focus(request.origin === 'keyboard')
+  })
 
   useLayoutEffect(() => {
     if (focusRequest === null) return
-    runFocus(focusRequest.target, focusRequest.selectAll)
+    runFocus(focusRequest)
   }, [focusRequest])
 
   const replaced = resultKey !== editingState.resultKey
@@ -639,7 +633,7 @@ export function Grid<Row>(props: GridProps<Row>) {
         if (transition.state.status === 'editing' && transition.state.focused)
           editorFocus.focus()
       }
-      if (effect.kind === 'focus-table') root.focus()
+      if (effect.kind === 'focus-table') runFocus(effect)
       if (effect.kind === 'announce-discarded' && props.editDiscardedText)
         setAnnouncement(props.editDiscardedText(effect.header))
     }
@@ -726,7 +720,8 @@ export function Grid<Row>(props: GridProps<Row>) {
 
   function handleSurfacePointerDown() {
     // Focus after the cell's pointer handler has published the new cursor.
-    if (editSession.status === 'idle') scheduleFocus('table')
+    if (editSession.status === 'idle')
+      setFocusRequest({ kind: 'focus-table', origin: 'pointer' })
     else {
       dispatchEdit({
         type: 'pointer-down-cell',
@@ -1001,7 +996,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       setPendingClick(null)
       updateCursor(row, column)
       revealCell(row, column)
-      scheduleFocus('table')
+      setFocusRequest({ kind: 'focus-table', origin: 'pointer' })
     }
     const contentActive = active && !editing
     const body =
@@ -1114,7 +1109,7 @@ export function Grid<Row>(props: GridProps<Row>) {
       }
       if (display !== undefined) {
         updateCursor(row, 1)
-        root.focus()
+        if (editSession.status === 'idle') root.focus(false)
         onExpandToggle(display.id)
       }
     }
@@ -1158,7 +1153,7 @@ export function Grid<Row>(props: GridProps<Row>) {
           return
         }
         activateFirst()
-        root.focus()
+        if (editSession.status === 'idle') root.focus(false)
         onGroupToggle(group.id)
       }
       return (

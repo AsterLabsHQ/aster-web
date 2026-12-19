@@ -20,6 +20,8 @@ export type IdleEditSession = {
   readonly status: 'idle'
 }
 
+type EditOrigin = 'keyboard' | 'pointer'
+
 type SessionBase = {
   readonly status: 'editing'
   readonly rowIndex: number
@@ -27,6 +29,7 @@ type SessionBase = {
   readonly rowId: string
   readonly columnId: string
   readonly header: string
+  readonly origin: EditOrigin
   readonly entry: 'replace-all' | 'typed'
   readonly error: string | undefined
   readonly underlyingChanged: boolean
@@ -85,17 +88,7 @@ export type GridEditSnapshot<Row> = {
     ((rowId: string, columnId: string) => GridCellStatus) | undefined
 }
 
-export type EditEvent =
-  | {
-      readonly type: 'date-input'
-      readonly startText: string
-      readonly endText: string
-      readonly commit: boolean
-    }
-  | { readonly type: 'query'; readonly query: string }
-  | { readonly type: 'clear' }
-  | { readonly type: 'pick-option'; readonly id: string }
-  | { readonly type: 'pick-person'; readonly person: GridPerson }
+type EditStartEvent =
   | {
       readonly type: 'enter-key'
       readonly rowIndex: number
@@ -124,6 +117,19 @@ export type EditEvent =
       readonly columnIndex: number
       readonly input: EditKeyInput
     }
+
+export type EditEvent =
+  | EditStartEvent
+  | {
+      readonly type: 'date-input'
+      readonly startText: string
+      readonly endText: string
+      readonly commit: boolean
+    }
+  | { readonly type: 'query'; readonly query: string }
+  | { readonly type: 'clear' }
+  | { readonly type: 'pick-option'; readonly id: string }
+  | { readonly type: 'pick-person'; readonly person: GridPerson }
   | {
       readonly type: 'change'
       readonly value: string
@@ -176,6 +182,7 @@ type EditEffect =
     }
   | {
       readonly kind: 'focus-table'
+      readonly origin: EditOrigin
     }
   | {
       readonly kind: 'move-active'
@@ -459,12 +466,15 @@ function sameValue(
 
 function startSession<Row>(
   snapshot: GridEditSnapshot<Row>,
-  rowIndex: number,
-  columnIndex: number,
-  entry: 'replace-all' | 'typed',
-  typedKey?: string,
-  moveActive = false,
+  event: EditStartEvent,
 ): EditTransition {
+  const { rowIndex, columnIndex } = event
+  const origin =
+    event.type === 'click-active-cell' || event.type === 'click-affordance'
+      ? 'pointer'
+      : 'keyboard'
+  const typedKey = event.type === 'printable-key' ? event.input.key : undefined
+  const entry = typedKey === undefined ? 'replace-all' : 'typed'
   const cell = resolveEditableCell(snapshot, rowIndex, columnIndex)
   if (cell === undefined) return { state: idleEditSession, effects: [] }
   if (isCommitPending(snapshot.cellStatus?.(cell.rowId, cell.column.id)))
@@ -474,7 +484,8 @@ function startSession<Row>(
   const fields = readValue(cell.edit, cell.row, typedKey)
   const error = validate(fields, cell.edit, snapshot.dates)
   const effects: EditEffect[] = []
-  if (moveActive) effects.push({ kind: 'move-active', rowIndex, columnIndex })
+  if (event.type === 'click-affordance')
+    effects.push({ kind: 'move-active', rowIndex, columnIndex })
   effects.push(
     { kind: 'reveal', rowIndex, columnIndex },
     {
@@ -493,6 +504,7 @@ function startSession<Row>(
       rowId: cell.rowId,
       columnId: cell.column.id,
       header: cell.column.header,
+      origin,
       entry,
       error,
       underlyingChanged: false,
@@ -545,7 +557,7 @@ function finish(session: ActiveSession): EditTransition {
   const commit = commitEffect(session)
   const effects: EditEffect[] = []
   if (commit !== undefined) effects.push(commit)
-  effects.push({ kind: 'focus-table' })
+  effects.push({ kind: 'focus-table', origin: session.origin })
   return { state: idleEditSession, effects }
 }
 
@@ -570,7 +582,8 @@ function discardSession(
       rowIndex: moveTo.rowIndex,
       columnIndex: moveTo.columnIndex,
     })
-  if (session.focused) effects.push({ kind: 'focus-table' })
+  if (session.focused)
+    effects.push({ kind: 'focus-table', origin: session.origin })
   return { state: idleEditSession, effects }
 }
 
@@ -744,53 +757,25 @@ export function reduceEditSession<Row>(
         if (event.columnIndex < 1) return { state: session, effects: [] }
         const column = snapshot.columns.at(event.columnIndex - 1)
         if (column?.rowHeader === true) return { state: session, effects: [] }
-        return startSession(
-          snapshot,
-          event.rowIndex,
-          event.columnIndex,
-          'replace-all',
-        )
+        return startSession(snapshot, event)
       }
       case 'f2-key': {
         if (event.rowIndex < 0 || event.columnIndex < 1)
           return { state: session, effects: [] }
-        return startSession(
-          snapshot,
-          event.rowIndex,
-          event.columnIndex,
-          'replace-all',
-        )
+        return startSession(snapshot, event)
       }
       case 'click-active-cell': {
         if (!event.wasActive || event.isLinkText === true)
           return { state: session, effects: [] }
-        return startSession(
-          snapshot,
-          event.rowIndex,
-          event.columnIndex,
-          'replace-all',
-        )
+        return startSession(snapshot, event)
       }
       case 'click-affordance': {
-        return startSession(
-          snapshot,
-          event.rowIndex,
-          event.columnIndex,
-          'replace-all',
-          undefined,
-          true,
-        )
+        return startSession(snapshot, event)
       }
       case 'printable-key': {
         if (!isPrintableEditKey(event.input))
           return { state: session, effects: [] }
-        return startSession(
-          snapshot,
-          event.rowIndex,
-          event.columnIndex,
-          'typed',
-          event.input.key,
-        )
+        return startSession(snapshot, event)
       }
       case 'date-input':
       case 'query':
@@ -962,7 +947,7 @@ export function reduceEditSession<Row>(
       }
       return {
         state: idleEditSession,
-        effects: [{ kind: 'focus-table' }],
+        effects: [{ kind: 'focus-table', origin: session.origin }],
       }
     }
     case 'tab': {
@@ -990,7 +975,7 @@ export function reduceEditSession<Row>(
           rowIndex: session.rowIndex,
           columnIndex: nextColumn,
         },
-        { kind: 'focus-table' },
+        { kind: 'focus-table', origin: session.origin },
       )
       return { state: idleEditSession, effects }
     }
@@ -1024,7 +1009,7 @@ export function reduceEditSession<Row>(
           rowIndex: event.rowIndex,
           columnIndex: event.columnIndex,
         },
-        { kind: 'focus-table' },
+        { kind: 'focus-table', origin: 'pointer' },
       )
       return { state: idleEditSession, effects }
     }
@@ -1060,14 +1045,7 @@ export function reduceEditSession<Row>(
         }
       }
       const commit = commitEffect(session)
-      const next = startSession(
-        snapshot,
-        event.rowIndex,
-        event.columnIndex,
-        'replace-all',
-        undefined,
-        true,
-      )
+      const next = startSession(snapshot, event)
       const effects: EditEffect[] = []
       if (commit !== undefined) effects.push(commit)
       if (next.state.status === 'editing') {
@@ -1080,7 +1058,7 @@ export function reduceEditSession<Row>(
           rowIndex: event.rowIndex,
           columnIndex: event.columnIndex,
         },
-        { kind: 'focus-table' },
+        { kind: 'focus-table', origin: 'pointer' },
       )
       return { state: idleEditSession, effects }
     }

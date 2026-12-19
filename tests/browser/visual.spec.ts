@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import axe from 'axe-core'
-import { checkEditing } from './grid-editing'
+import { checkEditing, expectActive } from './grid-editing'
 import { checkDateRange, prepareDateRange } from './grid-dates'
 import {
   checkOptionPickers,
@@ -3202,6 +3202,75 @@ storyTest.describe(() => {
       )
       await expect(card).not.toHaveAttribute('data-closed')
       await expect(card).toBeVisible()
+    },
+  )
+
+  storyTest(
+    'grid and pane outlines follow keyboard focus @smoke',
+    async ({ page, storybook }) => {
+      const key = (value: string) => page.keyboard.press(value)
+      const expectRing = async (table: Locator, visible: boolean) => {
+        await expect(table).toBeFocused()
+        await expect
+          .poll(() =>
+            table.evaluate((element) => {
+              const ring = element.nextElementSibling
+              if (!ring) throw Error('Missing focus outline')
+              const outline = ring.firstElementChild ?? ring
+              return outline.getClientRects().length > 0
+                ? getComputedStyle(outline).outlineWidth
+                : '0px'
+            }),
+          )
+          .toBe(visible ? '2px' : '0px')
+      }
+
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&autoplay=false&id=ui-grid--pickers&args=theme:light;density:comfortable;locale:en',
+      )
+      const grid = page.getByRole('grid')
+      const status = grid.locator('tr[data-index="0"] [aria-colindex="3"]')
+      const editor = page.getByRole('combobox', { name: 'Status' })
+      await expect(status).toContainText('In progress')
+      await status.click()
+      await expectActive(grid, status)
+      await expectRing(grid, false)
+      await status.locator('[data-grid-edit-affordance]').click()
+      await expect(editor).toBeFocused()
+      await page.getByRole('option', { name: 'Done' }).click()
+      await expect(status).toContainText('Done')
+      await expectActive(grid, status)
+      await expectRing(grid, false)
+
+      await key('Tab')
+      await expect(grid).not.toBeFocused()
+      await key('Shift+Tab')
+      await expectRing(grid, true)
+      await key('p')
+      await expect(editor).toBeFocused()
+      await key('Enter')
+      await expect(status).toContainText('In progress')
+      await expectActive(grid, status)
+      await expectRing(grid, true)
+
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&autoplay=false&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en;grouped:true',
+      )
+      const table = page.getByRole('grid', { name: 'Work items' })
+      const pane = page.getByRole('grid', { name: 'Plan Gantt' })
+      const group = table.locator('tr[data-timeline-group]')
+      await group.getByRole('button').click()
+      await expectRing(table, false)
+      await pane.click({ position: { x: 8, y: 8 } })
+      await expectRing(pane, false)
+      await key('Shift+Tab')
+      await key('Shift+Tab')
+      await expectRing(table, true)
+      await key('Tab')
+      await key('Tab')
+      await expectRing(pane, true)
     },
   )
 

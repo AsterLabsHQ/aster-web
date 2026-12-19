@@ -151,7 +151,7 @@ Follow design-system §10 Table exactly:
   - Height is `--row-h`, with `border-subtle` row and column lines.
   - Hover uses `table-row-hover`, and selected rows use `table-row-selected`.
   - The active cell has a 2 px inset `ring` outline.
-  - A grid with keyboard focus has a 2 px inset `ring` outline around its frame, drawn above the rows and pinned cells. In a Gantt view, the focused pane has the same outline around its visible part, including its header. Focusing a pane scrolls the rows only to reveal an active row or bar that is out of view.
+  - A grid with keyboard focus has a 2 px inset `ring` outline around its frame, drawn above the rows and pinned cells. In a Gantt view, the focused pane has the same outline around its visible part, including its header. A press focuses without the outline, and an edit restores it only if a key opened the editor. Focusing a pane scrolls the rows only to reveal an active row or bar that is out of view.
 - **Pinned columns.**
   - The pinned start columns are the checkbox and optional row number, then the `rowHeader` column.
   - They stay sticky on the inline axis at `z-sticky`.
