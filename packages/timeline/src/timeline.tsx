@@ -1,5 +1,6 @@
 import {
   Grid,
+  historyKey,
   overscan,
   useObservedRef,
   useRect,
@@ -1761,6 +1762,14 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (event.key === 'Escape' && proposal && proposal.status !== 'applying') {
       event.preventDefault()
       scheduling.onCancel()
+      return
+    }
+    const step = historyKey(event)
+    const grid = props.rowKind === 'item' ? props.grid : undefined
+    if (step && grid?.onCommit) {
+      event.preventDefault()
+      if (step === 'undo') grid.onUndo()
+      else grid.onRedo()
       return
     }
     if (event.key === 'F2' && editable) {

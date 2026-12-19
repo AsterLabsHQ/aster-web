@@ -9,6 +9,7 @@ import {
 } from './bulk'
 import type { copyCells } from './clipboard'
 import type { GridEditSnapshot } from './editing'
+import { historyKey } from './history'
 import type { Cell } from './navigation'
 import { planPaste, resolvePeople, type ClipboardInput } from './paste'
 import { parsePaste } from './paste-job'
@@ -178,20 +179,15 @@ export function useGridWrites<Row>(
     if (!snapshot.enabled || event.altKey) return false
     const key = event.key.toLowerCase()
     if (key === 'escape' && cancel()) return true
-    if (event.ctrlKey || event.metaKey) {
-      if (key === 'z' && !event.shiftKey) {
-        cancel()
-        props.onUndo?.()
-      } else if (
-        (key === 'z' && event.shiftKey) ||
-        (key === 'y' && !event.shiftKey)
-      ) {
-        cancel()
-        props.onRedo?.()
-      } else if (key === 'd' && !event.shiftKey) {
-        const range = current()
-        if (range) fill(range)
-      } else return false
+    const step = historyKey(event)
+    if (step) {
+      cancel()
+      if (step === 'undo') props.onUndo?.()
+      else props.onRedo?.()
+    } else if (event.ctrlKey || event.metaKey) {
+      if (key !== 'd' || event.shiftKey) return false
+      const range = current()
+      if (range) fill(range)
     } else if (
       !event.shiftKey &&
       (key === 'backspace' || key === 'delete') &&

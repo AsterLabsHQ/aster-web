@@ -297,6 +297,10 @@ export async function checkLinkMenu(page: Page) {
   await expect(line(page, 'link-0-1')).toHaveCount(0)
   await expect(strip(page)).toHaveCount(0)
   await expect(pane(page)).toBeFocused()
+  await page.keyboard.press('Control+z')
+  await expect(line(page, 'link-0-1')).toBeVisible()
+  await page.keyboard.press('Control+Shift+z')
+  await expect(line(page, 'link-0-1')).toHaveCount(0)
 }
 
 export async function checkLinkRefusal(page: Page) {

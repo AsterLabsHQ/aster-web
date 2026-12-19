@@ -610,7 +610,6 @@ const defaults = {
   'top-full': 'top:100%',
   'bottom-full': 'bottom:100%',
   'no-underline': 'text-decoration-line:none',
-  'cursor-crosshair': 'cursor:crosshair',
   'cursor-grab': 'cursor:grab',
   'cursor-grabbing': 'cursor:grabbing',
   'justify-end': 'justify-content:flex-end',
