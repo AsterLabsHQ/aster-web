@@ -193,7 +193,9 @@ Pressing blank space in a link cell activates the cell without opening the link.
 
 ### Virtualization
 
-The two axes use Virtual Core directly. Each adapter owns one instance and publishes cached, immutable `{ items, totalSize, range, count }` snapshots via `useSyncExternalStore`. React renders from snapshots. Layout effects apply options and manage the instance lifecycle. The table registers `columnSizingFeature`, `columnPinningFeature` and `rowSelectionFeature`. Rows subscribe to the corresponding selection through `table.Subscribe`.
+Each axis owns one Virtual Core instance. `useWindow` publishes an immutable snapshot only when items, total size, range, count or requested measurements change. The upper tick labels and the open picker subscribe to `WindowOffsets` separately. Core reads the scroll bounds before the strip updates the pane translation.
+
+`useMountedRows` keeps the mounted rows and the focus anchor. It drops rows as they leave the window. Keep `getRow` stable while the data is unchanged. Replace it when rows load or change. A new result, count or layout revision also resets the cache. The grid, bars and lanes render each row separately. Grid rows subscribe to their own selection through `table.Subscribe`.
 
 The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes the actual scrollport, header and a density-sized row sample. Both axes use coordinates relative to the scrolling data. Subtract the sticky header height or frozen width before extracting visible items, paging or reporting. Font and density changes invalidate measurements and keep the active anchor. Horizontal overscan is two columns. Range reports use zero-based half-open intervals and exclude detached focus anchors. `useDensity` reads the nearest UI scope and triggers measurement when it changes.
 

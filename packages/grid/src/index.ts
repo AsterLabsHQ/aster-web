@@ -4,6 +4,7 @@ export { createHistory, historyKey, invertCells } from './history'
 export { isImeKeyEvent } from './editing'
 export { useGridSearch } from './person-search'
 export { Grid } from './grid'
+export { useMountedRows } from './mounted-rows'
 export {
   mountedIndices,
   overscan,
@@ -12,10 +13,12 @@ export {
 } from './navigation'
 export {
   useObservedRef,
+  sameIndices,
   useRect,
   useWindow,
   type WindowAxis,
   type WindowItem,
+  type WindowOffsets,
   type WindowSnapshot,
 } from './window'
 export type {

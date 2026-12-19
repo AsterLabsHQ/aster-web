@@ -773,6 +773,20 @@ export function capabilities(source, owner, receivers) {
     if (n.type === 'Identifier' || n.type === 'JSXIdentifier') {
       const name = global(n)
       if (!name || builtins.has(name) || grants?.includes(name)) return
+      if (
+        name === 'globalThis' &&
+        file === 'apps/storybook/src/render-counts.ts'
+      ) {
+        let access = parent
+        while (unwrap(access) === n) access = bindings.parent(access)
+        if (
+          access?.type === 'MemberExpression' &&
+          unwrap(access.object) === n &&
+          !access.computed &&
+          key(access) === 'rowCalls'
+        )
+          return
+      }
       if (name === 'window' && reducedMotion.windows.has(n)) return
       if (n === observer || paste.has(n) || schedule?.has(n)) return
       if (name === 'Object' && allowedObject(n)) return

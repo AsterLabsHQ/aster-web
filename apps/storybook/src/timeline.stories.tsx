@@ -1,4 +1,5 @@
 import { useDateLabels } from './date-examples'
+import { cacheRows, countRender, storyRows } from './render-counts'
 import { bulkActions, useRowSelection } from './grid-selection'
 import { createHistory } from '@aster/grid'
 import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
@@ -1032,6 +1033,38 @@ function updateEndpoint(
   return saved ? { ...endpoint, ...saved } : endpoint
 }
 
+function useScheduleRows(
+  schedules: ReadonlyMap<string, Schedule>,
+  dependencies: readonly TimelineDependency[],
+  linked: boolean,
+  reschedule: boolean,
+  showCritical: boolean,
+) {
+  const t = useMessages()
+  const formatCount = useCountFormat()
+  const links = reschedule
+    ? dependencies.map((link) => ({
+        ...link,
+        from: updateEndpoint(link.from, schedules),
+        to: updateEndpoint(link.to, schedules),
+      }))
+    : dependencies
+  const scheduledBar = cacheRows((row: number) => {
+    const saved = schedules.get('row-' + String(row))
+    if (!linked) return planBar(t, formatCount, row, saved)
+    const bar = releaseBar(
+      t,
+      formatCount,
+      row,
+      links,
+      showCritical,
+      saved ?? releaseDates(row),
+    )
+    return reschedule ? { ...bar, editable: row !== 6 } : bar
+  })
+  return { links, scheduledBar }
+}
+
 function Fixture({
   locale,
   editableSchedule,
@@ -1171,13 +1204,13 @@ function Fixture({
     showPlan(direction === 'undo' ? entry.before : entry.after)
     setLayoutRevision((rev) => rev + 1)
   }
-  const links = reschedule
-    ? (proposal?.links ?? originalLinks).map((link) => ({
-        ...link,
-        from: updateEndpoint(link.from, schedules),
-        to: updateEndpoint(link.to, schedules),
-      }))
-    : originalLinks
+  const { links, scheduledBar } = useScheduleRows(
+    schedules,
+    proposal?.links ?? originalLinks,
+    linked,
+    reschedule,
+    showCritical,
+  )
   const pendingBars = new Set(
     proposal?.status === 'loading' && 'barId' in proposal.change
       ? [proposal.change.barId]
@@ -1185,22 +1218,6 @@ function Fixture({
   )
   const [fail, setFail] = useState(false)
   const [stale, setStale] = useState(false)
-  const scheduledBar = useCallback(
-    (row: number) => {
-      const saved = schedules.get('row-' + String(row))
-      if (!linked) return planBar(t, formatCount, row, saved)
-      const bar = releaseBar(
-        t,
-        formatCount,
-        row,
-        links,
-        showCritical,
-        saved ?? releaseDates(row),
-      )
-      return reschedule ? { ...bar, editable: row !== 6 } : bar
-    },
-    [t, formatCount, schedules, linked, links, showCritical, reschedule],
-  )
   function planChange(
     change: TimelineProposal['change'],
     revised: boolean,
@@ -1316,7 +1333,8 @@ function Fixture({
   const awaitingRelease =
     example === 'dependencies' &&
     !deliveredWindows.some((w) => w.start <= 5000 && 5000 < w.end)
-  const getItemRow = useCallback(
+  const getItemRow = storyRows(
+    'bar',
     (index: number): TimelineItemRow | undefined => {
       if (index < 0 || index >= rowCount) return undefined
       if (awaitingRelease && index === 5000) return undefined
@@ -1336,10 +1354,10 @@ function Fixture({
         bar,
       }
     },
-    [rowCount, grouped, t, scheduledBar, awaitingRelease],
   )
 
-  const getLaneRow = useCallback(
+  const getLaneRow = storyRows(
+    'lane',
     (index: number): TimelineLaneRow | undefined => {
       if (example === 'empty' || index < 0 || index >= rowCount)
         return undefined
@@ -1354,19 +1372,10 @@ function Fixture({
         altResult,
       })
     },
-    [
-      example,
-      altResult,
-      deliveredWindows,
-      rowCount,
-      t,
-      formatCount,
-      rangeStart,
-      tallLane,
-    ],
   )
 
-  const getGridRow = useCallback(
+  const getGridRow = storyRows(
+    'grid',
     (index: number): DisplayRow<number> | undefined => {
       if (index < 0 || index >= rowCount) return undefined
       if (awaitingRelease && index === 5000) return undefined
@@ -1390,7 +1399,6 @@ function Fixture({
         expanded: false,
       }
     },
-    [rowCount, grouped, t, formatCount, awaitingRelease],
   )
 
   const gridColumns: GridColumn<number>[] = [
@@ -1403,10 +1411,13 @@ function Fixture({
       maxWidth: 420,
       rowHeader: true,
       pinned: 'start',
-      cell: (row): CellContent => ({
-        kind: 'text',
-        text: planBar(t, formatCount, row).title,
-      }),
+      cell: (row): CellContent => {
+        countRender('title', row)
+        return {
+          kind: 'text',
+          text: scheduledBar(row).title,
+        }
+      },
     },
     {
       id: 'owner',
@@ -1415,7 +1426,7 @@ function Fixture({
       minWidth: 110,
       maxWidth: 260,
       cell: (row): CellContent => {
-        const owner = planBar(t, formatCount, row).detail.owner
+        const owner = scheduledBar(row).detail.owner
         return {
           kind: 'person',
           memberId: owner.memberId,
@@ -1456,7 +1467,7 @@ function Fixture({
       minWidth: 120,
       maxWidth: 260,
       cell: (row): CellContent => {
-        const bar = planBar(t, formatCount, row)
+        const bar = scheduledBar(row)
         return {
           kind: 'node',
           name: bar.node.label,
@@ -1594,7 +1605,7 @@ function Fixture({
       )
     },
     selectRowLabel: (row: number) =>
-      t('gridSelectRow', { title: planBar(t, formatCount, row).title }),
+      t('gridSelectRow', { title: scheduledBar(row).title }),
     onGroupToggle: () => undefined,
     onExpandToggle: () => undefined,
     onColumnResize: (id: string, width: number) => {

@@ -34,7 +34,8 @@ type Props<Row> = Pick<
   boundary: HTMLElement | null
   offsets: WindowOffsets
   rowStart: number
-  coveredWidth: number
+  horizontal: WindowOffsets
+  columnStart: number | undefined
   hidden: boolean
 }
 
@@ -53,7 +54,8 @@ export function Picker<Row>({
   hidden,
   offsets,
   rowStart,
-  coveredWidth,
+  horizontal,
+  columnStart,
   inputRef,
   onEditorKey,
   onFocusEditor,
@@ -66,6 +68,12 @@ export function Picker<Row>({
   const behindHeader = useSyncExternalStore(
     offsets.subscribe,
     () => offsets.getSnapshot() >= rowStart + height,
+  )
+  const behindPinned = useSyncExternalStore(
+    horizontal.subscribe,
+    () =>
+      columnStart !== undefined &&
+      horizontal.getSnapshot() - columnStart >= width,
   )
   const results = useGridSearch(
     session.kind === 'dateRange' ? '' : session.query,
@@ -108,7 +116,7 @@ export function Picker<Row>({
         dispatch({ type: 'tab', shiftKey: reason === 'shift-tab' })
     }
   }
-  const occluded = hidden || behindHeader || coveredWidth >= width
+  const occluded = hidden || behindHeader || behindPinned || width === 0
   if (session.kind === 'dateRange') {
     if (!dates || edit.kind !== 'dateRange') throw Error('GRID_DATES_CONFIG')
     return (

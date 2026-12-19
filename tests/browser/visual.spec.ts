@@ -3262,6 +3262,164 @@ async function flushScrollObservers(page: Page): Promise<void> {
   )
 }
 
+type RowCallWindow = typeof window & { rowCalls: [string, number][] }
+
+async function takeRowCalls(page: Page) {
+  return page.evaluate(() => (window as RowCallWindow).rowCalls.splice(0))
+}
+
+storyTest.describe(() => {
+  storyTest.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const host = window as RowCallWindow
+      host.rowCalls = []
+    })
+    await page.setViewportSize({ width: 1440, height: 840 })
+  })
+
+  for (const view of ['grid', 'timeline', 'lanes']) {
+    for (const direction of ['horizontal', 'vertical']) {
+      storyTest(
+        view + ' ' + direction + ' row calls @smoke',
+        async ({ page, storybook }) => {
+          const timeline = view !== 'grid'
+          const lanes = view === 'lanes'
+          if (lanes)
+            await page.goto(
+              storybook +
+                '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en',
+            )
+          else if (timeline)
+            await linkingStory(page, storybook, 'light', 'comfortable', 'en')
+          else
+            await page.goto(
+              storybook +
+                '/iframe.html?viewMode=story&embed=true&id=ui-grid--work-items&args=theme:light;density:comfortable;locale:en',
+            )
+          const grid = page.getByRole('grid', {
+            name: lanes ? 'People schedule' : 'Work items',
+          })
+          const rows = grid.locator('tbody tr[data-index]')
+          await expect(rows.nth(2)).toBeInViewport()
+          const vertical = timeline ? page.getByTestId('timeline-scroll') : grid
+          const horizontal = timeline
+            ? page.getByTestId('timeline-horizontal-strip')
+            : grid
+          const height = await rows
+            .nth(2)
+            .evaluate((row) => row.getBoundingClientRect().height)
+          const indices = () =>
+            rows.evaluateAll((nodes) =>
+              nodes.map((node) => Number(node.getAttribute('data-index'))),
+            )
+          await vertical.evaluate((node, h) => {
+            node.scrollTop = 10 * h
+          }, height)
+          await settleScroll(vertical)
+          if (direction === 'horizontal') {
+            await horizontal.evaluate((node) => {
+              node.scrollLeft += 1
+            })
+          }
+          await settleScroll(horizontal)
+          const before = await indices()
+          const initial = await takeRowCalls(page)
+          const sources = lanes
+            ? ['lane']
+            : timeline
+              ? ['bar', 'grid', 'title']
+              : ['grid', 'title']
+          for (const source of sources)
+            expect(initial).toContainEqual([source, 2])
+          if (direction === 'horizontal') {
+            const columns = timeline
+              ? page.locator('[data-timeline-tier-lower] > div > *')
+              : grid.getByRole('columnheader')
+            const labels = await columns.allTextContents()
+            expect(labels.length).toBeGreaterThan(1)
+            const delta = await horizontal.evaluate((node) => {
+              const left = node.scrollLeft
+              node.scrollLeft += 1
+              return node.scrollLeft - left
+            })
+            expect(delta).toBe(1)
+            await settleScroll(horizontal)
+            expect(await columns.allTextContents()).toEqual(labels)
+            expect(await takeRowCalls(page)).toEqual([])
+          } else {
+            await vertical.evaluate(
+              (node, { lanes, height }) => {
+                if (!lanes) {
+                  node.scrollTop += height
+                  return
+                }
+                // Lanes have different heights. Bring one more lane into view.
+                const bottom =
+                  node.getBoundingClientRect().top +
+                  node.clientTop +
+                  node.clientHeight
+                const next = Array.from(
+                  node.querySelectorAll('[data-timeline-row]'),
+                ).find((row) => row.getBoundingClientRect().top >= bottom)
+                if (!next) throw Error('Missing next lane')
+                node.scrollTop +=
+                  Math.ceil(next.getBoundingClientRect().bottom - bottom) - 1
+              },
+              { lanes, height },
+            )
+            await settleScroll(vertical)
+            const after = await indices()
+            const entering = after.filter((index) => !before.includes(index))
+            expect(entering).toEqual([Math.max(...before) + 1])
+            if (!lanes)
+              expect(
+                before.filter((index) => !after.includes(index)),
+              ).toHaveLength(1)
+            const calls = await takeRowCalls(page)
+            expect(calls).toHaveLength(sources.length)
+            for (const source of sources)
+              expect(calls).toContainEqual([source, entering[0]])
+          }
+        },
+      )
+    }
+  }
+
+  storyTest(
+    'timeline selection row calls @smoke',
+    async ({ page, storybook }) => {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--editable-schedule&args=theme:light;density:comfortable;locale:en',
+      )
+      const grid = page.getByRole('grid', { name: 'Work items' })
+      const selected = grid.getByRole('row', { selected: true })
+      const checkbox = grid
+        .locator('tbody tr[data-index="0"]')
+        .getByRole('checkbox')
+      await expect(checkbox).toBeInViewport()
+      await expect(selected).toHaveCount(0)
+      await settleScroll(page.getByTestId('timeline-scroll'))
+      await takeRowCalls(page)
+      await checkbox.click()
+      await expect(checkbox).toBeChecked()
+      await expect(selected).toHaveCount(1)
+      await expect(selected).toContainText('Prepare the release plan')
+      await expect(
+        grid.getByRole('columnheader').first().getByRole('checkbox'),
+      ).toHaveAttribute('aria-checked', 'mixed')
+      await expect(
+        page.getByRole('toolbar', { name: 'Bulk actions' }),
+      ).toContainText('1 selected')
+      await flushScrollObservers(page)
+      const calls = await takeRowCalls(page)
+      expect(calls).toContainEqual(['title', 0])
+      for (const [, index] of calls) expect(index).toBe(0)
+      expect(new Set(calls.map(([source]) => source)).size).toBe(calls.length)
+    },
+  )
+})
+
 storyTest.describe(() => {
   storyTest.use({ reducedMotion: 'no-preference' })
 

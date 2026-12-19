@@ -7,7 +7,10 @@ import {
   GridValue,
   StatusDot,
 } from '@aster/ui'
+import { createContext, use } from 'react'
 import type { CellContent } from './types'
+
+export const Editing = createContext(false)
 
 function label(cell: CellContent, empty: string) {
   switch (cell.kind) {
@@ -43,14 +46,13 @@ export function Content({
   emptyText,
   pending = false,
   errorText,
-  suppressLink = false,
   onLinkPress,
 }: Props & {
   active: boolean
   errorText?: string | undefined
-  suppressLink?: boolean | undefined
   onLinkPress: (assistive: boolean) => boolean
 }) {
+  const suppressLink = cell.kind === 'link' && use(Editing)
   function openLink(assistive: boolean) {
     if (cell.kind !== 'link') return
     if (onLinkPress(assistive)) cell.onOpen()

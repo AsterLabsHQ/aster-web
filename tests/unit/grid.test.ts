@@ -68,6 +68,41 @@ it.each(['grid.tsx', 'window.ts'])(
 )
 
 describe('virtual window snapshots', () => {
+  it('keeps the item list when only the visible range or distant measurements change', () => {
+    const store = createWindowStore()
+    const notify = vi.fn()
+    store.subscribe(notify)
+    const item = { key: 0, index: 0, start: 0, end: 40, size: 40, lane: 0 }
+    function publish(
+      endIndex: number,
+      start: number,
+      count = 100,
+      size = 4000,
+    ) {
+      const other = { ...item, index: 50, key: 50, start, end: start + 40 }
+      store.publish(
+        [item],
+        size,
+        { startIndex: 0, endIndex },
+        count,
+        new Map([[50, other]]),
+        new Set([50]),
+      )
+    }
+    publish(8, 2000)
+    const initial = store.getSnapshot()
+    publish(9, 2000)
+    expect(store.getSnapshot().range?.endIndex).toBe(9)
+    publish(9, 2004)
+    expect(store.getSnapshot().measurements?.get(50)?.start).toBe(2004)
+    expect(initial.measurements?.get(50)?.start).toBe(2000)
+    publish(9, 2004, 101)
+    publish(9, 2004, 101, 4044)
+    publish(9, 2004, 101, 4044)
+    expect(store.getSnapshot().items).toBe(initial.items)
+    expect(notify).toHaveBeenCalledTimes(5)
+  })
+
   it('publishes a new identity only on change and detaches old measurements', () => {
     const store = createWindowStore()
     const initial = store.getSnapshot()
@@ -98,17 +133,33 @@ describe('virtual window snapshots', () => {
     expect(comfortable.items.at(0)?.size).toBe(40)
     expect(comfortable.range?.endIndex).toBe(10)
 
-    store.setOffset(120)
-    const panned = store.getSnapshot()
-    expect(panned).not.toBe(compact)
-    expect(panned.offset).toBe(120)
-    expect(compact.offset).toBe(0)
-    store.setOffset(120)
-    expect(store.getSnapshot()).toBe(panned)
+    store.publish([{ ...item }], 320000, { ...range }, 10000)
+    expect(store.getSnapshot()).toBe(compact)
+    expect(observations).toHaveLength(2)
+
+    function measure() {
+      store.publish(
+        [item],
+        320000,
+        range,
+        10000,
+        new Map([[0, { ...item }]]),
+        new Set([0]),
+      )
+    }
+    measure()
+    const measured = store.getSnapshot()
+    measure()
+    expect(store.getSnapshot()).toBe(measured)
+    expect(measured.items).toBe(compact.items)
+    item.start++
+    measure()
+    expect(store.getSnapshot().measurements?.get(0)?.start).toBe(37)
+    expect(measured.measurements?.get(0)?.start).toBe(36)
 
     unsubscribe()
     store.publish([], 0, null, 0)
-    expect(observations).toHaveLength(3)
+    expect(observations).toHaveLength(4)
   })
 
   it('keeps createWindowStore internal and reveals sub-ranges inside tall rows', () => {

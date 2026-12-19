@@ -5,6 +5,8 @@ import {
   overscan,
   useObservedRef,
   useRect,
+  useMountedRows,
+  sameIndices,
   useWindow,
   windowRange,
   type WindowItem,
@@ -19,28 +21,20 @@ import {
   AgentAvatar,
   Avatar,
   Button,
-  Skeleton,
   SplitPane,
   SplitPaneMenu,
-  TimelineBarPart,
-  TimelineOldBar,
   TimelineFrame,
   TimelineLinks,
   TimelineGridColumn,
   TimelineHorizontalStrip,
-  TimelineLaneHeaderRow,
   TimelineLaneSidebar,
   TimelineLowerTick,
   TimelineNonWorkingColumn,
   TimelinePane,
-  TimelineRowPart,
-  TimelineRowSurface,
-  TimelineRowPlaceholder,
   TimelineStripDivider,
   TimelineStripGroup,
   TimelineStripRow,
   TimelineStripSpacer,
-  TimelineUpperTick,
   formatCalendarDate,
   useDensity,
   usePrefersReducedMotion,
@@ -48,10 +42,6 @@ import {
   useTimelineFocus,
   type CalendarDate,
   type SplitPaneMode,
-  type TimelineBarTier,
-  type TimelineClusterCardItem,
-  type TimelineClusterCardPayload,
-  type TimelineClusterOverlay,
   type TimelineItemCardPayload,
   type TimelineLaneDisclosure,
 } from '@aster/ui'
@@ -69,9 +59,6 @@ import {
   type KeyboardEvent,
 } from 'react'
 import {
-  setBarWidth,
-  setBarX,
-  setLaneHeight,
   setLaneY,
   setTimelineHeight,
   setTimelineWidth,
@@ -88,27 +75,18 @@ import {
   type RowBarsState,
 } from './navigation'
 import {
-  barContentTier,
   barSubLaneY,
-  crowdedBarClusters,
   itemBarY,
   laneRowHeight,
   packIntervals,
-  type CrowdedCluster,
   type MeasuredLaneMetrics,
 } from './packing'
 import {
-  barRect,
-  clipIntervalToRange,
   generateTicks,
   hitRegion,
-  milestoneRect,
   nonWorkingSpans,
   todayLineX,
   totalTimelineWidth,
-  visibleUpperTickRect,
-  type BarGeometry,
-  type HitGeometry,
   type TimelineScale,
 } from './scale'
 import {
@@ -118,8 +96,8 @@ import {
 } from './routing'
 import type {
   TimelineBar,
-  TimelineScheduleChange,
   TimelineLinkChange,
+  TimelineRow,
   TimelineDependency,
   TimelineEndpoint,
   TimelineLaneRow,
@@ -127,37 +105,44 @@ import type {
   TimelineProps,
 } from './types'
 
-import { displayedDates, proposalDates, scheduleZones } from './schedule'
+import { displayedDates, proposalDates } from './schedule'
 import {
   createScheduleSession,
-  ScheduleItem,
   useScheduleSnapshot,
   type ScheduleSession,
 } from './schedule-session'
 import type { LinkBar } from './linking'
-import { linkActions } from './link-actions'
-import {
-  useLinkSession,
-  LinkLabel,
-  LinkItem,
-  type LinkRole,
-  type LinkSession,
-} from './link-session'
+
+import { useLinkSession, LinkLabel, type LinkSession } from './link-session'
 import { draftLine, type LinkLayout } from './link-layout'
 import { SchedulePicker } from './schedule-picker'
+import {
+  barDomId,
+  triggerDomId,
+  barCellRect,
+  tickRect,
+  barWidthRef,
+  todayPositionRef,
+  RowSurface,
+  useRowEvent,
+} from './bar-parts'
+import {
+  layoutLane,
+  clipBarsForLayout,
+  computeBarGeometry,
+  shownBar,
+  type LayoutBar,
+  type Preview,
+} from './bar-layout'
+import { UpperTicks } from './upper-ticks'
+import { LaneHeader, LaneRow } from './lane-row'
+import { ItemRow, detailFor } from './item-row'
 
-type Preview = {
-  proposed: ReturnType<typeof proposalDates>
-  draft: TimelineScheduleChange | undefined
+const noRows: readonly WindowItem[] = []
+function noGridRow() {
+  return undefined
 }
-function shownBar(
-  bar: TimelineBar,
-  proposed: Preview['proposed'],
-  draft: Preview['draft'],
-): TimelineBar {
-  const dates = displayedDates(bar.id, bar, proposed, draft)
-  return dates === bar ? bar : { ...bar, start: dates.start, end: dates.end }
-}
+
 function shownEndpoint(
   endpoint: TimelineEndpoint,
   { proposed, draft }: Preview,
@@ -169,137 +154,6 @@ function shownEndpoint(
     : { ...endpoint, start: dates.start, end: dates.end }
 }
 
-type LayoutBar = {
-  readonly id: string
-  readonly bar: TimelineBar
-  readonly start: CalendarDate
-  readonly end: CalendarDate
-}
-
-type PositionedBar = {
-  readonly id: string
-  readonly bar: TimelineBar
-  readonly start: CalendarDate
-  readonly end: CalendarDate
-  readonly colIndex: number
-  readonly lane: number
-  readonly paint: BarGeometry
-  readonly hit: HitGeometry
-  readonly hitX: number
-  readonly hitWidth: number
-  readonly milestone: boolean
-}
-
-type MountedLaneLayout = {
-  readonly revision: string | number
-  readonly row: TimelineLaneRow
-  readonly height: number
-  readonly positioned: readonly PositionedBar[]
-  readonly clustersByMember: ReadonlyMap<string, CrowdedCluster<PositionedBar>>
-  readonly clustersByLead: ReadonlyMap<string, CrowdedCluster<PositionedBar>>
-}
-
-function clipBarsForLayout(
-  bars: readonly TimelineBar[],
-  rangeStart: CalendarDate,
-  rangeEnd: CalendarDate,
-): readonly LayoutBar[] {
-  const result: LayoutBar[] = []
-  for (const bar of bars) {
-    const clipped =
-      bar.milestone === true
-        ? clipIntervalToRange(bar.start, bar.start, rangeStart, rangeEnd)
-        : clipIntervalToRange(bar.start, bar.end, rangeStart, rangeEnd)
-    if (clipped !== null) {
-      result.push({
-        id: bar.id,
-        bar,
-        start: clipped.start,
-        end: clipped.end,
-      })
-    }
-  }
-  return result
-}
-
-function computeBarGeometry(
-  bar: TimelineBar,
-  rangeStart: CalendarDate,
-  rangeEnd: CalendarDate,
-  scale: TimelineScale,
-): BarGeometry | null {
-  if (bar.milestone === true)
-    return milestoneRect(bar.start, rangeStart, rangeEnd, scale)
-  return barRect(bar.start, bar.end, rangeStart, rangeEnd, scale)
-}
-
-function isRectInSpan(
-  rect: HitGeometry,
-  span: { readonly start: number; readonly end: number },
-  active: boolean,
-): boolean {
-  if (active) return true
-  return rect.x + rect.width >= span.start && rect.x <= span.end
-}
-
-function itemCardPayload(
-  bar: TimelineBar,
-  editDatesLabel?: string,
-  onEditDates?: (focusVisible: boolean) => void,
-): TimelineItemCardPayload {
-  const { detail } = bar
-  return {
-    kind: 'item',
-    editDatesLabel,
-    onEditDates,
-    title: bar.title,
-    typeFieldLabel: detail.typeFieldLabel,
-    typeLabel: bar.typeLabel,
-    typeHue: bar.typeHue,
-    nodeFieldLabel: bar.node !== undefined ? detail.nodeFieldLabel : undefined,
-    nodeLabel: bar.node?.label,
-    nodeHue: bar.node?.hue,
-    countFieldLabel:
-      bar.trailingCount !== undefined ? detail.countFieldLabel : undefined,
-    countValue: bar.trailingCount !== undefined ? detail.countText : undefined,
-    filterFieldLabel: bar.dimmed === true ? detail.filterFieldLabel : undefined,
-    filterStateText: bar.dimmed === true ? detail.filterStateText : undefined,
-    ownerLabel: detail.ownerLabel,
-    ownerName: detail.owner.name,
-    ownerId: detail.owner.memberId,
-    ownerAgent: detail.owner.agent === true,
-    estimateLabel: detail.estimateLabel,
-    estimate: detail.estimate,
-    scheduleLabel: detail.scheduleLabel,
-    schedule: detail.schedule,
-    predecessorsLabel: detail.predecessorsLabel,
-    predecessors: detail.predecessors,
-    successorsLabel: detail.successorsLabel,
-    successors: detail.successors,
-    noLinksText: detail.noLinksText,
-    criticalLabel: detail.criticalLabel,
-    criticalText: detail.criticalText,
-    closeLabel: detail.closeLabel,
-  }
-}
-
-function tickRect(x: number, width: number) {
-  return (element: HTMLElement | null) => {
-    if (!element) return
-    setBarX(element, x)
-    setBarWidth(element, width)
-  }
-}
-
-function barCellRect(x: number, y: number, width: number) {
-  return (element: HTMLElement | null) => {
-    if (!element) return
-    setBarX(element, x)
-    setLaneY(element, y)
-    setBarWidth(element, width)
-  }
-}
-
 function timelineWidthRef(width: number) {
   return (element: HTMLElement | null) => {
     if (element) setTimelineWidth(element, width)
@@ -309,18 +163,6 @@ function timelineWidthRef(width: number) {
 function timelineHeightRef(height: number) {
   return (element: HTMLElement | null) => {
     if (element) setTimelineHeight(element, height)
-  }
-}
-
-function barWidthRef(width: number) {
-  return (element: HTMLElement | null) => {
-    if (element) setBarWidth(element, width)
-  }
-}
-
-function todayPositionRef(x: number) {
-  return (element: HTMLElement | null) => {
-    if (element) setBarX(element, x)
   }
 }
 
@@ -343,35 +185,6 @@ function buildActiveDescription(
   if (activeBar !== undefined && activeBar.accessibleDescription.length > 0)
     parts.push(activeBar.accessibleDescription)
   return parts.length > 0 ? parts.join(' ') : undefined
-}
-
-function resolveBarTier(
-  paintWidth: number | undefined,
-  barHeight: number,
-  bar: TimelineBar,
-): TimelineBarTier {
-  if (paintWidth === undefined) return 'mark-only'
-  return barContentTier({
-    width: paintWidth,
-    barHeight,
-    typeLabel: bar.typeLabel,
-    nodeLabel: bar.node?.label,
-    hasCount: bar.trailingCount !== undefined,
-  })
-}
-
-function buildClusterOverlay(
-  triggerId: string,
-  width: number,
-  payload: TimelineClusterCardPayload,
-  accessibleName: string,
-): TimelineClusterOverlay {
-  return {
-    triggerId,
-    widthRef: barWidthRef(width),
-    payload,
-    accessibleName,
-  }
 }
 
 function buildEmbeddedGridConfig(
@@ -464,51 +277,39 @@ function renderCardOwnerAvatar(payload: TimelineItemCardPayload) {
   )
 }
 
-function renderLaneSkeleton() {
-  return (
-    <>
-      <Skeleton shape="text" size="sm" />
-      <Skeleton shape="text" size="xs" />
-    </>
-  )
-}
-
-function renderLaneAvatarSkeleton() {
-  return <Skeleton shape="circle" size="md" />
-}
-
 function getRowBarsState<Row>(
   props: TimelineProps<Row>,
   index: number,
   proposed: Preview['proposed'],
 ): RowBarsState<LayoutBar> {
   if (index < 0 || index >= props.rowCount) return { status: 'empty' }
-  if (props.rowKind === 'lane') {
-    const row = props.getRow(index)
-    if (row === undefined) return { status: 'unloaded' }
-    const bars = clipBarsForLayout(row.bars, props.rangeStart, props.rangeEnd)
-    return bars.length > 0 ? { status: 'bars', bars } : { status: 'empty' }
-  }
-  const row = props.getRow(index)
-  if (row === undefined) return { status: 'unloaded' }
-  if (row.kind === 'group') return { status: 'empty' }
-  const bars = clipBarsForLayout(
-    [shownBar(row.bar, proposed, undefined)],
+  return barsState(
+    props.getRow(index),
     props.rangeStart,
     props.rangeEnd,
+    proposed,
+  )
+}
+function barsState(
+  row: TimelineRow | undefined,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  proposed: Preview['proposed'],
+): RowBarsState<LayoutBar> {
+  if (!row) return { status: 'unloaded' }
+  if (row.kind === 'group') return { status: 'empty' }
+  const bars = clipBarsForLayout(
+    row.kind === 'lane' ? row.bars : [shownBar(row.bar, proposed, undefined)],
+    rangeStart,
+    rangeEnd,
   )
   return bars.length > 0 ? { status: 'bars', bars } : { status: 'empty' }
 }
-
 function getRowIdentity<Row>(
   props: TimelineProps<Row>,
   index: number,
 ): { readonly id: string; readonly isGroup: boolean } | undefined {
   if (index < 0 || index >= props.rowCount) return undefined
-  if (props.rowKind === 'lane') {
-    const row = props.getRow(index)
-    return row === undefined ? undefined : { id: row.id, isGroup: false }
-  }
   const row = props.getRow(index)
   return row === undefined
     ? undefined
@@ -530,7 +331,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     split,
     rowKind,
   } = props
-
   const proposal = props.scheduling?.proposal
   const { proposed } = useMemo(
     () => ({
@@ -556,7 +356,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const bulkProbe = useObservedRef<HTMLDivElement>()
   const bulkHeight = useRect(bulkProbe.node).height
   const card = useTimelineCard()
-
   const verticalScroll = useObservedRef<HTMLDivElement>()
   const timelineViewport = useObservedRef<HTMLDivElement>()
   const timelineStrip = useObservedRef<HTMLDivElement>()
@@ -572,13 +371,11 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const dividerProbe = useObservedRef<HTMLDivElement>()
   const laneHeaderProbe = useObservedRef<HTMLDivElement>()
   const separatorRef = useRef<HTMLDivElement>(null)
-
   const [splitCollapsed, setSplitCollapsed] = useState(false)
   const [splitMenuOpen, setSplitMenuOpen] = useState(false)
   const [gridLayout, setGridLayout] = useState<GridHorizontalLayout | null>(
     null,
   )
-
   const rangeKey =
     formatCalendarDate(rangeStart) + ':' + formatCalendarDate(rangeEnd)
 
@@ -590,7 +387,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const [selectedRowId, setSelectedRowId] = useState<string>()
   const [pendingMove, setPendingMove] = useState<BoundPendingMove | null>(null)
   const [lastMidpoint, setLastMidpoint] = useState<number>()
-
   if (trackedResultKey !== resultKey) {
     setTrackedResultKey(resultKey)
     setPendingMove(null)
@@ -599,7 +395,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     setSelectedRowId(undefined)
     setLastMidpoint(undefined)
   }
-
   if (trackedRangeKey !== rangeKey) {
     setTrackedRangeKey(rangeKey)
     setPendingMove(null)
@@ -621,44 +416,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     setSelectedRowId(undefined)
     setLastMidpoint(undefined)
   }
-
   const activeRow = rowCount <= 0 ? -1 : Math.min(rawActiveRow, rowCount - 1)
-
-  // Clear obsolete bar selection and midpoint when row identity changes or becomes unavailable.
-  const currentRowMeta = getRowIdentity(props, activeRow)
-  if (pendingMove === null) {
-    if (
-      activeRow < 0 ||
-      currentRowMeta === undefined ||
-      currentRowMeta.isGroup
-    ) {
-      if (
-        selectedBarId !== undefined ||
-        selectedRowId !== undefined ||
-        lastMidpoint !== undefined
-      ) {
-        setSelectedBarId(undefined)
-        setSelectedRowId(undefined)
-        setLastMidpoint(undefined)
-      }
-    } else if (
-      selectedRowId !== undefined &&
-      currentRowMeta.id !== selectedRowId
-    ) {
-      setSelectedRowId(currentRowMeta.id)
-      setSelectedBarId(undefined)
-      setLastMidpoint(undefined)
-    } else if (selectedBarId !== undefined) {
-      const state = getRowBarsState(props, activeRow, proposed)
-      if (
-        state.status !== 'bars' ||
-        !state.bars.some((entry) => entry.id === selectedBarId)
-      ) {
-        setSelectedBarId(undefined)
-      }
-    }
-  }
-
   const verticalRect = useRect(verticalScroll.node)
   const viewportRect = useRect(timelineViewport.node)
   const headerRect = useRect(headerProbe.node)
@@ -671,7 +429,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const paneMinRect = useRect(paneMinProbe.node)
   const dividerRect = useRect(dividerProbe.node)
   const laneHeaderRect = useRect(laneHeaderProbe.node)
-
   const headerHeight =
     mode === 'table' ? tableHeaderRect.height : headerRect.height
   const rowHeight = rowRect.height
@@ -682,7 +439,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const dividerWidth = dividerRect.width
   const trailingMinWidth = paneMinRect.width
   const laneHeaderMinHeight = laneHeaderRect.height
-
   const laneMetrics: MeasuredLaneMetrics = useMemo(
     () => ({
       barHeight,
@@ -692,7 +448,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     }),
     [barHeight, barGap, lanePadY, rowHeight, laneHeaderMinHeight],
   )
-
   const verticalMetricsReady =
     (!bulkBar || bulkHeight > 0) &&
     verticalRect.height > 0 &&
@@ -702,7 +457,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     barHeight > 0 &&
     (rowKind === 'item' ||
       (barGap > 0 && lanePadY > 0 && laneHeaderMinHeight > 0))
-
   const visibleHeight =
     verticalMetricsReady && verticalRect.height > headerHeight
       ? verticalRect.height - headerHeight
@@ -713,7 +467,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     () => (rowKind === 'lane' ? laneRowHeight(1, laneMetrics) : rowHeight),
     [rowKind, laneMetrics, rowHeight],
   )
-
   const activePending =
     pendingMove?.resultKey === resultKey && pendingMove.rangeKey === rangeKey
       ? pendingMove
@@ -724,7 +477,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
       : activeRow >= 0 && activeRow < rowCount
         ? activeRow
         : -1
-
   const { getRow } = props
   const dependencies =
     props.dependencies ?? (props.scheduling?.links ? noLines : undefined)
@@ -774,12 +526,10 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     indices,
     bulkBar ? bulkHeight : 0,
   )
-
   const { start, end } =
     vertical.view.range === null
       ? { start: 0, end: 0 }
       : windowRange(vertical.view.range, rowCount)
-
   const reportRange = useEffectEvent((from: number, to: number) => {
     props.onRangeChange(from, to)
   })
@@ -794,7 +544,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   useEffect(() => {
     if (ready) reportRange(start, end)
   }, [start, end, ready, resultKey])
-
   const ticks = useMemo(
     () =>
       showTimeline
@@ -808,7 +557,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
         : { upper: [], lower: [] },
     [showTimeline, rangeStart, rangeEnd, scale, today, calendar],
   )
-
   const nonWorking = useMemo(
     () =>
       showTimeline
@@ -816,7 +564,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
         : [],
     [showTimeline, rangeStart, rangeEnd, scale, calendar],
   )
-
   const handleProbe = useObservedRef<HTMLDivElement>()
   const handleSize = useRect(handleProbe.node)
   const handleSpace = props.scheduling?.links ? handleSize.height : 0
@@ -830,7 +577,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   const todayX = showTimeline
     ? todayLineX(today, rangeStart, rangeEnd, scale)
     : null
-
   const estimateTickWidth = useCallback(
     (index: number) => {
       const tick = ticks.lower.at(index)
@@ -839,14 +585,12 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     },
     [ticks.lower],
   )
-
   function applyTimelineX(offset: number) {
     if (timelineViewport.node) setTimelineX(timelineViewport.node, -offset)
   }
   useLayoutEffect(() => {
     if (timelineViewport.node) setTimelineX(timelineViewport.node, 0)
   }, [timelineViewport.node])
-
   const horizontal = useWindow(
     showTimeline ? timelineStrip.node : null,
     showTimeline ? ticks.lower.length : 0,
@@ -858,7 +602,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     [scale, rangeKey, ticks.lower.length, timeWidth].join('|'),
     showTimeline ? applyTimelineX : undefined,
   )
-
   const visibleSpan = useMemo(() => {
     if (!showTimeline || horizontalViewportWidth <= 0) return null
     const first = horizontal.view.items.at(0)
@@ -866,32 +609,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     if (first === undefined || last === undefined) return null
     return { start: first.start, end: last.end }
   }, [showTimeline, horizontalViewportWidth, horizontal.view.items])
-
-  const visibleUpper = useMemo(() => {
-    if (!showTimeline || visibleSpan === null || horizontalViewportWidth <= 0)
-      return []
-    const items: {
-      readonly tick: (typeof ticks.upper)[number]
-      readonly x: number
-      readonly width: number
-    }[] = []
-    for (const tick of ticks.upper) {
-      const clamped = visibleUpperTickRect(
-        tick,
-        horizontal.view.offset,
-        horizontalViewportWidth,
-      )
-      if (clamped !== null) items.push({ tick, ...clamped })
-    }
-    return items
-  }, [
-    showTimeline,
-    visibleSpan,
-    ticks.upper,
-    horizontal.view.offset,
-    horizontalViewportWidth,
-  ])
-
   const visibleLower = useMemo(() => {
     if (!showTimeline || visibleSpan === null) return []
     return horizontal.view.items.flatMap((item) => {
@@ -899,7 +616,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
       return tick === undefined ? [] : [tick]
     })
   }, [showTimeline, visibleSpan, horizontal.view.items, ticks.lower])
-
   const visibleNonWorking = useMemo(() => {
     if (!showTimeline || visibleSpan === null) return []
     return nonWorking.filter(
@@ -908,11 +624,85 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     )
   }, [showTimeline, visibleSpan, nonWorking])
 
+  const getLayout = useCallback(
+    (index: number) => {
+      const row = getRow(index)
+      return row?.kind === 'lane'
+        ? layoutLane(
+            row,
+            rangeStart,
+            rangeEnd,
+            scale,
+            Math.max(canvasWidth, timeWidth, 1),
+            laneMetrics,
+          )
+        : row
+    },
+    [getRow, rangeStart, rangeEnd, scale, canvasWidth, timeWidth, laneMetrics],
+  )
+  const mountedRows = useMountedRows(
+    showTimeline && verticalMetricsReady ? vertical.view.items : noRows,
+    rowCount,
+    getLayout,
+    resultKey,
+    layoutRevision,
+    activeRow,
+  )
+  const sharedGrid =
+    mode === 'split' && !splitCollapsed && verticalMetricsReady
+      ? gridConfig
+      : undefined
+  const gridRows = useMountedRows(
+    sharedGrid ? vertical.view.items : noRows,
+    rowCount,
+    sharedGrid?.getRow ?? noGridRow,
+    resultKey,
+    layoutRevision,
+    sharedGrid ? activeRow : -1,
+  )
+  const activeLayout = mountedRows.get(activeRow)
+  const activeSource =
+    activeLayout?.kind === 'lane' ? activeLayout.row : activeLayout
+  const activeLaneRow = activeSource?.kind === 'lane' ? activeSource : undefined
+  // Clear the selection when the row changes or becomes unavailable.
+  if (pendingMove === null) {
+    if (
+      activeRow < 0 ||
+      activeSource === undefined ||
+      activeSource.kind === 'group'
+    ) {
+      if (
+        selectedBarId !== undefined ||
+        selectedRowId !== undefined ||
+        lastMidpoint !== undefined
+      ) {
+        setSelectedBarId(undefined)
+        setSelectedRowId(undefined)
+        setLastMidpoint(undefined)
+      }
+    } else if (
+      selectedRowId !== undefined &&
+      activeSource.id !== selectedRowId
+    ) {
+      setSelectedRowId(activeSource.id)
+      setSelectedBarId(undefined)
+      setLastMidpoint(undefined)
+    } else if (selectedBarId !== undefined) {
+      const state = barsState(activeSource, rangeStart, rangeEnd, proposed)
+      if (
+        state.status !== 'bars' ||
+        !state.bars.some((entry) => entry.id === selectedBarId)
+      ) {
+        setSelectedBarId(undefined)
+      }
+    }
+  }
+
   // Skip active bar work in table mode; resolve strictly on activeRow with clipped layout dates.
   const activeLayoutBar = useMemo(() => {
     if (!showTimeline || activeRow < 0 || activeRow >= rowCount)
       return undefined
-    const state = getRowBarsState(props, activeRow, proposed)
+    const state = barsState(activeSource, rangeStart, rangeEnd, proposed)
     if (state.status !== 'bars') return undefined
     const ordered = sortBarsByTime(state.bars)
     if (selectedBarId !== undefined) {
@@ -926,90 +716,14 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     showTimeline,
     activeRow,
     rowCount,
-    props,
+    activeSource,
+    rangeStart,
+    rangeEnd,
     selectedBarId,
     lastMidpoint,
     proposed,
   ])
-
   const activeBar = activeLayoutBar?.bar
-
-  // Pack each mounted lane ONCE using clipped layout dates and exact paint vs hit geometry.
-  const getLaneRow = props.rowKind === 'lane' ? props.getRow : undefined
-  const mountedLanes = useMemo(() => {
-    const map = new Map<number, MountedLaneLayout>()
-    if (getLaneRow === undefined || !verticalMetricsReady) return map
-    const hitSpanWidth = Math.max(canvasWidth, timeWidth, 1)
-    for (const item of vertical.view.items) {
-      if (item.index >= rowCount) continue
-      const row = getLaneRow(item.index)
-      if (row === undefined) continue
-      const layoutBars = clipBarsForLayout(row.bars, rangeStart, rangeEnd)
-      const packed = packIntervals(layoutBars)
-      const colOrder = new Map(
-        sortBarsByTime(layoutBars).map((entry, idx) => [entry.id, idx + 1]),
-      )
-      const positioned: PositionedBar[] = []
-      const bySubLane = new Map<number, PositionedBar[]>()
-      for (const entry of packed.items) {
-        const paint = computeBarGeometry(
-          entry.item.bar,
-          rangeStart,
-          rangeEnd,
-          scale,
-        )
-        if (paint === null) continue
-        const hit = hitRegion(paint, hitSpanWidth)
-        const positionedEntry: PositionedBar = {
-          id: entry.item.bar.id,
-          bar: entry.item.bar,
-          start: entry.item.start,
-          end: entry.item.end,
-          colIndex: colOrder.get(entry.item.bar.id) ?? 1,
-          lane: entry.lane,
-          paint,
-          hit,
-          hitX: hit.x,
-          hitWidth: hit.width,
-          milestone: entry.item.bar.milestone === true,
-        }
-        positioned.push(positionedEntry)
-        const list = bySubLane.get(entry.lane) ?? []
-        list.push(positionedEntry)
-        bySubLane.set(entry.lane, list)
-      }
-      const clustersByMember = new Map<string, CrowdedCluster<PositionedBar>>()
-      const clustersByLead = new Map<string, CrowdedCluster<PositionedBar>>()
-      for (const laneItems of bySubLane.values()) {
-        const { byMemberId, byLeadId } = crowdedBarClusters(laneItems)
-        for (const [id, cluster] of byMemberId)
-          clustersByMember.set(id, cluster)
-        for (const [id, cluster] of byLeadId) clustersByLead.set(id, cluster)
-      }
-      map.set(item.index, {
-        revision: layoutRevision,
-        row,
-        height: laneRowHeight(packed.laneCount, laneMetrics),
-        positioned,
-        clustersByMember,
-        clustersByLead,
-      })
-    }
-    return map
-  }, [
-    getLaneRow,
-    verticalMetricsReady,
-    vertical.view.items,
-    rowCount,
-    rangeStart,
-    rangeEnd,
-    scale,
-    laneMetrics,
-    canvasWidth,
-    timeWidth,
-    layoutRevision,
-  ])
-
   const rawLeadingMin =
     rowKind === 'item' && gridLayout !== null
       ? Math.max(split.min, gridLayout.minWidth)
@@ -1031,7 +745,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     effectiveSplitMin,
     Math.min(effectiveSplitMax, split.width),
   )
-
   const sharedVertical: GridSharedVertical = useMemo(
     () => ({
       visibleHeight,
@@ -1044,7 +757,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     }),
     [visibleHeight, vertical.view, vertical.axis, vertical.offsets],
   )
-
   return {
     proposed,
     indices,
@@ -1105,11 +817,13 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     canvasWidth,
     todayX,
     visibleSpan,
-    visibleUpper,
+    upperTicks: ticks.upper,
     visibleLower,
     visibleNonWorking,
     activeBar,
-    mountedLanes,
+    mountedRows,
+    gridRows,
+    activeLaneRow,
     effectiveSplitMin,
     effectiveSplitMax,
     effectivePaneWidth,
@@ -1275,7 +989,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     toolbar,
     rowKind,
   } = props
-
   const reducedMotion = usePrefersReducedMotion()
   const state = useTimeline(props)
   const {
@@ -1334,17 +1047,18 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     canvasWidth,
     todayX,
     visibleSpan,
-    visibleUpper,
+    upperTicks,
     visibleLower,
     visibleNonWorking,
     activeBar,
-    mountedLanes,
+    mountedRows,
+    gridRows,
+    activeLaneRow,
     effectiveSplitMin,
     effectiveSplitMax,
     effectivePaneWidth,
     sharedVertical,
   } = state
-
   const { scheduling, calendar } = props
   const proposal = scheduling?.proposal
   const [session] = useState(createScheduleSession)
@@ -1387,26 +1101,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     setRestoreFocus(undefined)
     setPicker({ id: bar.id, result: resultKey, focusVisible })
   }
-  function detailFor(row: number, bar: TimelineBar) {
-    function open(focusVisible: boolean) {
-      startPicker(row, bar, focusVisible)
-    }
-    if (!scheduling || proposal) return itemCardPayload(bar)
-    function submit(change: TimelineLinkChange, focusVisible: boolean) {
-      card.closeWithoutRestore()
-      setRestoreFocus({ focusVisible })
-      scheduling?.links?.onChange(change)
-    }
-    const detail =
-      bar.editable === true
-        ? itemCardPayload(bar, scheduling.labels.editDatesLabel, open)
-        : itemCardPayload(bar)
-    return scheduling.links
-      ? {
-          ...detail,
-          linkActions: linkActions(bar, scheduling.links, resultKey, submit),
-        }
-      : detail
+  function submit(change: TimelineLinkChange, focusVisible: boolean) {
+    card.closeWithoutRestore()
+    setRestoreFocus({ focusVisible })
+    scheduling?.links?.onChange(change)
   }
   function showPicker() {
     if (!picker || !activeBar || !anchor.node || !scheduling || !editable)
@@ -1526,7 +1224,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (
       !dependencyIndex ||
       !measurements ||
-      vertical.view.measuredIndices !== state.indices ||
+      !sameIndices(vertical.view.measuredIndices, state.indices) ||
       top === undefined ||
       bottom === undefined ||
       !diamondSize ||
@@ -1560,18 +1258,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       />
     )
   }
-  function barDomId(row: number, barId: string) {
-    return prefix + '-bar-' + String(row) + '-' + barId
-  }
-
-  function triggerDomId(row: number, barId: string) {
-    return prefix + '-trigger-' + String(row) + '-' + barId
-  }
-
-  function clusterTriggerDomId(row: number, clusterId: string) {
-    return prefix + '-cluster-' + String(row) + '-' + clusterId
-  }
-
   function barVerticalSubRange(
     row: number,
     barId: string,
@@ -1581,8 +1267,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       const y = itemBarY(rowHeight, barHeight)
       return { start: y, end: y + barHeight }
     }
-    const mounted = mountedLanes.get(row)
-    if (mounted !== undefined) {
+    const mounted = mountedRows.get(row)
+    if (mounted?.kind === 'lane') {
       const entry = mounted.positioned.find((item) => item.bar.id === barId)
       if (entry !== undefined) {
         const y = barSubLaneY(entry.lane, laneMetrics)
@@ -1598,7 +1284,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const y = barSubLaneY(found.lane, laneMetrics)
     return { start: y, end: y + barHeight }
   }
-
   function revealBar(row: number, bar: TimelineBar) {
     if (row >= 0 && row < rowCount) {
       const sub = barVerticalSubRange(row, bar.id)
@@ -1704,11 +1389,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     }
     vertical.axis.scrollToIndex(resolution.row, 'auto')
   })
-
   useEffect(() => {
     if (pendingMove !== null) applyResolvedPending()
   }, [pendingMove, resultKey, layoutRevision, rowCount, props.getRow, rangeKey])
-
   function selectBar(row: number, layoutBar: LayoutBar, reveal = false) {
     setPendingMove(null)
     setRawActiveRow(row)
@@ -1718,7 +1401,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     setLastMidpoint(barMidpoint(layoutBar))
     if (reveal) revealBar(row, layoutBar.bar)
   }
-
   function followLink(
     { row, barId }: { row: number; barId: string },
     focusVisible: boolean,
@@ -1752,7 +1434,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const meta = getRowIdentity(props, row)
     setSelectedRowId(meta?.id)
   }
-
   function handleTimelineFocus() {
     if (session.read().drag || linking.session.read()) return
     if (pendingMove !== null) return
@@ -1762,7 +1443,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       vertical.axis.scrollToIndex(activeRow, 'auto')
     }
   }
-
   function scrollToToday() {
     if (todayX === null || horizontalViewportWidth <= 0) return
     const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
@@ -1772,7 +1452,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     )
     horizontal.axis.scrollToOffset(target, reducedMotion ? 'auto' : 'smooth')
   }
-
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget) return
     if (linking.session.read()) {
@@ -1848,8 +1527,15 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       if (activeRow >= 0 && activeBar !== undefined) {
         revealBar(activeRow, activeBar)
         card.open(
-          triggerDomId(activeRow, activeBar.id),
-          detailFor(activeRow, activeBar),
+          triggerDomId(prefix, activeRow, activeBar.id),
+          detailFor(
+            activeRow,
+            activeBar,
+            scheduling,
+            resultKey,
+            startPicker,
+            submit,
+          ),
         )
       }
       return
@@ -1881,460 +1567,155 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     }
     vertical.axis.scrollToIndex(action.row, 'auto')
   }
-
   const activeBarId =
     pendingMove === null && activeRow >= 0 && activeBar !== undefined
-      ? barDomId(activeRow, activeBar.id)
+      ? barDomId(prefix, activeRow, activeBar.id)
       : undefined
-
-  const activeLaneRow =
-    props.rowKind === 'lane' && activeRow >= 0 && activeRow < rowCount
-      ? props.getRow(activeRow)
-      : undefined
-
   const activeDescription = buildActiveDescription(activeLaneRow, activeBar)
 
-  function buildClusterPayload(
-    rowIndex: number,
-    cluster: CrowdedCluster<PositionedBar>,
-  ): TimelineClusterCardPayload {
-    const closeLabel = cluster.members[0]?.bar.detail.closeLabel ?? ''
-    const items: TimelineClusterCardItem[] = cluster.members.map((member) => ({
-      id: member.bar.id,
-      title: member.bar.title,
-      schedule: member.bar.detail.schedule,
-      type: member.bar.type,
-      getDetail: () => itemCardPayload(member.bar),
-      onSelect: () => {
-        selectBar(
-          rowIndex,
-          {
-            id: member.id,
-            bar: member.bar,
-            start: member.start,
-            end: member.end,
-          },
-          false,
-        )
-        if (rowIndex >= 0 && rowIndex < rowCount) {
-          const sub = barVerticalSubRange(rowIndex, member.bar.id)
-          if (sub !== null)
-            vertical.axis.revealItemSubRange(rowIndex, sub.start, sub.end)
-          else vertical.axis.scrollToIndex(rowIndex, 'auto')
-        }
-        const ready =
-          showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
-        revealTracker.mark(
-          ready,
-          resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
-        )
-        if (!showTimeline || horizontalViewportWidth <= 0) return
-        const paint = computeBarGeometry(
-          member.bar,
-          rangeStart,
-          rangeEnd,
-          scale,
-        )
-        if (paint === null) return
-        const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
-        const rawTarget =
-          paint.width >= horizontalViewportWidth
-            ? paint.x
-            : paint.center - horizontalViewportWidth / 2
-        const target = Math.max(0, Math.min(maxOffset, Math.round(rawTarget)))
-        horizontal.axis.scrollToOffset(
-          target,
-          reducedMotion ? 'auto' : 'smooth',
-        )
-      },
-    }))
-    return {
-      kind: 'cluster',
-      title: formatClusterTitle(cluster.members.length),
-      closeLabel,
-      items,
+  function selectCluster(rowIndex: number, member: LayoutBar) {
+    selectBar(rowIndex, member)
+    if (rowIndex >= 0 && rowIndex < rowCount) {
+      const sub = barVerticalSubRange(rowIndex, member.bar.id)
+      if (sub !== null)
+        vertical.axis.revealItemSubRange(rowIndex, sub.start, sub.end)
+      else vertical.axis.scrollToIndex(rowIndex, 'auto')
     }
+    const ready =
+      showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
+    revealTracker.mark(
+      ready,
+      resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
+    )
+    if (!showTimeline || horizontalViewportWidth <= 0) return
+    const paint = computeBarGeometry(member.bar, rangeStart, rangeEnd, scale)
+    if (paint === null) return
+    const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
+    const rawTarget =
+      paint.width >= horizontalViewportWidth
+        ? paint.x
+        : paint.center - horizontalViewportWidth / 2
+    const target = Math.max(0, Math.min(maxOffset, Math.round(rawTarget)))
+    horizontal.axis.scrollToOffset(target, reducedMotion ? 'auto' : 'smooth')
   }
-
+  const onSelect = useRowEvent(selectBar)
+  const onSelectCluster = useRowEvent(selectCluster)
+  const onPicker = useRowEvent(startPicker)
+  const onSubmit = useRowEvent(submit)
+  const onMove = useRowEvent(movePointer)
+  const onScrollDraft = useRowEvent(scrollDraft)
+  const mountedItems = verticalMetricsReady
+    ? vertical.view.items.filter((item) => item.index < rowCount)
+    : noRows
   function renderLaneHeaders() {
-    if (props.rowKind !== 'lane' || !verticalMetricsReady) return null
+    if (props.rowKind !== 'lane') return null
     const { laneStatSeparator } = props
-    return vertical.view.items
-      .filter((item) => item.index < rowCount)
-      .map((item) => {
-        const layout = mountedLanes.get(item.index)
-        const height = layout?.height ?? laneRowHeight(1, laneMetrics)
-        function headerRef(element: HTMLElement | null) {
-          if (!element) return
-          setLaneY(element, item.start)
-          setLaneHeight(element, height)
-        }
-        const avatar =
-          layout === undefined ? (
-            renderLaneAvatarSkeleton()
-          ) : layout.row.header.agent === true ? (
-            <AgentAvatar name={layout.row.header.name} size="md" decorative />
-          ) : (
-            <Avatar
-              memberId={layout.row.header.memberId}
-              name={layout.row.header.name}
-              size="md"
-              decorative
-            />
-          )
-        return (
-          <TimelineLaneHeaderRow
-            key={item.index}
-            ref={headerRef}
-            index={item.index}
-            active={item.index === activeRow}
-            busy={layout === undefined}
-            avatar={avatar}
-            name={layout?.row.header.name}
-            stats={layout?.row.header.stats}
-            statSeparator={laneStatSeparator}
-            statsSummary={layout?.row.header.statsSummary}
-            skeleton={renderLaneSkeleton()}
-          />
-        )
-      })
-  }
-
-  function renderLaneBars(rowIndex: number, layout: MountedLaneLayout) {
-    if (visibleSpan === null) return <TimelineRowPlaceholder />
-    const mounted = layout.positioned.filter((entry) => {
-      const cluster = layout.clustersByMember.get(entry.bar.id)
-      const rect: HitGeometry =
-        cluster !== undefined
-          ? { x: cluster.x, width: cluster.width }
-          : entry.hit
-      return isRectInSpan(
-        rect,
-        visibleSpan,
-        activeRow === rowIndex && activeBar?.id === entry.bar.id,
-      )
-    })
-    if (mounted.length === 0) return <TimelineRowPlaceholder />
-    return mounted.map((entry) => {
-      const { bar, lane, paint, hit, colIndex, milestone } = entry
-      const isActive = activeRow === rowIndex && activeBar?.id === bar.id
-      const y = barSubLaneY(lane, laneMetrics)
-      const cluster = layout.clustersByMember.get(bar.id)
-      const leadCluster = layout.clustersByLead.get(bar.id)
-      const tier = resolveBarTier(paint.width, barHeight, bar)
-      const needsInnerPaint = milestone || tier === 'mark-only'
-      const cellX = needsInnerPaint ? hit.x : paint.x
-      const cellWidth = needsInnerPaint ? hit.width : paint.width
-      function activate() {
-        selectBar(rowIndex, {
-          id: entry.id,
-          bar,
-          start: entry.start,
-          end: entry.end,
-        })
-      }
+    return mountedItems.map(({ index, start }) => {
+      const row = mountedRows.get(index)
+      const layout = row?.kind === 'lane' ? row : undefined
       return (
-        <TimelineBarPart
-          key={bar.id}
-          ref={barCellRect(cellX, y, cellWidth)}
-          paintRef={
-            needsInnerPaint ? tickRect(paint.x - cellX, paint.width) : undefined
-          }
-          id={barDomId(rowIndex, bar.id)}
-          triggerId={triggerDomId(rowIndex, bar.id)}
-          colIndex={colIndex}
-          accessibleName={bar.accessibleName}
-          describedById={
-            isActive && activeDescription !== undefined
-              ? activeDescId
-              : undefined
-          }
-          title={bar.title}
-          type={bar.type}
-          typeLabel={bar.typeLabel}
-          typeHue={bar.typeHue}
-          nodeLabel={bar.node?.label}
-          nodeHue={bar.node?.hue}
-          trailingCount={bar.trailingCount}
-          formatCount={formatCount}
-          tier={tier}
-          milestone={milestone}
-          dimmed={bar.dimmed === true}
-          active={isActive}
-          clustered={cluster !== undefined}
-          clusterOverlay={
-            leadCluster !== undefined
-              ? buildClusterOverlay(
-                  clusterTriggerDomId(rowIndex, leadCluster.id),
-                  leadCluster.width,
-                  buildClusterPayload(rowIndex, leadCluster),
-                  formatClusterTitle(leadCluster.members.length),
-                )
-              : undefined
-          }
-          detail={cluster === undefined ? itemCardPayload(bar) : undefined}
-          onActivate={activate}
+        <LaneHeader
+          key={index}
+          index={index}
+          start={start}
+          layout={layout}
+          active={index === activeRow}
+          height={layout?.height ?? laneRowHeight(1, laneMetrics)}
+          laneStatSeparator={laneStatSeparator}
         />
       )
     })
-  }
-
-  function renderItemBar(index: number, bar: TimelineBar, active: boolean) {
-    function render(snapshot: ReturnType<ScheduleSession['read']>) {
-      function paint(role: LinkRole) {
-        return paintItemBar(index, bar, active, snapshot, role)
-      }
-      return scheduling?.links ? (
-        <LinkItem row={index} session={linking.session} paint={paint} />
-      ) : (
-        paint(undefined)
-      )
-    }
-    if (!scheduling) return paintItemBar(index, bar, active)
-    return (
-      <ScheduleItem
-        session={active && activeBar?.id === bar.id ? session : undefined}
-        viewport={timelineViewport.node}
-        width={horizontalViewportWidth}
-        scroll={scrollDraft}
-        paint={render}
-      />
-    )
-  }
-  function paintItemBar(
-    index: number,
-    bar: TimelineBar,
-    isActiveRow: boolean,
-    snapshot?: ReturnType<ScheduleSession['read']>,
-    linkRole?: LinkRole,
-  ) {
-    const draft = snapshot?.drag?.draft
-    const barActive = isActiveRow && activeBar?.id === bar.id
-    const displayed = shownBar(bar, proposed, draft)
-    const paint = computeBarGeometry(displayed, rangeStart, rangeEnd, scale)
-    const hit =
-      paint !== null ? hitRegion(paint, Math.max(canvasWidth, 1)) : null
-    const barVisible =
-      hit !== null &&
-      visibleSpan !== null &&
-      isRectInSpan(hit, visibleSpan, barActive)
-    function activateItemBar() {
-      const clipped = clipBarsForLayout([displayed], rangeStart, rangeEnd).at(0)
-      if (clipped !== undefined) selectBar(index, clipped)
-    }
-    const tier = resolveBarTier(paint?.width, barHeight, bar)
-    const isMilestone = bar.milestone === true
-    const needsInnerPaint = isMilestone || tier === 'mark-only'
-    const cellX =
-      paint !== null && hit !== null ? (needsInnerPaint ? hit.x : paint.x) : 0
-    const cellWidth =
-      paint !== null && hit !== null
-        ? needsInnerPaint
-          ? hit.width
-          : paint.width
-        : 1
-
-    const old =
-      draft || proposed.has(bar.id)
-        ? computeBarGeometry(bar, rangeStart, rangeEnd, scale)
-        : null
-    const outline = old && (
-      <TimelineOldBar
-        milestone={isMilestone}
-        ref={barCellRect(old.x, itemBarY(rowHeight, barHeight), old.width)}
-      />
-    )
-    if (paint === null || !barVisible)
-      return outline ?? <TimelineRowPlaceholder />
-    const left = snapshot?.pointer?.offset ?? 0
-    const right = left + horizontalViewportWidth
-    const draftRight = cellX + cellWidth / 2 > (left + right) / 2
-    const labelOffset = draftRight
-      ? Math.min(0, right - cellX - cellWidth)
-      : Math.max(0, left - cellX)
-    function startLink(pointerId: number, x: number, y: number) {
-      linking.press({ bar, row: index }, pointerId, x, y)
-    }
-    function proposalPosition() {
-      return proposed.has(bar.id) ? [cellX, cellWidth].join('|') : undefined
-    }
-    function motionScope() {
-      if (!scheduling) return undefined
-      return [
-        resultKey,
-        bar.id,
-        rangeKey,
-        scale,
-        rowHeight,
-        barHeight,
-        formatCalendarDate(bar.start),
-        formatCalendarDate(bar.end),
-      ].join('|')
-    }
-    function interactions(width: number) {
-      if (!scheduling || proposal || picker || bar.editable !== true)
-        return undefined
-      function press(
-        part: TimelineScheduleChange['part'],
-        pointerId: number,
-        x: number,
-        y: number,
-      ) {
-        if (linking.session.read()) return
-        session.send({
-          type: 'press',
-          bar,
-          row: index,
-          resultKey,
-          part,
-          pointerId,
-          x,
-          y,
-          offset: horizontal.offsets.getSnapshot(),
-        })
-      }
-      function cancel(id: number) {
-        if (session.read().drag?.pointerId === id)
-          session.send({ type: 'cancel' })
-      }
-      return {
-        ...scheduleZones(bar, width, calendar, rangeStart, rangeEnd),
-        press,
-        movePointer,
-        cancel,
-      }
-    }
-    return (
-      <>
-        {outline}
-        <TimelineBarPart
-          anchorRef={barActive && scheduling ? anchor.attach : undefined}
-          linkRole={linkRole}
-          linkHandle={
-            links && bar.editable === true && !draft ? linking : undefined
-          }
-          linkStart={startLink}
-          linkRef={todayPositionRef(
-            paint.center -
-              cellX +
-              (isMilestone ? diamondSize * Math.SQRT1_2 : paint.width / 2),
-          )}
-          schedule={interactions(paint.width)}
-          proposalPosition={proposalPosition()}
-          draftRight={draftRight}
-          labelRef={draft ? tickRect(labelOffset, cellWidth) : undefined}
-          draftAbove={
-            snapshot?.pointer && snapshot.drag
-              ? snapshot.pointer.y > snapshot.drag.y
-              : false
-          }
-          motionScope={motionScope()}
-          draftLabel={
-            draft && scheduling
-              ? scheduling.formatDraft(draft.start, draft.end)
-              : undefined
-          }
-          ref={barCellRect(cellX, itemBarY(rowHeight, barHeight), cellWidth)}
-          paintRef={
-            needsInnerPaint ? tickRect(paint.x - cellX, paint.width) : undefined
-          }
-          id={barDomId(index, bar.id)}
-          triggerId={triggerDomId(index, bar.id)}
-          colIndex={1}
-          accessibleName={bar.accessibleName}
-          describedById={
-            barActive && activeDescription !== undefined
-              ? activeDescId
-              : undefined
-          }
-          title={bar.title}
-          type={bar.type}
-          typeLabel={bar.typeLabel}
-          typeHue={bar.typeHue}
-          nodeLabel={bar.node?.label}
-          nodeHue={bar.node?.hue}
-          trailingCount={bar.trailingCount}
-          formatCount={formatCount}
-          tier={tier}
-          critical={bar.critical}
-          barId={bar.id}
-          milestone={isMilestone}
-          dimmed={bar.dimmed === true}
-          active={barActive}
-          detail={detailFor(index, bar)}
-          onActivate={activateItemBar}
-        />
-      </>
-    )
   }
   function renderTimelineRows() {
-    if (!verticalMetricsReady) return []
-    return vertical.view.items
-      .filter((item) => item.index < rowCount)
-      .map((item) => {
-        const { index, start } = item
-        const active = index === activeRow
-        const lane = props.rowKind === 'lane'
-        const layout = lane ? mountedLanes.get(index) : undefined
-        const row = props.rowKind === 'item' ? props.getRow(index) : undefined
-        if (
-          props.rowKind === 'item' &&
-          props.mode === 'split' &&
-          !splitCollapsed
-        ) {
-          const gridRow = props.grid.getRow(index)
-          if (gridRow?.kind !== row?.kind || gridRow?.id !== row?.id)
-            throw Error('TIMELINE_GRID_MISMATCH')
-        }
-        const size = row?.kind ?? rowKind
-        const height = lane
-          ? (layout?.height ?? laneRowHeight(1, laneMetrics))
-          : undefined
-        const busy = !layout && !row
-        function position(element: HTMLElement | null) {
-          if (!element) return
-          setLaneY(element, start)
-          if (height !== undefined) setLaneHeight(element, height)
-        }
-        function measure(element: HTMLElement | null) {
-          position(element)
-          if (lane || mode === 'timeline' || splitCollapsed)
-            vertical.axis.measureElement(element)
-        }
-        function content() {
-          if (layout) return renderLaneBars(index, layout)
-          if (row?.kind === 'item') return renderItemBar(index, row.bar, active)
-          return (
-            <TimelineRowPlaceholder>
-              {busy ? <Skeleton shape="block" size="xs" /> : undefined}
-            </TimelineRowPlaceholder>
-          )
-        }
-        return {
-          surface: (
-            <TimelineRowSurface
+    return mountedItems.map(({ index, start }) => {
+      const row = mountedRows.get(index)
+      const active = index === activeRow
+      const activeId = active ? activeBar?.id : undefined
+      const describedById =
+        active && activeDescription !== undefined ? activeDescId : undefined
+      const layout = row?.kind === 'lane' ? row : undefined
+      const height = layout?.height ?? laneRowHeight(1, laneMetrics)
+      if (rowKind === 'item' && mode === 'split' && !splitCollapsed) {
+        const gridRow = gridRows.get(index)
+        const source = row?.kind === 'lane' ? row.row : row
+        if (gridRow?.kind !== source?.kind || gridRow?.id !== source?.id)
+          throw Error('TIMELINE_GRID_MISMATCH')
+      }
+      const size = row?.kind ?? rowKind
+      const common = {
+        prefix,
+        size,
+        index,
+        start,
+        active,
+        activeId,
+        describedById,
+        visibleSpan,
+        formatCount,
+        selectBar: onSelect,
+      }
+      return {
+        surface: (
+          <RowSurface
+            key={index}
+            index={index}
+            start={start}
+            active={active}
+            size={size}
+            height={rowKind === 'lane' ? height : undefined}
+          />
+        ),
+        cells:
+          rowKind === 'lane' ? (
+            <LaneRow
               key={index}
-              ref={position}
-              index={index}
-              size={size}
-              active={active}
+              {...common}
+              layout={layout}
+              height={height}
+              laneMetrics={laneMetrics}
+              measureElement={vertical.axis.measureElement}
+              formatClusterTitle={formatClusterTitle}
+              selectCluster={onSelectCluster}
+            />
+          ) : (
+            <ItemRow
+              key={index}
+              {...common}
+              row={row?.kind === 'lane' ? undefined : row}
+              measureElement={
+                mode === 'timeline' || splitCollapsed
+                  ? vertical.axis.measureElement
+                  : undefined
+              }
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              scale={scale}
+              rowHeight={rowHeight}
+              barHeight={barHeight}
+              canvasWidth={canvasWidth}
+              diamondSize={diamondSize}
+              rangeKey={rangeKey}
+              resultKey={resultKey}
+              session={session}
+              scheduling={scheduling}
+              picker={!!picker}
+              calendar={calendar}
+              proposed={proposed}
+              viewport={timelineViewport.node}
+              horizontalViewportWidth={horizontalViewportWidth}
+              offsets={horizontal.offsets}
+              anchorRef={anchor.attach}
+              linkSession={linking.session}
+              press={linking.press}
+              linkHandle={linking.handle}
+              startPicker={onPicker}
+              submit={onSubmit}
+              movePointer={onMove}
+              scrollDraft={onScrollDraft}
             />
           ),
-          cells: (
-            <TimelineRowPart
-              key={index}
-              ref={measure}
-              index={index}
-              label={row?.label ?? layout?.row.header.name}
-              size={size}
-              active={active}
-              busy={busy}
-            >
-              {content()}
-            </TimelineRowPart>
-          ),
-        }
-      })
+      }
+    })
   }
   function renderLeading() {
     if (props.rowKind === 'item') {
@@ -2355,7 +1736,11 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         rowCount,
         resultKey,
         layoutRevision,
-        getRow: grid.getRow,
+        getRow:
+          mode === 'table'
+            ? grid.getRow
+            : (index: number) =>
+                gridRows.has(index) ? gridRows.get(index) : grid.getRow(index),
         selection: grid.selection,
         onSelectionChange: grid.onSelectionChange,
         selectRowLabel: grid.selectRowLabel,
@@ -2423,7 +1808,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       </TimelineLaneSidebar>
     )
   }
-
   function renderTrailing() {
     if (!showTimeline) return null
     const rows = renderTimelineRows()
@@ -2461,14 +1845,16 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         activeBarDescription={activeDescription}
         onKey={onTimelineKey}
         onFocus={handleTimelineFocus}
-        upperTicks={visibleUpper.map(({ tick, x, width }) => (
-          <TimelineUpperTick
-            key={tick.key}
-            ref={tickRect(x, width)}
-            label={formatUpperTick(tick)}
-            divider={width > 1}
-          />
-        ))}
+        upperTicks={
+          visibleSpan && (
+            <UpperTicks
+              offsets={horizontal.offsets}
+              width={horizontalViewportWidth}
+              ticks={upperTicks}
+              format={formatUpperTick}
+            />
+          )
+        }
         lowerTicks={visibleLower.map((tick) => (
           <TimelineLowerTick
             key={tick.key}
@@ -2502,11 +1888,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       </TimelinePane>
     )
   }
-
   function clearRows() {
     gridConfig?.onSelectionChange({ mode: 'some', ids: new Set() })
   }
-
   function renderBottomStrip() {
     const stripTotalWidth = verticalRect.width
     if (stripTotalWidth <= 0) return null
@@ -2570,7 +1954,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       </TimelineStripRow>
     )
   }
-
   return (
     <TimelineFrame
       bulkProbe={bulkBar ? <BulkSpace ref={bulkProbe.attach} /> : undefined}
