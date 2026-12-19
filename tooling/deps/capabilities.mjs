@@ -45,7 +45,12 @@ export function formHandler(file, tag, name) {
       name === 'onChange') ||
     (file === 'packages/ui/src/field.tsx' &&
       tag === 'div' &&
-      ['onFocus', 'onBlur'].includes(name))
+      [
+        'onFocus',
+        'onBlur',
+        'onKeyDownCapture',
+        'onPointerDownCapture',
+      ].includes(name))
   )
 }
 

@@ -379,6 +379,10 @@
       "^<dd onFocus={()=>{}}/>",
       "^<dt onBlur={()=>{}}/>",
       "^<textarea/>"
+    ],
+    "ARCH-NETWORK <div onKeyDownCapture={()=>{}} onPointerDownCapture={()=>{}}/>": [
+      "^<div onKeyUpCapture={()=>{}}/>",
+      "^<dd onKeyDownCapture={()=>{}}/>"
     ]
   },
   "packages/ui/src/block.tsx": {

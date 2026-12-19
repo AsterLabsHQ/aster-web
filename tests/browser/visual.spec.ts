@@ -399,7 +399,6 @@ for (const [theme, density, locale] of [
       await pinFonts(page)
       await checkFonts(scope, scope)
       await prepareForm(page, state, locale)
-      if (browserName === 'firefox') return
       const file = name + '.png'
       await expect(scope).toHaveScreenshot(file, {
         maxDiffPixels: 0,

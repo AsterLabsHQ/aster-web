@@ -74,6 +74,7 @@ export function Field({
   const action = useRef<HTMLButtonElement>(null)
   const editor = useRef<HTMLDivElement>(null)
   const [focused, setFocused] = useState(false)
+  const [byKeyboard, setByKeyboard] = useState(false)
   const valueId = useId()
   const requiredId = useId()
   const statusId = useId()
@@ -106,7 +107,9 @@ export function Field({
     description !== undefined ? valueId + ' ' + description : valueId
 
   const restore = useEffectEvent(() => {
-    if (focused) action.current?.focus({ preventScroll: true })
+    // Firefox shows no outline after a script moves the focus, unless it is asked to.
+    if (focused)
+      action.current?.focus({ preventScroll: true, focusVisible: byKeyboard })
   })
   useLayoutEffect(() => {
     if (!editing) {
@@ -134,6 +137,12 @@ export function Field({
     event.preventDefault()
     event.stopPropagation()
     edit?.onEditingChange(false)
+  }
+  function keyboard() {
+    setByKeyboard(true)
+  }
+  function pointer() {
+    setByKeyboard(false)
   }
   function focus() {
     setFocused(true)
@@ -167,6 +176,8 @@ export function Field({
       data-active={focused ? '' : undefined}
       onFocus={focus}
       onBlur={blur}
+      onKeyDownCapture={keyboard}
+      onPointerDownCapture={pointer}
     >
       <dt
         className={

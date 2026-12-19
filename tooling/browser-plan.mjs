@@ -188,12 +188,9 @@ const baselines = engines.flatMap((engine) => [
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[
-    ...(engine === 'firefox' ? [] : forms),
-    ...galleries,
-    ...grid,
-    ...timeline,
-  ].map((name) => engine + '/' + name + '.png'),
+  ...[...forms, ...galleries, ...grid, ...timeline].map(
+    (name) => engine + '/' + name + '.png',
+  ),
 ])
 function checkFiles(files) {
   const missing = baselines.filter((file) => !files.includes(file))
@@ -273,9 +270,8 @@ function comparisons(matrix, engine, spec) {
     (matrix !== 'full' && engine !== 'chromium')
   )
     return []
-  if (forms.includes(spec.title))
-    return engine === 'firefox' ? [] : [engine + '/' + spec.title + '.png']
   if (
+    forms.includes(spec.title) ||
     galleries.includes(spec.title) ||
     grid.includes(spec.title) ||
     timeline.includes(spec.title)
@@ -478,7 +474,7 @@ export function fixtures() {
     assert.equal(
       shots.length,
       mode === 'full'
-        ? 69 + 3 * (grid.length + timeline.length) + 2 * forms.length
+        ? 69 + 3 * (grid.length + timeline.length + forms.length)
         : 19 + grid.length + timeline.length + forms.length,
     )
     if (mode === 'full') checkFiles(shots)
