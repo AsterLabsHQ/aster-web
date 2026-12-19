@@ -1250,3 +1250,97 @@ No action needs a drag.
 - **Story `Reschedule`**: the plan of `Dependencies` with a simulated server that moves successors, a toolbar button that makes the next preview fail, and one that makes the next apply stale. One bar is not editable.
 - **Unit tests** for `draftSchedule` (each part, both directions, weekends, holidays, adjusted working days, milestones, range ends, a bar without working days), `needsReview`, the drag state and the assertions.
 - **Browser flow in three engines**: move, resize each end, a click that stays a click, a cancel by `Escape`, scrolling at the edge, a narrow bar, the picker by `F2` and from the card, review, apply, cancel, stale and failed.
+
+## T4: dependency editing
+
+T4 adds, changes and removes dependencies between the bars of item rows. Like a date change in T3, every request goes to the server first and shows what would move.
+
+### Backend requirements
+
+- **Preview and apply** for adding, changing and removing a dependency, with the same answer as a date change: every affected bar with its current and proposed dates, and the reason.
+- **Refusals with a cause**, such as a cycle or a dependency that exists already.
+- **Permission** to link two items for members who may edit both.
+- **Search** for items that can be linked with a given item.
+
+### Public API
+
+```ts
+type TimelineLinkChange =
+  | {
+      readonly type: 'add'
+      readonly from: string // bar id of the predecessor
+      readonly to: string // bar id of the successor
+      readonly kind: TimelineDependencyKind
+    }
+  | {
+      readonly type: 'change'
+      readonly dependencyId: string
+      readonly kind: TimelineDependencyKind
+    }
+  | { readonly type: 'remove'; readonly dependencyId: string }
+
+type TimelineLinkCandidate = {
+  readonly barId: string
+  readonly title: string
+  readonly typeLabel: string
+  readonly typeHue: OptionHue
+  readonly disabledReason?: string | undefined // such as "Already linked"
+}
+
+type TimelineLinking = {
+  readonly kinds: readonly {
+    readonly kind: TimelineDependencyKind
+    readonly label: string
+  }[] // what can be created, the default first
+  readonly onChange: (change: TimelineLinkChange) => void
+  readonly search: (
+    barId: string,
+    side: 'predecessor' | 'successor',
+    query: string,
+    signal: GridSearchSignal,
+  ) => Promise<readonly TimelineLinkCandidate[]>
+  readonly formatDraft: (
+    from: string,
+    to: string | undefined,
+    kind: TimelineDependencyKind,
+  ) => string // label beside the pointer, from bar titles
+  readonly labels: TimelineLinkingLabels
+}
+
+// TimelineScheduling
+readonly links?: TimelineLinking | undefined
+
+// TimelineProposal: `change` is a TimelineScheduleChange or a TimelineLinkChange.
+// TimelineDependency and TimelineBarLink
+readonly editable?: boolean | undefined
+readonly proposed?: boolean | undefined // TimelineDependency only
+```
+
+- **One review for both.** A link change uses the proposal, strip, keys and rules of T3. `needsReview` is false for a link change when the proposal has no bars. The caller then applies at once.
+- **During a proposal** the caller passes the dependencies as they would be, with `proposed` on an added or changed line. A removed line is left out.
+- `editable` on a bar allows linking as well as rescheduling it.
+
+### Dragging a link
+
+- Mouse and pen only. Hovering an editable bar shows a round handle 6 px after its end, with a 16 px target that never covers the resize zone. All kinds that can be created start at the end of the predecessor, so there is one handle.
+- A drag draws a line from the handle to the pointer. Over another editable bar, the line snaps to it: to its start on the first half, and to its end on the second half if `kinds` has `finish-to-finish`. A milestone has one side. The target bar gets a 2 px `ring` outline, and a label shows `formatDraft`.
+- The bar itself, bars that are not editable and bars already linked to this one in either direction are no targets. The pointer shows `not-allowed` over them.
+- The calendar scrolls near all four edges, faster closer to the edge.
+- Dropping on a target calls `onChange`. Dropping elsewhere, `Escape`, a lost or canceled pointer and a new `resultKey` end the drag without a call.
+
+### Without a drag
+
+- The detail card of an editable bar has an **Add** button beside the labels of both lists. It opens a picker with `search`, the kinds as a segmented control, and the disabled reason under candidates that cannot be linked. Picking one calls `onChange`, closes the card and focuses the pane.
+- Every editable link in the card has a menu with the kinds and **Remove**.
+- Lines never take the pointer. A dependency is changed from the card of either bar.
+
+### Drawing
+
+- The dragged line and a `proposed` line use the highlighted look of T2. The dragged line is straight until it has a target, then it is routed.
+- The handle is an 8 px `card` circle with a 2 px `primary` edge. It shows on hover and while dragging.
+
+### Stories and tests
+
+- **Story `Linking`**: the plan of `Reschedule` with linking, a pair that the server refuses as a cycle, and one link that is not editable.
+- **Unit tests** for the targets, the side of a drop, the drag state, `needsReview` with link changes, and the new assertions.
+- **Browser flow in three engines**: add by dragging to both sides, scroll down while dragging, cancel, add through the picker, change the kind, remove, and a refusal.
