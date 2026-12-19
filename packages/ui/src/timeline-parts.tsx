@@ -614,6 +614,7 @@ function ScheduleStrip({
 }
 
 export function TimelineFrame({
+  bulkProbe,
   scrollRef,
   headerProbeRef,
   tableHeaderProbeRef,
@@ -642,6 +643,7 @@ export function TimelineFrame({
   align = 'start',
   children,
 }: {
+  bulkProbe?: ReactNode
   scrollRef: Ref<HTMLDivElement>
   headerProbeRef: Ref<HTMLDivElement>
   tableHeaderProbeRef: Ref<HTMLDivElement>
@@ -880,6 +882,7 @@ export function TimelineFrame({
   return (
     <div className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground">
       <div className="sr-only" aria-hidden="true">
+        {bulkProbe}
         <div ref={headerProbeRef} data-timeline-header="" />
         <div ref={tableHeaderProbeRef} data-grid-header="" />
         <div ref={rowProbeRef} className="h-(--row-h)" />

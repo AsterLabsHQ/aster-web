@@ -148,6 +148,7 @@ export type SplitPaneProps = {
   onCollapsedChange?: ((collapsed: boolean) => void) | undefined
   resizeLabel: string
   separatorRef?: RefObject<HTMLDivElement | null>
+  bulkBar?: ReactNode
   leading: ReactNode
   trailing: ReactNode
 }
@@ -163,6 +164,7 @@ export function SplitPane({
   resizeLabel,
   separatorRef: externalSeparatorRef,
   leading,
+  bulkBar,
   trailing,
 }: SplitPaneProps) {
   const primaryId = useId()
@@ -297,25 +299,33 @@ export function SplitPane({
     cancel(event.pointerId)
   }
 
+  const overlay = bulkBar !== undefined && (
+    <div className="pointer-events-none absolute inset-0 z-popover">
+      <div className="sticky top-0 h-120">{bulkBar}</div>
+    </div>
+  )
+
   if (mode === 'leading')
     return (
       <div
         id={primaryId}
-        className="flex min-h-full w-full min-w-0 overflow-x-clip overflow-y-visible"
+        className="relative flex min-h-full w-full min-w-0 overflow-x-clip overflow-y-visible"
       >
         {leading}
+        {overlay}
       </div>
     )
 
   if (mode === 'trailing')
     return (
-      <div className="flex min-h-full w-full min-w-0 overflow-x-clip overflow-y-visible">
+      <div className="relative flex min-h-full w-full min-w-0 overflow-x-clip overflow-y-visible">
+        {overlay}
         {trailing}
       </div>
     )
 
   return (
-    <div className="flex min-h-full w-full min-w-0 items-stretch overflow-x-clip overflow-y-visible">
+    <div className="relative flex min-h-full w-full min-w-0 items-stretch overflow-x-clip overflow-y-visible">
       <div
         id={primaryId}
         ref={visibleLeading ? applyPaneWidth : undefined}
@@ -328,6 +338,7 @@ export function SplitPane({
       >
         {visibleLeading ? leading : null}
       </div>
+      {overlay}
       <div className="relative flex w-6 shrink-0 justify-center self-stretch bg-card">
         <div
           aria-hidden="true"

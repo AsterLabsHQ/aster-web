@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useCallback, useLayoutEffect, useState } from 'react'
 
 function afterPause(deliver: () => void) {
   const timer = setTimeout(deliver, 400)
@@ -23,10 +23,13 @@ function createAnnouncement() {
 export function useRangeAnnouncement(announce: (message: string) => void) {
   const [announcement] = useState(createAnnouncement)
   useLayoutEffect(() => announcement.cancel, [announcement])
-  function schedule(message: string) {
-    announcement.schedule(() => {
-      announce(message)
-    })
-  }
+  const schedule = useCallback(
+    (message: string) => {
+      announcement.schedule(() => {
+        announce(message)
+      })
+    },
+    [announcement, announce],
+  )
   return { schedule, cancel: announcement.cancel }
 }

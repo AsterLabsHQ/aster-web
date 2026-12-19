@@ -274,6 +274,14 @@
   "packages/ui/src/foundations.tsx": {
     "ARCH-DEEP import {colorReference} from \"@aster/tokens/reference\"": "^import \"@aster/tokens/internal\""
   },
+  "packages/ui/src/bulk-width.ts": {
+    "ARCH-NETWORK export function watchWidth(){function measure(){} measure();const o=new ResizeObserver(measure)}": [
+      "export function watchWidth(){function measure(){} measure();const o=new ^ResizeObserver(()=>{})}",
+      "export function watchWidth(other){function measure(){} measure();const o=new ^ResizeObserver(other)}",
+      "const make=^ResizeObserver",
+      "new ^IntersectionObserver(()=>{})"
+    ]
+  },
   "packages/ui/src/edge-scroll.ts": {
     "ARCH-NETWORK function nextFrame(tick:FrameRequestCallback){const frame=requestAnimationFrame(tick);return ()=>{cancelAnimationFrame(frame)}}": [
       "function nextFrame(tick:FrameRequestCallback){const frame=^requestAnimationFrame(tick);return ()=>{^cancelAnimationFrame(0)}}",

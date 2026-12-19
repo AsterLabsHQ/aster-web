@@ -1,3 +1,4 @@
+export { BulkBar, type BulkAction, type GridBulkBar } from './bulk-bar'
 export { TimelineCandidates } from './timeline-candidates'
 export {
   DateRangePicker,
@@ -20,6 +21,7 @@ export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
 export { useDensity } from './scope'
 export {
   GridRoot,
+  BulkSpace,
   GridFrame,
   GridHint,
   useGridMetrics,
@@ -35,7 +37,7 @@ export {
   GridPendingMarker,
   GridErrorMarker,
   GridEditAffordance,
-  GridSelection,
+  GridCheckbox,
   GridToggle,
   GridIndent,
   GridValue,

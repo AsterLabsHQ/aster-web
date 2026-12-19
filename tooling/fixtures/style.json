@@ -1,4 +1,26 @@
 {
+  "packages/ui/src/controls.tsx": {
+    "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger render={<Toolbar.Button/>}/>": [
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger ^render={<button/>}/>",
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";function wrap(Toolbar){return <Tooltip.Trigger ^render={<Toolbar.Button/>}/>}"
+    ]
+  },
+  "packages/ui/src/icon-button.tsx": {
+    "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger render={<Toolbar.Button/>}/>": [
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger ^render={<button/>}/>",
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";function wrap(Toolbar){return <Tooltip.Trigger ^render={<Toolbar.Button/>}/>}"
+    ],
+    "UI-STYLE import {Menu} from \"@base-ui/react/menu\";import {Toolbar} from \"@base-ui/react/toolbar\";<Menu.Trigger render={<Toolbar.Button/>}/>": [
+      "import {Menu} from \"@base-ui/react/menu\";import {Toolbar} from \"@base-ui/react/toolbar\";<Menu.Trigger ^render={<button/>}/>",
+      "import {Menu} from \"@base-ui/react/menu\";import {Toolbar} from \"@base-ui/react/toolbar\";function wrap(Toolbar){return <Menu.Trigger ^render={<Toolbar.Button/>}/>}"
+    ]
+  },
+  "packages/ui/src/menu.tsx": {
+    "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";<Tooltip.Trigger render={<Menu.Item/>}/>": [
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";<Tooltip.Trigger ^render={<button/>}/>",
+      "import {Tooltip} from \"@base-ui/react/tooltip\";import {Menu} from \"@base-ui/react/menu\";function wrap(Menu){return <Tooltip.Trigger ^render={<Menu.Item/>}/>}"
+    ]
+  },
   "domains/alpha/src/writers.tsx": {
     "UI-STYLE Object.assign({},{className:\"data\"})": "^Object.assign(document.body,{className:\"text-red-500\"})",
     "UI-STYLE const el={}; Object.defineProperty(el,\"name\",{})": "function f(el){^Object.defineProperty(el,\"name\",{})}",

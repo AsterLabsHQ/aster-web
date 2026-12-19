@@ -303,7 +303,38 @@ export function classes(
       inspect(n, variant.rows, [], /button|link|anchor/i.test(parent.id.name))
     })
   })
+  function basePart(node, name, part) {
+    if (node?.type !== 'JSXMemberExpression' || node.property.name !== part)
+      return false
+    const origin = binding(node.object)
+    return (
+      origin?.from === '@base-ui/react/' + name.toLowerCase() &&
+      origin.name === name
+    )
+  }
+  function toolbarRender(receiver, value) {
+    if (value?.type !== 'JSXElement') return false
+    const part = value.openingElement.name
+    if (file === 'packages/ui/src/menu.tsx')
+      return (
+        basePart(receiver, 'Tooltip', 'Trigger') &&
+        basePart(part, 'Menu', 'Item')
+      )
+    if (!basePart(part, 'Toolbar', 'Button')) return false
+    const hint = basePart(receiver, 'Tooltip', 'Trigger')
+    if (file === 'packages/ui/src/controls.tsx') return hint
+    return (
+      file === 'packages/ui/src/icon-button.tsx' &&
+      (hint || basePart(receiver, 'Menu', 'Trigger'))
+    )
+  }
   function prop(n, name, value, receiver) {
+    if (
+      name === 'render' &&
+      n.type === 'JSXAttribute' &&
+      toolbarRender(receiver, value)
+    )
+      return
     if (
       [
         'style',

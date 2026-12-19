@@ -323,6 +323,10 @@ Type glyphs:
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
 - Active filters show as removable chips in the toolbar row.
 
+### Bulk actions
+
+Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame. Use the 44 px control height, a popover surface, a border and the overlay shadow. Leave 16 px on each side and below it. Keep the count in tabular figures and move trailing actions into More as space shrinks. Destructive actions stay at the end of the menu. The bar rises 8 px while fading in over `duration-base` and leaves over `duration-fast`. Reduced motion keeps only the fade.
+
 ### Table
 
 **Container**

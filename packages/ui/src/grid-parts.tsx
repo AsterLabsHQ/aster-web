@@ -6,7 +6,6 @@ import {
   ChevronRight,
   CircleAlert,
   Pencil,
-  SquareCheck,
 } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
@@ -32,7 +31,8 @@ import {
   type Ref,
 } from 'react'
 import { CancelButton } from './controls'
-import { Checkbox } from './checkbox'
+import { Spinner } from './spinner'
+import { CheckboxControl } from './checkbox'
 import { CountBadge } from './badge'
 import { useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
@@ -132,7 +132,18 @@ export function GridHint({
     </BaseTooltip.Trigger>
   )
 }
+export function BulkSpace({ ref }: { ref: Ref<HTMLDivElement> }) {
+  return (
+    <div ref={ref} className="py-4">
+      <div className="h-control-xl" />
+    </div>
+  )
+}
+
 export function GridFrame({
+  bulkProbe,
+  bulk,
+  aboveBulk = false,
   pasteLabels,
   cancelPaste,
   rangeSelection,
@@ -146,6 +157,9 @@ export function GridFrame({
   announcementKey,
   embedded = false,
 }: {
+  bulkProbe?: Ref<HTMLDivElement> | undefined
+  bulk?: ReactNode
+  aboveBulk?: boolean
   pasteLabels?: { resolving: string; cancel: string } | undefined
   cancelPaste: () => void
   rangeSelection: {
@@ -199,6 +213,7 @@ export function GridFrame({
         <Fragment key={announcementKey}>{announcement ?? ''}</Fragment>
       </output>
       <div className="sr-only" aria-hidden="true">
+        {bulkProbe && <BulkSpace ref={bulkProbe} />}
         <div
           ref={sampleRef}
           className="flex h-(--row-h) min-w-max items-center gap-1 px-1 text-body tabular-nums"
@@ -230,6 +245,9 @@ export function GridFrame({
           {children}
         </div>
       </hints.Provider>
+      {bulk !== undefined && (
+        <div className="sticky bottom-0 left-0 z-sticky h-0 w-full">{bulk}</div>
+      )}
       {pasteLabels && (
         <div className="sticky bottom-2 left-0 z-sticky flex h-0 w-full flex-col items-center justify-end">
           <output className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-body text-foreground shadow-floating">
@@ -238,6 +256,9 @@ export function GridFrame({
               {pasteLabels.cancel}
             </CancelButton>
           </output>
+          {aboveBulk && (
+            <div aria-hidden="true" className="my-3 h-control-xl shrink-0" />
+          )}
         </div>
       )}
       <BaseTooltip.Root
@@ -892,23 +913,39 @@ export function GridEditAffordance({
   )
 }
 
-export function GridSelection({
+export function GridCheckbox({
   label,
   checked,
+  disabled = false,
+  busy = false,
   onToggle,
-}: { label: string } & (
-  | { checked?: never; onToggle?: never }
-  | { checked: boolean; onToggle: () => void }
-)) {
-  if (checked === undefined) return <SquareCheck size="md" aria-label={label} />
+}: {
+  label: string
+  checked: boolean | 'indeterminate'
+  disabled?: boolean
+  busy?: boolean
+  onToggle: (shift: boolean) => void
+}) {
+  function options() {
+    return {
+      label,
+      checked,
+      disabled,
+      inGrid: true,
+      labelHidden: true as const,
+    }
+  }
   return (
-    <Checkbox
-      inGrid
-      labelHidden
-      label={label}
-      checked={checked}
-      onCheckedChange={onToggle}
-    />
+    <span className="relative inline-flex size-6 shrink-0 items-center justify-center">
+      <span className={busy ? 'inline-flex opacity-0' : 'inline-flex'}>
+        <CheckboxControl options={options()} onGridToggle={onToggle} />
+      </span>
+      {busy && (
+        <span className="pointer-events-none absolute inline-flex">
+          <Spinner label={label} />
+        </span>
+      )}
+    </span>
   )
 }
 

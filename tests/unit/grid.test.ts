@@ -134,11 +134,23 @@ describe('virtual window snapshots', () => {
       scrollToIndex: vi.fn(),
       scrollToOffset,
       scrollOffset: 0,
-      options: { horizontal: true, count: 60 },
+      options: { horizontal: true, count: 60, scrollPaddingEnd: 0 },
       getVirtualItems: () => [],
       getOffsetForIndex: () => undefined,
     }
     const axis = createWindowAxis(instance, () => 400)
+
+    const vertical = createWindowAxis(
+      {
+        ...instance,
+        options: { horizontal: false, count: 60, scrollPaddingEnd: 76 },
+        getOffsetForIndex: () => [300, 'start'],
+      },
+      () => 400,
+    )
+    vertical.revealItemSubRange(5, 0, 40)
+    expect(scrollToOffset).toHaveBeenCalledWith(16)
+    scrollToOffset.mockClear()
 
     axis.scrollToOffset(240)
     expect(scrollToOffset).toHaveBeenLastCalledWith(240, { behavior: 'auto' })

@@ -1,4 +1,5 @@
 import { useDateLabels } from './date-examples'
+import { bulkActions, useRowSelection } from './grid-selection'
 import { createHistory } from '@aster/grid'
 import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
@@ -1098,7 +1099,6 @@ function Fixture({
   const [resultEpoch, setResultEpoch] = useState(0)
   const [layoutRevision, setLayoutRevision] = useState(0)
   const [limit, setLimit] = useState(200)
-  const [selection, setSelection] = useState(new Set<string>())
   const [columnWidths, setColumnWidths] = useState(new Map<string, number>())
 
   const rangeStart = isScales ? SCALES_START : RANGE_START
@@ -1567,6 +1567,9 @@ function Fixture({
     </Button>
   ) : undefined
 
+  const groupCount = grouped === true ? 1 : 0
+  const rows = useRowSelection(resultKey + String(groupCount))
+  const itemCount = rowCount - groupCount
   const gridBase = {
     label: t('gridItemsTitle'),
     columns:
@@ -1574,8 +1577,22 @@ function Fixture({
         ? gridColumns.filter((column) => column.id !== 'owner')
         : gridColumns,
     getRow: getGridRow,
-    selection,
-    onSelectionChange: setSelection,
+    selection: rows.selection,
+    onSelectionChange: rows.onSelectionChange,
+    itemCount,
+    bulkBar:
+      example === 'plan-gantt' && editableSchedule === true
+        ? bulkActions(t, rows.selection, itemCount, setNotice)
+        : undefined,
+    rowIds: (start: number, end: number) => {
+      const first = Math.max(start, groupCount)
+      return Promise.resolve(
+        Array.from(
+          { length: end - first },
+          (_, i) => 'row-' + String(first + i - groupCount),
+        ),
+      )
+    },
     selectRowLabel: (row: number) =>
       t('gridSelectRow', { title: planBar(t, formatCount, row).title }),
     onGroupToggle: () => undefined,
@@ -1587,7 +1604,7 @@ function Fixture({
     emptyText: t('gridEmpty'),
     rowNumbers: true,
     formatRowNumber: (value: number) => t('metricNumber', { value }),
-    selectionHeader: t('gridSelection'),
+    selectAllLabel: t('gridSelectAll'),
     rangeLabels: useRangeLabels(),
     resizeMenu: (header: string) => t('gridColumnMenu', { header }),
     narrowLabel: t('gridNarrow'),

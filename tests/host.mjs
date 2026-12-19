@@ -110,6 +110,15 @@ const capture = [
   'releasePointerCapture',
   'hasPointerCapture',
 ]
+const bulkWidth = 'packages/ui/src/bulk-width.ts'
+const watch =
+  'function watchWidth(element:HTMLDivElement,deliver:(n:number)=>void){function measure(){const rect=element.getBoundingClientRect();deliver(rect.width)} measure();const observer=new ResizeObserver(measure);observer.observe(element);return ()=>{observer.disconnect()}}'
+inputs.set(bulkWidth, 'export ' + watch + '\n')
+pair(
+  bulkWidth,
+  'function f(el:HTMLDivElement){watchWidth(el,()=>{})}',
+  'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
+)
 const edge = 'packages/ui/src/edge-scroll.ts'
 const copy = 'packages/ui/src/grid-clipboard.ts'
 const position =
