@@ -37,6 +37,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Fragment,
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -47,8 +48,10 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
+import { Picker } from './picker'
 import { Content } from './content'
 import {
+  assertEditLabels,
   canStartEditing,
   cellKey,
   diffCommitErrors,
@@ -161,6 +164,33 @@ function dispatchCommit(
   if (onCellCommit === undefined) return
   const result = onCellCommit(commit)
   if (result !== undefined) void result.catch(() => undefined)
+}
+
+function hasPicker<Row>(column: GridColumn<Row>) {
+  return column.edit?.kind === 'options' || column.edit?.kind === 'person'
+}
+
+function usePickerBoundary(
+  inset: number,
+  width: number,
+  headerHeight: number,
+  dataHeight: number,
+) {
+  const [boundary, setBoundary] = useState<HTMLDivElement | null>(null)
+  const attachBoundary = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element) {
+        setPinnedStart(element, inset)
+        setSpacerWidth(element, width - inset)
+        setRowY(element, headerHeight)
+        setGridHeight(element, dataHeight)
+      }
+      setBoundary(element)
+    },
+    [inset, width, headerHeight, dataHeight],
+  )
+
+  return { boundary, attachBoundary }
 }
 
 function isEditingSession(session: EditSession): boolean {
@@ -387,6 +417,7 @@ function useGrid<Row>(props: GridProps<Row>) {
     activeRow,
     columnCount,
     view,
+    offsets: embedded?.sharedVertical.offsets ?? vertical.offsets,
     axis,
     table,
     tree,
@@ -397,6 +428,10 @@ function useGrid<Row>(props: GridProps<Row>) {
     editingState,
     setEditingState,
     prefix,
+    viewport,
+    headerSize,
+    visibleHeight,
+    pinnedWidth,
     selectionWidth,
     pinned,
     metrics,
@@ -422,6 +457,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     activeRow,
     columnCount,
     view,
+    offsets,
     axis,
     table,
     tree,
@@ -432,6 +468,10 @@ export function Grid<Row>(props: GridProps<Row>) {
     editingState,
     setEditingState,
     prefix,
+    viewport,
+    headerSize,
+    visibleHeight,
+    pinnedWidth,
     selectionWidth,
     pinned,
     metrics,
@@ -447,6 +487,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     tracks,
     data,
   } = useGrid(props)
+  assertEditLabels(props)
   const embeddedConfig = props.embedded
   const embedded = embeddedConfig !== undefined
 
@@ -849,6 +890,24 @@ export function Grid<Row>(props: GridProps<Row>) {
 
   const editing = isEditingSession(editSession)
   const editingInvalid = isInvalidEditing(editSession)
+  const picking =
+    editSession.status === 'editing' && editSession.kind !== 'text'
+  const { boundary, attachBoundary } = usePickerBoundary(
+    activeColumn >= firstScrolling ? pinnedWidth : 0,
+    viewport.width,
+    headerSize.height,
+    embeddedConfig?.sharedVertical.visibleHeight ?? visibleHeight,
+  )
+
+  // The retained cell can still be mounted beyond the visible (pre-overscan) range.
+  function pickerHidden(row: number, column: number) {
+    const rows = view.range
+    if (!rows || row < rows.startIndex || row > rows.endIndex) return true
+    if (column < firstScrolling) return false
+    const columns = horizontal.view.range
+    const index = column - firstScrolling
+    return !columns || index < columns.startIndex || index > columns.endIndex
+  }
 
   function guardTogglePointerDown() {
     if (editingInvalid) {
@@ -920,7 +979,7 @@ export function Grid<Row>(props: GridProps<Row>) {
     isEditingCell: boolean,
     isPending: boolean,
     commitError: string | undefined,
-    showPencil: boolean,
+    showAffordance: boolean,
   ) {
     if (display?.kind !== 'item') return <Skeleton shape="text" size="xs" />
 
@@ -941,7 +1000,9 @@ export function Grid<Row>(props: GridProps<Row>) {
     }
     const contentActive = active && !editing
     const body =
-      isEditingCell && editSession.status === 'editing' ? (
+      isEditingCell &&
+      editSession.status === 'editing' &&
+      editSession.kind === 'text' ? (
         <GridTextEditor
           inputRef={editorFocus.attach}
           label={c.header}
@@ -957,28 +1018,67 @@ export function Grid<Row>(props: GridProps<Row>) {
           onBlurEditor={handleEditorBlur}
         />
       ) : (
-        <Content
-          active={contentActive}
-          cell={c.cell(display.row)}
-          width={width}
-          emptyText={props.emptyText}
-          pending={isPending}
-          errorText={commitError}
-          suppressLink={editing}
-          onLinkPress={activateLink}
-        />
+        <>
+          {isEditingCell && picking && c.edit && props.editLabels && (
+            <Picker
+              session={editSession}
+              edit={c.edit}
+              labels={props.editLabels}
+              dispatch={dispatchEdit}
+              boundary={boundary}
+              offsets={offsets}
+              rowStart={
+                need(view.items.find((item) => item.index === row)).start
+              }
+              coveredWidth={
+                column < firstScrolling
+                  ? 0
+                  : horizontal.view.offset -
+                    need(
+                      horizontal.view.items.find(
+                        (item) => item.index === column - firstScrolling,
+                      ),
+                    ).start
+              }
+              hidden={pickerHidden(row, column)}
+              inputRef={editorFocus.attach}
+              conflictHint={
+                editSession.underlyingChanged
+                  ? props.conflictHintText
+                  : undefined
+              }
+              onEditorKey={handleEditorKey}
+              onFocusEditor={handleEditorFocus}
+              onBlurEditor={handleEditorBlur}
+            />
+          )}
+          <Content
+            active={contentActive}
+            cell={c.cell(display.row)}
+            width={width}
+            emptyText={props.emptyText}
+            pending={isPending}
+            errorText={commitError}
+            suppressLink={editing}
+            onLinkPress={activateLink}
+          />
+        </>
       )
 
     const trailing =
       !isEditingCell &&
-      (isPending || commitError !== undefined || showPencil) ? (
+      (isPending || commitError !== undefined || showAffordance) ? (
         <GridCellTrailing>
           {isPending && props.pendingLabel !== undefined && (
             <GridPendingMarker label={props.pendingLabel} />
           )}
           {commitError !== undefined && <GridErrorMarker />}
-          {showPencil && (
-            <GridEditAffordance active={active} onEdit={startAffordanceEdit} />
+          {showAffordance && (
+            <GridEditAffordance
+              picker={hasPicker(c)}
+              active={active}
+              onEdit={startAffordanceEdit}
+            />
           )}
         </GridCellTrailing>
       ) : null
@@ -1104,8 +1204,12 @@ export function Grid<Row>(props: GridProps<Row>) {
       const isInvalid = isEditingCell
         ? editSession.error !== undefined
         : commitError !== undefined
-      const showPencil =
-        !isEditingCell && editable && c.rowHeader === true && !isPending
+      const picker = editable && hasPicker(c)
+      const showAffordance =
+        !isEditingCell &&
+        editable &&
+        (c.rowHeader === true || picker) &&
+        !isPending
       const editableText = editable && c.rowHeader !== true && !isPending
       const isCellActive = active && column === activeColumn
 
@@ -1158,7 +1262,8 @@ export function Grid<Row>(props: GridProps<Row>) {
           readOnly={isReadOnly}
           busy={isPending}
           invalid={isInvalid}
-          editableText={editableText}
+          picker={picker}
+          editableText={editableText && !picker}
           pinned={offset !== undefined}
           embedded={embedded}
           align={c.align}
@@ -1176,7 +1281,7 @@ export function Grid<Row>(props: GridProps<Row>) {
                 isEditingCell,
                 isPending,
                 commitError,
-                showPencil,
+                showAffordance,
               )}
         </GridCell>
       )
@@ -1303,6 +1408,7 @@ export function Grid<Row>(props: GridProps<Row>) {
   return (
     <GridFrame
       ref={spacer(minWidth)}
+      boundaryRef={picking ? attachBoundary : undefined}
       sampleRef={metrics.sample}
       embedded={embedded}
       announcement={announcement}

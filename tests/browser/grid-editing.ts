@@ -15,7 +15,7 @@ async function expectOutline(cell: Locator, token: '--invalid' | '--ring') {
   await expect(cell).toHaveCSS('outline-color', color)
 }
 
-async function expectActive(grid: Locator, cell: Locator) {
+export async function expectActive(grid: Locator, cell: Locator) {
   await expect(grid).toBeFocused()
   await expect(cell).toBeInViewport()
   await expect

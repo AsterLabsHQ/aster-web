@@ -37,6 +37,7 @@ const smokeProbes = [
   'motion @smoke',
   'motion-reduce @smoke',
   'grid hover hint never blocks scrolling @smoke',
+  'grid picker interactions @smoke',
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
@@ -57,6 +58,11 @@ const grid = existsSync('packages/grid/package.json')
       ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
         ['saves', 'invalid', 'conflict'].map(
           (state) => 'grid-editable-' + state + '-' + cell,
+        ),
+      ),
+      ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+        ['filter', 'chips', 'searching', 'failed', 'invalid'].map(
+          (state) => 'grid-pickers-' + state + '-' + cell,
         ),
       ),
     ]

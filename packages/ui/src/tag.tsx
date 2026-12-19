@@ -76,7 +76,7 @@ const tag = cva(
 
 export type TagProps = {
   hue: OptionHue
-  variant?: 'subtle' | 'solid'
+  variant?: 'subtle' | 'solid' | undefined
   children: string
   truncated?: boolean
   remove?: { label: string; onRemove: () => void }

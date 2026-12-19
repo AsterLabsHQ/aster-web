@@ -153,7 +153,7 @@ function makeSnapshot(options?: {
 function expectEditing(
   session: ReturnType<typeof reduceEditSession>['state'],
 ): ActiveTextEditSession {
-  if (session.status !== 'editing')
+  if (session.status !== 'editing' || session.kind !== 'text')
     throw new Error('Expected active editing session')
   return session
 }

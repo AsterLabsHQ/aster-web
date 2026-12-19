@@ -244,6 +244,16 @@ pair(
   'function f(el:HTMLElement){return el}',
   'function f(){return ^~window.matchMedia("(prefers-reduced-motion: reduce)").matches}',
 )
+pair(
+  'packages/grid/src/person-search.ts',
+  'function f(){const c=new AbortController();c.abort();return c.signal}',
+  'function f(c:AbortController){return ^c.signal.reason}',
+)
+pair(
+  'packages/grid/src/grid.tsx',
+  'function f(){return true}',
+  'function f(c:^AbortController){^c.abort()}',
+)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
   'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.ownerDocument.activeElement === el}'

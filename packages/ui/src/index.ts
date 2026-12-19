@@ -1,3 +1,4 @@
+export { GridPicker } from './grid-picker'
 export {
   Brand,
   Button,

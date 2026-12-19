@@ -15,6 +15,7 @@ const adapters = new Map([
     ['document', 'location', 'history', 'window', 'console', 'URLSearchParams'],
   ],
 
+  ['packages/grid/src/person-search.ts', ['AbortController']],
   ['packages/platform/src/index.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])

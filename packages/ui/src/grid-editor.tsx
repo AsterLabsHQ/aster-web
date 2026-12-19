@@ -18,6 +18,11 @@ export function isNativeComposing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing
 }
 
+export function leftEditor({ currentTarget }: FocusEvent<HTMLInputElement>) {
+  // Switching windows blurs the input without moving focus within its document.
+  return currentTarget.ownerDocument.activeElement !== currentTarget
+}
+
 export function useEditorFocus() {
   const nodeRef = useRef<HTMLInputElement | null>(null)
   const focus = useCallback((selectAll = false) => {
@@ -126,10 +131,8 @@ export function GridTextEditor({
     onValueChange(next, composing)
   }
 
-  function handleBlur({ currentTarget }: FocusEvent<HTMLInputElement>) {
-    // Switching windows blurs the input without moving focus within its document.
-    if (currentTarget.ownerDocument.activeElement !== currentTarget)
-      onBlurEditor()
+  function handleBlur(event: FocusEvent<HTMLInputElement>) {
+    if (leftEditor(event)) onBlurEditor()
   }
 
   const invalid = error !== undefined

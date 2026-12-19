@@ -13,10 +13,17 @@ import { Button, Inline, Input, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
+import { usePickers } from './grid-pickers'
 import { StoryLocale, useCountFormat, type Hue } from './story-locale'
 
 type Example =
-  'work-items' | 'grouped' | 'tree' | 'loading' | 'empty' | 'editable'
+  | 'work-items'
+  | 'grouped'
+  | 'tree'
+  | 'loading'
+  | 'empty'
+  | 'editable'
+  | 'pickers'
 type ServerChange = 'none' | 'update' | 'replace' | 'remove' | 'lock'
 type Args = {
   example: Example
@@ -408,12 +415,9 @@ function useMockEdits(
     })
     setHold({ pending, release })
   }
-  async function onCellCommit({
-    rowId,
-    columnId,
-    value,
-    previous,
-  }: GridCellCommit) {
+  async function onCellCommit(commit: GridCellCommit) {
+    if (commit.kind !== 'text') throw new Error('GRID_FIXTURE_TEXT')
+    const { rowId, columnId, value, previous } = commit
     const key = rowId + ':' + columnId
     setCells((current) =>
       new Map(current).set(key, { value, status: 'pending' }),
@@ -501,15 +505,35 @@ function useMockEdits(
   }
 }
 
+function PickerFixture(props: FixtureProps & { locale: Args['locale'] }) {
+  const pickers = usePickers(props.locale)
+  return (
+    <Fixture
+      example={props.example}
+      serverChange={props.serverChange}
+      onOpenRow={props.onOpenRow}
+      onRangeChange={props.onRangeChange}
+      onColumnResize={props.onColumnResize}
+      pickers={pickers}
+    />
+  )
+}
+
+type FixtureProps = Pick<
+  Args,
+  'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'
+> & {
+  serverChange: ServerChange
+}
+
 function Fixture({
   example,
+  pickers,
   serverChange,
   onOpenRow,
   onRangeChange,
   onColumnResize,
-}: Pick<Args, 'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'> & {
-  serverChange: ServerChange
-}) {
+}: FixtureProps & { pickers?: ReturnType<typeof usePickers> }) {
   const t = useMessages()
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
@@ -583,10 +607,13 @@ function Fixture({
       cell: (row) => ({ kind: 'text', text: record(row) }),
     },
   ]
+  const reading = fixtureColumns(t, example, title, record, open)
   const columns = (
     example === 'editable'
       ? editableColumns
-      : fixtureColumns(t, example, title, record, open)
+      : pickers
+        ? [...reading.slice(0, 1), ...pickers.columns, ...reading.slice(7, 16)]
+        : reading
   ).map((column) => ({
     ...column,
     width: widths.get(column.id) ?? column.width,
@@ -637,7 +664,21 @@ function Fixture({
   } satisfies GridProps<number>
   return (
     <>
-      {example === 'editable' ? (
+      {pickers ? (
+        <Grid
+          {...shared}
+          resultKey="pickers"
+          layoutRevision={1}
+          onCellCommit={pickers.onCellCommit}
+          editLabels={pickers.editLabels}
+          canEdit={() => true}
+          pendingLabel={edits.props.pendingLabel}
+          cellStatus={() => undefined}
+          formatCommitError={edits.props.formatCommitError}
+          editDiscardedText={edits.props.editDiscardedText}
+          conflictHintText={edits.props.conflictHintText}
+        />
+      ) : example === 'editable' ? (
         <Grid
           {...shared}
           resultKey={edits.props.resultKey}
@@ -653,6 +694,7 @@ function Fixture({
       ) : (
         <Grid {...shared} />
       )}
+      {pickers?.controls}
       {example === 'editable' && edits.controls}
       {example === 'loading' && (
         <>
@@ -718,11 +760,14 @@ function GridExample({
 }: Args) {
   const [override, setOverride] = useState<Args['density']>()
   const current = override ?? density
+  const Contents = example === 'pickers' ? PickerFixture : Fixture
   return (
     <StoryLocale locale={locale}>
       <div className="min-w-0">
         <Scope theme={theme} density={current}>
-          <Fixture
+          <Contents
+            locale={locale}
+            key={example === 'pickers' ? locale : undefined}
             example={example}
             serverChange={example === 'editable' ? serverChange : 'none'}
             onOpenRow={onOpenRow}
@@ -1049,6 +1094,57 @@ export const Loading: Story = {
         [0, count],
       ])
     }
+  },
+}
+export const Pickers: Story = {
+  args: { example: 'pickers' },
+  play: async ({ canvas, userEvent }) => {
+    const grid = canvas.getByRole('grid')
+    const row = await canvas.findByRole('row', {
+      name: /Prepare the release plan/,
+    })
+    async function picker(name: string) {
+      const input = await canvas.findByRole('combobox', { name })
+      await waitFor(async () => {
+        await expect(input).toHaveFocus()
+      })
+      return input
+    }
+    await userEvent.click(within(row).getByText('In progress'))
+    await userEvent.keyboard('d')
+    const status = await picker('Status')
+    await userEvent.keyboard('o')
+    await expect(status).toHaveValue('do')
+    await userEvent.click(await canvas.findByRole('option', { name: 'Done' }))
+    await expect(grid).toHaveFocus()
+    await expect(within(row).getByText('Done')).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}{F2}')
+    const labels = await picker('Labels')
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Clear selection' }),
+    )
+    await userEvent.keyboard('{Tab}')
+    await expect(labels).toHaveFocus()
+    await expect(labels).toHaveAccessibleDescription(
+      'Choose at least one label',
+    )
+    await userEvent.keyboard('{Escape}')
+    await expect(grid).toHaveFocus()
+    await expect(within(row).getByText('Web')).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await picker('Labels')
+    await userEvent.click(await canvas.findByRole('option', { name: 'Web' }))
+    await userEvent.keyboard('{Tab}')
+    await expect(grid).toHaveFocus()
+    await expect(within(row).queryByText('Web')).toBeNull()
+    await userEvent.keyboard('L')
+    await picker('Assignee')
+    await userEvent.keyboard('eo')
+    await userEvent.click(
+      await canvas.findByRole('option', { name: 'Leo Park' }),
+    )
+    await expect(grid).toHaveFocus()
+    await expect(within(row).getByText('Leo Park')).toBeVisible()
   },
 }
 export const Editable: Story = {

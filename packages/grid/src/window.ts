@@ -246,11 +246,34 @@ function createViewport() {
   }
 }
 
+export type WindowOffsets = {
+  readonly subscribe: (notify: () => void) => () => void
+  readonly getSnapshot: () => number
+}
+
 function createOffsetObserver() {
+  let current = 0
+  const subscribers = new Set<() => void>()
+  const offsets: WindowOffsets = {
+    subscribe(notify) {
+      subscribers.add(notify)
+      return () => {
+        subscribers.delete(notify)
+      }
+    },
+    getSnapshot: () => current,
+  }
+  function publish(offset: number) {
+    if (offset === current) return
+    current = offset
+    for (const notify of subscribers) notify()
+  }
   let listener: ((offset: number) => void) | undefined
   return {
+    offsets,
     observe: (inst: Axis, cb: (offset: number, isScrolling: boolean) => void) =>
       observeElementOffset(inst, (offset, isScrolling) => {
+        publish(offset)
         listener?.(offset)
         cb(offset, isScrolling)
       }),
@@ -258,6 +281,7 @@ function createOffsetObserver() {
       listener = next
     },
     reset: () => {
+      publish(0)
       listener?.(0)
     },
   }
@@ -322,7 +346,11 @@ export function useWindow(
   horizontal: boolean,
   measurementKey: string,
   onOffset?: (offset: number) => void,
-): { readonly axis: WindowAxis; readonly view: WindowSnapshot } {
+): {
+  readonly axis: WindowAxis
+  readonly view: WindowSnapshot
+  readonly offsets: WindowOffsets
+} {
   const [store] = useState(createWindowStore)
   const rangeExtractor = useCallback(
     (range: Range) => mountedIndices(range, active),
@@ -394,5 +422,5 @@ export function useWindow(
     overscan,
     measurementKey,
   ])
-  return { axis, view }
+  return { axis, view, offsets: offsetObserver.offsets }
 }
