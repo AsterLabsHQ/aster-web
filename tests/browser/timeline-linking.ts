@@ -185,9 +185,10 @@ export async function checkLinkScroll(
   const { x, width } = await box(face(page, 0))
   await page.mouse.down()
   await page.mouse.move(x + width / 2, y + height - 1)
+  // Half a view moves the source out of sight. A frame scrolls a limited distance, so more would test the paint speed.
   await expect
     .poll(() => scroller.evaluate((node) => node.scrollTop))
-    .toBeGreaterThan(before + height)
+    .toBeGreaterThan(before + height / 2)
   await expect(page.locator('[data-link-draft]')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.mouse.up()
