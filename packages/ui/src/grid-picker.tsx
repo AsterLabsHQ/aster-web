@@ -19,6 +19,7 @@ import {
   type GridTextEditorProps,
 } from './grid-editor'
 import { useScope } from './scope'
+import { Spinner } from './spinner'
 import { Tag } from './tag'
 
 type Choice = {
@@ -36,6 +37,13 @@ type Person = {
   src?: string | undefined
 }
 
+type Labels = {
+  filterPlaceholder: string
+  emptyResultsText: string
+  clearLabel: string
+  removeLabel: (label: string) => string
+}
+
 type GridPickerProps = Pick<
   GridTextEditorProps,
   | 'label'
@@ -49,12 +57,7 @@ type GridPickerProps = Pick<
   multiple: boolean
   allowClear: boolean
   query: string
-  labels: {
-    filterPlaceholder: string
-    emptyResultsText: string
-    clearLabel: string
-    removeLabel: (label: string) => string
-  }
+  labels: Labels
   onQuery: (query: string) => void
   onClear: () => void
   isImeKey: (event: KeyboardEvent<HTMLElement>) => boolean
@@ -73,7 +76,8 @@ type GridPickerProps = Pick<
         kind: 'person'
         items: readonly Person[]
         selected: readonly Person[]
-        statusText?: string | undefined
+        phase: 'searching' | 'failed' | 'ready'
+        labels: Labels & { searchingText: string; searchErrorText: string }
         onPick: (person: Person) => void
       }
   )
@@ -160,9 +164,15 @@ export function GridPicker(props: GridPickerProps) {
       : props.items.filter((item) =>
           item.label.toLocaleLowerCase().includes(normalizedQuery),
         )
-  const status = props.kind === 'person' ? props.statusText : undefined
-  const feedback =
-    status ?? (results.length === 0 ? labels.emptyResultsText : undefined)
+  const searching = props.kind === 'person' && props.phase === 'searching'
+  const failed = props.kind === 'person' && props.phase === 'failed'
+  // Earlier matches stay in place during a search, so progress must not push them down.
+  const refreshing = searching && results.length > 0
+  function emptyText() {
+    if (searching) return props.labels.searchingText
+    if (failed) return props.labels.searchErrorText
+    return labels.emptyResultsText
+  }
 
   function pick(id: string) {
     if (props.kind === 'options') props.onPick(id)
@@ -207,17 +217,29 @@ export function GridPicker(props: GridPickerProps) {
   ) {
     event.stopPropagation()
     const ime = composing || isNativeComposing(event) || props.isImeKey(event)
-    const selecting = event.key === 'Enter' && highlight !== undefined
+    const filtering = query.trim() !== ''
+    const selecting =
+      event.key === 'Enter' && (filtering || highlight !== undefined)
     props.onEditorKey(event, ime || selecting)
     if (ime || event.defaultPrevented) {
       event.preventBaseUIHandler()
       return
     }
+    if (selecting && filtering && (searching || highlight === undefined)) {
+      event.preventDefault()
+      event.preventBaseUIHandler()
+      const first = results.find(
+        (item) => !('disabled' in item && item.disabled === true),
+      )
+      // Never pick an earlier match while the current search is still running.
+      if (!searching && first) pick(idOf(first))
+      return
+    }
     if (query !== '') return
-    const last = selected.at(-1)
+    const last = chips.at(-1)
     if (event.key === 'Backspace' && multiple && last !== undefined) {
       event.preventDefault()
-      pick(last)
+      pick(idOf(last))
     } else if (event.key === 'Delete' && props.allowClear) {
       event.preventDefault()
       props.onClear()
@@ -259,6 +281,7 @@ export function GridPicker(props: GridPickerProps) {
           multiple={multiple}
           value={multiple ? selected : (selected.at(0) ?? null)}
           onValueChange={handleValueChange}
+          autoHighlight
           onItemHighlighted={setHighlight}
           inputValue={query}
           onInputValueChange={handleInput}
@@ -266,6 +289,7 @@ export function GridPicker(props: GridPickerProps) {
           <Combobox.Portal container={host}>
             <Combobox.Positioner
               anchor={anchor}
+              align="start"
               collisionBoundary={props.boundary}
               sideOffset={4}
               className={cn(
@@ -278,26 +302,33 @@ export function GridPicker(props: GridPickerProps) {
                 initialFocus={inputRef}
                 finalFocus={false}
                 onPointerDown={handlePointerDown}
-                className="flex max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) flex-col gap-1 overflow-auto rounded-md bg-popover p-2 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+                className="flex max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2 overflow-auto rounded-md bg-popover p-2 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
               >
                 <div className="flex shrink-0 items-center gap-1">
-                  <Combobox.Input
-                    ref={inputRef}
-                    aria-label={props.label}
-                    aria-invalid={error !== undefined ? true : undefined}
-                    aria-describedby={
-                      error !== undefined || conflictHint !== undefined
-                        ? messageId
-                        : undefined
-                    }
-                    placeholder={labels.filterPlaceholder}
-                    onCompositionStart={startComposition}
-                    onCompositionEnd={endComposition}
-                    onKeyDown={handleKeyDown}
-                    onFocus={props.onFocusEditor}
-                    onBlur={handleBlur}
-                    className="h-control-md min-w-0 grow rounded-sm border border-input bg-card px-2 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
-                  />
+                  <div className="relative min-w-0 grow">
+                    <Combobox.Input
+                      ref={inputRef}
+                      aria-label={props.label}
+                      aria-invalid={error !== undefined ? true : undefined}
+                      aria-describedby={
+                        error !== undefined || conflictHint !== undefined
+                          ? messageId
+                          : undefined
+                      }
+                      placeholder={labels.filterPlaceholder}
+                      onCompositionStart={startComposition}
+                      onCompositionEnd={endComposition}
+                      onKeyDown={handleKeyDown}
+                      onFocus={props.onFocusEditor}
+                      onBlur={handleBlur}
+                      className="h-control-md w-full rounded-sm border border-input bg-card pr-8 pl-2 text-card-foreground placeholder:text-placeholder aria-invalid:border-invalid"
+                    />
+                    {refreshing && (
+                      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-muted-foreground">
+                        <Spinner size="sm" label={props.labels.searchingText} />
+                      </span>
+                    )}
+                  </div>
                   {props.allowClear && selected.length > 0 && (
                     <RemoveButton
                       label={labels.clearLabel}
@@ -321,14 +352,24 @@ export function GridPicker(props: GridPickerProps) {
                     {chips.map(renderChip)}
                   </div>
                 )}
-                {feedback !== undefined && (
-                  <output className="px-2 py-1 text-caption text-muted-foreground">
-                    {feedback}
+                {results.length === 0 && (
+                  <output
+                    className={cn(
+                      'px-2 py-1 text-caption',
+                      failed
+                        ? 'text-destructive-text'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {emptyText()}
                   </output>
                 )}
                 <Combobox.List
                   aria-label={props.label}
-                  className="overflow-auto"
+                  className={cn(
+                    'overflow-auto',
+                    results.length === 0 && 'hidden',
+                  )}
                 >
                   {results.map((item) => (
                     <Combobox.Item

@@ -31,6 +31,8 @@
       "<button onScrollCapture={()=>^{move()}}/>"
     ],
     "I18N-TRANSLATE <div/>": "<div ^translate=\"no\"/>",
+    "I18N-LITERAL import {Spinner} from './spinner';<Spinner size='sm'/>": "import {Spinner} from './spinner';<Spinner label=^'Save'/>",
+    "I18N-LITERAL import {Combobox} from '@base-ui/react/combobox';<Combobox.Positioner align='start'/>": "import {Combobox} from '@base-ui/react/combobox';<Combobox.Positioner align=^'Save'/>",
     "I18N-LITERAL import {Glyph} from './glyph';<Glyph size='xs'/>": "function Surface({variant}){return <span>{variant}</span>}<Surface variant=^'Save'/>"
   },
   "apps/web/src/example.tsx": {

@@ -759,20 +759,21 @@ export function reduceEditSession<Row>(
       }
     case 'pick-option': {
       const edit = snapshot.columns.at(session.columnIndex - 1)?.edit
+      if (edit?.kind !== 'options') return { state: session, effects: [] }
+      const enabled = edit.choices.some(
+        (choice) => choice.id === event.id && choice.disabled !== true,
+      )
+      if (session.kind === 'options-single' && enabled)
+        return applyPick({ ...session, draft: event.id }, edit)
+      // A disabled choice cannot be added, but one picked earlier can still be removed.
       if (
-        edit?.kind === 'options' &&
-        edit.choices.some(
-          (choice) => choice.id === event.id && choice.disabled !== true,
+        session.kind === 'options-multiple' &&
+        (enabled || session.draft.includes(event.id))
+      )
+        return applyPick(
+          { ...session, draft: toggle(session.draft, event.id) },
+          edit,
         )
-      ) {
-        if (session.kind === 'options-single')
-          return applyPick({ ...session, draft: event.id }, edit)
-        if (session.kind === 'options-multiple')
-          return applyPick(
-            { ...session, draft: toggle(session.draft, event.id) },
-            edit,
-          )
-      }
       return { state: session, effects: [] }
     }
     case 'pick-person': {

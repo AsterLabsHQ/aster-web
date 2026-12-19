@@ -41,7 +41,7 @@ export async function preparePickerState(
     await expect(agent).toBeVisible()
     await input.fill(zh ? '周' : 'Maya')
     await expect(
-      page.getByText(zh ? '正在搜索…' : 'Searching…', { exact: true }),
+      page.getByRole('status', { name: zh ? '正在搜索…' : 'Searching…' }),
     ).toBeVisible()
     await expect(agent).toBeVisible()
   } else if (state === 'failed') {
@@ -74,7 +74,6 @@ async function composition(page: Page, editor: Locator) {
     }
     await session.send('Input.insertText', { text: 'review' })
     await expect(editor).toHaveValue('review')
-    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
   } finally {
     await session.detach()
@@ -186,8 +185,8 @@ export async function checkPickers(
   await editor.dispatchEvent('focusout', { relatedTarget: null })
   await expect(editor).toBeFocused()
   await expect(editor).toHaveValue('do')
+  await expect(option('Done')).toHaveAttribute('data-highlighted')
   await checkOcclusion(page, grid, status, editor, settle)
-  await key('ArrowDown')
   await key('Enter')
   await expectActive(grid, status)
   await expect(status).toContainText('Done')
@@ -199,8 +198,16 @@ export async function checkPickers(
     await expect(status).toContainText('In review')
   }
 
+  await open('p')
+  await key('Enter')
+  await expectActive(grid, status)
+  await expect(status).toContainText('In progress')
   await open('Enter')
   await expect(option('Blocked')).toBeDisabled()
+  await editor.fill('missing')
+  await expect(page.getByText('No matches', { exact: true })).toBeVisible()
+  await key('Enter')
+  await expect(editor).toBeFocused()
   await key('Tab')
   await expectActive(grid, labels)
   await open('Enter')
@@ -260,9 +267,12 @@ export async function checkPickers(
   await expectActive(grid, owner)
   await open('Enter')
   await expect(option('Release agent')).toBeVisible()
+  const before = await option('Leo Park').boundingBox()
   await editor.fill('Maya')
-  await expect(page.getByText('Searching…', { exact: true })).toBeVisible()
-  await expect(option('Leo Park')).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Searching…' })).toBeVisible()
+  await key('Enter')
+  await expect(editor).toBeFocused()
+  expect(await option('Leo Park').boundingBox()).toEqual(before)
   await editor.fill('Leo')
   await expect(page.getByText('Search canceled', { exact: true })).toBeVisible()
   const release = button('Release latest search')

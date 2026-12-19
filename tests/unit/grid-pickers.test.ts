@@ -439,3 +439,12 @@ it('ignores unavailable options and disallowed clears', () => {
     effects: [],
   })
 })
+
+it('removes a disabled choice that was picked earlier but never adds it back', () => {
+  const c: GridPerson = { memberId: 'c', name: 'C' }
+  const opened = start(2, snapshot([a, c]))
+  const remove = { type: 'pick-option', id: 'c' } as const
+  const removed = step(opened, remove, snapshot([a, c])).state
+  expect(removed).toMatchObject({ draft: ['a'], previous: ['a', 'c'] })
+  expect(step(removed, remove, snapshot([a, c])).state).toBe(removed)
+})

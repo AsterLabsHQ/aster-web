@@ -125,13 +125,7 @@ export function Picker<Row>({
               : [session.draft]
         }
         onPick={pickPerson}
-        statusText={
-          results.phase === 'searching'
-            ? labels.person.searchingText
-            : results.phase === 'failed'
-              ? labels.person.searchErrorText
-              : undefined
-        }
+        phase={results.phase}
       />
     )
   }

@@ -94,6 +94,7 @@ function literals(file, text) {
   if (ui) {
     receivers.set('./glyph', ['Glyph'])
     receivers.set('./icon-button', ['IconFace'])
+    receivers.set('./spinner', ['Spinner'])
   }
   const source = parse(file, text)
   const { program, report, diagnostics } = source
@@ -253,8 +254,8 @@ function literals(file, text) {
       return
     if (
       ui &&
-      name === 'type' &&
-      n?.value === 'button' &&
+      ((name === 'type' && n?.value === 'button') ||
+        (name === 'align' && ['start', 'center', 'end'].includes(n?.value))) &&
       binding(tag.object ?? tag)?.from.startsWith('@base-ui/react/')
     )
       return
@@ -294,7 +295,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 67, literals)
+checkPairs('messages', 69, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
