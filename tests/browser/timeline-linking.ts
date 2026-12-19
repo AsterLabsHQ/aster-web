@@ -76,6 +76,20 @@ async function drag(page: Page, finish: boolean, english = true) {
   await expect(label).toContainText(
     finish ? 'Finish to finish' : english ? 'Finish to start' : '完成后开始',
   )
+  if (!english) {
+    await expect
+      .poll(() =>
+        label.evaluate((node) => {
+          const style = getComputedStyle(node)
+          const contentHeight =
+            node.clientHeight -
+            parseFloat(style.paddingTop) -
+            parseFloat(style.paddingBottom)
+          return Math.round(contentHeight / parseFloat(style.lineHeight))
+        }),
+      )
+      .toBe(1)
+  }
   await expect(page.locator('[data-link-draft]')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
@@ -118,7 +132,7 @@ export async function prepareLinking(
     const picker = await openPicker(page, true, english)
     await page.mouse.move(0, 0)
     await expect(
-      picker.getByRole('button', {
+      picker.getByRole('option', {
         name: english ? /Refresh the project dashboard/ : /更新项目概览/,
       }),
     ).toBeDisabled()
@@ -183,22 +197,60 @@ export async function checkLinkScroll(
 }
 
 export async function checkLinkPicker(page: Page) {
-  const picker = await openPicker(page, true)
-  const disabled = picker.getByRole('button', {
-    name: /Refresh the project dashboard/,
-  })
+  await pane(page).press('Enter')
+  await button(page.getByRole('dialog'), 'Add').nth(1).press('Enter')
+  const picker = page.getByRole('dialog', { name: 'Successors' })
+  const input = picker.getByRole('combobox', { name: 'Find a work item' })
+  const options = picker.getByRole('option')
+  const disabled = options.filter({ hasText: 'Refresh the project dashboard' })
+  async function highlighted(option: Locator) {
+    await expect(input).toBeFocused()
+    await expect
+      .poll(() =>
+        option.evaluate((node) => {
+          const doc = node.ownerDocument
+          const id = doc.activeElement?.getAttribute('aria-activedescendant')
+          return (
+            id !== undefined && id !== null && doc.getElementById(id) === node
+          )
+        }),
+      )
+      .toBe(true)
+    await expect(option).toBeInViewport()
+  }
+  await expect(input).toBeFocused()
+  await page.keyboard.type('rex')
+  await expect(options).toHaveCount(0)
+  await page.keyboard.press('Backspace')
+  await expect(options).toHaveCount(3)
   await expect(disabled).toBeDisabled()
-  await expect(disabled).toContainText('Already linked')
-  await picker.getByRole('tab', { name: 'Finish to finish' }).click()
-  await picker
-    .getByRole('textbox', { name: 'Find a work item' })
-    .fill('permissions')
-  await expect(disabled).toHaveCount(0)
-  await picker.getByRole('button', { name: /Review team permissions/ }).click()
+  await expect(disabled).toHaveAccessibleName(
+    'Task Refresh the project dashboard',
+  )
+  await expect(disabled).toHaveAccessibleDescription('Already linked')
+  await highlighted(disabled)
+  await page.keyboard.press('Enter')
+  await highlighted(disabled)
+  await page.keyboard.press('ArrowDown')
+  await highlighted(options.filter({ hasText: 'Refine search results' }))
+  await page.keyboard.press('ArrowDown')
+  const permissions = options.filter({ hasText: 'Review team permissions' })
+  await highlighted(permissions)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(
+    picker.getByRole('tab', { name: 'Finish to finish', selected: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(input).toHaveValue('re')
+  await expect(options).toHaveCount(3)
+  await highlighted(permissions)
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(pane(page)).toBeFocused()
   await expect(line(page, 'link-0-5')).toHaveAttribute('data-link-proposed', '')
-  await button(strip(page), 'Apply').click()
+  await button(strip(page), 'Apply').press('Enter')
   await page.keyboard.press('Enter')
   await expect(
     page.getByRole('dialog').getByRole('button', {
@@ -223,13 +275,24 @@ export async function checkLinkMenu(page: Page) {
     ),
   ).toHaveCount(0)
   const actions = button(dashboard, 'Dependency actions')
+  const start = page.getByRole('menuitemradio', { name: 'Finish to start' })
+  const finish = page.getByRole('menuitemradio', { name: 'Finish to finish' })
   await actions.click()
-  await page.getByRole('menuitem', { name: 'Finish to finish' }).click()
+  await expect(start).toBeChecked()
+  await expect(finish).not.toBeChecked()
+  await start.click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(card).toBeVisible()
+  await expect(strip(page)).toHaveCount(0)
+  await actions.click()
+  await finish.click()
   await expect(line(page, 'link-0-1')).toHaveAttribute('data-link-proposed', '')
   await button(strip(page), 'Apply').click()
   await page.keyboard.press('Enter')
   await expect(dashboard).toContainText('Finish to finish')
   await actions.click()
+  await expect(finish).toBeChecked()
+  await expect(start).not.toBeChecked()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await expect(line(page, 'link-0-1')).toHaveCount(0)
   await expect(strip(page)).toHaveCount(0)
@@ -245,7 +308,7 @@ export async function checkLinkRefusal(page: Page) {
   await expect(page.locator('[data-link-draft]')).toHaveCount(0)
   await expect(strip(page)).toHaveCount(0)
   const picker = await openPicker(page, false)
-  await picker.getByRole('button', { name: /Set default views/ }).click()
+  await picker.getByRole('option', { name: /Set default views/ }).click()
   await expect(strip(page)).toContainText(
     'This dependency would create a cycle.',
   )

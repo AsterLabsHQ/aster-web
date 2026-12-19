@@ -41,6 +41,19 @@ export type MenuCheckboxItemProps = {
   children: string
 }
 
+export type MenuRadioGroupProps = {
+  label: string
+  value: string
+  children: ReactNode
+}
+
+export type MenuRadioItemProps = Pick<
+  MenuItemProps,
+  'onSelect' | 'disabled' | 'children'
+> & {
+  value: string
+}
+
 const menuItem = cva(
   'flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent',
   {
@@ -184,6 +197,42 @@ export function MenuCheckboxItem({
       </span>
       <span className="min-w-0">{children}</span>
     </BaseMenu.CheckboxItem>
+  )
+}
+
+export function MenuRadioGroup({
+  label,
+  value,
+  children,
+}: MenuRadioGroupProps) {
+  return (
+    <BaseMenu.RadioGroup aria-label={label} value={value}>
+      {children}
+    </BaseMenu.RadioGroup>
+  )
+}
+
+export function MenuRadioItem({
+  value,
+  disabled = false,
+  onSelect,
+  children,
+}: MenuRadioItemProps) {
+  return (
+    <BaseMenu.RadioItem
+      value={value}
+      closeOnClick
+      disabled={disabled}
+      onClick={onSelect}
+      className={menuItem({ tone: 'default' })}
+    >
+      <span className="inline-flex size-4 shrink-0 items-center justify-center">
+        <BaseMenu.RadioItemIndicator className="inline-flex items-center justify-center">
+          <Check size="sm" />
+        </BaseMenu.RadioItemIndicator>
+      </span>
+      <span className="min-w-0">{children}</span>
+    </BaseMenu.RadioItem>
   )
 }
 

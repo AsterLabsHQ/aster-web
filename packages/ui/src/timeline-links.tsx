@@ -198,7 +198,7 @@ export function TimelineLinkLabel({
       <span
         data-link-label=""
         className={cn(
-          'absolute w-max max-w-70 rounded-xs bg-tooltip px-2 py-1 text-caption text-tooltip-foreground',
+          'absolute w-max max-w-90 rounded-xs bg-tooltip px-2 py-1 text-caption text-balance text-tooltip-foreground',
           left ? 'right-2' : 'left-2',
           below ? 'top-6' : 'bottom-6',
         )}

@@ -15,6 +15,7 @@ import {
 import {
   assertLinkKinds,
   linkDrag,
+  linkKindChange,
   needsReview,
 } from '../../packages/timeline/src/linking'
 import type {
@@ -264,6 +265,17 @@ describe('dependency editing', () => {
   const drop = { ...move, type: 'drop' } as const
   const drag = linkDrag(null, press).state
 
+  it('only changes a different kind, even when the old kind is unavailable', () => {
+    expect(linkKindChange('line', start.kind, start.kind)).toBeUndefined()
+    for (const current of [finish.kind, 'start-to-finish']) {
+      expect(linkKindChange('line', current, start.kind)).toEqual({
+        type: 'change',
+        dependencyId: 'line',
+        kind: start.kind,
+      })
+    }
+  })
+
   it('requires the start side, permits either default and rejects duplicate or unsupported kinds', () => {
     expect(assertLinkKinds([start])).toBe(start.kind)
     expect(assertLinkKinds([finish, start])).toBe(finish.kind)
@@ -348,6 +360,7 @@ describe('dependency editing', () => {
   it('blocks a dependency listed in the card even when the drawing layer is hidden', () => {
     const link = {
       dependencyId: 'line',
+      kind: start.kind,
       title: 'B',
       relationText: 'Before',
       target: { row: 1, barId: 'b' },

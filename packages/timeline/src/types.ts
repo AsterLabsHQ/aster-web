@@ -146,6 +146,7 @@ export type TimelineDependency = {
 
 export type TimelineBarLink = {
   readonly dependencyId: string
+  readonly kind: TimelineDependencyKind
   readonly editable?: boolean | undefined
   readonly title: string
   readonly relationText: string

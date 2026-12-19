@@ -1,26 +1,30 @@
-import { useGridSearch, type GridSearchSignal } from '@aster/grid'
+import {
+  isImeKeyEvent,
+  useGridSearch,
+  type GridSearchSignal,
+} from '@aster/grid'
 import {
   Menu,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   Popover,
-  Stack,
   Tabs,
   TabList,
   Tab,
-  TabPanel,
   TimelineCandidates,
-  TimelineCandidateFilter,
   type TimelineItemCardPayload,
 } from '@aster/ui'
 import { type MouseEvent, useState } from 'react'
 import type {
   TimelineBar,
+  TimelineDependencyKind,
   TimelineLinking,
   TimelineLinkChange,
   TimelineLinkCandidate,
-  TimelineDependencyKind,
 } from './types'
+import { assertLinkKinds, linkKindChange } from './linking'
 
 type Submit = (change: TimelineLinkChange, focusVisible: boolean) => void
 type PickerProps = {
@@ -39,43 +43,39 @@ function LinkPicker({ barId, side, links, submit }: PickerProps) {
     return links.search(barId, side, text, signal)
   }
   const { items, phase } = useGridSearch(query, search, candidateId)
-  function results(kind: TimelineDependencyKind) {
-    function pick(other: string, focusVisible: boolean) {
-      const from = side === 'predecessor' ? other : barId
-      const to = side === 'successor' ? other : barId
-      submit({ type: 'add', from, to, kind }, focusVisible)
-    }
-    return (
-      <TabPanel key={kind} value={kind} focusable={false}>
-        <TimelineCandidates
-          items={items}
-          phase={phase}
-          labels={links.labels}
-          onPick={pick}
-        />
-      </TabPanel>
-    )
+  const [kind, setKind] = useState<TimelineDependencyKind>(() =>
+    assertLinkKinds(links.kinds),
+  )
+  function pick(other: string, focusVisible: boolean) {
+    const from = side === 'predecessor' ? other : barId
+    const to = side === 'successor' ? other : barId
+    submit({ type: 'add', from, to, kind }, focusVisible)
+  }
+  function changeKind(value: string | null) {
+    const next = links.kinds.find((item) => item.kind === value)
+    if (next) setKind(next.kind)
   }
   return (
-    <Stack className="gap-2">
-      <TimelineCandidateFilter
-        label={links.labels.searchLabel}
+    <Tabs variant="segmented" value={kind} onValueChange={changeKind}>
+      <TimelineCandidates
+        items={items}
+        phase={phase}
+        labels={links.labels}
         query={query}
         onQuery={setQuery}
-        phase={phase}
-        searchingText={links.labels.searchingText}
-      />
-      <Tabs variant="segmented" defaultValue={links.kinds[0]?.kind}>
+        isImeKey={isImeKeyEvent}
+        onPick={pick}
+        kind={kind}
+      >
         <TabList label={links.labels.kindLabel}>
-          {links.kinds.map(({ kind, label }) => (
-            <Tab key={kind} value={kind}>
-              {label}
+          {links.kinds.map((item) => (
+            <Tab key={item.kind} value={item.kind}>
+              {item.label}
             </Tab>
           ))}
         </TabList>
-        {links.kinds.map(({ kind }) => results(kind))}
-      </Tabs>
-    </Stack>
+      </TimelineCandidates>
+    </Tabs>
   )
 }
 
@@ -127,8 +127,8 @@ export function linkActions(
       />
     )
   }
-  function menu(dependencyId: string) {
-    const { actionsLabel, removeLabel } = links.labels
+  function menu(dependencyId: string, current: string) {
+    const { actionsLabel, kindLabel, removeLabel } = links.labels
     const trigger = {
       label: actionsLabel,
       icon: 'Ellipsis',
@@ -139,17 +139,20 @@ export function linkActions(
     }
     function relation({ label, kind }: TimelineLinking['kinds'][number]) {
       function change(event: MouseEvent<HTMLElement>) {
-        submit({ type: 'change', dependencyId, kind }, event.detail === 0)
+        const request = linkKindChange(dependencyId, current, kind)
+        if (request) submit(request, event.detail === 0)
       }
       return (
-        <MenuItem key={kind} onSelect={change}>
+        <MenuRadioItem key={kind} value={kind} onSelect={change}>
           {label}
-        </MenuItem>
+        </MenuRadioItem>
       )
     }
     return (
       <Menu trigger={trigger} label={actionsLabel} align="end">
-        {links.kinds.map(relation)}
+        <MenuRadioGroup label={kindLabel} value={current}>
+          {links.kinds.map(relation)}
+        </MenuRadioGroup>
         <MenuSeparator />
         <MenuItem tone="destructive" onSelect={remove}>
           {removeLabel}

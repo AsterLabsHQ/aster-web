@@ -9,6 +9,15 @@ import type {
   TimelineProposal,
 } from './types'
 
+export function linkKindChange(
+  dependencyId: string,
+  current: string,
+  kind: TimelineDependencyKind,
+): TimelineLinkChange | undefined {
+  if (current === kind) return undefined
+  return { type: 'change', dependencyId, kind }
+}
+
 export function needsReview(
   change: TimelineProposal['change'],
   proposal: TimelineProposal,

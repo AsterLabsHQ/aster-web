@@ -1052,6 +1052,7 @@ type TimelineDependency = {
 // Replaces the plain `dependencies` text of TimelineBarDetail.
 type TimelineBarLink = {
   readonly dependencyId: string
+  readonly kind: TimelineDependencyKind
   readonly title: string // the other bar
   readonly relationText: string // such as "Finish to start, 2 days later"
   readonly violatedText?: string | undefined
@@ -1335,7 +1336,7 @@ readonly proposed?: boolean | undefined // TimelineDependency only
 ### Dragging a link
 
 - Mouse and pen only. Hovering an editable bar shows a round handle 6 px after its end, with a 16 px target that never covers the resize zone. All kinds that can be created start at the end of the predecessor, so there is one handle.
-- A drag draws a line from the handle to the pointer. Over another editable bar, the line snaps to it: to its start on the first half, and to its end on the second half if `kinds` has `finish-to-finish`. A milestone has one side. The target bar gets a 2 px `ring` outline, and a label shows `formatDraft`.
+- A drag draws a line from the handle to the pointer. Over another editable bar, the line snaps to it: to its start on the first half, and to its end on the second half if `kinds` has `finish-to-finish`. A milestone has one side. The target bar gets a 2 px `ring` outline, and a label shows `formatDraft`. The label grows to 22.5 rem and balances longer text across lines.
 - The bar itself, bars that are not editable and bars already linked to this one in either direction are no targets. The pointer shows `not-allowed` over them.
 - The calendar scrolls near all four edges, faster closer to the edge.
 - Dropping on a target calls `onChange`. Dropping elsewhere, `Escape`, a lost or canceled pointer and a new `resultKey` end the drag without a call.
@@ -1343,7 +1344,8 @@ readonly proposed?: boolean | undefined // TimelineDependency only
 ### Without a drag
 
 - The detail card of an editable bar has an **Add** button beside the labels of both lists. It opens a picker with `search`, the kinds as a segmented control, and the disabled reason under candidates that cannot be linked. Picking one calls `onChange`, closes the card and focuses the pane.
-- Every editable link in the card has a menu with the kinds and **Remove**.
+- The filter is a combobox. Typing highlights the first match. The arrow keys move the highlight, including to disabled items. The reason is the disabled item's accessible description. Enter picks the highlighted match, or the first enabled match if there is a query and no highlight. Neither Enter nor a click can pick a disabled item or an earlier result during a search. Changing the kind above the list keeps the query, results and highlight.
+- Every editable link in the card has a menu with radio items for the kinds and **Remove**. The item matching `TimelineBarLink.kind` is checked. If the kind is absent, none is checked. Choosing the checked item closes the menu without a request.
 - Lines never take the pointer. A dependency is changed from the card of either bar.
 
 ### Drawing
@@ -1355,4 +1357,4 @@ readonly proposed?: boolean | undefined // TimelineDependency only
 
 - **Story `Linking`**: the plan of `Reschedule` with linking, a pair that the server refuses as a cycle, and one link that is not editable.
 - **Unit tests** for the targets, the side of a drop, the drag state, `needsReview` with link changes, and the new assertions.
-- **Browser flow in three engines**: add by dragging to both sides, scroll down while dragging, cancel, add through the picker, change the kind, remove, and a refusal.
+- **Browser flow in three engines**: add by dragging to both sides, scroll down while dragging, cancel, add through the picker with the keyboard, check and change the kind, remove, and a refusal.

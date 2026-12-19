@@ -5,7 +5,6 @@ import { Combobox } from '@base-ui/react/combobox'
 import {
   Fragment,
   useId,
-  useState,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -13,11 +12,8 @@ import {
 import { AgentAvatar, Avatar } from './avatar'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
-import {
-  isNativeComposing,
-  leftEditor,
-  type GridTextEditorProps,
-} from './grid-editor'
+import { leftEditor, type GridTextEditorProps } from './grid-editor'
+import { usePickerFilter, keepOpen } from './picker-filter'
 import { useScope } from './scope'
 import { Spinner } from './spinner'
 import { Tag } from './tag'
@@ -140,13 +136,6 @@ function selectedItems(props: GridPickerProps) {
   return props.selected.flatMap((id) => choices.get(id) ?? [])
 }
 
-function keepOpen(
-  _open: boolean,
-  details: Combobox.Root.OpenChangeEventDetails,
-) {
-  details.cancel()
-}
-
 export function GridPickerAnchor({
   anchorRef,
 }: Pick<GridPickerProps, 'anchorRef'>) {
@@ -158,8 +147,6 @@ export function GridPickerAnchor({
 export function GridPicker(props: GridPickerProps) {
   const { host } = useScope()
   const { anchor, anchorRef } = props
-  const [composing, setComposing] = useState(false)
-  const [highlight, setHighlight] = useState<string>()
   const messageId = useId()
   const { labels, multiple, query, error, conflictHint, inputRef } = props
   const selected =
@@ -193,7 +180,7 @@ export function GridPicker(props: GridPickerProps) {
   }
 
   function handleValueChange(next: string | string[] | null) {
-    if (next === null) return
+    if (searching || next === null) return
     if (typeof next === 'string') {
       pick(next)
       return
@@ -205,45 +192,24 @@ export function GridPicker(props: GridPickerProps) {
     if (changed !== undefined) pick(changed)
   }
 
-  function handleInput(
-    next: string,
-    details: Combobox.Root.ChangeEventDetails,
-  ) {
-    if (details.reason === 'input-change') props.onQuery(next)
+  function pickFirst() {
+    const first = results.find(
+      (item) => !('disabled' in item && item.disabled === true),
+    )
+    if (first) pick(idOf(first))
   }
-  function startComposition() {
-    setComposing(true)
-  }
-  function endComposition() {
-    setComposing(false)
-  }
+  const { input, keyDown, start, end, setHighlight } = usePickerFilter(
+    props,
+    searching,
+    pickFirst,
+  )
   function handleBlur(event: FocusEvent<HTMLInputElement>) {
     if (leftEditor(event)) props.onBlurEditor()
   }
   function handleKeyDown(
     event: Parameters<NonNullable<Combobox.Input.Props['onKeyDown']>>[0],
   ) {
-    event.stopPropagation()
-    const ime = composing || isNativeComposing(event) || props.isImeKey(event)
-    const filtering = query.trim() !== ''
-    const selecting =
-      event.key === 'Enter' && (filtering || highlight !== undefined)
-    props.onEditorKey(event, ime || selecting)
-    if (ime || event.defaultPrevented) {
-      event.preventBaseUIHandler()
-      return
-    }
-    if (selecting && filtering && (searching || highlight === undefined)) {
-      event.preventDefault()
-      event.preventBaseUIHandler()
-      const first = results.find(
-        (item) => !('disabled' in item && item.disabled === true),
-      )
-      // Never pick an earlier match while the current search is still running.
-      if (!searching && first) pick(idOf(first))
-      return
-    }
-    if (query !== '') return
+    if (!keyDown(event) || query !== '') return
     const last = chips.at(-1)
     if (event.key === 'Backspace' && multiple && last !== undefined) {
       event.preventDefault()
@@ -289,10 +255,11 @@ export function GridPicker(props: GridPickerProps) {
           multiple={multiple}
           value={multiple ? selected : (selected.at(0) ?? null)}
           onValueChange={handleValueChange}
+          filteredItems={results.map(idOf)}
           autoHighlight
           onItemHighlighted={setHighlight}
           inputValue={query}
-          onInputValueChange={handleInput}
+          onInputValueChange={input}
         >
           <Combobox.Portal container={host}>
             <Combobox.Positioner
@@ -324,8 +291,8 @@ export function GridPicker(props: GridPickerProps) {
                           : undefined
                       }
                       placeholder={labels.filterPlaceholder}
-                      onCompositionStart={startComposition}
-                      onCompositionEnd={endComposition}
+                      onCompositionStart={start}
+                      onCompositionEnd={end}
                       onKeyDown={handleKeyDown}
                       onFocus={props.onFocusEditor}
                       onBlur={handleBlur}

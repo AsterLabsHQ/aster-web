@@ -354,6 +354,7 @@ function makeBar(
     { length: seed === 0 ? 0 : seed === 1 ? 5 : 1 },
     (_, index) => ({
       dependencyId: id + '-' + String(index),
+      kind: 'finish-to-start' as const,
       title: t('gridRecord', {
         id: String(seed === 1 ? 2001 + index : 2000 + seed),
       }),
@@ -531,6 +532,7 @@ function releaseBar(
   function linked(link: TimelineDependency, other: TimelineEndpoint) {
     return {
       dependencyId: link.id,
+      kind: link.kind,
       editable: link.editable,
       title:
         other.row === undefined
@@ -1879,16 +1881,19 @@ export const Linking: Story = {
     const add = await within(card).findAllByRole('button', { name: 'Add' })
     await userEvent.click(pick(add, 1))
     const picker = await canvas.findByRole('dialog', { name: 'Successors' })
-    const disabled = await within(picker).findByRole('button', {
+    const disabled = await within(picker).findByRole('option', {
       name: /Refresh the project dashboard/,
     })
-    await expect(disabled).toBeDisabled()
+    await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+    await expect(disabled).toHaveAccessibleDescription('Already linked')
+    await userEvent.click(disabled)
+    await expect(picker).toBeVisible()
     await userEvent.type(
-      within(picker).getByRole('textbox', { name: 'Find a work item' }),
+      within(picker).getByRole('combobox', { name: 'Find a work item' }),
       'permissions',
     )
     await userEvent.click(
-      await within(picker).findByRole('button', {
+      await within(picker).findByRole('option', {
         name: /Review team permissions/,
       }),
     )

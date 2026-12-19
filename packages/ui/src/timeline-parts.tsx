@@ -35,6 +35,7 @@ type LinkTarget = { readonly row: number; readonly barId: string }
 type CardLink = {
   readonly editable?: boolean | undefined
   readonly dependencyId: string
+  readonly kind: string
   readonly title: string
   readonly relationText: string
   readonly violatedText?: string | undefined
@@ -72,7 +73,7 @@ export type TimelineItemCardPayload = {
     | {
         readonly predecessor: ReactNode
         readonly successor: ReactNode
-        readonly menu: (id: string) => ReactNode
+        readonly menu: (id: string, kind: string) => ReactNode
       }
     | undefined
   readonly predecessorsLabel: string
@@ -362,7 +363,7 @@ function DetailLinks({
 }: {
   label: string
   add: ReactNode
-  menu: ((id: string) => ReactNode) | undefined
+  menu: ((id: string, kind: string) => ReactNode) | undefined
   links: readonly CardLink[]
   empty: string
   onFollowLink: FollowLink
@@ -391,7 +392,9 @@ function DetailLinks({
             <TimelineLinkRow
               key={link.dependencyId}
               menu={
-                link.editable === true ? menu?.(link.dependencyId) : undefined
+                link.editable === true
+                  ? menu?.(link.dependencyId, link.kind)
+                  : undefined
               }
               title={link.title}
               target={link.target}

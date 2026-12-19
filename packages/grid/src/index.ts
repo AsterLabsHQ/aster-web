@@ -1,4 +1,5 @@
 export { createHistory, invertCells } from './history'
+export { isImeKeyEvent } from './editing'
 export { useGridSearch } from './person-search'
 export { Grid } from './grid'
 export {
