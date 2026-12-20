@@ -113,9 +113,11 @@ export function DetailDrawer({
   const focusRequested = useEffectEvent(() => {
     if (open) focusDrawer()
   })
+  // Base UI waits for the next frame to set the first focus. A key pressed
+  // before that would still go to the list.
   useLayoutEffect(() => {
     focusRequested()
-  }, [itemKey, focusRequest])
+  }, [itemKey, focusRequest, popup.node])
 
   function change(nextOpen: boolean, details: Drawer.Root.ChangeEventDetails) {
     if (details.reason === 'escape-key' && !focused) {
