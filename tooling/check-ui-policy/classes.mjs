@@ -309,7 +309,7 @@ export function classes(
       parentOf(owner).type === 'ExportNamedDeclaration'
     )
   }
-  function columnFade(attr) {
+  function forbiddenFade(attr) {
     if (
       file !== 'packages/ui/src/board-parts.tsx' ||
       attr.type !== 'JSXAttribute'
@@ -327,9 +327,19 @@ export function classes(
     let owner = tag
     while (owner && owner.type !== 'FunctionDeclaration')
       owner = parentOf(owner)
+    if (!owner || parentOf(owner).type !== 'ExportNamedDeclaration')
+      return false
+    if (owner.id?.name === 'BoardColumnFrame') return true
+    if (tag.name.name !== 'div') return false
+    const marker =
+      owner.id?.name === 'BoardLaneFrame'
+        ? 'data-board-lane-actions'
+        : owner.id?.name === 'BoardCell'
+          ? 'data-board-cell'
+          : undefined
     return (
-      owner?.id?.name === 'BoardColumnFrame' &&
-      parentOf(owner).type === 'ExportNamedDeclaration'
+      marker !== undefined &&
+      tag.attributes.some((a) => a.name?.name === marker)
     )
   }
   function inspect(
@@ -364,7 +374,7 @@ export function classes(
         const id = utilityRule(
           token,
           rounded,
-          token === 'motion-safe:transition-opacity' && columnFade(n)
+          token === 'motion-safe:transition-opacity' && forbiddenFade(n)
             ? { ...context, dataSurfaceBan: false }
             : context,
         )

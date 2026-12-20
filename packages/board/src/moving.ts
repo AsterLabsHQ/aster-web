@@ -1,4 +1,48 @@
-import type { BoardCard, BoardMove, BoardProps } from './types'
+import type {
+  BoardCard,
+  BoardMove,
+  BoardProps,
+  BoardList,
+  BoardTargets,
+} from './types'
+import { listKey, listOf, listCount, sameList } from './lists'
+
+export function commonOrigin(
+  ids: readonly string[],
+  locate: BoardProps['locateCard'],
+): Partial<BoardList> {
+  const first = ids.at(0)
+  const at = first === undefined ? undefined : locate(first)
+  if (!at) return {}
+  let columnId: string | undefined = at.columnId
+  let laneId = at.laneId
+  for (const id of ids) {
+    const other = locate(id)
+    if (other?.columnId !== columnId) columnId = undefined
+    if (other?.laneId !== laneId) laneId = undefined
+    if (columnId === undefined && laneId === undefined) break
+  }
+  return {
+    ...(columnId === undefined ? {} : { columnId }),
+    ...(laneId === undefined ? {} : { laneId }),
+  }
+}
+
+export function targetReason(
+  targets: BoardTargets | undefined,
+  { columnId, laneId }: Partial<BoardList>,
+  own: Partial<BoardList>,
+) {
+  if (!targets) return
+  if (columnId !== undefined && columnId !== own.columnId) {
+    const column = targets.columns.get(columnId)
+    if (column !== undefined && column !== 'allowed') return column.reason
+  }
+  if (laneId !== undefined && laneId !== own.laneId) {
+    const lane = targets.lanes?.get(laneId)
+    if (lane !== undefined && lane !== 'allowed') return lane.reason
+  }
+}
 
 type Slot = { index: number; start: number; end: number }
 type Read = (index: number) => string | undefined
@@ -35,20 +79,26 @@ export function dropAt(
   count: number,
   read: Read,
   ids: ReadonlySet<string>,
+  shown = count,
 ): { line: number; place: BoardMove['place'] } | undefined {
   if (!count) return { line: 0, place: { kind: 'start' } }
   // The active row can be mounted far outside the current window.
   const next = items.findIndex((item) => y < (item.start + item.end) / 2)
   const above = next === 0 ? undefined : items.at(next === -1 ? -1 : next - 1)
   const below = next === -1 ? undefined : items.at(next)
-  if ((!above && below?.index !== 0) || (!below && above?.index !== count - 1))
+  if ((!above && below?.index !== 0) || (!below && above?.index !== shown - 1))
     return
   if (above && below && above.index + 1 !== below.index) return
   const line =
     above && below
       ? (above.end + below.start) / 2
       : (above?.end ?? below?.start)
-  const place = placeAt(below?.index ?? count, count, read, ids)
+  const place = placeAt(
+    below?.index ?? shown,
+    count,
+    (index) => (index < shown ? read(index) : undefined),
+    ids,
+  )
   if (place && line !== undefined) return { line, place }
 }
 
@@ -64,17 +114,22 @@ export function stepMove(
     board.pending?.has(id) === true
   )
     return
-  const { columnId, index } = origin
-  const column = board.columns.find((item) => item.id === columnId)
-  if (!column || index + direction < 0 || index + direction >= column.count)
+  const { index } = origin
+  const to = listOf(origin)
+  const count = listCount(board, to)
+  if (
+    count === undefined ||
+    index + direction < 0 ||
+    index + direction >= count
+  )
     return
   const place = placeAt(
     index + (direction < 0 ? -1 : 2),
-    column.count,
-    (i) => board.getCard(columnId, i)?.id,
+    count,
+    (i) => board.getCard(to, i)?.id,
     new Set([id]),
   )
-  if (place) return { cardIds: [id], toColumn: columnId, place }
+  if (place) return { cardIds: [id], to, place }
 }
 
 function knownPosition(
@@ -84,10 +139,10 @@ function knownPosition(
 ) {
   const position = board.locateCard(id) ?? original.locateCard(id)
   if (!position) return
-  const { columnId, index } = position
-  const column = board.columns.find((c) => c.id === columnId)
-  if (!column || index < 0 || index >= column.count) return
-  const card = board.getCard(columnId, index)
+  const { index } = position
+  const count = listCount(board, position)
+  if (count === undefined || index < 0 || index >= count) return
+  const card = board.getCard(listOf(position), index)
   if (card === undefined || card.id === id) return position
 }
 export function dragValid(
@@ -114,7 +169,7 @@ export function moveCards(
   const cards = new Map<string, BoardCard>()
   for (const id of ids) {
     const at = board.locateCard(id)
-    const card = at && board.getCard(at.columnId, at.index)
+    const card = at && board.getCard(listOf(at), at.index)
     if (card?.id === id) cards.set(id, card)
   }
   return cards
@@ -131,12 +186,49 @@ function lowerBound(values: readonly number[], index: number) {
   return low
 }
 
+function projectTotals(
+  board: BoardProps,
+  origins: readonly Position[],
+  to: BoardList,
+): BoardProps {
+  const changes = new Map<string, number>()
+  const cells = new Map<string, Map<string, number>>()
+  function change({ columnId, laneId }: BoardList, delta: number) {
+    changes.set(columnId, (changes.get(columnId) ?? 0) + delta)
+    if (laneId === undefined) return
+    const row = cells.get(laneId) ?? new Map<string, number>()
+    row.set(columnId, (row.get(columnId) ?? 0) + delta)
+    cells.set(laneId, row)
+  }
+  for (const at of origins) change(at, -1)
+  change(to, origins.length)
+  const columns = board.columns.map((column) => {
+    const delta = changes.get(column.id)
+    return delta !== undefined && delta !== 0
+      ? { ...column, count: column.count + delta }
+      : column
+  })
+  if (!board.lanes) return { ...board, columns }
+  const lanes = board.lanes.map((lane) => {
+    const row = cells.get(lane.id)
+    if (!row) return lane
+    const counts = new Map(lane.counts)
+    let count = lane.count
+    for (const [id, delta] of row) {
+      counts.set(id, (counts.get(id) ?? 0) + delta)
+      count += delta
+    }
+    return { ...lane, count, counts }
+  })
+  return { ...board, columns, lanes }
+}
+
 // Store only the holes left by moving cards. Windows stay in server coordinates.
 export type Projection = BoardProps & {
   pending?: ReadonlySet<string>
   sourcePosition?: (at: Position) => Position | undefined
   sourceRange?: (
-    column: string,
+    list: BoardList,
     from: number,
     to: number,
   ) => { first: number; last: number }
@@ -147,9 +239,10 @@ export function projectBoard(
   cards: ReadonlyMap<string, BoardCard>,
   original: Pick<BoardProps, 'locateCard'> = board,
 ): Projection {
-  const { cardIds, toColumn, place } = move
-  const target = board.columns.find((column) => column.id === toColumn)
-  if (!target) return board
+  const { cardIds, to: destination, place } = move
+  const count = listCount(board, destination)
+  if (count === undefined) return board
+  const target = listKey(destination)
   const locate = (id: string) => knownPosition(board, original, id)
   const removed = new Map<string, number[]>()
   const inserted = new Map<string, number>()
@@ -159,9 +252,10 @@ export function projectBoard(
     const origin = locate(id)
     if (!origin) return board
     origins.push(origin)
-    const holes = removed.get(origin.columnId) ?? []
+    const key = listKey(origin)
+    const holes = removed.get(key) ?? []
     holes.push(origin.index)
-    removed.set(origin.columnId, holes)
+    removed.set(key, holes)
   }
   const gaps = new Map<string, number[]>()
   for (const [id, holes] of removed) {
@@ -171,88 +265,82 @@ export function projectBoard(
       holes.map((index, i) => index - i),
     )
   }
-  let boundary = place.kind === 'end' ? target.count : 0
+  let boundary = place.kind === 'end' ? count : 0
   if (place.kind === 'between') {
     const before = place.before === undefined ? undefined : locate(place.before)
     const after = place.after === undefined ? undefined : locate(place.after)
-    if (before?.columnId === toColumn) boundary = before.index
-    else if (after?.columnId === toColumn) boundary = after.index + 1
+    if (before && sameList(before, destination)) boundary = before.index
+    else if (after && sameList(after, destination)) boundary = after.index + 1
     else return board
   }
-  const start = boundary - lowerBound(removed.get(toColumn) ?? [], boundary)
+  const start = boundary - lowerBound(removed.get(target) ?? [], boundary)
   const end = start + cardIds.length
-  function sourceIndex(column: string, index: number) {
-    if (column === toColumn && index >= start) {
+  function sourceIndex(list: BoardList, index: number) {
+    const key = listKey(list)
+    if (key === target && index >= start) {
       if (index < end) return
       index -= cardIds.length
     }
-    return index + lowerBound(gaps.get(column) ?? [], index + 1)
+    return index + lowerBound(gaps.get(key) ?? [], index + 1)
   }
-  function sourceRange(column: string, from: number, to: number) {
-    if (column === toColumn) {
+  function sourceRange(list: BoardList, from: number, to: number) {
+    if (sameList(list, destination)) {
       if (from >= start && from < end) from = end
       if (to > start && to <= end) to = start
     }
     if (from >= to) return { first: 0, last: 0 }
     return {
-      first: sourceIndex(column, from) ?? 0,
-      last: (sourceIndex(column, to - 1) ?? -1) + 1,
+      first: sourceIndex(list, from) ?? 0,
+      last: (sourceIndex(list, to - 1) ?? -1) + 1,
     }
   }
   return {
-    ...board,
-    sourcePosition({ columnId, index }) {
-      const i = sourceIndex(columnId, index)
+    ...projectTotals(board, origins, destination),
+    sourcePosition(position) {
+      const { index } = position
+      const i = sourceIndex(position, index)
       const at =
-        i === undefined ? origins.at(index - start) : { columnId, index: i }
+        i === undefined ? origins.at(index - start) : { ...position, index: i }
       if (at) return board.sourcePosition?.(at) ?? at
     },
-    sourceRange(column, from, to) {
-      const range = sourceRange(column, from, to)
-      return board.sourceRange?.(column, range.first, range.last) ?? range
+    sourceRange(list, from, to) {
+      const range = sourceRange(list, from, to)
+      return board.sourceRange?.(list, range.first, range.last) ?? range
     },
-    columns: board.columns.map((column) => ({
-      ...column,
-      count:
-        column.count -
-        (removed.get(column.id)?.length ?? 0) +
-        (column.id === toColumn ? cardIds.length : 0),
-    })),
     locateCard(id) {
       const offset = inserted.get(id)
-      if (offset !== undefined)
-        return { columnId: toColumn, index: start + offset }
+      if (offset !== undefined) return { ...destination, index: start + offset }
       const at = board.locateCard(id)
       if (!at) return
       const index =
-        at.index - lowerBound(removed.get(at.columnId) ?? [], at.index)
+        at.index - lowerBound(removed.get(listKey(at)) ?? [], at.index)
       return {
-        columnId: at.columnId,
+        ...at,
         index:
-          at.columnId === toColumn && index >= start
+          sameList(at, destination) && index >= start
             ? index + cardIds.length
             : index,
       }
     },
-    getCard(column, index) {
-      const source = sourceIndex(column, index)
-      if (source !== undefined) return board.getCard(column, source)
+    getCard(list, index) {
+      const source = sourceIndex(list, index)
+      if (source !== undefined) return board.getCard(list, source)
       const id = cardIds.at(index - start)
       if (id === undefined) return
       const at = locate(id)
-      return (at && board.getCard(at.columnId, at.index)) ?? cards.get(id)
+      return (at && board.getCard(listOf(at), at.index)) ?? cards.get(id)
     },
-    onRangeChange(column, from, to) {
-      const { first, last } = sourceRange(column, from, to)
-      board.onRangeChange(column, first, last)
+    onRangeChange(list, from, to) {
+      const { first, last } = sourceRange(list, from, to)
+      board.onRangeChange(list, first, last)
     },
-    async cardIds(column, from, to, signal) {
-      const { first, last } = sourceRange(column, from, to)
+    async cardIds(list, from, to, signal) {
+      const { first, last } = sourceRange(list, from, to)
       const source =
-        first < last ? await board.cardIds(column, first, last, signal) : []
+        first < last ? await board.cardIds(list, first, last, signal) : []
       const ids: string[] = []
       for (let index = from; index < to; index++) {
-        const at = sourceIndex(column, index)
+        const at = sourceIndex(list, index)
         const id =
           at === undefined ? cardIds.at(index - start) : source.at(at - first)
         if (id === undefined) throw Error('BOARD_RANGE_INCOMPLETE')
@@ -292,11 +380,11 @@ export function waitingMove(
     const pending = board.pending
     const edge =
       place.before !== undefined ? board.locateCard(place.before) : undefined
-    const column = board.columns.find((c) => c.id === move.toColumn)
+    const count = listCount(board, move.to)
     if (
       edge &&
       pending &&
-      column &&
+      count !== undefined &&
       place.after !== undefined &&
       pending.has(place.after) &&
       place.before !== undefined &&
@@ -305,8 +393,8 @@ export function waitingMove(
       // Both neighbors may leave together if a batch is refused.
       outer = placeAt(
         edge.index,
-        column.count,
-        (i) => board.getCard(column.id, i)?.id,
+        count,
+        (i) => board.getCard(move.to, i)?.id,
         new Set([...pending, ...cardIds]),
       )
       if (outer?.kind === 'between') {
@@ -344,9 +432,9 @@ export function projectMoves(
       source.locateCard(id) ?? knownPosition(source, saved, id),
   }
   for (const { move, cards, outer } of queue) {
-    const { place, toColumn } = move
+    const { place, to } = move
     const lost = (id?: string) =>
-      id === undefined || board.locateCard(id)?.columnId !== toColumn
+      id === undefined || !sameList(board.locateCard(id), to)
     const useOuter =
       outer !== undefined &&
       place.kind === 'between' &&
@@ -363,28 +451,26 @@ export function projectMoves(
 
 export function sameOrder(
   board: BoardProps,
-  { cardIds, toColumn, place }: BoardMove,
+  { cardIds, to, place }: BoardMove,
 ) {
   const first = cardIds.at(0)
   if (first === undefined) return false
   const at = board.locateCard(first)
-  if (!at || at.columnId !== toColumn) return false
+  if (!at || !sameList(at, to)) return false
   if (place.kind === 'sorted')
-    return cardIds.every((id) => board.locateCard(id)?.columnId === toColumn)
-  if (
-    !cardIds.every((id, i) => board.getCard(toColumn, at.index + i)?.id === id)
-  )
+    return cardIds.every((id) => sameList(board.locateCard(id), to))
+  if (!cardIds.every((id, i) => board.getCard(to, at.index + i)?.id === id))
     return false
   const end = at.index + cardIds.length
   if (place.kind !== 'between')
     return place.kind === 'start'
       ? at.index === 0
-      : end === board.columns.find((c) => c.id === toColumn)?.count
+      : end === listCount(board, to)
   return (
     (place.before !== undefined &&
-      board.getCard(toColumn, end)?.id === place.before) ||
+      board.getCard(to, end)?.id === place.before) ||
     (place.after !== undefined &&
       at.index > 0 &&
-      board.getCard(toColumn, at.index - 1)?.id === place.after)
+      board.getCard(to, at.index - 1)?.id === place.after)
   )
 }

@@ -1,4 +1,4 @@
-import type { BoardMove } from '@aster/board'
+import type { BoardList, BoardMove } from '@aster/board'
 import type { DisplayRow } from '@aster/grid'
 import {
   compareDates,
@@ -435,96 +435,169 @@ function placeCards(
   return place.kind === 'end' ? [...rows, ...moved] : [...moved, ...rows]
 }
 
+export function boardListKey({ columnId, laneId }: BoardList) {
+  return JSON.stringify({ columnId, laneId })
+}
+
+function boardGroups(
+  items: readonly WorkItem[],
+  field: string,
+  context: Ordering,
+) {
+  const groups = groupRows(items, field, context)
+  const values = new Map<string, { title: string; members: WorkItem[] }>()
+  if (field === 'status') {
+    for (const { id, label } of context.statuses)
+      values.set(id, { title: label, members: [] })
+  }
+  for (const [key, { first, members }] of groups) {
+    const id =
+      field === 'owner'
+        ? (first.owner[0] ?? key)
+        : field === 'status'
+          ? (first.status[0] ?? key)
+          : key
+    values.set(id, { title: describe(first, field, context), members })
+  }
+  return values
+}
+
 export function boardResult(
   rows: readonly WorkItem[],
   query: ViewQuery,
   context: Context & Ordering,
 ) {
   const field = query.group[0] ?? 'status'
+  const laneField = query.group[1]
   const items = evaluate(rows, query, context)
-  const groups = groupRows(items, field, context)
+  const groups = boardGroups(items, field, context)
+  const laneGroups =
+    laneField === undefined ? undefined : boardGroups(items, laneField, context)
   const compare = rowOrder(query.sort, context)
-  const data = new Map<string, WorkItem[]>()
-  const columns: { id: string; title: string; count: number }[] = []
-  function add(id: string, title: string, members: WorkItem[]) {
-    members.sort(compare)
-    data.set(id, members)
+  const data = new Map<string, { list: BoardList; members: WorkItem[] }>()
+  const byRow = new Map<WorkItem, string>()
+  const columns = Array.from(groups, ([id, { title, members }]) => {
+    for (const row of members) byRow.set(row, id)
     return { id, title, count: members.length }
-  }
-  if (field === 'status') {
-    for (const status of context.statuses) {
-      const entry = groups.find(
-        ([, bucket]) => bucket.first.status[0] === status.id,
-      )
-      columns.push(add(status.id, status.label, entry?.[1].members ?? []))
+  })
+  function add(members: WorkItem[], laneId?: string) {
+    const counts = new Map<string, number>()
+    for (const row of members.toSorted(compare)) {
+      const columnId = byRow.get(row)
+      if (columnId === undefined) throw Error('BOARD_COLUMN_MISSING')
+      const list = laneId === undefined ? { columnId } : { columnId, laneId }
+      const key = boardListKey(list)
+      const entry = data.get(key)
+      if (entry) entry.members.push(row)
+      else data.set(key, { list, members: [row] })
+      counts.set(columnId, (counts.get(columnId) ?? 0) + 1)
     }
+    return counts
   }
-  for (const [key, { first, members }] of groups) {
-    if (field === 'status' && first.status.length) continue
-    columns.push(
-      add(
-        field === 'owner' ? (first.owner[0] ?? key) : key,
-        describe(first, field, context),
-        members,
-      ),
-    )
-  }
-  function read(columnId: string, start: number, end: number) {
-    return data.get(columnId)?.slice(start, end) ?? []
+  const lanes =
+    laneGroups &&
+    Array.from(laneGroups, ([id, { title, members }]) => ({
+      id,
+      title,
+      count: members.length,
+      counts: add(members, id),
+    }))
+  if (!laneGroups) for (const { members } of groups.values()) add(members)
+  function read(list: BoardList, start: number, end: number) {
+    return data.get(boardListKey(list))?.members.slice(start, end) ?? []
   }
   function forbidden(id: string) {
     return field === 'status' && id === 'blocked'
   }
-  function move({ cardIds, toColumn, place }: BoardMove) {
-    if (forbidden(toColumn)) return 'forbidden'
-    if (field === 'status' && toColumn === 'review' && cardIds.includes('3'))
-      return 'reviewer'
-    const target = data.get(toColumn)
-    if (!target) return 'changed'
+  function unavailable(id: string) {
+    return laneField === 'owner' && id === 'drew'
+  }
+  function move({ cardIds, to, place }: BoardMove) {
+    const { columnId, laneId } = to
+    const column = groups.get(columnId)
+    const lane = laneId === undefined ? undefined : laneGroups?.get(laneId)
+    if (!column || ((laneField !== undefined || laneId !== undefined) && !lane))
+      return 'changed'
+    const target = data.get(boardListKey(to))?.members ?? []
     const source = new Map(rows.map((row) => [row.id, row]))
     const moved: WorkItem[] = []
     for (const id of cardIds) {
       const row = source.get(id)
       if (!row) return 'changed'
-      moved.push(changeGroup(row, field, toColumn, target[0]))
+      if (forbidden(columnId) && row.status[0] !== columnId) return 'forbidden'
+      if (
+        field === 'status' &&
+        columnId === 'review' &&
+        id === '3' &&
+        row.status[0] !== columnId
+      )
+        return 'reviewer'
+      let next = changeGroup(row, field, columnId, column.members[0])
+      if (lane && laneField !== undefined && laneId !== undefined) {
+        if (unavailable(laneId) && row.owner[0] !== laneId) return 'unavailable'
+        next = changeGroup(next, laneField, laneId, lane.members[0])
+      }
+      moved.push(next)
       source.delete(id)
     }
     return placeCards([...source.values()], moved, place, target) ?? 'changed'
   }
   return {
     field,
+    laneField,
     columns,
+    lanes,
     read,
     move,
-    async targets(reason: string, signal: SearchSignal) {
+    async targets(
+      errors: { forbidden: string; unavailable: string },
+      signal: SearchSignal,
+    ) {
       const targets = await requestList(
         () =>
           columns.map(
-            ({ id }) => [id, forbidden(id) ? { reason } : 'allowed'] as const,
+            ({ id }) =>
+              [
+                id,
+                forbidden(id) ? { reason: errors.forbidden } : 'allowed',
+              ] as const,
           ),
         signal,
       )
-      return new Map(targets)
+      const columnsMap = new Map(targets)
+      if (!lanes) return { columns: columnsMap }
+      return {
+        columns: columnsMap,
+        lanes: new Map(
+          lanes.map(
+            ({ id }) =>
+              [
+                id,
+                unavailable(id) ? { reason: errors.unavailable } : 'allowed',
+              ] as const,
+          ),
+        ),
+      }
     },
     locate(
       ids: ReadonlySet<string>,
-      deliver: (id: string, index: number, row: WorkItem) => void,
+      deliver: (list: BoardList, index: number, row: WorkItem) => void,
     ) {
-      for (const [id, members] of data) {
+      for (const { list, members } of data.values()) {
         for (const [index, row] of members.entries()) {
-          if (ids.has(row.id)) deliver(id, index, row)
+          if (ids.has(row.id)) deliver(list, index, row)
         }
       }
     },
     itemCount: items.length,
     cardIds: (
-      columnId: string,
+      list: BoardList,
       start: number,
       end: number,
       signal: SearchSignal,
     ) => {
       return requestList(
-        () => read(columnId, start, end).map((row) => row.id),
+        () => read(list, start, end).map((row) => row.id),
         signal,
       )
     },
@@ -532,12 +605,15 @@ export function boardResult(
 }
 
 export function locateCard(
-  windows: ReadonlyMap<string, ReadonlyMap<number, { readonly id: string }>>,
+  windows: ReadonlyMap<
+    string,
+    { list: BoardList; cards: ReadonlyMap<number, { readonly id: string }> }
+  >,
   id: string,
 ) {
-  for (const [columnId, cards] of windows) {
+  for (const { list, cards } of windows.values()) {
     for (const [index, card] of cards) {
-      if (card.id === id) return { columnId, index }
+      if (card.id === id) return { ...list, index }
     }
   }
 }

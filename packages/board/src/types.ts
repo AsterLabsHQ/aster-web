@@ -6,9 +6,18 @@ import type {
 } from '@aster/ui'
 export type { BoardCard, BoardColumn }
 export type { BoardFact } from '@aster/ui'
+export type BoardList = {
+  readonly columnId: string
+  readonly laneId?: string
+}
+type Permissions = ReadonlyMap<string, { readonly reason: string } | 'allowed'>
+export type BoardTargets = {
+  readonly columns: Permissions
+  readonly lanes?: Permissions
+}
 export type BoardMove = {
   readonly cardIds: readonly string[]
-  readonly toColumn: string
+  readonly to: BoardList
   readonly place:
     | { readonly kind: 'sorted' }
     | { readonly kind: 'start' | 'end' }
@@ -28,16 +37,24 @@ export type BoardMovingLabels = {
   readonly moved: (key: string, column: string) => string
 }
 
-export type BoardProps = {
+export type BoardLane = Omit<BoardColumn, 'limit'> & {
+  readonly counts: ReadonlyMap<string, number>
+}
+
+export type BoardProps = (
+  | {
+      readonly lanes: readonly BoardLane[]
+      readonly onLaneToggle: (id: string) => void
+    }
+  | { readonly lanes?: never; readonly onLaneToggle?: never }
+) & {
   readonly moving?:
     | {
         readonly order: 'manual' | 'sorted'
         readonly targets: (
           cardIds: readonly string[],
           signal: SearchSignal,
-        ) => Promise<
-          ReadonlyMap<string, { readonly reason: string } | 'allowed'>
-        >
+        ) => Promise<BoardTargets>
         readonly onMove: (
           move: BoardMove,
           settle: (result: 'accepted' | 'refused') => void,
@@ -49,19 +66,19 @@ export type BoardProps = {
   readonly resultKey: string
   readonly columns: readonly BoardColumn[]
   readonly cardIds: (
-    columnId: string,
+    list: BoardList,
     start: number,
     end: number,
     signal: SearchSignal,
   ) => Promise<readonly string[]>
   readonly locateCard: (
     id: string,
-  ) => { readonly columnId: string; readonly index: number } | undefined
-  readonly getCard: (columnId: string, index: number) => BoardCard | undefined // undefined: loading
-  readonly onRangeChange: (columnId: string, start: number, end: number) => void
+  ) => (BoardList & { readonly index: number }) | undefined
+  readonly getCard: (list: BoardList, index: number) => BoardCard | undefined // undefined: loading
+  readonly onRangeChange: (list: BoardList, start: number, end: number) => void
   readonly onOpen: (cardId: string) => void
   readonly onColumnToggle: (columnId: string) => void
-  readonly onAdd?: ((columnId: string) => void) | undefined
+  readonly onAdd?: ((preset: Partial<BoardList>) => void) | undefined
   readonly selection: GridSelection
   readonly onSelectionChange: (selection: GridSelection) => void
   readonly bulkBar?: GridBulkBar | undefined

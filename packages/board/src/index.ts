@@ -1,6 +1,9 @@
 export { Board } from './board'
 export type {
   BoardProps,
+  BoardLane,
+  BoardList,
+  BoardTargets,
   BoardCard,
   BoardColumn,
   BoardFact,

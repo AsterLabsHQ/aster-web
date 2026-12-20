@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import {
+  commonOrigin,
+  targetReason,
   dragValid,
   dropAt,
   moveCards,
@@ -9,7 +11,11 @@ import {
   waitingMove,
   sameOrder,
 } from '../../packages/board/src/moving'
-import type { BoardProps, BoardMove } from '../../packages/board/src/types'
+import type {
+  BoardProps,
+  BoardMove,
+  BoardList,
+} from '../../packages/board/src/types'
 
 const slots = [
   { index: 0, start: 0, end: 80 },
@@ -85,7 +91,7 @@ function source(right = 'efg'): BoardProps {
       collapsed: false,
       addable: false,
     })),
-    getCard(column, index) {
+    getCard({ columnId: column }, index) {
       const id = data.get(column)?.at(index)
       if (id !== undefined)
         return { id, title: id, key: id, type: 'task', facts: [] }
@@ -96,8 +102,9 @@ function source(right = 'efg'): BoardProps {
         if (index >= 0) return { columnId, index }
       }
     },
-    cardIds: vi.fn((column: string, start: number, end: number) =>
-      Promise.resolve(Array.from(data.get(column)?.slice(start, end) ?? '')),
+    cardIds: vi.fn(
+      ({ columnId: column }: BoardList, start: number, end: number) =>
+        Promise.resolve(Array.from(data.get(column)?.slice(start, end) ?? '')),
     ),
     onRangeChange: vi.fn(),
     onOpen: vi.fn(),
@@ -105,6 +112,7 @@ function source(right = 'efg'): BoardProps {
     selection: { mode: 'some', ids: new Set() },
     onSelectionChange: vi.fn(),
     labels: {
+      showMore: () => '',
       loading: '',
       empty: '',
       unassigned: '',
@@ -135,12 +143,12 @@ it('steps one place in manual order without wrapping or crossing columns', () =>
   expect(stepMove(board, 'a', -1)).toBeUndefined()
   expect(stepMove(board, 'b', -1)).toEqual({
     cardIds: ['b'],
-    toColumn: 'left',
+    to: { columnId: 'left' },
     place: { kind: 'start' },
   })
   expect(stepMove(board, 'b', 1)).toEqual({
     cardIds: ['b'],
-    toColumn: 'left',
+    to: { columnId: 'left' },
     place: { kind: 'between', after: 'c', before: 'd' },
   })
   expect(stepMove(board, 'c', 1)?.place).toEqual({ kind: 'end' })
@@ -173,7 +181,7 @@ it('never removes a replacement from the old slot after an external deletion', (
   const replacement = {
     ...board,
     locateCard: () => undefined,
-    getCard: () => board.getCard('left', 1),
+    getCard: () => board.getCard({ columnId: 'left' }, 1),
   }
   expect(dragValid(replacement, ['a'], board)).toBe(false)
   expect(
@@ -185,11 +193,11 @@ it('never removes a replacement from the old slot after an external deletion', (
   ).toBe(false)
   const view = projectBoard(
     replacement,
-    { cardIds: ['a'], toColumn: 'right', place: { kind: 'start' } },
+    { cardIds: ['a'], to: { columnId: 'right' }, place: { kind: 'start' } },
     moveCards(board, ['a']),
     board,
   )
-  expect(view.getCard('left', 0)?.id).toBe('b')
+  expect(view.getCard({ columnId: 'left' }, 0)?.id).toBe('b')
   expect(view.columns.map((c) => c.count)).toEqual([4, 3])
 })
 
@@ -197,7 +205,7 @@ it('maps windows and ids around a sparse selection, including a move within the 
   const board = source()
   const move: BoardMove = {
     cardIds: ['b', 'd', 'f'],
-    toColumn: 'right',
+    to: { columnId: 'right' },
     place: { kind: 'between', after: 'e', before: 'g' },
   }
   const view = projectBoard(board, move, moveCards(board, move.cardIds))
@@ -208,23 +216,23 @@ it('maps windows and ids around a sparse selection, including a move within the 
   ] as const) {
     for (const [index, id] of Array.from(order).entries()) {
       expect(view.locateCard(id)).toEqual({ columnId: column, index })
-      expect(view.getCard(column, index)?.id).toBe(id)
+      expect(view.getCard({ columnId: column }, index)?.id).toBe(id)
     }
     for (let start = 0; start < order.length; start++) {
       for (let end = start + 1; end <= order.length; end++) {
-        expect(await view.cardIds(column, start, end, signal)).toEqual(
-          Array.from(order.slice(start, end)),
-        )
+        expect(
+          await view.cardIds({ columnId: column }, start, end, signal),
+        ).toEqual(Array.from(order.slice(start, end)))
       }
     }
   }
-  view.onRangeChange('left', 0, 2)
-  view.onRangeChange('right', 1, 4)
-  view.onRangeChange('right', 3, 5)
+  view.onRangeChange({ columnId: 'left' }, 0, 2)
+  view.onRangeChange({ columnId: 'right' }, 1, 4)
+  view.onRangeChange({ columnId: 'right' }, 3, 5)
   expect(vi.mocked(board.onRangeChange).mock.calls).toEqual([
-    ['left', 0, 3],
-    ['right', 0, 0],
-    ['right', 2, 3],
+    [{ columnId: 'left' }, 0, 3],
+    [{ columnId: 'right' }, 0, 0],
+    [{ columnId: 'right' }, 2, 3],
   ])
 })
 
@@ -238,13 +246,13 @@ it('retains a pending card after its source window closes', () => {
   for (const kind of ['start', 'end', 'sorted'] as const) {
     const view = projectBoard(
       evicted,
-      { cardIds: ['a'], toColumn: 'right', place: { kind } },
+      { cardIds: ['a'], to: { columnId: 'right' }, place: { kind } },
       moveCards(board, ['a']),
       board,
     )
     const index = kind === 'end' ? 3 : 0
     expect(view.locateCard('a')).toEqual({ columnId: 'right', index })
-    expect(view.getCard('right', index)?.id).toBe('a')
+    expect(view.getCard({ columnId: 'right' }, index)?.id).toBe('a')
     expect(view.columns.map((c) => c.count)).toEqual([3, 4])
   }
 })
@@ -252,15 +260,16 @@ it('retains a pending card after its source window closes', () => {
 function gap(id: string, after = 'e', before = 'f'): BoardMove {
   return {
     cardIds: [id],
-    toColumn: 'right',
+    to: { columnId: 'right' },
     place: { kind: 'between', after, before },
   }
 }
 function order(board: BoardProps) {
   return board.columns.map((c) =>
-    Array.from({ length: c.count }, (_, i) => board.getCard(c.id, i)?.id).join(
-      '',
-    ),
+    Array.from(
+      { length: c.count },
+      (_, i) => board.getCard({ columnId: c.id }, i)?.id,
+    ).join(''),
   )
 }
 it('projects two submissions into one gap and reports the underlying server window', async () => {
@@ -269,8 +278,13 @@ it('projects two submissions into one gap and reports the underlying server wind
   const second = waitingMove(projectMoves(board, [first]), gap('b'))
   const view = projectMoves(board, [first, second])
   expect(order(view)).toEqual(['cd', 'eabfg'])
-  expect(view.sourceRange?.('right', 1, 4)).toEqual({ first: 1, last: 2 })
-  expect(await view.cardIds('right', 0, 5, signal)).toEqual(Array.from('eabfg'))
+  expect(view.sourceRange?.({ columnId: 'right' }, 1, 4)).toEqual({
+    first: 1,
+    last: 2,
+  })
+  expect(await view.cardIds({ columnId: 'right' }, 0, 5, signal)).toEqual(
+    Array.from('eabfg'),
+  )
   expect(stepMove(view, 'a', 1)).toBeUndefined()
   expect(stepMove(view, 'b', 1)).toBeUndefined()
   expect(stepMove(view, 'c', 1)?.place).toEqual({ kind: 'end' })
@@ -296,7 +310,11 @@ it('rebases both moves on new data and retains the remaining move after acceptan
 it('skips only provably unchanged orders', () => {
   const board = source()
   const same = (ids: string, place: BoardMove['place']) =>
-    sameOrder(board, { cardIds: Array.from(ids), toColumn: 'left', place })
+    sameOrder(board, {
+      cardIds: Array.from(ids),
+      to: { columnId: 'left' },
+      place,
+    })
   expect(same('b', { kind: 'between', after: 'a', before: 'c' })).toBe(true)
   expect(same('bc', { kind: 'between', after: 'a', before: 'd' })).toBe(true)
   expect(same('cb', { kind: 'between', after: 'a', before: 'd' })).toBe(false)
@@ -308,7 +326,7 @@ it('skips only provably unchanged orders', () => {
   expect(
     sameOrder(
       { ...board, getCard: () => undefined },
-      { cardIds: ['a'], toColumn: 'left', place: { kind: 'start' } },
+      { cardIds: ['a'], to: { columnId: 'left' }, place: { kind: 'start' } },
     ),
   ).toBe(false)
 })
@@ -323,8 +341,12 @@ it('keeps server coordinates when eviction precedes refusal', async () => {
     locateCard: () => undefined,
   }
   const view = projectMoves(evicted, [second])
-  expect(await view.cardIds('left', 0, 3, signal)).toEqual(Array.from('acd'))
-  expect(await view.cardIds('right', 0, 4, signal)).toEqual(Array.from('ebfg'))
+  expect(await view.cardIds({ columnId: 'left' }, 0, 3, signal)).toEqual(
+    Array.from('acd'),
+  )
+  expect(await view.cardIds({ columnId: 'right' }, 0, 4, signal)).toEqual(
+    Array.from('ebfg'),
+  )
 })
 it('retains the gap when both neighbors leave in a refused batch', () => {
   const board = source()
@@ -332,4 +354,171 @@ it('retains the gap when both neighbors leave in a refused batch', () => {
   const second = waitingMove(projectMoves(board, [first]), gap('c', 'a', 'b'))
   expect(order(projectMoves(board, [first, second]))).toEqual(['d', 'eacbfg'])
   expect(order(projectMoves(board, [second]))).toEqual(['abd', 'ecfg'])
+})
+
+const topLeft = { columnId: 'left', laneId: 'top' }
+const bottomLeft = { columnId: 'left', laneId: 'bottom' }
+const bottomRight = { columnId: 'right', laneId: 'bottom' }
+
+function swimlanes(): BoardProps {
+  const board = source()
+  const rows = [
+    { list: topLeft, ids: 'ab' },
+    { list: { columnId: 'right', laneId: 'top' }, ids: 'ef' },
+    { list: bottomLeft, ids: 'cd' },
+    { list: bottomRight, ids: 'g' },
+  ]
+  function cell(list: BoardList) {
+    return rows.find(
+      (row) =>
+        row.list.columnId === list.columnId && row.list.laneId === list.laneId,
+    )?.ids
+  }
+  return {
+    ...board,
+    lanes: ['top', 'bottom'].map((id) => ({
+      id,
+      title: id,
+      collapsed: false,
+      addable: false,
+      count: id === 'top' ? 4 : 3,
+      counts: new Map([
+        ['left', 2],
+        ['right', id === 'top' ? 2 : 1],
+      ]),
+    })),
+    onLaneToggle: vi.fn(),
+    locateCard(id) {
+      for (const { list, ids } of rows) {
+        const index = ids.indexOf(id)
+        if (index >= 0) return { ...list, index }
+      }
+    },
+    getCard(list, index) {
+      const id = cell(list)?.at(index)
+      if (id !== undefined)
+        return { id, key: id, title: id, type: 'task', facts: [] }
+    },
+    cardIds: (list, start, end) =>
+      Promise.resolve(Array.from(cell(list)?.slice(start, end) ?? '')),
+  }
+}
+
+it('checks only changed fields, with column refusals first', () => {
+  const { locateCard } = swimlanes()
+  const targets = {
+    columns: new Map([['left', { reason: 'column' }]]),
+    lanes: new Map([['bottom', { reason: 'lane' }]]),
+  }
+  expect(commonOrigin(['a', 'c'], locateCard)).toEqual({ columnId: 'left' })
+  expect(commonOrigin(['g', 'c'], locateCard)).toEqual({ laneId: 'bottom' })
+  expect(commonOrigin(['g', 'a'], locateCard)).toEqual({})
+  const reason = (ids: string) =>
+    targetReason(targets, bottomLeft, commonOrigin(Array.from(ids), locateCard))
+  expect(reason('e')).toBe('column')
+  expect(reason('g')).toBe('column')
+  expect(reason('a')).toBe('lane')
+  expect(reason('cd')).toBeUndefined()
+  expect(reason('ac')).toBe('lane')
+  expect(reason('gc')).toBe('column')
+  expect(targetReason(undefined, bottomLeft, {})).toBeUndefined()
+})
+
+it('drops below Show more after the last stationary shown card', () => {
+  const loaded = vi.fn((i: number) => 'abcde'.at(i))
+  expect(dropAt(slots, 420, 400, loaded, new Set(), 4)).toEqual({
+    line: 314,
+    place: { kind: 'between', after: 'd' },
+  })
+  expect(dropAt(slots, 420, 400, loaded, new Set(['d']), 4)).toEqual({
+    line: 314,
+    place: { kind: 'between', after: 'c' },
+  })
+  expect(loaded.mock.calls).toEqual([[3], [3], [2]])
+  expect(dropAt(slots, 420, 400, () => undefined, new Set(), 4)).toBeUndefined()
+})
+
+it('keeps manual steps and unchanged-order checks inside one cell', () => {
+  const board = swimlanes()
+  expect(stepMove(board, 'c', 1)).toEqual({
+    cardIds: ['c'],
+    to: bottomLeft,
+    place: { kind: 'end' },
+  })
+  expect(stepMove(board, 'd', 1)).toBeUndefined()
+  for (const kind of ['sorted', 'end'] as const) {
+    expect(
+      sameOrder(board, { cardIds: ['b'], to: topLeft, place: { kind } }),
+    ).toBe(true)
+    expect(
+      sameOrder(board, { cardIds: ['b'], to: bottomLeft, place: { kind } }),
+    ).toBe(false)
+  }
+})
+
+it('projects a batch across both fields, mapping ranges and counts by cell', async () => {
+  const board = swimlanes()
+  const move: BoardMove = {
+    cardIds: ['a', 'c', 'e'],
+    to: bottomRight,
+    place: { kind: 'start' },
+  }
+  const view = projectMoves(board, [waitingMove(board, move)])
+  expect(view.columns.map((c) => c.count)).toEqual([2, 5])
+  expect(
+    view.lanes?.map((l) => [
+      l.count,
+      l.counts.get('left'),
+      l.counts.get('right'),
+    ]),
+  ).toEqual([
+    [2, 1, 1],
+    [5, 1, 4],
+  ])
+  expect(await view.cardIds(bottomRight, 0, 4, signal)).toEqual([
+    'a',
+    'c',
+    'e',
+    'g',
+  ])
+  expect(view.locateCard('c')).toEqual({ ...bottomRight, index: 1 })
+  expect(view.sourcePosition?.({ ...bottomRight, index: 1 })).toEqual({
+    ...bottomLeft,
+    index: 0,
+  })
+  expect(view.getCard(bottomLeft, 0)?.id).toBe('d')
+  expect(view.getCard(topLeft, 0)?.id).toBe('b')
+  view.onRangeChange(topLeft, 0, 1)
+  view.onRangeChange(bottomRight, 0, 4)
+  expect(vi.mocked(board.onRangeChange).mock.calls).toEqual([
+    [topLeft, 1, 2],
+    [bottomRight, 0, 1],
+  ])
+})
+
+it('keeps a later move if its pending neighbor returns to another lane of the same column', async () => {
+  const board = swimlanes()
+  const first = waitingMove(board, {
+    cardIds: ['a'],
+    to: bottomLeft,
+    place: { kind: 'start' },
+  })
+  const second = waitingMove(projectMoves(board, [first]), {
+    cardIds: ['g'],
+    to: bottomLeft,
+    place: { kind: 'between', after: 'a', before: 'c' },
+  })
+  const both = projectMoves(board, [first, second])
+  expect(await both.cardIds(bottomLeft, 0, 4, signal)).toEqual([
+    'a',
+    'g',
+    'c',
+    'd',
+  ])
+  const later = projectMoves(board, [second])
+  expect(await later.cardIds(bottomLeft, 0, 3, signal)).toEqual(['g', 'c', 'd'])
+  expect(later.pending).toEqual(new Set(['g']))
+  expect(
+    await projectMoves(board, [first]).cardIds(bottomLeft, 0, 3, signal),
+  ).toEqual(['a', 'c', 'd'])
 })

@@ -59,24 +59,26 @@ type BoardCard = {
   readonly agentText?: string | undefined // set while an agent works on the item
 }
 
+type BoardList = { readonly columnId: string; readonly laneId?: string }
+
 type BoardProps = {
   readonly label: string
   readonly resultKey: string
   readonly columns: readonly BoardColumn[]
   readonly cardIds: (
-    columnId: string,
+    list: BoardList,
     start: number,
     end: number,
     signal: SearchSignal,
   ) => Promise<readonly string[]>
   readonly locateCard: (
     id: string,
-  ) => { columnId: string; index: number } | undefined
-  readonly getCard: (columnId: string, index: number) => BoardCard | undefined // undefined: loading
-  readonly onRangeChange: (columnId: string, start: number, end: number) => void
+  ) => (BoardList & { readonly index: number }) | undefined
+  readonly getCard: (list: BoardList, index: number) => BoardCard | undefined // undefined: loading
+  readonly onRangeChange: (list: BoardList, start: number, end: number) => void
   readonly onOpen: (cardId: string) => void
   readonly onColumnToggle: (columnId: string) => void
-  readonly onAdd?: ((columnId: string) => void) | undefined
+  readonly onAdd?: ((preset: Partial<BoardList>) => void) | undefined
   readonly selection: GridSelection
   readonly onSelectionChange: (selection: GridSelection) => void
   readonly bulkBar?: GridBulkBar | undefined
@@ -151,7 +153,7 @@ The board is one tab stop for the cards. `Shift+Tab` from there reaches only the
 ```ts
 type BoardMove = {
   readonly cardIds: readonly string[]
-  readonly toColumn: string
+  readonly to: BoardList
   readonly place:
     | { readonly kind: 'sorted' }
     | { readonly kind: 'start' | 'end' }
@@ -171,7 +173,7 @@ readonly moving?: {
   readonly targets: (
     cardIds: readonly string[],
     signal: SearchSignal,
-  ) => Promise<ReadonlyMap<string, { readonly reason: string } | 'allowed'>>
+  ) => Promise<BoardTargets>
   readonly onMove: (
     move: BoardMove,
     settle: (result: 'accepted' | 'refused') => void,
@@ -207,33 +209,24 @@ type BoardLane = {
   readonly collapsed: boolean
   readonly addable: boolean
 }
-type BoardList = { readonly columnId: string; readonly laneId?: string }
-
-// BoardProps: every function that names a list of cards takes a BoardList
+// BoardProps adds these together
 readonly lanes?: readonly BoardLane[]
 readonly onLaneToggle?: (id: string) => void
-readonly getCard: (list: BoardList, index: number) => BoardCard | undefined
-readonly cardIds: (list: BoardList, start: number, end: number, signal: SearchSignal) => Promise<readonly string[]>
-readonly locateCard: (id: string) => (BoardList & { readonly index: number }) | undefined
-readonly onRangeChange: (list: BoardList, start: number, end: number) => void
-readonly onAdd: (preset: { readonly columnId?: string; readonly laneId?: string }) => void
 
-// BoardMove names a list too, and the targets of a move have two independent parts
-readonly to: BoardList // in place of toColumn
 type BoardTargets = {
   readonly columns: ReadonlyMap<string, { readonly reason: string } | 'allowed'>
   readonly lanes?: ReadonlyMap<string, { readonly reason: string } | 'allowed'>
 }
 ```
 
-`lanes` and `onLaneToggle` come together, as one type with both or neither.
+`lanes` and `onLaneToggle` come together, as one type with both or neither. Add is optional in both layouts. It receives a column preset in a column header and a lane preset in a lane header. Supply `labels.showMore(count)` for the next batch.
 
 ### Layout
 
 - **One scroll element** for both directions. The row of column headers stays at the top, on `background`. Below it, the header of the current lane stays at the top of its lane. Its content stays at the left edge while the board moves sideways.
 - **A lane header** is 36 px high with a `border` line above it: a chevron, the mark, the title, the count, and Add at the end of the group, not at the end of the board. The space between two lanes is 16 px.
 - **A cell** is a column of cards without a box. An empty cell stays empty: a text in each one would repeat itself over the whole board.
-- **A cell shows its first 10 cards,** then a ghost button "Show 20 more" with the number that remains. One long cell must not push the next lane out of reach. The board keeps the number per cell until `resultKey` changes.
+- **A cell shows its first 10 cards,** then a ghost button such as "Show 20 more". One long cell must not push the next lane out of reach. Each press reveals up to 20 cards. The label gives the number the press will reveal. The board keeps the number per cell until `resultKey` changes.
 - **A collapsed lane** is its header. **A collapsed column** is a strip through all lanes. Its header shows the mark and an expand button with the title as a hint, and each cell shows its count.
 - The count and the limit of a column header are those of the whole column.
 
@@ -241,7 +234,7 @@ type BoardTargets = {
 
 - Lanes are virtual, and so are columns. A mounted lane holds all shown cards of its visible columns in normal flow, so nothing inside a lane shifts when a card is measured. The lane is measured, with an overscan of one.
 - The first visible lane keeps its pixel when lanes above it change, arrive or leave. Inside a lane a change moves only the cards below it in the same cell. The rule for the reading position of a single card belongs to boards without lanes, because several columns share one scroll position here.
-- The board asks for `onRangeChange` of a cell when its lane mounts, with the shown number of cards.
+- The board reports the shown range of each mounted cell through `onRangeChange`. Leaving the window or closing the lane reports an empty range.
 
 ### Keyboard and accessibility
 
@@ -267,7 +260,7 @@ Each lane is a `group` named by its title and count. Each cell with cards is a `
 - A cell accepts a drop when its column and its lane both do. The reason of the column comes first. A card's own column and own lane never need permission.
 - A forbidden lane fades as a forbidden column does. A collapsed lane opens after 600 ms under the pointer, like a collapsed column.
 - A drop below the last shown card, when there are more, goes directly after that card.
-- `Alt+ArrowUp` and `Alt+ArrowDown` stay inside the cell. The menu "Move to" offers the columns. The field of the lane changes in the detail drawer or the bulk bar, which search among many values.
+- `Alt+ArrowUp` and `Alt+ArrowDown` stay inside the cell. In a board with lanes, "Move to" moves the active card to another column in the same lane. This keeps a selection from several lanes from changing its lane field. Drag to move the whole selection. The field of the lane changes in the detail drawer or the bulk bar, which search among many values.
 
 ### Stories and tests
 

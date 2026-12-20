@@ -4,7 +4,7 @@ import {
   type WindowItem,
   type WindowPosition,
 } from '@aster/grid'
-import type { BoardProps } from './types'
+import type { BoardList, BoardProps } from './types'
 
 type ReadingWindow = {
   readonly items: readonly Pick<WindowItem, 'index' | 'start' | 'end'>[]
@@ -71,20 +71,20 @@ export function rangeReporter() {
     id: string,
     range: Bounds | null,
     count: number,
-    report: (id: string, start: number, end: number) => void,
+    report: BoardProps['onRangeChange'],
     source?: (
-      id: string,
+      list: BoardList,
       start: number,
       end: number,
     ) => { first: number; last: number },
   ) => {
     const visible = cardRange(range, count)
-    const mapped = source?.(id, visible.start, visible.end)
+    const mapped = source?.({ columnId: id }, visible.start, visible.end)
     const next = mapped ? { start: mapped.first, end: mapped.last } : visible
     const last = previous.get(id)
     if (last?.start === next.start && last.end === next.end) return
     previous.set(id, next)
-    report(id, next.start, next.end)
+    report({ columnId: id }, next.start, next.end)
   }
 }
 

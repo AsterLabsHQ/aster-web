@@ -427,6 +427,7 @@ Join the selected dates into a continuous band, rounding the ends of each week a
 - Columns are workflow nodes, option values or people on `background`, without a box of their own.
 - A card is the unit. It shows the key with the priority, the title, the fields of the view, and the person with one note. It has no buttons.
 - Dragged cards stay in place at reduced opacity. The picture uses `shadow-overlay`. A `ring` line marks a manual gap. A `rounded-lg` outline in `ring` sits 4 px outside a sorted column where space allows. Forbidden columns fade to 60% opacity over `duration-fast` and explain why in a tooltip.
+- Swimlanes share one scroller. The column headings and the current lane heading stick on opaque `background`. A lane heading uses `h-control-lg`, a top `border` and a left-aligned disclosure with the mark, title, count and optional Add. Closed columns show muted count strips.
 - [The board](board.md) specifies sizes, states and behavior.
 
 ### Comments and activity
