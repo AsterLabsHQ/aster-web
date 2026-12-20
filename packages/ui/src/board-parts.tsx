@@ -795,6 +795,13 @@ export function BoardCell({
     forbidden: boolean
     more?: ReactNode
   }) {
+  // Focus events from the portalled move menu also reach the list.
+  function focus(event: FocusEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) onFocus()
+  }
+  function blur(event: FocusEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) onBlur()
+  }
   return (
     <div
       ref={ref}
@@ -817,12 +824,8 @@ export function BoardCell({
                 label={label}
                 activeDescendant={activeDescendant}
                 active={active}
-                onFocus={(event) => {
-                  if (event.target === event.currentTarget) onFocus()
-                }}
-                onBlur={(event) => {
-                  if (event.target === event.currentTarget) onBlur()
-                }}
+                onFocus={focus}
+                onBlur={blur}
               >
                 {children}
               </WindowPart>
@@ -1272,7 +1275,7 @@ const overlay = cva(
     variants: {
       kind: {
         picture: 'z-popover rounded-md shadow-overlay',
-        line: 'z-sticky h-0.5 rounded-xs bg-ring',
+        line: 'z-popover h-0.5 rounded-xs bg-ring',
       },
     },
   },

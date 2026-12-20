@@ -103,6 +103,10 @@ export async function boardPicture(
         .toEqual([280, 92])
     }
     if (state === 'swimlanes-drag') {
+      await page
+        .getByRole('button', { name: /Cleo|初夏/, expanded: false })
+        .click()
+      await expect(card(page, 10)).toBeVisible()
       await beginDrag(page, 1)
       await moveTo(page, 6)
       await expect(
@@ -493,14 +497,18 @@ async function remove(
   await check(updated)
 }
 
+async function pauseBoard(page: Page) {
+  await page.clock.install({ time: new Date('2026-12-10T00:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-12-10T01:00:00Z'))
+}
+
 async function paused(page: Page, book: string, story: string) {
   await page.setViewportSize(
     story === 'moving'
       ? { width: 1312, height: 720 }
       : { width: 480, height: 520 },
   )
-  await page.clock.install({ time: new Date('2026-12-10T00:00:00Z') })
-  await page.clock.pauseAt(new Date('2026-12-10T01:00:00Z'))
+  await pauseBoard(page)
   await openForm(page, book, 'board--' + story)
   const list = firstColumn(page)
   await expect(list).toBeVisible()
@@ -1517,6 +1525,171 @@ async function laneMove(page: Page, book: string) {
   await page.mouse.up()
   await placed(page, 1, /^Planned Ben 2$/, 1)
   await expect(card(page, 1)).toHaveAccessibleName(/Ben/)
+  await expect(
+    page.locator('output').filter({ hasText: /^WEB-1 moved to Planned, Ben$/ }),
+  ).toBeAttached()
+}
+
+async function laneOnly(page: Page, book: string) {
+  await openLanes(page, book)
+  await beginDrag(page, 1)
+  await moveTo(page, 5)
+  await atStart(page, 5)
+  await page.mouse.up()
+  await placed(page, 1, /^In progress Ben 2$/, 1)
+  await expect(card(page, 1)).toHaveAccessibleName(/Ben/)
+  await expect(
+    page.locator('output').filter({ hasText: /^WEB-1 moved to Ben$/ }),
+  ).toBeAttached()
+}
+
+async function laneEmpty(page: Page, book: string) {
+  await openLanes(page, book)
+  await page.getByRole('button', { name: /^Cleo /, expanded: false }).click()
+  await expect(card(page, 10)).toBeVisible()
+  const cleo = page.getByRole('group', { name: /^Cleo / })
+  const review = list(page, /^In review Cleo /)
+  const cell = cleo.locator('[data-board-cell]').nth(2)
+  await expect(review).toHaveCount(0)
+  await expect(cell).toBeEmpty()
+  const target = await bounds(cell)
+  await beginDrag(page, 1)
+  await page.mouse.move(
+    target.x + target.width / 2,
+    target.y + target.height / 2,
+  )
+  const line = await bounds(page.locator('[data-board-drop=line]'))
+  expect(line.x).toBeCloseTo(target.x, 0)
+  expect(line.y).toBeCloseTo(target.y, 0)
+  expect(line.width).toBeCloseTo(target.width, 0)
+  await page.mouse.up()
+  await placed(page, 1, /^In review Cleo 1$/, 1)
+  const planned = list(page, /^Planned Cleo /)
+  await planned.focus()
+  await active(planned, /^WEB-10\b/)
+  await page.keyboard.press('ArrowRight')
+  await active(review, /^WEB-1\b/)
+}
+
+async function laneMenuSelection(page: Page, book: string) {
+  await pauseBoard(page)
+  await openLanes(page, book)
+  await card(page, 1).click({ modifiers: ['Control'] })
+  await card(page, 5).click({ modifiers: ['Control'] })
+  const bar = page.getByRole('toolbar')
+  await expect(bar).toContainText('2 selected')
+  await page.keyboard.press('m')
+  await item(page, 'In review').click()
+  const ava = /^In review Ava 2$/
+  const ben = /^In review Ben 2$/
+  await expect(list(page, ava).locator('[data-moving]')).toContainText('WEB-1')
+  await expect(list(page, ben).locator('[data-moving]')).toContainText('WEB-5')
+  // A second request would still be waiting after the first reply.
+  await page.clock.fastForward(420)
+  await placed(page, 1, ava, 1)
+  await placed(page, 5, ben, 1)
+  await expect(bar).toContainText('2 selected')
+  await expect(
+    list(page, ava).getByRole('option', { selected: true }),
+  ).toHaveAccessibleName(/^WEB-1\b.*Ava/)
+  await expect(
+    list(page, ben).getByRole('option', { selected: true }),
+  ).toHaveAccessibleName(/^WEB-5\b.*Ben/)
+  await active(list(page, ben), /^WEB-5\b/)
+}
+
+async function laneEviction(page: Page, book: string) {
+  await openLanes(page, book)
+  await card(page, 1).click({ modifiers: ['Control'] })
+  await page.keyboard.press('Control+End')
+  const last = list(page, /^In review Unassigned /)
+  await active(last, /^WEB-882\b/)
+  await expect(card(page, 1)).toHaveCount(0)
+  await page.keyboard.press('Space')
+  await page.keyboard.press('m')
+  await expect(item(page, 'Planned')).toBeEnabled()
+  await pauseBoard(page)
+  await item(page, 'Planned').click()
+  await active(list(page, /^Planned Unassigned /), /^WEB-882\b/)
+  await page.keyboard.press('Control+Home')
+  const first = list(page, /^Planned Ava /)
+  await expect(first.locator('[data-moving]')).toContainText('WEB-1')
+  await active(first, /^WEB-1\b/)
+  await page.clock.fastForward(420)
+  await placed(page, 1, /^Planned Ava /, 1)
+  await expect(
+    first.getByRole('option', { selected: true }),
+  ).toHaveAccessibleName(/^WEB-1\b/)
+  await active(first, /^WEB-1\b/)
+  await expect(page.getByRole('toolbar')).toContainText('2 selected')
+}
+
+async function laneMenuLimit(page: Page, book: string) {
+  await openLanes(page, book)
+  await showMore(page).click()
+  await active(longList(page), /^WEB-27\b/)
+  await card(page, 17).click({ modifiers: ['Control'] })
+  await card(page, 27).click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('toolbar')).toContainText('11 selected')
+  await page.keyboard.press('m')
+  await expect(item(page, 'Planned')).toBeFocused()
+  await page.keyboard.press('Enter')
+  const target = /^Planned Eve 12$/
+  await placed(page, 27, target, 11)
+  await active(list(page, target), /^WEB-27\b/)
+  await expect(
+    list(page, target).getByRole('option', { selected: true }),
+  ).toHaveCount(11)
+}
+
+async function dragAcrossCenter(page: Page, destination: Locator) {
+  const from = await bounds(surface(page, 1))
+  const to = await bounds(destination)
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2)
+  const line = page.locator('[data-board-drop=line]')
+  await expect(line).toBeVisible()
+  const layers = await line.evaluate((indicator) => {
+    const picture = document.querySelector('[data-board-picture]')
+    if (
+      !(indicator instanceof HTMLElement) ||
+      !(picture instanceof HTMLElement)
+    )
+      throw Error('Missing drag overlays')
+    const box = indicator.getBoundingClientRect()
+    // Both overlays normally let the pointer through.
+    const a = indicator.style.pointerEvents
+    const b = picture.style.pointerEvents
+    try {
+      indicator.style.pointerEvents = 'auto'
+      picture.style.pointerEvents = 'auto'
+      const stack = document.elementsFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      )
+      return {
+        first: stack[0] === indicator,
+        overlapping: stack.includes(picture),
+      }
+    } finally {
+      indicator.style.pointerEvents = a
+      picture.style.pointerEvents = b
+    }
+  })
+  expect(layers).toEqual({ first: true, overlapping: true })
+  await page.mouse.up()
+}
+
+async function linePaint(page: Page, book: string) {
+  await open(page, book, 'moving')
+  await expect(card(page, 4002)).toBeVisible()
+  await dragAcrossCenter(page, list(page, /^Planned /))
+}
+
+async function laneLinePaint(page: Page, book: string) {
+  await openLanes(page, book)
+  await dragAcrossCenter(page, list(page, /^Planned Ben /))
 }
 
 async function laneOpen(page: Page, book: string) {
@@ -1726,6 +1899,13 @@ async function laneSelection(page: Page, book: string) {
 }
 
 export const boardFlows = {
+  linePaint,
+  laneLinePaint,
+  laneMenuSelection,
+  laneMenuLimit,
+  laneEviction,
+  laneOnly,
+  laneEmpty,
   laneEnds,
   laneCommands,
   laneSelection,

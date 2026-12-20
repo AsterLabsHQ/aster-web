@@ -55,7 +55,6 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
   }
   return (
     <>
-      {hit && <BoardIndicator ref={ref(hit.box)} sorted={hit.box.height > 0} />}
       <BoardPicture
         ref={ref(point)}
         card={card}
@@ -70,6 +69,7 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
         unassignedLabel={original.labels.unassigned}
         hint={hint}
       />
+      {hit && <BoardIndicator ref={ref(hit.box)} sorted={hit.box.height > 0} />}
     </>
   )
 }
@@ -363,7 +363,7 @@ export function useDrag(
   function begin(card: BoardCard, menu: boolean) {
     if (!moving || board.pending?.has(card.id) === true || store.action())
       return
-    const selected = !(menu && board.lanes) && isSelected(selection, card.id)
+    const selected = isSelected(selection, card.id)
     const original = store.press()?.original ?? board
     const members =
       selected && selection.mode === 'some' ? selection.ids : new Set([card.id])
@@ -432,12 +432,11 @@ export function useDrag(
             select(active.card, true)
           },
           choose(id) {
-            if (!anchor || !active.ids.length || reason(id) !== undefined)
-              return
+            if (!active.ids.length || reason(id) !== undefined) return
             cancel()
             send(active, {
               cardIds: active.ids,
-              to: { ...listOf(anchor), columnId: id },
+              to: { columnId: id },
               place: { kind: manual ? 'start' : 'sorted' },
             })
           },

@@ -5,7 +5,7 @@ import type {
   BoardList,
   BoardTargets,
 } from './types'
-import { listKey, listOf, listCount, sameList } from './lists'
+import { boardList, listKey, listOf, listCount, sameList } from './lists'
 
 export function commonOrigin(
   ids: readonly string[],
@@ -186,10 +186,12 @@ function lowerBound(values: readonly number[], index: number) {
   return low
 }
 
+type Insertion = { list: BoardList; ids: string[]; start: number }
+
 function projectTotals(
   board: BoardProps,
-  origins: readonly Position[],
-  to: BoardList,
+  origins: Iterable<Position>,
+  insertions: Iterable<Insertion>,
 ): BoardProps {
   const changes = new Map<string, number>()
   const cells = new Map<string, Map<string, number>>()
@@ -201,7 +203,7 @@ function projectTotals(
     cells.set(laneId, row)
   }
   for (const at of origins) change(at, -1)
-  change(to, origins.length)
+  for (const { list, ids } of insertions) change(list, ids.length)
   const columns = board.columns.map((column) => {
     const delta = changes.get(column.id)
     return delta !== undefined && delta !== 0
@@ -223,7 +225,7 @@ function projectTotals(
   return { ...board, columns, lanes }
 }
 
-// Store only the holes left by moving cards. Windows stay in server coordinates.
+// Windows stay in server coordinates while cards move between cells.
 export type Projection = BoardProps & {
   pending?: ReadonlySet<string>
   sourcePosition?: (at: Position) => Position | undefined
@@ -240,22 +242,32 @@ export function projectBoard(
   original: Pick<BoardProps, 'locateCard'> = board,
 ): Projection {
   const { cardIds, to: destination, place } = move
-  const count = listCount(board, destination)
-  if (count === undefined) return board
-  const target = listKey(destination)
   const locate = (id: string) => knownPosition(board, original, id)
   const removed = new Map<string, number[]>()
-  const inserted = new Map<string, number>()
-  const origins: Position[] = []
-  for (const [offset, id] of cardIds.entries()) {
-    inserted.set(id, offset)
+  const insertions = new Map<string, Insertion>()
+  const inserted = new Map<string, Position>()
+  const origins = new Map<string, Position>()
+  for (const id of cardIds) {
     const origin = locate(id)
     if (!origin) return board
-    origins.push(origin)
+    origins.set(id, origin)
     const key = listKey(origin)
     const holes = removed.get(key) ?? []
     holes.push(origin.index)
     removed.set(key, holes)
+    const list = boardList(
+      destination.columnId,
+      destination.laneId ?? origin.laneId,
+    )
+    const target = listKey(list)
+    let group = insertions.get(target)
+    if (!group) {
+      const count = listCount(board, list)
+      if (count === undefined) return board
+      group = { list, ids: [], start: place.kind === 'end' ? count : 0 }
+      insertions.set(target, group)
+    }
+    group.ids.push(id)
   }
   const gaps = new Map<string, number[]>()
   for (const [id, holes] of removed) {
@@ -265,42 +277,53 @@ export function projectBoard(
       holes.map((index, i) => index - i),
     )
   }
-  let boundary = place.kind === 'end' ? count : 0
+  let boundary: number | undefined
   if (place.kind === 'between') {
+    if (!insertions.has(listKey(destination))) return board
     const before = place.before === undefined ? undefined : locate(place.before)
     const after = place.after === undefined ? undefined : locate(place.after)
     if (before && sameList(before, destination)) boundary = before.index
     else if (after && sameList(after, destination)) boundary = after.index + 1
     else return board
   }
-  const start = boundary - lowerBound(removed.get(target) ?? [], boundary)
-  const end = start + cardIds.length
-  function sourceIndex(list: BoardList, index: number) {
+  for (const [key, group] of insertions) {
+    const gap = boundary ?? group.start
+    const start = gap - lowerBound(removed.get(key) ?? [], gap)
+    insertions.set(key, { ...group, start })
+    for (const [offset, id] of group.ids.entries())
+      inserted.set(id, { ...group.list, index: start + offset })
+  }
+  function sourceAt(list: BoardList, index: number) {
     const key = listKey(list)
-    if (key === target && index >= start) {
-      if (index < end) return
-      index -= cardIds.length
+    const group = insertions.get(key)
+    if (group && index >= group.start) {
+      const id = group.ids.at(index - group.start)
+      if (id !== undefined) return id
+      index -= group.ids.length
     }
     return index + lowerBound(gaps.get(key) ?? [], index + 1)
   }
   function sourceRange(list: BoardList, from: number, to: number) {
-    if (sameList(list, destination)) {
+    const group = insertions.get(listKey(list))
+    if (group) {
+      const { start, ids } = group
+      const end = start + ids.length
       if (from >= start && from < end) from = end
       if (to > start && to <= end) to = start
     }
     if (from >= to) return { first: 0, last: 0 }
-    return {
-      first: sourceIndex(list, from) ?? 0,
-      last: (sourceIndex(list, to - 1) ?? -1) + 1,
-    }
+    const first = sourceAt(list, from)
+    const last = sourceAt(list, to - 1)
+    if (typeof first !== 'number' || typeof last !== 'number')
+      throw Error('BOARD_RANGE_INCOMPLETE')
+    return { first, last: last + 1 }
   }
   return {
-    ...projectTotals(board, origins, destination),
+    ...projectTotals(board, origins.values(), insertions.values()),
     sourcePosition(position) {
-      const { index } = position
-      const i = sourceIndex(position, index)
+      const i = sourceAt(position, position.index)
       const at =
-        i === undefined ? origins.at(index - start) : { ...position, index: i }
+        typeof i === 'string' ? origins.get(i) : { ...position, index: i }
       if (at) return board.sourcePosition?.(at) ?? at
     },
     sourceRange(list, from, to) {
@@ -308,27 +331,23 @@ export function projectBoard(
       return board.sourceRange?.(list, range.first, range.last) ?? range
     },
     locateCard(id) {
-      const offset = inserted.get(id)
-      if (offset !== undefined) return { ...destination, index: start + offset }
+      const moved = inserted.get(id)
+      if (moved) return moved
       const at = board.locateCard(id)
       if (!at) return
-      const index =
-        at.index - lowerBound(removed.get(listKey(at)) ?? [], at.index)
+      const key = listKey(at)
+      const group = insertions.get(key)
+      const index = at.index - lowerBound(removed.get(key) ?? [], at.index)
       return {
         ...at,
-        index:
-          sameList(at, destination) && index >= start
-            ? index + cardIds.length
-            : index,
+        index: group && index >= group.start ? index + group.ids.length : index,
       }
     },
     getCard(list, index) {
-      const source = sourceIndex(list, index)
-      if (source !== undefined) return board.getCard(list, source)
-      const id = cardIds.at(index - start)
-      if (id === undefined) return
-      const at = locate(id)
-      return (at && board.getCard(listOf(at), at.index)) ?? cards.get(id)
+      const source = sourceAt(list, index)
+      if (typeof source === 'number') return board.getCard(list, source)
+      const at = origins.get(source)
+      return (at && board.getCard(listOf(at), at.index)) ?? cards.get(source)
     },
     onRangeChange(list, from, to) {
       const { first, last } = sourceRange(list, from, to)
@@ -340,9 +359,8 @@ export function projectBoard(
         first < last ? await board.cardIds(list, first, last, signal) : []
       const ids: string[] = []
       for (let index = from; index < to; index++) {
-        const at = sourceIndex(list, index)
-        const id =
-          at === undefined ? cardIds.at(index - start) : source.at(at - first)
+        const at = sourceAt(list, index)
+        const id = typeof at === 'string' ? at : source.at(at - first)
         if (id === undefined) throw Error('BOARD_RANGE_INCOMPLETE')
         ids.push(id)
       }

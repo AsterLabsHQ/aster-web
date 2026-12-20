@@ -34,7 +34,11 @@ export type BoardMovingLabels = {
   readonly down: string
   readonly sortedBy: string
   readonly pending: string
-  readonly moved: (key: string, column: string) => string
+  readonly moved: (
+    key: string,
+    destination:
+      { column: string; lane?: string } | { lane: string; column?: never },
+  ) => string
 }
 
 export type BoardLane = Omit<BoardColumn, 'limit'> & {

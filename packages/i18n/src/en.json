@@ -38,6 +38,8 @@
   "boardMoveTo": "Move to",
   "boardMoving": "Moving",
   "boardMoved": "{{record}} moved to {{column}}",
+  "boardMovedLane": "{{record}} moved to {{lane}}",
+  "boardMovedBoth": "{{record}} moved to {{column}}, {{lane}}",
   "boardSorted": "Sorted by {{fields}}",
   "boardForbidden": "Only a project lead can block items.",
   "boardNotMoved": "{{record}} was not moved",

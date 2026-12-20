@@ -97,6 +97,13 @@ const smokeProbes = [
     'drawer',
   ].map((name) => 'toast ' + name + ' @smoke'),
   ...[
+    'linePaint',
+    'laneLinePaint',
+    'laneMenuSelection',
+    'laneMenuLimit',
+    'laneEviction',
+    'laneOnly',
+    'laneEmpty',
     'laneEnds',
     'laneCommands',
     'laneSelection',

@@ -18,8 +18,11 @@ export function laneHeader(list: BoardList): Active {
 export function moreButton(list: BoardList): Active {
   return { ...listOf(list), part: 'more', index: -1, id: undefined }
 }
+export function laneFocusKey(id: string | undefined) {
+  return JSON.stringify([id])
+}
 export function focusKey(at: Active) {
-  if (at.part === 'lane') return JSON.stringify([at.laneId])
+  if (at.part === 'lane') return laneFocusKey(at.laneId)
   if (at.part === 'more')
     return JSON.stringify([at.columnId, at.laneId, 'more'])
   return listKey(at)

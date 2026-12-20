@@ -96,13 +96,17 @@ function useBoardSource(locale: FormArgs['locale'], lanes: boolean) {
       'home',
     ] as const
     const assignments = lanes
-      ? [...people.map((person) => person.id), undefined].flatMap((owner) => [
-          ...Array.from({ length: owner === 'eve' ? 400 : 1 }, () => ({
-            owner,
-            status: 'active',
-          })),
-          ...['planned', 'review', 'done'].map((status) => ({ owner, status })),
-        ])
+      ? [...people.map((person) => person.id), undefined].flatMap(
+          (owner, index) => [
+            ...Array.from({ length: owner === 'eve' ? 400 : 1 }, () => ({
+              owner,
+              status: 'active',
+            })),
+            { owner, status: 'planned' },
+            { owner, status: index % 6 === 2 ? 'done' : 'review' },
+            { owner, status: index % 6 === 5 ? 'review' : 'done' },
+          ],
+        )
       : undefined
     const rows = Array.from(
       { length: assignments?.length ?? 4036 },
@@ -359,7 +363,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   }, [query, answer.query, rows, answer.rows, server, request, show])
   const resultKey = JSON.stringify(answer.query)
   const { result, windows, receipt } = answer
-  const pendingPositions = useMemo(() => {
+  const pending = useMemo(() => {
+    const cards = new Map<string, Map<number, WorkItem>>()
     const positions = new Map<string, BoardList & { index: number }>()
     const ids = new Set<string>()
     for (const { move } of queue) {
@@ -371,10 +376,14 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       }
     }
     if (ids.size)
-      result.locate(ids, (list, index, row) =>
-        positions.set(row.id, { ...list, index }),
-      )
-    return positions
+      result.locate(ids, (list, index, row) => {
+        positions.set(row.id, { ...list, index })
+        const key = boardListKey(list)
+        const items = cards.get(key) ?? new Map<number, WorkItem>()
+        items.set(index, row)
+        cards.set(key, items)
+      })
+    return { positions, cards }
   }, [result, queue])
   const [collapsed, setCollapsed] = useState(() => new Set(['done']))
   const [closedLanes, setClosedLanes] = useState(
@@ -417,11 +426,14 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const getCard = useCallback(
     (list: BoardList, index: number) => {
       const id = boardListKey(list)
-      return (
+      const card =
         windows.get(id)?.cards.get(index) ?? receipt.get(id)?.cards.get(index)
-      )
+      if (card) return card
+      // A moved card can be outside its source window when its destination mounts.
+      const row = pending.cards.get(id)?.get(index)
+      if (row) return server.card(row)
     },
-    [windows, receipt],
+    [windows, receipt, pending, server],
   )
   const columns = useMemo(
     () =>
@@ -484,7 +496,12 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
                 })
               : '',
             pending: t('boardMoving'),
-            moved: (record, column) => t('boardMoved', { record, column }),
+            moved(record, { column, lane }) {
+              if (column === undefined)
+                return t('boardMovedLane', { record, lane })
+              if (lane === undefined) return t('boardMoved', { record, column })
+              return t('boardMovedBoth', { record, column, lane })
+            },
           },
         }
       : undefined
@@ -498,7 +515,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     locateCard: (id) =>
       locateCard(windows, id) ??
       locateCard(receipt, id) ??
-      pendingPositions.get(id),
+      pending.positions.get(id),
     onRangeChange,
     onColumnToggle: (id) => {
       const next = new Set(collapsed)

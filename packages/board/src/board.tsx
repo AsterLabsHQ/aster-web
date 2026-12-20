@@ -23,15 +23,15 @@ import {
 import { BoardFrame, BoardReturn, BulkBar, useDensity } from '@aster/ui'
 import { cardInterval, type Active } from './model'
 import type { Density } from '@aster/tokens'
-import { navigation, focusKey, nextBatch } from './navigation'
+import { navigation, focusKey, firstBatch, nextBatch } from './navigation'
 import { listKey, listOf, sameList } from './lists'
 import { Column } from './column'
 import { Lanes } from './lanes'
 import { createSession, focusState, type Press } from './session'
-import type { BoardProps, BoardCard, BoardColumn, BoardList } from './types'
+import type { BoardProps, BoardColumn, BoardList } from './types'
 
 import { useDrag, type Submission } from './drag'
-import { projectMoves } from './moving'
+import { commonOrigin, projectMoves } from './moving'
 function useProbe() {
   const { attach, node } = useObservedRef<HTMLDivElement>()
   return { attach, ...useRect(node) }
@@ -65,14 +65,14 @@ function useMoves(source: BoardProps) {
   const [queue, setQueue] = useState<Queue>({ waiting: [], answers: [] })
   const [returned, setReturned] = useState<readonly Request[]>([])
   const [message, announce] = useState('')
-  const [reveal, setReveal] = useState<{ card: BoardCard }>()
+  const [reveal, setReveal] = useState<{ id: string }>()
   const { waiting, answers } = queue
   const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
   function submit(next: Submission) {
     const moving = source.moving
     if (!moving) return
     const request = submission(next, identity())
-    if (next.menu) setReveal({ card: request.card })
+    setReveal(next.menu ? { id: request.card.id } : undefined)
     announce('')
     setQueue((previous) => ({
       ...previous,
@@ -92,16 +92,26 @@ function useMoves(source: BoardProps) {
     const messages: string[] = []
     const refused: Request[] = []
     for (const { request, result } of answers) {
-      if (request.menu) setReveal({ card: request.card })
+      if (request.menu) setReveal({ id: request.card.id })
       if (result === 'refused') refused.push(request)
       else {
-        const destination = board.columns.find(
-          (c) => c.id === request.move.to.columnId,
-        )
-        if (destination && board.moving)
-          messages.push(
-            board.moving.labels.moved(request.card.key, destination.title),
-          )
+        const { card, move, positions } = request
+        const from = commonOrigin(move.cardIds, (id) => positions.get(id))
+        const { columnId, laneId } = move.to
+        const column = board.columns.find((c) => c.id === columnId)?.title
+        const lane =
+          laneId !== undefined && laneId !== from.laneId
+            ? board.lanes?.find((l) => l.id === laneId)?.title
+            : undefined
+        if (column !== undefined && board.moving) {
+          const destination =
+            lane === undefined
+              ? { column }
+              : from.columnId === columnId
+                ? { lane }
+                : { column, lane }
+          messages.push(board.moving.labels.moved(card.key, destination))
+        }
       }
     }
     if (refused.length) setReturned([...returned, ...refused])
@@ -133,9 +143,21 @@ function Result({
   } = board
   const [session] = useState(createSession)
   const [cursor, setCursor] = useState<Active>()
-  const [limits, setLimits] = useState<ReadonlyMap<string, number>>(
+  const [savedLimits, setLimits] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   )
+  let limits = savedLimits
+  if (cursor?.id !== undefined && moves.reveal?.id === cursor.id) {
+    const at = locateCard(cursor.id)
+    if (at?.laneId !== undefined) {
+      const key = listKey(at)
+      const limit = limits.get(key) ?? firstBatch
+      if (at.index >= limit) {
+        limits = new Map(limits).set(key, at.index + 1)
+        setLimits(limits)
+      }
+    }
+  }
   const nav = navigation(board, limits)
   const active = nav.reconcile(cursor)
   if (
@@ -355,15 +377,15 @@ function Result({
     focusCard,
     submit,
   )
-  const restoreMoved = useEffectEvent((card: BoardCard) => {
-    const at = board.locateCard(card.id)
-    if (at && focused.inside() && active?.id === card.id) {
+  const restoreMoved = useEffectEvent((id: string) => {
+    const at = board.locateCard(id)
+    if (at && focused.inside() && active?.id === id) {
       focused.restore(session.focus.get(listKey(at)))
       reveal(active)
     }
   })
   useLayoutEffect(() => {
-    if (moves.reveal) restoreMoved(moves.reveal.card)
+    if (moves.reveal) restoreMoved(moves.reveal.id)
   }, [moves.reveal])
   useLayoutEffect(() => {
     for (const item of waiting)

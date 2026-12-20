@@ -33,6 +33,7 @@ import {
   laneHeader,
   moreButton,
   focusKey,
+  laneFocusKey,
 } from './navigation'
 import type { ColumnProps, Session } from './session'
 import { corner } from './drag-store'
@@ -405,7 +406,7 @@ const Lane = memo(function Lane({
       active={active}
       current={current}
       forbidden={forbidden}
-      focusRef={bind(session, JSON.stringify([lane.id]))}
+      focusRef={bind(session, laneFocusKey(lane.id))}
       onFocus={focus}
       onBlur={leave}
       onToggle={toggle}

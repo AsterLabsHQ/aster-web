@@ -29,12 +29,10 @@ function Cards({
   onReady,
   revision,
   element,
-  start,
   height,
   prefix,
 }: ColumnProps & {
   element: HTMLDivElement
-  start: number
   height: number
   prefix: string
 }) {
@@ -68,7 +66,7 @@ function Cards({
     memory.remember,
     undefined,
     padding,
-    { start, preserveAnchor: true },
+    { start: 0, preserveAnchor: true },
   )
   const read = useCallback(
     (index: number) => getCard(boardList(id), index),
@@ -180,7 +178,6 @@ function Cards({
     view,
     count,
     memory,
-    column,
     onReady,
   ])
   const trackRef = useObservedRef<HTMLDivElement>()
@@ -293,7 +290,6 @@ export function Column(
           onReady={props.onReady}
           revision={revision}
           element={scroll.node}
-          start={0}
           height={height}
           prefix={prefix}
         />

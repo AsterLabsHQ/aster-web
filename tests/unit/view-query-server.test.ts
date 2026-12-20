@@ -449,6 +449,42 @@ it('moves across both fields, accepts empty cells and ignores a third group', ()
   ])
 })
 
+it('moves a selection to the front of each lane unless a drop names one', () => {
+  const query = {
+    text: '',
+    group: ['status', 'owner'],
+    sort: [],
+    filter: { match: 'all', items: [] },
+  } as const
+  const source = [
+    sample,
+    other,
+    { ...other, id: '4', status: ['active'] },
+    { ...sample, id: '5', status: ['done'] },
+  ]
+  const board = boardResult(source, query, context)
+  const move = {
+    cardIds: ['1', '4'],
+    to: { columnId: 'done' },
+    place: { kind: 'start' },
+  } as const
+  const maya = { ...move.to, laneId: 'maya' }
+  const leo = { ...move.to, laneId: 'leo' }
+  const menu = board.move(move)
+  if (typeof menu === 'string') throw Error(menu)
+  const split = boardResult(menu, query, context)
+  expect(split.read(maya, 0, 2).map((row) => row.id)).toEqual(['1', '5'])
+  expect(split.read(leo, 0, 2).map((row) => row.id)).toEqual(['4', '2'])
+  const drop = board.move({ ...move, to: leo })
+  if (typeof drop === 'string') throw Error(drop)
+  const joined = boardResult(drop, query, context)
+  expect(joined.read(leo, 0, 3).map((row) => row.id)).toEqual(['1', '4', '2'])
+  expect(joined.read(maya, 0, 2).map((row) => row.id)).toEqual(['5'])
+  expect(board.move({ ...move, to: { ...move.to, laneId: 'missing' } })).toBe(
+    'changed',
+  )
+})
+
 it('delivers only the latest requested window in each column', () => {
   vi.useFakeTimers()
   try {

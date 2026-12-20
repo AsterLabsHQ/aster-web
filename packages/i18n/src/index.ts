@@ -10,6 +10,8 @@ type Variables = {
   boardMember: { id: string }
   boardShowMore: { count: number }
   boardMoved: { record: string; column: string }
+  boardMovedLane: { record: string; lane: string }
+  boardMovedBoth: { record: string; column: string; lane: string }
   boardSorted: { fields: string }
   boardNotMoved: { record: string }
   boardManyNotMoved: { count: number }

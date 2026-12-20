@@ -30,6 +30,8 @@
   "boardMoveTo": "移动到",
   "boardMoving": "正在移动",
   "boardMoved": "已将 {{record}} 移至“{{column}}”",
+  "boardMovedLane": "已将 {{record}} 移至“{{lane}}”泳道",
+  "boardMovedBoth": "已将 {{record}} 移至“{{column}}”列的“{{lane}}”泳道",
   "boardSorted": "按{{fields}}排序",
   "boardForbidden": "只有项目负责人可以将工作项标为阻塞。",
   "boardNotMoved": "{{record}} 未能移动",

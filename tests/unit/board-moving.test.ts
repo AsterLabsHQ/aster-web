@@ -357,6 +357,7 @@ it('retains the gap when both neighbors leave in a refused batch', () => {
 })
 
 const topLeft = { columnId: 'left', laneId: 'top' }
+const topRight = { columnId: 'right', laneId: 'top' }
 const bottomLeft = { columnId: 'left', laneId: 'bottom' }
 const bottomRight = { columnId: 'right', laneId: 'bottom' }
 
@@ -364,7 +365,7 @@ function swimlanes(): BoardProps {
   const board = source()
   const rows = [
     { list: topLeft, ids: 'ab' },
-    { list: { columnId: 'right', laneId: 'top' }, ids: 'ef' },
+    { list: topRight, ids: 'ef' },
     { list: bottomLeft, ids: 'cd' },
     { list: bottomRight, ids: 'g' },
   ]
@@ -494,6 +495,80 @@ it('projects a batch across both fields, mapping ranges and counts by cell', asy
     [topLeft, 1, 2],
     [bottomRight, 0, 1],
   ])
+})
+
+it('projects a column-only move in selection order within each lane', async () => {
+  const board = swimlanes()
+  for (const kind of ['start', 'sorted'] as const) {
+    const move = {
+      cardIds: ['d', 'b', 'g', 'a'],
+      to: { columnId: 'right' },
+      place: { kind },
+    }
+    const view = projectMoves(board, [waitingMove(board, move)])
+    expect(view.columns.map((c) => c.count)).toEqual([1, 6])
+    expect(
+      view.lanes?.map((l) => [
+        l.count,
+        l.counts.get('left'),
+        l.counts.get('right'),
+      ]),
+    ).toEqual([
+      [4, 0, 4],
+      [3, 1, 2],
+    ])
+    for (const [list, ids] of [
+      [topRight, 'baef'],
+      [bottomRight, 'dg'],
+      [bottomLeft, 'c'],
+    ] as const) {
+      for (const [index, id] of Array.from(ids).entries()) {
+        expect(view.locateCard(id)).toEqual({ ...list, index })
+        expect(view.getCard(list, index)?.id).toBe(id)
+        expect(view.sourcePosition?.({ ...list, index })).toEqual(
+          board.locateCard(id),
+        )
+      }
+      expect(await view.cardIds(list, 0, ids.length, signal)).toEqual(
+        Array.from(ids),
+      )
+    }
+    expect(view.sourceRange?.(topRight, 0, 4)).toEqual({ first: 0, last: 2 })
+    expect(view.sourceRange?.(bottomRight, 0, 2)).toEqual({ first: 0, last: 0 })
+  }
+})
+
+it('retains both lanes through eviction and removes the whole request on refusal', async () => {
+  const board = swimlanes()
+  const evicted = {
+    ...board,
+    locateCard: () => undefined,
+    getCard: () => undefined,
+  }
+  const first = waitingMove(
+    evicted,
+    {
+      cardIds: ['a', 'c'],
+      to: { columnId: 'right' },
+      place: { kind: 'start' },
+    },
+    board,
+  )
+  const waiting = projectMoves(evicted, [first])
+  expect(waiting.getCard(topRight, 0)?.id).toBe('a')
+  expect(waiting.getCard(bottomRight, 0)?.id).toBe('c')
+  expect(waiting.pending).toEqual(new Set(['a', 'c']))
+  const second = waitingMove(projectMoves(board, [first]), {
+    cardIds: ['b'],
+    to: bottomRight,
+    place: { kind: 'between', after: 'c', before: 'g' },
+  })
+  const both = projectMoves(evicted, [first, second])
+  expect(await both.cardIds(bottomRight, 0, 3, signal)).toEqual(['c', 'b', 'g'])
+  const later = projectMoves(evicted, [second])
+  expect(later.pending).toEqual(new Set(['b']))
+  expect(await later.cardIds(topRight, 0, 2, signal)).toEqual(['e', 'f'])
+  expect(await later.cardIds(bottomRight, 0, 2, signal)).toEqual(['b', 'g'])
 })
 
 it('keeps a later move if its pending neighbor returns to another lane of the same column', async () => {

@@ -516,8 +516,7 @@ export function boardResult(
     const { columnId, laneId } = to
     const column = groups.get(columnId)
     const lane = laneId === undefined ? undefined : laneGroups?.get(laneId)
-    if (!column || ((laneField !== undefined || laneId !== undefined) && !lane))
-      return 'changed'
+    if (!column || (laneId !== undefined && !lane)) return 'changed'
     const target = data.get(boardListKey(to))?.members ?? []
     const source = new Map(rows.map((row) => [row.id, row]))
     const moved: WorkItem[] = []

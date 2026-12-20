@@ -165,7 +165,10 @@ type BoardMovingLabels = {
   readonly down: string
   readonly sortedBy: string
   readonly pending: string
-  readonly moved: (key: string, column: string) => string
+  readonly moved: (
+    key: string,
+    destination: { column: string; lane?: string } | { lane: string; column?: never },
+  ) => string
 }
 // added to BoardProps
 readonly moving?: {
@@ -183,15 +186,15 @@ readonly moving?: {
 ```
 
 - **Dragging.** A mouse or pen moves 4 px to start a drag. A touch swipe scrolls natively. Holding for 400 ms within 8 px starts a drag and stops that touch from scrolling. The picture stays under the pointer at the original grab point. It shows a count for several cards. The originals stay in place at reduced contrast. Escape, lost capture, window blur or a new result cancels the drag.
-- **Selection.** Dragging a selected card moves the selection. Other drags and the up and down commands move one card. The board requests the IDs of unloaded selected cards before offering a drop.
-- **Manual order.** A line marks the gap between measured cards and tracks changes as cards load. A gap needs a known neighbor or a column boundary. Moving cards never serve as their own neighbors.
+- **Selection.** Dragging a selected card or choosing "Move to" on it moves the whole selection. Other drags and the up and down commands move one card. The board requests the IDs of unloaded selected cards before offering a drop.
+- **Manual order.** A line above the drag picture marks the gap between measured cards and tracks changes as cards load. A gap needs a known neighbor or a column boundary. Moving cards never serve as their own neighbors.
 - **Sorted order.** An outline sits 4 px outside the column where space allows. A hint names the sort. Pending cards appear first until the server gives their positions.
-- **Unchanged order.** The board shows no line or outline and sends nothing if the drop would leave the order unchanged. In sorted order only the column matters. When unloaded cards prevent the comparison, the server decides.
+- **Unchanged order.** The board shows no line or outline and sends nothing if the drop would leave the order unchanged. In sorted order only the destination list matters. When unloaded cards prevent the comparison, the server decides.
 - **Forbidden columns.** Once targets arrive, the whole column fades to disabled opacity over `duration-fast`, even when collapsed. The reason appears under the pointer. A forbidden drop sends nothing. Until targets arrive the server decides.
 - **Edges.** The shared edge-scroll helper scrolls a column vertically and the board sideways. A collapsed column opens after 600 ms under the pointer.
 - **Keyboard and context menu.** `M` opens the APG "Move to" menu from the active option. The first enabled item has focus. Columns show marks and any reasons. A check marks the disabled column containing all moved cards. A manual menu move goes to the start. "Move up" and "Move down" or `Alt+ArrowUp` and `Alt+ArrowDown` change manual order. The context menu offers the same commands. Focus follows the moved card. The board avoids `Ctrl+Shift` and `Alt+Shift` because Windows uses them to switch input languages.
-- **Pending moves.** Only pending cards cannot move again. The board applies waiting moves in submission order to each new result. A later move can name an earlier card as its neighbor. If one neighbor leaves the column, the other still locates the gap.
-- **Replies.** Each call to `onMove` gets its own `settle` callback. Call it once with the matching data update and supply the moved positions through `locateCard`. The board announces each accepted move. On refusal only that move is removed. The data changes immediately and the picture returns over `duration-base` unless motion is reduced. The caller explains a refusal in a toast. If a step needs more input the caller opens a dialog and settles the move as refused on cancellation.
+- **Pending moves.** Only pending cards cannot move again. The board applies waiting moves in submission order to each new result. Until the reply, keep the moved cards available at their source positions through `getCard` and `locateCard`, even when the source window closes. A later move can name an earlier card as its neighbor. If one neighbor leaves the column, the other still locates the gap.
+- **Replies.** Each call to `onMove` gets its own `settle` callback. Call it once with the matching data update and supply the moved positions through `locateCard`. The board announces each accepted move. It names the changed column, lane or both. A reorder names the column. On refusal only that move is removed. The data changes immediately and the picture returns over `duration-base` unless motion is reduced. The caller explains a refusal in a toast. If a step needs more input the caller opens a dialog and settles the move as refused on cancellation.
 
 ## B3: swimlanes
 
@@ -260,11 +263,11 @@ Each lane is a `group` named by its title and count. Each cell with cards is a `
 - A cell accepts a drop when its column and its lane both do. The reason of the column comes first. A card's own column and own lane never need permission.
 - A forbidden lane fades as a forbidden column does. A collapsed lane opens after 600 ms under the pointer, like a collapsed column.
 - A drop below the last shown card, when there are more, goes directly after that card.
-- `Alt+ArrowUp` and `Alt+ArrowDown` stay inside the cell. In a board with lanes, "Move to" moves the active card to another column in the same lane. This keeps a selection from several lanes from changing its lane field. Drag to move the whole selection. The field of the lane changes in the detail drawer or the bulk bar, which search among many values.
+- `Alt+ArrowUp` and `Alt+ArrowDown` stay inside the cell. "Move to" sends one request with only `to.columnId`. Each selected card keeps its lane. Waiting cards appear first in each destination cell, in selection order. One reply settles them all. Show enough cards to keep the active card in view. A pointer drop includes `to.laneId` and moves the entire group to that lane.
 
 ### Stories and tests
 
-- **Story `Swimlanes`:** five columns and 120 lanes of people, an unassigned lane, one cell with 400 cards, an empty cell in most lanes, a collapsed lane and a collapsed column. **`WithToolbar`** uses the second group of the query as lanes.
+- **Story `Swimlanes`:** five columns and 120 lanes of people, an unassigned lane, one cell with 400 cards, empty cells in allowed and forbidden columns, a collapsed lane and a collapsed column. **`WithToolbar`** uses the second group of the query as lanes.
 - **Unit tests:** the path of every key over lanes, empty cells, collapsed lanes and "Show more"; the targets of a cell; what a drop sends.
-- **Browser flows:** the sticky headers in both directions, the pixel of the first visible lane when lanes above change, "Show more" by mouse and keyboard, a drag across lane and column at once, a forbidden lane, a lane that opens during a drag, edge scrolling in both directions in one scroll element, and the render count while lanes scroll.
+- **Browser flows:** the sticky headers in both directions, the pixel of the first visible lane when lanes above change, "Show more" by mouse and keyboard, a drag across lane and column at once, a forbidden lane, a lane that opens during a drag, an empty cell, the line above the picture, a selection across lanes, focus after eviction, edge scrolling in both directions in one scroll element, and the render count while lanes scroll.
 - **Pictures** in both themes: swimlanes, swimlanes scrolled both ways, a drag over another lane, narrow.
