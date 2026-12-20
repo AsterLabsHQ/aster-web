@@ -65,7 +65,7 @@ function validateStep(step, role, job, path) {
         with: {
           'if-no-files-found': 'ignore',
           name: 'browser-failures-${{ matrix.shard }}',
-          path: 'test-results/**/*.png',
+          path: 'test-results/**/*.png\ntest-results/**/error-context.md\n',
           'retention-days': 7,
         },
       },
@@ -384,7 +384,7 @@ if (mode === 'test') {
     uses: actions.upload,
     with: {
       name: 'browser-failures-${{ matrix.shard }}',
-      path: 'test-results/**/*.png',
+      path: 'test-results/**/*.png\ntest-results/**/error-context.md\n',
       'retention-days': 7,
       'if-no-files-found': 'ignore',
     },
