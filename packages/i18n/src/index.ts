@@ -7,6 +7,19 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  viewLast: { count: number }
+  viewNext: { count: number }
+  viewDate: { date: string }
+  viewNumber: { number: string }
+  viewValues: { first: string; second: string }
+  viewCount: { count: number }
+  viewMore: { count: number }
+  viewAll: { count: number }
+  viewAny: { count: number }
+  viewAnyOf: { count: number }
+  viewAnyNamed: { first: string; count: number }
+  viewNoneOf: { count: number }
+  viewAllOf: { count: number }
   formEdit: { field: string }
   bulkIds: { action: string; ids: string }
   bulkExcept: { action: string; ids: string }
@@ -79,6 +92,10 @@ type Variables = {
   timelineFollows: { title: string }
   timelineLinkDraft: { from: string; to: string; kind: string }
   timelineLinkSource: { title: string }
+  panelValue: { field: string }
+  panelFieldOperator: { field: string }
+  panelRemoveCondition: { field: string }
+  panelLimit: { count: number }
 }
 export type Message = Exclude<
   keyof typeof resources.en.translation,

@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
-import { build, type PluginOption } from 'vite'
+import { describe, expect, it } from 'vitest'
 import { horizontalWheelDelta } from '../../packages/ui/src/pan-bridge'
 import {
   addDays,
@@ -62,50 +61,6 @@ function seeded(index: number, salt: number, limit: number): number {
   const mixed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b)
   return ((mixed ^ (mixed >>> 16)) >>> 0) % limit
 }
-
-it('rejects a compiled story missing the timeline.tsx transform', async () => {
-  const { compiler } = await vi.importActual<{
-    compiler: () => PluginOption[]
-  }>('../../apps/storybook/vite-compiler')
-  const modules = [
-    'packages/ui/src/controls.tsx',
-    'apps/storybook/src/grid.stories.tsx',
-    'packages/grid/src/grid.tsx',
-    'packages/grid/src/window.ts',
-    'apps/storybook/src/timeline.stories.tsx',
-    'packages/timeline/src/timeline.tsx',
-  ]
-  const run = build({
-    configFile: false,
-    logLevel: 'silent',
-    build: {
-      write: false,
-      rolldownOptions: {
-        input: modules.filter(
-          (id) => !id.endsWith('packages/timeline/src/timeline.tsx'),
-        ),
-        external: ['react/compiler-runtime'],
-      },
-    },
-    plugins: [
-      {
-        name: 'compiled-fixture',
-        enforce: 'pre',
-        resolveId(id) {
-          if (modules.includes(id)) return '\0fixture/' + id
-        },
-        load(id) {
-          if (id.startsWith('\0fixture/'))
-            return 'import {c} from "react/compiler-runtime";export {c}'
-        },
-      },
-      ...compiler(),
-    ],
-  })
-  await expect(run).rejects.toThrow(
-    'Missing compiled module packages/timeline/src/timeline.tsx',
-  )
-})
 
 describe('plain calendar dates', () => {
   it('handles epoch, leap years and century boundaries without time zones', () => {

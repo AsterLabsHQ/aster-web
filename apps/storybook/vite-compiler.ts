@@ -14,6 +14,10 @@ function compilerEvidence(): Plugin {
     'packages/grid/src/window.ts',
     'apps/storybook/src/timeline.stories.tsx',
     'packages/timeline/src/timeline.tsx',
+    'apps/storybook/src/view-toolbar.stories.tsx',
+    'packages/view-query/src/view-toolbar.tsx',
+    'packages/view-query/src/panel.tsx',
+    'packages/ui/src/filter-toolbar.tsx',
     'packages/ui/src/timeline-parts.tsx',
     'packages/ui/src/timeline-links.tsx',
   ]

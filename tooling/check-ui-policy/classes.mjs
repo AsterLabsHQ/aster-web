@@ -139,14 +139,15 @@ export function classes(
       './form-control',
       'controlBox',
       'tsx',
-      ['controls', 'textarea', 'select', 'search-select'],
+      ['controls', 'textarea', 'select', 'search-select', 'search-field'],
     ],
     [
       './popup-surface',
       'popupSurface',
       'ts',
-      ['menu', 'select', 'search-select'],
+      ['menu', 'select', 'search-select', 'popover'],
     ],
+    ['./controls', 'button', 'tsx', ['filter-toolbar']],
   ]
   for (const [from, name, ext, consumers] of shared) {
     if (
@@ -382,8 +383,27 @@ export function classes(
     )
   }
   function toolbarRender(receiver, value) {
+    if (
+      file === 'packages/ui/src/search-field.tsx' &&
+      basePart(receiver, 'Toolbar', 'Input')
+    ) {
+      const input = constant(value)
+      const ref =
+        input?.type === 'JSXElement' && binding(input.openingElement.name)
+      return ref?.from === '@base-ui/react/input' && ref.name === 'Input'
+    }
     if (value?.type !== 'JSXElement') return false
     const part = value.openingElement.name
+    if (
+      file === 'packages/ui/src/filter-chip.tsx' ||
+      file === 'packages/ui/src/filter-toolbar.tsx'
+    )
+      return (
+        (basePart(receiver, 'Tooltip', 'Trigger') &&
+          basePart(part, 'Popover', 'Trigger')) ||
+        (basePart(receiver, 'Popover', 'Trigger') &&
+          basePart(part, 'Toolbar', 'Button'))
+      )
     if (file === 'packages/ui/src/menu.tsx')
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&

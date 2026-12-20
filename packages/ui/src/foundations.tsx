@@ -40,6 +40,8 @@ const frame = cva('grid w-full gap-3 p-4', {
       control: 'max-w-sm',
       details: 'max-w-145',
       sheet: 'max-w-224',
+      narrow: 'min-h-dvh max-w-128',
+      toolbar: 'min-h-dvh',
     },
   },
 })
@@ -48,7 +50,7 @@ export function FormFrame({
   width,
   children,
 }: {
-  width: 'control' | 'details' | 'sheet'
+  width: 'control' | 'details' | 'sheet' | 'narrow' | 'toolbar'
   children: ReactNode
 }) {
   return <div className={frame({ width })}>{children}</div>

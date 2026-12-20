@@ -767,6 +767,7 @@ function declaration(name, index, size) {
     return { css: shadow + elevation[index] }
   for (const [prefix, values, key, unit = ''] of [
     ['rounded-', radius, 'border-radius', 'rem'],
+    ['w-', inventory.container, 'width', 'rem'],
     ['max-w-', inventory.container, 'max-width', 'rem'],
     ['font-', weight, 'font-weight'],
     ['font-', font, 'font-family'],
@@ -1433,7 +1434,13 @@ const css = result.output.filter((o) => o.fileName.endsWith('.css'))
 assert.equal(css.length, 1)
 const negative = await selectors(css[0].source)
 assert.deepEqual(inventory.breakpoint, { md: 720, lg: 960 })
-assert.deepEqual(inventory.container, { 'field-list': 560, sm: 384, md: 448 })
+assert.deepEqual(inventory.container, {
+  'field-list': 560,
+  'filter-panel': 480,
+  toolbar: 720,
+  sm: 384,
+  md: 448,
+})
 for (const prefix of ['sm', 'md', 'lg', 'xl']) {
   assert.equal(
     css[0].source.includes(prefix + '\\:block'),

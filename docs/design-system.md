@@ -379,6 +379,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
   - Header: the node name, its status tag, the primary "完成节点" action and more actions.
   - Body: the owner, the schedule and the dependencies, as fields.
 
+### View filters
+
+Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the filter caption. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
+
 ### Form controls
 
 Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.

@@ -32,7 +32,7 @@
       "selected-foreground": ["fields", "rows"],
       "placeholder": ["fields"],
       "popover-foreground": ["accent"],
-      "destructive-text": ["accent"],
+      "destructive-text": ["accent", "muted", "muted-hover"],
       "card-foreground": ["selected"],
       "card": ["foreground"]
     }

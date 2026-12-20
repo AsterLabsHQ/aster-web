@@ -269,6 +269,66 @@ function literals(file, text) {
       return
     const control = binding(tag)
     if (
+      file === 'packages/ui/src/search-field.tsx' &&
+      control?.from === '@base-ui/react/input' &&
+      control.name === 'Input' &&
+      name === 'type' &&
+      n?.value === 'search'
+    )
+      return
+    if (control?.from === '@aster/ui') {
+      if (
+        file === 'packages/view-query/src/panel.tsx' &&
+        control.name === 'Select' &&
+        name === 'size' &&
+        n?.value === 'sm'
+      )
+        return
+      if (file === 'packages/view-query/src/value.tsx') {
+        if (control.name === 'Input' && name === 'size' && n?.value === 'md')
+          return
+        if (
+          (control.name === 'Input' && name === 'delay') ||
+          (control.name === 'SearchSelect' && name === 'search')
+        )
+          return inspectSlot(n, [])
+      }
+    }
+    if (file === 'packages/ui/src/filter-toolbar.tsx') {
+      if (
+        control?.from === './icon-button' &&
+        control.name === 'ToolbarIcon' &&
+        name === 'icon' &&
+        n?.value === 'Search'
+      )
+        return
+      if (
+        control?.from === './popover' &&
+        control.name === 'PopoverContent' &&
+        ((name === 'side' && n?.value === 'bottom') ||
+          (name === 'align' && n?.value === 'start') ||
+          (name === 'size' && n?.value === 'panel'))
+      )
+        return
+      if (
+        ((control?.from === './filter-chip' &&
+          control.name === 'ChipControl') ||
+          (control?.from === './search-field' &&
+            control.name === 'SearchInput')) &&
+        name === 'toolbar'
+      )
+        return inspectSlot(n, [])
+    }
+    if (
+      file === 'packages/view-query/src/view-toolbar.tsx' &&
+      control?.from === '@aster/ui' &&
+      control.name === 'FilterToolbar'
+    ) {
+      if (name === 'action' && fields(n)?.get('icon')?.value === 'Funnel')
+        return inspectSlot(n, ['icon'])
+      if (name === 'search') return inspectSlot(n, ['onValueChange'])
+    }
+    if (
       file === 'packages/ui/src/block.tsx' &&
       control?.from === './type-icon' &&
       control.name === 'TypeIcon' &&
@@ -385,7 +445,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 94, literals)
+checkPairs('messages', 107, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

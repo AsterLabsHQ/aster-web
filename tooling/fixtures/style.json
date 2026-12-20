@@ -1,4 +1,23 @@
 {
+  "packages/ui/src/search-field.tsx": {
+    "prefix": "import {Toolbar} from '@base-ui/react/toolbar';import {Input} from '@base-ui/react/input';import {controlBox} from './form-control';\n",
+    "UI-STYLE const input=<Input/>;<Toolbar.Input render={input}/>": "function field(Input){const input=<Input/>;return <Toolbar.Input ^render={input}/>}",
+    "UI-VARIANT <Input className={controlBox({size:'sm'})}/>": "<Input ^className={controlBox({size:'huge'})}/>"
+  },
+  "packages/ui/src/popover.tsx": {
+    "UI-VARIANT import {popupSurface} from './popup-surface';<div className={popupSurface({kind:'panel'})}/>": "import {popupSurface} from './popup-surface';<div ^className={popupSurface({kind:'unknown'})}/>"
+  },
+  "packages/ui/src/filter-chip.tsx": {
+    "prefix": "import {Toolbar} from '@base-ui/react/toolbar';import {Popover} from '@base-ui/react/popover';import {Tooltip} from '@base-ui/react/tooltip';\n",
+    "UI-STYLE <Popover.Trigger render={<Toolbar.Button/>}/>": "function wrap(Toolbar){return <Popover.Trigger ^render={<Toolbar.Button/>}/>}",
+    "UI-STYLE <Tooltip.Trigger render={<Popover.Trigger/>}/>": "function wrap(Popover){return <Tooltip.Trigger ^render={<Popover.Trigger/>}/>}"
+  },
+  "packages/ui/src/filter-toolbar.tsx": {
+    "prefix": "import {Toolbar} from '@base-ui/react/toolbar';import {Popover} from '@base-ui/react/popover';import {Tooltip} from '@base-ui/react/tooltip';import {button} from './controls';\n",
+    "UI-STYLE <Popover.Trigger render={<Toolbar.Button/>}/>": "function wrap(Popover){return <Popover.Trigger ^render={<Toolbar.Button/>}/>}",
+    "UI-STYLE <Tooltip.Trigger render={<Popover.Trigger/>}/>": "function wrap(Tooltip){return <Tooltip.Trigger ^render={<Popover.Trigger/>}/>}",
+    "UI-VARIANT <Toolbar.Button className={button({size:'sm',variant:'selected'})}/>": "<Toolbar.Button ^className={button({variant:'unknown'})}/>"
+  },
   "packages/ui/src/controls.tsx": {
     "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger render={<Toolbar.Button/>}/>": [
       "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger ^render={<button/>}/>",

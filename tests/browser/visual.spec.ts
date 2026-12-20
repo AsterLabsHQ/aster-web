@@ -1,3 +1,4 @@
+import { viewFlows, viewPictures, picture } from './view-query'
 import {
   formFlows,
   formStories,
@@ -368,6 +369,11 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const [name, run] of Object.entries(viewFlows)) {
+  storyTest('view ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(formFlows)) {
   storyTest('form ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -377,6 +383,30 @@ for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
+  for (const state of viewPictures) {
+    const name = ['view', state, theme, density, locale].join('-')
+    storyTest(name, async ({ page, storybook, browserName }, info) => {
+      const scope = await picture(
+        page,
+        storybook,
+        state,
+        theme,
+        density,
+        locale,
+      )
+      await pinFonts(page)
+      await checkFonts(scope, scope)
+      const file = name + '.png'
+      await expect(page).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
+  }
   for (const state of Object.keys(formStories) as FormState[]) {
     const name = ['form', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, storybook, browserName }, info) => {

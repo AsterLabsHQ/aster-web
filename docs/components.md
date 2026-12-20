@@ -66,21 +66,29 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                                                                       | Purpose                                                                                   | Status  |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `MetricCard`                                                                    | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                                                         | Card with title, actions and body, for workbenches and space home                         | done    |
-| `ViewToolbar` (`@aster/view-query`), `FilterChip`, `SearchField`, `ReorderList` | Filter, sort, group and search, specified in [the view toolbar](view-query.md)            | in work |
-| `EmptyState`                                                                    | Empty view with art, text and action                                                      | done    |
-| `Field`, `FieldList`                                                            | Label column and inline-editable value                                                    | done    |
-| `@aster/grid` and grid parts                                                    | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
-| `SplitPane`, `SplitPaneMenu`                                                    | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
-| `@aster/timeline` and timeline parts                                            | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
-| `NodeGraph`, `NodeCard`                                                         | Workflow node graph and the current node card                                             | batch 4 |
-| `BoardColumn`, `BoardCard`                                                      | Board                                                                                     | batch 4 |
-| `CommentComposer`, `ActivityItem`                                               | Comments and activity                                                                     | batch 4 |
-| `AgentRunPanel`                                                                 | Agent plan steps with run controls                                                        | batch 4 |
-| `Breadcrumb`                                                                    | Drawer and page breadcrumb                                                                | batch 2 |
+| Component                              | Purpose                                                                                   | Status  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
+| `MetricCard`                           | Label plus metric value, optional risk tone                                               | done    |
+| `Block`                                | Card with title, actions and body, for workbenches and space home                         | done    |
+| `ViewToolbar` (`@aster/view-query`)    | [Filter panel, groups, chips and search](view-query.md)                                   | done    |
+| `FilterChip`, `SearchField`            | Removable filter button and debounced search input                                        | done    |
+| Sort and group controls, `ReorderList` | Order and group results                                                                   | later   |
+| `EmptyState`                           | Empty view with art, text and action                                                      | done    |
+| `Field`, `FieldList`                   | Label column and inline-editable value                                                    | done    |
+| `@aster/grid` and grid parts           | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
+| `SplitPane`, `SplitPaneMenu`           | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
+| `@aster/timeline` and timeline parts   | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
+| `NodeGraph`, `NodeCard`                | Workflow node graph and the current node card                                             | batch 4 |
+| `BoardColumn`, `BoardCard`             | Board                                                                                     | batch 4 |
+| `CommentComposer`, `ActivityItem`      | Comments and activity                                                                     | batch 4 |
+| `AgentRunPanel`                        | Agent plan steps with run controls                                                        | batch 4 |
+| `Breadcrumb`                           | Drawer and page breadcrumb                                                                | batch 2 |
+
+### View filters
+
+The APG toolbar has one tab stop. The chip face follows the button pattern. Its adjacent pointer action has a keyboard equivalent on the face (Delete or Backspace). The searchbox keeps editing keys except ArrowLeft at the start. Trailing actions stay outside the toolbar. The panel is a non-modal dialog. Nested comboboxes and the date picker close first.
+
+Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invalid` for an unavailable choice. `SearchField` takes a label, placeholder, value and `onValueChange`. Its optional `onExit` handles Escape when empty. `Popover` defaults to `size="popover"`. Use `size="panel"` for a scrollable body between fixed actions. `createSearch`, `SearchSignal` and `useChoiceSearch` share cancellable searches between the grid and the panel.
 
 ### DateRangePicker
 
@@ -393,13 +401,13 @@ type IconButtonProps = {
 ### Popover (`popover.tsx`)
 
 ```ts
-<Popover trigger={OverlayTrigger} title={string} titleHidden?={boolean} side? align? open? defaultOpen? onOpenChange?>
+<Popover trigger={OverlayTrigger} title={string} titleHidden?={boolean} size?={"popover" | "panel"} side? align? open? defaultOpen? onOpenChange?>
   {content}
 </Popover>
 ```
 
 - **Trigger:** accepts `OverlayTrigger` (`string`, button descriptor `{ label, variant?, size?, icon?, trailingIcon?, disabled? }`, or icon-only descriptor `{ icon, label, iconOnly: true, variant?, size?, disabled? }`), rendered directly on Base UI's `Popover.Trigger` (avoiding the banned `render` prop).
-- **Surface:** `bg-popover text-popover-foreground shadow-overlay rounded-md p-3 w-70` (280 px from the 4 px spacing scale). No arbitrary values.
+- **Surface:** `bg-popover text-popover-foreground shadow-overlay rounded-md p-3 w-70` (280 px from the 4 px spacing scale). The panel size is 560 px wide and keeps the header and footer outside the scrolling list.
 - **Title:** use Base UI's Title part. When `titleHidden` is set, the title is visually hidden (`sr-only`) but still names the popup.
 
 ### Menu (`menu.tsx`)

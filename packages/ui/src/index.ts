@@ -1,4 +1,18 @@
+export {
+  FilterToolbar,
+  type FilterToolbarTarget,
+  type FilterToolbarProps,
+} from './filter-toolbar'
+export { FilterChip, type FilterChipProps } from './filter-chip'
+export { SearchField, type SearchFieldProps } from './search-field'
 export { Textarea, type TextareaProps } from './textarea'
+export {
+  FilterLayout,
+  FilterGroupBox,
+  FilterRow,
+  FilterValuePair,
+  FilterEnd,
+} from './filter-layout'
 export { Select, type SelectOption, type SelectProps } from './select'
 export { SearchSelect, type SearchSelectProps } from './search-select'
 export type { Choice } from './picker-items'
@@ -9,6 +23,7 @@ export { BulkBar, type BulkAction, type GridBulkBar } from './bulk-bar'
 export { TimelineCandidates } from './timeline-candidates'
 export {
   DateRangePicker,
+  DateField,
   DateRangeTrigger,
   type DateRangeLabels,
   type DateRangePickerProps,
@@ -196,3 +211,9 @@ export {
   TimelineLinkLabel,
   type TimelineLink,
 } from './timeline-links'
+
+export {
+  createSearch,
+  useChoiceSearch,
+  type SearchSignal,
+} from './choice-search'

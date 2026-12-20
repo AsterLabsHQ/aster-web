@@ -148,7 +148,7 @@ const grants = {
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
   'packages/grid/src/worker/entry.ts': 'MessageEvent.data',
-  'packages/grid/src/person-search.ts':
+  'packages/ui/src/choice-search.ts':
     'AbortController.signal AbortController.abort',
   'packages/platform/src/index.ts':
     'AbortController.signal AbortController.abort',

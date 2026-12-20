@@ -4,6 +4,8 @@ export const popupSurface = cva(
   {
     variants: {
       kind: {
+        popover: 'w-70 overflow-auto p-3',
+        panel: 'flex w-140 flex-col overflow-hidden',
         menu: 'w-45 overflow-auto p-1',
         select: 'overflow-auto p-1',
         search: 'flex min-w-60 flex-col overflow-hidden',

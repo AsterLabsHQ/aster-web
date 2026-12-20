@@ -2,7 +2,7 @@ import { ChevronDown, Search } from '@aster/ui/icons'
 import { Combobox } from '@base-ui/react/combobox'
 import { useRef, useState } from 'react'
 import { Button } from './controls'
-import { FormControl, controlBox } from './form-control'
+import { FormControl, controlBox, useRequestedFocus } from './form-control'
 import { imeConfirmation } from './grid-editor'
 import { usePickerFilter } from './picker-filter'
 import {
@@ -22,6 +22,8 @@ import { useScope } from './scope'
 export type { Choice } from './picker-items'
 
 export type SearchSelectProps = {
+  focusRequest?: object | undefined
+  restoreFocus?: boolean
   label: string
   labelHidden?: boolean
   placeholder: string
@@ -60,6 +62,7 @@ export type SearchSelectProps = {
 )
 
 export function SearchSelect(props: SearchSelectProps) {
+  const trigger = useRequestedFocus<HTMLButtonElement>(props.focusRequest)
   const { host } = useScope()
   const { items, search, labels, label, size, placeholder } = props
   const inputRef = useRef<HTMLInputElement>(null)
@@ -169,6 +172,7 @@ export function SearchSelect(props: SearchSelectProps) {
           onInputValueChange={input}
         >
           <Combobox.Trigger
+            ref={trigger}
             aria-labelledby={labelId}
             aria-invalid={invalid}
             aria-describedby={description}
@@ -200,6 +204,7 @@ export function SearchSelect(props: SearchSelectProps) {
               className="z-popover min-w-(--anchor-width)"
             >
               <Combobox.Popup
+                finalFocus={props.restoreFocus}
                 aria-label={label}
                 initialFocus={inputRef}
                 className={popupSurface({ kind: 'search' })}

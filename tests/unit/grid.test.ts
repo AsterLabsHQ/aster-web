@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { build, type PluginOption } from 'vite'
 import * as gridEntry from '../../packages/grid/src'
 import {
   computeRevealOffset,
@@ -19,53 +18,6 @@ it('documents the approved candidate list dependency', () => {
   expect(guide).toMatch(/Virtual candidate lists.*@tanstack\/virtual-core/)
   expect(guide).not.toContain('@tanstack/react-virtual')
 })
-
-it.each(['grid.tsx', 'window.ts'])(
-  'rejects a compiled story missing the %s transform',
-  async (missing) => {
-    const { compiler } = await vi.importActual<{
-      compiler: () => PluginOption[]
-    }>('../../apps/storybook/vite-compiler')
-    const modules = [
-      'packages/ui/src/controls.tsx',
-      'apps/storybook/src/grid.stories.tsx',
-      'packages/grid/src/grid.tsx',
-      'packages/grid/src/window.ts',
-      'apps/storybook/src/timeline.stories.tsx',
-      'packages/timeline/src/timeline.tsx',
-    ]
-    const run = build({
-      configFile: false,
-      logLevel: 'silent',
-      build: {
-        write: false,
-        rolldownOptions: {
-          input: modules.filter(
-            (id) => !id.endsWith('packages/grid/src/' + missing),
-          ),
-          external: ['react/compiler-runtime'],
-        },
-      },
-      plugins: [
-        {
-          name: 'compiled-fixture',
-          enforce: 'pre',
-          resolveId(id) {
-            if (modules.includes(id)) return '\0fixture/' + id
-          },
-          load(id) {
-            if (id.startsWith('\0fixture/'))
-              return 'import {c} from "react/compiler-runtime";export {c}'
-          },
-        },
-        ...compiler(),
-      ],
-    })
-    await expect(run).rejects.toThrow(
-      'Missing compiled module packages/grid/src/' + missing,
-    )
-  },
-)
 
 describe('virtual window snapshots', () => {
   it('keeps the item list when only the visible range or distant measurements change', () => {

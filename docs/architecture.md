@@ -7,7 +7,7 @@ Aster Web is one client-side application built from reviewed first-party package
 | Location                          | Responsibility                                                               | Allowed application dependencies                                                       |
 | --------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | apps/web                          | Bootstrap, router, failure boundaries and composition                        | Domain entry points, platform, UI and i18n. Only the composition root wires transport. |
-| apps/storybook                    | Interactive component examples                                               | UI, i18n, grid and timeline                                                            |
+| apps/storybook                    | Interactive component examples                                               | UI, i18n, grid, timeline and view-query                                                |
 | packages/grid, packages/timeline  | Reserved virtualized renderers                                               | UI, tokens, React and TanStack Virtual. Grid uses Table. Timeline may compose grid.    |
 | packages/view-query               | The model of a view's filter, sort and groups, and the toolbar that edits it | UI and React                                                                           |
 | domains/identity                  | Session lifecycle                                                            | Platform                                                                               |

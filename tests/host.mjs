@@ -293,7 +293,7 @@ pair(
   'function f(event:MessageEvent){return ^event.source}',
 )
 pair(
-  'packages/grid/src/person-search.ts',
+  'packages/ui/src/choice-search.ts',
   'function f(){const c=new AbortController();c.abort();return c.signal}',
   'function f(c:AbortController){return ^c.signal.reason}',
 )

@@ -1,5 +1,6 @@
 import type { GridSelection } from './row-selection'
 import type {
+  SearchSignal,
   GridBulkBar,
   useGridFocus,
   CalendarDate,
@@ -29,15 +30,7 @@ export type GridPerson = {
   readonly agent?: boolean | undefined
 }
 
-export type GridSearchSignal = {
-  readonly aborted: boolean
-  addEventListener: (
-    type: 'abort',
-    listener: () => void,
-    options?: { once: boolean },
-  ) => void
-  removeEventListener: (type: 'abort', listener: () => void) => void
-}
+export type GridSearchSignal = SearchSignal
 
 export type GridTextEdit<Row> = {
   readonly kind: 'text'

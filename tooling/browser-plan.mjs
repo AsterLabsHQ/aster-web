@@ -33,6 +33,12 @@ const galleries = [
   'surfaces',
   'icons',
 ].map((name) => 'foundation-' + name)
+const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['toolbar', 'panel', 'group', 'editor', 'narrow', 'unknown'].map(
+      (name) => 'view-' + name + '-' + cell,
+    ),
+)
 const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   [
     'sheet',
@@ -48,6 +54,23 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ].map((state) => 'form-' + state + '-' + cell),
 )
 const smokeProbes = [
+  ...[
+    'calendar',
+    'busy',
+    'people',
+    'response',
+    'unfinished',
+    'mouse',
+    'editor',
+    'keyboard',
+    'chips',
+    'widths',
+    'groups',
+    'composition',
+    'draft',
+    'search',
+    'unknown',
+  ].map((name) => 'view ' + name + ' @smoke'),
   ...[
     'textarea',
     'composition',
@@ -188,7 +211,7 @@ const baselines = engines.flatMap((engine) => [
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[...forms, ...galleries, ...grid, ...timeline].map(
+  ...[...viewQuery, ...forms, ...galleries, ...grid, ...timeline].map(
     (name) => engine + '/' + name + '.png',
   ),
 ])
@@ -227,9 +250,14 @@ function plan(matrix) {
       expected.push(...shell.map((title) => engine + '/shell.spec.ts/' + title))
     if (all)
       expected.push(
-        ...[...probes, ...forms, ...galleries, ...grid, ...timeline].map(
-          (name) => engine + '/visual.spec.ts/' + name,
-        ),
+        ...[
+          ...probes,
+          ...viewQuery,
+          ...forms,
+          ...galleries,
+          ...grid,
+          ...timeline,
+        ].map((name) => engine + '/visual.spec.ts/' + name),
       )
     else
       expected.push(
@@ -271,6 +299,7 @@ function comparisons(matrix, engine, spec) {
   )
     return []
   if (
+    viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
     galleries.includes(spec.title) ||
     grid.includes(spec.title) ||
@@ -474,8 +503,10 @@ export function fixtures() {
     assert.equal(
       shots.length,
       mode === 'full'
-        ? 69 + 3 * (grid.length + timeline.length + forms.length)
-        : 19 + grid.length + timeline.length + forms.length,
+        ? 69 +
+            3 *
+              (grid.length + timeline.length + forms.length + viewQuery.length)
+        : 19 + grid.length + timeline.length + forms.length + viewQuery.length,
     )
     if (mode === 'full') checkFiles(shots)
     const verify = () => compare(expected, reports, mode)

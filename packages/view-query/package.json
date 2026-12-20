@@ -1,0 +1,12 @@
+{
+  "name": "@aster/view-query",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/ui": "workspace:*",
+    "react": "catalog:"
+  }
+}

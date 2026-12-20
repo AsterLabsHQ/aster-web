@@ -275,6 +275,9 @@ importers:
       '@aster/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@aster/view-query':
+        specifier: workspace:*
+        version: link:../../packages/view-query
       '@storybook/addon-a11y':
         specifier: 'catalog:'
         version: 11.0.6(storybook@11.0.6(@types/react@19.3.4)(prettier@3.10.3)(react@19.3.1))
@@ -442,6 +445,15 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+
+  packages/view-query:
+    dependencies:
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
 
   tooling/conflicts:
     devDependencies:

@@ -17,6 +17,8 @@ This document specifies how people filter, sort, group and search a list of work
 
 The parts without product meaning live in `@aster/ui`: `FilterChip`, `SearchField`, `ReorderList`, and the toolbar versions of existing parts.
 
+`FilterToolbar` in `@aster/ui` shares one popover across the toolbar triggers. The overflow button opens the panel at the Filter button so the panel stays in place when the overflow count changes.
+
 ## The model (`packages/view-query/src/model.ts`)
 
 ```ts
@@ -161,7 +163,7 @@ One chip for each item of the top level, in its order.
 - A condition reads "Status is In progress, In review": the field in `muted-foreground`, the operator and the values in `foreground`. With more than two values, or while a name is not loaded, it reads "Status is any of 4". A group reads "Any of 3 conditions".
 - `sm` height on `muted`, at most 240 px wide. A cut text shows in full in a tooltip.
 - With `any`, the word "or" stands between the chips.
-- **A click opens a popover** with the editor of this one item and a Remove button. If an edit leaves the condition unfinished, its chip stays until the popover closes.
+- **A click opens a popover** with the editor of this one item and a Remove button. Keep the chip's original label and width until the editor closes, even if the condition becomes unfinished. Edits still apply at once.
 - **The X removes the item.** It is for the pointer only and not a stop of the arrow keys. `Delete` and `Backspace` on a focused chip do the same. The focus then goes to the next chip, then the previous one, then the Filter button.
 - Chips that do not fit become one "+N" button that opens the filter panel. This is settled before the first paint, with the same measuring as the bulk bar.
 - An unknown field or value reads "Unknown field" or "Unknown value" in `destructive-text`. Such a condition can be removed but not edited.

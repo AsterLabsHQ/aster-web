@@ -10,6 +10,7 @@ export type SelectOption = {
   readonly disabled?: boolean | undefined
 }
 export type SelectProps = {
+  placeholder?: string
   label: string
   labelHidden?: boolean
   options: readonly SelectOption[]
@@ -22,6 +23,7 @@ export type SelectProps = {
   error?: string
 }
 export function Select({
+  placeholder,
   label,
   labelHidden,
   options,
@@ -43,7 +45,7 @@ export function Select({
         <BaseSelect.Root<string>
           id={id}
           items={options}
-          value={value}
+          value={placeholder !== undefined && value === '' ? null : value}
           disabled={disabled}
           onValueChange={change}
           defaultOpen={defaultOpen}
@@ -55,7 +57,10 @@ export function Select({
             aria-describedby={description}
             className={controlBox({ size, trigger: true })}
           >
-            <BaseSelect.Value className="min-w-0 flex-1 truncate" />
+            <BaseSelect.Value
+              placeholder={placeholder}
+              className="min-w-0 flex-1 truncate"
+            />
             <ChevronDown size="sm" />
           </BaseSelect.Trigger>
           <BaseSelect.Portal container={host}>

@@ -1,5 +1,22 @@
-import { createContext, useContext, useId, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { cva } from 'class-variance-authority'
+
+export function useRequestedFocus<T extends HTMLElement>(
+  request: object | undefined,
+) {
+  const target = useRef<T>(null)
+  useLayoutEffect(() => {
+    if (request) target.current?.focus()
+  }, [request])
+  return target
+}
 
 export const FieldStatusContext = createContext<{
   invalid: boolean
@@ -58,11 +75,13 @@ function useBinding(errorId: string | undefined): Binding {
 }
 
 export function FormControl({
+  reserveError = false,
   label,
   labelHidden,
   error,
   children,
 }: {
+  reserveError?: boolean
   label: string
   labelHidden?: boolean | undefined
   error?: string | undefined
@@ -72,7 +91,13 @@ export function FormControl({
   const hasError = Boolean(error)
   const binding = useBinding(hasError ? errorId : undefined)
   return (
-    <div className="relative grid min-w-0 gap-2">
+    <div
+      className={
+        reserveError
+          ? 'relative grid min-w-0 gap-1'
+          : 'relative grid min-w-0 gap-2'
+      }
+    >
       <label
         id={binding.labelId}
         htmlFor={binding.id}
@@ -81,7 +106,13 @@ export function FormControl({
         {label}
       </label>
       {children(binding)}
-      {hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
+      {reserveError ? (
+        <div className="h-5 text-caption whitespace-nowrap">
+          {hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
+        </div>
+      ) : (
+        hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>
+      )}
     </div>
   )
 }
