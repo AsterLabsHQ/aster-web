@@ -21,6 +21,19 @@
     "I18N-LITERAL <polygon points='0,0 7,3.5 0,7'/>": "<Other points=^'0,0 7,3.5 0,7'/>",
     "I18N-LITERAL <path strokeDasharray={broken?'4 3':undefined}/>": "<path strokeDasharray={broken?^'Save':undefined}/>"
   },
+  "packages/ui/src/toast.tsx": {
+    "prefix": "import {Toast as T} from '@base-ui/react/toast';import {IconButton as B} from './icon-button';\n",
+    "I18N-LITERAL <T.Root swipeDirection='left'/>": [
+      "<T.Root swipeDirection=^'right'/>",
+      "<T.Content swipeDirection=^'left'/>",
+      "function f(T){return <T.Root swipeDirection=^'left'/>}"
+    ],
+    "I18N-LITERAL <B icon='X' label={label}/>": [
+      "<B icon=^'Save'/>",
+      "<B icon='X' label=^'Close'/>",
+      "function f(B){return <B icon=^'X'/>}"
+    ]
+  },
   "packages/ui/src/date-range-picker.tsx": {
     "prefix": "import {Button as Trigger} from '@base-ui/react/button';\n",
     "I18N-LITERAL <Trigger aria-haspopup='dialog'/>": [

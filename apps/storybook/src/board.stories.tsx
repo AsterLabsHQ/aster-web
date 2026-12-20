@@ -8,11 +8,17 @@ import {
 } from '@aster/board'
 import { isSelected } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
-import { Scope, addDays } from '@aster/ui'
+import { Scope, addDays, Toaster, useToast, type ToastMessage } from '@aster/ui'
 import { ViewFrame } from '@aster/ui/foundations'
 import { ViewToolbar, type ViewQuery } from '@aster/view-query'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  type ReactNode,
+} from 'react'
 import { expect, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
 import { formArgs, type FormArgs } from './form-examples'
@@ -194,8 +200,22 @@ function useBoardSource(locale: FormArgs['locale']) {
     }
     const errors = {
       forbidden: t('boardForbidden'),
-      reviewer: t('boardRefused', { record: t('gridRecord', { id: '3' }) }),
+      reviewer: t('toastReviewer'),
       changed: t('boardChanged'),
+    }
+    function refusal(
+      reason: keyof typeof errors,
+      ids: readonly string[],
+    ): ToastMessage {
+      const [id = ''] = ids
+      return {
+        tone: 'destructive',
+        title:
+          ids.length === 1
+            ? t('boardNotMoved', { record: t('gridRecord', { id }) })
+            : t('boardManyNotMoved', { count: ids.length }),
+        detail: errors[reason],
+      }
     }
     return {
       rows,
@@ -204,7 +224,7 @@ function useBoardSource(locale: FormArgs['locale']) {
       card,
       mark,
       errors,
-      notifications: t('boardNotifications'),
+      refusal,
     }
   })
   return { dates, fields, server }
@@ -226,7 +246,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const [rows, setRows] = useState(server.rows)
   const [queue, setQueue] = useState<readonly MoveRequest[]>([])
   const request = queue[0]
-  const [feedback, notify] = useState<{ label: string; message: string }>()
+  const { show } = useToast()
   const [requests] = useState(() =>
     boardRequests(
       example === 'board' ||
@@ -250,17 +270,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       : rows
     const nextRows = typeof change === 'string' ? rows : change
     return requestBoard(nextRows, query, server.context, (result) => {
-      if (typeof change === 'string') {
-        notify({
-          label: server.notifications,
-          message:
-            change === 'forbidden'
-              ? server.errors.forbidden
-              : change === 'reviewer'
-                ? server.errors.reviewer
-                : server.errors.changed,
-        })
-      }
+      if (request && typeof change === 'string')
+        show(server.refusal(change, request.move.cardIds))
       setRows(nextRows)
       if (request) {
         setQueue((current) => current.slice(1))
@@ -293,7 +304,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         return { query, rows: nextRows, result, windows, receipt }
       })
     })
-  }, [query, answer.query, rows, answer.rows, server, request])
+  }, [query, answer.query, rows, answer.rows, server, request, show])
   const resultKey = JSON.stringify(answer.query)
   const { result, windows, receipt } = answer
   const pendingPositions = useMemo(() => {
@@ -391,7 +402,6 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       : undefined
   return (
     <ViewFrame
-      feedback={feedback}
       edgeToEdge
       narrow={example === 'narrow'}
       toolbar={
@@ -479,11 +489,22 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   )
 }
 
+function Notifications({ children }: { children: ReactNode }) {
+  const t = useMessages()
+  return (
+    <Toaster labels={{ region: t('toastRegion'), close: t('toastDismiss') }}>
+      {children}
+    </Toaster>
+  )
+}
+
 function BoardStory({ theme, density, locale, example }: Args) {
   return (
     <StoryLocale locale={locale}>
       <Scope theme={theme} density={density}>
-        <Example locale={locale} example={example} key={locale + example} />
+        <Notifications>
+          <Example locale={locale} example={example} key={locale + example} />
+        </Notifications>
       </Scope>
     </StoryLocale>
   )

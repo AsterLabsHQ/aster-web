@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
-import { Toast } from '@base-ui/react/toast'
+import type { ReactNode } from 'react'
+import { Drawer } from '@base-ui/react/drawer'
 import { cva } from 'class-variance-authority'
 import {
   avatarTints,
@@ -16,10 +16,40 @@ import {
 import { colorReference } from '@aster/tokens/reference'
 import * as Glyphs from '@aster/ui/icons'
 import { cn } from './cn'
+import { ActionTrigger } from './controls'
 import { Box } from './layout'
 import { useScope } from './scope'
 
 export { optionHues }
+
+export function DrawerExample({
+  trigger,
+  title,
+  description,
+  close,
+}: {
+  trigger: string
+  title: string
+  description: string
+  close: string
+}) {
+  const { host } = useScope()
+  return (
+    <Drawer.Root>
+      <ActionTrigger Trigger={Drawer.Trigger} trigger={trigger} />
+      <Drawer.Portal container={host}>
+        <Drawer.Backdrop className="fixed inset-0 z-drawer bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
+        <Drawer.Viewport className="fixed inset-0 z-drawer flex justify-end p-3">
+          <Drawer.Popup className="flex w-full flex-col items-start gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100 lg:max-w-145">
+            <Drawer.Title className="text-title-lg">{title}</Drawer.Title>
+            <Drawer.Description>{description}</Drawer.Description>
+            <ActionTrigger Trigger={Drawer.Close} trigger={close} />
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
+  )
+}
 
 function roleReference(
   theme: Theme,
@@ -36,46 +66,15 @@ export function ThemePair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-4">{children}</div>
 }
 
-type Feedback = { label: string; message: string }
-
-function ResultToast({ feedback }: { feedback: Feedback }) {
-  const { host } = useScope()
-  const { add, toasts } = Toast.useToastManager()
-  useEffect(() => {
-    add({ id: 'result', title: feedback.message })
-  }, [feedback, add])
-  if (!toasts.length) return null
-  return (
-    <Toast.Portal container={host}>
-      <Toast.Viewport
-        aria-label={feedback.label}
-        className="fixed right-4 bottom-4 z-toast"
-      >
-        {toasts.map((toast) => (
-          <Toast.Root
-            key={toast.id}
-            toast={toast}
-            className="max-w-sm rounded-md border border-border bg-popover p-3 text-body text-popover-foreground shadow-overlay"
-          >
-            <Toast.Title />
-          </Toast.Root>
-        ))}
-      </Toast.Viewport>
-    </Toast.Portal>
-  )
-}
-
 export function ViewFrame({
   narrow,
   edgeToEdge,
   toolbar,
-  feedback,
   children,
 }: {
   narrow?: boolean
   edgeToEdge?: boolean
   toolbar?: ReactNode
-  feedback?: Feedback | undefined
   children: ReactNode
 }) {
   return (
@@ -92,11 +91,6 @@ export function ViewFrame({
         toolbar
       )}
       <div className="min-h-0 flex-1">{children}</div>
-      {feedback && (
-        <Toast.Provider>
-          <ResultToast feedback={feedback} />
-        </Toast.Provider>
-      )}
     </div>
   )
 }

@@ -674,6 +674,7 @@ const list = (page: Page, name: RegExp) => page.getByRole('listbox', { name })
 const item = (page: Page, name: string | RegExp) =>
   page.getByRole('menuitem', { name })
 const forbidden = 'Only a project lead can block items.'
+const refusal = (page: Page) => page.locator('[data-toast]')
 
 async function beginDrag(page: Page, n: number) {
   const box = await bounds(surface(page, n))
@@ -765,9 +766,9 @@ async function refused(page: Page, book: string) {
   await expect(
     list(page, /^In review /).locator('[data-moving]'),
   ).toContainText('WEB-3')
-  await expect(
-    page.getByText('WEB-3 needs a reviewer.', { exact: true }),
-  ).toBeVisible()
+  await expect(refusal(page)).toHaveText(
+    /^WEB-3 was not movedAdd a reviewer first\./,
+  )
   await placed(page, 3, /^In progress /, 3)
 }
 
@@ -794,9 +795,9 @@ async function queued(page: Page, book: string) {
   await expect(pending).toHaveCount(2)
   await expect(pending).toContainText(['WEB-2', 'WEB-3'])
   await page.clock.fastForward(420)
-  await expect(
-    page.getByText('WEB-3 needs a reviewer.', { exact: true }),
-  ).toBeVisible()
+  await expect(refusal(page)).toHaveText(
+    /^WEB-3 was not movedAdd a reviewer first\./,
+  )
   await expect(pending).toHaveCount(1)
   await expect(pending).toContainText('WEB-2')
   await expect(

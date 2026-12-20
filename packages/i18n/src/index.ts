@@ -9,7 +9,10 @@ type Locale = keyof typeof resources
 type Variables = {
   boardMoved: { record: string; column: string }
   boardSorted: { fields: string }
-  boardRefused: { record: string }
+  boardNotMoved: { record: string }
+  boardManyNotMoved: { count: number }
+  toastMoved: { id: string }
+  toastRestored: { total: number }
   boardAdd: { column: string }
   boardCollapse: { column: string }
   boardExpand: { column: string }

@@ -59,7 +59,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Menu`                | Action menu, context menu                                         | Menu      | done   |
 | `Popover`             | Anchored floating panel                                           | Popover   | done   |
 | `Dialog`              | Modal dialog                                                      | Dialog    | done   |
-| `Toast`               | Transient feedback                                                | Toast     | later  |
+| `Toaster`, `useToast` | Result of an action that its own place does not show              | Toast     | done   |
 | `Separator`           | Divider                                                           | Separator | done   |
 | `Skeleton`            | Loading placeholder                                               | —         | done   |
 | `Spinner`             | Inline progress                                                   | —         | done   |
@@ -457,6 +457,34 @@ type IconButtonProps = {
   - Shortcut text is `text-caption text-muted-foreground` and end-aligned. It wraps within `max-w-12`.
   - Group labels are `text-caption text-muted-foreground`, with `px-2` and a minimum height of 28 px (`min-h-control-sm`).
 - **Keyboard:** typeahead, arrows and `Escape` come from Base UI.
+
+### Toaster and useToast (`toast.tsx`)
+
+```ts
+type ToastMessage = {
+  readonly id?: string // the subject: a second toast with this id replaces the first
+  readonly tone?: 'success' | 'warning' | 'destructive'
+  readonly title: string
+  readonly detail?: string
+  readonly action?: { readonly label: string; readonly onSelect: () => void }
+}
+function Toaster(props: {
+  labels: { region: string; close: string }
+  children: ReactNode
+}): ReactNode
+function useToast(): {
+  show: (message: ToastMessage) => string
+  close: (id: string) => void
+}
+```
+
+- `Toaster` stands once, inside the `Scope` of the app. `useToast` throws `UI_TOASTER_REQUIRED` outside of it. Both functions keep their identity.
+- [The design system](design-system.md#toasts) says when to use a toast and how long it stays. The caller sets neither time nor place.
+- The action closes the toast and then calls `onSelect`, once, also when a person presses twice.
+- A replaced toast keeps its place, starts its time again and is announced again.
+- A `destructive` toast is announced at once, the others politely. Showing a toast leaves focus where it is.
+- Each toast follows the APG non-modal dialog pattern. Base UI uses `F6` to focus the region. From there, `Shift+Tab` returns to the previous control and `Tab` enters the newest toast. `Escape` closes the focused toast and moves focus to another toast or back to the previous control.
+- A swipe to the left closes a toast.
 
 ### Separator, Skeleton, Spinner
 
