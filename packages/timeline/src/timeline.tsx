@@ -1,5 +1,6 @@
 import {
   Grid,
+  createOpenedTracker,
   selectedCount,
   historyKey,
   overscan,
@@ -51,6 +52,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -124,6 +126,7 @@ import {
   barWidthRef,
   todayPositionRef,
   RowSurface,
+  positionRow,
   useRowEvent,
 } from './bar-parts'
 import {
@@ -196,10 +199,14 @@ function buildEmbeddedGridConfig(
   twoTierHeader: boolean,
   tableFocus: ReturnType<typeof useGridFocus>,
   bulkOpen: boolean,
+  followOpened: ReturnType<typeof createOpenedTracker>,
+  editingSchedule: boolean,
 ): GridEmbeddedConfig {
   return {
     tableFocus,
     bulkOpen,
+    followOpened,
+    editingSchedule,
     sharedVertical,
     activeRow,
     onActiveRowChange,
@@ -226,9 +233,9 @@ function buildLaneDisclosure(
 function createRevealTracker() {
   let canReveal = false
   let pending = false
-  let key = ''
+  let key: string | number = ''
   return {
-    mark(ready: boolean, handledKey: string) {
+    mark(ready: boolean, handledKey: string | number) {
       key = handledKey
       pending = !ready
       canReveal = ready
@@ -236,7 +243,8 @@ function createRevealTracker() {
     sync(
       showTimeline: boolean,
       ready: boolean,
-      nextKey: string,
+      nextKey: string | number,
+      count: number,
       onReveal: () => void,
     ) {
       if (!showTimeline) {
@@ -245,10 +253,13 @@ function createRevealTracker() {
         key = nextKey
         return
       }
-      const targetChanged = key !== nextKey
+      // Shrinking the result clamps the cursor without a navigation request.
+      const clamped =
+        typeof key === 'number' && key >= count && nextKey === count - 1
+      const targetChanged = key !== nextKey && !clamped
+      key = nextKey
       const becameReady = !canReveal && ready
       if (targetChanged) {
-        key = nextKey
         if (ready) {
           pending = false
           onReveal()
@@ -390,7 +401,8 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   if (trackedResultKey !== resultKey) {
     setTrackedResultKey(resultKey)
     setPendingMove(null)
-    setRawActiveRow(rowCount > 0 ? 0 : -1)
+    if (props.rowKind === 'lane' || !props.opened)
+      setRawActiveRow(rowCount > 0 ? 0 : -1)
     setSelectedBarId(undefined)
     setSelectedRowId(undefined)
     setLastMidpoint(undefined)
@@ -1059,6 +1071,14 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     effectivePaneWidth,
     sharedVertical,
   } = state
+  const opened = props.rowKind === 'item' ? props.opened : undefined
+  const chartOnly = mode === 'timeline' || (mode === 'split' && splitCollapsed)
+  const focusNode = chartOnly ? pane.node : tableFocus.node
+  useImperativeHandle<HTMLElement | null, HTMLElement | null>(
+    props.rowKind === 'item' ? props.focusRef : undefined,
+    () => focusNode,
+    [focusNode],
+  )
   const { scheduling, calendar } = props
   const proposal = scheduling?.proposal
   const [session] = useState(createScheduleSession)
@@ -1316,14 +1336,36 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (verticalMetricsReady) anchorVertical()
   }, [verticalMetricsReady, rowHeight, barHeight, laneMetrics.minHeight])
 
+  // The embedded grid waits for its editor before moving the shared row.
+  const [followOpened] = useState(createOpenedTracker)
+  const blocked =
+    visibleHeight <= 0 || vertical.view.count !== rowCount || !!picker
+  const follow = useEffectEvent(() => {
+    if (!chartOnly) return
+    if (
+      !followOpened(opened?.id, blocked) ||
+      !opened ||
+      opened.index === activeRow
+    )
+      return
+    handleGridRowChange(opened.index)
+    vertical.axis.scrollToIndex(opened.index, 'auto')
+  })
+  useLayoutEffect(() => {
+    follow()
+  }, [chartOnly, opened?.id, blocked])
+
   // Reveal active bar on target change or once a newly shown timeline viewport finishes measuring.
   const [revealTracker] = useState(createRevealTracker)
   const syncReveal = useEffectEvent(() => {
     const ready =
       showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
+    // Loading a bar into an item row is not a navigation.
     const nextKey =
-      resultKey + '|' + String(activeRow) + '|' + (activeBar?.id ?? '')
-    revealTracker.sync(showTimeline, ready, nextKey, () => {
+      rowKind === 'item'
+        ? activeRow
+        : resultKey + '|' + String(activeRow) + '|' + (activeBar?.id ?? '')
+    revealTracker.sync(showTimeline, ready, nextKey, rowCount, () => {
       if (!linking.session.read() && activeRow >= 0 && activeBar !== undefined)
         revealBar(activeRow, activeBar)
     })
@@ -1585,7 +1627,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
     revealTracker.mark(
       ready,
-      resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
+      rowKind === 'item'
+        ? rowIndex
+        : resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
     )
     if (!showTimeline || horizontalViewportWidth <= 0) return
     const paint = computeBarGeometry(member.bar, rangeStart, rangeEnd, scale)
@@ -1641,6 +1685,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         if (gridRow?.kind !== source?.kind || gridRow?.id !== source?.id)
           throw Error('TIMELINE_GRID_MISMATCH')
       }
+      const current = row?.kind === 'item' && row.id === opened?.id
       const size = row?.kind ?? rowKind
       const common = {
         prefix,
@@ -1655,9 +1700,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         selectBar: onSelect,
       }
       return {
+        marker:
+          chartOnly && current ? positionRow(start, undefined) : undefined,
         surface: (
           <RowSurface
             key={index}
+            opened={current}
             index={index}
             start={start}
             active={active}
@@ -1680,6 +1728,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
           ) : (
             <ItemRow
               key={index}
+              opened={current}
               {...common}
               row={row?.kind === 'lane' ? undefined : row}
               measureElement={
@@ -1730,6 +1779,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         showTimeline,
         tableFocus,
         bulkOpen,
+        followOpened,
+        !!picker,
       )
       const shared = {
         label: grid.label,
@@ -1760,6 +1811,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         resizeMenu: grid.resizeMenu,
         narrowLabel: grid.narrowLabel,
         widenLabel: grid.widenLabel,
+        opened,
         embedded,
       }
       if (grid.onCommit === undefined)
@@ -1827,6 +1879,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
           ) : undefined
         }
         rowSurfaces={rows.map((row) => row.surface)}
+        openedRef={rows.find((row) => row.marker)?.marker}
         viewportRef={timelineViewport.attach}
         viewportNode={timelineViewport.node}
         panStrip={timelineStrip.node}
@@ -2022,11 +2075,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               bar={bulkBar}
               open={bulkOpen}
               onClear={clearRows}
-              onReturn={
-                mode === 'timeline' || (mode === 'split' && splitCollapsed)
-                  ? pane.focus
-                  : tableFocus.focus
-              }
+              onReturn={chartOnly ? pane.focus : tableFocus.focus}
             />
           ) : undefined
         }

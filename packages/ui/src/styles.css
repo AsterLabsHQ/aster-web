@@ -393,6 +393,26 @@
     outline-offset: -3px;
   }
 
+  [data-board-lane-actions] > [aria-current='true'],
+  [data-board-list] [aria-current='true'] > [data-board-card] {
+    position: relative;
+  }
+  [data-board-lane-actions] > [aria-current='true']::before,
+  [data-board-list] [aria-current='true'] > [data-board-card]::before,
+  [data-board-strip][aria-current='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(2 * var(--spacing));
+    inset-inline-start: var(--spacing);
+    width: 2px;
+    background-color: var(--selected-foreground);
+    pointer-events: none;
+  }
+  [data-board-lane-actions] > [aria-current='true']::before {
+    inset-block: var(--spacing);
+    inset-inline-start: 0;
+  }
+
   [data-timeline-header] {
     height: var(--timeline-header-h);
   }
@@ -474,6 +494,28 @@
 
   [data-filter-actions] > button:first-child {
     margin-inline-start: calc(-2.5 * var(--spacing));
+  }
+
+  [data-timeline-surface][data-opened] {
+    background-color: var(--table-row-hover);
+  }
+  [data-grid-row][aria-current='true'] > [aria-colindex='1']::before {
+    content: '';
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 0;
+    width: 2px;
+    background-color: var(--selected-foreground);
+    pointer-events: none;
+  }
+  /* Leave the focus ring and the active cell outline clear. */
+  :focus-visible ~ [data-timeline-opened],
+  :focus-visible
+    [data-grid-row][aria-current='true']
+    > [aria-colindex='1']::before,
+  [data-grid-row][aria-current='true']
+    > [aria-colindex='1'][data-active]::before {
+    inset-inline-start: 3px;
   }
 
   /* Include the row divider without moving cell content. */

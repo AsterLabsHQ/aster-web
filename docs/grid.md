@@ -1,5 +1,7 @@
 # Grid and timeline
 
+Pass `opened={{ id, index }}` to the grid or an item timeline. The zero-based index includes group rows. A new id moves the active row and reveals it without taking focus. The column stays put. An edit delays the move until it ends. Loading or reordering rows updates the mark by id. Closing clears the mark and leaves the cursor in place. Focus the element in `focusRef` to resume keyboard navigation.
+
 Work item tables and Gantt views are built on two render packages, `@aster/grid` and `@aster/timeline`. They are built in phases:
 
 - **Grid**

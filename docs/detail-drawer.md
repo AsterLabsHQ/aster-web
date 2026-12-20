@@ -15,10 +15,10 @@ readonly opened?: string
 readonly focusRef?: Ref<HTMLElement>
 ```
 
-- **Look.** One sign for all lists: a line of 2 px in `selected-foreground` at the start edge of the row or card. The row also has the `table-row-hover` fill, across both panes of a Gantt chart. In a grid the line stands before the first pinned cell and stays there while the columns scroll. The line takes no space, so nothing moves.
-- An item can be open, selected, active and hovered at once. Each of the four must stay visible, in both themes. Show all combinations on one sheet.
+- **Look.** One sign for all lists: a line of 2 px in `selected-foreground` at the start edge of the row or card. The row also has the `table-row-hover` fill, across both panes of a Gantt chart. In a grid the line stands before the first pinned cell and stays there while the columns scroll. The line takes no space. It sits inside the outline when the two meet. Selection keeps its fill and hover strengthens the lower divider.
+- An item can be open, selected and active at once. Each of the three must stay visible, in both themes. Hover shows on a card in every state. On an open or selected row it changes nothing, because the row already has a fill. Show all combinations on one sheet.
 - **Following.** When the id of `opened` changes, the list makes that item active and brings it into view, without taking the focus and without an animation. The active column of a grid stays. When the item is active already, because the person opened it from this list, nothing moves.
-- **Nothing else scrolls.** A new `index` for the same id, a new result, or loading rows only moves the sign with its item. When `opened` goes away, the sign goes and the active item stays.
+- **Nothing else scrolls.** A new `index` for the same id, a new result, or loading rows only moves the sign with its item. The board still resets on a new result as specified in [Board](board.md). It does not scroll back to the open card. When `opened` goes away, the sign goes and the active item stays.
 - An item that is not loaded yet is brought into view by its index, and gets the sign when it arrives. In the board an item without a known position changes nothing until its position is known. An item in a collapsed column or lane does not open it: the collapsed strip or lane header takes the sign.
 - **An edit or a drag in progress wins.** While a cell is edited or a card is dragged, following waits until that ends, and then goes to the latest item only.
 - **`focusRef`** points to the element that takes the focus for this list: the table, or the list of cards with the active card. It follows when that element changes. Focusing it goes on at the active item.

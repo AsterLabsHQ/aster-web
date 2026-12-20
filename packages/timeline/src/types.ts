@@ -272,7 +272,7 @@ export type TimelineGridDatesConfig = Omit<
 >
 export type TimelineGridConfig<Row> = Omit<
   GridCommonProps<Row>,
-  'columns' | 'rowCount' | 'formatCount'
+  'columns' | 'rowCount' | 'formatCount' | 'opened' | 'focusRef'
 > &
   GridEditingProps<Row, TimelineGridDatesConfig>
 
@@ -298,12 +298,13 @@ type TimelineBaseProps = {
   readonly tabPanelValue?: string | undefined
 }
 
-export type TimelineItemProps<Row> = TimelineBaseProps & {
-  readonly rowKind: 'item'
-  readonly dependencies?: readonly TimelineDependency[] | undefined
-  readonly scheduling?: TimelineScheduling | undefined
-  readonly getRow: (index: number) => TimelineItemRow | undefined
-} & (
+export type TimelineItemProps<Row> = TimelineBaseProps &
+  Pick<GridCommonProps<Row>, 'opened' | 'focusRef'> & {
+    readonly rowKind: 'item'
+    readonly dependencies?: readonly TimelineDependency[] | undefined
+    readonly scheduling?: TimelineScheduling | undefined
+    readonly getRow: (index: number) => TimelineItemRow | undefined
+  } & (
     | {
         readonly mode: 'table' | 'split'
         readonly grid: TimelineGridConfig<Row>

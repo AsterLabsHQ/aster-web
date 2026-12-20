@@ -51,6 +51,10 @@ function usePartFocus<T extends HTMLElement>() {
   return { ref, node, attach: setNode, focus }
 }
 
+export function useListFocus() {
+  return usePartFocus<HTMLElement>()
+}
+
 export function useGridFocus() {
   const part = usePartFocus<HTMLTableElement>()
   function capture(id: number) {
@@ -492,9 +496,13 @@ export function GridBody({
 }
 
 const row = cva(
-  'group absolute top-0 flex w-full translate-y-(--row-y) border-b border-border-subtle bg-card hover:bg-table-row-hover aria-selected:bg-table-row-selected',
+  'group absolute top-0 flex w-full translate-y-(--row-y) border-b border-border-subtle hover:bg-table-row-hover aria-selected:bg-table-row-selected',
   {
     variants: {
+      opened: {
+        true: 'bg-table-row-hover',
+        false: 'bg-card',
+      },
       group: {
         true: 'text-body font-medium',
         false: 'h-(--row-h)',
@@ -518,6 +526,7 @@ export function GridRow({
   ref,
   children,
   index,
+  opened = false,
   selected,
   expanded,
   level,
@@ -528,6 +537,7 @@ export function GridRow({
   embedded = false,
 }: Part<HTMLTableRowElement> & {
   index: number
+  opened?: boolean
   selected: boolean | undefined
   expanded: boolean | undefined
   posInSet: number | undefined
@@ -542,15 +552,18 @@ export function GridRow({
     <tr
       ref={ref}
       data-index={index}
+      data-grid-row=""
+      data-highlighted={opened && selected !== true ? '' : undefined}
       data-timeline-group={embedded && group ? '' : undefined}
       aria-rowindex={index + 2}
+      aria-current={opened || undefined}
       aria-selected={selected}
       aria-expanded={expanded}
       aria-level={level}
       aria-posinset={posInSet}
       aria-setsize={setSize}
       aria-busy={busy}
-      className={row({ group, embedded })}
+      className={row({ group, embedded, opened })}
     >
       {children}
     </tr>
@@ -604,9 +617,9 @@ const bodyCell = cva(
     variants: {
       surface: {
         pinnedSticky:
-          'sticky start-(--pinned-start) z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+          'sticky start-(--pinned-start) z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected group-data-highlighted:bg-table-row-hover',
         pinnedFixed:
-          'relative z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected',
+          'relative z-sticky bg-card font-normal select-none group-hover:bg-table-row-hover group-aria-selected:bg-table-row-selected group-data-highlighted:bg-table-row-hover',
         flow: 'relative font-normal select-none',
         panned: 'relative translate-x-(--grid-x) font-normal select-none',
         group: 'relative select-none',

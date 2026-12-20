@@ -1246,6 +1246,7 @@ export function TimelinePane({
   nonWorkingMarks,
   linkLabel,
   rowSurfaces,
+  openedRef,
   showTodayLine,
   renderLinks,
   children,
@@ -1273,6 +1274,7 @@ export function TimelinePane({
   nonWorkingMarks: ReactNode
   linkLabel?: ReactNode
   rowSurfaces: ReactNode
+  openedRef?: Ref<HTMLDivElement> | undefined
   renderLinks?:
     ((hover: string | undefined, focused: boolean) => ReactNode) | undefined
   showTodayLine: boolean
@@ -1390,6 +1392,14 @@ export function TimelinePane({
             </hoverBarContext.Provider>
           </tbody>
         </table>
+        {openedRef && (
+          <div
+            aria-hidden="true"
+            ref={openedRef}
+            data-timeline-opened=""
+            className="pointer-events-none absolute top-0 left-0 h-(--row-h) w-0.5 translate-y-(--lane-y) bg-selected-foreground"
+          />
+        )}
         {linkLabel !== undefined && (
           <div
             aria-hidden="true"
@@ -1529,11 +1539,13 @@ const timelineRow = cva(
 
 type RowSize = 'item' | 'group' | 'lane'
 export function TimelineRowSurface({
+  opened = false,
   ref,
   index,
   size,
   active,
 }: {
+  opened?: boolean | undefined
   ref: Ref<HTMLDivElement>
   index: number
   size: RowSize
@@ -1543,6 +1555,7 @@ export function TimelineRowSurface({
     <div
       ref={ref}
       data-timeline-surface={index}
+      data-opened={opened ? '' : undefined}
       data-timeline-group={size === 'group' ? '' : undefined}
       data-active={active ? '' : undefined}
       className={timelineRow({ size, layer: 'surface' })}
@@ -1551,6 +1564,7 @@ export function TimelineRowSurface({
 }
 
 export function TimelineRowPart({
+  opened = false,
   ref,
   index,
   label,
@@ -1559,6 +1573,7 @@ export function TimelineRowPart({
   busy,
   children,
 }: {
+  opened?: boolean | undefined
   ref?: Ref<HTMLTableRowElement>
   index: number
   label?: string | undefined
@@ -1573,6 +1588,7 @@ export function TimelineRowPart({
       ref={ref}
       data-index={index}
       data-timeline-row=""
+      aria-current={opened || undefined}
       data-timeline-group={group ? '' : undefined}
       data-active={active ? '' : undefined}
       aria-rowindex={index + 1}

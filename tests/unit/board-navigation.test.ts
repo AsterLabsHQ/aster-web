@@ -35,6 +35,40 @@ const source = {
   locateCard: () => undefined,
 }
 const { at, step, reconcile } = navigation(source, new Map())
+it('follows a known position before its card arrives and keeps the lane limit until requested', () => {
+  const position = { ...a, index: 24 }
+  const board = {
+    ...source,
+    getCard: () => undefined,
+    locateCard: (id: string) => (id === 'item' ? position : undefined),
+  }
+  const nav = navigation(board, new Map())
+  expect(nav.opened('unknown')).toBeUndefined()
+  expect(nav.opened(undefined)).toBeUndefined()
+  const target = nav.opened('item')
+  expect(target).toEqual({ ...position, id: 'item' })
+  expect(nav.cell(a).size).toBe(10)
+  const expanded = navigation(board, new Map([[listKey(a), 25]]))
+  expect(expanded.reconcile(target)).toEqual(target)
+})
+it('targets a collapsed lane before a collapsed column without opening either', () => {
+  const columns = source.columns.map((column) => ({
+    ...column,
+    collapsed: true,
+  }))
+  const nav = navigation(
+    {
+      ...source,
+      columns,
+      locateCard: (id) => ({ ...(id === 'lane' ? b : a), index: 0 }),
+    },
+    new Map(),
+  )
+  expect(nav.opened('lane')).toEqual(laneHeader(b))
+  expect(nav.opened('strip')).toEqual({ columnId: 'a', index: -1, id: 'strip' })
+  expect(nav.cell(a).size).toBe(0)
+  expect(nav.cell(b).size).toBe(0)
+})
 it('crosses headers in the same column and skips empty lists', () => {
   expect(reconcile(undefined)).toEqual(at(a, 0))
   expect(step(at(a, 0), 'ArrowUp')).toEqual(laneHeader(a))

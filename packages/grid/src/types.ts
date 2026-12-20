@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+import type { createOpenedTracker } from './navigation'
 import type { GridSelection } from './row-selection'
 import type {
   SearchSignal,
@@ -264,6 +266,8 @@ export type GridSharedVertical = {
 }
 
 export type GridEmbeddedConfig = {
+  readonly followOpened: ReturnType<typeof createOpenedTracker>
+  readonly editingSchedule: boolean
   readonly tableFocus?: ReturnType<typeof useGridFocus> | undefined
   readonly bulkOpen?: boolean | undefined
   readonly sharedVertical: GridSharedVertical
@@ -275,6 +279,8 @@ export type GridEmbeddedConfig = {
 }
 
 export type GridCommonProps<Row> = {
+  readonly opened?: { readonly id: string; readonly index: number } | undefined
+  readonly focusRef?: Ref<HTMLElement> | undefined
   readonly rangeLabels: {
     readonly selected: (rows: number, columns: number) => string
     readonly copied: (cells: number) => string

@@ -16,6 +16,8 @@ This document specifies the board: work items as cards in columns. It sits under
 
 Parts without product meaning live in `@aster/ui`: the card, the column frame and the collapsed strip.
 
+Pass the open card id in `opened`. The board waits for `locateCard` and any drag to finish, then reveals the latest card without taking focus. A collapsed column or lane keeps its state and shows the mark on its header. A new result still resets the board. It does not follow the same id again. On close, focus the element in `focusRef` to continue from the active card or header.
+
 ## B1: reading
 
 ### Interface
@@ -103,7 +105,7 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
   3. The facts use grid cell drawing in one wrapping row. Omit the row when empty. Text, dates and numbers show the field icon in `muted-foreground` before the value. Other facts have no field icon. Include the field and value together in the option name and shared tooltip, such as “Estimate 2 hours”. A running agent shows its text in a `Tag` with the `Bot` icon here.
   4. The avatar and the name, and the note at the end. When `person` is `undefined`, the view hides people. For `null`, show `User` in a dashed circle the size of the avatar and “Unassigned” (未分配), both in `muted-foreground`.
 - **Compact density** takes 8 px of padding and 6 px between cards.
-- **States of a card:** hover uses `shadow-raised` at once. Selected uses the `selected` fill with a `primary` border in light mode and `selected-foreground` in dark mode to keep 3:1 contrast. The active card has the 2 px `ring` outline only while the board has the focus.
+- **States of a card:** hover uses `shadow-raised` at once. Selected uses `selected` at rest and `selected-hover` on hover, with a `primary` border in light mode and `selected-foreground` in dark mode to keep 3:1 contrast. The active card has the 2 px `ring` outline only while the board has the focus.
 - **Loading** cards are skeletons of the estimated height. They never change the height of what is above the first visible card.
 - **An empty column** says "No items" in `muted-foreground` under its header.
 

@@ -68,3 +68,13 @@ export function navigate(
       return row < 0 ? 'resize' : 'edit'
   }
 }
+
+// A location can change without a new request to follow the item.
+export function createOpenedTracker() {
+  let followed: string | undefined
+  return (id: string | undefined, blocked: boolean) => {
+    if (id === followed) return false
+    followed = blocked ? undefined : id
+    return followed !== undefined
+  }
+}

@@ -19,6 +19,30 @@ it('documents the approved candidate list dependency', () => {
   expect(guide).not.toContain('@tanstack/react-virtual')
 })
 
+describe('following the open item', () => {
+  it('consumes an id once across loading, reordering and replacement until closed', () => {
+    const follow = gridEntry.createOpenedTracker()
+    expect(follow(undefined, false)).toBe(false)
+    expect(follow('one', false)).toBe(true)
+    expect(follow('one', true)).toBe(false)
+    expect(follow('one', false)).toBe(false)
+    expect(follow(undefined, false)).toBe(false)
+    expect(follow('one', false)).toBe(true)
+  })
+
+  it('follows only the latest request after editing, dragging or waiting for a position', () => {
+    const follow = gridEntry.createOpenedTracker()
+    expect(follow('one', false)).toBe(true)
+    expect(follow('two', true)).toBe(false)
+    expect(follow('three', true)).toBe(false)
+    expect(follow('three', false)).toBe(true)
+    expect(follow('three', false)).toBe(false)
+    expect(follow('four', true)).toBe(false)
+    expect(follow(undefined, true)).toBe(false)
+    expect(follow(undefined, false)).toBe(false)
+  })
+})
+
 describe('virtual window snapshots', () => {
   it('keeps the item list when only the visible range or distant measurements change', () => {
     const store = createWindowStore()

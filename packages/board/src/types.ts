@@ -1,4 +1,5 @@
 import type { GridSelection, GridBulkBar } from '@aster/grid'
+import type { Ref } from 'react'
 import type { BoardLabels, SearchSignal } from '@aster/ui'
 import type {
   BoardCardData as BoardCard,
@@ -52,6 +53,8 @@ export type BoardProps = (
     }
   | { readonly lanes?: never; readonly onLaneToggle?: never }
 ) & {
+  readonly opened?: string | undefined
+  readonly focusRef?: Ref<HTMLElement> | undefined
   readonly moving?:
     | {
         readonly order: 'manual' | 'sorted'

@@ -44,6 +44,7 @@ type Layout = Omit<ColumnProps, 'column' | 'current' | 'visible' | 'active'> & {
   lanes: readonly BoardLane[]
   toggle: (id: string) => void
   active: Active | undefined
+  opened: Active | undefined
   items: readonly WindowItem[]
   limits: ReadonlyMap<string, number>
   element: HTMLDivElement | null
@@ -85,6 +86,8 @@ function Headings({ layout }: { layout: Layout }) {
     const column = board.columns.at(index)
     if (!column) return
     const { id, collapsed, count } = column
+    const opened =
+      layout.opened?.columnId === id && layout.opened.laneId === undefined
     function target(node: HTMLElement | null) {
       if (node) session.drag.columns.set(id, node)
       else session.drag.columns.delete(id)
@@ -113,6 +116,8 @@ function Headings({ layout }: { layout: Layout }) {
         active={active?.columnId === id && active.laneId === undefined}
         activeDescendant={undefined}
         focusRef={bind(session, listKey(boardList(id)))}
+        returnRef={board.focusRef}
+        opened={opened}
         labels={board.labels}
         onFocus={focus}
         onBlur={leave}
@@ -279,6 +284,7 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
         active={isMore(current)}
         ref={nodes.more}
         focusRef={bind(session, focusKey(moreButton(list)))}
+        returnRef={board.focusRef}
         onFocus={focusMore}
         onBlur={leave}
         onClick={expand}
@@ -294,6 +300,7 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
       active={index >= 0}
       activeDescendant={index >= 0 ? prefix + String(index) : undefined}
       focusRef={bind(session, key)}
+      returnRef={board.focusRef}
       onFocus={focus}
       onBlur={leave}
       forbidden={drag.forbidden(column.id) || drag.forbiddenLane(lane.id)}
@@ -349,6 +356,8 @@ const Lane = memo(function Lane({
   columns,
   labels,
   active,
+  opened,
+  returnRef,
   forbidden,
   leave,
   commands,
@@ -364,6 +373,8 @@ const Lane = memo(function Lane({
   columns: readonly BoardColumn[]
   labels: Layout['board']['labels']
   active: boolean
+  opened: boolean
+  returnRef: Layout['board']['focusRef']
   forbidden: boolean
   leave: () => void
   commands: ReturnType<typeof actions>
@@ -407,6 +418,8 @@ const Lane = memo(function Lane({
       current={current}
       forbidden={forbidden}
       focusRef={bind(session, laneFocusKey(lane.id))}
+      returnRef={returnRef}
+      opened={opened}
       onFocus={focus}
       onBlur={leave}
       onToggle={toggle}
@@ -561,6 +574,8 @@ export function Lanes(layout: Layout) {
           columns={layout.board.columns}
           labels={layout.board.labels}
           active={isHeader(active, lane)}
+          opened={isHeader(layout.opened, lane)}
+          returnRef={layout.board.focusRef}
           forbidden={layout.drag.forbiddenLane(lane.id)}
           leave={layout.leave}
           addable={!!layout.board.onAdd}

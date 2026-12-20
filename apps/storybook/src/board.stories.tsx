@@ -10,7 +10,14 @@ import {
 } from '@aster/board'
 import { isSelected } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
-import { Scope, addDays, Toaster, useToast, type ToastMessage } from '@aster/ui'
+import {
+  Scope,
+  addDays,
+  Toaster,
+  useListFocus,
+  useToast,
+  type ToastMessage,
+} from '@aster/ui'
 import { ViewFrame } from '@aster/ui/foundations'
 import { ViewToolbar, type ViewQuery } from '@aster/view-query'
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -25,6 +32,7 @@ import { expect, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
 import { formArgs, type FormArgs } from './form-examples'
 import { bulkActions, useRowSelection } from './grid-selection'
+import { OpenedPanel } from './opened-panel'
 import { StoryLocale } from './story-locale'
 import { useFields, useLabels } from './view-examples'
 import {
@@ -38,7 +46,15 @@ import {
 
 type Args = FormArgs & {
   example:
-    'board' | 'loading' | 'narrow' | 'toolbar' | 'moving' | 'sorted' | 'lanes'
+    | 'board'
+    | 'loading'
+    | 'narrow'
+    | 'toolbar'
+    | 'moving'
+    | 'sorted'
+    | 'lanes'
+    | 'opened'
+    | 'opened-lanes'
 }
 type CardWindow = { list: BoardList; cards: Map<number, BoardCard> }
 type MoveRequest = {
@@ -274,7 +290,10 @@ function useBoardSource(locale: FormArgs['locale'], lanes: boolean) {
 
 function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const t = useMessages()
-  const swimlanes = example === 'lanes'
+  const swimlanes = example === 'lanes' || example === 'opened-lanes'
+  const withPanel = example === 'opened' || example === 'opened-lanes'
+  const [opened, setOpened] = useState<string>()
+  const focus = useListFocus()
   const { dates, fields, server } = useBoardSource(locale, swimlanes)
   const labels = useLabels()
   const [boardLabels] = useState<BoardProps['labels']>(() => ({
@@ -363,6 +382,32 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   }, [query, answer.query, rows, answer.rows, server, request, show])
   const resultKey = JSON.stringify(answer.query)
   const { result, windows, receipt } = answer
+  const order = useMemo(() => {
+    if (!withPanel) return []
+    return (result.lanes ?? [undefined]).flatMap((lane) =>
+      result.columns.flatMap(({ id: columnId, count }) => {
+        const list = lane ? { columnId, laneId: lane.id } : { columnId }
+        return result.read(list, 0, count).map((row, index) => ({
+          row,
+          position: { ...list, index },
+        }))
+      }),
+    )
+  }, [result, withPanel])
+  const openedIndex = order.findIndex(({ row }) => row.id === opened)
+  const current = openedIndex < 0 ? undefined : order.at(openedIndex)
+  function step(direction: number) {
+    const index = openedIndex + direction
+    const next = index < 0 ? undefined : order.at(index)
+    if (!next) return
+    return () => {
+      setOpened(next.row.id)
+    }
+  }
+  function close() {
+    setOpened(undefined)
+    focus.focus()
+  }
   const pending = useMemo(() => {
     const cards = new Map<string, Map<number, WorkItem>>()
     const positions = new Map<string, BoardList & { index: number }>()
@@ -469,6 +514,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   )
   const moving: BoardProps['moving'] =
     swimlanes ||
+    withPanel ||
     example === 'moving' ||
     example === 'sorted' ||
     example === 'toolbar'
@@ -506,6 +552,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         }
       : undefined
   const shared: Omit<BoardProps, 'lanes' | 'onLaneToggle'> = {
+    opened,
+    focusRef: withPanel ? focus.attach : undefined,
     moving,
     label: t('boardLabel'),
     columns,
@@ -515,7 +563,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     locateCard: (id) =>
       locateCard(windows, id) ??
       locateCard(receipt, id) ??
-      pending.positions.get(id),
+      pending.positions.get(id) ??
+      (id === opened ? current?.position : undefined),
     onRangeChange,
     onColumnToggle: (id) => {
       const next = new Set(collapsed)
@@ -523,7 +572,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       setCollapsed(next)
     },
     onOpen: (id) => {
-      report(t('gridOpened', { title: t('gridRecord', { id }) }))
+      if (withPanel) setOpened(id)
+      else report(t('gridOpened', { title: t('gridRecord', { id }) }))
     },
     onAdd: ({ columnId, laneId }) => {
       const group =
@@ -564,6 +614,16 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     <ViewFrame
       edgeToEdge
       narrow={example === 'narrow'}
+      footer={
+        current && (
+          <OpenedPanel
+            title={[current.row.key, current.row.title].join(' ')}
+            previous={step(-1)}
+            next={step(1)}
+            close={close}
+          />
+        )
+      }
       toolbar={
         example === 'toolbar' ? (
           <ViewToolbar
@@ -694,6 +754,9 @@ export const Swimlanes: Story = {
     ).toHaveFocus()
   },
 }
+
+export const Opened: Story = { args: { example: 'opened' } }
+export const OpenedLanes: Story = { args: { example: 'opened-lanes' } }
 
 export const Moving: Story = {
   args: { example: 'moving' },
