@@ -33,6 +33,7 @@
   "boardSorted": "按{{fields}}排序",
   "boardForbidden": "只有项目负责人可以将工作项标为阻塞。",
   "boardNotMoved": "{{record}} 未能移动",
+  "boardManyNotMoved_one": "{{count, number}} 个工作项未能移动",
   "boardManyNotMoved_other": "{{count, number}} 个工作项未能移动",
   "boardChanged": "看板已更改，请重新移动工作项。",
   "boardAdd": "在“{{column}}”中新建工作项",
