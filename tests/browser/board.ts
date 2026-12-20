@@ -30,7 +30,7 @@ async function open(page: Page, book: string, story = 'board') {
   return firstColumn(page)
 }
 
-async function active(column: Locator, name: RegExp) {
+export async function active(column: Locator, name: RegExp) {
   await expect(column).toBeFocused()
   await expect
     .poll(() =>

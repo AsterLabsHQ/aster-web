@@ -15,6 +15,8 @@ import {
 } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
 import { Button, Inline, Input, Scope, useListFocus } from '@aster/ui'
+import { ViewFrame } from '@aster/ui/foundations'
+import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
@@ -33,6 +35,9 @@ import {
 
 type Example =
   | 'work-items'
+  | 'detail'
+  | 'detail-loading'
+  | 'detail-failed'
   | 'opened'
   | 'grouped'
   | 'ranges'
@@ -101,6 +106,9 @@ const statuses = [
   { label: 'gridBlocked', hue: 'orange' },
 ] as const satisfies readonly Option[]
 
+function rowStatus(row: number) {
+  return pick(statuses, sample(row, 3, statuses.length))
+}
 function item(row: number): DisplayRow<number> {
   return {
     kind: 'item',
@@ -245,7 +253,7 @@ function fixtureColumns(
   const status = (row: number) =>
     example === 'grouped' || example === 'ranges' || example === 'bulk'
       ? pick(statuses, row < 4 ? 0 : row < 12 ? 1 : 2)
-      : pick(statuses, sample(row, 3, statuses.length))
+      : rowStatus(row)
   const start = (row: number) => 5 + sample(row, 1, 13)
   const end = (row: number) => start(row) + 2 + sample(row, 2, 9)
   const date = (day: number): CellContent => ({
@@ -710,6 +718,7 @@ function Fixture({
   const t = useMessages()
   const formatCount = useCountFormat()
   const [loaded, setLoaded] = useState(false)
+  const detail = example.startsWith('detail')
   const [limit, setLimit] = useState(10000)
   const [widths, setWidths] = useState(new Map<string, number>())
   const [filtered, setFiltered] = useState(false)
@@ -718,9 +727,11 @@ function Fixture({
     new Set(windowed ? [] : ['gridReview']),
   )
   const [loadedRows, setLoadedRows] = useState(new Set<number>())
-  const following = example === 'opened'
+  const following = detail || example === 'opened'
+  const [request, setRequest] = useState<object>()
+  const [visible, setVisible] = useState(detail)
   const [opened, setOpened] = useState<number | undefined>(
-    following ? 0 : undefined,
+    detail ? 2 : following ? 0 : undefined,
   )
   const [reverse, setReverse] = useState(false)
   const focus = useListFocus()
@@ -736,15 +747,20 @@ function Fixture({
   const clipboard = example === 'clipboard'
   const pickers = usePickers(locale, edits.cells, clipboard)
   const dateColumns = useDateColumns(locale, edits.cells)
-  const title = (row: number) => {
+  const title = (row: number, unique = true) => {
     const saved = edits.text(row, 'title')
     if (saved !== undefined) return saved
     const name = t(pick(titles, row))
-    return row < titles.length
+    return !unique || row < titles.length
       ? name
       : t('gridUnique', { title: name, record: record(row) })
   }
+  const related = opened === limit - 1 ? 2 : limit - 1
   const open = (row: number) => {
+    if (detail) {
+      setRequest({})
+      setVisible(true)
+    }
     setOpened(row)
     onOpenRow(row)
   }
@@ -978,8 +994,9 @@ function Fixture({
             />
           ) : example === 'editable' || following ? (
             <Grid
+              fill={detail}
               opened={
-                following && opened !== undefined
+                following && (!detail || visible) && opened !== undefined
                   ? { id: String(opened), index: position(opened) }
                   : undefined
               }
@@ -1030,7 +1047,40 @@ function Fixture({
           </Button>
         </>
       )}
-      {opened !== undefined &&
+      {detail && opened !== undefined ? (
+        <ItemDrawer
+          open={visible}
+          onOpenChange={setVisible}
+          focusRequest={request}
+          returnFocus={focus.ref}
+          status={{
+            label: t(rowStatus(opened).label),
+            hue: rowStatus(opened).hue,
+          }}
+          record={record(opened)}
+          title={title(opened, false)}
+          milestone={milestone(opened)}
+          related={{
+            title: [record(related), title(related, false)].join(' '),
+            open: () => {
+              setOpened(related)
+            },
+          }}
+          pending={
+            !loaded &&
+            (example === 'detail-loading' || example === 'detail-failed')
+              ? {
+                  mode: example === 'detail-loading' ? 'loading' : 'failed',
+                  complete: () => {
+                    setLoaded(true)
+                    setRequest({})
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : (
+        opened !== undefined &&
         (following ? (
           <OpenedPanel
             title={title(opened)}
@@ -1055,7 +1105,8 @@ function Fixture({
           />
         ) : (
           <output>{t('gridOpened', { title: title(opened) })}</output>
-        ))}
+        ))
+      )}
     </>
   )
 }
@@ -1092,19 +1143,26 @@ function GridExample({
 }: Args) {
   const [override, setOverride] = useState<Args['density']>()
   const current = override ?? density
+  const fixture = (
+    <Fixture
+      locale={locale}
+      key={example + locale}
+      example={example}
+      serverChange={example === 'editable' ? serverChange : 'none'}
+      onOpenRow={onOpenRow}
+      onRangeChange={onRangeChange}
+      onColumnResize={onColumnResize}
+    />
+  )
   return (
     <StoryLocale locale={locale}>
       <div className="min-w-0">
         <Scope theme={theme} density={current}>
-          <Fixture
-            locale={locale}
-            key={example + locale}
-            example={example}
-            serverChange={example === 'editable' ? serverChange : 'none'}
-            onOpenRow={onOpenRow}
-            onRangeChange={onRangeChange}
-            onColumnResize={onColumnResize}
-          />
+          {example.startsWith('detail') ? (
+            <ViewFrame edgeToEdge>{fixture}</ViewFrame>
+          ) : (
+            fixture
+          )}
           {example === 'work-items' && (
             <DensitySwitch density={current} onChange={setOverride} />
           )}

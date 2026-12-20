@@ -13,6 +13,12 @@ import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
 import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
 import { choiceFlows, choicePictures, choicePicture } from './choice'
 import { toastFlows, toastPictures, toastPicture } from './toast'
+import {
+  drawerFlows,
+  drawerPictures,
+  drawerPicture,
+  scrollDrawer,
+} from './drawer'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
   formFlows,
@@ -440,6 +446,11 @@ for (const [name, run] of Object.entries(formFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(drawerFlows)) {
+  storyTest('drawer ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(toastFlows)) {
   storyTest('toast ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -460,6 +471,7 @@ for (const [theme, density, locale] of [
       density: string,
       locale: string,
     ) => Promise<Locator>,
+    afterFonts?: (page: Page, state: State) => Promise<void>,
   ) {
     for (const state of states) {
       const name = [subject, state, theme, density, locale].join('-')
@@ -474,6 +486,7 @@ for (const [theme, density, locale] of [
         )
         await pinFonts(page)
         await checkFonts(scope, scope)
+        await afterFonts?.(page, state)
         const file = name + '.png'
         await expect(page).toHaveScreenshot(file, {
           maxDiffPixels: 0,
@@ -528,6 +541,14 @@ for (const [theme, density, locale] of [
   registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('choice', choicePictures, choicePicture)
   registerPictures('toast', toastPictures, toastPicture)
+  registerPictures(
+    'drawer',
+    theme === 'light' ? [...drawerPictures, 'keyboard'] : drawerPictures,
+    drawerPicture,
+    async (page, state) => {
+      if (state === 'scrolled') await scrollDrawer(page)
+    },
+  )
   registerPictures('view', viewPictures, picture)
   for (const state of Object.keys(formStories) as FormState[]) {
     const name = ['form', state, theme, density, locale].join('-')
@@ -1105,6 +1126,19 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
     await key('Escape')
     await page.mouse.up()
     await expect(handle).toHaveAttribute('aria-valuenow', '204')
+    await expect(grid).toBeFocused()
+    await key('Control+Home')
+    await key('F2')
+    const resize = title.getByRole('separator')
+    await expect(resize).toBeFocused()
+    const cell = await title.elementHandle()
+    const width = () =>
+      cell.evaluate((el) => el.isConnected && el.getBoundingClientRect().width)
+    await key('Home')
+    await expect.poll(width).toBe(180)
+    await key('End')
+    await expect.poll(width).toBe(560)
+    await key('Enter')
     await expect(grid).toBeFocused()
   }
   if (name === 'grid-work-items-dark-comfortable-zh-CN') {

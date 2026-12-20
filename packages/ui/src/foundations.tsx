@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import { Drawer } from '@base-ui/react/drawer'
+import type { ComponentProps, ReactNode } from 'react'
 import { cva } from 'class-variance-authority'
 import {
   avatarTints,
@@ -16,38 +15,132 @@ import {
 import { colorReference } from '@aster/tokens/reference'
 import * as Glyphs from '@aster/ui/icons'
 import { cn } from './cn'
-import { ActionTrigger } from './controls'
+import { InputControl } from './controls'
+import { SectionTitle } from './block'
 import { Box } from './layout'
-import { useScope } from './scope'
+import { Skeleton } from './skeleton'
 
 export { optionHues }
 
-export function DrawerExample({
-  trigger,
-  title,
-  description,
-  close,
-}: {
-  trigger: string
-  title: string
-  description: string
-  close: string
-}) {
-  const { host } = useScope()
+export function ItemBody({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 gap-4 px-5 py-2">{children}</div>
+}
+export function ItemPanel({ children }: { children: ReactNode }) {
+  return <div className="grid gap-5 py-4 wrap-anywhere">{children}</div>
+}
+export function ItemHeading({ children }: { children: string }) {
+  return <h2 className="text-title-lg wrap-anywhere">{children}</h2>
+}
+
+function FieldSkeletons({ rows }: { rows: 1 | 3 }) {
+  const fields = rows === 1 ? [1, 2] : [1, 2, 3, 4, 5, 6]
   return (
-    <Drawer.Root>
-      <ActionTrigger Trigger={Drawer.Trigger} trigger={trigger} />
-      <Drawer.Portal container={host}>
-        <Drawer.Backdrop className="fixed inset-0 z-drawer bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
-        <Drawer.Viewport className="fixed inset-0 z-drawer flex justify-end p-3">
-          <Drawer.Popup className="flex w-full flex-col items-start gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100 lg:max-w-145">
-            <Drawer.Title className="text-title-lg">{title}</Drawer.Title>
-            <Drawer.Description>{description}</Drawer.Description>
-            <ActionTrigger Trigger={Drawer.Close} trigger={close} />
-          </Drawer.Popup>
-        </Drawer.Viewport>
-      </Drawer.Portal>
-    </Drawer.Root>
+    <div data-drawer-fields="" className="grid gap-2">
+      {fields.map((field) => (
+        <Box key={field} className="flex h-control-md items-center">
+          <div className="w-field-label shrink-0">
+            <div className="w-2/3">
+              <Skeleton shape="text" size="xs" />
+            </div>
+          </div>
+          <div className="grow px-3">
+            <Skeleton shape="text" size="xs" />
+          </div>
+        </Box>
+      ))}
+    </div>
+  )
+}
+
+function ParagraphSkeleton({ short = false }: { short?: boolean }) {
+  return (
+    <div className="grid gap-2">
+      <div className="w-24">
+        <Skeleton shape="text" size="sm" />
+      </div>
+      <Skeleton shape="text" size="xs" />
+      <div className={short ? 'w-2/3' : 'w-11/12'}>
+        <Skeleton shape="text" size="xs" />
+      </div>
+    </div>
+  )
+}
+
+export function ItemSkeleton({ label }: { label: string }) {
+  return (
+    <>
+      <output className="sr-only">{label}</output>
+      <div aria-hidden="true" className="grid gap-3">
+        <div className="grid grid-cols-5 gap-5 rounded-md border border-border-subtle bg-sunken p-3">
+          {[1, 2, 3, 4, 5].map((node) => (
+            <Skeleton key={node} shape="block" size="sm" />
+          ))}
+        </div>
+        <div className="rounded-md border border-border bg-card px-3 pb-3">
+          <div className="flex h-control-xl items-center justify-between">
+            <div className="w-24">
+              <Skeleton shape="text" size="sm" />
+            </div>
+            <div className="w-24">
+              <Skeleton shape="block" size="sm" />
+            </div>
+          </div>
+          <FieldSkeletons rows={1} />
+        </div>
+      </div>
+      <div aria-hidden="true">
+        <div className="flex h-control-lg items-center gap-6 border-b border-border">
+          {[1, 2, 3].map((tab) => (
+            <Box key={tab} className="w-14">
+              <Skeleton shape="text" size="xs" />
+            </Box>
+          ))}
+        </div>
+        <ItemPanel>
+          <div className="grid gap-2">
+            <div className="w-20">
+              <Skeleton shape="text" size="sm" />
+            </div>
+            <FieldSkeletons rows={3} />
+          </div>
+          <ParagraphSkeleton short />
+          <ParagraphSkeleton />
+        </ItemPanel>
+      </div>
+    </>
+  )
+}
+export function ItemSection({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <section className="grid gap-2">
+      <SectionTitle level={3}>{title}</SectionTitle>
+      {children}
+    </section>
+  )
+}
+export function CommentBox({
+  avatar,
+  input,
+  send,
+}: {
+  avatar: ReactNode
+  input: ComponentProps<typeof InputControl>['input']
+  send: ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-3 px-5 py-4">
+      {avatar}
+      <div className="min-w-0 grow">
+        <InputControl input={input} />
+      </div>
+      {send}
+    </div>
   )
 }
 

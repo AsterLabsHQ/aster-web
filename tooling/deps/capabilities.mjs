@@ -145,6 +145,29 @@ function panelFocus(opening, attr, { parent, binding, declaration }) {
   )
 }
 
+function scopeInput(opening, attr, { parent, declaration }) {
+  const event = attr.name.name
+  if (event !== 'onPointerDownCapture' && event !== 'onKeyDownCapture')
+    return false
+  const root = parent(opening)
+  let statement = parent(root)
+  while (statement?.type === 'ParenthesizedExpression')
+    statement = parent(statement)
+  const owner = parent(parent(statement))
+  if (
+    statement?.type !== 'ReturnStatement' ||
+    owner?.type !== 'FunctionDeclaration' ||
+    owner.id?.name !== 'Scope' ||
+    parent(owner)?.type !== 'ExportNamedDeclaration'
+  )
+    return false
+  const name = event === 'onPointerDownCapture' ? 'pointerDown' : 'keyDown'
+  const fn = owner.body.body.find(
+    (node) => node.type === 'FunctionDeclaration' && node.id.name === name,
+  )
+  return !!fn && declaration(attr.value?.expression) === fn.id.start
+}
+
 function boardListAttribute(opening, attr, { parent, declaration }) {
   let owner = parent(opening)
   while (owner && !isFn(owner)) owner = parent(owner)
@@ -1084,6 +1107,9 @@ export function capabilities(source, owner, receivers) {
           ((file === 'packages/ui/src/agent-run-panel.tsx' &&
             tag === 'section' &&
             panelFocus(n, attr, bindings)) ||
+            (file === 'packages/ui/src/scope.tsx' &&
+              tag === 'div' &&
+              scopeInput(n, attr, bindings)) ||
             (file === 'packages/ui/src/board-parts.tsx' &&
               tag === 'div' &&
               boardListAttribute(n, attr, bindings)) ||

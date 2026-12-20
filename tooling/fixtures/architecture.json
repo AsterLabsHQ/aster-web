@@ -18,6 +18,15 @@
       "export function AgentPlan({label}){return ^<ul aria-label={label}>^<li/></ul>}"
     ]
   },
+  "packages/ui/src/scope.tsx": {
+    "prefix": "export function Scope(){function keyDown(){} function pointerDown(){} return (\n",
+    "ARCH-NETWORK <div onKeyDownCapture={keyDown} onPointerDownCapture={pointerDown}/>)}": [
+      "^<div onKeyDownCapture={pointerDown}/>)}",
+      "^<div onPointerDownCapture={keyDown}/>)}",
+      "<div>^<div onKeyDownCapture={keyDown}/></div>)}",
+      "^<span onPointerDownCapture={pointerDown}/>)}"
+    ]
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "ARCH-NETWORK <ol><li/></ol>": ["^<ul/>", "^<dl/>"]
   },

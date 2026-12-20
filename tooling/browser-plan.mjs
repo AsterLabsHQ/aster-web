@@ -70,6 +70,14 @@ const workflow = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 const toast = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['tones', 'stack', 'narrow'].map((name) => 'toast-' + name + '-' + cell),
 )
+const drawer = [
+  'drawer-keyboard-light-comfortable-zh-CN',
+  ...['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+    ['item', 'scrolled', 'narrow', 'loading', 'failed'].map(
+      (name) => 'drawer-' + name + '-' + cell,
+    ),
+  ),
+]
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     [
@@ -121,6 +129,23 @@ const smokeProbes = [
     'earlier',
     'expand',
   ].map((name) => 'agent ' + name + ' @smoke'),
+  ...[
+    'opening',
+    'pointer',
+    'retry',
+    'comment',
+    'sorting',
+    'related',
+    'loading',
+    'following',
+    'gridWork',
+    'escape',
+    'menu',
+    'resizing',
+    'modal',
+    'scrolling',
+    'board',
+  ].map((name) => 'drawer ' + name + ' @smoke'),
   ...['pending', 'refusal', 'reason', 'radio', 'alignment', 'breadcrumb'].map(
     (name) => 'choice ' + name + ' @smoke',
   ),
@@ -394,6 +419,7 @@ const baselines = engines.flatMap((engine) => [
     ...agent,
     ...workflow,
     ...toast,
+    ...drawer,
     ...viewQuery,
     ...forms,
     ...choices,
@@ -446,6 +472,7 @@ function plan(matrix) {
           ...agent,
           ...workflow,
           ...toast,
+          ...drawer,
           ...viewQuery,
           ...forms,
           ...choices,
@@ -500,6 +527,7 @@ function comparisons(matrix, engine, spec) {
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
+    drawer.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
     choices.includes(spec.title) ||
@@ -710,6 +738,7 @@ export function fixtures() {
                 forms.length +
                 choices.length +
                 toast.length +
+                drawer.length +
                 board.length +
                 confirmPictures.length +
                 agent.length +
@@ -721,6 +750,7 @@ export function fixtures() {
             forms.length +
             choices.length +
             toast.length +
+            drawer.length +
             board.length +
             confirmPictures.length +
             agent.length +

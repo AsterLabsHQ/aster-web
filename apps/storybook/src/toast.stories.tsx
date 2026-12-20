@@ -1,6 +1,15 @@
 import { useMessages } from '@aster/i18n'
-import { Button, Dialog, Inline, Scope, Toaster, useToast } from '@aster/ui'
-import { DrawerExample, ViewFrame } from '@aster/ui/foundations'
+import {
+  Button,
+  DetailDrawer,
+  useListFocus,
+  Dialog,
+  Inline,
+  Scope,
+  Toaster,
+  useToast,
+} from '@aster/ui'
+import { ItemBody, ViewFrame } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ReactNode } from 'react'
 import { expect, waitFor, within } from 'storybook/test'
@@ -340,6 +349,9 @@ export const Replace: Story = {
 }
 
 function ModalExamples() {
+  const [open, setOpen] = useState(false)
+  const [width, setWidth] = useState<number>()
+  const focus = useListFocus()
   const t = useMessages()
   return (
     <>
@@ -350,12 +362,30 @@ function ModalExamples() {
         description={t('description')}
         close={t('close')}
       />
-      <DrawerExample
-        trigger={t('toastDrawer')}
+      <Button
+        onClick={(event) => {
+          focus.attach(event.currentTarget)
+          setOpen(true)
+        }}
+      >
+        {t('toastDrawer')}
+      </Button>
+      <DetailDrawer
+        open={open}
+        onOpenChange={setOpen}
+        itemKey="item"
         title={t('toastItem')}
-        description={t('gridPlan')}
-        close={t('close')}
-      />
+        breadcrumb={t('toastItem')}
+        width={width}
+        onWidthChange={setWidth}
+        labels={{
+          close: t('close'),
+          resize: t('drawerResize'),
+        }}
+        returnFocus={focus.ref}
+      >
+        <ItemBody>{t('gridPlan')}</ItemBody>
+      </DetailDrawer>
     </>
   )
 }

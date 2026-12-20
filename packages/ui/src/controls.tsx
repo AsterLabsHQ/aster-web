@@ -287,12 +287,12 @@ function DelayedInput({
   return <InputControl input={input} edit={edit} validate={delay.validate} />
 }
 
-function InputControl({
+export function InputControl({
   input,
   edit,
   validate,
 }: {
-  input: InputProps
+  input: InputProps & { placeholder?: string }
   edit?: ReturnType<typeof useDelayedValue>
   validate?: ((value: string) => string | undefined) | undefined
 }) {
@@ -338,6 +338,7 @@ function InputControl({
           onBlur={edit?.flush}
           onKeyDown={edit && key}
           id={id}
+          placeholder={input.placeholder}
           value={edit?.text ?? value}
           disabled={disabled}
           onValueChange={edit?.change ?? onChange}
