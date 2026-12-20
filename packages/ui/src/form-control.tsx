@@ -75,11 +75,13 @@ function useBinding(errorId: string | undefined): Binding {
 }
 
 export function FormControl({
+  group,
   label,
   labelHidden,
   error,
   children,
 }: {
+  group?: boolean
   label: string
   labelHidden?: boolean | undefined
   error?: string | undefined
@@ -90,13 +92,22 @@ export function FormControl({
   const binding = useBinding(hasError ? errorId : undefined)
   return (
     <div className="relative grid min-w-0 gap-2">
-      <label
-        id={binding.labelId}
-        htmlFor={binding.id}
-        className={labelHidden === true ? 'sr-only' : 'font-medium'}
-      >
-        {label}
-      </label>
+      {group === true ? (
+        <span
+          id={binding.labelId}
+          className={labelHidden === true ? 'sr-only' : 'font-medium'}
+        >
+          {label}
+        </span>
+      ) : (
+        <label
+          id={binding.labelId}
+          htmlFor={binding.id}
+          className={labelHidden === true ? 'sr-only' : 'font-medium'}
+        >
+          {label}
+        </label>
+      )}
       {children(binding)}
       {hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>

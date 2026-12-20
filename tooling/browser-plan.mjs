@@ -86,7 +86,15 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'details',
   ].map((state) => 'form-' + state + '-' + cell),
 )
+const choices = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  ['sheet', 'settings', 'narrow', 'breadcrumb'].map(
+    (state) => 'choice-' + state + '-' + cell,
+  ),
+)
 const smokeProbes = [
+  ...['pending', 'refusal', 'reason', 'radio', 'alignment', 'breadcrumb'].map(
+    (name) => 'choice ' + name + ' @smoke',
+  ),
   ...[
     'scrolling',
     'isolatedScroll',
@@ -340,6 +348,7 @@ const baselines = engines.flatMap((engine) => [
     ...toast,
     ...viewQuery,
     ...forms,
+    ...choices,
     ...galleries,
     ...grid,
     ...timeline,
@@ -389,6 +398,7 @@ function plan(matrix) {
           ...toast,
           ...viewQuery,
           ...forms,
+          ...choices,
           ...galleries,
           ...grid,
           ...timeline,
@@ -440,6 +450,7 @@ function comparisons(matrix, engine, spec) {
     toast.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
+    choices.includes(spec.title) ||
     galleries.includes(spec.title) ||
     grid.includes(spec.title) ||
     timeline.includes(spec.title)
@@ -645,6 +656,7 @@ export function fixtures() {
               (grid.length +
                 timeline.length +
                 forms.length +
+                choices.length +
                 toast.length +
                 board.length +
                 workflow.length +
@@ -653,6 +665,7 @@ export function fixtures() {
             grid.length +
             timeline.length +
             forms.length +
+            choices.length +
             toast.length +
             board.length +
             workflow.length +

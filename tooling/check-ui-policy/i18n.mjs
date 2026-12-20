@@ -278,6 +278,22 @@ function literals(file, text) {
     )
       return
     const control = binding(tag)
+    if (file === 'packages/ui/src/breadcrumb.tsx') {
+      if (
+        tag.type === 'JSXIdentifier' &&
+        tag.name === 'li' &&
+        name === 'aria-current' &&
+        n?.value === 'page'
+      )
+        return
+      if (
+        control?.from === './menu' &&
+        control.name === 'Menu' &&
+        name === 'trigger' &&
+        fields(n)?.get('icon')?.value === 'Ellipsis'
+      )
+        return inspectSlot(n, ['icon'])
+    }
     if (file === 'packages/ui/src/toast.tsx') {
       const root = binding(tag.object)
       if (
@@ -506,7 +522,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 121, literals)
+checkPairs('messages', 125, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

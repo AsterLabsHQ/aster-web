@@ -44,8 +44,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Input`               | Single-line text field                                            | Input     | done   |
 | `Textarea`            | Multi-line text, autosize                                         | —         | done   |
 | `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done   |
-| `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later  |
-| `Switch`              | Boolean setting                                                   | Switch    | later  |
+| `RadioGroup`          | Single choice in a list or cards                                  | Radio     | done   |
+| `Switch`              | Immediate setting                                                 | Switch    | done   |
 | `Select`              | Single choice from a short list                                   | Select    | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | done   |
 | `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done   |
@@ -83,7 +83,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
 | `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
 | `AgentRunPanel`                          | Agent plan steps with run controls                                                        | batch 4 |
-| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | batch 2 |
+| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
 
 ### View filters
 
@@ -761,9 +761,9 @@ type SwitchProps = {
 }
 ```
 
-- **Use.** A switch applies at once. In a form with a save button, use `Checkbox`. The label names the setting and never changes with the state: "Notify owners", not "Notifications on".
+- **Use.** APG switch. A switch applies at once. In a form with a save button, use `Checkbox`. The label names the setting and never changes with the state: "Notify owners", not "Notifications on".
 - **Place.** The text stands at the start and takes the space, the switch stands at the end, level with the first line of the label. The description is `text-caption` in `muted-foreground`. A press anywhere on the row toggles. With `labelHidden` there is only the switch, with a target of at least 24 × 24.
-- **Look.** A track of 28 × 16 px with a thumb of 12 px. Off: `input` with a `card` thumb. On: `primary` with a `primary-foreground` thumb. The place of the thumb tells the state without the color.
+- **Look.** A 28 × 16 px track has an `input` border and a 12 px thumb. Off uses `input` with a `card` thumb. On uses `primary` with a `primary-foreground` thumb. The thumb position shows the state without color.
 - **Motion.** The thumb slides and the track changes its color over `duration-base`. Reduced motion keeps only the color. Nothing moves on the first paint.
 - **Pending.** The switch shows the `checked` value that the caller passes, and a spinner inside the thumb. It is `aria-busy`, ignores presses, and keeps its focus, width and color.
 - **Unavailable.** The same form as an unavailable action of `NodeCard`: `aria-disabled`, still reachable with `Tab`, and the reason is its description and its hint.
@@ -789,10 +789,10 @@ type RadioGroupProps<V extends string> = {
 }
 ```
 
-- **Use.** Two to five choices that a person compares before choosing. For more choices, or where space is short, use `Select`.
+- **Use.** APG radio group. Two to five choices that a person compares before choosing. For more choices, or where space is short, use `Select`.
 - **`list`:** one choice per row with 8 px between the rows. The radio is level with the first line of its label.
 - **`cards`:** for choices with a description, such as who can see a project. Equal columns when every card gets at least 200 px, otherwise one below the other. A card is `rounded-md` with a `border` on `card` and 12 px of padding. The icon stands before the label, the radio at the end of the first line. The chosen card has the `selected` fill and a `selected-foreground` border. All cards in a row have the same height.
-- **Radio:** a circle of 16 px with an `input` border on `card`. Chosen: `primary` with a dot of 6 px in `primary-foreground`. The dot fades in and scales from 0.85 over `duration-fast`. Reduced motion keeps only the fade.
+- **Radio:** a circle of 16 px with an `input` border on `card`. Chosen: `primary` with a dot of 6 px in `primary-foreground`. On a selected card the circle uses a `selected-foreground` border to keep its contrast. The dot fades in and scales from 0.85 over `duration-fast`. Reduced motion keeps only the fade.
 - The whole row or card is the target, at least 24 px high.
 - **Keys:** the radio group of Base UI. One tab stop, the arrows move and choose, and skip a choice that is not available.
 - **Unavailable:** the reason takes the place of the description and is always visible, because neither a hint nor the focus reaches such a choice.
@@ -812,8 +812,8 @@ type BreadcrumbProps = {
 }
 ```
 
-- A `nav` with an ordered list, at `text-body` in a row of `control-sm`. An item with `onSelect` is a button in `muted-foreground` that gets the `accent` fill on hover. The last item is the current place: `foreground`, weight 500, `aria-current="page"`, never a button. The separators are `/` in `faint-foreground`, hidden from assistive technology.
-- **When the space is short,** the items between the first and the last move into a menu behind "…", nearest to the first one first. The menu lists them in the order of the path. Then the first item moves into the menu too. Only when the last item stands alone beside "…" and still does not fit is it cut, and its hint gives the whole text.
+- APG breadcrumb. Use buttons for actions because the caller supplies callbacks instead of URLs. A `nav` with an ordered list, at `text-body` in a row of `control-sm`. An item with `onSelect` is a button in `muted-foreground` that gets the `accent` fill on hover. The last item is the current place: `foreground`, weight 500, `aria-current="page"`, never a button. The separators are `/` in `faint-foreground`, hidden from assistive technology.
+- **When the space is short,** the items between the first and the last move into a menu behind "…", nearest to the first one first. The menu lists them in the order of the path. Then the first item moves into the menu too. Only when the last item stands alone beside "…" and still does not fit is it cut, and its hint gives the whole text. Only a clipped title takes focus for its hint. Static ancestors stay readable as disabled menu items.
 - It measures with `useMeasuredList` or the helpers below it. Nothing flickers on the first paint, and the focus stays on "…" while its width changes.
 
 ### Stories and tests

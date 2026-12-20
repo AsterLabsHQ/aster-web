@@ -302,13 +302,14 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Containers
 
-| Role                                          | Design | CSS   |
-| --------------------------------------------- | ------ | ----- |
-| --container-filter-panel (max-w-filter-panel) | 480px  | 30rem |
-| --container-toolbar (max-w-toolbar)           | 720px  | 45rem |
-| --container-field-list (max-w-field-list)     | 560px  | 35rem |
-| --container-sm (max-w-sm)                     | 384px  | 24rem |
-| --container-md (max-w-md)                     | 448px  | 28rem |
+| Role                                          | Design | CSS     |
+| --------------------------------------------- | ------ | ------- |
+| --container-radio-card (max-w-radio-card)     | 200px  | 12.5rem |
+| --container-filter-panel (max-w-filter-panel) | 480px  | 30rem   |
+| --container-toolbar (max-w-toolbar)           | 720px  | 45rem   |
+| --container-field-list (max-w-field-list)     | 560px  | 35rem   |
+| --container-sm (max-w-sm)                     | 384px  | 24rem   |
+| --container-md (max-w-md)                     | 448px  | 28rem   |
 
 ## Radii
 

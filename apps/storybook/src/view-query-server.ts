@@ -198,6 +198,15 @@ function afterPause(deliver: () => void) {
   }
 }
 
+export function requestSetting(
+  digest: boolean,
+  reply: (accepted: boolean) => void,
+) {
+  return afterPause(() => {
+    reply(!digest)
+  })
+}
+
 function requestList<T>(read: () => readonly T[], signal: SearchSignal) {
   return new Promise<readonly T[]>((resolve) => {
     if (signal.aborted) {

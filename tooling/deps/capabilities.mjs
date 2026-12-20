@@ -55,6 +55,7 @@ export function formHandler(file, tag, name) {
 }
 
 const formTags = new Map([
+  ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
   ['packages/ui/src/block.tsx', ['h3']],

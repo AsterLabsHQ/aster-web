@@ -34,7 +34,7 @@ export function FormExample({
   children,
 }: {
   settings: FormArgs
-  width?: 'control' | 'details' | 'sheet' | 'reorder'
+  width?: 'choices' | 'control' | 'details' | 'sheet' | 'reorder'
   children: ReactNode
 }) {
   return (
