@@ -34,9 +34,16 @@ const galleries = [
   'icons',
 ].map((name) => 'foundation-' + name)
 const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
-  ['board', 'selection', 'toolbar', 'narrow'].map(
-    (name) => 'board-' + name + '-' + cell,
-  ),
+  [
+    'board',
+    'selection',
+    'toolbar',
+    'narrow',
+    'manual',
+    'forbidden',
+    'sorted',
+    'menu',
+  ].map((name) => 'board-' + name + '-' + cell),
 )
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
@@ -68,6 +75,26 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
 )
 const smokeProbes = [
   ...[
+    'moveAll',
+    'moveReading',
+    'direct',
+    'edge',
+    'regroup',
+    'changeResult',
+    'cost',
+    'manual',
+    'refused',
+    'queued',
+    'samePlace',
+    'sameSorted',
+    'blocked',
+    'sorted',
+    'moveMenu',
+    'reorder',
+    'many',
+    'interrupted',
+    'arrival',
+    'expand',
     'boundary',
     'cancel',
     'insert',
@@ -275,10 +302,12 @@ export function preflight() {
     )
   }
 }
+const touchProbe = 'board touch @smoke'
 function plan(matrix) {
   assert(['full', 'pr'].includes(matrix), 'CI_MATRIX mode')
   const expected = [
     'chromium/network.spec.ts/production shell requests only its closure',
+    'chromium/visual.spec.ts/' + touchProbe,
   ]
   for (const engine of engines) {
     const all = matrix === 'full' || engine === 'chromium'
@@ -331,6 +360,7 @@ const pairwise = new Set([
 function comparisons(matrix, engine, spec) {
   if (
     spec.file !== 'visual.spec.ts' ||
+    spec.title === touchProbe ||
     probes.includes(spec.title) ||
     (matrix !== 'full' && engine !== 'chromium')
   )

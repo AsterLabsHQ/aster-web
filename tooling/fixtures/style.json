@@ -300,6 +300,18 @@
     ]
   },
   "packages/ui/src/board-parts.tsx": {
+    "UI-VARIANT import {popupSurface} from './popup-surface';function MoveMenu(){return <div className={popupSurface({kind:'menu'})}/>}": "import {popupSurface} from './popup-surface';function MoveMenu(){return <div ^className={popupSurface({kind:'unknown'})}/>}",
+    "UI-DATA-SURFACE function MoveMenu(){return <div className='motion-safe:transition-opacity'/>}": "function Card(){return <div ^className='motion-safe:transition-opacity'/>}",
+    "UI-DATA-SURFACE export function BoardColumnFrame(){return <div data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardColumnFrame(){return <div ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardColumnFrame(){return <div data-forbidden='' ^className='motion-safe:transition-transform'/>}",
+      "export function Card(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ],
+    "UI-DATA-SURFACE import {Button} from '@base-ui/react/button';export function BoardColumnFrame(){return <Button data-forbidden='' className='motion-safe:transition-opacity'/>}": "import {Button} from '@base-ui/react/button';export function BoardColumnFrame(Button){return <Button data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
+    "UI-ARBITRARY <div className='translate-x-(--board-x) translate-y-(--board-y)'/>": [
+      "<div ^className='translate-x-(--board-y)'/>",
+      "<div ^className='translate-y-(--board-x)'/>"
+    ],
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
     "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
       "<Tooltip.Trigger ^render={<button/>}/>",

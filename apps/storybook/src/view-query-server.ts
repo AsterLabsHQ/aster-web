@@ -1,3 +1,4 @@
+import type { BoardMove } from '@aster/board'
 import type { DisplayRow } from '@aster/grid'
 import {
   compareDates,
@@ -392,6 +393,48 @@ export function requestRows(
   })
 }
 
+function changeGroup(
+  row: WorkItem,
+  field: string,
+  id: string,
+  first: WorkItem | undefined,
+): WorkItem {
+  if (field === 'status') return { ...row, status: [id] }
+  if (!first) throw Error('BOARD_GROUP_MISSING')
+  switch (field) {
+    case 'owner':
+      return { ...row, owner: first.owner }
+    case 'labels':
+      return { ...row, labels: first.labels }
+    case 'title':
+      return { ...row, title: first.title }
+    case 'estimate':
+      return { ...row, estimate: first.estimate }
+    case 'due':
+      return { ...row, due: first.due }
+    default:
+      throw Error('BOARD_GROUP_UNKNOWN')
+  }
+}
+
+function placeCards(
+  rows: WorkItem[],
+  moved: WorkItem[],
+  place: BoardMove['place'],
+  target: readonly WorkItem[],
+) {
+  if (place.kind === 'between') {
+    // A neighbor from an earlier move may have been refused.
+    const before = target.find((row) => row.id === place.before)
+    const after = target.find((row) => row.id === place.after)
+    const anchor = before ?? after
+    if (!anchor) return
+    const index = rows.indexOf(anchor)
+    return rows.toSpliced(before ? index : index + 1, 0, ...moved)
+  }
+  return place.kind === 'end' ? [...rows, ...moved] : [...moved, ...rows]
+}
+
 export function boardResult(
   rows: readonly WorkItem[],
   query: ViewQuery,
@@ -402,7 +445,7 @@ export function boardResult(
   const groups = groupRows(items, field, context)
   const compare = rowOrder(query.sort, context)
   const data = new Map<string, WorkItem[]>()
-  const columns = []
+  const columns: { id: string; title: string; count: number }[] = []
   function add(id: string, title: string, members: WorkItem[]) {
     members.sort(compare)
     data.set(id, members)
@@ -429,10 +472,50 @@ export function boardResult(
   function read(columnId: string, start: number, end: number) {
     return data.get(columnId)?.slice(start, end) ?? []
   }
+  function forbidden(id: string) {
+    return field === 'status' && id === 'blocked'
+  }
+  function move({ cardIds, toColumn, place }: BoardMove) {
+    if (forbidden(toColumn)) return 'forbidden'
+    if (field === 'status' && toColumn === 'review' && cardIds.includes('3'))
+      return 'reviewer'
+    const target = data.get(toColumn)
+    if (!target) return 'changed'
+    const source = new Map(rows.map((row) => [row.id, row]))
+    const moved: WorkItem[] = []
+    for (const id of cardIds) {
+      const row = source.get(id)
+      if (!row) return 'changed'
+      moved.push(changeGroup(row, field, toColumn, target[0]))
+      source.delete(id)
+    }
+    return placeCards([...source.values()], moved, place, target) ?? 'changed'
+  }
   return {
     field,
     columns,
     read,
+    move,
+    async targets(reason: string, signal: SearchSignal) {
+      const targets = await requestList(
+        () =>
+          columns.map(
+            ({ id }) => [id, forbidden(id) ? { reason } : 'allowed'] as const,
+          ),
+        signal,
+      )
+      return new Map(targets)
+    },
+    locate(
+      ids: ReadonlySet<string>,
+      deliver: (id: string, index: number, row: WorkItem) => void,
+    ) {
+      for (const [id, members] of data) {
+        for (const [index, row] of members.entries()) {
+          if (ids.has(row.id)) deliver(id, index, row)
+        }
+      }
+    },
     itemCount: items.length,
     cardIds: (
       columnId: string,

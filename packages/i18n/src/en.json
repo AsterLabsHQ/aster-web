@@ -1,5 +1,13 @@
 {
   "boardLabel": "Work item board",
+  "boardMoveTo": "Move to",
+  "boardMoving": "Moving",
+  "boardMoved": "{{record}} moved to {{column}}",
+  "boardSorted": "Sorted by {{fields}}",
+  "boardForbidden": "Only a project lead can block items.",
+  "boardRefused": "{{record}} needs a reviewer.",
+  "boardChanged": "The board changed. Move the items again.",
+  "boardNotifications": "Board notifications",
   "boardAdd": "Add an item to {{column}}",
   "boardCollapse": "Collapse {{column}}",
   "boardExpand": "Expand {{column}}",

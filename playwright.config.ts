@@ -41,7 +41,10 @@ export default defineConfig({
       },
       ...(browserName === 'chromium'
         ? {}
-        : { testIgnore: '**/network.spec.ts' }),
+        : {
+            testIgnore: '**/network.spec.ts',
+            grepInvert: /board touch @smoke/,
+          }),
       ...(!full && browserName !== 'chromium' ? { grep: /@smoke/ } : {}),
     })),
 })

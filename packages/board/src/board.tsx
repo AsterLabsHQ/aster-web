@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useId,
+  useMemo,
   useEffectEvent,
   useLayoutEffect,
   useState,
@@ -27,6 +28,8 @@ import {
 } from '@aster/grid'
 import {
   BoardFrame,
+  BoardReturn,
+  type BoardMoveMenu,
   BoardColumnFrame,
   BoardOption,
   BoardTrack,
@@ -38,6 +41,9 @@ import type { Density } from '@aster/tokens'
 import { neighbor, extraCards, rangeReporter, readingPosition } from './windows'
 import type { BoardProps, BoardCard, BoardColumn } from './types'
 
+import { dragStore } from './drag-store'
+import { useDrag, type Submission } from './drag'
+import { projectMoves, type Projection } from './moving'
 type Press = 'open' | 'toggle' | 'extend'
 type CardAction = (column: BoardColumn, index: number, mode: Press) => void
 
@@ -52,6 +58,7 @@ function focusState() {
       inside = false
     },
     restoring: () => restoring,
+    inside: () => inside,
     restore(focus?: () => void) {
       if (!inside || !focus) return
       restoring = true
@@ -94,6 +101,7 @@ function createSession() {
       pending = next
     },
     pending: () => pending,
+    drag: dragStore(),
     focus,
     ports,
     report,
@@ -120,6 +128,9 @@ const Option = memo(function Option({
   loadingLabel,
   unassignedLabel,
   pending,
+  dragging,
+  moving,
+  menu,
   press,
 }: {
   size: number
@@ -135,6 +146,9 @@ const Option = memo(function Option({
   loadingLabel: string
   unassignedLabel: string
   pending: boolean
+  dragging: boolean
+  moving: string | undefined
+  menu: BoardMoveMenu | undefined
   press: (index: number, mode: Press) => void
 }) {
   const loaded = card !== undefined
@@ -161,13 +175,18 @@ const Option = memo(function Option({
       loadingLabel={loadingLabel}
       unassignedLabel={unassignedLabel}
       pending={pending}
+      dragging={dragging}
+      moving={moving}
+      menu={menu}
       onPress={activate}
     />
   )
 })
 
 type ColumnProps = {
-  board: BoardProps
+  board: Projection
+  sourceReport: BoardProps['onRangeChange']
+  drag: Omit<ReturnType<typeof useDrag>, 'gesture' | 'overlay'>
   column: BoardColumn
   session: Session
   estimate: number
@@ -184,6 +203,8 @@ type ColumnProps = {
 
 function Cards({
   board,
+  sourceReport,
+  drag,
   column,
   session,
   estimate,
@@ -206,7 +227,7 @@ function Cards({
   prefix: string
 }) {
   const { id, count } = column
-  const { getCard, selection, onRangeChange, resultKey } = board
+  const { getCard, selection, resultKey } = board
   const [action] = useState(() => {
     let current = press
     let owner = column
@@ -300,7 +321,13 @@ function Cards({
       if ((view.range?.startIndex ?? 0) === 0 && restore >= height) return
     }
     for (const item of view.items) memory.sizes.set(item.index, item.size)
-    session.report(id, visible ? view.range : null, count, onRangeChange)
+    session.report(
+      id,
+      visible ? view.range : null,
+      count,
+      sourceReport,
+      board.sourceRange,
+    )
   }, [
     view,
     count,
@@ -308,7 +335,8 @@ function Cards({
     id,
     memory,
     visible,
-    onRangeChange,
+    sourceReport,
+    board.sourceRange,
     initialOffset,
     height,
     axis,
@@ -354,9 +382,25 @@ function Cards({
     column,
     onReady,
   ])
+  const trackRef = useObservedRef<HTMLDivElement>()
+  const { width: listWidth } = useRect(trackRef.node)
   function track(node: HTMLDivElement | null) {
-    if (node) setGridHeight(node, view.totalSize)
+    trackRef.attach(node)
+    if (node) {
+      setGridHeight(node, view.totalSize)
+      session.drag.tracks.set(id, {
+        node,
+        items: view.items,
+        width: listWidth,
+        scroll(delta) {
+          axis.scrollToOffset(offsets.getSnapshot() + delta)
+        },
+      })
+    } else session.drag.tracks.delete(id)
   }
+  useLayoutEffect(() => {
+    session.drag.refresh()
+  }, [session, view, listWidth])
   function option(item: WindowItem) {
     const { index } = item
     if (index >= count) return null
@@ -373,6 +417,13 @@ function Cards({
         card={card}
         selected={!!card && isSelected(selection, card.id)}
         pending={!!card && busy === card.id}
+        dragging={!!card && drag.dragging?.has(card.id) === true}
+        moving={
+          card && board.pending?.has(card.id) === true
+            ? board.moving?.labels.pending
+            : undefined
+        }
+        menu={card && drag.menuId === card.id ? drag.menu : undefined}
         unassignedLabel={board.labels.unassigned}
         active={index === active}
         showCheckbox={selected}
@@ -396,6 +447,10 @@ function Column(
   const { height } = useRect(scroll.node)
   const prefix = useId()
   const { id } = column
+  function targetRef(node: HTMLElement | null) {
+    if (node) session.drag.columns.set(id, node)
+    else session.drag.columns.delete(id)
+  }
   function bindFocus(focus: (() => void) | null) {
     if (focus) session.focus.set(id, focus)
     else session.focus.delete(id)
@@ -416,6 +471,8 @@ function Column(
   return (
     <BoardColumnFrame
       ref={position}
+      targetRef={targetRef}
+      forbidden={props.drag.forbidden(id)}
       column={column}
       scrollRef={scroll.attach}
       focusRef={bindFocus}
@@ -431,6 +488,8 @@ function Column(
         <Cards
           key={revision}
           board={board}
+          drag={props.drag}
+          sourceReport={props.sourceReport}
           column={column}
           session={session}
           estimate={props.estimate}
@@ -458,13 +517,92 @@ function useProbe() {
   return { attach, ...useRect(node) }
 }
 
+type Box = { x: number; y: number; width: number }
+
+function submission(next: Submission, id: number) {
+  let box: Box | undefined
+  return {
+    ...next,
+    id,
+    remember(value: Box | undefined) {
+      box = value
+    },
+    position: () => box,
+  }
+}
+
+type Request = ReturnType<typeof submission>
+type Queue = {
+  waiting: readonly Request[]
+  answers: readonly { request: Request; result: 'accepted' | 'refused' }[]
+}
+
+function useMoves(source: BoardProps) {
+  const [identity] = useState(() => {
+    let id = 0
+    return () => ++id
+  })
+  const [queue, setQueue] = useState<Queue>({ waiting: [], answers: [] })
+  const [returned, setReturned] = useState<readonly Request[]>([])
+  const [message, announce] = useState('')
+  const [reveal, setReveal] = useState<{ card: BoardCard }>()
+  const { waiting, answers } = queue
+  const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
+  function submit(next: Submission) {
+    const moving = source.moving
+    if (!moving) return
+    const request = submission(next, identity())
+    if (next.menu) setReveal({ card: request.card })
+    announce('')
+    setQueue((previous) => ({
+      ...previous,
+      waiting: [...previous.waiting, request],
+    }))
+    moving.onMove(next.move, (result) => {
+      setQueue((previous) => {
+        if (!previous.waiting.includes(request)) return previous
+        return {
+          waiting: previous.waiting.filter((item) => item !== request),
+          answers: [...previous.answers, { request, result }],
+        }
+      })
+    })
+  }
+  if (answers.length) {
+    const messages: string[] = []
+    const refused: Request[] = []
+    for (const { request, result } of answers) {
+      if (request.menu) setReveal({ card: request.card })
+      if (result === 'refused') refused.push(request)
+      else {
+        const destination = board.columns.find(
+          (c) => c.id === request.move.toColumn,
+        )
+        if (destination && board.moving)
+          messages.push(
+            board.moving.labels.moved(request.card.key, destination.title),
+          )
+      }
+    }
+    if (refused.length) setReturned([...returned, ...refused])
+    announce(messages.join(' '))
+    setQueue({ waiting, answers: [] })
+  }
+  const finish = useCallback((request: Request) => {
+    setReturned((previous) => previous.filter((item) => item !== request))
+  }, [])
+  return { board, waiting, reveal, submit, returned, message, finish }
+}
+
 function Result({
-  board,
+  board: source,
   focused,
 }: {
   board: BoardProps
   focused: ReturnType<typeof focusState>
 }) {
+  const moves = useMoves(source)
+  const { board, waiting, returned, message } = moves
   const {
     columns,
     getCard,
@@ -493,7 +631,9 @@ function Result({
   })
   const selected = selectedCount(selection, total) > 0
   const scroller = useObservedRef<HTMLDivElement>()
-  const { width } = useRect(scroller.node)
+  const { width, height } = useRect(scroller.node)
+  const gap = useProbe()
+  const heading = useProbe()
   const expanded = useProbe()
   const collapsed = useProbe()
   const estimate = useProbe()
@@ -510,7 +650,7 @@ function Result({
     estimate.height > 0 &&
     inset.width > 0 &&
     expanded.height > 0
-  const { axis, view } = useWindow(
+  const { axis, view, offsets } = useWindow(
     scroller.node,
     columns.length,
     current,
@@ -537,9 +677,15 @@ function Result({
         index < range.start ||
         index >= range.end
       )
-        session.report(column.id, null, column.count, board.onRangeChange)
+        session.report(
+          column.id,
+          null,
+          column.count,
+          source.onRangeChange,
+          board.sourceRange,
+        )
     })
-  }, [board.onRangeChange, columns, session, range])
+  }, [source.onRangeChange, board.sourceRange, columns, session, range])
   function reveal(target: Active) {
     const index = columns.findIndex((column) => column.id === target.columnId)
     if (index < 0) return
@@ -626,7 +772,90 @@ function Result({
       else board.onOpen(target.id)
     }
   }
+  function focusCard(target: Active, show: boolean) {
+    if (show) {
+      session.setAnchor(target)
+      move(target)
+      return
+    }
+    focused.enter()
+    setCursor(target)
+    focused.restore(session.focus.get(target.columnId))
+  }
+  function submit(next: Submission) {
+    if (next.menu) focused.enter()
+    moves.submit(next)
+  }
+  const { gesture, overlay, ...drag } = useDrag(
+    session.drag,
+    board,
+    {
+      node: scroller.node,
+      width,
+      height,
+      expanded: expanded.width - expanded.height,
+      collapsed: collapsed.width - expanded.height,
+      header: heading.height,
+      gap: gap.height,
+      axis,
+      offsets,
+    },
+    focusCard,
+    submit,
+  )
+  const restoreMoved = useEffectEvent((card: BoardCard) => {
+    const at = board.locateCard(card.id)
+    if (at && focused.inside() && active?.id === card.id) {
+      focused.restore(session.focus.get(at.columnId))
+      reveal({ ...at, id: card.id })
+    }
+  })
+  useLayoutEffect(() => {
+    if (moves.reveal) restoreMoved(moves.reveal.card)
+  }, [moves.reveal])
+  useLayoutEffect(() => {
+    for (const item of waiting)
+      item.remember(session.drag.position(item.card.id, board))
+  }, [waiting, session, board])
+  function returning(item: Request) {
+    function locate(start: boolean) {
+      return start
+        ? item.position()
+        : session.drag.position(item.card.id, board)
+    }
+    function widthRef(element: HTMLDivElement | null) {
+      if (element) setSpacerWidth(element, item.position()?.width ?? 0)
+    }
+    function finish() {
+      moves.finish(item)
+    }
+    return (
+      <BoardReturn
+        key={item.id}
+        card={item.card}
+        selected={isSelected(selection, item.card.id)}
+        unassignedLabel={board.labels.unassigned}
+        locate={locate}
+        widthRef={widthRef}
+        onFinish={finish}
+      />
+    )
+  }
   function keyDown(event: KeyboardEvent) {
+    if (
+      (event.key === 'Escape' ||
+        (!event.metaKey && !event.ctrlKey && !event.shiftKey)) &&
+      drag.key(
+        event.key,
+        event.altKey,
+        active && active.index >= 0
+          ? getCard(active.columnId, active.index)
+          : undefined,
+      )
+    ) {
+      event.preventDefault()
+      return
+    }
     const column = columns.at(current)
     if (!active || !column || event.altKey) return
     const { index, columnId } = active
@@ -726,6 +955,8 @@ function Result({
       <Column
         key={column.id}
         board={board}
+        sourceReport={source.onRangeChange}
+        drag={drag}
         column={column}
         session={session}
         current={isCurrent}
@@ -747,6 +978,16 @@ function Result({
   return (
     <BoardFrame
       onKeyDown={keyDown}
+      gesture={gesture}
+      gapRef={gap.attach}
+      headerRef={heading.attach}
+      overlay={
+        <>
+          {overlay}
+          {returned.map(returning)}
+        </>
+      }
+      announcement={message}
       label={board.label}
       ref={scroller.attach}
       trackRef={track}

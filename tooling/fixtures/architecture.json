@@ -1,13 +1,30 @@
 {
+  "packages/ui/src/board-drag.ts": {
+    "ARCH-NETWORK function onWindowExit(f){addEventListener('blur',f);return ()=>{removeEventListener('blur',f)}}": [
+      "function onWindowExit(f,g){^addEventListener('blur',f);return ()=>{^removeEventListener('blur',g)}}",
+      "function onWindowExit(f){^addEventListener('focus',f);return ()=>{^removeEventListener('focus',f)}}",
+      "function onWindowExit(f){^addEventListener('blur',f);return ()=>{^removeEventListener('blur',()=>f())}}"
+    ],
+    "ARCH-NETWORK function afterPause(f){const t=setTimeout(f,600);return ()=>{clearTimeout(t)}}": "function afterPause(f){const t=^setTimeout(f,601);return ()=>{^clearTimeout(t)}}"
+  },
   "packages/ui/src/board-parts.tsx": {
-    "prefix": "function WindowPart(part,other){\n",
-    "ARCH-NETWORK return <div role={part.role} data-board-list='' tabIndex={part.active?0:-1} onFocus={part.onFocus} onBlur={part.onBlur}/>}": [
-      "return ^<div role={part.role} data-board-list='' tabIndex={part.active?1:-1}/>}",
-      "return ^<div role={part.role} data-board-list='' onFocus={other.onFocus}/>}",
-      "return ^<div role={part.role} data-board-list='' onBlur={part.onFocus}/>}",
-      "return ^<div role={part.role} onFocus={part.onFocus}/>}",
-      "return ^<span role={part.role} data-board-list='' onBlur={part.onBlur}/>}",
-      "return [other].map(part=>^<div role={part.role} data-board-list='' onFocus={part.onFocus}/>)}"
+    "ARCH-NETWORK export function BoardFrame(){function context(){};function track(){};return <div data-aster-scroll='' onContextMenu={context} onPointerLeave={track}/>}": [
+      "export function BoardFrame(){function context(){};return ^<div onContextMenu={context}/>}",
+      "export function BoardFrame(other){function context(){};return ^<div data-aster-scroll='' onContextMenu={other}/>}",
+      "export function BoardFrame(){function track(){};return ^<div onPointerLeave={track}/>}",
+      "export function BoardFrame(other){function track(){};return ^<div data-aster-scroll='' onPointerLeave={other}/>}"
+    ],
+    "ARCH-NETWORK function Card(){function context(){};return <div data-board-card='' onContextMenu={context}/>}": [
+      "function Card(){function context(){};return ^<div onContextMenu={context}/>}",
+      "function Card(other){function context(){};return ^<div data-board-card='' onContextMenu={other}/>}"
+    ],
+    "ARCH-NETWORK function WindowPart(part,other){return <div role={part.role} data-board-list='' tabIndex={part.active?0:-1} onFocus={part.onFocus} onBlur={part.onBlur}/>}": [
+      "function WindowPart(part,other){return ^<div role={part.role} data-board-list='' tabIndex={part.active?1:-1}/>}",
+      "function WindowPart(part,other){return ^<div role={part.role} data-board-list='' onFocus={other.onFocus}/>}",
+      "function WindowPart(part,other){return ^<div role={part.role} data-board-list='' onBlur={part.onFocus}/>}",
+      "function WindowPart(part,other){return ^<div role={part.role} onFocus={part.onFocus}/>}",
+      "function WindowPart(part,other){return ^<span role={part.role} data-board-list='' onBlur={part.onBlur}/>}",
+      "function WindowPart(part,other){return [other].map(part=>^<div role={part.role} data-board-list='' onFocus={part.onFocus}/>)}"
     ]
   },
   "packages/ui/src/timeline-links.tsx": {

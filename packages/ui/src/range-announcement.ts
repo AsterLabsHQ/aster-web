@@ -7,6 +7,8 @@ function afterPause(deliver: () => void) {
   }
 }
 
+export { afterPause }
+
 function createAnnouncement() {
   let stop: (() => void) | undefined
   function cancel() {

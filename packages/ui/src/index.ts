@@ -6,6 +6,11 @@ export {
 } from './cell-value'
 export {
   BoardFrame,
+  BoardIndicator,
+  BoardPicture,
+  captureBoard,
+  type BoardGesture,
+  type BoardMoveMenu,
   BoardColumnFrame,
   BoardTrack,
   BoardOption,
@@ -14,6 +19,7 @@ export {
   type BoardColumnData,
   type BoardFact,
 } from './board-parts'
+export { BoardReturn } from './board-return'
 export {
   FilterToolbar,
   type FilterToolbarTarget,
@@ -97,7 +103,7 @@ export {
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { usePrefersReducedMotion } from './motion'
 export { horizontalWheelDelta } from './pan-bridge'
-export { useEdgeScroll } from './edge-scroll'
+export { useEdgeScroll, position as boardPosition } from './edge-scroll'
 export { useGridClipboard } from './grid-clipboard'
 export { useRangeAnnouncement } from './range-announcement'
 export {
@@ -239,3 +245,11 @@ export {
   useChoiceSearch,
   type SearchSignal,
 } from './choice-search'
+
+export {
+  positionBoardOverlay,
+  boardHover,
+  watchBoardTouch,
+  onBoardWindowExit,
+} from './board-drag'
+export { afterPause as boardHold } from './range-announcement'

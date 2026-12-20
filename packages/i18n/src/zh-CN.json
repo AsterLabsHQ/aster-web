@@ -1,5 +1,13 @@
 {
   "boardLabel": "工作项看板",
+  "boardMoveTo": "移动到",
+  "boardMoving": "正在移动",
+  "boardMoved": "已将 {{record}} 移至“{{column}}”",
+  "boardSorted": "按{{fields}}排序",
+  "boardForbidden": "只有项目负责人可以将工作项标为阻塞。",
+  "boardRefused": "请先为 {{record}} 指定评审人。",
+  "boardChanged": "看板已更改，请重新移动工作项。",
+  "boardNotifications": "看板通知",
   "boardAdd": "在“{{column}}”中新建工作项",
   "boardCollapse": "收起“{{column}}”列",
   "boardExpand": "展开“{{column}}”列",

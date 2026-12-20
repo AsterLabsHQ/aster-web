@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { Toast } from '@base-ui/react/toast'
 import { cva } from 'class-variance-authority'
 import {
   avatarTints,
@@ -16,6 +17,7 @@ import { colorReference } from '@aster/tokens/reference'
 import * as Glyphs from '@aster/ui/icons'
 import { cn } from './cn'
 import { Box } from './layout'
+import { useScope } from './scope'
 
 export { optionHues }
 
@@ -34,15 +36,46 @@ export function ThemePair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-4">{children}</div>
 }
 
+type Feedback = { label: string; message: string }
+
+function ResultToast({ feedback }: { feedback: Feedback }) {
+  const { host } = useScope()
+  const { add, toasts } = Toast.useToastManager()
+  useEffect(() => {
+    add({ id: 'result', title: feedback.message })
+  }, [feedback, add])
+  if (!toasts.length) return null
+  return (
+    <Toast.Portal container={host}>
+      <Toast.Viewport
+        aria-label={feedback.label}
+        className="fixed right-4 bottom-4 z-toast"
+      >
+        {toasts.map((toast) => (
+          <Toast.Root
+            key={toast.id}
+            toast={toast}
+            className="max-w-sm rounded-md border border-border bg-popover p-3 text-body text-popover-foreground shadow-overlay"
+          >
+            <Toast.Title />
+          </Toast.Root>
+        ))}
+      </Toast.Viewport>
+    </Toast.Portal>
+  )
+}
+
 export function ViewFrame({
   narrow,
   edgeToEdge,
   toolbar,
+  feedback,
   children,
 }: {
   narrow?: boolean
   edgeToEdge?: boolean
   toolbar?: ReactNode
+  feedback?: Feedback | undefined
   children: ReactNode
 }) {
   return (
@@ -59,6 +92,11 @@ export function ViewFrame({
         toolbar
       )}
       <div className="min-h-0 flex-1">{children}</div>
+      {feedback && (
+        <Toast.Provider>
+          <ResultToast feedback={feedback} />
+        </Toast.Provider>
+      )}
     </div>
   )
 }

@@ -6,7 +6,45 @@ import type {
 } from '@aster/ui'
 export type { BoardCard, BoardColumn }
 export type { BoardFact } from '@aster/ui'
+export type BoardMove = {
+  readonly cardIds: readonly string[]
+  readonly toColumn: string
+  readonly place:
+    | { readonly kind: 'sorted' }
+    | { readonly kind: 'start' | 'end' }
+    | {
+        readonly kind: 'between'
+        readonly after?: string
+        readonly before?: string
+      }
+}
+
+export type BoardMovingLabels = {
+  readonly moveTo: string
+  readonly up: string
+  readonly down: string
+  readonly sortedBy: string
+  readonly pending: string
+  readonly moved: (key: string, column: string) => string
+}
+
 export type BoardProps = {
+  readonly moving?:
+    | {
+        readonly order: 'manual' | 'sorted'
+        readonly targets: (
+          cardIds: readonly string[],
+          signal: SearchSignal,
+        ) => Promise<
+          ReadonlyMap<string, { readonly reason: string } | 'allowed'>
+        >
+        readonly onMove: (
+          move: BoardMove,
+          settle: (result: 'accepted' | 'refused') => void,
+        ) => void
+        readonly labels: BoardMovingLabels
+      }
+    | undefined
   readonly label: string
   readonly resultKey: string
   readonly columns: readonly BoardColumn[]

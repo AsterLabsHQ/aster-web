@@ -158,6 +158,14 @@ type BoardMove = {
     | { readonly kind: 'start' | 'end' }
     | { readonly kind: 'between'; readonly after?: string; readonly before?: string }
 }
+type BoardMovingLabels = {
+  readonly moveTo: string
+  readonly up: string
+  readonly down: string
+  readonly sortedBy: string
+  readonly pending: string
+  readonly moved: (key: string, column: string) => string
+}
 // added to BoardProps
 readonly moving?: {
   readonly order: 'manual' | 'sorted' // sorted: a person chooses only the column
@@ -165,18 +173,24 @@ readonly moving?: {
     cardIds: readonly string[],
     signal: SearchSignal,
   ) => Promise<ReadonlyMap<string, { readonly reason: string } | 'allowed'>>
-  readonly onMove: (move: BoardMove) => void
-  readonly pending: ReadonlySet<string>
+  readonly onMove: (
+    move: BoardMove,
+    settle: (result: 'accepted' | 'refused') => void,
+  ) => void
   readonly labels: BoardMovingLabels
 }
 ```
 
-- **A drag** starts after 4 px with a mouse or pen. On a touch screen a swipe scrolls, and a long press starts the drag. A picture of the card follows the pointer, with the number of cards when several move. The cards stay in their old place at reduced contrast.
-- **Manual order:** a line shows the place between two cards. **Sorted:** the whole column is outlined and says by what it is sorted.
-- **Forbidden columns** turn `sunken` as soon as the targets are known and give the reason under the pointer. A drop there sends nothing. Until the targets are known, every column accepts the drop, and the server decides.
-- **After the drop** the cards are at their new place, marked as pending, until the caller delivers new columns. A refusal moves them back over `duration-base`, and the caller explains it in a toast. A step that needs more input opens the caller's dialog. Closing the dialog moves the cards back.
-- **By keyboard:** `M` opens the menu "Move to" with the columns, their marks and the reasons. `Alt+ArrowUp` and `Alt+ArrowDown` move a card inside its column when the order is manual. The board avoids `Ctrl+Shift` and `Alt+Shift`, because Windows uses them to switch the input language.
-- **At the edges** the column scrolls up and down and the board sideways, with the shared edge-scroll helper. A collapsed column opens after 600 ms under the pointer.
+- **Dragging.** A mouse or pen moves 4 px to start a drag. A touch swipe scrolls natively. Holding for 400 ms within 8 px starts a drag and stops that touch from scrolling. The picture stays under the pointer at the original grab point. It shows a count for several cards. The originals stay in place at reduced contrast. Escape, lost capture, window blur or a new result cancels the drag.
+- **Selection.** Dragging a selected card moves the selection. Other drags and the up and down commands move one card. The board requests the IDs of unloaded selected cards before offering a drop.
+- **Manual order.** A line marks the gap between measured cards and tracks changes as cards load. A gap needs a known neighbor or a column boundary. Moving cards never serve as their own neighbors.
+- **Sorted order.** An outline sits 4 px outside the column where space allows. A hint names the sort. Pending cards appear first until the server gives their positions.
+- **Unchanged order.** The board shows no line or outline and sends nothing if the drop would leave the order unchanged. In sorted order only the column matters. When unloaded cards prevent the comparison, the server decides.
+- **Forbidden columns.** Once targets arrive, the whole column fades to disabled opacity over `duration-fast`, even when collapsed. The reason appears under the pointer. A forbidden drop sends nothing. Until targets arrive the server decides.
+- **Edges.** The shared edge-scroll helper scrolls a column vertically and the board sideways. A collapsed column opens after 600 ms under the pointer.
+- **Keyboard and context menu.** `M` opens the APG "Move to" menu from the active option. The first enabled item has focus. Columns show marks and any reasons. A check marks the disabled column containing all moved cards. A manual menu move goes to the start. "Move up" and "Move down" or `Alt+ArrowUp` and `Alt+ArrowDown` change manual order. The context menu offers the same commands. Focus follows the moved card. The board avoids `Ctrl+Shift` and `Alt+Shift` because Windows uses them to switch input languages.
+- **Pending moves.** Only pending cards cannot move again. The board applies waiting moves in submission order to each new result. A later move can name an earlier card as its neighbor. If one neighbor leaves the column, the other still locates the gap.
+- **Replies.** Each call to `onMove` gets its own `settle` callback. Call it once with the matching data update and supply the moved positions through `locateCard`. The board announces each accepted move. On refusal only that move is removed. The data changes immediately and the picture returns over `duration-base` unless motion is reduced. The caller explains a refusal in a toast. If a step needs more input the caller opens a dialog and settles the move as refused on cancellation.
 
 ## B3: swimlanes
 

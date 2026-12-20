@@ -127,6 +127,7 @@ const PAN_MEMBERS = new Set([
 ])
 const MOTION_FILE = 'packages/ui/src/motion.ts'
 const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
+const BOARD_DRAG = 'packages/ui/src/board-drag.ts'
 const GRID_CLIPBOARD = 'packages/ui/src/grid-clipboard.ts'
 const BULK_WIDTH = 'packages/ui/src/bulk-width.ts'
 const EDGE_SCROLL = 'packages/ui/src/edge-scroll.ts'
@@ -378,7 +379,12 @@ function gridMembers(file, source, checker) {
     }
     return approved
   }
-  if (file !== BULK_WIDTH && file !== EDGE_SCROLL && file !== GRID_CLIPBOARD)
+  if (
+    file !== BULK_WIDTH &&
+    file !== EDGE_SCROLL &&
+    file !== GRID_CLIPBOARD &&
+    file !== BOARD_DRAG
+  )
     return approved
   const edge = file === EDGE_SCROLL
   const fn = source.statements.find(
@@ -424,6 +430,84 @@ function gridMembers(file, source, checker) {
       const sym = directParam(param.name, owner, checker)
       if (sym && !isReassigned(sym, owner, checker)) return param.name
     }
+  }
+  if (file === BOARD_DRAG) {
+    const card = parameter(fn, 'HTMLElement')
+    const [handler, add, cleanup] = fn.body.statements
+    const dragging = fn.parameters[1]?.name
+    if (
+      !card ||
+      !dragging ||
+      !directParam(dragging, fn, checker) ||
+      isReassigned(checker.getSymbolAtLocation(dragging), fn, checker) ||
+      fn.parameters.length !== 2 ||
+      fn.body.statements.length !== 3 ||
+      !ts.isFunctionDeclaration(handler) ||
+      !handler.name ||
+      handler.parameters.length !== 1 ||
+      handler.body?.statements.length !== 1 ||
+      isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker) ||
+      !ts.isReturnStatement(cleanup) ||
+      !cleanup.expression ||
+      !ts.isArrowFunction(cleanup.expression) ||
+      cleanup.expression.parameters.length ||
+      !ts.isBlock(cleanup.expression.body) ||
+      cleanup.expression.body.statements.length !== 1
+    )
+      return approved
+    const event = parameter(handler, 'TouchEvent')
+    const [guard] = handler.body.statements
+    if (
+      !event ||
+      !ts.isIfStatement(guard) ||
+      !ts.isCallExpression(guard.expression) ||
+      guard.expression.questionDotToken ||
+      !matches(guard.expression.expression, dragging) ||
+      guard.expression.arguments.length ||
+      guard.elseStatement ||
+      !ts.isExpressionStatement(guard.thenStatement) ||
+      !call(guard.thenStatement.expression, event, 'preventDefault', 0)
+    )
+      return approved
+    const [remove] = cleanup.expression.body.statements
+    for (const [statement, name, count] of [
+      [add, 'addEventListener', 3],
+      [remove, 'removeEventListener', 2],
+    ]) {
+      if (!ts.isExpressionStatement(statement)) return approved
+      const expr = statement.expression
+      if (
+        !call(expr, card, name, count) ||
+        !ts.isStringLiteral(expr.arguments[0]) ||
+        expr.arguments[0].text !== 'touchmove' ||
+        !matches(expr.arguments[1], handler.name)
+      )
+        return approved
+    }
+    const options = add.expression.arguments[2]
+    if (
+      !ts.isObjectLiteralExpression(options) ||
+      options.properties.length !== 1
+    )
+      return approved
+    const [passive] = options.properties
+    if (
+      !ts.isPropertyAssignment(passive) ||
+      !ts.isIdentifier(passive.name) ||
+      passive.name.text !== 'passive' ||
+      passive.initializer.kind !== ts.SyntaxKind.FalseKeyword
+    )
+      return approved
+    approved.set(add.expression.expression, 'HTMLElement.addEventListener')
+    approved.set(
+      remove.expression.expression,
+      'HTMLElement.removeEventListener',
+    )
+    approved.set(
+      guard.thenStatement.expression.expression,
+      'Event.preventDefault',
+    )
+    return approved
   }
   if (file === BULK_WIDTH) {
     const receiver = parameter(fn, 'HTMLElement')

@@ -2,14 +2,17 @@ import type { OptionHue, WorkItemType } from '@aster/tokens'
 import { User, type IconName } from '@aster/ui/icons'
 import { Fieldset } from '@base-ui/react/fieldset'
 import { Button } from '@base-ui/react/button'
+import { Menu } from '@base-ui/react/menu'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
 import {
   createContext,
   useContext,
   useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type Ref,
@@ -22,12 +25,16 @@ import {
   type CellContent,
   type GridPerson,
 } from './cell-value'
+import { position } from './edge-scroll'
 import { Glyph } from './glyph'
 import { BulkSpace, GridCheckbox, GridValue } from './grid-parts'
 import { useHoverGuard } from './hover-guard'
 import { IconButtonControl } from './icon-button'
+import { MenuAction, MenuGroup, MenuSeparator } from './menu'
+import { popupSurface } from './popup-surface'
 import { useDensity, useScope } from './scope'
 import { Skeleton } from './skeleton'
+import { Spinner } from './spinner'
 import { Tag } from './tag'
 import { TooltipPortal } from './tooltip'
 import { TypeIcon } from './type-icon'
@@ -82,6 +89,41 @@ export type BoardLabels = {
 }
 
 type Part = { ref: Ref<HTMLDivElement>; children: ReactNode }
+
+export type BoardGesture = {
+  down: (
+    event: PointerEvent<HTMLElement>,
+    card: BoardCardData,
+    offset: { x: number; y: number },
+  ) => void
+  move: (event: PointerEvent<HTMLElement>) => void
+  end: (event: PointerEvent<HTMLElement>) => void
+  touching: () => boolean
+  context: (card: BoardCardData) => void
+  refresh: () => void
+  cancel: () => void
+}
+
+export function captureBoard(viewport: HTMLElement, pointer: number) {
+  viewport.setPointerCapture(pointer)
+  return () => {
+    if (viewport.hasPointerCapture(pointer))
+      viewport.releasePointerCapture(pointer)
+  }
+}
+
+// Keep a fresh handler without subscribing each card to the whole board.
+function createActions() {
+  let gesture: BoardGesture | undefined
+  return {
+    bind(next: BoardGesture | undefined) {
+      gesture = next
+    },
+    get: () => gesture,
+  }
+}
+
+const actions = createContext<ReturnType<typeof createActions> | null>(null)
 
 function createHints() {
   return {
@@ -146,10 +188,15 @@ export function BoardFrame({
   expandedRef,
   collapsedRef,
   insetRef,
+  gapRef,
+  headerRef,
   estimateRef,
   bulkProbe,
   children,
   bulk,
+  gesture,
+  announcement,
+  overlay,
 }: Part & {
   label: string
   onKeyDown: (event: KeyboardEvent) => void
@@ -157,14 +204,34 @@ export function BoardFrame({
   expandedRef: Ref<HTMLDivElement>
   collapsedRef: Ref<HTMLDivElement>
   insetRef: Ref<HTMLDivElement>
+  gapRef: Ref<HTMLDivElement>
+  headerRef: Ref<HTMLDivElement>
   estimateRef: Ref<HTMLDivElement>
   bulkProbe?: Ref<HTMLDivElement> | undefined
   bulk?: ReactNode
+  announcement: string
+  gesture?: BoardGesture | undefined
+  overlay?: ReactNode
 }) {
   const density = useDensity()
   const [handles] = useState(createHints)
+  const [commands] = useState(createActions)
+  useLayoutEffect(() => {
+    commands.bind(gesture)
+  }, [commands, gesture])
   const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
     useHoverGuard()
+  function context(event: MouseEvent) {
+    if (gesture?.touching() === true) event.preventDefault()
+  }
+  function track(event: PointerEvent<HTMLDivElement>) {
+    onPointerMove(event)
+    gesture?.move(event)
+  }
+  function scroll() {
+    dismissHover()
+    gesture?.refresh()
+  }
   function show(open: boolean, details: Tooltip.Root.ChangeEventDetails) {
     if (cancelStaleHover(open, details)) return
     if (open && (!details.trigger || !titleClipped(details.trigger)))
@@ -190,6 +257,8 @@ export function BoardFrame({
             <div className="w-11" />
           </div>
           <div ref={insetRef} className="size-4" />
+          <div ref={gapRef} className={cardSpace({ density })} />
+          <div ref={headerRef} className="h-control-xl" />
           <div className="w-72">
             <div ref={estimateRef} className={cardSpace({ density })}>
               <Placeholder />
@@ -201,14 +270,22 @@ export function BoardFrame({
           ref={ref}
           data-aster-scroll=""
           tabIndex={-1}
-          onPointerMove={onPointerMove}
-          onScrollCapture={dismissHover}
+          onPointerMove={track}
+          onPointerLeave={track}
+          onContextMenu={context}
+          onPointerUp={gesture?.end}
+          onPointerCancel={gesture?.end}
+          onLostPointerCapture={gesture?.end}
+          onScrollCapture={scroll}
           className="absolute inset-0 overflow-x-auto overflow-y-hidden"
         >
           <hints.Provider value={handles}>
             <div ref={trackRef} className="relative h-full w-(--spacer-width)">
-              {children}
+              <actions.Provider value={gesture ? commands : null}>
+                {children}
+              </actions.Provider>
             </div>
+            {overlay}
           </hints.Provider>
         </div>
 
@@ -219,6 +296,7 @@ export function BoardFrame({
           {renderHint}
         </Tooltip.Root>
       </Fieldset.Root>
+      <output className="sr-only">{announcement}</output>
       {bulk}
     </div>
   )
@@ -310,6 +388,8 @@ function WindowPart(part: WindowPartProps) {
 
 export function BoardColumnFrame({
   ref,
+  targetRef,
+  forbidden,
   scrollRef,
   focusRef,
   column,
@@ -322,6 +402,8 @@ export function BoardColumnFrame({
   onAdd,
   children,
 }: Part & {
+  targetRef: (node: HTMLElement | null) => void
+  forbidden: boolean
   scrollRef: (element: HTMLDivElement | null) => void
   focusRef: (focus: (() => void) | null) => void
   column: BoardColumnData
@@ -376,6 +458,11 @@ export function BoardColumnFrame({
     if (!empty) bindElement(element)
   }
 
+  function attachStrip(element: HTMLElement | null) {
+    targetRef(element)
+    bindElement(element)
+  }
+
   function headerFocus() {
     setInside(true)
     onFocus(true)
@@ -398,13 +485,14 @@ export function BoardColumnFrame({
     >
       {collapsed ? (
         <Button
-          ref={bindElement}
+          ref={attachStrip}
+          data-forbidden={forbidden ? '' : undefined}
           onFocus={listFocus}
           onBlur={blur}
           tabIndex={tabIndex}
           onClick={onToggle}
           onKeyDown={headerKey}
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2"
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
         >
           <span className="sr-only">{labels.expand(name)}</span>
           <ColumnMark mark={mark} />
@@ -420,8 +508,10 @@ export function BoardColumnFrame({
         </Button>
       ) : (
         <div
+          ref={targetRef}
           data-board-column=""
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col"
+          data-forbidden={forbidden ? '' : undefined}
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
         >
           <div className="flex h-control-xl shrink-0 items-center gap-2 pl-1">
             <ColumnMark mark={mark} />
@@ -499,6 +589,7 @@ const surface = cva(
       density: { comfortable: 'gap-2 p-3', compact: 'gap-1.5 p-2' },
       selected: { true: 'bg-selected', false: 'border-border bg-card' },
       theme: { light: '', dark: '' },
+      dragging: { true: 'opacity-40' },
     },
     compoundVariants: [
       { selected: true, theme: 'light', class: 'border-primary' },
@@ -539,6 +630,8 @@ function Fact({ fact }: { fact: BoardFact }) {
 
 function Card({
   card,
+  dragging,
+  moving,
   selected,
   showCheckbox,
   pending,
@@ -546,22 +639,46 @@ function Card({
   onPress,
 }: {
   card: BoardCardData
+  dragging?: boolean
+  moving?: string | undefined
   selected: boolean
   showCheckbox: boolean
   pending: boolean
   unassignedLabel: string
-  onPress: Press
+  onPress?: Press
 }) {
+  const commands = useContext(actions)
   const { titles } = useHints()
   const density = useDensity()
   const { theme } = useScope()
   const [pointer, setPointer] = useState<number>()
   const checkbox = showCheckbox || pending
   const { priority, facts, agentText, person, note } = card
-  function press(event: PointerEvent) {
+  function press(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
-    event.preventDefault()
+    if (event.pointerType !== 'touch') event.preventDefault()
+    const gesture = commands?.get()
+    if (
+      gesture &&
+      moving === undefined &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      gesture.down(
+        event,
+        card,
+        position(event.currentTarget, event.clientX, event.clientY),
+      )
+      return
+    }
     setPointer(event.pointerId)
+  }
+  function context(event: MouseEvent) {
+    const gesture = commands?.get()
+    if (!gesture) return
+    event.preventDefault()
+    if (moving === undefined) gesture.context(card)
   }
   function cancel() {
     setPointer(undefined)
@@ -569,7 +686,7 @@ function Card({
   function release(event: PointerEvent) {
     if (event.button !== 0 || pointer !== event.pointerId) return
     cancel()
-    onPress(
+    onPress?.(
       event.shiftKey
         ? 'extend'
         : event.ctrlKey || event.metaKey
@@ -578,7 +695,7 @@ function Card({
     )
   }
   function toggle(shift: boolean) {
-    onPress(shift ? 'extend' : 'toggle')
+    onPress?.(shift ? 'extend' : 'toggle')
   }
   function keepFocus(event: PointerEvent) {
     event.stopPropagation()
@@ -587,7 +704,15 @@ function Card({
   return (
     <div
       data-board-card=""
-      className={surface({ selected, density, theme })}
+      data-dragging={dragging === true ? '' : undefined}
+      data-moving={moving === undefined ? undefined : ''}
+      className={surface({
+        selected,
+        density,
+        theme,
+        dragging,
+      })}
+      onContextMenu={context}
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={cancel}
@@ -619,6 +744,7 @@ function Card({
           </span>
         </span>
         <span className="min-w-0 flex-1 truncate">{card.key}</span>
+        {moving !== undefined && <Spinner size="sm" label={moving} />}
         {priority && (
           <span aria-hidden="true" className="ml-1 inline-flex min-w-0">
             <Tag hue={priority.hue}>{priority.label}</Tag>
@@ -678,6 +804,9 @@ function Card({
 
 export function BoardOption({
   ref,
+  dragging,
+  moving,
+  menu,
   id,
   index,
   count,
@@ -691,6 +820,9 @@ export function BoardOption({
   onPress,
 }: {
   ref: Ref<HTMLDivElement>
+  dragging: boolean
+  moving: string | undefined
+  menu: BoardMoveMenu | undefined
   id: string
   index: number
   count: number
@@ -718,6 +850,8 @@ export function BoardOption({
       {card ? (
         <Card
           card={card}
+          dragging={dragging}
+          moving={moving}
           selected={selected}
           showCheckbox={showCheckbox}
           pending={pending}
@@ -727,6 +861,197 @@ export function BoardOption({
       ) : (
         <Placeholder />
       )}
+      {menu && <MoveMenu menu={menu} />}
     </WindowPart>
+  )
+}
+
+export type BoardMoveMenu = {
+  label: string
+  current: string | undefined
+  columns: readonly BoardColumnData[]
+  reason: (id: string) => string | undefined
+  choose: (id: string) => void
+  close: () => void
+  up?: string | undefined
+  down?: string | undefined
+  step: (direction: number) => void
+  canStep: (direction: number) => boolean
+}
+
+function MoveMenu({ menu }: { menu: BoardMoveMenu }) {
+  const { host } = useScope()
+  const anchor = useRef<HTMLSpanElement>(null)
+  const [initial, setInitial] = useState<HTMLDivElement | null>(null)
+  const first = menu.columns.find(
+    ({ id }) => id !== menu.current && menu.reason(id) === undefined,
+  )
+  const canUp = menu.up !== undefined && menu.canStep(-1)
+  const canDown = menu.down !== undefined && menu.canStep(1)
+  // The board opens this menu without a trigger. Base UI takes over on focus.
+  useLayoutEffect(() => {
+    initial?.focus()
+  }, [initial])
+  function change(open: boolean, details: Menu.Root.ChangeEventDetails) {
+    if (!open && details.reason !== 'item-press') menu.close()
+  }
+  function destination({ id, title, mark }: BoardColumnData) {
+    const reason = menu.reason(id)
+    function choose() {
+      menu.choose(id)
+    }
+    return (
+      <MenuAction
+        key={id}
+        ref={id === first?.id ? setInitial : undefined}
+        mark={<ColumnMark mark={mark} />}
+        description={reason}
+        current={id === menu.current}
+        disabled={id === menu.current || reason !== undefined}
+        onSelect={choose}
+      >
+        {title}
+      </MenuAction>
+    )
+  }
+  function up() {
+    menu.step(-1)
+  }
+  function down() {
+    menu.step(1)
+  }
+  function contain(event: KeyboardEvent) {
+    event.stopPropagation()
+  }
+  return (
+    <Menu.Root open onOpenChange={change}>
+      <span
+        aria-hidden="true"
+        ref={anchor}
+        className="pointer-events-none absolute inset-0"
+      />
+      <Menu.Portal container={host}>
+        <Menu.Positioner
+          anchor={anchor}
+          align="start"
+          sideOffset={6}
+          className="z-popover"
+        >
+          <Menu.Popup
+            aria-label={menu.label}
+            finalFocus={false}
+            onKeyDown={contain}
+            className={popupSurface({ kind: 'menu' })}
+          >
+            <MenuGroup label={menu.label}>
+              {menu.columns.map(destination)}
+            </MenuGroup>
+            {menu.up !== undefined && menu.down !== undefined && (
+              <>
+                <MenuSeparator />
+                <MenuAction
+                  ref={!first && canUp ? setInitial : undefined}
+                  disabled={!canUp}
+                  onSelect={up}
+                >
+                  {menu.up}
+                </MenuAction>
+                <MenuAction
+                  ref={!first && !canUp && canDown ? setInitial : undefined}
+                  disabled={!canDown}
+                  onSelect={down}
+                >
+                  {menu.down}
+                </MenuAction>
+              </>
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+const overlay = cva(
+  'pointer-events-none fixed top-0 left-0 w-(--spacer-width) translate-x-(--board-x) translate-y-(--board-y)',
+  {
+    variants: {
+      kind: {
+        picture: 'z-popover rounded-md shadow-overlay',
+        line: 'z-sticky h-0.5 rounded-xs bg-ring',
+      },
+    },
+  },
+)
+
+export function BoardIndicator({
+  ref,
+  sorted,
+}: {
+  ref: Ref<HTMLDivElement>
+  sorted: boolean
+}) {
+  if (sorted)
+    return (
+      <div
+        ref={ref}
+        aria-hidden="true"
+        data-board-drop="sorted"
+        className="pointer-events-none fixed z-sticky rounded-lg border-2 border-ring"
+      />
+    )
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-board-drop="line"
+      className={overlay({ kind: 'line' })}
+    />
+  )
+}
+
+export function BoardPicture({
+  ref,
+  card,
+  count,
+  selected,
+  unassignedLabel,
+  hint,
+}: {
+  ref: Ref<HTMLDivElement>
+  card: BoardCardData
+  count: number
+  selected: boolean
+  unassignedLabel: string
+  hint: string | undefined
+}) {
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-board-picture=""
+      className={overlay({ kind: 'picture' })}
+    >
+      <Card
+        card={card}
+        selected={selected}
+        showCheckbox={selected}
+        pending={false}
+        unassignedLabel={unassignedLabel}
+      />
+      {count > 1 && (
+        <span className="absolute -top-2 -right-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-caption font-medium text-primary-foreground tabular-nums">
+          {count}
+        </span>
+      )}
+      {hint !== undefined && (
+        <span
+          data-board-hint=""
+          className="absolute top-full left-0 mt-2 rounded-sm bg-tooltip px-2 py-1 text-caption wrap-anywhere text-tooltip-foreground shadow-raised"
+        >
+          {hint}
+        </span>
+      )}
+    </div>
   )
 }

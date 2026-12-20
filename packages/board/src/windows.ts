@@ -72,8 +72,15 @@ export function rangeReporter() {
     range: Bounds | null,
     count: number,
     report: (id: string, start: number, end: number) => void,
+    source?: (
+      id: string,
+      start: number,
+      end: number,
+    ) => { first: number; last: number },
   ) => {
-    const next = cardRange(range, count)
+    const visible = cardRange(range, count)
+    const mapped = source?.(id, visible.start, visible.end)
+    const next = mapped ? { start: mapped.first, end: mapped.last } : visible
     const last = previous.get(id)
     if (last?.start === next.start && last.end === next.end) return
     previous.set(id, next)

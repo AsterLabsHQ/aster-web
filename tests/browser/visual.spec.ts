@@ -1,4 +1,4 @@
-import { boardFlows, boardPictures, boardPicture } from './board'
+import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
   formFlows,
@@ -369,6 +369,9 @@ const storyTest = test.extend<
     },
     { scope: 'worker' },
   ],
+})
+storyTest('board touch @smoke', async ({ page, storybook }) => {
+  await boardTouch(page, storybook)
 })
 for (const [name, run] of Object.entries(boardFlows)) {
   storyTest('board ' + name + ' @smoke', async ({ page, storybook }) => {
