@@ -41,6 +41,7 @@ import {
   Minus as LucideMinus,
   ListTodo as LucideListTodo,
   CircleAlert as LucideCircleAlert,
+  TriangleAlert as LucideTriangleAlert,
   GripVertical as LucideGripVertical,
   User as LucideUser,
   Hash as LucideHash,
@@ -112,6 +113,7 @@ export const Calendar = icon(LucideCalendar)
 export const Minus = icon(LucideMinus)
 export const ListTodo = icon(LucideListTodo)
 export const CircleAlert = icon(LucideCircleAlert)
+export const TriangleAlert = icon(LucideTriangleAlert)
 export const GripVertical = icon(LucideGripVertical)
 export const User = icon(LucideUser)
 export const Hash = icon(LucideHash)
@@ -158,6 +160,7 @@ export type IconName =
   | 'Minus'
   | 'ListTodo'
   | 'CircleAlert'
+  | 'TriangleAlert'
   | 'GripVertical'
   | 'User'
   | 'Hash'

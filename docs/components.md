@@ -482,7 +482,8 @@ function useToast(): {
 - [The design system](design-system.md#toasts) says when to use a toast and how long it stays. The caller sets neither time nor place.
 - The action closes the toast and then calls `onSelect`, once, also when a person presses twice.
 - A replaced toast keeps its place, starts its time again and is announced again.
-- A `destructive` toast is announced at once, the others politely. A toast never takes the focus. `F6` moves the focus to the toasts and back, `Escape` closes the focused one, and the focus then goes to the next toast or to where it came from.
+- A `destructive` toast is announced at once, the others politely. Showing a toast leaves focus where it is.
+- Each toast follows the APG non-modal dialog pattern. Base UI uses `F6` to focus the region. From there, `Shift+Tab` returns to the previous control and `Tab` enters the newest toast. `Escape` closes the focused toast and moves focus to another toast or back to the previous control.
 - A swipe to the left closes a toast.
 
 ### Separator, Skeleton, Spinner

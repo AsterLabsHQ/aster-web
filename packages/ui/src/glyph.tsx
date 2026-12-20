@@ -40,6 +40,7 @@ import {
   SquareKanban,
   Star,
   Table,
+  TriangleAlert,
   User,
   X,
   Zap,
@@ -92,6 +93,7 @@ const glyphs = {
   ListTodo,
   Minus,
   CircleAlert,
+  TriangleAlert,
 } satisfies Record<IconName, typeof Inbox>
 
 export function Glyph({

@@ -278,6 +278,24 @@ function literals(file, text) {
     )
       return
     const control = binding(tag)
+    if (file === 'packages/ui/src/toast.tsx') {
+      const root = binding(tag.object)
+      if (
+        root?.from === '@base-ui/react/toast' &&
+        root.name === 'Toast' &&
+        tag.property?.name === 'Root' &&
+        name === 'swipeDirection' &&
+        n?.value === 'left'
+      )
+        return
+      if (
+        control?.from === './icon-button' &&
+        control.name === 'IconButton' &&
+        name === 'icon' &&
+        n?.value === 'X'
+      )
+        return
+    }
     if (
       file === 'packages/ui/src/search-field.tsx' &&
       control?.from === '@base-ui/react/input' &&
@@ -488,7 +506,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 115, literals)
+checkPairs('messages', 121, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

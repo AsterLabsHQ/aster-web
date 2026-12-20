@@ -45,6 +45,9 @@ const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'menu',
   ].map((name) => 'board-' + name + '-' + cell),
 )
+const toast = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  ['tones', 'stack', 'narrow'].map((name) => 'toast-' + name + '-' + cell),
+)
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     [
@@ -74,6 +77,21 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ].map((state) => 'form-' + state + '-' + cell),
 )
 const smokeProbes = [
+  ...[
+    'order',
+    'motion',
+    'focus',
+    'undo',
+    'hover',
+    'action',
+    'destructive',
+    'replace',
+    'swipe',
+    'narrow-en',
+    'narrow-zh',
+    'dialog',
+    'drawer',
+  ].map((name) => 'toast ' + name + ' @smoke'),
   ...[
     'moveAll',
     'moveReading',
@@ -274,9 +292,15 @@ const baselines = engines.flatMap((engine) => [
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[...board, ...viewQuery, ...forms, ...galleries, ...grid, ...timeline].map(
-    (name) => engine + '/' + name + '.png',
-  ),
+  ...[
+    ...board,
+    ...toast,
+    ...viewQuery,
+    ...forms,
+    ...galleries,
+    ...grid,
+    ...timeline,
+  ].map((name) => engine + '/' + name + '.png'),
 ])
 function checkFiles(files) {
   const missing = baselines.filter((file) => !files.includes(file))
@@ -318,6 +342,7 @@ function plan(matrix) {
         ...[
           ...probes,
           ...board,
+          ...toast,
           ...viewQuery,
           ...forms,
           ...galleries,
@@ -367,6 +392,7 @@ function comparisons(matrix, engine, spec) {
     return []
   if (
     board.includes(spec.title) ||
+    toast.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
     galleries.includes(spec.title) ||
@@ -574,12 +600,14 @@ export function fixtures() {
               (grid.length +
                 timeline.length +
                 forms.length +
+                toast.length +
                 board.length +
                 viewQuery.length)
         : 19 +
             grid.length +
             timeline.length +
             forms.length +
+            toast.length +
             board.length +
             viewQuery.length,
     )
