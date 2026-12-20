@@ -120,6 +120,26 @@ pair(
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
+const messageSize = 'packages/ui/src/agent-log-size.ts'
+const watchMessages =
+  'export function watchMessages(){const listeners=new Map<Element,()=>void>();function measure(entries:ResizeObserverEntry[]){for(const entry of entries)listeners.get(entry.target)?.()}const observer=new ResizeObserver(measure);return function watch(element:HTMLElement,listener:()=>void){listeners.set(element,listener);observer.observe(element);listener();return ()=>{listeners.delete(element);observer.unobserve(element)}}}'
+inputs.set(messageSize, watchMessages + '\n')
+pair(
+  messageSize,
+  'const watch=watchMessages()',
+  'function other(entry:ResizeObserverEntry,observer:ResizeObserver,element:HTMLElement){void ^entry.target;^observer.observe(element);^observer.unobserve(element)}',
+)
+const panelFocus = 'packages/ui/src/panel-focus.ts'
+inputs.set(panelFocus, "import {useState,useLayoutEffect} from 'react'\n")
+const removed =
+  'function usePanelFocus(){const [focused]=useState<HTMLElement|null>(null);useLayoutEffect(()=>{if(focused && !^focused.isConnected)return})}'
+for (const bad of [
+  removed.replace('usePanelFocus', 'other'),
+  removed.replace('()=>{', '(focused:HTMLElement)=>{'),
+  removed.replace('HTMLElement', 'HTMLButtonElement'),
+  removed.replace('!^focused.isConnected', '(^~focused.isConnected=false)'),
+])
+  pair(panelFocus, removed.replace('^', ''), bad)
 const flow = 'packages/ui/src/node-flow-parts.tsx'
 inputs.set(
   flow,
@@ -492,6 +512,14 @@ function rejectedGridAccess(file, marked) {
     code,
   )
 }
+rejectedGridAccess(
+  messageSize,
+  watchMessages
+    .replace('entry.target', '^entry.target')
+    .replace('observer.observe', '^observer.observe')
+    .replace('observer.unobserve(element)', '^observer.unobserve(other)')
+    .replace('watch(element:', 'watch(other:HTMLElement,element:'),
+)
 rejectedGridAccess(
   reorder,
   listGeometry

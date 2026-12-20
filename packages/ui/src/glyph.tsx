@@ -29,6 +29,7 @@ import {
   Maximize2,
   Clock,
   Minus,
+  Pause,
   Paperclip,
   Pencil,
   Pin,
@@ -94,6 +95,7 @@ const glyphs = {
   ListTodo,
   Clock,
   Minus,
+  Pause,
   CircleAlert,
   TriangleAlert,
 } satisfies Record<IconName, typeof Inbox>

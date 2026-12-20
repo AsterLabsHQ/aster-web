@@ -22,9 +22,24 @@
 }
 
 @layer base {
+  [data-agent-separator]::before {
+    content: '·';
+  }
+  [data-agent-log] {
+    overflow-anchor: none;
+  }
+  [data-agent-entry] {
+    max-height: 3lh;
+    overflow: hidden;
+  }
   [data-node-action] {
     position: relative;
+    max-width: 100%;
   }
+  [data-agent-header] [data-node-action] {
+    max-width: 33%;
+  }
+  [data-agent-run],
   [data-flow-frame],
   [data-flow-panel] {
     contain: inline-size;

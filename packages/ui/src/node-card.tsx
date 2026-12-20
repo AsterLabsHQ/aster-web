@@ -1,7 +1,13 @@
 import type { OptionHue } from '@aster/tokens'
 import { Check, Clock } from '@aster/ui/icons'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { Fragment, useId, type ReactNode } from 'react'
+import {
+  Fragment,
+  useId,
+  type MouseEvent,
+  type RefObject,
+  type ReactNode,
+} from 'react'
 import { CellAvatar, type GridPerson } from './cell-value'
 import { SectionTitle } from './block'
 import { button } from './controls'
@@ -9,20 +15,20 @@ import { Spinner } from './spinner'
 import { Tag } from './tag'
 import { TooltipPortal } from './tooltip'
 
+export type CardActionProps = {
+  readonly label: string
+  readonly onSelect: () => void
+  readonly pending?: string | undefined
+  readonly unavailable?: string | undefined
+}
+
 export type NodeCardProps = {
   readonly name: string
   readonly level?: 2 | 3
   readonly state: { readonly text: string; readonly hue: OptionHue }
   readonly note?: string | undefined
   readonly blocked?: string | undefined
-  readonly action?:
-    | undefined
-    | {
-        readonly label: string
-        readonly onSelect: () => void
-        readonly pending?: string
-        readonly unavailable?: string
-      }
+  readonly action?: CardActionProps | undefined
   readonly menu?: ReactNode
   readonly children?: ReactNode
 }
@@ -37,15 +43,23 @@ export type NodeOwnersProps = {
   readonly emptyText: string
 }
 
-function NodeAction({
+export function CardAction({
   action,
+  secondary = false,
+  disabled: inactive = false,
 }: {
-  action: NonNullable<NodeCardProps['action']>
+  action: CardActionProps
+  disabled?: boolean
+  secondary?: boolean
 }) {
   const { label, onSelect, pending, unavailable } = action
   const reason = useId()
   const busy = pending !== undefined
-  const disabled = busy || unavailable !== undefined
+  const disabled = inactive || busy || unavailable !== undefined
+  function select(event: MouseEvent<HTMLElement>) {
+    event.currentTarget.focus({ preventScroll: true })
+    onSelect()
+  }
   return (
     <Tooltip.Root disabled={unavailable === undefined}>
       <Tooltip.Trigger
@@ -57,10 +71,16 @@ function NodeAction({
         aria-describedby={unavailable === undefined ? undefined : reason}
         data-disabled={disabled ? '' : undefined}
         closeOnClick={false}
-        onClick={disabled ? undefined : onSelect}
-        className={button({ size: 'sm', variant: 'primary' })}
+        onClick={disabled ? undefined : select}
+        className={
+          secondary
+            ? button({ size: 'sm', variant: 'secondary' })
+            : button({ size: 'sm', variant: 'primary' })
+        }
       >
-        <span className={busy ? 'invisible' : ''}>{label}</span>
+        <span className={busy ? 'invisible truncate' : 'truncate'}>
+          {label}
+        </span>
         {busy && (
           <span className="absolute inset-0 flex items-center justify-center">
             <Spinner size="sm" label={pending} />
@@ -79,6 +99,51 @@ function NodeAction({
   )
 }
 
+export function CardHeader({
+  name,
+  level = 2,
+  state,
+  action,
+  menu,
+  avatar,
+  announceState = false,
+  secondaryAction = false,
+  agentHeader = false,
+  id,
+  target,
+}: Pick<NodeCardProps, 'name' | 'level' | 'state' | 'action' | 'menu'> & {
+  avatar?: ReactNode
+  announceState?: boolean
+  secondaryAction?: boolean
+  agentHeader?: boolean
+  id?: string
+  target?: RefObject<HTMLHeadingElement | null>
+}) {
+  return (
+    <div
+      data-agent-header={agentHeader ? '' : undefined}
+      className="flex h-control-xl items-center gap-2"
+    >
+      {avatar}
+      <div className="flex min-w-0 grow items-center gap-2">
+        <SectionTitle level={level} id={id} target={target}>
+          <span className="block truncate">{name}</span>
+        </SectionTitle>
+        <span
+          role={announceState ? 'status' : undefined}
+          aria-atomic={announceState ? true : undefined}
+          className="flex max-w-full shrink-0 grow"
+        >
+          <Tag hue={state.hue}>{state.text}</Tag>
+        </span>
+      </div>
+      {action !== undefined && (
+        <CardAction action={action} secondary={secondaryAction} />
+      )}
+      {menu}
+    </div>
+  )
+}
 export function NodeCard({
   name,
   level = 2,
@@ -91,16 +156,13 @@ export function NodeCard({
 }: NodeCardProps) {
   return (
     <div className="min-w-0 rounded-md border border-border bg-card px-3 text-card-foreground">
-      <div className="flex h-control-xl items-center gap-2">
-        <SectionTitle level={level}>
-          <span className="block truncate">{name}</span>
-        </SectionTitle>
-        <span className="flex shrink-0 grow">
-          <Tag hue={state.hue}>{state.text}</Tag>
-        </span>
-        {action !== undefined && <NodeAction action={action} />}
-        {menu}
-      </div>
+      <CardHeader
+        name={name}
+        level={level}
+        state={state}
+        action={action}
+        menu={menu}
+      />
       {note !== undefined && (
         <p className="pb-2 text-caption wrap-anywhere text-muted-foreground">
           {note}

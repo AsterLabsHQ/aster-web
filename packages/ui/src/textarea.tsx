@@ -8,8 +8,9 @@ export type TextareaProps = {
   onValueChange: (value: string) => void
   fit?: 'limited' | 'content'
   placeholder?: string
-  error?: string
+  error?: string | undefined
   disabled?: boolean
+  readOnly?: boolean
 }
 
 export function Textarea({
@@ -21,6 +22,7 @@ export function Textarea({
   placeholder,
   error,
   disabled,
+  readOnly,
 }: TextareaProps) {
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
@@ -42,6 +44,7 @@ export function Textarea({
             value={value}
             placeholder={placeholder}
             disabled={disabled}
+            readOnly={readOnly}
             onChange={(event) => {
               onValueChange(event.currentTarget.value)
             }}

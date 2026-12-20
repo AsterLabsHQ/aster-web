@@ -1,0 +1,70 @@
+import { AlertDialog } from '@base-ui/react/alert-dialog'
+import { useRef, type RefObject } from 'react'
+import { DialogAction, DialogFrame, ErrorMessage } from './controls'
+
+export type ConfirmDialogProps = {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly title: string
+  readonly description: string
+  readonly tone?: 'primary' | 'destructive'
+  readonly confirmLabel: string
+  readonly cancelLabel: string
+  readonly onConfirm: () => void
+  readonly pending?: string | undefined
+  readonly error?: string | undefined
+  readonly returnFocus?: RefObject<HTMLElement | null>
+}
+
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  tone = 'primary',
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  pending,
+  error,
+  returnFocus,
+}: ConfirmDialogProps) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  const confirm = useRef<HTMLButtonElement>(null)
+  const busy = pending !== undefined
+  function change(next: boolean, details: AlertDialog.Root.ChangeEventDetails) {
+    if (busy) details.cancel()
+    else onOpenChange(next)
+  }
+  function close() {
+    onOpenChange(false)
+  }
+  return (
+    <AlertDialog.Root open={open} onOpenChange={change}>
+      <DialogFrame
+        title={title}
+        description={description}
+        initialFocus={tone === 'destructive' ? cancel : confirm}
+        finalFocus={returnFocus}
+      >
+        {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+        <div className="flex justify-end gap-2">
+          <DialogAction
+            target={cancel}
+            label={cancelLabel}
+            disabled={busy}
+            onClick={close}
+          />
+          <DialogAction
+            target={confirm}
+            variant={tone}
+            label={confirmLabel}
+            disabled={busy}
+            pending={pending}
+            onClick={onConfirm}
+          />
+        </div>
+      </DialogFrame>
+    </AlertDialog.Root>
+  )
+}

@@ -70,9 +70,12 @@ export function timelineHandler(file, tag, name) {
   )
 }
 
-function nodeOwnerList(opening, { parent, binding }) {
+function cardList(opening, { parent, binding }, file) {
+  const plan = file === 'packages/ui/src/agent-plan.tsx'
+  if (!plan && file !== 'packages/ui/src/node-card.tsx') return false
+  const container = plan ? 'ol' : 'ul'
   const tag = opening.name.name
-  if (tag !== 'ul' && tag !== 'li') return false
+  if (tag !== container && tag !== 'li') return false
   let list = opening
   if (tag === 'li') {
     list = undefined
@@ -86,9 +89,11 @@ function nodeOwnerList(opening, { parent, binding }) {
     }
   }
   if (
-    list?.name.name !== 'ul' ||
-    !list.attributes.some(
-      (a) => a.name?.name === 'data-node-owners' && a.value?.value === '',
+    list?.name.name !== container ||
+    !list.attributes.some((a) =>
+      plan
+        ? a.name?.name === 'aria-label'
+        : a.name?.name === 'data-node-owners' && a.value?.value === '',
     )
   )
     return false
@@ -96,8 +101,47 @@ function nodeOwnerList(opening, { parent, binding }) {
   while (owner && !isFn(owner)) owner = parent(owner)
   return (
     owner?.type === 'FunctionDeclaration' &&
-    owner.id?.name === 'NodeOwners' &&
+    owner.id?.name === (plan ? 'AgentPlan' : 'NodeOwners') &&
     parent(owner)?.type === 'ExportNamedDeclaration'
+  )
+}
+
+function panelFocus(opening, attr, { parent, binding, declaration }) {
+  const name = attr.name.name
+  if (name !== 'onFocusCapture' && name !== 'onBlurCapture') return false
+  let owner = parent(opening)
+  while (owner && !isFn(owner)) owner = parent(owner)
+  if (
+    owner?.type !== 'FunctionDeclaration' ||
+    owner.id?.name !== 'AgentRunPanel' ||
+    parent(owner)?.type !== 'ExportNamedDeclaration' ||
+    !opening.attributes.some(
+      (a) => a.name?.name === 'data-agent-run' && a.value?.value === '',
+    )
+  )
+    return false
+  const handler = name === 'onFocusCapture' ? 'enter' : 'leave'
+  return owner.body.body.some(
+    (statement) =>
+      statement.type === 'VariableDeclaration' &&
+      statement.kind === 'const' &&
+      statement.declarations.some(({ id, init }) => {
+        if (id.type !== 'ObjectPattern' || init?.type !== 'CallExpression')
+          return false
+        const hook = binding(init.callee)
+        return (
+          hook?.from === './panel-focus' &&
+          hook.name === 'usePanelFocus' &&
+          id.properties.some(
+            (p) =>
+              p.type === 'Property' &&
+              !p.computed &&
+              p.key.name === handler &&
+              p.value.type === 'Identifier' &&
+              p.value.start === declaration(attr.value?.expression),
+          )
+        )
+      }),
   )
 }
 
@@ -198,15 +242,18 @@ function isFn(node) {
 }
 
 function widthObserver(file, program, { global, declaration }) {
-  if (file !== 'packages/ui/src/bulk-width.ts') return
+  const messages = file === 'packages/ui/src/agent-log-size.ts'
+  if (!messages && file !== 'packages/ui/src/bulk-width.ts') return
   const wrapper = program.body.find(
     (n) =>
       n.type === 'ExportNamedDeclaration' &&
       n.declaration?.type === 'FunctionDeclaration' &&
-      n.declaration.id?.name === 'watchWidth',
+      n.declaration.id?.name === (messages ? 'watchMessages' : 'watchWidth'),
   )
   if (!wrapper) return
-  const [measure, , setup] = wrapper.declaration.body.body
+  const statements = wrapper.declaration.body.body
+  const measure = statements[messages ? 1 : 0]
+  const setup = statements[2]
   const ctor = setup?.declarations?.[0]?.init
   if (
     measure?.type === 'FunctionDeclaration' &&
@@ -1006,12 +1053,7 @@ export function capabilities(source, owner, receivers) {
           (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
         if (
           !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
-          !(
-            ui &&
-            file === 'packages/ui/src/node-card.tsx' &&
-            tag === n.name.name &&
-            nodeOwnerList(n, bindings)
-          ) &&
+          !(ui && tag === n.name.name && cardList(n, bindings, file)) &&
           !list &&
           grant !== '*' &&
           !(ui && grant === owner) &&
@@ -1039,14 +1081,17 @@ export function capabilities(source, owner, receivers) {
           ui &&
           tag === n.name.name &&
           attr.type === 'JSXAttribute' &&
-          ((file === 'packages/ui/src/board-parts.tsx' &&
-            tag === 'div' &&
-            boardListAttribute(n, attr, bindings)) ||
+          ((file === 'packages/ui/src/agent-run-panel.tsx' &&
+            tag === 'section' &&
+            panelFocus(n, attr, bindings)) ||
+            (file === 'packages/ui/src/board-parts.tsx' &&
+              tag === 'div' &&
+              boardListAttribute(n, attr, bindings)) ||
             timelineHandler(file, tag, attr.name.name) ||
             formHandler(file, tag, attr.name.name) ||
             (file === 'packages/ui/src/textarea.tsx' &&
               tag === 'textarea' &&
-              attr.name.name === 'placeholder'))
+              ['placeholder', 'readOnly'].includes(attr.name.name)))
         )
           continue
         const entries =

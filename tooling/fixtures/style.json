@@ -1,4 +1,13 @@
 {
+  "packages/ui/src/agent-log.tsx": {
+    "prefix": "import {Collapsible} from '@base-ui/react/collapsible'\n",
+    "UI-STYLE <Collapsible.Panel render={<section/>}/>": [
+      "function f(Collapsible){return <Collapsible.Panel ^render={<section/>}/>}",
+      "<Collapsible.Panel ^render={<div/>}/>",
+      "<Collapsible.Trigger ^render={<section/>}/>",
+      "<Collapsible.Panel ^render={<section id='a'/>}/>"
+    ]
+  },
   "packages/ui/src/switch.tsx": {
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {Switch} from '@base-ui/react/switch';\n",
     "UI-STYLE <Tooltip.Trigger render={<Switch.Root/>}/>": [

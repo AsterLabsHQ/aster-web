@@ -57,7 +57,7 @@ type AgentPlanProps = {
     readonly state: 'pending' | 'active' | 'completed' | 'failed' | 'skipped'
     readonly stateText: string
   }[]
-  readonly paused?: boolean
+  readonly activity?: 'working' | 'waiting' | 'paused'
   readonly folded: (count: number) => string // "5 completed steps"
 }
 
@@ -70,6 +70,7 @@ type AgentQuestionProps = {
     readonly onValueChange: (value: string) => void
     readonly submitLabel: string
     readonly onSubmit: () => void
+    readonly hint?: string
     readonly pending?: string
     readonly error?: string
   }
@@ -99,7 +100,7 @@ type AgentLogProps = {
 ## Panel
 
 - **Frame:** `card` with a `border`, `rounded-md` and 12 px of padding, like `NodeCard`. The header is 44 px high: `AgentAvatar` at 24 px, the name in `text-title-sm`, the state as a `Tag`, then the action as a small secondary button and the menu. The name is cut before anything else.
-- **Second line,** `text-caption` in `muted-foreground`: `origin`, then `progress` after a `·`. It wraps instead of being cut.
+- Pass separate origin and progress texts without punctuation between them. The panel inserts a decorative middle dot, hidden from screen readers. It stays with the origin when the line wraps. Both texts use `text-caption` in `muted-foreground`.
 - **State:**
 
 | State       | Hue    | What the panel offers |
@@ -120,7 +121,7 @@ type AgentLogProps = {
 ## Plan
 
 - An ordered list. A row is at least 28 px high and has a mark of 16 px in its own column, level with the first line of the text. Long texts wrap.
-- **Marks:** completed is `Check` in `success-text`. Active is a spinner in `info`, and a `Pause` glyph in `muted-foreground` while the run is `paused`. Pending is a hollow circle in `border-strong`. Failed is `CircleAlert` in `destructive-text`. Skipped is `Minus` in `muted-foreground`.
+- **Marks:** completed is `Check` in `success-text`. The active step defaults to `working`, with a spinner in `info-text`. Use `waiting` for a stationary `Clock` in `option-yellow-text` and `paused` for `Pause` in `muted-foreground`. Pending is a hollow circle in `border-strong`. Failed is `CircleAlert` in `destructive-text`. Skipped is `Minus` in `muted-foreground`.
 - **Text:** the active step has weight 500 in `foreground`, completed steps `muted-foreground`, pending steps `foreground`. Nothing is struck through.
 - **Long plans.** With more than 6 steps, the completed steps at the start fold into one row with `folded`, which opens them. The last completed step always stays visible. Opening and closing keeps the place of the row on the screen.
 - A changed plan keeps its steps by id. A mark that changes uses the motion of `NodeFlow`: a fade and a small scale over `duration-base`, and nothing moves on the first paint.
@@ -130,8 +131,8 @@ type AgentLogProps = {
 - A box in the yellow subtle fill with `rounded-sm` and 12 px of padding. The label is `text-caption` at weight 500, the question `text-body` with its line breaks.
 - **Answer:** a `Textarea` and a small primary button at the end of the next row. `Ctrl+Enter`, or `Cmd+Enter` on a Mac, submits. An empty answer cannot be sent: the button is disabled. The caller owns the text, so a draft survives closing the drawer and a refused request.
 - While the answer is sent, the button is pending, the text stays and cannot be edited. An error stands below the text, like in every form.
-- Without `answer`, the `note` says who can.
-- **After the answer** the box goes away. If the focus was inside, it goes to the heading of the panel, never to the page.
+- The optional hint describes the field. It wraps at the start of the button row in `text-caption` and `option-yellow-text`.
+- Use "Waiting for your answer" and "Release agent asks you" when the viewer can answer. Otherwise omit `answer`, name the person in the state ("Waiting for Maya Patel"), label the box "Question from Release agent" and explain who can answer in the note.
 
 ## Log
 
@@ -139,18 +140,19 @@ type AgentLogProps = {
 - **An entry:** the time in `tabular-nums` and `muted-foreground`, then the text. A `tool` entry is in the mono stack. An `error` is in `destructive-text` with its glyph. The name of the kind is there for screen readers.
 - A text of more than 3 lines is cut and gets "Show all". Texts are plain: no Markdown, no links, no HTML. They come from a machine, and some of them from foreign pages.
 - **Following.** When the log is at its end, new entries keep it there. When a person has scrolled up, nothing moves, and a small "Latest" button appears at the lower edge. Loading earlier entries keeps the visible ones in place.
-- Opening the log goes to its end.
+- Opening the log goes to its end. Entries share one resize observer. Appending an entry renders only the new row.
 
 ## Keyboard and accessibility
 
 - The panel is a `section` named by its heading. The steps are list items, and each says its state in words.
 - A change of `stateText` is announced politely, once. The log is not announced, because an agent writes faster than anyone can listen.
+- When a run update removes the focused control, focus moves to the panel heading. Leave focus alone if the person moved it or it was outside the panel.
 - The action keeps its element when it turns from pause to resume, so the focus stays.
 - The scroll area of the log can be reached with `Tab` and scrolled with the keys.
 
 ## Stories and tests
 
-- **Story `UI/Agent run`, `Live`:** a run that can be played by hand. "Next event" advances it: queued, starting, the plan arrives, steps complete, a question, the answer, the result. Pause, resume and cancel work at every moment, with a delayed reply. Cancel asks in a `Dialog`. One answer is refused and keeps its text.
+- **Story `UI/Agent run`, `Live`:** a run that can be played by hand. "Next event" advances it: queued, starting, the plan arrives, steps complete, a question, the answer, the result. Pause, resume and cancel work at every moment, with a delayed reply. Cancel opens a destructive `ConfirmDialog`. Focus starts on Keep running and returns to the menu trigger on close. One answer is refused and keeps its text.
 - **`States`:** all eight states. **`LongPlan`:** 14 steps with 9 completed. **`Log`:** 200 entries with long texts, an error, earlier entries to load.
-- **Browser flows:** the focus after answering, pausing and resuming, a double press that sends one request, `Ctrl+Enter`, an input method that uses `Enter` while composing, the log that follows at its end and stays put elsewhere, loading earlier entries, folding a plan without a jump, one announcement per state.
+- **Browser flows:** the focus after answering, pausing, resuming, completion and cancellation, focus outside the panel, a double press that sends one request, `Ctrl+Enter`, an input method that uses `Enter` while composing, the log that follows at its end and stays put elsewhere, loading earlier entries, folding a plan without a jump, one announcement per state.
 - **Pictures** in both themes at 560 px: running, waiting, the states, the long plan, the open log. Running also at 320 px.

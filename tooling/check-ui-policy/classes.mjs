@@ -441,6 +441,14 @@ export function classes(
     }
     if (value?.type !== 'JSXElement') return false
     const part = value.openingElement.name
+    if (file === 'packages/ui/src/agent-log.tsx')
+      return (
+        basePart(receiver, 'Collapsible', 'Panel') &&
+        part.type === 'JSXIdentifier' &&
+        part.name === 'section' &&
+        value.openingElement.selfClosing &&
+        value.openingElement.attributes.length === 0
+      )
     if (file === 'packages/ui/src/node-flow-parts.tsx')
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&

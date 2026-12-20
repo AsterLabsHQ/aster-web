@@ -78,6 +78,9 @@ function referencePairs(expanded) {
   )
   requirePairs('invalid', rows, 3)
   requirePairs('ring invalid', 'selected', 3)
+  requirePairs('ring invalid', 'option-yellow-subtle', 3)
+  requirePairs('option-yellow-text', 'card', 3)
+  requirePairs('foreground destructive-text', 'option-yellow-subtle')
   requirePairs(
     'card-foreground muted-foreground destructive-text warning-text success-text info-text',
     'selected',
@@ -245,6 +248,10 @@ export function fixtures(palette, themes) {
     'timelineTodayLine',
     'workflowActive',
     'workflowSelected',
+    'agentQuestionFocus',
+    'agentStepActive',
+    'agentStepWaiting',
+    'agentQuestionInvalid',
     'timelineHandle',
     'timelineLink',
     'timelineCritical',
@@ -263,7 +270,12 @@ export function fixtures(palette, themes) {
     'gridInvalidOutline',
     'gridPendingDot',
   ])
-  assert.deepEqual(config.control.on.invalid, ['fields', 'rows', 'selected'])
+  assert.deepEqual(config.control.on.invalid, [
+    'fields',
+    'rows',
+    'selected',
+    'option-yellow-subtle',
+  ])
   const light = themes.indexOf('light')
   assert.ok(
     ratio(palette.primary[light], palette.selected[light]) >=

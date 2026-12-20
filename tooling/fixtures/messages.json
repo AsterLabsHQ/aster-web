@@ -1,4 +1,11 @@
 {
+  "packages/ui/src/agent-run-panel.tsx": {
+    "prefix": "import {AgentAvatar} from './avatar'\n",
+    "I18N-LITERAL <AgentAvatar size='md'/>": [
+      "<AgentAvatar size=^'sm'/>",
+      "function f(AgentAvatar){return <AgentAvatar size=^'md'/>}"
+    ]
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "prefix": "import {Menu} from './menu'\n",
     "I18N-LITERAL <li aria-current='page'/>": [

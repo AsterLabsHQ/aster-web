@@ -18,6 +18,7 @@
         "accent",
         "muted",
         "muted-hover",
+        "option-yellow-subtle",
         "selected"
       ],
       "muted-foreground": [
@@ -33,7 +34,12 @@
       "selected-foreground": ["fields", "rows"],
       "placeholder": ["fields"],
       "popover-foreground": ["accent"],
-      "destructive-text": ["accent", "muted", "muted-hover"],
+      "destructive-text": [
+        "accent",
+        "muted",
+        "muted-hover",
+        "option-yellow-subtle"
+      ],
       "card-foreground": ["selected", "selected-hover"],
       "card": ["foreground"]
     }
@@ -75,6 +81,10 @@
       ],
       "workflowActive": ["primary", "sunken", "card"],
       "workflowSelected": ["selected-foreground", "selected", "sunken"],
+      "agentQuestionFocus": ["ring", "option-yellow-subtle"],
+      "agentStepActive": ["info-text", "card"],
+      "agentStepWaiting": ["option-yellow-text", "card"],
+      "agentQuestionInvalid": ["invalid", "option-yellow-subtle"],
       "timelineHandle": ["primary", "card"],
       "timelineLink": ["timeline-link", "card", "sunken", "rows", "timeline"],
       "timelineCritical": [
@@ -135,6 +145,7 @@
     },
     "on": {
       "input": ["fields", "rows"],
+      "option-yellow-text": ["card"],
       "selected-foreground": ["border", "muted", "muted-hover", "accent"],
       "faint-foreground": ["fields", "rows", "sidebar", "accent"],
       "ring": [
@@ -144,6 +155,7 @@
         "timeline",
         "accent",
         "muted",
+        "option-yellow-subtle",
         "selected",
         "selected-hover"
       ],
@@ -154,7 +166,7 @@
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],
-      "invalid": ["fields", "rows", "selected"]
+      "invalid": ["fields", "rows", "selected", "option-yellow-subtle"]
     }
   }
 }
