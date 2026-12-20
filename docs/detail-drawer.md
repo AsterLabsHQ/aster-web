@@ -41,16 +41,12 @@ type DetailDrawerProps = {
   readonly itemKey: string // the identity of what is shown
   readonly breadcrumb: ReactNode
   readonly actions?: ReactNode // IconButtons and a Menu
-  readonly previous?: () => void // absent at the first item
-  readonly next?: () => void
   readonly width: number
   readonly onWidthChange: (width: number) => void
   readonly footer?: ReactNode // such as the comment composer
   readonly returnFocus: RefObject<HTMLElement | null> // the `focusRef` of the list
   readonly labels: {
     readonly close: string
-    readonly previous: string
-    readonly next: string
     readonly resize: string
   }
   readonly children: ReactNode
@@ -61,18 +57,17 @@ type DetailDrawerProps = {
 - **Place and surface:** 12 px from the top, right and bottom edge, `popover` with `rounded-xl` and `shadow-floating`, on `z-drawer`. Dialogs, menus and toasts stay above it.
 - **Width:** 580 px at first, at least 480 px, at most half of the window. The left edge is a resize handle with the keys of the other handles, where `ArrowLeft` makes the drawer wider. The caller stores the width.
 - **Three parts:** a header of 52 px, a body that scrolls, and an optional footer. The header gets its lower `border-subtle` line only when the body is scrolled, the footer its upper line only when there is more below.
-- **Header:** the breadcrumb, then previous and next, the actions, and close. The breadcrumb gives way first.
+- **Header:** the breadcrumb, then the actions and close. The breadcrumb gives way first.
 - **Motion:** it enters with a fade and 24 px from the right over `duration-slow` and leaves over `duration-fast`. When another item replaces the shown one, the drawer stays where it is, and only the body fades in over `duration-fast`, from its top. Reduced motion keeps only the fades.
 
 ### Focus
 
 - Opening moves the focus to the drawer itself, so that a screen reader reads the title and the first `Tab` goes to the header. The same holds when the person opens another item from the list while the drawer is open.
-- Previous and next keep the focus on their button. At the end of the list the button is `aria-disabled` and keeps the focus.
 - `Escape` closes the drawer, unless an open popup, an edited field or a drag uses the key. A list outside the drawer keeps its own `Escape`.
 - Closing returns the focus to the list through `returnFocus`. The list has made the item that was shown last its active one, so the arrows go on from there.
 
 ### Stories and tests
 
-- **Story `UI/Detail drawer`, `Item`:** the grid of work items with a drawer that shows a whole item: breadcrumb, actions, title, status line, the workflow with the card of its node, section tabs, fields in two columns with editing, and a footer. Previous and next follow the order of the grid. **`Board`:** the same drawer from the board. **`Loading`** and **`Failed`:** what the body shows before the item arrives and when it cannot be read.
-- **Browser flows:** the list follows previous and next also to an item outside the window, open from the grid by keyboard and by pointer, open another item while open, previous and next to both ends, `Escape` at each level (popup, field, drawer), the focus after closing, also when the row has left the window, resizing by pointer and keys, the modal form below `lg`, selecting rows while the drawer is open, the lines of the header and the footer while scrolling.
+- **Story `UI/Detail drawer`, `Item`:** the grid of work items with a drawer that shows a whole item: breadcrumb, actions, title, status line, the workflow with the card of its node, section tabs, fields in two columns with editing, and a footer. **`Board`:** the same drawer from the board. **`Loading`** and **`Failed`:** what the body shows before the item arrives and when it cannot be read.
+- **Browser flows:** the list follows a link in the drawer to an item outside the window, open from the grid by keyboard and by pointer, open another item while open, `Escape` at each level (popup, field, drawer), the focus after closing, also when the row has left the window, resizing by pointer and keys, the modal form below `lg`, selecting rows while the drawer is open, the lines of the header and the footer while scrolling.
 - **Pictures** in both themes: the item at 1440 px, the scrolled body, below `lg`, loading, failed.
