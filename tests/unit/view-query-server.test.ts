@@ -4,6 +4,7 @@ import type {
   FilterPeriod,
 } from '../../packages/view-query/src/model'
 import {
+  boardResult,
   evaluate,
   orderRows,
   requestRows,
@@ -342,4 +343,39 @@ it('groups equal dates and sets regardless of storage order', () => {
       row.kind === 'group' ? [row.label, row.count] : row.id,
     ),
   ).toEqual([['Beta, Alpha', 2], ['2026-12-20', 2], '1', '4'])
+})
+
+it('serves exact independent board windows in field order with empty statuses', () => {
+  const source = [sample, other, { ...sample, id: '4', estimate: '3' }]
+  const query = {
+    text: '',
+    group: [],
+    sort: [{ fieldId: 'estimate', direction: 'ascending' }],
+    filter: { match: 'all', items: [] },
+  } as const
+  const result = boardResult(source, query, context)
+  expect(result.columns).toEqual([
+    { id: 'done', title: 'Done', count: 1 },
+    { id: 'active', title: 'Active', count: 2 },
+  ])
+  expect(result.read('active', 1, 2)).toEqual([sample])
+  expect(result.read('done', 0, 1)).toEqual([other])
+  expect(result.read('active', 0, 0)).toEqual([])
+  expect(result.getCardId('active', 0)).toBe('4')
+  expect(result.locateCard('1')).toEqual({ columnId: 'active', index: 1 })
+  expect(
+    boardResult(source, { ...query, text: 'release' }, context).columns.map(
+      (c) => c.count,
+    ),
+  ).toEqual([0, 2])
+  const owners = boardResult(
+    source,
+    { ...query, group: ['owner', 'status'] },
+    context,
+  )
+  expect(owners.columns.map((c) => [c.title, c.count])).toEqual([
+    ['Anne', 2],
+    ['Ben', 1],
+  ])
+  expect(owners.read('maya', 0, 1).map((row) => row.id)).toEqual(['4'])
 })

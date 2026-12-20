@@ -25,6 +25,7 @@ type AxisTarget = Pick<
   | 'scrollToOffset'
   | 'scrollOffset'
   | 'getOffsetForIndex'
+  | 'getVirtualItemForOffset'
 > & {
   readonly options: {
     readonly horizontal: boolean
@@ -67,6 +68,7 @@ export function sameIndices(
 }
 
 export type WindowAxis = {
+  readonly indexAt: (offset: number) => number | undefined
   readonly measureElement: (element: HTMLElement | null) => void
   readonly measure: () => void
   readonly scrollToIndex: (
@@ -355,6 +357,7 @@ export function createWindowAxis(
   viewportSize: (horizontal: boolean) => number,
 ): WindowAxis {
   return {
+    indexAt: (offset) => instance.getVirtualItemForOffset(offset)?.index,
     measureElement: (target: HTMLElement | null) => {
       instance.measureElement(target)
     },
@@ -401,6 +404,12 @@ export function createWindowAxis(
   }
 }
 
+// A backward scroll can also expose skeletons above the reading point.
+class AnchoredWindow extends Virtualizer<HTMLElement, HTMLElement> {
+  override shouldAdjustScrollPositionOnItemSizeChange = (item: VirtualItem) =>
+    item.end <= (this.scrollOffset ?? 0)
+}
+
 export function useWindow(
   element: HTMLElement | null,
   count: number,
@@ -413,6 +422,11 @@ export function useWindow(
   onOffset?: (offset: number) => void,
   measureIndices?: ReadonlySet<number>,
   paddingEnd = 0,
+  layout?: {
+    readonly start: number
+    readonly inset?: number
+    readonly preserveAnchor?: boolean
+  },
 ): {
   readonly axis: WindowAxis
   readonly view: WindowSnapshot
@@ -428,6 +442,8 @@ export function useWindow(
   const options = {
     count,
     paddingEnd,
+    paddingStart: layout?.inset ?? 0,
+    scrollMargin: layout?.start ?? 0,
     scrollPaddingEnd: paddingEnd,
     horizontal,
     getScrollElement: () => element,
@@ -443,8 +459,10 @@ export function useWindow(
       store.onChange(axis, measureIndices)
     },
   }
-  const [instance] = useState(
-    () => new Virtualizer<HTMLElement, HTMLElement>(options),
+  const [instance] = useState(() =>
+    layout?.preserveAnchor === true
+      ? new AnchoredWindow(options)
+      : new Virtualizer<HTMLElement, HTMLElement>(options),
   )
   const [axis] = useState<WindowAxis>(() =>
     createWindowAxis(instance, viewport.size),
@@ -490,6 +508,8 @@ export function useWindow(
     measurementKey,
     measureIndices,
     paddingEnd,
+    layout?.start,
+    layout?.inset,
   ])
   return { axis, view, offsets: offsetObserver.offsets }
 }

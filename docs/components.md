@@ -79,7 +79,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `SplitPane`, `SplitPaneMenu`             | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
 | `@aster/timeline` and timeline parts     | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
 | `NodeGraph`, `NodeCard`                  | Workflow node graph and the current node card                                             | batch 4 |
-| `Board` (`@aster/board`) and board parts | [Cards in columns, reading and selection](board.md)                                       | batch 4 |
+| `Board` (`@aster/board`) and board parts | [Cards in columns, reading and selection](board.md)                                       | done    |
 | `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
 | `AgentRunPanel`                          | Agent plan steps with run controls                                                        | batch 4 |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | batch 2 |
@@ -128,6 +128,14 @@ The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's 
 
 - Editable date columns require `dates`. Embedded grids receive today and the work calendar from Timeline. Supply only the locale, week start and labels in `TimelineGridDatesConfig`.
 
+### Board
+
+`@aster/board` exports `Board`, `BoardProps`, `BoardColumn`, `BoardCard`, `BoardFact` and `BoardLabels`. The [board contract](board.md) covers the result, selection and keys. The UI/Board stories show the board alone, with the view toolbar, during loading and at a narrow width.
+
+- `BoardFrame` holds the horizontal scroller and the grid's `BulkBar`. Each `BoardColumnFrame` opens as an APG multi-select listbox or folds into a button. The title truncates before the count. An empty column uses its collapse button for keyboard navigation and has no listbox.
+- `BoardTrack` holds the measured `BoardOption` cards. One listbox at a time takes focus. Left and Right cross columns at the same height. Ctrl+A selects across columns. Enter opens the active card. These extensions keep the board one keyboard stop. The checkbox is a pointer target for the same action as Space. Search belongs to the toolbar, so the list has no typeahead.
+- `CellValue` in `@aster/ui` draws cells for both the grid and the board. Options take their names from the card contents. Board facts wrap. The title gets two lines and a hint when clipped. The person’s name shortens before the note. Opening the card gives access to full values.
+
 ### Timeline
 
 The eight UI/Timeline stories (`PlanGantt`, `Dependencies`, `EditableSchedule`, `PeopleSchedule`, `Scales`, `ScalesYear`, `Loading`, `Empty`) exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, and pure scale/packing/navigation helpers, while shared civil-day calendar helpers (`calendar.ts`, `CalendarDate`, `Weekday`, `WorkCalendar`) live in `@aster/ui`. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
@@ -167,6 +175,7 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 type TagProps = {
   hue: OptionHue
   variant?: 'subtle' | 'solid' // default 'subtle'
+  agent?: boolean // show the Bot glyph before the label
   children: string
   truncated?: boolean // default false: when true, wraps the label in Tooltip so full text reveals on hover/focus
   remove?: { label: string; onRemove: () => void }

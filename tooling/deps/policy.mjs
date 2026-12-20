@@ -12,7 +12,7 @@ const ui = [
 ]
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
 const model = ['@aster/fields', '@aster/view-model', 'zod']
-const render = ['@aster/grid', '@aster/timeline']
+const render = ['@aster/grid', '@aster/timeline', '@aster/board']
 const renderer = [
   'react',
   '@aster/ui',
@@ -62,6 +62,13 @@ const matrix = {
   tokens: [],
   grid: [...renderer, '@tanstack/react-table'],
   timeline: [...renderer, '@aster/grid'],
+  board: [
+    'react',
+    '@aster/ui',
+    '@aster/ui/icons',
+    '@aster/tokens',
+    '@aster/grid',
+  ],
   'plugin-sdk': ['zod'],
   model,
   worker: model,
@@ -78,7 +85,7 @@ const exceptions = {
 const testInput =
   /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
 const heavy =
-  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
+  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline|board)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
 
 function layer(file) {
   const [area, name] = file.split('/')

@@ -4,7 +4,7 @@ import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
-import type { Ref } from 'react'
+import type { KeyboardEvent, Ref } from 'react'
 import { Glyph } from './glyph'
 import { useRequestedFocus } from './form-control'
 import type { IconButtonSize, IconButtonVariant } from './overlay-types'
@@ -126,10 +126,18 @@ export function IconButton(props: IconButtonProps) {
 
 export function IconButtonControl({
   action,
+  tabIndex,
+  onFocus,
+  onBlur,
+  onKeyDown,
   attach,
   description,
   invalid,
 }: {
+  tabIndex?: 0 | -1
+  onFocus?: () => void
+  onBlur?: () => void
+  onKeyDown?: (event: KeyboardEvent) => void
   action: IconButtonProps
   attach?: Ref<HTMLButtonElement>
   description?: string | undefined
@@ -153,6 +161,10 @@ export function IconButtonControl({
     return (
       <BaseButton
         ref={attach}
+        tabIndex={tabIndex}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
         aria-describedby={description}
         aria-invalid={invalid}
         type="button"
@@ -170,6 +182,10 @@ export function IconButtonControl({
     <BaseTooltip.Root>
       <BaseTooltip.Trigger
         ref={attach}
+        tabIndex={tabIndex}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
         aria-describedby={description}
         aria-invalid={invalid}
         type="button"

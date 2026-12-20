@@ -113,6 +113,9 @@
         "timeline"
       ],
       "gridRangeOutline": ["ring", "card", "rows", "selected"],
+      "boardSelection": ["selected-foreground", "selected", "background"],
+      "boardBorder": ["primary", "background"],
+      "boardFocus": ["ring", "card", "selected"],
       "gridEditingOutline": ["ring", "fields", "rows"],
       "gridInvalidOutline": ["invalid", "fields", "rows", "selected"],
       "gridPendingDot": ["info-text", "fields", "rows", "selected"]
@@ -133,7 +136,7 @@
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
-      "primary": ["card"],
+      "primary": ["card", "background"],
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],

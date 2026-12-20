@@ -1131,21 +1131,30 @@ export function GridOptions({
     hue: OptionHue
     variant?: 'subtle' | 'solid' | undefined
   }[]
-  width: number
+  width: number | undefined
   overflowText: (hidden: number) => string
   overflowLabel: (hidden: number) => string
 }) {
   // Each tag gets up to 80 px. Allow for cell padding, the divider and gaps,
   // reserving 40 px for the localized count only when the tags would overflow.
-  const visible = visibleChoices(
-    options.length,
-    width - 17,
-    (index) => (index === options.length - 1 ? 80 : 84),
-    () => 40,
-  )
+  const visible =
+    width === undefined
+      ? options.length
+      : visibleChoices(
+          options.length,
+          width - 17,
+          (index) => (index === options.length - 1 ? 80 : 84),
+          () => 40,
+        )
   const hidden = options.length - visible
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div
+      className={
+        width === undefined
+          ? 'flex min-w-0 flex-wrap items-center gap-1'
+          : 'flex min-w-0 items-center gap-1'
+      }
+    >
       {options.slice(0, visible).map(({ hue, label, variant }, index) => (
         <Fragment key={index}>
           <span className="inline-flex max-w-20 min-w-0">

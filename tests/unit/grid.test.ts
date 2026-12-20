@@ -140,6 +140,7 @@ describe('virtual window snapshots', () => {
       options: { horizontal: true, count: 60, scrollPaddingEnd: 0 },
       getVirtualItems: () => [],
       getOffsetForIndex: () => undefined,
+      getVirtualItemForOffset: () => undefined,
     }
     const axis = createWindowAxis(instance, () => 400)
 

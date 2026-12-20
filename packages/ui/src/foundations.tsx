@@ -35,14 +35,22 @@ export function ThemePair({ children }: { children: ReactNode }) {
 }
 
 export function ViewFrame({
+  narrow,
   toolbar,
   children,
 }: {
-  toolbar: ReactNode
+  narrow?: boolean
+  toolbar?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="flex h-dvh flex-col gap-3 bg-background p-4">
+    <div
+      className={cn(
+        'flex h-dvh flex-col gap-3 bg-background',
+        toolbar !== undefined && 'p-4',
+        narrow === true && 'max-w-120',
+      )}
+    >
       {toolbar}
       <div className="min-h-0 flex-1">{children}</div>
     </div>

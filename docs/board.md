@@ -56,6 +56,10 @@ type BoardProps = {
   readonly label: string
   readonly resultKey: string
   readonly columns: readonly BoardColumn[]
+  readonly getCardId: (columnId: string, index: number) => string
+  readonly locateCard: (
+    id: string,
+  ) => { columnId: string; index: number } | undefined
   readonly getCard: (columnId: string, index: number) => BoardCard | undefined // undefined: loading
   readonly onRangeChange: (columnId: string, start: number, end: number) => void
   readonly onOpen: (cardId: string) => void
@@ -67,6 +71,8 @@ type BoardProps = {
   readonly labels: BoardLabels
 }
 ```
+
+The caller supplies both directions of the result's ID index, including unloaded cards. Shift selection needs IDs across gaps. Tracking the active card by ID needs its current position even when the destination has no loaded window. `locateCard` returns `undefined` when a card leaves the result.
 
 Keep `getCard` stable while the data is unchanged, and replace it when cards load or change. A new `resultKey` means another result: the board returns to the start, drops the active card and keeps no measurements. `onRangeChange` has the contract of the grid: zero-based, half-open, only on a change, and `[0, 0)` for a column that is collapsed or scrolled out of the board.
 
@@ -82,7 +88,7 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
   3. The facts, as grid cells draw them, in one wrapping row. Without facts the row does not exist.
   4. The avatar and the name, and the note at the end. A running agent shows its text in a `Tag` with the `Bot` icon in the row of facts.
 - **Compact density** takes 8 px of padding and 6 px between cards.
-- **States of a card:** hover uses `shadow-raised` at once. Selected uses the `selected` fill with a `primary` border. The active card has the 2 px `ring` outline only while the board has the focus.
+- **States of a card:** hover uses `shadow-raised` at once. Selected uses the `selected` fill with a `primary` border in light mode and `selected-foreground` in dark mode to keep 3:1 contrast. The active card has the 2 px `ring` outline only while the board has the focus.
 - **Loading** cards are skeletons of the estimated height. They never change the height of what is above the first visible card.
 - **An empty column** says "No items" in `muted-foreground` under its header.
 
@@ -96,7 +102,7 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
 
 ### Keyboard and accessibility
 
-The board is a `group` with its label. Each open column is a multi-select `listbox` named by its title and count. Each card is an `option` with `aria-posinset` and `aria-setsize` of the whole column. The focus is on the listbox, and `aria-activedescendant` names the active card.
+The board is a `group` with its label. An empty column names its collapse button with the title and count and shows the empty message. A listbox needs an option, so each nonempty open column is a multi-select `listbox` named by its title and count. Each card is an `option` with `aria-posinset` and `aria-setsize` of the whole column. The focus is on the listbox, and `aria-activedescendant` names the active card.
 
 The board is one tab stop for the cards. `Shift+Tab` from there reaches the header buttons of the active column only.
 

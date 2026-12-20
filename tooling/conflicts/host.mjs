@@ -311,6 +311,27 @@ function gridMembers(file, source, checker) {
     ts.isIdentifier(node) &&
     ts.isIdentifier(id) &&
     checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
+  if (file === 'packages/ui/src/board-parts.tsx') {
+    for (const fn of source.statements) {
+      if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'titleClipped')
+        continue
+      const element = parameter(fn, 'Element')
+      const result = fn.body?.statements[0]
+      if (!element || !result || !ts.isReturnStatement(result)) continue
+      const test = result.expression
+      if (
+        test &&
+        ts.isBinaryExpression(test) &&
+        test.operatorToken.kind === ts.SyntaxKind.GreaterThanToken &&
+        access(test.left, element, 'scrollHeight') &&
+        access(test.right, element, 'clientHeight')
+      ) {
+        approved.set(test.left, 'Element.scrollHeight')
+        approved.set(test.right, 'Element.clientHeight')
+      }
+    }
+    return approved
+  }
   if (file === REORDER_GEOMETRY) {
     for (const owner of source.statements) {
       if (!ts.isFunctionDeclaration(owner) || !owner.body) continue
@@ -961,7 +982,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
     if (!source) throw Error('ARCH-COVERAGE ' + file)
     const ui = file.startsWith('packages/ui/src/')
     const render =
-      /^packages\/(grid|timeline)\/src\//.test(file) &&
+      /^packages\/(grid|timeline|board)\/src\//.test(file) &&
       !/\.worker\.|\/workers?\//.test(file)
     const restricted = !ui && !grants[file]
     const allowed =

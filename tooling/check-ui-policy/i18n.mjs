@@ -297,6 +297,42 @@ function literals(file, text) {
           return inspectSlot(n, [])
       }
     }
+    if (file === 'packages/ui/src/board-parts.tsx') {
+      if (
+        control?.from === './type-icon' &&
+        control.name === 'TypeIcon' &&
+        name === 'size' &&
+        n?.value === 'sm'
+      )
+        return
+      if (
+        control?.from === './skeleton' &&
+        control.name === 'Skeleton' &&
+        ((name === 'shape' && ['text', 'circle'].includes(n?.value)) ||
+          (name === 'size' && ['md', 'sm'].includes(n?.value)))
+      )
+        return
+      if (
+        control?.from === './tag' &&
+        control.name === 'Tag' &&
+        name === 'hue' &&
+        n?.value === 'blue'
+      )
+        return
+      if (
+        control?.from === './icon-button' &&
+        control.name === 'IconButtonControl' &&
+        name === 'action' &&
+        ['Plus', 'ChevronRight'].includes(fields(n)?.get('icon')?.value)
+      )
+        return inspectSlot(n, ['icon'])
+      if (
+        control?.from === './checkbox' &&
+        control.name === 'CheckboxControl' &&
+        name === 'options'
+      )
+        return inspectSlot(n, [])
+    }
     if (file === 'packages/ui/src/filter-toolbar.tsx') {
       if (
         control?.from === './icon-button' &&
@@ -458,7 +494,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 108, literals)
+checkPairs('messages', 115, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
