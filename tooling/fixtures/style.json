@@ -299,6 +299,18 @@
       "function DependencyPath({line}){return line.map(line=><path ^d={line.d}/>)}"
     ]
   },
+  "packages/ui/src/board-parts.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
+      "<Tooltip.Trigger ^render={<button/>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<span/>}/>}",
+      "<Tooltip.Trigger ^render={<span id='x'/>}/>"
+    ],
+    "UI-DATA-SURFACE <div className=\"hover:shadow-raised\"/>": [
+      "<div ^className=\"motion-safe:transition-colors\"/>",
+      "<div ^className=\"motion-safe:animate-pulse\"/>"
+    ]
+  },
   "packages/ui/src/timeline-parts.tsx": {
     "UI-GEOMETRY <path d='M0 0L1 1'/>": "<path ^d={line.d}/>",
     "prefix": "import {cva} from \"class-variance-authority\";import {cn} from './cn';const barCell=cva('block');\n",

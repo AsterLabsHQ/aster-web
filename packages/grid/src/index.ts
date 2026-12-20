@@ -1,5 +1,15 @@
 export type { BulkAction, GridBulkBar } from '@aster/ui'
-export { isSelected, selectedCount, type GridSelection } from './row-selection'
+export { useSelectionRange } from './row-lookup'
+export {
+  selectionInterval,
+  clearSelection,
+  selectAll,
+  setRows,
+  isSelected,
+  selectedCount,
+  type GridSelection,
+} from './row-selection'
+export { setGridHeight, setRowY, setSpacerWidth } from './geometry'
 export { createHistory, historyKey, invertCells } from './history'
 export { isImeKeyEvent } from './editing'
 export { useGridSearch } from './person-search'
@@ -19,6 +29,7 @@ export {
   type WindowAxis,
   type WindowItem,
   type WindowOffsets,
+  type WindowPosition,
   type WindowSnapshot,
 } from './window'
 export type {

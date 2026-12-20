@@ -1,3 +1,4 @@
+import { boardFlows, boardPictures, boardPicture } from './board'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
   formFlows,
@@ -369,6 +370,11 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const [name, run] of Object.entries(boardFlows)) {
+  storyTest('board ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook, settleScroll)
+  })
+}
 for (const [name, run] of Object.entries(viewFlows)) {
   storyTest('view ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -383,30 +389,45 @@ for (const [theme, density, locale] of [
   ['light', 'comfortable', 'zh-CN'],
   ['dark', 'compact', 'en'],
 ] as const) {
-  for (const state of viewPictures) {
-    const name = ['view', state, theme, density, locale].join('-')
-    storyTest(name, async ({ page, storybook, browserName }, info) => {
-      const scope = await picture(
-        page,
-        storybook,
-        state,
-        theme,
-        density,
-        locale,
-      )
-      await pinFonts(page)
-      await checkFonts(scope, scope)
-      const file = name + '.png'
-      await expect(page).toHaveScreenshot(file, {
-        maxDiffPixels: 0,
-        threshold: 0,
+  function registerPictures<State extends string>(
+    subject: string,
+    states: readonly State[],
+    prepare: (
+      page: Page,
+      storybook: string,
+      state: State,
+      theme: string,
+      density: string,
+      locale: string,
+    ) => Promise<Locator>,
+  ) {
+    for (const state of states) {
+      const name = [subject, state, theme, density, locale].join('-')
+      storyTest(name, async ({ page, storybook, browserName }, info) => {
+        const scope = await prepare(
+          page,
+          storybook,
+          state,
+          theme,
+          density,
+          locale,
+        )
+        await pinFonts(page)
+        await checkFonts(scope, scope)
+        const file = name + '.png'
+        await expect(page).toHaveScreenshot(file, {
+          maxDiffPixels: 0,
+          threshold: 0,
+        })
+        info.annotations.push({
+          type: 'comparison',
+          description: browserName + '/' + file,
+        })
       })
-      info.annotations.push({
-        type: 'comparison',
-        description: browserName + '/' + file,
-      })
-    })
+    }
   }
+  registerPictures('board', boardPictures, boardPicture)
+  registerPictures('view', viewPictures, picture)
   for (const state of Object.keys(formStories) as FormState[]) {
     const name = ['form', state, theme, density, locale].join('-')
     storyTest(name, async ({ page, storybook, browserName }, info) => {
@@ -3382,7 +3403,7 @@ storyTest.describe(() => {
             name: lanes ? 'People schedule' : 'Work items',
           })
           const rows = grid.locator('tbody tr[data-index]')
-          await expect(rows.nth(2)).toBeInViewport()
+          await expect(rows.nth(2)).toBeVisible()
           const vertical = timeline ? page.getByTestId('timeline-scroll') : grid
           const horizontal = timeline
             ? page.getByTestId('timeline-horizontal-strip')

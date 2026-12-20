@@ -25,6 +25,7 @@ type AxisTarget = Pick<
   | 'scrollToOffset'
   | 'scrollOffset'
   | 'getOffsetForIndex'
+  | 'getVirtualItemForOffset'
 > & {
   readonly options: {
     readonly horizontal: boolean
@@ -67,6 +68,7 @@ export function sameIndices(
 }
 
 export type WindowAxis = {
+  readonly indexAt: (offset: number) => number | undefined
   readonly measureElement: (element: HTMLElement | null) => void
   readonly measure: () => void
   readonly scrollToIndex: (
@@ -312,6 +314,9 @@ export type WindowOffsets = {
   readonly getSnapshot: () => number
 }
 
+export type WindowPosition =
+  { readonly index: number; readonly top: number } | { readonly offset: number }
+
 function createOffsetObserver() {
   let current = 0
   const subscribers = new Set<() => void>()
@@ -330,16 +335,45 @@ function createOffsetObserver() {
     for (const notify of subscribers) notify()
   }
   let listener: ((offset: number) => void) | undefined
+  let report: ((offset: number, isScrolling: boolean) => void) | undefined
   return {
     offsets,
-    observe: (inst: Axis, cb: (offset: number, isScrolling: boolean) => void) =>
-      observeElementOffset(inst, (offset, isScrolling) => {
+    observe: (
+      inst: Axis,
+      cb: (offset: number, isScrolling: boolean) => void,
+    ) => {
+      report = (offset, isScrolling) => {
         // Core reads the scroll bounds before the strip writes its translation.
         cb(offset, isScrolling)
         if (offset === current) return
         publish(offset)
         listener?.(offset)
-      }),
+      }
+      const dispose = observeElementOffset(inst, report)
+      return () => {
+        report = undefined
+        dispose?.()
+      }
+    },
+    restore(instance: Axis, position: WindowPosition) {
+      let target: number
+      if ('offset' in position) target = position.offset
+      else {
+        // A reorder can place the anchor outside the mounted range.
+        instance.getVirtualItems()
+        const item = instance.measurementsCache.at(position.index)
+        if (!item) return current
+        target = item.start - position.top
+      }
+      if (target === current && target === instance.scrollOffset) return current
+      const next = instance.getOffsetForAlignment(target, 'start')
+      if (next !== current || next !== instance.scrollOffset) {
+        instance.scrollToOffset(next)
+        // The native event can arrive after paint. Publish the new window now.
+        report?.(next, false)
+      }
+      return current
+    },
     setListener: (next: ((offset: number) => void) | undefined) => {
       listener = next
     },
@@ -355,6 +389,7 @@ export function createWindowAxis(
   viewportSize: (horizontal: boolean) => number,
 ): WindowAxis {
   return {
+    indexAt: (offset) => instance.getVirtualItemForOffset(offset)?.index,
     measureElement: (target: HTMLElement | null) => {
       instance.measureElement(target)
     },
@@ -401,6 +436,12 @@ export function createWindowAxis(
   }
 }
 
+// A backward scroll can also expose skeletons above the reading point.
+class AnchoredWindow extends Virtualizer<HTMLElement, HTMLElement> {
+  override shouldAdjustScrollPositionOnItemSizeChange = (item: VirtualItem) =>
+    item.end <= (this.scrollOffset ?? 0)
+}
+
 export function useWindow(
   element: HTMLElement | null,
   count: number,
@@ -413,10 +454,16 @@ export function useWindow(
   onOffset?: (offset: number) => void,
   measureIndices?: ReadonlySet<number>,
   paddingEnd = 0,
+  layout?: {
+    readonly start: number
+    readonly inset?: number
+    readonly preserveAnchor?: boolean
+  },
 ): {
   readonly axis: WindowAxis
   readonly view: WindowSnapshot
   readonly offsets: WindowOffsets
+  readonly restorePosition: (position: WindowPosition) => number
 } {
   const [store] = useState(createWindowStore)
   const rangeExtractor = useCallback(
@@ -428,6 +475,8 @@ export function useWindow(
   const options = {
     count,
     paddingEnd,
+    paddingStart: layout?.inset ?? 0,
+    scrollMargin: layout?.start ?? 0,
     scrollPaddingEnd: paddingEnd,
     horizontal,
     getScrollElement: () => element,
@@ -443,8 +492,10 @@ export function useWindow(
       store.onChange(axis, measureIndices)
     },
   }
-  const [instance] = useState(
-    () => new Virtualizer<HTMLElement, HTMLElement>(options),
+  const [instance] = useState(() =>
+    layout?.preserveAnchor === true
+      ? new AnchoredWindow(options)
+      : new Virtualizer<HTMLElement, HTMLElement>(options),
   )
   const [axis] = useState<WindowAxis>(() =>
     createWindowAxis(instance, viewport.size),
@@ -490,6 +541,12 @@ export function useWindow(
     measurementKey,
     measureIndices,
     paddingEnd,
+    layout?.start,
+    layout?.inset,
   ])
-  return { axis, view, offsets: offsetObserver.offsets }
+  const restorePosition = useCallback(
+    (position: WindowPosition) => offsetObserver.restore(instance, position),
+    [instance, offsetObserver],
+  )
+  return { axis, view, offsets: offsetObserver.offsets, restorePosition }
 }

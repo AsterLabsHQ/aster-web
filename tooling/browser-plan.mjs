@@ -33,6 +33,11 @@ const galleries = [
   'surfaces',
   'icons',
 ].map((name) => 'foundation-' + name)
+const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  ['board', 'selection', 'toolbar', 'narrow'].map(
+    (name) => 'board-' + name + '-' + cell,
+  ),
+)
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     [
@@ -62,6 +67,24 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ].map((state) => 'form-' + state + '-' + cell),
 )
 const smokeProbes = [
+  ...[
+    'boundary',
+    'cancel',
+    'insert',
+    'prepend',
+    'remove',
+    'gap',
+    'keyboard',
+    'distant',
+    'columns',
+    'selection',
+    'pointer',
+    'tooltip',
+    'scroll',
+    'mounts',
+    'toolbar',
+    'loading',
+  ].map((name) => 'board ' + name + ' @smoke'),
   ...[
     'calendar',
     'busy',
@@ -224,7 +247,7 @@ const baselines = engines.flatMap((engine) => [
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
-  ...[...viewQuery, ...forms, ...galleries, ...grid, ...timeline].map(
+  ...[...board, ...viewQuery, ...forms, ...galleries, ...grid, ...timeline].map(
     (name) => engine + '/' + name + '.png',
   ),
 ])
@@ -265,6 +288,7 @@ function plan(matrix) {
       expected.push(
         ...[
           ...probes,
+          ...board,
           ...viewQuery,
           ...forms,
           ...galleries,
@@ -312,6 +336,7 @@ function comparisons(matrix, engine, spec) {
   )
     return []
   if (
+    board.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
     galleries.includes(spec.title) ||
@@ -516,8 +541,17 @@ export function fixtures() {
       mode === 'full'
         ? 69 +
             3 *
-              (grid.length + timeline.length + forms.length + viewQuery.length)
-        : 19 + grid.length + timeline.length + forms.length + viewQuery.length,
+              (grid.length +
+                timeline.length +
+                forms.length +
+                board.length +
+                viewQuery.length)
+        : 19 +
+            grid.length +
+            timeline.length +
+            forms.length +
+            board.length +
+            viewQuery.length,
     )
     if (mode === 'full') checkFiles(shots)
     const verify = () => compare(expected, reports, mode)

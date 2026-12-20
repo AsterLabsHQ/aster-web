@@ -1,4 +1,18 @@
 {
+  "packages/ui/src/board-parts.tsx": {
+    "prefix": "import {TypeIcon} from './type-icon';import {Skeleton} from './skeleton';import {Tag} from './tag';import {IconButtonControl} from './icon-button'\n",
+    "I18N-LITERAL <TypeIcon size='sm'/>": "function f(TypeIcon){return <TypeIcon size=^'sm'/>}",
+    "I18N-LITERAL <><Skeleton shape='text' size='sm'/><Skeleton shape='circle' size='md'/></>": [
+      "<Skeleton shape=^'Save'/>",
+      "<Skeleton size=^'Save'/>"
+    ],
+    "I18N-LITERAL <Tag hue='blue'/>": "<Tag hue=^'Save'/>",
+    "I18N-LITERAL <><IconButtonControl action={{icon:'Plus',label}}/><IconButtonControl action={{icon:'FoldHorizontal',label}}/></>": [
+      "<IconButtonControl action={{icon:'Plus',label:^'Save'}}/>",
+      "<IconButtonControl action={{icon:'FoldHorizontal',label:^'Collapse'}}/>",
+      "<IconButtonControl action={^{icon:'ChevronRight',label}}/>"
+    ]
+  },
   "packages/ui/src/timeline-links.tsx": {
     "I18N-LITERAL <marker orient='auto' markerUnits='userSpaceOnUse'/>": [
       "<marker orient=^'Save'/>",

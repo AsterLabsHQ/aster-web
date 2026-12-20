@@ -46,7 +46,7 @@ export function FormExample({
   )
 }
 
-export function useFormChoices() {
+export function useFormChoices(longName = false) {
   const t = useMessages()
   const statuses = [
     { kind: 'option', id: 'active', label: t('gridInProgress'), hue: 'blue' },
@@ -70,7 +70,11 @@ export function useFormChoices() {
   const people = [
     { kind: 'person', id: 'maya', label: t('gridPersonA') },
     { kind: 'person', id: 'leo', label: t('gridPersonB') },
-    { kind: 'person', id: 'amelia', label: t('gridPersonC') },
+    {
+      kind: 'person',
+      id: 'amelia',
+      label: longName ? t('boardName') : t('gridPersonC'),
+    },
     { kind: 'person', id: 'release', label: t('gridAgent'), agent: true },
   ] as const satisfies readonly Choice[]
   const options = statuses.map(({ id, label }) => ({

@@ -36,6 +36,7 @@ export function bulkActions(
     start: () => void
     clear: () => void
   },
+  onDone?: () => void,
 ): GridBulkBar {
   const count = selectedCount(selection, itemCount)
   let hidden = 0
@@ -72,7 +73,7 @@ export function bulkActions(
     }
   }
   const assign = action('assign', t('bulkAssign'), 'Pencil')
-  const done = action('done', t('bulkDone'), 'CircleCheck')
+  const done = action('done', t('bulkDone'), 'CircleCheck', onDone)
   return {
     label: t('bulkLabel'),
     moreLabel: t('bulkMore'),

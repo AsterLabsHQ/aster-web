@@ -1,4 +1,20 @@
 export {
+  CellValue,
+  cellLabel,
+  type CellContent,
+  type GridPerson,
+} from './cell-value'
+export {
+  BoardFrame,
+  BoardColumnFrame,
+  BoardTrack,
+  BoardOption,
+  type BoardLabels,
+  type BoardCardData,
+  type BoardColumnData,
+  type BoardFact,
+} from './board-parts'
+export {
   FilterToolbar,
   type FilterToolbarTarget,
   type FilterToolbarProps,

@@ -73,7 +73,7 @@ function checkModule(id, key, location) {
   assert(
     id.includes('node_modules/')
       ? allowed.has(id) && !/\.development\.|test-utils/.test(id)
-      : !/(?:^|[/.])(?:tests?|spec|__tests__|fixtures?|stories|storybook|tooling|grid|timeline|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i.test(
+      : !/(?:^|[/.])(?:tests?|spec|__tests__|fixtures?|stories|storybook|tooling|grid|timeline|board|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i.test(
           id,
         ),
     'HEAVY_OWNER ' + location + ' ' + id,

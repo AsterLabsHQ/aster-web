@@ -93,6 +93,24 @@ function delayedIds() {
   return { promise, resolve, reject }
 }
 
+it('requests all ids once for a gap and applies them together', async () => {
+  const lookup = createRowLookup()
+  const apply = vi.fn()
+  const pending = delayedIds()
+  const request = vi.fn(() => pending.promise)
+  lookup.load(request, 4, 7, 'c', apply)
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    4,
+    7,
+    expect.objectContaining({ aborted: false }),
+  )
+  expect(apply).not.toHaveBeenCalled()
+  pending.resolve(['a', 'b', 'c'])
+  await pending.promise
+  expect(apply).toHaveBeenCalledExactlyOnceWith(['a', 'b', 'c'])
+  expect(lookup.snapshot()).toBeUndefined()
+})
+
 it('delays the spinner, ignores late ids and leaves a rejected interval alone', async () => {
   vi.useFakeTimers()
   try {

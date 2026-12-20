@@ -33,6 +33,7 @@ import {
   Maximize2 as LucideMaximize2,
   ChevronDown as LucideChevronDown,
   ChevronRight as LucideChevronRight,
+  FoldHorizontal as LucideFoldHorizontal,
   ChevronsUpDown as LucideChevronsUpDown,
   Paperclip as LucidePaperclip,
   ArrowUp as LucideArrowUp,
@@ -103,6 +104,7 @@ export const Star = icon(LucideStar)
 export const Maximize2 = icon(LucideMaximize2)
 export const ChevronDown = icon(LucideChevronDown)
 export const ChevronRight = icon(LucideChevronRight)
+export const FoldHorizontal = icon(LucideFoldHorizontal)
 export const ChevronsUpDown = icon(LucideChevronsUpDown)
 export const Paperclip = icon(LucidePaperclip)
 export const ArrowUp = icon(LucideArrowUp)
@@ -148,6 +150,7 @@ export type IconName =
   | 'Maximize2'
   | 'ChevronDown'
   | 'ChevronRight'
+  | 'FoldHorizontal'
   | 'ChevronsUpDown'
   | 'Paperclip'
   | 'ArrowUp'

@@ -4,7 +4,10 @@ import type {
   FilterPeriod,
 } from '../../packages/view-query/src/model'
 import {
+  boardRequests,
+  boardResult,
   evaluate,
+  locateCard,
   orderRows,
   requestRows,
   requestPeople,
@@ -342,4 +345,101 @@ it('groups equal dates and sets regardless of storage order', () => {
       row.kind === 'group' ? [row.label, row.count] : row.id,
     ),
   ).toEqual([['Beta, Alpha', 2], ['2026-12-20', 2], '1', '4'])
+})
+
+it('serves exact independent board windows in field order with empty statuses', () => {
+  const source = [sample, other, { ...sample, id: '4', estimate: '3' }]
+  const query = {
+    text: '',
+    group: [],
+    sort: [{ fieldId: 'estimate', direction: 'ascending' }],
+    filter: { match: 'all', items: [] },
+  } as const
+  const result = boardResult(source, query, context)
+  expect(result.columns).toEqual([
+    { id: 'done', title: 'Done', count: 1 },
+    { id: 'active', title: 'Active', count: 2 },
+  ])
+  expect(result.read('active', 1, 2)).toEqual([sample])
+  expect(result.read('done', 0, 1)).toEqual([other])
+  expect(result.read('active', 0, 0)).toEqual([])
+  const windows = new Map([
+    ['active', new Map(result.read('active', 1, 2).map((row) => [1, row]))],
+    ['done', new Map(result.read('done', 0, 1).map((row) => [0, row]))],
+  ])
+  expect(locateCard(windows, '4')).toBeUndefined()
+  expect(locateCard(windows, '1')).toEqual({ columnId: 'active', index: 1 })
+  expect(locateCard(windows, '2')).toEqual({ columnId: 'done', index: 0 })
+  windows.delete('active')
+  expect(locateCard(windows, '1')).toBeUndefined()
+  expect(
+    boardResult(source, { ...query, text: 'release' }, context).columns.map(
+      (c) => c.count,
+    ),
+  ).toEqual([0, 2])
+  const owners = boardResult(
+    source,
+    { ...query, group: ['owner', 'status'] },
+    context,
+  )
+  expect(owners.columns.map((c) => [c.title, c.count])).toEqual([
+    ['Anne', 2],
+    ['Ben', 1],
+  ])
+  expect(owners.read('maya', 0, 1).map((row) => row.id)).toEqual(['4'])
+})
+
+it('delivers only the latest requested window in each column', () => {
+  vi.useFakeTimers()
+  try {
+    const requests = boardRequests(true)
+    const delivered: string[] = []
+    requests.request('active', false, () => delivered.push('first'))
+    requests.request('done', false, () => delivered.push('done'))
+    vi.advanceTimersByTime(200)
+    requests.request('active', false, () => delivered.push('next'))
+    vi.advanceTimersByTime(200)
+    expect(delivered).toEqual(['done'])
+    vi.advanceTimersByTime(200)
+    expect(delivered).toEqual(['done', 'next'])
+    requests.request('active', false, () => delivered.push('late'))
+    requests.request('active', true, () => delivered.push('empty'))
+    expect(delivered).toEqual(['done', 'next', 'empty'])
+    requests.request('done', false, () => delivered.push('late'))
+    requests.clear()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('returns ordered board ids for a half-open interval and cancels pending reads', async () => {
+  vi.useFakeTimers()
+  try {
+    const result = boardResult(
+      [
+        sample,
+        other,
+        { ...sample, id: '4', key: 'WEB-4' },
+        { ...sample, id: '5', key: 'WEB-5' },
+      ],
+      {
+        text: '',
+        group: [],
+        sort: [{ fieldId: 'key', direction: 'descending' }],
+        filter: { match: 'all', items: [] },
+      },
+      context,
+    )
+    const controller = new AbortController()
+    const pending = result.cardIds('active', 0, 3, controller.signal)
+    controller.abort()
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(pending).resolves.toEqual([])
+    const ids = result.cardIds('active', 1, 3, new AbortController().signal)
+    vi.advanceTimersByTime(400)
+    await expect(ids).resolves.toEqual(['4', '1'])
+  } finally {
+    vi.useRealTimers()
+  }
 })

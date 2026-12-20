@@ -1,15 +1,9 @@
-import { createRowLookup } from './row-lookup'
+import { useSelectionRange } from './row-lookup'
 import { BulkBar, type GridBulkBar, GridCheckbox } from '@aster/ui'
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import {
   checkboxInterval,
-  itemIds,
+  rowInterval,
   type ClickedRow,
   clearSelection,
   headerState,
@@ -123,7 +117,7 @@ type Commands = {
 }
 
 export function useRowSelection<Row>(props: GridProps<Row>) {
-  const { selection, itemCount, onSelectionChange, getRow, rowCount } = props
+  const { selection, itemCount, getRow, rowCount } = props
   const [commands] = useState(createCommands)
   function* loaded() {
     for (let index = 0; index < rowCount; index++) {
@@ -141,17 +135,11 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
       },
     }
   })
-  const [lookup] = useState(createRowLookup)
-  const { cancel } = lookup
-  const busy = useSyncExternalStore(lookup.subscribe, lookup.snapshot)
+  const { busy, cancel, change, select } = useSelectionRange(props)
   const { resultKey, layoutRevision } = props
   useLayoutEffect(() => {
     pointer.remember()
   }, [pointer, resultKey])
-  useLayoutEffect(
-    () => cancel,
-    [cancel, selection, resultKey, layoutRevision, itemCount],
-  )
   useLayoutEffect(() => {
     const anchor = pointer.anchor()
     if (
@@ -162,10 +150,6 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
       cancel()
     }
   }, [pointer, rowCount, getRow, layoutRevision, cancel])
-  function change(next: GridSelection) {
-    cancel()
-    onSelectionChange(next)
-  }
   function all() {
     if (itemCount > 0) change(selectAll())
   }
@@ -176,7 +160,7 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
   }
   function key(row: number, range: CellRange | undefined, force: boolean) {
     if (row < 0) return
-    const ids = itemIds(getRow, range?.top ?? row, (range?.bottom ?? row) + 1)
+    const { ids } = rowInterval(getRow, range?.top ?? row, range?.bottom ?? row)
     if (ids && ids.length > 0)
       change(
         setRows(
@@ -188,7 +172,6 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
       )
   }
   function click(index: number, id: string, shift: boolean) {
-    cancel()
     const checked = !isSelected(selection, id)
     const target = { index, id }
     const interval = checkboxInterval(
@@ -201,14 +184,7 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
       change(setRow(selection, id, checked, itemCount))
       return
     }
-    const { start, end, ids } = interval
-    if (ids) {
-      change(setRows(selection, ids, checked, itemCount))
-      return
-    }
-    lookup.load(props.rowIds, start, end, id, (matches) => {
-      change(setRows(selection, matches, checked, itemCount))
-    })
+    select(interval, id, checked, props.rowIds)
   }
   useLayoutEffect(() => {
     commands.publish({ key, all, toggle, click, cancel })

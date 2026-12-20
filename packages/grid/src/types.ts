@@ -1,6 +1,8 @@
 import type { GridSelection } from './row-selection'
 import type {
   SearchSignal,
+  CellContent,
+  GridPerson,
   GridBulkBar,
   useGridFocus,
   CalendarDate,
@@ -21,13 +23,6 @@ export type GridOptionChoice = {
   readonly hue: OptionHue
   readonly variant?: 'subtle' | 'solid' | undefined
   readonly disabled?: boolean | undefined
-}
-
-export type GridPerson = {
-  readonly memberId: string
-  readonly name: string
-  readonly src?: string | undefined
-  readonly agent?: boolean | undefined
 }
 
 export type GridTextEdit<Row> = {
@@ -128,38 +123,6 @@ export type GridDatesConfig = {
   readonly calendar: WorkCalendar
   readonly labels: DateRangeLabels
 }
-
-export type CellContent =
-  | { kind: 'text'; text: string }
-  | {
-      kind: 'options'
-      options: readonly {
-        label: string
-        hue: OptionHue
-        variant?: 'subtle' | 'solid' | undefined
-      }[]
-      overflowText: (hidden: number) => string
-      overflowLabel: (hidden: number) => string
-    }
-  | {
-      kind: 'person'
-      name: string
-      memberId: string
-      src?: string | undefined
-      agent?: boolean | undefined
-    }
-  | {
-      kind: 'people'
-      people: readonly GridPerson[]
-      label: string
-      overflowText: (hidden: number) => string
-      overflowLabel: (hidden: number) => string
-    }
-  | { kind: 'date'; text: string }
-  | { kind: 'node'; name: string; state: string; hue: OptionHue }
-  | { kind: 'risk'; text: string; tone: 'destructive' | 'warning' }
-  | { kind: 'link'; text: string; onOpen: () => void }
-  | { kind: 'empty' }
 
 export type GridColumn<
   Row,
@@ -416,3 +379,5 @@ export type GridProps<Row> =
         fill?: never
         onRangeChange?: never
       })
+
+export type { CellContent, GridPerson }

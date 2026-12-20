@@ -9,6 +9,7 @@ import {
 } from './values.mjs'
 
 const dataSurfaceChrome = new Map([
+  ['packages/ui/src/board-parts.tsx', new Set()],
   [
     'packages/ui/src/grid-parts.tsx',
     new Set(['GridToggle', 'GridHeaderLabel']),
@@ -401,6 +402,14 @@ export function classes(
     }
     if (value?.type !== 'JSXElement') return false
     const part = value.openingElement.name
+    if (file === 'packages/ui/src/board-parts.tsx')
+      return (
+        basePart(receiver, 'Tooltip', 'Trigger') &&
+        part.type === 'JSXIdentifier' &&
+        part.name === 'span' &&
+        value.openingElement.selfClosing &&
+        value.openingElement.attributes.length === 0
+      )
     if (
       file === 'packages/ui/src/filter-chip.tsx' ||
       file === 'packages/ui/src/filter-toolbar.tsx'

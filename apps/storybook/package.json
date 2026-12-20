@@ -6,6 +6,7 @@
     "build": "storybook build --quiet --disable-telemetry"
   },
   "devDependencies": {
+    "@aster/board": "workspace:*",
     "@aster/grid": "workspace:*",
     "@aster/i18n": "workspace:*",
     "@aster/timeline": "workspace:*",

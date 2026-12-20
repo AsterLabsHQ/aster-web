@@ -1,5 +1,5 @@
 import type { OptionHue } from '@aster/tokens'
-import { X } from '@aster/ui/icons'
+import { Bot, X } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { cva } from 'class-variance-authority'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
@@ -78,6 +78,7 @@ export type TagProps = {
   hue: OptionHue
   variant?: 'subtle' | 'solid' | undefined
   children: string
+  agent?: boolean
   truncated?: boolean
   remove?: { label: string; onRemove: () => void }
 }
@@ -86,11 +87,13 @@ export function Tag({
   hue,
   variant = 'subtle',
   children,
+  agent = false,
   truncated = false,
   remove,
 }: TagProps) {
   return (
     <span className={tag({ variant, hue })}>
+      {agent && <Bot size="xs" />}
       {truncated ? (
         <BaseTooltip.Root>
           <BaseTooltip.Trigger

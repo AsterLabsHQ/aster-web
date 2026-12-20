@@ -7,6 +7,11 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  boardAdd: { column: string }
+  boardCollapse: { column: string }
+  boardExpand: { column: string }
+  boardLimit: { count: number; limit: number }
+  boardExceeded: { count: number; over: number }
   reorderMove: { name: string }
   reorderPosition: { name: string; position: number; total: number }
   viewSortCount: { count: number }

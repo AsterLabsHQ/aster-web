@@ -69,6 +69,43 @@ export function timelineHandler(file, tag, name) {
   )
 }
 
+function boardListAttribute(opening, attr, { parent, declaration }) {
+  let owner = parent(opening)
+  while (owner && !isFn(owner)) owner = parent(owner)
+  if (
+    owner?.type !== 'FunctionDeclaration' ||
+    owner.id?.name !== 'WindowPart' ||
+    parent(owner)?.type !== 'Program'
+  )
+    return false
+  const part = owner.params[0]
+  const member = (node, key) =>
+    part?.type === 'Identifier' &&
+    node?.type === 'MemberExpression' &&
+    !node.computed &&
+    node.property.name === key &&
+    declaration(node.object) === part.start
+  if (
+    !opening.attributes.some(
+      (a) => a.name?.name === 'role' && member(a.value?.expression, 'role'),
+    ) ||
+    !opening.attributes.some((a) => a.name?.name === 'data-board-list')
+  )
+    return false
+  const name = attr.name.name
+  const value = attr.value?.expression
+  if (name === 'tabIndex')
+    return (
+      value?.type === 'ConditionalExpression' &&
+      member(value.test, 'active') &&
+      value.consequent.value === 0 &&
+      value.alternate.type === 'UnaryExpression' &&
+      value.alternate.operator === '-' &&
+      value.alternate.argument.value === 1
+    )
+  return (name === 'onFocus' || name === 'onBlur') && member(value, name)
+}
+
 const PAN_BRIDGE = 'packages/ui/src/pan-bridge.ts'
 const PAN_MEMBERS = new Set([
   'addEventListener',
@@ -893,7 +930,10 @@ export function capabilities(source, owner, receivers) {
           ui &&
           tag === n.name.name &&
           attr.type === 'JSXAttribute' &&
-          (timelineHandler(file, tag, attr.name.name) ||
+          ((file === 'packages/ui/src/board-parts.tsx' &&
+            tag === 'div' &&
+            boardListAttribute(n, attr, bindings)) ||
+            timelineHandler(file, tag, attr.name.name) ||
             formHandler(file, tag, attr.name.name) ||
             (file === 'packages/ui/src/textarea.tsx' &&
               tag === 'textarea' &&

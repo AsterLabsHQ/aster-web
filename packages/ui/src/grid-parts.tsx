@@ -929,12 +929,14 @@ export function GridCheckbox({
   checked,
   disabled = false,
   busy = false,
+  leading = false,
   onToggle,
 }: {
   label: string
   checked: boolean | 'indeterminate'
   disabled?: boolean
   busy?: boolean
+  leading?: boolean
   onToggle: (shift: boolean) => void
 }) {
   function options() {
@@ -949,10 +951,20 @@ export function GridCheckbox({
   return (
     <span className="relative inline-flex size-6 shrink-0 items-center justify-center">
       <span className={busy ? 'inline-flex opacity-0' : 'inline-flex'}>
-        <CheckboxControl options={options()} onGridToggle={onToggle} />
+        <CheckboxControl
+          options={options()}
+          onGridToggle={onToggle}
+          leading={leading}
+        />
       </span>
       {busy && (
-        <span className="pointer-events-none absolute inline-flex">
+        <span
+          className={
+            leading
+              ? 'pointer-events-none absolute left-0 inline-flex'
+              : 'pointer-events-none absolute inline-flex'
+          }
+        >
           <Spinner label={label} />
         </span>
       )}
@@ -1131,21 +1143,30 @@ export function GridOptions({
     hue: OptionHue
     variant?: 'subtle' | 'solid' | undefined
   }[]
-  width: number
+  width: number | undefined
   overflowText: (hidden: number) => string
   overflowLabel: (hidden: number) => string
 }) {
   // Each tag gets up to 80 px. Allow for cell padding, the divider and gaps,
   // reserving 40 px for the localized count only when the tags would overflow.
-  const visible = visibleChoices(
-    options.length,
-    width - 17,
-    (index) => (index === options.length - 1 ? 80 : 84),
-    () => 40,
-  )
+  const visible =
+    width === undefined
+      ? options.length
+      : visibleChoices(
+          options.length,
+          width - 17,
+          (index) => (index === options.length - 1 ? 80 : 84),
+          () => 40,
+        )
   const hidden = options.length - visible
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div
+      className={
+        width === undefined
+          ? 'flex min-w-0 flex-wrap items-center gap-1'
+          : 'flex min-w-0 items-center gap-1'
+      }
+    >
       {options.slice(0, visible).map(({ hue, label, variant }, index) => (
         <Fragment key={index}>
           <span className="inline-flex max-w-20 min-w-0">

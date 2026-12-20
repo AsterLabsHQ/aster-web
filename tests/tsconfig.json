@@ -11,6 +11,9 @@
       "path": "../apps/web"
     },
     {
+      "path": "../packages/board"
+    },
+    {
       "path": "../packages/grid"
     },
     {

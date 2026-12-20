@@ -64,7 +64,7 @@ function referencePairs(expanded) {
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
     3,
   )
-  requirePairs('primary', 'card', 3)
+  requirePairs('primary', 'card background', 3)
   requirePairs(
     'timeline-today timeline-link timeline-critical',
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
@@ -253,11 +253,19 @@ export function fixtures(palette, themes) {
     'scrollbarThumb',
     'scrollbarThumbHover',
     'gridRangeOutline',
+    'boardSelection',
+    'boardBorder',
+    'boardFocus',
     'gridEditingOutline',
     'gridInvalidOutline',
     'gridPendingDot',
   ])
   assert.deepEqual(config.control.on.invalid, ['fields', 'rows', 'selected'])
+  const light = themes.indexOf('light')
+  assert.ok(
+    ratio(palette.primary[light], palette.selected[light]) >=
+      config.control.minimum,
+  )
   assert.deepEqual(config.control.states.gridRangeOutline, [
     'ring',
     'card',

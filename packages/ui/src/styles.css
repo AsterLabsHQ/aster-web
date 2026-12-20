@@ -121,6 +121,26 @@
     height: var(--table-header-h);
   }
 
+  [data-board-vertical] {
+    writing-mode: vertical-rl;
+  }
+
+  @media (hover: hover) {
+    [data-board-column]:not(:hover):not(:focus-within) [data-board-collapse] {
+      opacity: 0;
+    }
+  }
+
+  [data-board-list] {
+    overflow-anchor: none;
+    outline-color: transparent;
+  }
+
+  [data-board-list]:focus [data-active] > [data-board-card] {
+    outline: 2px solid var(--ring);
+    outline-offset: -3px;
+  }
+
   [data-timeline-header] {
     height: var(--timeline-header-h);
   }

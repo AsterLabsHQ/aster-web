@@ -1,6 +1,9 @@
 {
   "ignore": ["tooling/deps/fixtures/**"],
   "workspaces": {
+    "packages/board": {
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "packages/grid": {
       "project": ["src/**/*.{ts,tsx}"]
     },

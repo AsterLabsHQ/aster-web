@@ -263,6 +263,9 @@ importers:
 
   apps/storybook:
     devDependencies:
+      '@aster/board':
+        specifier: workspace:*
+        version: link:../../packages/board
       '@aster/grid':
         specifier: workspace:*
         version: link:../../packages/grid
@@ -350,6 +353,21 @@ importers:
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+
+  packages/board:
+    dependencies:
+      '@aster/grid':
+        specifier: workspace:*
+        version: link:../grid
+      '@aster/tokens':
+        specifier: workspace:*
+        version: link:../tokens
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
 
   packages/grid:
     dependencies:

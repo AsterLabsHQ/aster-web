@@ -197,23 +197,15 @@ function afterPause(deliver: () => void) {
   }
 }
 
-export function requestPeople(
-  people: readonly PersonChoice[],
-  query: string,
-  signal: SearchSignal,
-) {
-  return new Promise<readonly PersonChoice[]>((resolve) => {
+function requestList<T>(read: () => readonly T[], signal: SearchSignal) {
+  return new Promise<readonly T[]>((resolve) => {
     if (signal.aborted) {
       resolve([])
       return
     }
     const cancel = afterPause(() => {
       signal.removeEventListener('abort', abort)
-      resolve(
-        people.filter((person) =>
-          person.label.toLowerCase().includes(query.toLowerCase()),
-        ),
-      )
+      resolve(read())
     })
     function abort() {
       cancel()
@@ -221,6 +213,20 @@ export function requestPeople(
     }
     signal.addEventListener('abort', abort, { once: true })
   })
+}
+
+export function requestPeople(
+  people: readonly PersonChoice[],
+  query: string,
+  signal: SearchSignal,
+) {
+  return requestList(
+    () =>
+      people.filter((person) =>
+        person.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    signal,
+  )
 }
 
 type Entry = { readonly id: string; readonly label: string }
@@ -297,11 +303,7 @@ function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
   }
 }
 
-export function orderRows(
-  items: readonly WorkItem[],
-  { sort, group }: Pick<ViewQuery, 'sort' | 'group'>,
-  order: Ordering,
-): Result {
+function rowOrder(sort: readonly ViewSort[], order: Ordering) {
   const comparisons = sort.map((s) => comparator(s, order))
   function compare(a: WorkItem, b: WorkItem) {
     for (const compareField of comparisons) {
@@ -310,6 +312,41 @@ export function orderRows(
     }
     return 0
   }
+  return compare
+}
+
+function groupRows(
+  items: readonly WorkItem[],
+  fieldId: string,
+  order: Ordering,
+) {
+  const sortGroup = comparator({ fieldId, direction: 'ascending' }, order)
+  const groups = new Map<string, { first: WorkItem; members: WorkItem[] }>()
+  for (const row of items) {
+    const value = cell(row, fieldId)
+    const identity =
+      value === undefined || typeof value === 'string'
+        ? value
+        : 'year' in value
+          ? formatCalendarDate(value)
+          : value.toSorted()
+    const key = JSON.stringify([fieldId, identity])
+    const bucket = groups.get(key)
+    if (bucket) bucket.members.push(row)
+    else groups.set(key, { first: row, members: [row] })
+  }
+  const buckets = Array.from(groups).toSorted(([, a], [, b]) =>
+    sortGroup(a.first, b.first),
+  )
+  return buckets
+}
+
+export function orderRows(
+  items: readonly WorkItem[],
+  { sort, group }: Pick<ViewQuery, 'sort' | 'group'>,
+  order: Ordering,
+): Result {
+  const compare = rowOrder(sort, order)
   const rows: DisplayRow<WorkItem>[] = []
   function collect(items: readonly WorkItem[], path: readonly string[]) {
     const fieldId = group.at(path.length)
@@ -325,24 +362,7 @@ export function orderRows(
         })
       return
     }
-    const sortGroup = comparator({ fieldId, direction: 'ascending' }, order)
-    const groups = new Map<string, { first: WorkItem; members: WorkItem[] }>()
-    for (const row of items) {
-      const value = cell(row, fieldId)
-      const identity =
-        value === undefined || typeof value === 'string'
-          ? value
-          : 'year' in value
-            ? formatCalendarDate(value)
-            : value.toSorted()
-      const key = JSON.stringify([fieldId, identity])
-      const bucket = groups.get(key)
-      if (bucket) bucket.members.push(row)
-      else groups.set(key, { first: row, members: [row] })
-    }
-    const buckets = Array.from(groups).toSorted(([, a], [, b]) =>
-      sortGroup(a.first, b.first),
-    )
+    const buckets = groupRows(items, fieldId, order)
     for (const [key, { first, members }] of buckets) {
       const next = [...path, key]
       rows.push({
@@ -369,5 +389,108 @@ export function requestRows(
 ) {
   return afterPause(() => {
     receive(orderRows(evaluate(rows, query, context), query, context))
+  })
+}
+
+export function boardResult(
+  rows: readonly WorkItem[],
+  query: ViewQuery,
+  context: Context & Ordering,
+) {
+  const field = query.group[0] ?? 'status'
+  const items = evaluate(rows, query, context)
+  const groups = groupRows(items, field, context)
+  const compare = rowOrder(query.sort, context)
+  const data = new Map<string, WorkItem[]>()
+  const columns = []
+  function add(id: string, title: string, members: WorkItem[]) {
+    members.sort(compare)
+    data.set(id, members)
+    return { id, title, count: members.length }
+  }
+  if (field === 'status') {
+    for (const status of context.statuses) {
+      const entry = groups.find(
+        ([, bucket]) => bucket.first.status[0] === status.id,
+      )
+      columns.push(add(status.id, status.label, entry?.[1].members ?? []))
+    }
+  }
+  for (const [key, { first, members }] of groups) {
+    if (field === 'status' && first.status.length) continue
+    columns.push(
+      add(
+        field === 'owner' ? (first.owner[0] ?? key) : key,
+        describe(first, field, context),
+        members,
+      ),
+    )
+  }
+  function read(columnId: string, start: number, end: number) {
+    return data.get(columnId)?.slice(start, end) ?? []
+  }
+  return {
+    field,
+    columns,
+    read,
+    itemCount: items.length,
+    cardIds: (
+      columnId: string,
+      start: number,
+      end: number,
+      signal: SearchSignal,
+    ) => {
+      return requestList(
+        () => read(columnId, start, end).map((row) => row.id),
+        signal,
+      )
+    },
+  }
+}
+
+export function locateCard(
+  windows: ReadonlyMap<string, ReadonlyMap<number, { readonly id: string }>>,
+  id: string,
+) {
+  for (const [columnId, cards] of windows) {
+    for (const [index, card] of cards) {
+      if (card.id === id) return { columnId, index }
+    }
+  }
+}
+
+export function boardRequests(delayed: boolean) {
+  const pending = new Map<string, () => void>()
+  return {
+    request(id: string, empty: boolean, deliver: () => void) {
+      pending.get(id)?.()
+      pending.delete(id)
+      if (empty || !delayed) {
+        deliver()
+        return
+      }
+      pending.set(
+        id,
+        afterPause(() => {
+          pending.delete(id)
+          deliver()
+        }),
+      )
+    },
+    clear: () => {
+      for (const cancel of pending.values()) cancel()
+      pending.clear()
+    },
+  }
+}
+
+export function requestBoard(
+  rows: readonly WorkItem[],
+  query: ViewQuery,
+  context: Context & Ordering,
+  receive: (result: ReturnType<typeof boardResult>) => void,
+) {
+  return afterPause(() => {
+    receive(boardResult(rows, query, context))
   })
 }

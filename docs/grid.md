@@ -198,6 +198,8 @@ When a column provides `onSort`, clicking the header label or pressing Enter cal
 
 ### Virtualization
 
+The board uses the same window adapter. Its column window receives the scroll element and the start offset from the frame. It keeps the first visible card in place when an earlier card changes height, including during upward scrolling. Page keys use `indexAt` to find a card outside the mounted window.
+
 Each axis owns one Virtual Core instance. `useWindow` publishes an immutable snapshot only when items, total size, range, count or requested measurements change. The upper tick labels and the open picker subscribe to `WindowOffsets` separately. Core reads the scroll bounds before the strip updates the pane translation.
 
 `useMountedRows` keeps the mounted rows and the focus anchor. It drops rows as they leave the window. Keep `getRow` stable while the data is unchanged. Replace it when rows load or change. A new result, count or layout revision also resets the cache. The grid, bars and lanes render each row separately. Grid rows subscribe to their own selection through `table.Subscribe`.

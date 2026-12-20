@@ -120,6 +120,21 @@ pair(
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
+const boardParts = 'packages/ui/src/board-parts.tsx'
+inputs.set(
+  boardParts,
+  'export {}\nfunction titleClipped(element:Element){return element.scrollHeight>element.clientHeight}\n',
+)
+pair(
+  boardParts,
+  safe,
+  'function other(element:Element){return ^element.scrollHeight>^element.clientHeight}',
+)
+pair(
+  boardParts,
+  safe,
+  'function titleClipped(el:Element,other:Element){return ^el.scrollHeight>^other.clientHeight}',
+)
 const reorder = 'packages/ui/src/reorder-list/geometry.ts'
 const listGeometry =
   'function rowHeight(row:HTMLElement){return row.offsetHeight} function scrollList(view:HTMLElement,dy:number,other:HTMLElement){if(dy!==0)view.scrollBy(0,dy);return {top:view.scrollTop,height:view.clientHeight}}'
@@ -389,7 +404,7 @@ pair(
   'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}',
   'function f(el:^HTMLInputElement){^el.select()}',
 )
-for (const owner of ['grid', 'timeline']) {
+for (const owner of ['grid', 'timeline', 'board']) {
   const file = 'packages/' + owner + '/src/'
   const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'
   for (const member of [

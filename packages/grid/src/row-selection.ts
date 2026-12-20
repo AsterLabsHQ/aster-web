@@ -73,14 +73,34 @@ type RowAt = (
 ) => { kind: 'item' | 'group'; id: string } | undefined
 export type ClickedRow = { index: number; id: string }
 
-export function itemIds(getRow: RowAt, start: number, end: number) {
+// A group contributes no id. An unloaded row requires the full interval.
+type SelectionId = (index: number) => string | null | undefined
+
+function itemIds(getId: SelectionId, start: number, end: number) {
   const ids: string[] = []
   for (let index = start; index < end; index++) {
-    const display = getRow(index)
-    if (!display) return
-    if (display.kind === 'item') ids.push(display.id)
+    const id = getId(index)
+    if (id === undefined) return
+    if (id !== null) ids.push(id)
   }
   return ids
+}
+
+export function selectionInterval(
+  from: number,
+  to: number,
+  getId: SelectionId,
+) {
+  const start = Math.min(from, to)
+  const end = Math.max(from, to) + 1
+  return { start, end, ids: itemIds(getId, start, end) }
+}
+
+export function rowInterval(getRow: RowAt, from: number, to: number) {
+  return selectionInterval(from, to, (index) => {
+    const row = getRow(index)
+    return row?.kind === 'group' ? null : row?.id
+  })
 }
 
 export function checkboxInterval(
@@ -91,7 +111,5 @@ export function checkboxInterval(
   if (!anchor) return
   const row = getRow(anchor.index)
   if (row?.kind !== 'item' || row.id !== anchor.id) return
-  const start = Math.min(anchor.index, target.index)
-  const end = Math.max(anchor.index, target.index) + 1
-  return { start, end, ids: itemIds(getRow, start, end) }
+  return rowInterval(getRow, anchor.index, target.index)
 }

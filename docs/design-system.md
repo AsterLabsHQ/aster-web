@@ -249,7 +249,7 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
-Use `User` for a person field, `Hash` for a number field and `GripVertical` for reordering.
+Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering and `FoldHorizontal` to collapse a board column.
 
 Type glyphs:
 
@@ -411,14 +411,9 @@ Join the selected dates into a continuous band, rounding the ends of each week a
 
 ### Board
 
-- Columns are workflow nodes or option values on `background`.
-- A column header shows the state icon, the name, the count and an add button.
-- A card shows:
-  - the ID with the priority;
-  - the title at weight 500;
-  - the assignee with the relative time.
-
-  A running agent adds a "运行中" chip.
+- Columns are workflow nodes, option values or people on `background`, without a box of their own.
+- A card is the unit. It shows the key with the priority, the title, the fields of the view, and the person with one note. It has no buttons.
+- [The board](board.md) specifies sizes, states and behavior.
 
 ### Comments and activity
 

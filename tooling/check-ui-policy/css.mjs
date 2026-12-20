@@ -591,6 +591,7 @@ const defaults = {
   'pointer-events-none': 'pointer-events:none',
   'pointer-events-auto': 'pointer-events:auto',
   invisible: 'visibility:hidden',
+  collapse: 'visibility:collapse',
   'rotate-45': 'rotate:45deg',
   'rotate-90': 'rotate:90deg',
   'rotate-180': 'rotate:180deg',
@@ -655,6 +656,7 @@ const defaults = {
   'min-w-0': 'min-width:0',
   'w-full': 'width:100%',
   'w-11/12': 'width:91.6667%',
+  'w-2/3': 'width:66.666667%',
   'max-w-full': 'max-width:100%',
   'size-full': 'width:100%;height:100%',
   'h-px': 'height:1px',
@@ -673,6 +675,7 @@ const defaults = {
   'transition-[translate,width]': 'transition-property:translate,width',
   'top-1/2': 'top:50%',
   'left-1/2': 'left:50%',
+  'left-full': 'left:100%',
   '-translate-x-1/2': 'translate:-50% 0',
   '-translate-y-1/2': 'translate:0 -50%',
   'cursor-default': 'cursor:default',
@@ -704,6 +707,8 @@ const defaults = {
   'text-left': 'text-align:left',
   'select-none': 'user-select:none',
   truncate: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap',
+  'line-clamp-2':
+    'overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2',
   'sr-only':
     'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border-width:0',
 }
@@ -831,6 +836,11 @@ function declaration(name, index, size) {
     return { css: key + ':' + amount, childSpace: true }
   }
   const columns = /^grid-cols-(\d+)$/.exec(name)
+  const gap = /^gap-([xy])-(\d+(?:\.5)?)$/.exec(name)
+  if (gap) {
+    const axis = gap[1] === 'x' ? 'column' : 'row'
+    return { css: axis + '-gap:' + rem(Number(gap[2]) * spacingPx) }
+  }
   if (columns)
     return {
       css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
@@ -1577,6 +1587,23 @@ try {
     if (entry === 'iframe.html') {
       await verifyStyles(page, computed, styles, verify, composed)
       await previewLink(page, read(path))
+      for (const [token, wrong] of [
+        ['w-2/3', 'width:50%'],
+        ['left-full', 'left:50%'],
+        ['collapse', 'visibility:hidden'],
+        ['gap-x-2', 'column-gap:1rem'],
+        ['gap-y-1', 'row-gap:1rem'],
+        ['line-clamp-2', '-webkit-line-clamp:1'],
+      ]) {
+        await computed(page, entry, styles, [token])
+        const override = '.' + token.replace('/', '\\/') + '{' + wrong + '}'
+        await assert.rejects(
+          computed(page, entry, [...styles, override], [token]),
+          {
+            message: 'CSS-COMPUTED iframe.html ' + token + ' light comfortable',
+          },
+        )
+      }
     }
   }
 
