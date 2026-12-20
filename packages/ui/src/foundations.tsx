@@ -1,3 +1,5 @@
+import { Menu as BaseMenu } from '@base-ui/react/menu'
+import { MenuParts } from './menu'
 import type { ComponentProps, ReactNode } from 'react'
 import { cva } from 'class-variance-authority'
 import {
@@ -21,6 +23,33 @@ import { Box } from './layout'
 import { Skeleton } from './skeleton'
 
 export { optionHues }
+
+export function AccountExample({
+  name,
+  avatar,
+  children,
+}: {
+  name: string
+  avatar: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <MenuParts
+      label={name}
+      trigger={name}
+      toolbarTrigger={
+        <BaseMenu.Trigger
+          aria-label={name}
+          className="flex shrink-0 cursor-pointer items-center justify-center rounded-sm"
+        >
+          {avatar}
+        </BaseMenu.Trigger>
+      }
+    >
+      {children}
+    </MenuParts>
+  )
+}
 
 export function ItemBody({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 gap-4 px-5 py-2">{children}</div>
@@ -160,12 +189,14 @@ export function ThemePair({ children }: { children: ReactNode }) {
 }
 
 export function ViewFrame({
+  fill,
   narrow,
   edgeToEdge,
   toolbar,
   footer,
   children,
 }: {
+  fill?: boolean
   narrow?: boolean
   edgeToEdge?: boolean
   toolbar?: ReactNode
@@ -175,7 +206,8 @@ export function ViewFrame({
   return (
     <div
       className={cn(
-        'flex h-dvh flex-col gap-3 bg-background',
+        'flex flex-col gap-3 bg-background',
+        fill === true ? 'h-full' : 'h-dvh',
         toolbar !== undefined && edgeToEdge !== true && 'p-4',
         narrow === true && 'max-w-120',
       )}

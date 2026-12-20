@@ -71,22 +71,35 @@ export async function openedSheet(page: Page, subject: 'grid' | 'board') {
     await key('Space')
   }
 
-  const size = await page.evaluate(async (captures) => {
-    const sheet = document.createElement('div')
-    sheet.id = 'opened-sheet'
-    sheet.style.cssText =
-      'display:grid;width:max-content;grid-template-columns:repeat(4,max-content)'
-    await Promise.all(
-      captures.map((capture) => {
-        const image = new Image()
-        image.src = 'data:image/png;base64,' + capture
-        sheet.append(image)
-        return image.decode()
-      }),
-    )
-    document.body.prepend(sheet)
-    return { width: sheet.offsetWidth, height: sheet.offsetHeight }
-  }, pictures)
+  return pictureSheet(page, pictures)
+}
+
+export async function pictureSheet(
+  page: Page,
+  pictures: string[],
+  columns = 4,
+) {
+  const size = await page.evaluate(
+    async ({ captures, columns }) => {
+      const sheet = document.createElement('div')
+      sheet.id = 'opened-sheet'
+      sheet.style.cssText =
+        'display:grid;width:max-content;grid-template-columns:repeat(' +
+        String(columns) +
+        ',max-content)'
+      await Promise.all(
+        captures.map((capture) => {
+          const image = new Image()
+          image.src = 'data:image/png;base64,' + capture
+          sheet.append(image)
+          return image.decode()
+        }),
+      )
+      document.body.prepend(sheet)
+      return { width: sheet.offsetWidth, height: sheet.offsetHeight }
+    },
+    { captures: pictures, columns },
+  )
   await page.setViewportSize(size)
   return page.locator('#opened-sheet')
 }

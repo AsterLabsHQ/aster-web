@@ -153,7 +153,14 @@ export function classes(
       './popup-surface',
       'popupSurface',
       'ts',
-      ['menu', 'select', 'search-select', 'popover', 'board-parts'],
+      [
+        'menu',
+        'select',
+        'search-select',
+        'popover',
+        'board-parts',
+        'space-switcher',
+      ],
     ],
     ['./controls', 'button', 'tsx', ['filter-toolbar', 'node-card']],
   ]
@@ -353,17 +360,20 @@ export function classes(
     const dataSurfaceBan =
       isDataSurfaceBanned(file, n, parentOf) && !proposalMotion(n)
     const tag = parentOf(n)?.name
-    const anchor =
+    const minimum =
       (file === 'packages/ui/src/select.tsx' &&
         basePart(tag, 'Select', 'Positioner')) ||
       (file === 'packages/ui/src/search-select.tsx' &&
         basePart(tag, 'Combobox', 'Positioner'))
+    const exact =
+      file === 'packages/ui/src/space-switcher.tsx' &&
+      basePart(tag, 'Menu', 'Positioner')
     const context = {
       file,
       dataSurfaceBan,
       tabsIndicator,
       sharedFocus,
-      anchor,
+      anchor: minimum ? 'min-w' : exact ? 'w' : undefined,
     }
     for (const row of rows) {
       const groups = new Map()
@@ -460,8 +470,19 @@ export function classes(
         basePart(part, 'Switch', 'Root')
       )
     if (
+      file === 'packages/ui/src/app-rail.tsx' ||
+      file === 'packages/ui/src/sidebar.tsx'
+    )
+      return (
+        basePart(receiver, 'Tooltip', 'Trigger') &&
+        part.type === 'JSXIdentifier' &&
+        part.name === 'a' &&
+        !value.openingElement.selfClosing
+      )
+    if (
       file === 'packages/ui/src/board-parts.tsx' ||
-      file === 'packages/ui/src/breadcrumb.tsx'
+      file === 'packages/ui/src/breadcrumb.tsx' ||
+      file === 'packages/ui/src/page-header.tsx'
     )
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&

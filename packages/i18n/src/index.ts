@@ -18,6 +18,9 @@ type Variables = {
   runMissing: { id: number }
   runDetails: { id: number }
   runRaw: { data: string }
+  shellUnread: { count: number }
+  shellViewActions: { name: string }
+  shellSaved: { name: string }
   boardMember: { id: string }
   boardShowMore: { count: number }
   flowAfter: { names: string }

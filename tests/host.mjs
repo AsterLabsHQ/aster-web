@@ -140,6 +140,30 @@ for (const bad of [
   removed.replace('!^focused.isConnected', '(^~focused.isConnected=false)'),
 ])
   pair(panelFocus, removed.replace('^', ''), bad)
+const sidebar = 'packages/ui/src/sidebar.tsx'
+inputs.set(sidebar, "import {followLink} from './nav-target'\n")
+const revealCurrent =
+  "function reveal(link:HTMLAnchorElement|null){^link?.scrollIntoView({block:'nearest',behavior:'instant'})}function SidebarItem(current:boolean,item){return <a href={item.href} onClick={followLink(item,null)} ref={current?reveal:undefined}/>}"
+for (const bad of [
+  'function Sidebar(){function update(event:{currentTarget:HTMLDivElement}){Boolean(^event.currentTarget.scrollTop>0)}return <div data-sidebar-scroll="" onScrollCapture={update}/>}',
+  revealCurrent.replace("'instant'", "'smooth'"),
+  revealCurrent.replace('SidebarItem', 'Other'),
+  revealCurrent.replace(
+    '(current:boolean,',
+    '(current:boolean,reveal:unknown,',
+  ),
+])
+  pair(sidebar, revealCurrent.replace('^', ''), bad)
+const header = 'packages/ui/src/page-header.tsx'
+const revealTab =
+  "function PageHeader(other:{target:Element}){function revealTab(event:{target:Element,currentTarget:Element}){^event.target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})}return <div data-header-tabs='' onFocus={revealTab}/>}"
+for (const bad of [
+  revealTab.replace('^event.', '^other.'),
+  revealTab.replace('^event.target', '^event.currentTarget'),
+  revealTab.replace("inline:'nearest'", "inline:'center'"),
+  revealTab.replace("'instant'", "'smooth'"),
+])
+  pair(header, revealTab.replace('^', ''), bad)
 const flow = 'packages/ui/src/node-flow-parts.tsx'
 inputs.set(
   flow,

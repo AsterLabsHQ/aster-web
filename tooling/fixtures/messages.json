@@ -35,6 +35,40 @@
       "function f(Skeleton){return <Skeleton shape=^'block'/>}"
     ]
   },
+  "packages/ui/src/app-shell.tsx": {
+    "prefix": "import {Drawer as D} from '@base-ui/react/drawer';import {PaneHandle} from './resize-handle'\n",
+    "I18N-LITERAL <D.Root swipeDirection='left'/>": [
+      "<D.Root swipeDirection=^'right'/>",
+      "<D.Content swipeDirection=^'left'/>",
+      "function f(D){return <D.Root swipeDirection=^'left'/>}"
+    ],
+    "I18N-LITERAL <PaneHandle side='end'/>": [
+      "<PaneHandle side=^'start'/>",
+      "function f(PaneHandle){return <PaneHandle side=^'end'/>}"
+    ],
+    "I18N-LITERAL <a href={`#${page}`}/>": [
+      "<a href={^`/${page}`}/>",
+      "<a aria-label={^`#${page}`}/>"
+    ]
+  },
+  "packages/ui/src/app-rail.tsx": {
+    "prefix": "import {CountBadge} from './badge';import {TooltipPortal} from './tooltip'\n",
+    "I18N-LITERAL <CountBadge tone='destructive'/>": [
+      "<CountBadge tone=^'Save'/>",
+      "function f(CountBadge){return <CountBadge tone=^'destructive'/>}"
+    ],
+    "I18N-LITERAL <TooltipPortal side='right'/>": [
+      "<TooltipPortal side=^'Save'/>",
+      "function f(TooltipPortal){return <TooltipPortal side=^'right'/>}"
+    ]
+  },
+  "packages/ui/src/sidebar.tsx": {
+    "prefix": "import {TooltipPortal} from './tooltip'\n",
+    "I18N-LITERAL <TooltipPortal side='right'/>": [
+      "<TooltipPortal side=^'Save'/>",
+      "function f(TooltipPortal){return <TooltipPortal side=^'right'/>}"
+    ]
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "prefix": "import {Menu} from './menu'\n",
     "I18N-LITERAL <li aria-current='page'/>": [

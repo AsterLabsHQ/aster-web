@@ -8,6 +8,36 @@
       "<Collapsible.Panel ^render={<section id='a'/>}/>"
     ]
   },
+  "packages/ui/src/app-rail.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<a>{text}</a>}/>": [
+      "<Tooltip.Trigger ^render={<span/>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<a>{text}</a>}/>}"
+    ]
+  },
+  "packages/ui/src/sidebar.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<a>{text}</a>}/>": [
+      "<Tooltip.Popup ^render={<a>{text}</a>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<a>{text}</a>}/>}"
+    ]
+  },
+  "packages/ui/src/page-header.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
+      "<Tooltip.Trigger ^render={<a>{text}</a>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<span/>}/>}"
+    ]
+  },
+  "packages/ui/src/space-switcher.tsx": {
+    "prefix": "import {Menu as M} from '@base-ui/react/menu';import {popupSurface} from './popup-surface'\n",
+    "UI-ARBITRARY <M.Positioner className='w-(--anchor-width)'/>": [
+      "<M.Popup ^className='w-(--anchor-width)'/>",
+      "<M.Positioner ^className='min-w-(--anchor-width)'/>",
+      "function f(M){return <M.Positioner ^className='w-(--anchor-width)'/>}"
+    ],
+    "UI-VARIANT <M.Popup className={popupSurface({kind:'select'})}/>": "<M.Popup ^className={popupSurface({kind:'unknown'})}/>"
+  },
   "packages/ui/src/switch.tsx": {
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {Switch} from '@base-ui/react/switch';\n",
     "UI-STYLE <Tooltip.Trigger render={<Switch.Root/>}/>": [
@@ -489,7 +519,8 @@
   },
   "packages/ui/src/select.tsx": {
     "UI-ARBITRARY import {Select} from '@base-ui/react/select';<Select.Positioner className=\"min-w-(--anchor-width)\"/>": [
-      "import {Select} from '@base-ui/react/select';<Select.Popup ^className=\"min-w-(--anchor-width)\"/>"
+      "import {Select} from '@base-ui/react/select';<Select.Popup ^className=\"min-w-(--anchor-width)\"/>",
+      "import {Select} from '@base-ui/react/select';<Select.Positioner ^className=\"w-(--anchor-width)\"/>"
     ],
     "UI-VARIANT import {controlBox} from './form-control';<div className={controlBox({size:'sm'})}/>": [
       "import {controlBox} from './form-control';<div ^className={controlBox({className:'bg-card'})}/>"

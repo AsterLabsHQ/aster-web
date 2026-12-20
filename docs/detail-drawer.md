@@ -54,7 +54,7 @@ type DetailDrawerProps = {
 }
 ```
 
-- **Base UI `Drawer`,** not modal, and a press outside does not close it. Below `lg` (60rem) it takes the whole width. There it covers the list, so there it is modal.
+- **Base UI `Drawer`** keeps the list interactive and stays open on a press outside. Below `lg` (60rem) it covers the list and becomes modal. It fills the window there, so it needs no `scrim`.
 - **Place and surface:** 12 px from the top, right and bottom edge, `popover` with `rounded-xl` and `shadow-floating`, on `z-drawer`. Dialogs, menus and toasts stay above it.
 - **Width:** 580 px at first, at least 480 px, at most half of the window. The left edge is a resize handle with the keys of the other handles, where `ArrowLeft` makes the drawer wider. Omit the initial width to use the measured token. The caller stores the width after a resize. Tab reaches the handle. Left widens and Right narrows by 8 px, or 32 px with Shift. Home and End set the minimum and maximum. The full-width drawer has no handle.
 - **Three parts:** a header of 52 px, a body that scrolls, and an optional footer. The header gets its lower `border-subtle` line only when the body is scrolled, the footer its upper line only when there is more below.

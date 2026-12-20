@@ -8,6 +8,19 @@ export {
 export { AgentPlan, type AgentPlanProps } from './agent-plan'
 export { AgentQuestion, type AgentQuestionProps } from './agent-question'
 export { AgentLog, type AgentLogProps } from './agent-log'
+export { AppShell, type AppShellProps } from './app-shell'
+export type { NavTarget } from './nav-target'
+export { AppRail, type AppRailProps, type RailItem } from './app-rail'
+export {
+  Sidebar,
+  SidebarSection,
+  SidebarItem,
+  type SidebarProps,
+  type SidebarSectionProps,
+  type SidebarItemProps,
+} from './sidebar'
+export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
+export { PageHeader, type PageHeaderProps } from './page-header'
 export {
   CellValue,
   cellLabel,

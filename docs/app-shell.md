@@ -17,7 +17,7 @@ Everything lives in `@aster/ui`.
 type NavTarget = {
   readonly href: string
   readonly onFollow: () => void // a plain click or Enter
-  readonly current?: boolean
+  readonly current?: boolean | 'ancestor' // true for this page, 'ancestor' for a parent
 }
 
 type AppShellProps = {
@@ -48,7 +48,11 @@ type RailItem = NavTarget & {
   readonly id: string
   readonly icon: IconName
   readonly text: string
-  readonly unread?: { readonly count: number; readonly label: string } // "12 unread"
+  readonly unread?: {
+    readonly count: number
+    readonly label: string // "12 unread"
+    readonly format: CountBadgeProps['format']
+  }
 }
 
 type SidebarProps = {
@@ -59,17 +63,18 @@ type SidebarProps = {
 
 type SidebarSectionProps = {
   readonly title: string
-  readonly open?: boolean // absent: cannot be folded
-  readonly onOpenChange?: (open: boolean) => void
   readonly action?: ReactNode // one IconButton, such as "Add view"
   readonly emptyText?: string
   readonly children?: ReactNode // SidebarItems
-}
+} & (
+  | { readonly open?: never; readonly onOpenChange?: never }
+  | { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }
+)
 
 type SidebarItemProps = NavTarget & {
   readonly text: string
   readonly mark?: ReactNode // a TypeIcon or a glyph
-  readonly count?: { readonly value: number; readonly label: string }
+  readonly count?: { readonly value: string; readonly label: string } // localized digits and full label
   readonly menu?: ReactNode
 }
 
@@ -93,19 +98,20 @@ type PageHeaderProps = {
 - Three columns: the rail (60 px, `shell`), the sidebar (224 px, `sidebar`, `border-subtle` at its end) and the page (`background`). They fill the window. The page is at least 0 px wide, so a wide table scrolls inside it and never moves the frame.
 - **Landmarks:** the rail and the sidebar are `nav` elements with different names. The page is `main`. The header stands inside `main` and holds the only `h1`.
 - **"Skip to content"** is the first element that takes the focus. It is visible only while it has the focus, above the rail, and moves the focus to `main`.
-- **Sidebar width:** a resize handle on its end edge, 200 to 320 px, with the keys of the other handles. The caller stores it.
+- **Sidebar width:** drag the end edge or Tab to its `PaneHandle`. Left and Right adjust the width by 8 px, or 32 px with Shift. Home and End set the minimum (200 px) and maximum (320 px). Enter finishes the adjustment. Escape cancels a drag. The caller stores the width. The sidebar stays open at its minimum width.
+- The rail, sidebar and detail drawer share a thin scrollbar that overlays the content. A `border-subtle` line at the top of each scroll area shows when more content lies above.
 - **Below `lg`** the sidebar keeps its width. **Below `md`** it leaves the frame. `PageHeader` then shows a button that opens it as a modal drawer from the start edge, next to the rail. Following a link closes it. When the window grows again, the sidebar returns to its place and the drawer is gone.
 
 ## Rail
 
-- The brand mark, the items, a free space, the end items, the account. Each item is 48 px wide and at least 48 px high: an `lg` glyph above its `text-micro` label. The label is cut after one line, and then the hint gives the whole text.
+- The brand mark, the items, a free space, the end items, the account. Each item is at least 48 px high with an `lg` glyph above its `text-micro` label. The label can use the width of the rail less 2 px on each side. Show a hint only when the label is cut.
 - **States:** `muted-foreground` at rest, `shell-hover` on hover, `card` with `shadow-raised` and `foreground` for the current one. The current item has `aria-current="page"`, or `"true"` when a page below it is open.
 - **Unread:** a destructive `CountBadge` at the upper end corner of the glyph, `99+` above 99. It belongs to the name of the link: "Inbox, 12 unread". It never changes the size of the item.
 - When the window is low, only the items between the brand mark and the end items scroll.
 
 ## Sidebar
 
-- The head stays in its place, the sections scroll below it. A `border-subtle` line under the head appears only while they are scrolled.
+- The head stays in place. The sections scroll below it with equal padding on both sides.
 - **Section:** the title at 28 px in `text-caption` and `muted-foreground`, with its action at the end. The action shows on hover, on focus, and always on touch. A foldable title is a button with a chevron. A folded section still shows its current item, so nobody loses the place.
 - **Item:** `control-md` high, `rounded-sm`, 8 px of padding, the mark in a column of 16 px, the text, the count in `muted-foreground` with `tabular-nums`. A long text is cut and gets the hint. Hover is `accent`. The current item is `selected` with `selected-foreground` at weight 500.
 - **Menu of an item:** it takes the place of the count on hover, on focus and while it is open, so that the text never moves. The link and the menu button are two elements side by side, not one in the other.
@@ -117,20 +123,20 @@ type PageHeaderProps = {
 
 ## Page header
 
-- 52 px, `card`, with a `border-subtle` line below. The mark at 20 px, the title in `text-title`, the tabs, then the actions at the end.
-- **When the space is short:** first the title is cut, down to 6 rem. Then the tabs scroll sideways in their own row end. The actions never shrink.
+- 52 px, `card`, with a `border-subtle` line below. The mark in a 20 px slot, the title in `text-title`, the tabs, then the actions at the end.
+- The title takes the width of its text. The tabs follow after 12 px. A long title shrinks to 6 rem before the tabs scroll sideways. A shorter title keeps its own width. The actions never shrink.
 
 ## Motion
 
-- Hover uses `duration-fast`. A section folds at once, like the groups of the table. The sidebar as a drawer moves like the detail drawer, from the other side. Everything follows the rules for reduced motion.
+- Hover uses `duration-fast`. A section folds at once, like the groups of the table. The sidebar drawer slides in from the start edge. Its `scrim` fades like the one of Dialog. Everything follows the rules for reduced motion.
 
 ## Keyboard
 
-- Every link and button is in the tab order, in the order of the page. There are no arrow keys: these are links, not a menu.
+- Links and buttons follow page order. Tab moves between links. Arrow keys belong to the tabs, menus and resize handle.
 - `Escape` closes the sidebar when it is a drawer, and the focus returns to its button.
 
 ## Stories and tests
 
-- **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox.
+- **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox. **`States`:** rail and sidebar interactions on one sheet.
 - **Browser flows:** a plain click stays in the app, a click with `Ctrl` and the middle button do not, the skip link, the scroll position of the sidebar after following a link, folding with the current item inside, the menu of an item by pointer and by keyboard, resizing, the drawer below `md` with following a link and with growing the window, a low window, a wide table that does not move the frame.
 - **Pictures** in both themes: `Workspace` at 1440 and at 700 px with the sidebar open, `Long`, every state of the rail and sidebar items on one sheet.
