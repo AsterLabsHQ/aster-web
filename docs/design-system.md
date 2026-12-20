@@ -32,7 +32,7 @@ The architecture follows the mainstream design systems below. It adopts only wha
 
 | Tier          | Examples                                                                    | Defined in                                 | Who may use it                                                                                                |
 | ------------- | --------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| **Primitive** | `gray.1`–`gray.12`, `indigo.9`, `red.3`, `category.violet`                  | `primitive` token file                     | Only the semantic and component tiers. Primitives never become utilities or CSS variables that code can name. |
+| **Primitive** | `gray.1`–`gray.12`, `violet.9`, `red.3`, `category.violet`                  | `primitive` token file                     | Only the semantic and component tiers. Primitives never become utilities or CSS variables that code can name. |
 | **Semantic**  | `bg-card`, `text-muted-foreground`, `border-input`, `bg-destructive-subtle` | `semantic` token file, one value per theme | `@aster/ui` component code.                                                                                   |
 | **Component** | `table-row-selected`, `h-control-sm`, `--row-h`                             | `component` token file                     | Only the component that owns it.                                                                              |
 
@@ -93,7 +93,8 @@ Rules:
 Rules:
 
 - One brand color, violet. Do not introduce a second one.
-- The brand steps: `#684aff` fills a primary button, a checked box and the focus outline. `#efebff` is the selected fill, with `#5535dc` for text on it. In the dark theme the fill stays `#684aff`, the selected fill is `#2c2552`, and text, links and the outline are `#a899ff`.
+- In the light theme, primary buttons, checked boxes and focus outlines use `#684aff`. Selected items use `#efebff` with `#5535dc` text.
+- In the dark theme, primary buttons and checked boxes use `#6f57ff` to keep a 3:1 contrast on selected cards. Selected items use `#2c2552`. Their text, links and focus outlines use `#a899ff`.
 - A work item type keeps its own color when the brand changes. The iteration icon stays indigo, `#4b5bdc`.
 - Color never carries meaning alone. Tags carry text. Overdue cells say "延期 2 天", not just red. Priority shows its label.
 - No gradients, glows or colored shadows.

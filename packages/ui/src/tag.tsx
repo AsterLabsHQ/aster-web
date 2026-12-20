@@ -92,7 +92,10 @@ export function Tag({
   remove,
 }: TagProps) {
   return (
-    <span className={tag({ variant, hue })}>
+    <span
+      data-subtle-tag={variant === 'subtle' ? hue : undefined}
+      className={tag({ variant, hue })}
+    >
       {agent && <Bot size="xs" />}
       {truncated ? (
         <BaseTooltip.Root>

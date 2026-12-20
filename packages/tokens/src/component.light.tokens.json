@@ -7,7 +7,7 @@
       },
       "table-row-selected": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.2}"
+        "$value": "{primitive.violet.light.2}"
       },
       "timeline-nonworking": {
         "$type": "color",
@@ -15,7 +15,7 @@
       },
       "timeline-today": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.9}"
+        "$value": "{primitive.violet.light.9}"
       },
       "timeline-link": {
         "$type": "color",
@@ -25,10 +25,7 @@
         "$type": "color",
         "$value": "{primitive.red.light.9}"
       },
-      "timeline-bar": {
-        "$type": "color",
-        "$value": "{primitive.gray.light.2}"
-      }
+      "timeline-bar": { "$type": "color", "$value": "{primitive.gray.light.2}" }
     }
   }
 }

@@ -668,6 +668,17 @@
 }
 
 @layer utilities {
+  [data-checkbox-glyph] > svg {
+    stroke-width: 3;
+  }
+  [role='checkbox'][data-unchecked]:not([data-disabled]):hover > span {
+    @variant can-hover {
+      @apply border-primary bg-selected;
+    }
+  }
+  [aria-selected='true'] [data-subtle-tag='purple'] {
+    @apply inset-ring inset-ring-current/40;
+  }
   [data-flow-diamond='true'] > span {
     border-radius: 0;
     rotate: 45deg;
@@ -699,6 +710,22 @@
   :where([data-grid-root]:is(:focus-within, [data-pane-focused]))
     :is(td, th)[data-active]:not([aria-invalid='true']) {
     @apply outline-2 -outline-offset-2 outline-ring;
+  }
+  /* The optional number paints over the live checkbox target. */
+  [data-grid-row] [data-grid-checkbox] + span {
+    @apply pointer-events-none absolute opacity-0;
+  }
+  [data-grid-row]:not(:hover, [aria-selected='true'])
+    > td:not(
+      [data-grid-root]:is(:focus-within, [data-pane-focused]) [data-active]
+    )
+    > [data-grid-checkbox='ready']:has(+ span) {
+    @variant can-hover {
+      opacity: 0;
+      & + span {
+        opacity: 1;
+      }
+    }
   }
   [data-grid-root]:not(:focus-within, [data-pane-focused]) {
     & [data-grid-fill] {

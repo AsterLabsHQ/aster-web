@@ -249,6 +249,7 @@ type TagProps = {
 
 - `inline-flex h-control-xs max-w-full items-center gap-1 rounded-xs px-1.5 text-caption`. The label truncates with an ellipsis (`title` is omitted on the native `<span>` because `tooling/deps/capabilities.mjs` restricts native attributes; when `truncated` is true, the label wraps in `Tooltip` so short tags create no tab stop; automatic DOM overflow measurement is blocked in `packages/ui/*` by `tooling/conflicts/host.mjs` `ARCH-DOM` and `tooling/deps/capabilities.mjs` `ARCH-NETWORK`).
 - Subtle: `bg-option-<hue>-subtle text-option-<hue>-text`. Solid: `bg-option-<hue> text-option-foreground`. All sixteen combinations are static `cva` variants in one compound variant table.
+- A subtle purple tag on a selected row or card has a thin inset line in its text color to separate the two fills.
 - `remove` renders a 24 px Base UI `Button` with a 16 px hover face, the `X` glyph at `xs` and `aria-label={remove.label}`. The label and remove button each reserve at least 24 × 24. A −3 px offset keeps both 2 px outlines inside the 22 px fill. They inherit the verified text color, including `option-foreground` over solid fills.
 - Tag values are bounded option labels. The passive hint assumes the whole label fits in the available popup area. Focus stays on the trigger, so a keyboard user cannot scroll a hint that exceeds this bound. Use a details surface for long content.
 
@@ -851,7 +852,7 @@ type RadioGroupProps<V extends string> = {
 ```
 
 - **Use.** APG radio group. Two to five choices that a person compares before choosing. For more choices, or where space is short, use `Select`.
-- **`list`:** one choice per row with 8 px between the rows. The radio is level with the first line of its label.
+- **`list`:** one choice per row with 8 px between the rows. The radio is level with the first line of its label. The selected radio uses `primary` for both fill and border.
 - **`cards`:** for choices with a description, such as who can see a project. Equal columns when every card gets at least 200 px, otherwise one below the other. A card is `rounded-md` with a `border` on `card` and 12 px of padding. The icon stands before the label, the radio at the end of the first line. The chosen card has the `selected` fill and a `selected-foreground` border. All cards in a row have the same height.
 - **Radio:** a circle of 16 px with an `input` border on `card`. Chosen: `primary` with a dot of 6 px in `primary-foreground`. On a selected card the circle uses a `selected-foreground` border to keep its contrast. The dot fades in and scales from 0.85 over `duration-fast`. Reduced motion keeps only the fade.
 - The whole row or card is the target, at least 24 px high. Available list items use only a pointer cursor on hover. An available, unselected card changes its border to `border-strong` on hover over `duration-fast`. The selected card keeps its border.

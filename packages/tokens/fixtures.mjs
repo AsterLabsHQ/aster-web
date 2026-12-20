@@ -64,7 +64,7 @@ function referencePairs(expanded) {
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',
     3,
   )
-  requirePairs('primary', 'card background', 3)
+  requirePairs('primary', rows + ' selected selected-hover', 3)
   requirePairs(
     'timeline-today timeline-link timeline-critical',
     'card sunken table-row-hover table-row-selected timeline-nonworking timeline-bar',

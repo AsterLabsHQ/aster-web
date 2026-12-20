@@ -168,9 +168,15 @@ const smokeProbes = [
     'fold',
     'switcher',
   ].map((name) => 'app shell ' + name + ' @smoke'),
-  ...['pending', 'refusal', 'reason', 'radio', 'alignment', 'breadcrumb'].map(
-    (name) => 'choice ' + name + ' @smoke',
-  ),
+  ...[
+    'checkbox',
+    'pending',
+    'refusal',
+    'reason',
+    'radio',
+    'alignment',
+    'breadcrumb',
+  ].map((name) => 'choice ' + name + ' @smoke'),
   ...[
     'scrolling',
     'isolatedScroll',
@@ -336,6 +342,9 @@ const smokeProbes = [
   'timeline focus outline frames the visible pane @smoke',
   'grid date range interactions @smoke',
   'grid cell ranges @smoke',
+  'grid tree slot @smoke',
+  'grid bulk slot @smoke',
+  'grid bulk wide slot @smoke',
   'grid bulk header @smoke',
   'grid bulk range @smoke',
   'grid bulk unloaded @smoke',

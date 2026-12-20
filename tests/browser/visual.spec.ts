@@ -71,6 +71,9 @@ import {
 import { checkCopy, checkRanges, prepareRange } from './grid-ranges'
 import {
   checkHeader,
+  checkSlot,
+  checkTreeSlot,
+  checkWideSlot,
   checkRowRange,
   checkUnloaded,
   checkLateRows,
@@ -3767,7 +3770,16 @@ storyTest.describe(() => {
       },
     )
   }
+  storyTest('grid tree slot @smoke', async ({ page, storybook }) => {
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-grid--tree&args=theme:dark;density:compact;locale:en',
+    )
+    await checkTreeSlot(page)
+  })
   for (const [name, check] of [
+    ['slot', checkSlot],
+    ['wide slot', checkWideSlot],
     ['header', checkHeader],
     ['range', checkRowRange],
     ['unloaded', checkUnloaded],

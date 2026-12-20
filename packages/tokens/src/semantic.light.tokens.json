@@ -57,7 +57,7 @@
         "$value": "{primitive.gray.light.9}"
       },
       "input": { "$type": "color", "$value": "{primitive.gray.light.9}" },
-      "ring": { "$type": "color", "$value": "{primitive.indigo.light.9}" },
+      "ring": { "$type": "color", "$value": "{primitive.violet.light.9}" },
       "invalid": { "$type": "color", "$value": "{primitive.red.light.9}" },
       "scrollbar-thumb": {
         "$type": "color",
@@ -68,21 +68,21 @@
         "$value": "{primitive.gray.light.10}"
       },
       "scrim": { "$type": "color", "$value": "{primitive.scrim.light}" },
-      "primary": { "$type": "color", "$value": "{primitive.indigo.light.9}" },
+      "primary": { "$type": "color", "$value": "{primitive.violet.light.9}" },
       "primary-hover": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.10}"
+        "$value": "{primitive.violet.light.10}"
       },
       "primary-foreground": { "$type": "color", "$value": "{primitive.white}" },
-      "link": { "$type": "color", "$value": "{primitive.indigo.light.11}" },
-      "selected": { "$type": "color", "$value": "{primitive.indigo.light.3}" },
+      "link": { "$type": "color", "$value": "{primitive.violet.light.11}" },
+      "selected": { "$type": "color", "$value": "{primitive.violet.light.3}" },
       "selected-hover": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.2}"
+        "$value": "{primitive.violet.light.2}"
       },
       "selected-foreground": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.11}"
+        "$value": "{primitive.violet.light.11}"
       },
       "destructive": { "$type": "color", "$value": "{primitive.red.light.9}" },
       "destructive-hover": {
@@ -135,13 +135,10 @@
         "$type": "color",
         "$value": "{primitive.category.crimson}"
       },
-      "type-task": {
-        "$type": "color",
-        "$value": "{primitive.blue.light.9}"
-      },
+      "type-task": { "$type": "color", "$value": "{primitive.blue.light.9}" },
       "type-iteration": {
         "$type": "color",
-        "$value": "{primitive.indigo.light.9}"
+        "$value": "{primitive.category.indigo}"
       },
       "type-version": {
         "$type": "color",

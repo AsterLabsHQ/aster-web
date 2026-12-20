@@ -53,6 +53,136 @@ async function narrow(page: Page, grid: Locator) {
 
 const shift = { modifiers: ['Shift' as const] }
 
+async function expectPainted(target: Locator, painted: boolean) {
+  await expect(target).toBeVisible()
+  await expect
+    .poll(() =>
+      target.evaluate((node) => {
+        let opacity = 1
+        for (let el: Element | null = node; el; el = el.parentElement)
+          opacity *= Number(getComputedStyle(el).opacity)
+        return opacity
+      }),
+    )
+    .toBe(painted ? 1 : 0)
+}
+
+async function expectSlot(grid: Locator, index: number, showBox: boolean) {
+  const slot = cell(grid, index, 1)
+  const number = (index + 1).toLocaleString('en')
+  await expectPainted(box(grid, index), showBox)
+  await expectPainted(slot.getByText(number, { exact: true }), !showBox)
+  await expect(slot).toHaveAccessibleName(new RegExp('\\b' + number + '\\b'))
+}
+
+async function watchSlot(grid: Locator, index: number, grouped = false) {
+  const slot = cell(grid, index, 1)
+  const nodes = await slot.evaluateHandle((node, expectGroup) => {
+    const table = node.closest('table')
+    const header = table?.querySelector('thead [aria-colindex="1"]')
+    const box = node.querySelector('[role="checkbox"]')
+    const title = node.nextElementSibling
+    if (!header || !title || !box) throw Error('Missing leading column')
+    const group = table?.querySelector('td[aria-colspan] button')
+    if (!group && expectGroup) throw Error('Missing group toggle')
+    return [header, node, box, title, ...(group ? [group] : [])]
+  }, grouped)
+  const positions = () =>
+    nodes.evaluate((elements) =>
+      elements.map((element) => {
+        if (!element.isConnected) throw Error('Replaced grid cell')
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x, y, width, height }
+      }),
+    )
+  const before = await positions()
+  expect(before[0]?.width).toBe(before[1]?.width)
+  expect(before[0]?.x).toBe(before[1]?.x)
+  expect(
+    await box(grid, index).evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return element.contains(
+        document.elementFromPoint(x + width / 2, y + height / 2),
+      )
+    }),
+  ).toBe(true)
+  return async () => {
+    expect(await positions()).toEqual(before)
+  }
+}
+
+export async function checkSlot(page: Page) {
+  const grid = page.getByRole('grid')
+  const header = grid.getByRole('checkbox', { name: 'Select all rows' })
+  await header.hover()
+  await expectPainted(header, true)
+  await expectSlot(grid, 1, false)
+  const stable = await watchSlot(grid, 1, true)
+  await cell(grid, 1, 2).hover()
+  await expectSlot(grid, 1, true)
+  await expectSlot(grid, 2, false)
+  await stable()
+  await header.hover()
+  await expectSlot(grid, 1, false)
+  await cell(grid, 1, 1).click()
+  await expect(box(grid, 1)).toBeChecked()
+  await cell(grid, 4, 1).click(shift)
+  await expect(bar(page)).toContainText('4 selected')
+  await header.hover()
+  await expectActive(grid, cell(grid, 1, 1))
+  for (const index of [1, 2, 3, 4]) await expect(box(grid, index)).toBeChecked()
+  await expectSlot(grid, 2, true)
+  await stable()
+  await grid.press('ArrowDown')
+  await grid.press('Space')
+  await expect(box(grid, 2)).not.toBeChecked()
+  await expectActive(grid, cell(grid, 2, 1))
+  await expectSlot(grid, 2, true)
+  await button(page, 'Hide every fourth row').focus()
+  await expectSlot(grid, 2, false)
+  await expectSlot(grid, 1, true)
+  await stable()
+}
+
+export async function checkTreeSlot(page: Page) {
+  const grid = page.getByRole('treegrid')
+  await expect(grid).toBeVisible()
+  await expectSlot(grid, 2, false)
+  const stable = await watchSlot(grid, 2)
+  await cell(grid, 2, 2).hover()
+  await expectSlot(grid, 2, true)
+  await stable()
+  await cell(grid, 2, 1).click()
+  await expect(box(grid, 2)).toBeChecked()
+  await grid.getByRole('columnheader').first().hover()
+  await expectSlot(grid, 2, true)
+  await stable()
+}
+
+export async function checkWideSlot(page: Page) {
+  const grid = page.getByRole('grid')
+  await box(grid, 2).click()
+  await page.mouse.move(0, 0)
+  await grid.press('Control+End')
+  const last = cell(grid, 1242, 1)
+  await expect(last).toBeInViewport()
+  await expectSlot(grid, 1242, false)
+  const stable = await watchSlot(grid, 1242)
+  const number = last.getByText('1,243', { exact: true })
+  expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  await last.hover()
+  await expectSlot(grid, 1242, true)
+  await stable()
+  await last.click(shift)
+  await page.mouse.move(0, 0)
+  await expectPainted(last.getByRole('status'), true)
+  await expectPainted(box(grid, 1242), false)
+  await expectPainted(number, false)
+  await stable()
+}
+
 export async function prepareBulk(
   page: Page,
   state: 'some' | 'all' | 'narrow' | 'busy',

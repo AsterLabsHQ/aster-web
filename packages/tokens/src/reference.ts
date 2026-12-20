@@ -106,8 +106,8 @@ export const colorReference = {
       value: '#868d98',
     },
     ring: {
-      alias: '{primitive.indigo.light.9}',
-      value: '#4b5bdc',
+      alias: '{primitive.violet.light.9}',
+      value: '#684aff',
     },
     invalid: {
       alias: '{primitive.red.light.9}',
@@ -126,32 +126,32 @@ export const colorReference = {
       value: '#14182066',
     },
     primary: {
-      alias: '{primitive.indigo.light.9}',
-      value: '#4b5bdc',
+      alias: '{primitive.violet.light.9}',
+      value: '#684aff',
     },
     'primary-hover': {
-      alias: '{primitive.indigo.light.10}',
-      value: '#3846b8',
+      alias: '{primitive.violet.light.10}',
+      value: '#5636e8',
     },
     'primary-foreground': {
       alias: '{primitive.white}',
       value: '#ffffff',
     },
     link: {
-      alias: '{primitive.indigo.light.11}',
-      value: '#3846b8',
+      alias: '{primitive.violet.light.11}',
+      value: '#5535dc',
     },
     selected: {
-      alias: '{primitive.indigo.light.3}',
-      value: '#eef0fd',
+      alias: '{primitive.violet.light.3}',
+      value: '#efebff',
     },
     'selected-hover': {
-      alias: '{primitive.indigo.light.2}',
-      value: '#f3f5fe',
+      alias: '{primitive.violet.light.2}',
+      value: '#f7f5ff',
     },
     'selected-foreground': {
-      alias: '{primitive.indigo.light.11}',
-      value: '#3846b8',
+      alias: '{primitive.violet.light.11}',
+      value: '#5535dc',
     },
     destructive: {
       alias: '{primitive.red.light.9}',
@@ -242,7 +242,7 @@ export const colorReference = {
       value: '#2a5bc7',
     },
     'type-iteration': {
-      alias: '{primitive.indigo.light.9}',
+      alias: '{primitive.category.indigo}',
       value: '#4b5bdc',
     },
     'type-version': {
@@ -410,16 +410,16 @@ export const colorReference = {
       value: '#f4f5f7',
     },
     'table-row-selected': {
-      alias: '{primitive.indigo.light.2}',
-      value: '#f3f5fe',
+      alias: '{primitive.violet.light.2}',
+      value: '#f7f5ff',
     },
     'timeline-nonworking': {
       alias: '{primitive.gray.light.3}',
       value: '#f4f5f7',
     },
     'timeline-today': {
-      alias: '{primitive.indigo.light.9}',
-      value: '#4b5bdc',
+      alias: '{primitive.violet.light.9}',
+      value: '#684aff',
     },
     'timeline-link': {
       alias: '{primitive.gray.light.9}',
@@ -540,8 +540,8 @@ export const colorReference = {
       value: '#6b7280',
     },
     ring: {
-      alias: '{primitive.indigo.dark.11}',
-      value: '#9aa5ff',
+      alias: '{primitive.violet.dark.11}',
+      value: '#a899ff',
     },
     invalid: {
       alias: '{primitive.red.dark.11}',
@@ -560,32 +560,32 @@ export const colorReference = {
       value: '#000000a3',
     },
     primary: {
-      alias: '{primitive.indigo.dark.9}',
-      value: '#4b5bdc',
+      alias: '{primitive.violet.dark.9}',
+      value: '#6f57ff',
     },
     'primary-hover': {
-      alias: '{primitive.indigo.dark.10}',
-      value: '#4251cf',
+      alias: '{primitive.violet.dark.10}',
+      value: '#5636e8',
     },
     'primary-foreground': {
       alias: '{primitive.white}',
       value: '#ffffff',
     },
     link: {
-      alias: '{primitive.indigo.dark.11}',
-      value: '#9aa5ff',
+      alias: '{primitive.violet.dark.11}',
+      value: '#a899ff',
     },
     selected: {
-      alias: '{primitive.indigo.dark.3}',
-      value: '#23284a',
+      alias: '{primitive.violet.dark.3}',
+      value: '#2c2552',
     },
     'selected-hover': {
-      alias: '{primitive.indigo.dark.2}',
-      value: '#1d2140',
+      alias: '{primitive.violet.dark.2}',
+      value: '#221e3d',
     },
     'selected-foreground': {
-      alias: '{primitive.indigo.dark.11}',
-      value: '#9aa5ff',
+      alias: '{primitive.violet.dark.11}',
+      value: '#a899ff',
     },
     destructive: {
       alias: '{primitive.red.dark.9}',
@@ -676,7 +676,7 @@ export const colorReference = {
       value: '#2a5bc7',
     },
     'type-iteration': {
-      alias: '{primitive.indigo.dark.9}',
+      alias: '{primitive.category.indigo}',
       value: '#4b5bdc',
     },
     'type-version': {
@@ -844,16 +844,16 @@ export const colorReference = {
       value: '#1c1f25',
     },
     'table-row-selected': {
-      alias: '{primitive.indigo.dark.2}',
-      value: '#1d2140',
+      alias: '{primitive.violet.dark.2}',
+      value: '#221e3d',
     },
     'timeline-nonworking': {
       alias: '{primitive.gray.dark.2}',
       value: '#131519',
     },
     'timeline-today': {
-      alias: '{primitive.indigo.dark.11}',
-      value: '#9aa5ff',
+      alias: '{primitive.violet.dark.11}',
+      value: '#a899ff',
     },
     'timeline-link': {
       alias: '{primitive.gray.dark.9}',

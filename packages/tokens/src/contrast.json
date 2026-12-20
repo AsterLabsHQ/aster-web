@@ -48,7 +48,13 @@
     "minimum": 3,
     "families": ["type"],
     "states": {
-      "checkboxCheckedOrMixed": ["input", "fields", "rows"],
+      "checkboxCheckedOrMixed": [
+        "primary",
+        "fields",
+        "rows",
+        "selected",
+        "selected-hover"
+      ],
       "checkboxGlyph": ["primary-foreground", "primary"],
       "menuCheck": ["popover-foreground", "popover", "accent"],
       "solidTagFocus": [
@@ -162,7 +168,7 @@
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
-      "primary": ["card", "background", "sunken"],
+      "primary": ["fields", "rows", "selected", "selected-hover"],
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],
