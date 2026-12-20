@@ -44,8 +44,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Input`               | Single-line text field                                            | Input     | done   |
 | `Textarea`            | Multi-line text, autosize                                         | —         | done   |
 | `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done   |
-| `Radio`, `RadioGroup` | Single choice                                                     | Radio     | later  |
-| `Switch`              | Boolean setting                                                   | Switch    | later  |
+| `RadioGroup`          | Single choice in a list or cards                                  | Radio     | done   |
+| `Switch`              | Immediate setting                                                 | Switch    | done   |
 | `Select`              | Single choice from a short list                                   | Select    | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | done   |
 | `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done   |
@@ -83,7 +83,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
 | `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
 | `AgentRunPanel`                          | Agent plan steps with run controls                                                        | batch 4 |
-| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | batch 2 |
+| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
 
 ### View filters
 
@@ -742,3 +742,83 @@ Browser flows in three engines:
 - `SearchSelect` with an input method, with a late search answer, and with the keyboard only. Check the trigger with one, many and no values;
 - a field is edited by mouse and by keyboard, and the focus comes back. Check the clipped value on hover and focus;
 - opening and closing a field's editor moves no other element, including with one and twenty lines. The value and error start at the same edge.
+
+## Batch 4 contracts
+
+Settings, forms and the detail drawer need three small parts.
+
+### Switch (`switch.tsx`)
+
+```ts
+type SwitchProps = {
+  readonly label: string
+  readonly labelHidden?: boolean
+  readonly description?: string
+  readonly checked: boolean
+  readonly onCheckedChange: (checked: boolean) => void
+  readonly pending?: string // such as "Saving", while the change is sent
+  readonly unavailable?: string // why this person cannot change it
+}
+```
+
+- **Use.** APG switch. A switch applies at once. In a form with a save button, use `Checkbox`. The label names the setting and never changes with the state: "Notify owners", not "Notifications on".
+- **Place.** The text stands at the start and takes the space, the switch stands at the end, level with the first line of the label. The description is `text-caption` in `muted-foreground`. A press anywhere on the row toggles. With `labelHidden` there is only the switch, with a target of at least 24 × 24.
+- **Look.** A 28 × 16 px track has an `input` border and a 12 px thumb. Off uses `input` with a `card` thumb. On uses `primary` with a `primary-foreground` thumb. The thumb position shows the state without color.
+- **Motion.** The thumb slides and the track changes its color over `duration-base`. Reduced motion keeps only the color. Nothing moves on the first paint.
+- **Pending.** The switch shows the `checked` value that the caller passes, and a spinner inside the thumb. It is `aria-busy`, ignores presses, and keeps its focus, width and color.
+- **Unavailable.** The same form as an unavailable action of `NodeCard`: `aria-disabled`, still reachable with `Tab`, and the reason is its description and its hint. Hovering the row or focusing it by keyboard opens the hint at the track. Only the track fades to 60% opacity. An available switch uses only a pointer cursor on hover.
+
+### RadioGroup (`radio-group.tsx`)
+
+```ts
+type RadioGroupProps<V extends string> = {
+  readonly label: string
+  readonly labelHidden?: boolean
+  readonly value: V | undefined
+  readonly onValueChange: (value: V) => void
+  readonly options: readonly {
+    readonly value: V
+    readonly label: string
+    readonly description?: string
+    readonly icon?: ReactNode
+    readonly unavailable?: string
+  }[]
+  readonly layout?: 'list' | 'cards' // default 'list'
+  readonly error?: string
+  readonly disabled?: boolean
+}
+```
+
+- **Use.** APG radio group. Two to five choices that a person compares before choosing. For more choices, or where space is short, use `Select`.
+- **`list`:** one choice per row with 8 px between the rows. The radio is level with the first line of its label.
+- **`cards`:** for choices with a description, such as who can see a project. Equal columns when every card gets at least 200 px, otherwise one below the other. A card is `rounded-md` with a `border` on `card` and 12 px of padding. The icon stands before the label, the radio at the end of the first line. The chosen card has the `selected` fill and a `selected-foreground` border. All cards in a row have the same height.
+- **Radio:** a circle of 16 px with an `input` border on `card`. Chosen: `primary` with a dot of 6 px in `primary-foreground`. On a selected card the circle uses a `selected-foreground` border to keep its contrast. The dot fades in and scales from 0.85 over `duration-fast`. Reduced motion keeps only the fade.
+- The whole row or card is the target, at least 24 px high. Available list items use only a pointer cursor on hover. An available, unselected card changes its border to `border-strong` on hover over `duration-fast`. The selected card keeps its border.
+- **Keys:** the radio group of Base UI. One tab stop, the arrows move and choose, and skip a choice that is not available.
+- **Unavailable:** the reason takes the place of the description and is always visible, because neither a hint nor the focus reaches such a choice. Disabled and unavailable options fade only the circle and icon to 60% opacity. All text keeps its full contrast.
+- **Label and error** look and behave like those of `Input`. The group carries the name, the error and `aria-invalid`.
+
+### Breadcrumb (`breadcrumb.tsx`)
+
+```ts
+type BreadcrumbProps = {
+  readonly label: string // "Location"
+  readonly more: string // names the menu of the hidden items
+  readonly items: readonly {
+    readonly id: string
+    readonly text: string
+    readonly onSelect?: () => void
+  }[]
+}
+```
+
+- APG breadcrumb. Use buttons for actions because the caller supplies callbacks instead of URLs. A `nav` with an ordered list, at `text-body` in a row of `control-sm`. An item with `onSelect` is a button in `muted-foreground` that gets the `accent` fill on hover. The last item is the current place: `foreground`, weight 500, `aria-current="page"`, never a button. The separators are `/` in `faint-foreground`, hidden from assistive technology. Measure 12 px on each side of every separator, including beside the menu and the current item. The first label or menu glyph starts at the edge. Its button extends past the edge.
+- **When the space is short,** the items between the first and the last move into a menu behind "…", nearest to the first one first. The menu lists them in the order of the path. Then the first item moves into the menu too. Only when the last item stands alone beside "…" and still does not fit is it cut, and its hint gives the whole text. Only a clipped title takes focus for its hint. Static ancestors stay readable as disabled menu items.
+- It measures with `useMeasuredList` or the helpers below it. Nothing flickers on the first paint, and the focus stays on "…" while its width changes.
+
+### Stories and tests
+
+- **Stories** `UI/Switch`, `UI/Radio group`, `UI/Breadcrumb` with every variant. **`UI/Switch` → `Settings`** shows them together as the settings of a project: a `Block` "Access" with radio cards (private, space, organization), where one is not available, and a `Block` "Notifications" with four switches, one pending and one unavailable. Toggling answers after a moment. One setting is refused: the switch returns and a toast gives the reason.
+- **Play tests** for the names, states and descriptions of every variant.
+- **Browser flows:** a press on the text toggles the switch, `Space` toggles and the focus stays through pending, a second press while pending does nothing, the reason appears by keyboard and by pointer, the arrows in a radio group skip an unavailable choice, the breadcrumb at four widths and its menu by keyboard.
+- **Pictures** in both themes: all switches and radios on one sheet, the settings at 720 px and at 360 px, the breadcrumb at four widths on one sheet.

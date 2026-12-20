@@ -446,7 +446,15 @@ export function classes(
         basePart(receiver, 'Tooltip', 'Trigger') &&
         basePart(part, 'Tabs', 'Tab')
       )
-    if (file === 'packages/ui/src/board-parts.tsx')
+    if (file === 'packages/ui/src/switch.tsx')
+      return (
+        basePart(receiver, 'Tooltip', 'Trigger') &&
+        basePart(part, 'Switch', 'Root')
+      )
+    if (
+      file === 'packages/ui/src/board-parts.tsx' ||
+      file === 'packages/ui/src/breadcrumb.tsx'
+    )
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&
         part.type === 'JSXIdentifier' &&

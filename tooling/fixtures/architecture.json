@@ -1,4 +1,7 @@
 {
+  "packages/ui/src/breadcrumb.tsx": {
+    "ARCH-NETWORK <ol><li/></ol>": ["^<ul/>", "^<dl/>"]
+  },
   "packages/ui/src/board-drag.ts": {
     "ARCH-NETWORK function onWindowExit(f){addEventListener('blur',f);return ()=>{removeEventListener('blur',f)}}": [
       "function onWindowExit(f,g){^addEventListener('blur',f);return ()=>{^removeEventListener('blur',g)}}",

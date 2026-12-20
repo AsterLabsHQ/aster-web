@@ -6,6 +6,10 @@
       "lg": { "$type": "dimension", "$value": { "value": 960, "unit": "px" } }
     },
     "container": {
+      "radio-card": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" }
+      },
       "filter-panel": {
         "$type": "dimension",
         "$value": { "value": 480, "unit": "px" }

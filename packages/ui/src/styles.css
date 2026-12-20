@@ -151,6 +151,65 @@
     border-bottom-right-radius: var(--aster-radius-sm);
   }
 
+  /* The targets extend past the text and glyph without widening the path. */
+  [data-path-action] {
+    margin-inline: calc(-3 * var(--spacing));
+    padding-inline: calc(3 * var(--spacing));
+  }
+
+  [data-path-menu] > button {
+    position: absolute;
+  }
+
+  [data-path-divider]::before {
+    content: '/';
+  }
+
+  [data-choice] {
+    cursor: pointer;
+    gap: calc(2 * var(--spacing));
+  }
+
+  [data-choice][data-disabled],
+  [data-choice][aria-disabled='true'] {
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+  }
+
+  [data-switch-track] {
+    padding-inline: 1px;
+    transition-property: background-color;
+    transition-duration: var(--aster-transition-duration-base);
+  }
+
+  [data-radio-frame] {
+    container-type: inline-size;
+  }
+
+  @container (width >= calc(2 * theme(--container-radio-card) + 2 * theme(--spacing))) {
+    [data-radio-cards='2'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= calc(3 * theme(--container-radio-card) + 4 * theme(--spacing))) {
+    [data-radio-cards='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= calc(4 * theme(--container-radio-card) + 6 * theme(--spacing))) {
+    [data-radio-cards='4'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= calc(5 * theme(--container-radio-card) + 8 * theme(--spacing))) {
+    [data-radio-cards='5'] {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
   [data-toast-region] {
     height: var(--toast-frontmost-height);
   }
@@ -393,6 +452,21 @@
     border-radius: 0;
     rotate: 45deg;
   }
+
+  @media (hover: hover) {
+    [data-radio-cards]
+      > [data-choice]:not([data-disabled], [data-checked]):hover {
+      border-color: var(--border-strong);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-radio-cards] > [data-choice] {
+      transition-property: border-color;
+      transition-duration: var(--aster-transition-duration-fast);
+    }
+  }
+
   [data-filter-row] button[role='combobox'] {
     gap: var(--spacing);
     padding-inline-end: var(--spacing);

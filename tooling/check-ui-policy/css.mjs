@@ -803,6 +803,8 @@ function declaration(name, index, size) {
     const length = rem(Number(square[1]) * spacingPx)
     return { css: 'width:' + length + ';height:' + length }
   }
+  if (name === 'translate-x-3')
+    return { css: 'translate:' + rem(3 * spacingPx) + ' 0' }
   if (name === 'translate-y-2')
     return { css: 'translate:0 ' + rem(2 * spacingPx) }
   const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
@@ -1446,6 +1448,7 @@ assert.equal(css.length, 1)
 const negative = await selectors(css[0].source)
 assert.deepEqual(inventory.breakpoint, { md: 720, lg: 960 })
 assert.deepEqual(inventory.container, {
+  'radio-card': 200,
   'field-list': 560,
   'filter-panel': 480,
   toolbar: 720,
@@ -1587,7 +1590,8 @@ try {
     if (entry === 'iframe.html') {
       await verifyStyles(page, computed, styles, verify, composed)
       await previewLink(page, read(path))
-      for (const [token, wrong] of [
+      for (const [token, wrong, state = ''] of [
+        ['data-checked:translate-x-3', 'translate:0 0', ' data-checked'],
         ['w-2/3', 'width:50%'],
         ['left-full', 'left:50%'],
         ['collapse', 'visibility:hidden'],
@@ -1596,11 +1600,20 @@ try {
         ['line-clamp-2', '-webkit-line-clamp:1'],
       ]) {
         await computed(page, entry, styles, [token])
-        const override = '.' + token.replace('/', '\\/') + '{' + wrong + '}'
+        const override =
+          '.' +
+          token.replace(':', '\\:').replace('/', '\\/') +
+          '{' +
+          wrong +
+          '}'
         await assert.rejects(
           computed(page, entry, [...styles, override], [token]),
           {
-            message: 'CSS-COMPUTED iframe.html ' + token + ' light comfortable',
+            message:
+              'CSS-COMPUTED iframe.html ' +
+              token +
+              ' light comfortable' +
+              state,
           },
         )
       }

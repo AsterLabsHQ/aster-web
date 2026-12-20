@@ -122,6 +122,7 @@
   "spacingPx": 4,
   "breakpoint": { "md": 720, "lg": 960 },
   "container": {
+    "radio-card": 200,
     "filter-panel": 480,
     "toolbar": 720,
     "field-list": 560,

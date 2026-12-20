@@ -108,13 +108,41 @@ const frame = cva('grid w-full gap-3 p-4', {
   },
 })
 
+export function PathSheet({
+  children,
+}: {
+  children: readonly [ReactNode, ReactNode, ReactNode, ReactNode]
+}) {
+  return (
+    <div className="grid min-w-0 gap-3">
+      {children[0]}
+      <div className="max-w-68">{children[1]}</div>
+      <div className="max-w-44">{children[2]}</div>
+      <div className="max-w-24">{children[3]}</div>
+    </div>
+  )
+}
+
 export function FormFrame({
   width,
   children,
 }: {
-  width: 'control' | 'details' | 'sheet' | 'narrow' | 'toolbar' | 'reorder'
+  width:
+    | 'choices'
+    | 'control'
+    | 'details'
+    | 'sheet'
+    | 'narrow'
+    | 'toolbar'
+    | 'reorder'
   children: ReactNode
 }) {
+  if (width === 'choices')
+    return (
+      <div className="min-h-dvh">
+        <div className={frame({ width: 'sheet' })}>{children}</div>
+      </div>
+    )
   return <div className={frame({ width })}>{children}</div>
 }
 

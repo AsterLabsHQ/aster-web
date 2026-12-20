@@ -2,22 +2,11 @@ import { Check, Minus } from '@aster/ui/icons'
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox'
 import { cva } from 'class-variance-authority'
 import { useId, type MouseEvent, type PointerEvent } from 'react'
+import { ChoiceBox } from './choice'
 
 const checkboxTarget = cva(
   'peer group inline-flex size-6 shrink-0 cursor-pointer items-center rounded-xs data-disabled:cursor-not-allowed data-disabled:opacity-60',
   { variants: { leading: { false: 'justify-center' } } },
-)
-
-const checkboxBox = cva(
-  'inline-flex size-4 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground group-data-checked:bg-primary group-data-indeterminate:bg-primary',
-  {
-    variants: {
-      inGrid: {
-        true: '',
-        false: 'motion-safe:transition-colors motion-safe:duration-fast',
-      },
-    },
-  },
 )
 
 export type CheckboxProps = (
@@ -91,11 +80,11 @@ export function CheckboxControl({
       aria-label={labelHidden ? label : undefined}
       className={checkboxTarget({ leading })}
     >
-      <span className={checkboxBox({ inGrid })}>
+      <ChoiceBox inGrid={inGrid}>
         <BaseCheckbox.Indicator className="inline-flex items-center justify-center">
           {indeterminate ? <Minus size="xs" /> : <Check size="xs" />}
         </BaseCheckbox.Indicator>
-      </span>
+      </ChoiceBox>
     </BaseCheckbox.Root>
   )
   if (labelHidden) return root
