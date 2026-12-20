@@ -1,0 +1,136 @@
+# The app shell
+
+This document specifies the frame around every page: the rail, the sidebar, the page header and the content. The looks follow section 9 of the [design system](design-system.md).
+
+## Decisions
+
+- **Links are links.** Everything in the rail and the sidebar leads to an address, so each entry is an `a` with a real `href`. Opening in a new tab, copying the address and the middle mouse button work as everywhere on the web. Only a plain click stays in the app.
+- **The shell knows no routes.** The caller passes addresses and says which entry is current.
+- **The frame stays, the content changes.** Going to another page mounts neither the rail nor the sidebar again. Their scroll position and the open sections stay.
+- **One scroll area for each part.** The window itself never scrolls.
+
+Everything lives in `@aster/ui`.
+
+## Interface
+
+```ts
+type NavTarget = {
+  readonly href: string
+  readonly onFollow: () => void // a plain click or Enter
+  readonly current?: boolean
+}
+
+type AppShellProps = {
+  readonly skipLabel: string // "Skip to content"
+  readonly rail: ReactNode // an AppRail
+  readonly sidebar?: ReactNode // a Sidebar; some pages have none
+  readonly sidebarWidth?: number
+  readonly onSidebarWidthChange: (width: number) => void
+  readonly sidebarOpen: boolean // only below `md`
+  readonly onSidebarOpenChange: (open: boolean) => void
+  readonly labels: {
+    readonly sidebar: string
+    readonly resize: string
+    readonly close: string
+  }
+  readonly children: ReactNode // a PageHeader and the content
+}
+
+type AppRailProps = {
+  readonly label: string // "Main"
+  readonly home: NavTarget & { readonly label: string } // the brand mark
+  readonly items: readonly RailItem[]
+  readonly endItems?: readonly RailItem[] // help
+  readonly account: ReactNode // the avatar with its menu
+}
+
+type RailItem = NavTarget & {
+  readonly id: string
+  readonly icon: IconName
+  readonly text: string
+  readonly unread?: { readonly count: number; readonly label: string } // "12 unread"
+}
+
+type SidebarProps = {
+  readonly label: string // names the navigation
+  readonly head: ReactNode // a SpaceSwitcher
+  readonly children: ReactNode // SidebarSections
+}
+
+type SidebarSectionProps = {
+  readonly title: string
+  readonly open?: boolean // absent: cannot be folded
+  readonly onOpenChange?: (open: boolean) => void
+  readonly action?: ReactNode // one IconButton, such as "Add view"
+  readonly emptyText?: string
+  readonly children?: ReactNode // SidebarItems
+}
+
+type SidebarItemProps = NavTarget & {
+  readonly text: string
+  readonly mark?: ReactNode // a TypeIcon or a glyph
+  readonly count?: { readonly value: number; readonly label: string }
+  readonly menu?: ReactNode
+}
+
+type SpaceSwitcherProps = {
+  readonly label: string // "Switch space"
+  readonly current: { readonly name: string; readonly mark: ReactNode }
+  readonly children: ReactNode // the spaces as menu items, then "All spaces"
+}
+
+type PageHeaderProps = {
+  readonly mark?: ReactNode // a TypeIcon
+  readonly title: string
+  readonly tabs?: ReactNode // the view tabs
+  readonly actions?: ReactNode // at most one primary button
+  readonly sidebarButton?: ReactNode // below `md`
+}
+```
+
+## Frame
+
+- Three columns: the rail (60 px, `shell`), the sidebar (224 px, `sidebar`, `border-subtle` at its end) and the page (`background`). They fill the window. The page is at least 0 px wide, so a wide table scrolls inside it and never moves the frame.
+- **Landmarks:** the rail and the sidebar are `nav` elements with different names. The page is `main`. The header stands inside `main` and holds the only `h1`.
+- **"Skip to content"** is the first element that takes the focus. It is visible only while it has the focus, above the rail, and moves the focus to `main`.
+- **Sidebar width:** a resize handle on its end edge, 200 to 320 px, with the keys of the other handles. The caller stores it.
+- **Below `lg`** the sidebar keeps its width. **Below `md`** it leaves the frame. `PageHeader` then shows a button that opens it as a modal drawer from the start edge, next to the rail. Following a link closes it. When the window grows again, the sidebar returns to its place and the drawer is gone.
+
+## Rail
+
+- The brand mark, the items, a free space, the end items, the account. Each item is 48 px wide and at least 48 px high: an `lg` glyph above its `text-micro` label. The label is cut after one line, and then the hint gives the whole text.
+- **States:** `muted-foreground` at rest, `shell-hover` on hover, `card` with `shadow-raised` and `foreground` for the current one. The current item has `aria-current="page"`, or `"true"` when a page below it is open.
+- **Unread:** a destructive `CountBadge` at the upper end corner of the glyph, `99+` above 99. It belongs to the name of the link: "Inbox, 12 unread". It never changes the size of the item.
+- When the window is low, only the items between the brand mark and the end items scroll.
+
+## Sidebar
+
+- The head stays in its place, the sections scroll below it. A `border-subtle` line under the head appears only while they are scrolled.
+- **Section:** the title at 28 px in `text-caption` and `muted-foreground`, with its action at the end. The action shows on hover, on focus, and always on touch. A foldable title is a button with a chevron. A folded section still shows its current item, so nobody loses the place.
+- **Item:** `control-md` high, `rounded-sm`, 8 px of padding, the mark in a column of 16 px, the text, the count in `muted-foreground` with `tabular-nums`. A long text is cut and gets the hint. Hover is `accent`. The current item is `selected` with `selected-foreground` at weight 500.
+- **Menu of an item:** it takes the place of the count on hover, on focus and while it is open, so that the text never moves. The link and the menu button are two elements side by side, not one in the other.
+- The current item is brought into view once when the sidebar appears, without an animation, and not again while a person scrolls.
+
+## Space switcher
+
+- `control-xl` high: the mark of the space at 24 px, its name at weight 600, and `ChevronsUpDown`. It opens a menu as wide as the switcher, with the spaces and a check at the current one.
+
+## Page header
+
+- 52 px, `card`, with a `border-subtle` line below. The mark at 20 px, the title in `text-title`, the tabs, then the actions at the end.
+- **When the space is short:** first the title is cut, down to 6 rem. Then the tabs scroll sideways in their own row end. The actions never shrink.
+
+## Motion
+
+- Hover uses `duration-fast`. A section folds at once, like the groups of the table. The sidebar as a drawer moves like the detail drawer, from the other side. Everything follows the rules for reduced motion.
+
+## Keyboard
+
+- Every link and button is in the tab order, in the order of the page. There are no arrow keys: these are links, not a menu.
+- `Escape` closes the sidebar when it is a drawer, and the focus returns to its button.
+
+## Stories and tests
+
+- **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox.
+- **Browser flows:** a plain click stays in the app, a click with `Ctrl` and the middle button do not, the skip link, the scroll position of the sidebar after following a link, folding with the current item inside, the menu of an item by pointer and by keyboard, resizing, the drawer below `md` with following a link and with growing the window, a low window, a wide table that does not move the frame.
+- **Pictures** in both themes: `Workspace` at 1440 and at 700 px with the sidebar open, `Long`, every state of the rail and sidebar items on one sheet.

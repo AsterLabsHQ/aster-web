@@ -207,13 +207,13 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 
 ### Shell
 
-| Component                                           | Purpose                                                         | Status  |
-| --------------------------------------------------- | --------------------------------------------------------------- | ------- |
-| `AppShell`                                          | Rail, sidebar, header and content grid with responsive collapse | batch 5 |
-| `Rail`, `RailItem`                                  | App rail with labelled icons and unread badge                   | batch 5 |
-| `Sidebar`, `NavSection`, `NavItem`, `SpaceSwitcher` | Space navigation                                                | batch 5 |
-| `PageHeader`                                        | Type icon, title, view tabs and actions                         | batch 5 |
-| `DetailDrawer`                                      | Floating detail panel with header actions and pinned footer     | done    |
+| Component                                                   | Purpose                                                     | Status  |
+| ----------------------------------------------------------- | ----------------------------------------------------------- | ------- |
+| `AppShell`                                                  | [Rail, sidebar, header and content](app-shell.md)           | batch 5 |
+| `AppRail`                                                   | App rail with labelled icons and unread badge               | batch 5 |
+| `Sidebar`, `SidebarSection`, `SidebarItem`, `SpaceSwitcher` | Space navigation                                            | batch 5 |
+| `PageHeader`                                                | Type icon, title, view tabs and actions                     | batch 5 |
+| `DetailDrawer`                                              | Floating detail panel with header actions and pinned footer | done    |
 
 ### DetailDrawer (`detail-drawer.tsx`)
 
