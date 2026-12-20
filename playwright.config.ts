@@ -21,15 +21,18 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
-  expect: {
-    toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.012 },
-  },
   projects: (['chromium', 'firefox', 'webkit'] as const)
     .filter(
       (name) => name === 'chromium' || full || process.env.MATRIX === 'pr',
     )
     .map((browserName) => ({
       name: browserName,
+      expect: {
+        // The first paint of a fresh WebKit can block a busy machine for
+        // almost five seconds.
+        timeout: browserName === 'webkit' ? 10_000 : 5_000,
+        toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.012 },
+      },
       use: {
         browserName,
         // Partial raster blends old and new edge pixels, so the same page can
