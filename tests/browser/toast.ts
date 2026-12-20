@@ -36,6 +36,26 @@ async function open(
   return scope
 }
 
+// Only the flows about time let a toast run out. A busy machine must not.
+async function openLasting(
+  page: Page,
+  book: string,
+  story: string,
+  locale = 'en',
+) {
+  await page.addInitScript(() => {
+    window.setTimeout = new Proxy(window.setTimeout, {
+      apply: (start, scope, [run, delay, ...rest]: unknown[]): unknown =>
+        Reflect.apply(start, scope, [
+          run,
+          Number(delay) >= 6000 ? 600000 : delay,
+          ...rest,
+        ]),
+    })
+  })
+  return openForm(page, book, 'toast--' + story, 'light', 'comfortable', locale)
+}
+
 async function showStack(page: Page, zh = false) {
   const next = button(page, zh ? '下一条通知' : 'Next toast')
   for (let i = 0; i < 3; i++) await next.click()
@@ -120,7 +140,7 @@ export async function toastPicture(
 }
 
 async function order(page: Page, book: string) {
-  await openForm(page, book, 'toast--stack')
+  await openLasting(page, book, 'stack')
   const next = await showStack(page)
   await next.click()
   await expect(moved(page, 1)).toHaveCount(0)
@@ -152,7 +172,7 @@ async function order(page: Page, book: string) {
 
 async function motion(page: Page, book: string) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await openForm(page, book, 'toast--stack')
+  await openLasting(page, book, 'stack')
   await showStack(page)
   const stack = await region(page).evaluateHandle(async (el) => {
     const cards = Array.from(el.querySelectorAll('[role="dialog"]'))
@@ -211,7 +231,7 @@ async function motion(page: Page, book: string) {
 }
 
 async function focus(page: Page, book: string) {
-  await openForm(page, book, 'toast--stack')
+  await openLasting(page, book, 'stack')
   const next = button(page, 'Next toast')
   await expect(next).toBeVisible()
   await page.keyboard.press('Tab')
@@ -235,7 +255,7 @@ async function focus(page: Page, book: string) {
 }
 
 async function undo(page: Page, book: string) {
-  await openForm(page, book, 'toast--undo')
+  await openLasting(page, book, 'undo')
   await button(page, 'Archive').click()
   const action = button(page, 'Undo')
   await expect(action).toBeVisible()
@@ -316,7 +336,7 @@ async function replace(page: Page, book: string) {
 }
 
 async function swipe(page: Page, book: string) {
-  await openForm(page, book, 'toast--stack')
+  await openLasting(page, book, 'stack')
   await button(page, 'Next toast').click()
   const card = moved(page, 1)
   await card.hover()
@@ -329,7 +349,7 @@ async function swipe(page: Page, book: string) {
 }
 
 async function overlay(page: Page, book: string, kind: 'drawer' | 'dialog') {
-  await openForm(page, book, 'toast--overlays')
+  await openLasting(page, book, 'overlays')
   await button(page, 'Next toast').click()
   await button(page, 'Next toast').click()
   await button(page, 'Open ' + kind).click()
@@ -356,7 +376,7 @@ async function overlay(page: Page, book: string, kind: 'drawer' | 'dialog') {
 
 async function narrowFlow(page: Page, book: string, locale: string) {
   await page.setViewportSize({ width: 320, height: 600 })
-  await openForm(page, book, 'toast--tones', 'light', 'comfortable', locale)
+  await openLasting(page, book, 'tones', locale)
   await narrow(page, locale === 'zh-CN')
 }
 
