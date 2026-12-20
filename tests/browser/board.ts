@@ -26,7 +26,8 @@ const button = (page: Page, name: string | RegExp) =>
 async function open(page: Page, book: string, story = 'board') {
   await page.setViewportSize({ width: 1312, height: 720 })
   await openForm(page, book, 'board--' + story)
-  await expect(card(page, 1)).toBeVisible()
+  // The cards are part of loading the page, which can take seconds.
+  await card(page, 1).waitFor()
   return firstColumn(page)
 }
 
@@ -652,8 +653,14 @@ async function mounts(page: Page, book: string) {
 async function toolbar(page: Page, book: string) {
   await open(page, book, 'with-toolbar')
   await button(page, 'Group').click()
+  const dialog = page.getByRole('dialog', { name: 'Group', exact: true })
+  await expect(
+    dialog.getByRole('combobox', { name: 'Search fields' }),
+  ).toBeFocused()
   await page.getByRole('option', { name: 'Assignee', exact: true }).click()
+  await expect(button(page, 'Add group')).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(button(page, 'Group 1 level')).toBeFocused()
   await expect(
     page.getByRole('listbox', { name: /^Maya Patel / }),
   ).toBeVisible()
@@ -1358,7 +1365,7 @@ const showMore = (page: Page) => button(page, 'Show 20 more')
 async function openLanes(page: Page, book: string, width = 1100) {
   await page.setViewportSize({ width, height: 800 })
   await openForm(page, book, 'board--swimlanes')
-  await expect(card(page, 1)).toBeVisible()
+  await card(page, 1).waitFor()
   await expect(card(page, 6)).toBeVisible()
   return laneScroll(page)
 }

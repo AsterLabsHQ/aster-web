@@ -39,11 +39,11 @@ export function orderChoices(
   fields: readonly ViewField[],
   mode: Mode,
   rows: readonly OrderRow[],
-  current: OrderRow,
+  current?: OrderRow,
 ) {
   return fields.filter(
     (field) =>
       (mode === 'sort' ? field.sortable : field.groupable) &&
-      !rows.some((row) => row.id !== current.id && row.fieldId === field.id),
+      !rows.some((row) => row.id !== current?.id && row.fieldId === field.id),
   )
 }

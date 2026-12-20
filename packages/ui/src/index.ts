@@ -58,7 +58,12 @@ export {
   FilterEnd,
 } from './filter-layout'
 export { Select, type SelectOption, type SelectProps } from './select'
-export { SearchSelect, type SearchSelectProps } from './search-select'
+export {
+  SearchList,
+  type SearchListProps,
+  SearchSelect,
+  type SearchSelectProps,
+} from './search-select'
 export type { Choice } from './picker-items'
 export { Field, FieldList, type FieldProps, type FieldListProps } from './field'
 export { Block, type BlockProps } from './block'

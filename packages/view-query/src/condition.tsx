@@ -25,13 +25,18 @@ type RowProps = {
   dates: ViewDates
   grouped: boolean
   closed: boolean
-  fresh: boolean
   focus: object | undefined
+  valueFocus: object | undefined
+  onCancel: (() => void) | undefined
   onChange: (row: DraftCondition) => void
   onRemove: (() => void) | undefined
 }
 export function fieldChoice(field: ViewField): Choice {
   return { kind: 'option', id: field.id, label: field.label, icon: field.icon }
+}
+
+export function filterChoices(fields: readonly ViewField[]) {
+  return fields.filter((item) => item.filterable).map(fieldChoice)
 }
 
 export function Condition({
@@ -41,15 +46,16 @@ export function Condition({
   dates,
   grouped,
   closed,
-  fresh,
   focus,
+  valueFocus,
+  onCancel,
   onChange,
   onRemove,
 }: RowProps) {
   const field = fields.find((item) => item.id === row.fieldId)
   const unknown = isUnknown(row, field)
   const name = field?.label ?? (unknown ? labels.unknownField : labels.field)
-  const [transfer, setTransfer] = useState<object>()
+  const [transfer, setTransfer] = useState(valueFocus)
   const remove = onRemove && (
     <IconButton
       icon="X"
@@ -95,10 +101,11 @@ export function Condition({
       labelHidden
       label={labels.field}
       labels={labels.fieldPicker}
-      items={fields.filter((item) => item.filterable).map(fieldChoice)}
+      items={filterChoices(fields)}
       value={field ? fieldChoice(field) : null}
       placeholder={labels.chooseField}
-      defaultOpen={fresh}
+      defaultOpen={!!onCancel}
+      onDismiss={onCancel}
       onOpenChange={toggle}
       restoreFocus={!transfer}
       focusRequest={focus}
@@ -136,7 +143,7 @@ export function Condition({
       operator={operator}
       value={value}
       grouped={grouped}
-      enter={fresh}
+      enter={!!onCancel}
       remove={remove}
     />
   )

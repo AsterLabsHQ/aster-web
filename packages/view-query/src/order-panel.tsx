@@ -5,6 +5,7 @@ import {
   FilterLayout,
   IconButton,
   ReorderList,
+  SearchList,
   SearchSelect,
   Select,
   type Choice,
@@ -46,9 +47,13 @@ export type OrderLabels = {
 
 function initial(query: ViewQuery, mode: Mode) {
   const rows = orderRows(query, mode)
-  const fresh = rows.length === 0
-  if (fresh) rows.push({ id: '0', direction: 'ascending' })
-  return { rows, focus: { id: '0', fresh }, next: rows.length }
+  return { rows, focus: rows[0] && fieldTarget(rows[0]), next: rows.length }
+}
+
+type Target = { kind: 'field' | 'direction'; id: string } | { kind: 'add' }
+
+function fieldTarget(row: OrderRow): Target {
+  return { kind: 'field', id: row.id }
 }
 
 export function OrderPanel({
@@ -68,26 +73,42 @@ export function OrderPanel({
   const sorting = mode === 'sort'
   const [{ rows, focus, next }, setDraft] = useState<{
     rows: readonly OrderRow[]
-    focus?: { id?: string | undefined; fresh?: boolean } | undefined
+    focus: Target | undefined
     next: number
   }>(() => initial(query, mode))
-  function update(
-    items: readonly OrderRow[],
-    target?: { id: string | undefined },
-  ) {
-    setDraft({ rows: items, focus: target, next })
+  function update(items: readonly OrderRow[], target?: Target, nextId = next) {
+    setDraft({ rows: items, focus: target, next: nextId })
     const result = applyOrder(query, mode, items)
     const key = JSON.stringify(orderRows(result, mode))
     if (key !== JSON.stringify(orderRows(query, mode))) onQueryChange(result)
   }
+  const pending: OrderRow = { id: String(next), direction: 'ascending' }
   function add() {
-    const id = String(next)
     setDraft({
-      rows: [...rows, { id, direction: 'ascending' }],
-      focus: { id, fresh: true },
+      rows: [...rows, pending],
+      focus: fieldTarget(pending),
       next: next + 1,
     })
   }
+  function choices(row?: OrderRow) {
+    return orderChoices(fields, mode, rows, row).map(fieldChoice)
+  }
+  function first(choice: Choice) {
+    update(
+      [{ ...pending, fieldId: choice.id }],
+      sorting ? { id: pending.id, kind: 'direction' } : { kind: 'add' },
+      next + 1,
+    )
+  }
+  if (rows.length === 0)
+    return (
+      <SearchList
+        label={labels.field}
+        labels={labels.fieldPicker}
+        items={choices()}
+        onValueChange={first}
+      />
+    )
   function itemFor(row: OrderRow) {
     const field = fields.find((item) => item.id === row.fieldId)
     const unknown = row.fieldId !== undefined && !field
@@ -104,13 +125,19 @@ export function OrderPanel({
     update(ordered.map((item) => item.row))
   }
   function render({ row, field, name, disabled }: (typeof items)[number]) {
-    const request = focus?.id === row.id ? focus : undefined
+    const request =
+      focus && focus.kind !== 'add' && focus.id === row.id ? focus : undefined
+    function cancel() {
+      update(
+        rows.filter((item) => item !== row),
+        { kind: 'add' },
+      )
+    }
     function remove() {
       const index = rows.indexOf(row)
       const remaining = rows.filter((item) => item !== row)
-      update(remaining, {
-        id: (remaining.at(index) ?? remaining.at(index - 1))?.id,
-      })
+      const neighbor = remaining.at(index) ?? remaining.at(index - 1)
+      update(remaining, neighbor && fieldTarget(neighbor))
     }
     function replace(changed: OrderRow) {
       update(rows.map((item) => (item === row ? changed : item)))
@@ -153,11 +180,12 @@ export function OrderPanel({
               labelHidden
               label={labels.field}
               labels={labels.fieldPicker}
-              items={orderChoices(fields, mode, rows, row).map(fieldChoice)}
+              items={choices(row)}
               value={field ? fieldChoice(field) : null}
               placeholder={labels.chooseField}
-              defaultOpen={request?.fresh === true}
-              focusRequest={request}
+              defaultOpen={!field}
+              focusRequest={request?.kind === 'field' ? request : undefined}
+              onDismiss={field ? undefined : cancel}
               onValueChange={pick}
             />
           )}
@@ -168,6 +196,9 @@ export function OrderPanel({
               <Select
                 labelHidden
                 label={copy.direction(name)}
+                focusRequest={
+                  request?.kind === 'direction' ? request : undefined
+                }
                 options={options()}
                 value={row.direction}
                 onValueChange={direction}
@@ -191,7 +222,7 @@ export function OrderPanel({
       variant="ghost"
       icon="Plus"
       disabled={full}
-      focusRequest={focus?.id === undefined ? focus : undefined}
+      focusRequest={focus?.kind === 'add' ? focus : undefined}
       onClick={add}
     >
       {sorting ? copy.addSort : copy.addGroup}

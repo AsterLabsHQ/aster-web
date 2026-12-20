@@ -28,7 +28,9 @@ import {
   type WorkItem,
 } from './view-query-server'
 
-type Args = FormArgs & { example: 'grid' | 'panel' | 'narrow' | 'unknown' }
+type Args = FormArgs & {
+  example: 'grid' | 'panel' | 'narrow' | 'unknown' | 'empty' | 'saved'
+}
 
 function status(id: string) {
   return {
@@ -42,7 +44,10 @@ function status(id: string) {
 function initialFilter(example: Args['example'], text: string): ViewFilter {
   switch (example) {
     case 'grid':
+    case 'empty':
       return { match: 'all', items: [] }
+    case 'saved':
+      return { match: 'all', items: [status('done')] }
     case 'unknown':
       return {
         match: 'any',
@@ -245,14 +250,17 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const t = useMessages()
   const dates = useDateConfig(locale)
   const { fields, people, statuses, labels } = useFields()
+  const savedField =
+    example === 'unknown'
+      ? 'retired'
+      : example === 'saved'
+        ? 'status'
+        : undefined
   const [query, setQuery] = useState<ViewQuery>(() => ({
     text: '',
     filter: initialFilter(example, t('viewPlan')),
-    sort:
-      example === 'unknown'
-        ? [{ fieldId: 'retired', direction: 'ascending' }]
-        : [],
-    group: example === 'unknown' ? ['retired'] : [],
+    sort: savedField ? [{ fieldId: savedField, direction: 'ascending' }] : [],
+    group: savedField ? [savedField] : [],
   }))
   const [server] = useState(() => {
     const titles = [
@@ -337,15 +345,21 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       maxConditions={8}
       busy={showGrid && (requested !== undefined || query !== answer.query)}
       trailing={
-        showGrid && (
+        (showGrid || example === 'saved') && (
           <Button
             size="sm"
             variant="ghost"
             icon="Table"
             onClick={() => {
+              const clear =
+                query.filter.items.length > 0 ||
+                query.sort.length > 0 ||
+                query.group.length > 0
               setRequested({
                 ...query,
-                filter: { match: 'all', items: [status('done')] },
+                filter: { match: 'all', items: clear ? [] : [status('done')] },
+                sort: [],
+                group: [],
               })
             }}
           >
@@ -390,6 +404,36 @@ const meta = {
 } satisfies Meta<typeof ToolbarStory>
 export default meta
 type Story = StoryObj<typeof meta>
+
+export const Empty: Story = {
+  args: { example: 'empty' },
+  play: async ({ canvas, args, userEvent }) => {
+    const zh = args.locale === 'zh-CN'
+    for (const name of zh
+      ? ['筛选', '排序', '分组']
+      : ['Filter', 'Sort', 'Group']) {
+      const trigger = canvas.getByRole('button', { name })
+      await userEvent.click(trigger)
+      const search = await canvas.findByRole('combobox', {
+        name: zh ? '搜索字段' : 'Search fields',
+      })
+      await waitFor(async () => {
+        await expect(search).toHaveFocus()
+        await expect(canvas.getByRole('dialog', { name })).toContainElement(
+          search,
+        )
+        await expect(canvas.getAllByRole('dialog')).toHaveLength(1)
+      })
+      await userEvent.keyboard('{Escape}')
+      await popupGone(canvas)
+      await waitFor(async () => {
+        await expect(trigger).toHaveFocus()
+      })
+    }
+  },
+}
+
+export const SavedView: Story = { args: { example: 'saved' } }
 
 export const WithGrid: Story = {
   args: { example: 'grid' },
@@ -463,6 +507,9 @@ export const Panel: Story = {
     const direction = await canvas.findByRole('combobox', {
       name: zh ? '状态的排序方向' : 'Direction for Status',
     })
+    await waitFor(async () => {
+      await expect(direction).toHaveFocus()
+    })
     await userEvent.click(direction)
     await userEvent.click(
       await canvas.findByRole('option', {
@@ -487,6 +534,9 @@ export const Panel: Story = {
     )
     await waitFor(async () => {
       await expect(canvas.queryByRole('listbox')).toBeNull()
+      await expect(
+        canvas.getByRole('button', { name: zh ? '添加分组' : 'Add group' }),
+      ).toHaveFocus()
     })
     await userEvent.keyboard('{Escape}')
     await popupGone(canvas)

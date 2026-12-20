@@ -4,11 +4,14 @@ import {
   FilterGroupBox,
   FilterLayout,
   IconButton,
+  SearchList,
   Select,
+  type Choice,
 } from '@aster/ui'
 import { useId, useState } from 'react'
 import {
   addCondition,
+  changeField,
   remainingConditions,
   filterKey,
   isUnknown,
@@ -23,7 +26,7 @@ import {
   type ViewFilter,
 } from './model'
 import type { PanelLabels } from './panel-labels'
-import { Condition } from './condition'
+import { Condition, filterChoices } from './condition'
 
 type PanelProps = {
   fields: readonly ViewField[]
@@ -38,28 +41,27 @@ type PanelProps = {
   open: boolean
 }
 
-type Target = {
-  row?: string | undefined
-  fresh?: boolean
-  group?: string | undefined
-}
+type Target =
+  | { kind: 'field' | 'value' | 'newGroup'; row: string }
+  | { kind: 'addCondition'; group?: string | undefined }
+  | { kind: 'addGroup' }
+
 function destination(item?: DraftCondition | DraftGroup): Target {
-  if (item && 'conditions' in item)
-    return { row: item.conditions[0]?.id, group: item.id }
-  return { row: item?.id }
+  if (!item) return { kind: 'addCondition' }
+  if ('conditions' in item) {
+    const row = item.conditions[0]
+    return row
+      ? { kind: 'field', row: row.id }
+      : { kind: 'addCondition', group: item.id }
+  }
+  return { kind: 'field', row: item.id }
 }
 
-function initial({ filter, itemId, maxConditions }: PanelProps, id: string) {
+function initial({ filter, itemId }: PanelProps) {
   const item =
     itemId === undefined
       ? filter.items[0]
       : filter.items.find((i) => i.id === itemId)
-  if (!item && itemId === undefined && maxConditions > 0) {
-    return {
-      draft: addCondition(filter, { id }),
-      focus: { row: id, fresh: true },
-    }
-  }
   return { draft: filter, focus: destination(item) }
 }
 
@@ -109,7 +111,7 @@ export function FilterPanel(props: PanelProps) {
   const [{ draft, focus }, setPanel] = useState<{
     draft: DraftFilter
     focus: Target | undefined
-  }>(() => initial(props, prefix))
+  }>(() => initial(props))
   function update(next: DraftFilter, target?: Target) {
     setPanel({ draft: next, focus: target })
     const result = toFilter(next)
@@ -137,19 +139,45 @@ export function FilterPanel(props: PanelProps) {
     setNextId(index + 2)
     return { id: prefix + String(index), row: prefix + String(index + 1) }
   }
+  function first(choice: Choice) {
+    const field = fields.find((item) => item.id === choice.id)
+    if (!field || room < 1) return
+    const { id } = reserveIds()
+    update(addCondition(draft, changeField({ id }, undefined, field)), {
+      row: id,
+      kind: 'value',
+    })
+  }
+  function listLabels() {
+    return room < 1
+      ? { ...labels.fieldPicker, empty: labels.limit(maxConditions) }
+      : labels.fieldPicker
+  }
+  if (itemId === undefined && draft.items.length === 0)
+    return (
+      <SearchList
+        label={labels.field}
+        labels={listLabels()}
+        items={room < 1 ? [] : filterChoices(fields)}
+        onValueChange={first}
+      />
+    )
   function add(group?: DraftGroup) {
     if (room < 1) return
     const { id } = reserveIds()
-    update(addCondition(draft, { id }, group?.id), { row: id, fresh: true })
+    update(addCondition(draft, { id }, group?.id), { row: id, kind: 'field' })
   }
   function addGroup() {
     if (room < 2) return
     const { id, row } = reserveIds()
     const group: DraftGroup = { id, match: 'all', conditions: [{ id: row }] }
-    update({ ...draft, items: [...draft.items, group] }, { row, fresh: true })
+    update(
+      { ...draft, items: [...draft.items, group] },
+      { row, kind: 'newGroup' },
+    )
   }
   function clear() {
-    update({ match: 'all', items: [] }, {})
+    update({ match: 'all', items: [] })
   }
   function remove(id: string, group?: DraftGroup) {
     const list = group?.conditions ?? draft.items
@@ -158,14 +186,24 @@ export function FilterPanel(props: PanelProps) {
       list.at(index + 1) ?? (index > 0 ? list.at(index - 1) : undefined)
     update(
       removeItem(draft, id),
-      next ? destination(next) : { group: group?.id },
+      next ? destination(next) : { kind: 'addCondition', group: group?.id },
     )
   }
   function edit(row: DraftCondition) {
     update(replaceCondition(draft, row))
   }
   function condition(row: DraftCondition, group?: DraftGroup) {
-    const target = focus?.row === row.id ? focus : undefined
+    const target =
+      focus && 'row' in focus && focus.row === row.id ? focus : undefined
+    function cancel() {
+      if (group && target?.kind === 'newGroup')
+        update(removeItem(draft, group.id), { kind: 'addGroup' })
+      else
+        update(removeItem(draft, row.id), {
+          kind: 'addCondition',
+          group: group?.id,
+        })
+    }
     function discard() {
       remove(row.id, group)
     }
@@ -178,8 +216,9 @@ export function FilterPanel(props: PanelProps) {
         dates={dates}
         grouped={!!group}
         closed={!open}
-        fresh={target?.fresh === true}
-        focus={target}
+        focus={target?.kind === 'value' ? undefined : target}
+        valueFocus={target?.kind === 'value' ? target : undefined}
+        onCancel={row.fieldId === undefined ? cancel : undefined}
         onChange={edit}
         onRemove={itemId === row.id ? undefined : discard}
       />
@@ -195,7 +234,7 @@ export function FilterPanel(props: PanelProps) {
         variant="ghost"
         icon="Plus"
         focusRequest={
-          focus && focus.row === undefined && focus.group === group?.id
+          focus?.kind === 'addCondition' && focus.group === group?.id
             ? focus
             : undefined
         }
@@ -265,6 +304,7 @@ export function FilterPanel(props: PanelProps) {
           variant="ghost"
           icon="Plus"
           disabled={room < 2}
+          focusRequest={focus?.kind === 'addGroup' ? focus : undefined}
           onClick={addGroup}
         >
           {labels.addGroup}
