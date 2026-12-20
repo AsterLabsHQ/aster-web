@@ -111,7 +111,6 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
 - Both directions are virtual. Columns use an overscan of one, cards an overscan of four. Cards are measured, because their height depends on the title and the facts.
 - Within the same `resultKey`, keep the top edge of the first visible card at the same pixel when cards above it change, arrive, leave or move. Before paint, use `locateCard` to find its new position by id. Keep that edge fixed as estimates give way to measured heights. If the card left the column or its position is unknown, use the next visible card whose position in the column is known. If none remain, keep the scroll position. At scroll position zero, leave the column at the top so a new first card comes into view.
 - A column that scrolls out of the board keeps its scroll position and its measurements until `resultKey` changes. For a sideways arrow, mount the destination and restore its position before choosing the nearest card by height.
-- The window of a column takes its scroll element and its start from outside. With swimlanes the same window then runs inside the scroll element of the whole board.
 - Scrolling renders only the cards that enter, as in the grid. Nothing animates during a scroll.
 
 ### Keyboard and accessibility
@@ -194,4 +193,85 @@ readonly moving?: {
 
 ## B3: swimlanes
 
-The second level of grouping gives the lanes. A lane has a header across the board with its title, count and collapse button, and the same columns below. The whole board then has one scroll element, the column headers stay at its top, and lanes are virtual. A move to another lane changes both fields in one request.
+The second level of grouping gives the lanes, such as one lane per person. A lane holds the same columns as the board. Where a lane meets a column there is a **cell**. A third level of grouping has no meaning on a board and is ignored.
+
+### Interface
+
+```ts
+type BoardLane = {
+  readonly id: string
+  readonly title: string
+  readonly mark?: BoardColumn['mark']
+  readonly count: number // all cards of the lane
+  readonly counts: ReadonlyMap<string, number> // by column, a missing column has none
+  readonly collapsed: boolean
+  readonly addable: boolean
+}
+type BoardList = { readonly columnId: string; readonly laneId?: string }
+
+// BoardProps: every function that names a list of cards takes a BoardList
+readonly lanes?: readonly BoardLane[]
+readonly onLaneToggle?: (id: string) => void
+readonly getCard: (list: BoardList, index: number) => BoardCard | undefined
+readonly cardIds: (list: BoardList, start: number, end: number, signal: SearchSignal) => Promise<readonly string[]>
+readonly locateCard: (id: string) => (BoardList & { readonly index: number }) | undefined
+readonly onRangeChange: (list: BoardList, start: number, end: number) => void
+readonly onAdd: (preset: { readonly columnId?: string; readonly laneId?: string }) => void
+
+// BoardMove names a list too, and the targets of a move have two independent parts
+readonly to: BoardList // in place of toColumn
+type BoardTargets = {
+  readonly columns: ReadonlyMap<string, { readonly reason: string } | 'allowed'>
+  readonly lanes?: ReadonlyMap<string, { readonly reason: string } | 'allowed'>
+}
+```
+
+`lanes` and `onLaneToggle` come together, as one type with both or neither.
+
+### Layout
+
+- **One scroll element** for both directions. The row of column headers stays at the top, on `background`. Below it, the header of the current lane stays at the top of its lane. Its content stays at the left edge while the board moves sideways.
+- **A lane header** is 36 px high with a `border` line above it: a chevron, the mark, the title, the count, and Add at the end of the group, not at the end of the board. The space between two lanes is 16 px.
+- **A cell** is a column of cards without a box. An empty cell stays empty: a text in each one would repeat itself over the whole board.
+- **A cell shows its first 10 cards,** then a ghost button "Show 20 more" with the number that remains. One long cell must not push the next lane out of reach. The board keeps the number per cell until `resultKey` changes.
+- **A collapsed lane** is its header. **A collapsed column** is a strip through all lanes. Its header shows the mark and an expand button with the title as a hint, and each cell shows its count.
+- The count and the limit of a column header are those of the whole column.
+
+### Scrolling
+
+- Lanes are virtual, and so are columns. A mounted lane holds all shown cards of its visible columns in normal flow, so nothing inside a lane shifts when a card is measured. The lane is measured, with an overscan of one.
+- The first visible lane keeps its pixel when lanes above it change, arrive or leave. Inside a lane a change moves only the cards below it in the same cell. The rule for the reading position of a single card belongs to boards without lanes, because several columns share one scroll position here.
+- The board asks for `onRangeChange` of a cell when its lane mounts, with the shown number of cards.
+
+### Keyboard and accessibility
+
+Each lane is a `group` named by its title and count. Each cell with cards is a `listbox` named by column, lane and count. The whole board stays one tab stop.
+
+| Key                                   | Action                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ArrowUp` on the first card           | The header of the lane                                                                 |
+| `ArrowDown` on the last shown card    | "Show more" when there are more, otherwise the header of the next lane                 |
+| `ArrowUp`, `ArrowDown` on a header    | The last card above, or the first card below, in the column where the person came from |
+| `ArrowLeft`, `ArrowRight` on a card   | The card at the same height in the next column that has cards in this lane             |
+| `ArrowLeft`, `ArrowRight` on a header | Collapse or expand the lane                                                            |
+| `Enter`, `Space` on a header          | Collapse or expand the lane                                                            |
+| `Home`, `End`                         | The first or last shown card of the cell                                               |
+| `Ctrl+Home`, `Ctrl+End`               | The first card of the first lane or the last shown card of the last lane               |
+
+- After "Show more" the focus goes to the first new card. A column without cards in any lane keeps its header reachable as in B1.
+- Selection, the bulk bar, `Enter` and `Space` on a card work as in B1. A range with `Shift` stays inside its cell. A selected card in a collapsed lane stays selected.
+
+### Moving
+
+- A drop in another lane changes the lane's field, a drop in another column the column's field, and a drop across both changes both in one request. The server decides it as one step: both or neither.
+- A cell accepts a drop when its column and its lane both do. The reason of the column comes first. A card's own column and own lane never need permission.
+- A forbidden lane fades as a forbidden column does. A collapsed lane opens after 600 ms under the pointer, like a collapsed column.
+- A drop below the last shown card, when there are more, goes directly after that card.
+- `Alt+ArrowUp` and `Alt+ArrowDown` stay inside the cell. The menu "Move to" offers the columns. The field of the lane changes in the detail drawer or the bulk bar, which search among many values.
+
+### Stories and tests
+
+- **Story `Swimlanes`:** five columns and 120 lanes of people, an unassigned lane, one cell with 400 cards, an empty cell in most lanes, a collapsed lane and a collapsed column. **`WithToolbar`** uses the second group of the query as lanes.
+- **Unit tests:** the path of every key over lanes, empty cells, collapsed lanes and "Show more"; the targets of a cell; what a drop sends.
+- **Browser flows:** the sticky headers in both directions, the pixel of the first visible lane when lanes above change, "Show more" by mouse and keyboard, a drag across lane and column at once, a forbidden lane, a lane that opens during a drag, edge scrolling in both directions in one scroll element, and the render count while lanes scroll.
+- **Pictures** in both themes: swimlanes, swimlanes scrolled both ways, a drag over another lane, narrow.
