@@ -34,7 +34,8 @@ export async function openForm(
   )
   const root = page.locator('#storybook-root')
   const scope = root.locator('[data-theme]')
-  await expect(scope).toBeVisible()
+  // Loading the page is not under test, and a busy machine can take seconds.
+  await scope.waitFor()
   await expect(scope).toHaveAttribute('data-theme', theme)
   await expect(scope).toHaveAttribute('data-density', density)
   await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
