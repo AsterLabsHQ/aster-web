@@ -223,6 +223,41 @@ function namedImport(id, checker, from, name) {
   )
 }
 
+function paneFocusMark(node, checker) {
+  const call = node.parent
+  if (
+    !ts.isPropertyAccessExpression(node) ||
+    !node.questionDotToken ||
+    !ts.isCallExpression(call) ||
+    call.expression !== node ||
+    call.questionDotToken ||
+    call.typeArguments ||
+    call.arguments.length !== 2 ||
+    !ts.isExpressionStatement(call.parent)
+  )
+    return false
+  const owner = enclosingFn(call)
+  const [attribute, focused] = call.arguments
+  return (
+    owner &&
+    ts.isFunctionDeclaration(owner) &&
+    ts.isSourceFile(owner.parent) &&
+    owner.name?.text === 'markPaneFocus' &&
+    owner.body?.statements.length === 1 &&
+    owner.body.statements[0] === call.parent &&
+    owner.parameters.length === 2 &&
+    owner.parameters[0].type?.getText().replace(/\s/g, '') ===
+      'HTMLElement|null' &&
+    owner.parameters[1].type?.kind === ts.SyntaxKind.BooleanKeyword &&
+    directParam(node.expression, owner, checker)?.valueDeclaration ===
+      owner.parameters[0] &&
+    ts.isStringLiteral(attribute) &&
+    attribute.text === 'data-pane-focused' &&
+    directParam(focused, owner, checker)?.valueDeclaration ===
+      owner.parameters[1]
+  )
+}
+
 function removedPanelControl(node, checker) {
   if (
     !ts.isPropertyAccessExpression(node) ||
@@ -1442,6 +1477,12 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           d.name?.getText()
         if (allowed.includes(key)) continue
         if (grid.get(n) === key) continue
+        if (
+          file === 'packages/ui/src/pane-focus-ring.tsx' &&
+          key === 'Element.toggleAttribute' &&
+          paneFocusMark(n, checker)
+        )
+          continue
         if (
           file === 'packages/ui/src/panel-focus.ts' &&
           key === 'Node.isConnected' &&

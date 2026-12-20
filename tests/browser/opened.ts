@@ -62,6 +62,10 @@ export async function chartFocus(page: Page, storybook: string) {
   await expect(next).toBeFocused()
   const marked = pane.locator('tr[aria-current="true"]')
   await expect(marked).toHaveAttribute('data-index', '1')
+  const face = pane.locator(
+    'tr[data-index="1"] [data-timeline-bar-face][data-active]',
+  )
+  await expect(face).toHaveCSS('outline-style', 'none')
   const line = page.locator('[data-timeline-opened]')
   await expect(line).toBeInViewport()
   await expect
@@ -69,6 +73,7 @@ export async function chartFocus(page: Page, storybook: string) {
     .toBe((await marked.boundingBox())?.y)
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(pane).toBeFocused()
+  await expect(face).toHaveCSS('outline-width', '2px')
   await page.keyboard.press('ArrowDown')
   await expect
     .poll(() =>

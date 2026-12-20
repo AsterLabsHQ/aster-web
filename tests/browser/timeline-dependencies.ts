@@ -225,9 +225,9 @@ export async function checkDependencies(
       )
       .toBe(true)
   }
+  await expect(pane).toBeVisible()
   await expect(pane).toHaveAttribute('aria-rowcount', '10000')
   await aligned(page, 0, 1)
-  await checkRowPaint(page)
   await aligned(page, 1, 3)
   await aligned(page, 2, 3)
   await aligned(page, 3, 4)
@@ -247,6 +247,7 @@ export async function checkDependencies(
   await pane.focus()
   await key('Control+Home')
   await active(0)
+  await checkRowPaint(page)
   await expect(line(page, 0, 1)).toHaveAttribute('data-highlighted')
   await expect(line(page, 2, 3)).not.toHaveAttribute('data-highlighted')
   await reach(page, bar(page, 2))

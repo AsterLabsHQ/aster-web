@@ -24,7 +24,7 @@ import { Spinner } from './spinner'
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
-import { PaneFocusRing } from './pane-focus-ring'
+import { markPaneFocus, PaneFocusRing } from './pane-focus-ring'
 import { useScope } from './scope'
 import { TabPanel } from './tabs'
 import { Tag } from './tag'
@@ -240,6 +240,9 @@ function cardTrigger(
 ): CardTrigger {
   return { handle, setPressed, clearOverride }
 }
+const chartFrame = createContext<React.RefObject<HTMLDivElement | null> | null>(
+  null,
+)
 const cardContext = createContext<CardTrigger | null>(null)
 const laneHintContext = createContext<ReturnType<
   typeof BaseTooltip.createHandle<string>
@@ -686,6 +689,13 @@ export function TimelineFrame({
 }) {
   const { host } = useScope()
   const [hintHandle] = useState(() => BaseTooltip.createHandle<string>())
+  const frame = useRef<HTMLDivElement>(null)
+  function enterCard() {
+    markPaneFocus(frame.current, true)
+  }
+  function leaveCard() {
+    markPaneFocus(frame.current, false)
+  }
   const hasBar = todayAction !== undefined || toolbar !== undefined
 
   function renderCard({
@@ -702,6 +712,8 @@ export function TimelineFrame({
     return (
       <BasePopover.Portal container={host}>
         <BasePopover.Positioner
+          onFocusCapture={enterCard}
+          onBlurCapture={leaveCard}
           side={side}
           align={align}
           sideOffset={6}
@@ -863,7 +875,7 @@ export function TimelineFrame({
         className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
       >
         <hoverScrollContext.Provider value={card.scrolled}>
-          {children}
+          <chartFrame.Provider value={frame}>{children}</chartFrame.Provider>
         </hoverScrollContext.Provider>
       </div>
       {emptyText !== undefined && (
@@ -892,7 +904,11 @@ export function TimelineFrame({
   )
 
   return (
-    <div className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground">
+    <div
+      ref={frame}
+      data-chart-frame=""
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground"
+    >
       <div className="sr-only" aria-hidden="true">
         {bulkProbe}
         <div ref={headerProbeRef} data-timeline-header="" />
@@ -1153,7 +1169,7 @@ export function TimelineLaneHeaderRow({
       data-lane-header=""
       data-active={active ? '' : undefined}
       aria-busy={busy}
-      className="absolute top-0 left-0 flex h-(--lane-height) w-full translate-y-(--lane-y) items-start gap-2 overflow-hidden border-b border-border-subtle bg-card px-3 py-1.5 hover:bg-table-row-hover data-active:bg-table-row-selected"
+      className="absolute top-0 left-0 flex h-(--lane-height) w-full translate-y-(--lane-y) items-start gap-2 overflow-hidden border-b border-border-subtle bg-card px-3 py-1.5 hover:bg-table-row-hover"
     >
       {busy || name === undefined ? (
         <>
@@ -1283,6 +1299,7 @@ export function TimelinePane({
   useHorizontalPanBridge(viewportNode, panStrip, true)
 
   const [hover, setHover] = useState<string>()
+  const frame = useContext(chartFrame)
   const [focused, setFocused] = useState(false)
   const scrolled = useContext(hoverScrollContext)
   if (scrolled && hover !== undefined) setHover(undefined)
@@ -1291,7 +1308,8 @@ export function TimelinePane({
     onKey(event)
   }
   function blurPane() {
-    setFocused(false)
+    if (frame) markPaneFocus(frame.current, false)
+    if (renderLinks) setFocused(false)
   }
   function focusPane(event: PointerEvent<HTMLTableElement>) {
     if (event.button !== 0 || event.target === event.currentTarget) return
@@ -1300,9 +1318,10 @@ export function TimelinePane({
   }
 
   function handleFocus(event: FocusEvent<HTMLTableElement>) {
+    if (frame) markPaneFocus(frame.current, true)
     if (event.target !== event.currentTarget) return
     setHover(undefined)
-    setFocused(true)
+    if (renderLinks) setFocused(true)
     onFocus?.()
   }
 
@@ -1527,7 +1546,7 @@ const timelineRow = cva(
         lane: 'h-(--lane-height)',
       },
       layer: {
-        surface: 'border-border-subtle data-active:bg-table-row-selected/50',
+        surface: 'border-border-subtle',
         content: 'border-transparent has-data-schedule-draft:z-sticky',
       },
     },
@@ -1679,34 +1698,31 @@ const barCell = cva(
   },
 )
 
-const barTrigger = cva(
-  'relative flex w-full items-center text-left data-active:outline-2 data-active:-outline-offset-2 data-active:outline-ring',
-  {
-    variants: {
-      surface: {
-        mark: 'group rounded-sm bg-transparent',
-        proposed:
-          'overflow-hidden rounded-xs border border-primary bg-selected text-foreground',
-        bar: 'rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
-        dimmed:
-          'rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
-      },
-      pointer: {
-        cluster: 'pointer-events-none',
-        normal: 'cursor-pointer',
-        move: 'group cursor-grab select-none',
-        drag: 'cursor-grabbing select-none',
-      },
+const barTrigger = cva('relative flex w-full items-center text-left', {
+  variants: {
+    surface: {
+      mark: 'group rounded-sm bg-transparent',
+      proposed:
+        'overflow-hidden rounded-xs border border-primary bg-selected text-foreground',
+      bar: 'rounded-xs border border-border bg-timeline-bar text-foreground hover:bg-accent hover:shadow-raised',
+      dimmed:
+        'rounded-xs border border-border-subtle bg-sunken text-muted-foreground hover:bg-accent hover:shadow-raised',
     },
-    compoundVariants: [
-      {
-        surface: ['bar', 'dimmed'],
-        pointer: ['normal', 'cluster'],
-        className: 'overflow-hidden',
-      },
-    ],
+    pointer: {
+      cluster: 'pointer-events-none',
+      normal: 'cursor-pointer',
+      move: 'group cursor-grab select-none',
+      drag: 'cursor-grabbing select-none',
+    },
   },
-)
+  compoundVariants: [
+    {
+      surface: ['bar', 'dimmed'],
+      pointer: ['normal', 'cluster'],
+      className: 'overflow-hidden',
+    },
+  ],
+})
 
 const barTitle = cva('min-w-12 grow truncate text-caption', {
   variants: {

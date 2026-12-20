@@ -1938,6 +1938,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         showTodayLine={todayX !== null}
       >
         {rows.map((row) => row.cells)}
+        {showPicker()}
       </TimelinePane>
     )
   }
@@ -2091,7 +2092,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         leading={renderLeading()}
         trailing={renderTrailing()}
       />
-      {showPicker()}
     </TimelineFrame>
   )
 }

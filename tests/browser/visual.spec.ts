@@ -1,4 +1,5 @@
 import { openedSheet } from './opened-pictures'
+import { activeFocus } from './active-focus'
 import {
   followList,
   editWhileOpen,
@@ -394,6 +395,11 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const [name, check] of Object.entries(activeFocus)) {
+  storyTest(name + ' active focus @smoke', async ({ page, storybook }) =>
+    check(page, storybook),
+  )
+}
 for (const view of ['grid', 'timeline'] as const) {
   storyTest(view + ' opened active @smoke', async ({ page, storybook }) =>
     keepReading(page, storybook, view),
@@ -1490,6 +1496,7 @@ for (const story of [
             )
           }
           if (story === 'loading') {
+            await settleScroll(grid)
             await grid.evaluate(
               (element, offset) => {
                 element.scrollTop = offset
@@ -3532,14 +3539,23 @@ storyTest.describe(() => {
     storyTest(
       view + ' opened row calls @smoke',
       async ({ page, storybook }) => {
-        const { next, current, vertical } = await openList(
+        const { grid, next, current, vertical } = await openList(
           page,
           storybook,
           view,
         )
         await settleScroll(vertical)
         await takeRowCalls(page)
+        await grid.focus()
+        await expect(grid).toBeFocused()
+        if (view === 'timeline') {
+          const pane = page.locator('[data-timeline-pane]')
+          await pane.focus()
+          await expect(pane).toBeFocused()
+        }
         await next.focus()
+        await settleScroll(vertical)
+        expect(await takeRowCalls(page)).toEqual([])
         for (let index = 1; index <= 10; index++) {
           await next.press('Enter')
           await expect(current).toHaveAttribute('data-index', String(index))
@@ -3672,6 +3688,7 @@ storyTest.describe(() => {
       const checkbox = grid
         .locator('tbody tr[data-index="0"]')
         .getByRole('checkbox')
+      await expect(checkbox).toBeVisible()
       await expect(checkbox).toBeInViewport()
       await expect(selected).toHaveCount(0)
       await settleScroll(page.getByTestId('timeline-scroll'))

@@ -164,6 +164,9 @@ Follow design-system §10 Table exactly:
   - Height is `--row-h`, with `border-subtle` row and column lines.
   - Hover uses `table-row-hover`, and selected rows use `table-row-selected`.
   - The active cell has a 2 px inset `ring` outline.
+  - That outline says "the keys go here", so it shows only while they do: the table has the focus, or an editor, menu or picker that the table opened has it. Without the focus the table shows no outline, no fill handle and no resting edit glyph. The position stays: when the focus comes back, the same cell has the outline again.
+  - In a Gantt view, only the pane with focus shows its active cell or bar. The lane tint follows the bar. A card, chooser or date picker keeps focus in its pane.
+  - Nothing else depends on the focus. The fill of a range, the fill of selected rows, the mark of the open item, an open editor and the outline of an invalid cell look the same without it.
   - A grid with keyboard focus has a 2 px inset `ring` outline around its frame, drawn above the rows and pinned cells. In a Gantt view, the focused pane has the same outline around its visible part, including its header. A press focuses without the outline, and an edit restores it only if a key opened the editor. Focusing a pane scrolls the rows only to reveal an active row or bar that is out of view.
 - **Pinned columns.**
   - The pinned start columns are the checkbox and optional row number, then the `rowHeader` column.

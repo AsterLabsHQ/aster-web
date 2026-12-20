@@ -15,6 +15,7 @@ import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
 import { popupSurface } from './popup-surface'
+import { markPaneFocus } from './pane-focus-ring'
 import { useScope } from './scope'
 
 export type MenuProps = {
@@ -144,8 +145,19 @@ export function MenuParts({
   children,
 }: MenuProps & { toolbarTrigger?: ReactElement; returnToTrigger?: boolean }) {
   const { host } = useScope()
+  function enter() {
+    if (inGrid && gridRef) markPaneFocus(gridRef.current, true)
+  }
+  function leave() {
+    if (inGrid && gridRef) markPaneFocus(gridRef.current, false)
+  }
+  // A focused popup can unmount without sending blur.
+  function finish(next: boolean) {
+    if (!next) leave()
+  }
   return (
     <BaseMenu.Root
+      onOpenChangeComplete={inGrid ? finish : undefined}
       open={open}
       defaultOpen={defaultOpen}
       onOpenChange={wrapOpenChange(onOpenChange)}
@@ -177,6 +189,8 @@ export function MenuParts({
           className="z-popover"
         >
           <BaseMenu.Popup
+            onFocusCapture={enter}
+            onBlurCapture={leave}
             finalFocus={returnToTrigger ? gridRef : false}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}

@@ -220,6 +220,7 @@ export async function checkLinkPicker(page: Page) {
     await expect(option).toBeInViewport()
   }
   await expect(input).toBeFocused()
+  await expect(face(page, 0)).toHaveCSS('outline-width', '2px')
   await page.keyboard.type('rex')
   await expect(options).toHaveCount(0)
   await page.keyboard.press('Backspace')
@@ -280,6 +281,7 @@ export async function checkLinkMenu(page: Page) {
   const finish = page.getByRole('menuitemradio', { name: 'Finish to finish' })
   await actions.click()
   await expect(start).toBeChecked()
+  await expect(face(page, 0)).toHaveCSS('outline-width', '2px')
   await expect(finish).not.toBeChecked()
   await start.click()
   await expect(page.getByRole('menu')).toHaveCount(0)

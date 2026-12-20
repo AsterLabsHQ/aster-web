@@ -129,6 +129,11 @@ pair(
   'const watch=watchMessages()',
   'function other(entry:ResizeObserverEntry,observer:ResizeObserver,element:HTMLElement){void ^entry.target;^observer.observe(element);^observer.unobserve(element)}',
 )
+const paneFocus = 'packages/ui/src/pane-focus-ring.tsx'
+const markPane =
+  'function markPaneFocus(element:HTMLElement|null,focused:boolean){^element?.toggleAttribute("data-pane-focused",focused)}'
+inputs.set(paneFocus, 'export ' + markPane.replace('^', '') + '\n')
+pair(ui, safe, markPane)
 const panelFocus = 'packages/ui/src/panel-focus.ts'
 inputs.set(panelFocus, "import {useState,useLayoutEffect} from 'react'\n")
 const removed =
@@ -536,6 +541,16 @@ function rejectedGridAccess(file, marked) {
     code,
   )
 }
+for (const mutation of [
+  markPane.replace('markPaneFocus', 'other'),
+  markPane.replace('data-pane-focused', 'hidden'),
+  markPane.replace('HTMLElement', 'HTMLButtonElement'),
+  markPane.replace(',focused)', ',true)'),
+  'const element=null as HTMLElement|null;' +
+    markPane.replace('element:', 'pane:'),
+  'const focused=false;' + markPane.replace('focused:', 'state:'),
+])
+  rejectedGridAccess(paneFocus, mutation)
 rejectedGridAccess(
   messageSize,
   watchMessages

@@ -696,6 +696,31 @@
     margin-inline-start: calc(-2.5 * var(--spacing));
   }
 
+  :where([data-grid-root]:is(:focus-within, [data-pane-focused]))
+    :is(td, th)[data-active]:not([aria-invalid='true']) {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+  [data-grid-root]:not(:focus-within, [data-pane-focused]) {
+    & [data-grid-fill] {
+      visibility: hidden;
+    }
+    & [data-active]:not(:hover) [data-grid-edit-affordance] {
+      opacity: 0;
+    }
+  }
+
+  [data-chart-frame][data-pane-focused] [data-lane-header][data-active] {
+    @apply bg-table-row-selected;
+  }
+  :where([data-chart-frame][data-pane-focused])
+    [data-timeline-surface][data-active] {
+    @apply bg-table-row-selected/50;
+  }
+  [data-chart-frame][data-pane-focused] [data-timeline-bar-face][data-active],
+  [data-timeline-bar-face][data-link-target] {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+
   [data-timeline-surface][data-opened] {
     background-color: var(--table-row-hover);
   }
