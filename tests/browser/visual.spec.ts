@@ -375,10 +375,9 @@ const storyTest = test.extend<
         },
       })
       try {
-        const address = server.httpServer.address()
-        if (address === null || typeof address === 'string')
-          throw Error('Missing preview address')
-        await provide('http://127.0.0.1:' + String(address.port))
+        const url = server.resolvedUrls?.local[0]
+        if (url === undefined) throw Error('Missing Storybook preview URL')
+        await provide(new URL(url).origin)
       } finally {
         await server.close()
       }
