@@ -1,7 +1,7 @@
 import type { IconName } from '@aster/ui/icons'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
-import { useId } from 'react'
+import { useId, type RefObject } from 'react'
 import { Glyph } from './glyph'
 import type { OverlaySide } from './overlay-types'
 import { useScope } from './scope'
@@ -30,16 +30,23 @@ const tooltipPopup = cva(
 )
 
 export function TooltipPortal({
+  anchor,
   content,
   side = 'top',
 }: {
+  anchor?: RefObject<HTMLElement | null>
   content: string
   side?: TooltipSide
 }) {
   const { host, theme } = useScope()
   return (
     <BaseTooltip.Portal container={host}>
-      <BaseTooltip.Positioner side={side} sideOffset={6} className="z-popover">
+      <BaseTooltip.Positioner
+        anchor={anchor}
+        side={side}
+        sideOffset={6}
+        className="z-popover"
+      >
         <BaseTooltip.Popup role="tooltip" className={tooltipPopup({ theme })}>
           {content}
         </BaseTooltip.Popup>

@@ -151,6 +151,16 @@
     border-bottom-right-radius: var(--aster-radius-sm);
   }
 
+  /* The targets extend past the text and glyph without widening the path. */
+  [data-path-action] {
+    margin-inline: calc(-3 * var(--spacing));
+    padding-inline: calc(3 * var(--spacing));
+  }
+
+  [data-path-menu] > button {
+    position: absolute;
+  }
+
   [data-path-divider]::before {
     content: '/';
   }
@@ -442,6 +452,21 @@
     border-radius: 0;
     rotate: 45deg;
   }
+
+  @media (hover: hover) {
+    [data-radio-cards]
+      > [data-choice]:not([data-disabled], [data-checked]):hover {
+      border-color: var(--border-strong);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-radio-cards] > [data-choice] {
+      transition-property: border-color;
+      transition-duration: var(--aster-transition-duration-fast);
+    }
+  }
+
   [data-filter-row] button[role='combobox'] {
     gap: var(--spacing);
     padding-inline-end: var(--spacing);

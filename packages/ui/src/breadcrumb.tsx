@@ -1,6 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { Button } from '@base-ui/react/button'
 import { Tooltip } from '@base-ui/react/tooltip'
+import { Ellipsis } from '@aster/ui/icons'
 import { fitPath } from './breadcrumb-fit'
 import { Probe } from './measured-list'
 import { Menu, MenuItem } from './menu'
@@ -23,25 +24,24 @@ function Slash() {
     <span
       aria-hidden="true"
       data-path-divider=""
-      className="shrink-0 px-1 text-faint-foreground"
+      className="mx-3 shrink-0 text-faint-foreground"
     />
   )
 }
 
-const ancestor =
-  'flex min-w-6 h-control-sm items-center justify-center rounded-sm px-1 text-muted-foreground'
 function Ancestor({ item }: { item: Place }) {
   return (
     <li className="flex shrink-0 items-center">
       {item.onSelect ? (
         <Button
+          data-path-action=""
           onClick={item.onSelect}
-          className="flex h-control-sm min-w-6 cursor-pointer items-center justify-center rounded-sm px-1 text-muted-foreground hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast"
+          className="h-control-sm cursor-pointer rounded-sm text-muted-foreground hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast"
         >
           {item.text}
         </Button>
       ) : (
-        <span className={ancestor}>{item.text}</span>
+        <span className="text-muted-foreground">{item.text}</span>
       )}
       <Slash />
     </li>
@@ -69,13 +69,8 @@ export function Breadcrumb({ label, more, items }: BreadcrumbProps) {
       : undefined
   const root = ancestors[0]
   const keepRoot = fit !== undefined && fit.hidden < ancestors.length
-  const hidden =
-    fit && fit.hidden > 0
-      ? ancestors.slice(
-          keepRoot ? 1 : 0,
-          keepRoot ? fit.hidden + 1 : ancestors.length,
-        )
-      : []
+  const start = keepRoot ? 1 : 0
+  const hidden = fit ? ancestors.slice(start, start + fit.hidden) : []
   return (
     <nav
       aria-label={label}
@@ -88,14 +83,14 @@ export function Breadcrumb({ label, more, items }: BreadcrumbProps) {
       >
         <Probe slot={-1} report={report}>
           <span className="flex items-center">
-            <span className="size-control-sm" />
+            <Ellipsis size="sm" />
             <Slash />
           </span>
         </Probe>
         {ancestors.map((item, index) => (
           <Probe key={item.id} slot={index} report={report}>
             <span className="flex items-center">
-              <span className={ancestor}>{item.text}</span>
+              {item.text}
               <Slash />
             </span>
           </Probe>
@@ -109,26 +104,34 @@ export function Breadcrumb({ label, more, items }: BreadcrumbProps) {
           {keepRoot && root && <Ancestor item={root} />}
           {hidden.length > 0 && (
             <li className="flex shrink-0 items-center">
-              <Menu
-                label={more}
-                trigger={{ iconOnly: true, icon: 'Ellipsis', label: more }}
+              <span
+                data-path-menu=""
+                className="relative flex items-center justify-center"
               >
-                {hidden.map((item) =>
-                  item.onSelect ? (
-                    <MenuItem key={item.id} onSelect={item.onSelect}>
-                      {item.text}
-                    </MenuItem>
-                  ) : (
-                    <BaseMenu.Item
-                      disabled
-                      key={item.id}
-                      className="flex min-h-control-md items-center px-2 text-body wrap-anywhere text-muted-foreground"
-                    >
-                      {item.text}
-                    </BaseMenu.Item>
-                  ),
-                )}
-              </Menu>
+                <span className="invisible">
+                  <Ellipsis size="sm" />
+                </span>
+                <Menu
+                  label={more}
+                  trigger={{ iconOnly: true, icon: 'Ellipsis', label: more }}
+                >
+                  {hidden.map((item) =>
+                    item.onSelect ? (
+                      <MenuItem key={item.id} onSelect={item.onSelect}>
+                        {item.text}
+                      </MenuItem>
+                    ) : (
+                      <BaseMenu.Item
+                        disabled
+                        key={item.id}
+                        className="flex min-h-control-md items-center px-2 text-body wrap-anywhere text-muted-foreground"
+                      >
+                        {item.text}
+                      </BaseMenu.Item>
+                    ),
+                  )}
+                </Menu>
+              </span>
               <Slash />
             </li>
           )}

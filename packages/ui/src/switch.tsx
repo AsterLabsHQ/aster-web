@@ -1,6 +1,6 @@
 import { Switch as BaseSwitch } from '@base-ui/react/switch'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { ChoiceText } from './choice'
 import { TooltipPortal } from './tooltip'
 
@@ -23,6 +23,7 @@ export function Switch({
   pending,
   unavailable,
 }: SwitchProps) {
+  const track = useRef<HTMLSpanElement>(null)
   const labelId = useId()
   const descriptionId = useId()
   const statusId = useId()
@@ -63,8 +64,9 @@ export function Switch({
               />
             )}
             <span
+              ref={track}
               data-switch-track=""
-              className="mt-0.5 flex h-4 w-7 shrink-0 items-center rounded-full border border-input bg-input group-data-checked:bg-primary"
+              className="mt-0.5 flex h-4 w-7 shrink-0 items-center rounded-full border border-input bg-input group-aria-disabled:opacity-60 group-data-checked:bg-primary"
             >
               <BaseSwitch.Thumb className="flex size-3 items-center justify-center rounded-full bg-card text-input data-checked:translate-x-3 data-checked:bg-primary-foreground data-checked:text-primary motion-safe:transition-transform motion-safe:duration-base">
                 {pending !== undefined && (
@@ -88,7 +90,9 @@ export function Switch({
           {status}
         </span>
       )}
-      {unavailable !== undefined && <TooltipPortal content={unavailable} />}
+      {unavailable !== undefined && (
+        <TooltipPortal anchor={track} content={unavailable} />
+      )}
     </Tooltip.Root>
   )
 }

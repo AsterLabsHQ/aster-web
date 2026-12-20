@@ -87,16 +87,28 @@ async function reason(page: Page, book: string) {
   const text = 'Your organization requires approval reminders.'
   await expect(approval).toBeVisible()
   await expect(approval).toHaveAccessibleDescription(text)
+  const track = approval.locator('[data-switch-track]')
+  await expect(track).toHaveCSS('opacity', '0.6')
+  async function anchoredHint() {
+    await expect(hint).toHaveText(text)
+    await expect(hint).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await track.boundingBox()
+        const popup = await hint.boundingBox()
+        if (!box || !popup) throw Error('Missing switch or hint')
+        return Math.abs(box.x + box.width / 2 - popup.x - popup.width / 2)
+      })
+      .toBeLessThan(1)
+  }
   await page.getByRole('switch', { name: 'Notify me of new comments' }).focus()
   await page.keyboard.press('Tab')
   await focused(approval)
-  await expect(hint).toHaveText(text)
-  await expect(hint).toBeVisible()
+  await anchoredHint()
   await page.keyboard.press('Tab')
   await expect(hint).toBeHidden()
-  await approval.hover()
-  await expect(hint).toHaveText(text)
-  await expect(hint).toBeVisible()
+  await approval.getByText('Approval reminders').hover()
+  await anchoredHint()
 }
 
 async function radio(page: Page, book: string) {
@@ -114,7 +126,21 @@ async function radio(page: Page, book: string) {
   await focused(email)
   await expect(email).toBeChecked()
   await page.keyboard.press('Tab')
-  await focused(page.getByRole('radio', { name: 'Space' }))
+  const space = page.getByRole('radio', { name: 'Space' })
+  const restricted = page.getByRole('radio', { name: 'Private' })
+  const unavailable = page.getByRole('radio', { name: 'Organization' })
+  await focused(space)
+  const border = (card: Locator) =>
+    card.evaluate((el) => getComputedStyle(el).borderTopColor)
+  const selected = await border(space)
+  const resting = await border(restricted)
+  await restricted.hover()
+  await expect(restricted).not.toHaveCSS('border-top-color', resting)
+  await space.hover()
+  await expect(space).toHaveCSS('border-top-color', selected)
+  await expect(restricted).toHaveCSS('border-top-color', resting)
+  await unavailable.hover()
+  await expect(unavailable).toHaveCSS('border-top-color', resting)
 }
 
 async function alignment(page: Page, book: string) {
@@ -152,6 +178,32 @@ async function alignment(page: Page, book: string) {
   }
 }
 
+async function checkSpacing(path: Locator) {
+  const gaps = await path.evaluate((nav) => {
+    const range = document.createRange()
+    let edge = nav.getBoundingClientRect().left
+    const distances = []
+    for (const item of nav.querySelectorAll('li')) {
+      const button = item.querySelector('button')
+      range.selectNodeContents(button ?? item)
+      const label =
+        button?.querySelector('svg')?.getBoundingClientRect() ??
+        range.getBoundingClientRect()
+      distances.push(label.left - edge)
+      const slash = item
+        .querySelector('[data-path-divider]')
+        ?.getBoundingClientRect()
+      if (slash) {
+        distances.push(slash.left - label.right)
+        edge = slash.right
+      }
+    }
+    return distances
+  })
+  expect(gaps[0]).toBeCloseTo(0, 2)
+  for (const gap of gaps.slice(1)) expect(gap).toBeCloseTo(12, 0)
+}
+
 async function breadcrumb(page: Page, book: string) {
   const resize = (width: number) => page.setViewportSize({ width, height: 480 })
   await resize(640)
@@ -169,12 +221,15 @@ async function breadcrumb(page: Page, book: string) {
   const title = 'Project settings'
   await expect(current).toBeVisible()
   await expect(items).toHaveText([...ancestors, title])
+  await checkSpacing(path)
   await resize(304)
   await expect(items).toHaveText(['Product design', '', title])
+  await checkSpacing(path)
   await expect.poll(clipped).toBe(false)
   await more.focus()
   await resize(208)
   await expect(items).toHaveText(['', title])
+  await checkSpacing(path)
   await focused(more)
   await expect(current).toBeInViewport({ ratio: 1 })
   await expect.poll(clipped).toBe(false)

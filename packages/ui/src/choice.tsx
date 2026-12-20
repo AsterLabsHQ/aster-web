@@ -9,8 +9,9 @@ const choiceBox = cva(
         grid: 'rounded-xs group-data-indeterminate:bg-primary',
         checkbox:
           'rounded-xs group-data-indeterminate:bg-primary motion-safe:transition-colors motion-safe:duration-fast',
-        radio: 'mt-0.5 shrink-0 rounded-full',
-        card: 'mt-0.5 shrink-0 rounded-full group-data-checked:border-selected-foreground',
+        list: 'mt-0.5 shrink-0 rounded-full group-data-disabled:opacity-60',
+        cards:
+          'mt-0.5 shrink-0 rounded-full group-data-checked:border-selected-foreground group-data-disabled:opacity-60',
       },
     },
   },
@@ -21,14 +22,7 @@ type BoxProps = { children: ReactNode } & (
   | { layout: 'list' | 'cards'; inGrid?: never }
 )
 export function ChoiceBox({ children, layout, inGrid }: BoxProps) {
-  const kind =
-    layout === undefined
-      ? inGrid
-        ? 'grid'
-        : 'checkbox'
-      : layout === 'cards'
-        ? 'card'
-        : 'radio'
+  const kind = layout ?? (inGrid ? 'grid' : 'checkbox')
   return <span className={choiceBox({ kind })}>{children}</span>
 }
 

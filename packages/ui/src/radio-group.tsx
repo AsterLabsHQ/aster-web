@@ -60,7 +60,10 @@ function Option({
     >
       {!card && indicator}
       {option.icon !== undefined && (
-        <span aria-hidden="true" className="mt-0.5 shrink-0">
+        <span
+          aria-hidden="true"
+          className="mt-0.5 shrink-0 group-data-disabled:opacity-60"
+        >
           {option.icon}
         </span>
       )}
