@@ -171,6 +171,16 @@ One chip for each item of the top level, in its order.
 - An unknown field or value reads "Unknown field" or "Unknown value" in `destructive-text`. Such a condition can be removed but not edited.
 - A new chip fades in over `duration-base`. A removed chip goes at once, and the others close up without a transition.
 
+## An empty panel is the field list
+
+One press never opens two popups. While a filter, a sort or a grouping is empty, its popover shows only the list of fields, with the search field on top. There is no row, no grip, no remove button and no foot.
+
+- **Choosing a field** turns the same popover into the panel with that one row. It keeps its start edge and its upper edge, and takes the width of the panel at once. The focus goes on to the next decision: the value of a filter, whose list opens, the direction of a sort, Add for a group.
+- **`Escape`** closes the popover with one press and returns the focus to its button. Nothing has changed.
+- **Removing the last row** shows the field list again, with the focus in its search field. So an empty panel always looks the same.
+- **Adding to a panel that has rows** adds a row and opens its field list, because the person asked for exactly that. Closing the list without a choice removes the row again, and the focus returns to the button that added it.
+- The list is the one of `SearchSelect`: the same rows, icons, search, keys and messages. It is a part of its own that both use, and not a copy.
+
 ## The filter panel
 
 - **Size.** A popover of 600 px, or as wide as the window allows. Its list scrolls, and its head and foot stay. Below 480 px a condition takes two lines.
@@ -184,8 +194,7 @@ One chip for each item of the top level, in its order.
   - Within: a `Select` with this, last and next week, this, last and next month, "Last … days" and "Next … days", and a number input beside it for the last two.
 - **Groups.** A group is a box on `sunken` with its own match, its rows, Add condition and a remove button.
 - **Foot.** Add condition, Add group and, at the end, Clear all. At `maxConditions` both add buttons are disabled and say why.
-- **A new condition** opens the field list at once. After the field is chosen, the focus goes to its value, and a list of values opens too. So "Status is Done" takes three clicks from an empty filter, and four from any other.
-- **Empty.** The panel of an empty filter opens with one new condition and its field list open. Nobody has to press Add condition first.
+- **A new condition** opens the field list at once. After the field is chosen, the focus goes to its value, and a list of values opens too. "Status is Done" takes three clicks from an empty filter, and four from any other.
 - **Removing** a row moves the focus to the next row, then the previous one, then Add condition.
 - **A new row** fades in and rises 4 px over `duration-base`. Reduced motion keeps only the fade. A removed row goes at once.
 - **The draft** ignores echoes of earlier edits. It starts over when the caller passes a filter that the panel did not send, for example after a switch to another view.
@@ -195,7 +204,7 @@ One chip for each item of the top level, in its order.
 - **Sort panel.** A popover of 400 px with up to 3 rows: a grip, the field, the direction and a remove button. The first row decides first. A field can be used once.
 - **The direction** is worded for the kind of field: "A → Z", "1 → 9", "Earliest first", or "First to last" for options in their own order.
 - **Group panel.** The same with up to 3 levels and without a direction. The order of the groups follows the field.
-- **Both panels** open a field list for the first empty row. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
+- **Both panels** start with the field list while they are empty. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
 - **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, open its move menu, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. The list scrolls at its edges. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
 - **A click on a column header** replaces the whole sort, and the toolbar shows it. The caller wires this.
 
