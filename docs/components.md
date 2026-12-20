@@ -82,7 +82,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done    |
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
 | `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
-| `AgentRunPanel`                          | Agent plan steps with run controls                                                        | batch 4 |
+| `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md): plan, question, log and controls                     | batch 4 |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
 
 ### View filters
