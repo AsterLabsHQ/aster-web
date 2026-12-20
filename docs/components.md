@@ -107,6 +107,8 @@ For one date, set `single` and pass an empty `endText`. The picker shows only St
 
 ### Grid
 
+`opened?: { readonly id: string; readonly index: number }` marks the matching row with `aria-current` and a 2 px line in the first pinned cell. Selection keeps its fill. As on a selected row, hover changes nothing on an open one. `focusRef?: Ref<HTMLElement>` points to the table. The Opened stories use `useListFocus` from `@aster/ui` to attach this ref and return focus.
+
 The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's `emptyText` for zero rows. The leading column has a select-all checkbox, a 40 px minimum and room for the measured largest formatted number. The frozen region reserves 96 px for scrolling columns. A narrow frame scrolls around the minimum table width. Option slots allow 80 px per tag, a 4 px gap and 40 px for overflow when needed. Group toggles expose their expanded state on the button in a flat grid. Tree rows expose it on the row as well. Loaded titles use a body `th`, and unloaded rows contain ordinary cells with skeletons. Menus use `gridRef` to return focus to the table.
 
 `@aster/grid` exports `Grid`, `GridProps`, `GridSelection`, `isSelected`, `selectedCount`, `GridBulkBar`, `GridColumn`, `GridColumnEdit`, `GridTextEdit`, `GridDateRangeEdit`, `GridDateRangeValue`, `GridDatesConfig`, `GridColumnWithoutDateRange`, `GridCommonProps`, `GridEditingProps`, `GridOptionsEdit`, `GridPersonEdit`, `GridOptionChoice`, `GridPerson`, `useGridSearch`, `isImeKeyEvent`, `GridEditLabels`, `GridOptionsEditLabels`, `GridPersonEditLabels`, `GridCellCommit`, `GridCellStatus`, `GridCommitErrorContext`, `CellContent` and `DisplayRow`. See [the grid contract](grid.md) for the server-ordered display window and key bindings. Table 9.3.1 supplies column sizing, pinning and row selection. Virtual Core 3.21.0 publishes immutable snapshots through `useSyncExternalStore` for rows and unpinned columns. The range callback receives a zero-based half-open interval with overscan. A detached active cell stays mounted outside that interval.
@@ -145,6 +147,8 @@ Pass a `FieldList` as children. In an owner field, give `NodeOwners` a list of i
 
 ### Board
 
+`opened?: string` marks the card or its collapsed strip or lane header with `aria-current`. `focusRef?: Ref<HTMLElement>` follows the active listbox or header. The Opened and OpenedLanes stories put navigation in the footer of `ViewFrame`.
+
 `@aster/board` exports `Board`, `BoardProps`, `BoardColumn`, `BoardLane`, `BoardCard`, `BoardFact`, `BoardLabels`, `BoardList`, `BoardTargets`, `BoardMove` and `BoardMovingLabels`. The [board contract](board.md) covers the result, selection, moves and keys.
 
 The UI/Board stories show reading, loading and a narrow board. `Moving` uses manual order and `MovingSorted` sorts by estimate. In `WithToolbar`, a move changes the first grouping field, or Status when there is no group. Try moving WEB-3 to In review to see a refusal after the drop. Blocked shows its reason before the drop.
@@ -158,7 +162,9 @@ The UI/Board stories show reading, loading and a narrow board. `Moving` uses man
 
 ### Timeline
 
-The eight UI/Timeline stories (`PlanGantt`, `Dependencies`, `EditableSchedule`, `PeopleSchedule`, `Scales`, `ScalesYear`, `Loading`, `Empty`) exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, and pure scale/packing/navigation helpers, while shared civil-day calendar helpers (`calendar.ts`, `CalendarDate`, `Weekday`, `WorkCalendar`) live in `@aster/ui`. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
+Item rows accept the grid's `opened` and `focusRef`. Both panes mark the same row. The line stays at the start of the visible pane. Focus returns to the grid when visible and to the chart when it stands alone. Lane timelines have no open item.
+
+The UI/Timeline stories exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, and pure scale/packing/navigation helpers, while shared civil-day calendar helpers (`calendar.ts`, `CalendarDate`, `Weekday`, `WorkCalendar`) live in `@aster/ui`. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
 
 - `SplitPane` and `SplitPaneMenu` (`packages/ui/src/split-pane/`) implement `leading`, `split`, and `trailing` modes using `--pane-width` (`0..8192` px) with `overflow-x-clip overflow-y-visible` on the split root and pane wrappers. The vertical `BaseSeparator` follows the APG window splitter pattern: stable primary-pane `aria-controls`, primary-pane label, 24 px unobstructed hit target (`w-6 sticky top-0 h-120`), lighter resting pill (`bg-border`) that highlights after `delay-intent` on pointer hover-in and immediately on focus, keyboard resize or drag, pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (`Narrow`, `Widen`, `Collapse`/`Restore`, optional `Reset`).
 - `pan-bridge.ts` (`packages/ui/src/pan-bridge.ts`) owns the sole reviewed passive `wheel` listener and `strip.scrollLeft +=` increment capability, forwarding horizontal `deltaX` (normalized for `deltaMode`) and `Shift+wheel` `deltaY` (when `deltaX === 0`) to each pane's sibling horizontal scrollbar strip while ignoring zoom gestures and vertical deltas. `motion.ts` (`packages/ui/src/motion.ts`) owns the narrow `usePrefersReducedMotion(): boolean` `useSyncExternalStore` hook over `window.matchMedia('(prefers-reduced-motion: reduce)')` so programmatic horizontal navigation ("Today" and cluster chooser picks) selects `'smooth'` or `'auto'` while APG keyboard reveal stays instant.
@@ -352,6 +358,8 @@ Every floating part follows the same five rules:
 - `Escape` closes it, and focus returns to the trigger. Both come from Base UI.
 
 ### Button (`controls.tsx`, extends the existing component)
+
+Set `focusableWhenDisabled` to keep focus on a navigation button at the end of a list.
 
 ```ts
 type ButtonProps = {

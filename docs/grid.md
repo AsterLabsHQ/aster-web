@@ -1,5 +1,7 @@
 # Grid and timeline
 
+Pass `opened={{ id, index }}` to the grid or an item timeline. The zero-based index includes group rows. A new id moves the active row and reveals it without taking focus. The column stays put. An edit delays the move until it ends. Loading or reordering rows updates the mark by id. Closing clears the mark and leaves the cursor in place. Focus the element in `focusRef` to resume keyboard navigation.
+
 Work item tables and Gantt views are built on two render packages, `@aster/grid` and `@aster/timeline`. They are built in phases:
 
 - **Grid**
@@ -204,7 +206,7 @@ Each axis owns one Virtual Core instance. `useWindow` publishes an immutable sna
 
 `useMountedRows` keeps the mounted rows and the focus anchor. It drops rows as they leave the window. Keep `getRow` stable while the data is unchanged. Replace it when rows load or change. A new result, count or layout revision also resets the cache. The grid, bars and lanes render each row separately. Grid rows subscribe to their own selection through `table.Subscribe`.
 
-The scrollport is 30 rem tall by default. With `fill`, it takes the height of its container. Group rows are 2.75 rem tall. Core observes the actual scrollport, header and a density-sized row sample. Both axes use coordinates relative to the scrolling data. Subtract the sticky header height or frozen width before extracting visible items, paging or reporting. Font and density changes invalidate measurements and keep the active anchor. Horizontal overscan is two columns. Range reports use zero-based half-open intervals and exclude detached focus anchors. `useDensity` reads the nearest UI scope and triggers measurement when it changes.
+The scrollport is 30 rem tall by default. With `fill`, it takes the height of its container. It turns off the scroll anchoring of the browser, because a new order must not move the view. Group rows are 2.75 rem tall. Core observes the actual scrollport, header and a density-sized row sample. Both axes use coordinates relative to the scrolling data. Subtract the sticky header height or frozen width before extracting visible items, paging or reporting. Font and density changes invalidate measurements and keep the active anchor. Horizontal overscan is two columns. Range reports use zero-based half-open intervals and exclude detached focus anchors. `useDensity` reads the nearest UI scope and triggers measurement when it changes.
 
 - **Rows.** One TanStack Virtual row virtualizer on the scroll element.
   - Group rows and data rows differ in height, so measure each mounted row. Use the estimate only for rows never seen.

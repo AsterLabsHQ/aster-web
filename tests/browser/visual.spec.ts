@@ -1,3 +1,12 @@
+import { openedSheet } from './opened-pictures'
+import {
+  followList,
+  editWhileOpen,
+  reorderOpen,
+  openList,
+  keepReading,
+  chartFocus,
+} from './opened'
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
 import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
 import { choiceFlows, choicePictures, choicePicture } from './choice'
@@ -373,6 +382,23 @@ const storyTest = test.extend<
     { scope: 'worker' },
   ],
 })
+for (const view of ['grid', 'timeline'] as const) {
+  storyTest(view + ' opened active @smoke', async ({ page, storybook }) =>
+    keepReading(page, storybook, view),
+  )
+  storyTest(view + ' opened @smoke', async ({ page, storybook }) =>
+    followList(page, storybook, view),
+  )
+}
+storyTest('timeline opened mode @smoke', async ({ page, storybook }) =>
+  chartFocus(page, storybook),
+)
+storyTest('grid opened editing @smoke', async ({ page, storybook }) =>
+  editWhileOpen(page, storybook),
+)
+storyTest('grid opened reorder @smoke', async ({ page, storybook }) =>
+  reorderOpen(page, storybook),
+)
 storyTest('board touch @smoke', async ({ page, storybook }) => {
   await boardTouch(page, storybook)
 })
@@ -446,6 +472,42 @@ for (const [theme, density, locale] of [
         })
       })
     }
+  }
+  for (const view of ['grid', 'board', 'timeline'] as const) {
+    const name = [view, 'opened', theme, density, locale].join('-')
+    storyTest(name, async ({ page, storybook, browserName }, info) => {
+      if (view === 'grid')
+        await page.setViewportSize({ width: 600, height: 800 })
+      const scope = await openForm(
+        page,
+        storybook,
+        view + '--opened',
+        theme,
+        density,
+        locale,
+      )
+      await expect(scope).toBeVisible()
+      await pinFonts(page)
+      await checkFonts(scope, scope)
+      if (view === 'timeline') {
+        const strip = page.getByTestId('grid-horizontal-strip')
+        await strip.evaluate((el) => {
+          el.scrollLeft = el.scrollWidth
+        })
+        await settleScroll(strip)
+        await expect(scope.locator('tr[aria-current=true]')).toHaveCount(2)
+      }
+      const sheet = view === 'timeline' ? scope : await openedSheet(page, view)
+      const file = name + '.png'
+      await expect(sheet).toHaveScreenshot(file, {
+        maxDiffPixels: 0,
+        threshold: 0,
+      })
+      info.annotations.push({
+        type: 'comparison',
+        description: browserName + '/' + file,
+      })
+    })
   }
   registerPictures('board', boardPictures, boardPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
@@ -3404,6 +3466,30 @@ storyTest.describe(() => {
     await page.setViewportSize({ width: 1440, height: 840 })
   })
 
+  for (const view of ['grid', 'timeline'] as const) {
+    storyTest(
+      view + ' opened row calls @smoke',
+      async ({ page, storybook }) => {
+        const { next, current, vertical } = await openList(
+          page,
+          storybook,
+          view,
+        )
+        await settleScroll(vertical)
+        await takeRowCalls(page)
+        await next.focus()
+        for (let index = 1; index <= 10; index++) {
+          await next.press('Enter')
+          await expect(current).toHaveAttribute('data-index', String(index))
+          await expect(next).toBeFocused()
+          const titles = (await takeRowCalls(page))
+            .filter(([source]) => source === 'title')
+            .map(([, row]) => row)
+          expect(new Set(titles)).toEqual(new Set([index - 1, index]))
+        }
+      },
+    )
+  }
   for (const view of ['grid', 'timeline', 'lanes']) {
     for (const direction of ['horizontal', 'vertical']) {
       storyTest(

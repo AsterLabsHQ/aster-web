@@ -1,3 +1,4 @@
+import { OpenedPanel } from './opened-panel'
 import { useDateLabels } from './date-examples'
 import { cacheRows, countRender, storyRows } from './render-counts'
 import { bulkActions, useRowSelection } from './grid-selection'
@@ -27,6 +28,7 @@ import {
 } from '@aster/timeline'
 import {
   Button,
+  useListFocus,
   Checkbox,
   Scope,
   Tab,
@@ -68,6 +70,7 @@ type Args = {
   theme: 'light' | 'dark'
   density: 'comfortable' | 'compact'
   locale: 'en' | 'zh-CN'
+  panel?: boolean | undefined
   editableSchedule?: boolean | undefined
   initialMode?: TimelineMode | undefined
   todayPreset?: TodayPreset | undefined
@@ -1066,6 +1069,7 @@ function useScheduleRows(
 }
 
 function Fixture({
+  panel = false,
   locale,
   editableSchedule,
   example,
@@ -1079,6 +1083,7 @@ function Fixture({
 }: Pick<
   Args,
   | 'locale'
+  | 'panel'
   | 'editableSchedule'
   | 'example'
   | 'initialMode'
@@ -1091,6 +1096,10 @@ function Fixture({
 >) {
   const t = useMessages()
   const formatCount = useCountFormat()
+  const focus = useListFocus()
+  const [opened, setOpened] = useState<number | undefined>(
+    panel ? 0 : undefined,
+  )
   const linking = example === 'linking'
   const reschedule = example === 'reschedule' || linking
   const linked = example === 'dependencies' || reschedule
@@ -1413,6 +1422,14 @@ function Fixture({
       pinned: 'start',
       cell: (row): CellContent => {
         countRender('title', row)
+        if (panel)
+          return {
+            kind: 'link',
+            text: scheduledBar(row).title,
+            onOpen: () => {
+              setOpened(row)
+            },
+          }
         return {
           kind: 'text',
           text: scheduledBar(row).title,
@@ -1751,6 +1768,12 @@ function Fixture({
             rowKind="item"
             label={t('timelinePlanTitle')}
             mode={mode}
+            opened={
+              opened === undefined
+                ? undefined
+                : { id: 'row-' + String(opened), index: opened + groupCount }
+            }
+            focusRef={panel ? focus.attach : undefined}
             tabPanelValue={mode}
             getRow={getItemRow}
             grid={gridConfig}
@@ -1774,6 +1797,29 @@ function Fixture({
         />
       )}
       {notice && <output>{notice}</output>}
+      {opened !== undefined && (
+        <OpenedPanel
+          title={scheduledBar(opened).title}
+          previous={
+            opened > 0
+              ? () => {
+                  setOpened(opened - 1)
+                }
+              : undefined
+          }
+          next={
+            opened < itemCount - 1
+              ? () => {
+                  setOpened(opened + 1)
+                }
+              : undefined
+          }
+          close={() => {
+            setOpened(undefined)
+            focus.focus()
+          }}
+        />
+      )}
       {example === 'loading' && (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -1835,6 +1881,7 @@ function DensitySwitch({
 }
 
 function TimelineExample({
+  panel,
   editableSchedule,
   theme,
   density,
@@ -1855,6 +1902,7 @@ function TimelineExample({
       <div className="min-w-0">
         <Scope theme={theme} density={current}>
           <Fixture
+            panel={panel}
             locale={locale}
             editableSchedule={editableSchedule}
             example={example}
@@ -2059,6 +2107,7 @@ export const EditableSchedule: Story = {
     ).toBeVisible()
   },
 }
+export const Opened: Story = { args: { example: 'plan-gantt', panel: true } }
 export const PlanGantt: Story = {
   args: { example: 'plan-gantt' },
   play: async ({ canvas, userEvent, args }) => {

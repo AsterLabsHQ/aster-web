@@ -14,7 +14,8 @@ import {
   type GridCommitErrorContext,
 } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
-import { Button, Inline, Input, Scope } from '@aster/ui'
+import { Button, Inline, Input, Scope, useListFocus } from '@aster/ui'
+import { OpenedPanel } from './opened-panel'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { useCallback, useState, type ReactNode } from 'react'
@@ -32,6 +33,7 @@ import {
 
 type Example =
   | 'work-items'
+  | 'opened'
   | 'grouped'
   | 'ranges'
   | 'bulk'
@@ -716,7 +718,13 @@ function Fixture({
     new Set(windowed ? [] : ['gridReview']),
   )
   const [loadedRows, setLoadedRows] = useState(new Set<number>())
-  const [opened, setOpened] = useState<number>()
+  const following = example === 'opened'
+  const [opened, setOpened] = useState<number | undefined>(
+    following ? 0 : undefined,
+  )
+  const [reverse, setReverse] = useState(false)
+  const focus = useListFocus()
+  const position = (index: number) => (reverse ? limit - 1 - index : index)
   const toggle = (id: string) => {
     const next = new Set(collapsed)
     if (next.has(id)) next.delete(id)
@@ -751,13 +759,24 @@ function Fixture({
       maxWidth: 560,
       rowHeader: true,
       pinned: 'start',
-      cell: (row) => ({
-        kind: 'link',
-        text: title(row),
-        onOpen: () => {
-          open(row)
-        },
-      }),
+      ...(following
+        ? {
+            sort: reverse ? ('descending' as const) : ('ascending' as const),
+            onSort: () => {
+              setReverse(!reverse)
+            },
+          }
+        : {}),
+      cell: (row) => {
+        countRender('title', row)
+        return {
+          kind: 'link',
+          text: title(row),
+          onOpen: () => {
+            open(row)
+          },
+        }
+      },
       edit: { kind: 'text', value: title },
     },
     {
@@ -786,11 +805,17 @@ function Fixture({
   ]
   const reading = fixtureColumns(t, example, title, record, open)
   const columns = (
-    example === 'editable'
-      ? editableColumns
-      : example === 'pickers'
-        ? [...reading.slice(0, 1), ...pickers.columns, ...reading.slice(7, 16)]
-        : reading
+    following
+      ? [...editableColumns, ...reading.slice(1, 7)]
+      : example === 'editable'
+        ? editableColumns
+        : example === 'pickers'
+          ? [
+              ...reading.slice(0, 1),
+              ...pickers.columns,
+              ...reading.slice(7, 16),
+            ]
+          : reading
   ).map((column) => ({
     ...column,
     width: widths.get(column.id) ?? column.width,
@@ -810,8 +835,9 @@ function Fixture({
   const rowCount =
     rows?.length ??
     (example === 'empty' ? 0 : limit - Number(edits.firstRemoved))
-  const resultKey =
-    example === 'editable'
+  const resultKey = following
+    ? example + String(reverse)
+    : example === 'editable'
       ? edits.props.resultKey
       : example === 'loading'
         ? example + String(limit)
@@ -825,7 +851,7 @@ function Fixture({
             .slice(start, end)
             .flatMap((row) => (row.kind === 'item' ? [row.id] : []))
         : Array.from({ length: end - start }, (_, i) =>
-            String(start + i + Number(edits.firstRemoved)),
+            String(position(start + i) + Number(edits.firstRemoved)),
           ),
     )
   const itemCount =
@@ -842,7 +868,8 @@ function Fixture({
     layoutRevision: [...collapsed].join(','),
     itemCount,
     getRow: storyRows('grid', (index) => {
-      if (windowed && !loadedRows.has(index)) return undefined
+      if ((windowed || following) && !loadedRows.has(index)) return undefined
+      if (following) return item(position(index))
       if (rows !== undefined) return rows.at(index)
       if (example === 'loading' && !loaded && index >= 50) return undefined
       return item(index + Number(edits.firstRemoved))
@@ -850,7 +877,7 @@ function Fixture({
     tree: example === 'tree',
     onRangeChange: (start, end) => {
       onRangeChange(start, end)
-      if (windowed) {
+      if (windowed || following) {
         setLoadedRows((current) => {
           const next = new Set(current)
           for (let index = start; index < end; index++) next.add(index)
@@ -949,8 +976,14 @@ function Fixture({
               editLabels={pickers.editLabels}
               canEdit={() => true}
             />
-          ) : example === 'editable' ? (
+          ) : example === 'editable' || following ? (
             <Grid
+              opened={
+                following && opened !== undefined
+                  ? { id: String(opened), index: position(opened) }
+                  : undefined
+              }
+              focusRef={following ? focus.attach : undefined}
               {...shared}
               {...selected}
               {...editing}
@@ -997,9 +1030,32 @@ function Fixture({
           </Button>
         </>
       )}
-      {opened !== undefined && (
-        <output>{t('gridOpened', { title: title(opened) })}</output>
-      )}
+      {opened !== undefined &&
+        (following ? (
+          <OpenedPanel
+            title={title(opened)}
+            previous={
+              position(opened) > 0
+                ? () => {
+                    open(opened - (reverse ? -1 : 1))
+                  }
+                : undefined
+            }
+            next={
+              position(opened) < rowCount - 1
+                ? () => {
+                    open(opened + (reverse ? -1 : 1))
+                  }
+                : undefined
+            }
+            close={() => {
+              setOpened(undefined)
+              focus.focus()
+            }}
+          />
+        ) : (
+          <output>{t('gridOpened', { title: title(opened) })}</output>
+        ))}
     </>
   )
 }
@@ -1073,6 +1129,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+export const Opened: Story = { args: { example: 'opened' } }
 export const WorkItems: Story = {
   args: { example: 'work-items' },
   play: async ({ canvas, userEvent, args, step }) => {

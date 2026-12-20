@@ -255,6 +255,8 @@
   "gridRecord": "WEB-{{id}}",
   "gridUnique": "{{title}} · {{record}}",
   "gridOpened": "已打开“{{title}}”",
+  "openedPrevious": "上一项",
+  "openedNext": "下一项",
   "gridMore_one": "+{{count, number}}",
   "gridMore_other": "+{{count, number}}",
   "gridMoreLabel_one": "还有 {{count, number}} 个选项",

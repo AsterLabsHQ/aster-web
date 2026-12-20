@@ -35,6 +35,7 @@ const galleries = [
 ].map((name) => 'foundation-' + name)
 const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   [
+    'opened',
     'board',
     'selection',
     'toolbar',
@@ -179,6 +180,10 @@ const smokeProbes = [
     'mounts',
     'toolbar',
     'loading',
+    'opened',
+    'opened-lanes',
+    'opened-drag',
+    'opened-columns',
   ].map((name) => 'board ' + name + ' @smoke'),
   ...[
     'calendar',
@@ -216,6 +221,15 @@ const smokeProbes = [
   ].map((name) => 'form ' + name + ' @smoke'),
   'motion @smoke',
   'motion-reduce @smoke',
+  'grid opened active @smoke',
+  'timeline opened active @smoke',
+  'grid opened @smoke',
+  'timeline opened @smoke',
+  'timeline opened mode @smoke',
+  'grid opened editing @smoke',
+  'grid opened reorder @smoke',
+  'grid opened row calls @smoke',
+  'timeline opened row calls @smoke',
   'grid horizontal row calls @smoke',
   'grid vertical row calls @smoke',
   'timeline horizontal row calls @smoke',
@@ -271,6 +285,8 @@ const gridStories = [
 ]
 const grid = existsSync('packages/grid/package.json')
   ? [
+      'grid-opened-light-comfortable-zh-CN',
+      'grid-opened-dark-compact-en',
       ...gridStories.flatMap((name) =>
         cells.map((cell) => 'grid-' + name + '-' + cell),
       ),
@@ -316,6 +332,8 @@ const timelineStories = [
 ]
 const timeline = existsSync('packages/timeline/package.json')
   ? [
+      'timeline-opened-light-comfortable-zh-CN',
+      'timeline-opened-dark-compact-en',
       ...timelineStories.flatMap((name) =>
         cells.map((cell) => 'timeline-' + name + '-' + cell),
       ),

@@ -17,6 +17,7 @@ const Option = memo(function Option({
   id,
   count,
   card,
+  opened,
   selected,
   active,
   showCheckbox,
@@ -36,6 +37,7 @@ const Option = memo(function Option({
   id: string
   count: number
   card: BoardCard | undefined
+  opened: boolean
   selected: boolean
   active: boolean
   showCheckbox: boolean
@@ -66,6 +68,7 @@ const Option = memo(function Option({
       id={id}
       count={count}
       selected={selected}
+      opened={opened}
       active={active}
       showCheckbox={showCheckbox}
       card={card}
@@ -138,6 +141,7 @@ export function CardList({
         index={index}
         id={prefix + String(index)}
         card={card}
+        opened={!!card && card.id === board.opened}
         selected={!!card && isSelected(selection, card.id)}
         pending={!!card && busy === card.id}
         dragging={!!card && drag.dragging?.has(card.id) === true}

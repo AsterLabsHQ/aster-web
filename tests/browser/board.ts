@@ -1898,7 +1898,114 @@ async function laneSelection(page: Page, book: string) {
   await placed(page, 5, /^Planned Ben 3$/, 2)
 }
 
+async function opened(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const observe = await observeRenders(page, true)
+  const column = await open(page, book, 'opened')
+  await card(page, 1).click()
+  const next = button(page, 'Next')
+  await expect(next).toBeVisible()
+  await next.focus()
+  await column.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 2
+  })
+  await expect(card(page, 2)).toHaveCount(0)
+  await next.press('Enter')
+  await expect(card(page, 2)).toBeInViewport({ ratio: 1 })
+  await expect(card(page, 2)).toHaveAttribute('aria-current', 'true')
+  await expect(next).toBeFocused()
+  await settleScroll(column)
+  const before = await observe()
+  expect(before.cards).toBeGreaterThan(0)
+  await next.press('Enter')
+  await expect(card(page, 3)).toHaveAttribute('aria-current', 'true')
+  await expect(card(page, 2)).not.toHaveAttribute('aria-current')
+  await expect(next).toBeFocused()
+  // The counter sees both BoardOption and its Card.
+  expect((await observe()).cards - before.cards).toBeLessThanOrEqual(4)
+  await button(page, 'Close').click()
+  await active(column, /^WEB-3\b/)
+  await page.keyboard.press('ArrowDown')
+  await active(column, /^WEB-4\b/)
+}
+
+async function openedColumns(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const first = await open(page, book, 'opened')
+  await first.press('End')
+  await active(first, /^WEB-4000\b/)
+  await page.keyboard.press('Enter')
+  const next = button(page, 'Next')
+  await expect(next).toBeVisible()
+  await settleScroll(first)
+  const source = await first.elementHandle()
+  const offset = await source.evaluate((el) => el.scrollTop)
+  expect(offset).toBeGreaterThan(0)
+  await next.press('Enter')
+  await expect(next).toBeFocused()
+  await expect(card(page, 4001)).toHaveAttribute('aria-current', 'true')
+  await expect(card(page, 4001)).toBeInViewport({ ratio: 1 })
+  expect(await source.evaluate((el) => el.isConnected && el.scrollTop)).toBe(
+    offset,
+  )
+  await button(page, 'Close').click()
+  const planned = list(page, /^Planned 7$/)
+  await active(planned, /^WEB-4001\b/)
+  await page.keyboard.press('ArrowDown')
+  await active(planned, /^WEB-4002\b/)
+}
+
+async function openedLanes(page: Page, book: string) {
+  await open(page, book, 'opened-lanes')
+  await card(page, 7).click()
+  const next = button(page, 'Next')
+  await next.press('Enter')
+  const strip = button(page, /^Expand Done /)
+  await expect(strip).toHaveAttribute('aria-current', 'true')
+  await expect(strip).toBeInViewport()
+  await expect(next).toBeFocused()
+  await next.press('Enter')
+  const lane = page.getByRole('button', { name: /^Cleo /, expanded: false })
+  await expect(lane).toHaveAttribute('aria-current', 'true')
+  await expect(lane).toBeInViewport({ ratio: 1 })
+  await expect(card(page, 9)).toHaveCount(0)
+  await expect(strip).not.toHaveAttribute('aria-current')
+  await expect(next).toBeFocused()
+  await button(page, 'Close').click()
+  await expect(lane).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  await active(list(page, /^In progress Cleo /), /^WEB-9\b/)
+}
+
+async function openedDrag(page: Page, book: string) {
+  const column = await open(page, book, 'opened')
+  await card(page, 1).click()
+  const next = button(page, 'Next')
+  await expect(next).toBeVisible()
+  await beginDrag(page, 1)
+  await moveTo(page, 2)
+  await expect(picture(page)).toBeVisible()
+  await next.dispatchEvent('click')
+  await next.dispatchEvent('click')
+  await expect(card(page, 3)).toHaveAttribute('aria-current', 'true')
+  await active(column, /^WEB-1\b/)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await active(column, /^WEB-3\b/)
+}
+
 export const boardFlows = {
+  opened,
+  'opened-columns': openedColumns,
+  'opened-lanes': openedLanes,
+  'opened-drag': openedDrag,
   linePaint,
   laneLinePaint,
   laneMenuSelection,

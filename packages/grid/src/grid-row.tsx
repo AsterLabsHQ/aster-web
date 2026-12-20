@@ -114,6 +114,7 @@ type Header<Row> = {
 }
 
 type RowProps<Row> = Cells<Row> & {
+  opened: boolean
   Subscribe: FunctionComponent<{
     selector: (state: { rowSelection: Record<string, boolean> }) => boolean
     children: (selected: boolean) => ReactNode
@@ -580,6 +581,7 @@ function DataRow<Row>(props: RowProps<Row>) {
         <RangeRow selection={rangeSelection} row={index}>
           {(band) => (
             <GridRow
+              opened={props.opened}
               index={index}
               ref={measure}
               kind={display?.kind}

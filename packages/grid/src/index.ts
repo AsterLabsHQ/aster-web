@@ -16,6 +16,7 @@ export { useGridSearch } from './person-search'
 export { Grid } from './grid'
 export { useMountedRows } from './mounted-rows'
 export {
+  createOpenedTracker,
   mountedIndices,
   overscan,
   windowRange,

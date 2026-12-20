@@ -137,6 +137,7 @@ export function triggerDomId(prefix: string, row: number, barId: string) {
 }
 
 type Position = {
+  opened?: boolean | undefined
   index: number
   start: number
   active: boolean
@@ -158,9 +159,11 @@ export const RowSurface = memo(function RowSurface({
   index,
   size,
   active,
+  opened,
 }: Position) {
   return (
     <TimelineRowSurface
+      opened={opened}
       ref={positionRow(start, height)}
       index={index}
       size={size}
@@ -170,6 +173,7 @@ export const RowSurface = memo(function RowSurface({
 })
 
 export function RowCells({
+  opened,
   start,
   height,
   index,
@@ -192,6 +196,7 @@ export function RowCells({
   }
   return (
     <TimelineRowPart
+      opened={opened}
       ref={measure}
       index={index}
       label={label}

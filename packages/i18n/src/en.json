@@ -255,6 +255,8 @@
   "gridRecord": "WEB-{{id}}",
   "gridUnique": "{{title}} · {{record}}",
   "gridOpened": "Opened {{title}}",
+  "openedPrevious": "Previous",
+  "openedNext": "Next",
   "gridMore_one": "+{{count, number}}",
   "gridMore_other": "+{{count, number}}",
   "gridMoreLabel_one": "{{count, number}} more option",

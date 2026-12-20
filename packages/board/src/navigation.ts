@@ -164,5 +164,16 @@ export function navigation(
         return
     }
   }
-  return { at, cell, reconcile, step }
+  function opened(id: string | undefined): Active | undefined {
+    if (id === undefined) return
+    const found = locateCard(id)
+    if (!found) return
+    const column = columns.find((c) => c.id === found.columnId)
+    if (!column) return
+    if (lanes?.find((lane) => lane.id === found.laneId)?.collapsed === true)
+      return laneHeader(found)
+    if (column.collapsed) return { columnId: column.id, index: -1, id }
+    return { ...found, id }
+  }
+  return { at, cell, reconcile, step, opened }
 }

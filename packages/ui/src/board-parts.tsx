@@ -8,6 +8,7 @@ import { cva } from 'class-variance-authority'
 import {
   createContext,
   useContext,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -28,7 +29,7 @@ import {
 } from './cell-value'
 import { position } from './edge-scroll'
 import { Glyph } from './glyph'
-import { BulkSpace, GridCheckbox, GridValue } from './grid-parts'
+import { BulkSpace, GridCheckbox, GridValue, useListFocus } from './grid-parts'
 import { useHoverGuard } from './hover-guard'
 import { IconButtonControl } from './icon-button'
 import { MenuAction, MenuGroup, MenuSeparator } from './menu'
@@ -372,6 +373,7 @@ type WindowPartProps = Part & { flow: boolean } & (
         role: 'option'
         label: string | undefined
         loading: boolean
+        opened: boolean
         active: boolean
         selected: boolean
         count: number
@@ -417,6 +419,7 @@ function WindowPart(part: WindowPartProps) {
       aria-posinset={part.index + 1}
       aria-setsize={part.count}
       aria-selected={part.selected}
+      aria-current={part.opened || undefined}
       className={cardSpace({ density, position, loading })}
     >
       {part.children}
@@ -426,8 +429,18 @@ function WindowPart(part: WindowPartProps) {
 
 type FocusRef = (focus: (() => void) | null) => void
 
-function focusPart(focusRef: FocusRef) {
+function useFocusPart(
+  focusRef: FocusRef,
+  returnRef: Ref<HTMLElement> | undefined,
+) {
+  const { node, attach } = useListFocus()
+  useImperativeHandle<HTMLElement | null, HTMLElement | null>(
+    returnRef,
+    () => node,
+    [node],
+  )
   return (element: HTMLElement | null) => {
+    if (returnRef) attach(element)
     focusRef(
       element
         ? () => {
@@ -450,6 +463,8 @@ export function BoardColumnFrame({
   forbidden,
   scrollRef,
   focusRef,
+  returnRef,
+  opened,
   column,
   active,
   activeDescendant,
@@ -466,6 +481,8 @@ export function BoardColumnFrame({
   current?: boolean
   scrollRef?: (element: HTMLDivElement | null) => void
   focusRef: FocusRef
+  returnRef?: Ref<HTMLElement> | undefined
+  opened: boolean
   column: BoardColumnData
   active: boolean
   activeDescendant: string | undefined
@@ -504,7 +521,7 @@ export function BoardColumnFrame({
   const [inside, setInside] = useState(false)
   const within = useContext(laneFocus)
   const headerTabIndex = (active && inside) || (current && within) ? 0 : -1
-  const bindElement = focusPart(focusRef)
+  const bindElement = useFocusPart(focusRef, active ? returnRef : undefined)
 
   function attachList(element: HTMLDivElement | null) {
     scrollRef?.(element)
@@ -536,6 +553,8 @@ export function BoardColumnFrame({
       {collapsed ? (
         <Button
           ref={attachStrip}
+          data-board-strip=""
+          aria-current={opened || undefined}
           data-forbidden={forbidden ? '' : undefined}
           onFocus={listFocus}
           onBlur={blur}
@@ -674,6 +693,7 @@ export function BoardSpace({
 type BoardFocus = {
   active: boolean
   focusRef: FocusRef
+  returnRef?: Ref<HTMLElement> | undefined
   onFocus: () => void
   onBlur: () => void
 }
@@ -687,6 +707,8 @@ export function BoardLaneFrame({
   active,
   forbidden,
   focusRef,
+  returnRef,
+  opened,
   onFocus,
   onBlur,
   onToggle,
@@ -696,6 +718,7 @@ export function BoardLaneFrame({
   BoardFocus & {
     index: number
     lane: BoardColumnData
+    opened: boolean
     current: boolean
     labels: BoardLabels
     forbidden: boolean
@@ -703,6 +726,7 @@ export function BoardLaneFrame({
     onAdd: (() => void) | undefined
   }) {
   const within = useContext(laneFocus)
+  const bindElement = useFocusPart(focusRef, active ? returnRef : undefined)
   const { title, mark, collapsed, addable } = lane
   const count = labels.count(lane.count)
   const name = [title, count].join(' ')
@@ -720,7 +744,8 @@ export function BoardLaneFrame({
             className="sticky left-4 flex h-full w-max max-w-72 items-center gap-1 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
           >
             <Button
-              ref={focusPart(focusRef)}
+              ref={bindElement}
+              aria-current={opened || undefined}
               tabIndex={active ? 0 : -1}
               onFocus={onFocus}
               onBlur={onBlur}
@@ -781,6 +806,7 @@ export function BoardCell({
   active,
   activeDescendant,
   focusRef,
+  returnRef,
   onFocus,
   onBlur,
   forbidden,
@@ -802,6 +828,7 @@ export function BoardCell({
   function blur(event: FocusEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) onBlur()
   }
+  const bindElement = useFocusPart(focusRef, active ? returnRef : undefined)
   return (
     <div
       ref={ref}
@@ -818,7 +845,7 @@ export function BoardCell({
         : column.count > 0 && (
             <>
               <WindowPart
-                ref={focusPart(focusRef)}
+                ref={bindElement}
                 role={roles.column}
                 flow
                 label={label}
@@ -841,6 +868,7 @@ export function BoardMore({
   label,
   active,
   focusRef,
+  returnRef,
   onFocus,
   onBlur,
   onClick,
@@ -849,10 +877,11 @@ export function BoardMore({
   label: string
   onClick: () => void
 }) {
+  const bindElement = useFocusPart(focusRef, active ? returnRef : undefined)
   return (
     <div ref={ref} data-board-more="">
       <Button
-        ref={focusPart(focusRef)}
+        ref={bindElement}
         tabIndex={active ? 0 : -1}
         onFocus={onFocus}
         onBlur={onBlur}
@@ -881,7 +910,10 @@ const surface = cva(
   {
     variants: {
       density: { comfortable: 'gap-2 p-3', compact: 'gap-1.5 p-2' },
-      selected: { true: 'bg-selected', false: 'border-border bg-card' },
+      selected: {
+        true: 'bg-selected hover:bg-selected-hover',
+        false: 'border-border bg-card',
+      },
       theme: { light: '', dark: '' },
       dragging: { true: 'opacity-40' },
     },
@@ -1106,6 +1138,7 @@ export function BoardOption({
   index,
   count,
   selected,
+  opened,
   active,
   showCheckbox,
   card,
@@ -1123,6 +1156,7 @@ export function BoardOption({
   index: number
   count: number
   selected: boolean
+  opened: boolean
   active: boolean
   showCheckbox: boolean
   card: BoardCardData | undefined
@@ -1136,6 +1170,7 @@ export function BoardOption({
       role={roles.card}
       flow={flow}
       loading={card === undefined}
+      opened={opened}
       ref={ref}
       id={id}
       index={index}

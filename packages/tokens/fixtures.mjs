@@ -256,6 +256,7 @@ export function fixtures(palette, themes) {
     'scrollbarThumbHover',
     'gridRangeOutline',
     'boardSelection',
+    'openedItem',
     'boardBorder',
     'boardFocus',
     'gridEditingOutline',

@@ -70,11 +70,13 @@ export function ViewFrame({
   narrow,
   edgeToEdge,
   toolbar,
+  footer,
   children,
 }: {
   narrow?: boolean
   edgeToEdge?: boolean
   toolbar?: ReactNode
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -91,6 +93,7 @@ export function ViewFrame({
         toolbar
       )}
       <div className="min-h-0 flex-1">{children}</div>
+      {footer}
     </div>
   )
 }

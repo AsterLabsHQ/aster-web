@@ -1,6 +1,7 @@
 import {
   useCallback,
   useMemo,
+  useReducer,
   useEffectEvent,
   useLayoutEffect,
   useState,
@@ -8,6 +9,7 @@ import {
 } from 'react'
 import {
   clearSelection,
+  createOpenedTracker,
   selectAll,
   setRows,
   selectedCount,
@@ -124,12 +126,23 @@ function useMoves(source: BoardProps) {
   return { board, waiting, reveal, submit, returned, message, finish }
 }
 
+type Navigation = {
+  cursor: Active | undefined
+  limits: ReadonlyMap<string, number>
+}
+
+function navigate(state: Navigation, change: Partial<Navigation>): Navigation {
+  return { ...state, ...change }
+}
+
 function Result({
   board: source,
   focused,
+  follow,
 }: {
   board: BoardProps
   focused: ReturnType<typeof focusState>
+  follow: ReturnType<typeof createOpenedTracker>
 }) {
   const moves = useMoves(source)
   const { board, waiting, returned, message } = moves
@@ -142,23 +155,27 @@ function Result({
     bulkBar,
   } = board
   const [session] = useState(createSession)
-  const [cursor, setCursor] = useState<Active>()
-  const [savedLimits, setLimits] = useState<ReadonlyMap<string, number>>(
-    () => new Map(),
-  )
+  const [{ cursor, limits: savedLimits }, dispatch] = useReducer(navigate, {
+    cursor: undefined,
+    limits: new Map<string, number>(),
+  })
   let limits = savedLimits
-  if (cursor?.id !== undefined && moves.reveal?.id === cursor.id) {
+  if (
+    cursor?.id !== undefined &&
+    (moves.reveal?.id === cursor.id || board.opened === cursor.id)
+  ) {
     const at = locateCard(cursor.id)
     if (at?.laneId !== undefined) {
       const key = listKey(at)
       const limit = limits.get(key) ?? firstBatch
       if (at.index >= limit) {
         limits = new Map(limits).set(key, at.index + 1)
-        setLimits(limits)
+        dispatch({ limits })
       }
     }
   }
   const nav = navigation(board, limits)
+  const opened = nav.opened(board.opened)
   const active = nav.reconcile(cursor)
   if (
     cursor?.id !== active?.id ||
@@ -167,7 +184,7 @@ function Result({
     cursor?.laneId !== active?.laneId ||
     cursor?.part !== active?.part
   )
-    setCursor(active)
+    dispatch({ cursor: active })
   const current = columns.findIndex((c) => c.id === active?.columnId)
 
   const total = columns.reduce((sum, c) => sum + c.count, 0)
@@ -256,12 +273,12 @@ function Result({
     if (port) port.reveal(target.index)
     else session.defer({ columnId: target.columnId, index: target.index })
   }
-  function move(target: Active) {
+  function move(target: Active, focus = true, nextLimits = limits) {
     session.defer()
-    focused.enter()
-    setCursor(target)
+    if (focus) focused.enter()
+    dispatch({ cursor: target, limits: nextLimits })
     reveal(target)
-    focused.restore(session.focus.get(focusKey(target)))
+    if (focus) focused.restore(session.focus.get(focusKey(target)))
   }
   function onReady(list: BoardList) {
     const pending = session.pending()
@@ -297,7 +314,7 @@ function Result({
         ? active
         : nav.at({ columnId: column.id }, 0)
     if (!header || column.collapsed || !column.count) {
-      if (active?.columnId !== column.id) setCursor(target)
+      if (active?.columnId !== column.id) dispatch({ cursor: target })
       reveal(target)
     }
   }
@@ -351,7 +368,7 @@ function Result({
       return
     }
     focused.enter()
-    setCursor(target)
+    dispatch({ cursor: target })
     focused.restore(session.focus.get(focusKey(target)))
   }
   function submit(next: Submission) {
@@ -384,6 +401,15 @@ function Result({
       reveal(active)
     }
   })
+  const blocked = !range || !opened || drag.dragging !== undefined
+  const followOpened = useEffectEvent(() => {
+    if (!opened || active?.id === board.opened) return
+    session.setAnchor()
+    move(opened, false)
+  })
+  useLayoutEffect(() => {
+    if (follow(board.opened, blocked)) followOpened()
+  }, [follow, board.opened, blocked])
   useLayoutEffect(() => {
     if (moves.reveal) restoreMoved(moves.reveal.id)
   }, [moves.reveal])
@@ -503,8 +529,11 @@ function Result({
   }
   function showMore(list: BoardList) {
     const { size } = nav.cell(list)
-    setLimits(new Map(limits).set(listKey(list), size + nextBatch))
-    move({ ...list, index: size, id: getCard(list, size)?.id })
+    move(
+      { ...list, index: size, id: getCard(list, size)?.id },
+      true,
+      new Map(limits).set(listKey(list), size + nextBatch),
+    )
   }
   function enterLane(target: Active) {
     focused.enter()
@@ -522,6 +551,7 @@ function Result({
         sourceReport={source.onRangeChange}
         drag={drag}
         column={column}
+        opened={opened?.columnId === column.id}
         session={session}
         current={isCurrent}
         active={isCurrent && active ? active.index : -1}
@@ -582,6 +612,7 @@ function Result({
             drag={drag}
             sourceReport={source.onRangeChange}
             active={active}
+            opened={opened}
             items={view.items}
             limits={limits}
             selected={selected}
@@ -612,5 +643,13 @@ function Result({
 
 export function Board(props: BoardProps) {
   const [focused] = useState(focusState)
-  return <Result key={props.resultKey} board={props} focused={focused} />
+  const [follow] = useState(createOpenedTracker)
+  return (
+    <Result
+      key={props.resultKey}
+      board={props}
+      focused={focused}
+      follow={follow}
+    />
+  )
 }

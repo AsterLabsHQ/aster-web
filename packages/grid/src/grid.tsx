@@ -28,6 +28,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -87,7 +88,13 @@ import {
   setRowY,
   setSpacerWidth,
 } from './geometry'
-import { navigate, overscan, windowRange, type Cell } from './navigation'
+import {
+  createOpenedTracker,
+  navigate,
+  overscan,
+  windowRange,
+  type Cell,
+} from './navigation'
 import type {
   DisplayRow,
   GridCommit,
@@ -234,6 +241,11 @@ function useGrid<Row>(props: SurfaceProps<Row>) {
   const editSession = editingState.session
   const ownFocus = useGridFocus()
   const root = embedded?.tableFocus ?? ownFocus
+  useImperativeHandle<HTMLElement | null, HTMLElement | null>(
+    props.focusRef,
+    () => root.node,
+    [root.node],
+  )
   const bulkProbe = useObservedRef<HTMLDivElement>()
   const bulkHeight = useRect(bulkProbe.node).height
   const handle = useHandleFocus()
@@ -857,16 +869,52 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     checkCommitErrors()
   })
 
+  function revealActive(row: number) {
+    if (row >= 0) axis.scrollToIndex(row, 'auto')
+    else axis.scrollToOffset(0)
+    if (activeColumn >= firstScrolling)
+      horizontal.axis.scrollToIndex(activeColumn - firstScrolling, 'auto')
+  }
+
   function onTableFocus() {
     if (editSession.status === 'editing') {
       dispatchEdit({ type: 'reenter-grid' })
       return
     }
-    if (activeRow >= 0) axis.scrollToIndex(activeRow, 'auto')
-    else axis.scrollToOffset(0)
-    if (activeColumn >= firstScrolling)
-      horizontal.axis.scrollToIndex(activeColumn - firstScrolling, 'auto')
+    revealActive(activeRow)
   }
+
+  const [ownFollow] = useState(createOpenedTracker)
+  const followOpened = embeddedConfig?.followOpened ?? ownFollow
+  const editingSchedule = embeddedConfig?.editingSchedule === true
+  const { opened } = props
+  const height = embeddedConfig?.sharedVertical.visibleHeight ?? visibleHeight
+  const follow = useEffectEvent(() => {
+    const blocked =
+      editingSchedule ||
+      editSession.status === 'editing' ||
+      height <= 0 ||
+      view.count !== rowCount
+    if (
+      !followOpened(opened?.id, blocked) ||
+      !opened ||
+      opened.index === activeRow
+    )
+      return
+    interruptDrag()
+    updateCursor(opened.index, activeColumn)
+    revealActive(opened.index)
+  })
+  useLayoutEffect(() => {
+    follow()
+  }, [
+    opened?.id,
+    editSession.status,
+    editingSchedule,
+    height,
+    view.count,
+    rowCount,
+  ])
 
   function handleInvalidGridPointerDown() {
     dispatchEdit({ type: 'reenter-grid' })
@@ -1327,6 +1375,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
         return (
           <MountedRow
             key={rowKey}
+            opened={display?.kind === 'item' && display.id === opened?.id}
             actions={actions}
             embedded={embedded}
             tree={tree}

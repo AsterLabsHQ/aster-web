@@ -75,6 +75,7 @@ export function detailFor(
 }
 
 type Props = {
+  opened: boolean
   size: TimelineRow['kind']
   index: number
   active: boolean
@@ -120,6 +121,7 @@ type Props = {
 }
 export const ItemRow = memo(function ItemRow({
   index,
+  opened,
   active,
   start,
   row,
@@ -352,6 +354,7 @@ export const ItemRow = memo(function ItemRow({
   }
   return (
     <RowCells
+      opened={opened}
       start={start}
       height={undefined}
       index={index}

@@ -223,6 +223,7 @@ function Cards({
 }
 export function Column(
   props: ColumnProps & {
+    opened: boolean
     x: number
     onFocus: (column: BoardColumn, header: boolean) => void
     onBlur: () => void
@@ -263,6 +264,8 @@ export function Column(
       column={column}
       scrollRef={scroll.attach}
       focusRef={bindFocus}
+      returnRef={board.focusRef}
+      opened={props.opened}
       active={current}
       activeDescendant={active < 0 ? undefined : prefix + String(active)}
       labels={board.labels}

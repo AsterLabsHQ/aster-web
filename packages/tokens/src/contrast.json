@@ -8,7 +8,7 @@
   "text": {
     "minimum": 4.5,
     "families": ["option"],
-    "statusOn": ["fields", "rows", "selected"],
+    "statusOn": ["fields", "rows", "selected", "selected-hover"],
     "on": {
       "foreground": [
         "fields",
@@ -26,14 +26,15 @@
         "navigation",
         "timeline",
         "accent",
-        "selected"
+        "selected",
+        "selected-hover"
       ],
       "link": ["fields", "rows", "selected"],
       "selected-foreground": ["fields", "rows"],
       "placeholder": ["fields"],
       "popover-foreground": ["accent"],
       "destructive-text": ["accent", "muted", "muted-hover"],
-      "card-foreground": ["selected"],
+      "card-foreground": ["selected", "selected-hover"],
       "card": ["foreground"]
     }
   },
@@ -116,15 +117,25 @@
       ],
       "gridRangeOutline": ["ring", "card", "rows", "selected"],
       "boardSelection": ["selected-foreground", "selected", "background"],
+      "openedItem": [
+        "selected-foreground",
+        "card",
+        "rows",
+        "selected",
+        "selected-hover",
+        "muted",
+        "muted-hover",
+        "accent"
+      ],
       "boardBorder": ["primary", "background"],
-      "boardFocus": ["ring", "card", "selected"],
+      "boardFocus": ["ring", "card", "selected", "selected-hover"],
       "gridEditingOutline": ["ring", "fields", "rows"],
       "gridInvalidOutline": ["invalid", "fields", "rows", "selected"],
       "gridPendingDot": ["info-text", "fields", "rows", "selected"]
     },
     "on": {
       "input": ["fields", "rows"],
-      "selected-foreground": ["border"],
+      "selected-foreground": ["border", "muted", "muted-hover", "accent"],
       "faint-foreground": ["fields", "rows", "sidebar", "accent"],
       "ring": [
         "fields",
@@ -133,7 +144,8 @@
         "timeline",
         "accent",
         "muted",
-        "selected"
+        "selected",
+        "selected-hover"
       ],
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
