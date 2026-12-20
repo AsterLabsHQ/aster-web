@@ -353,7 +353,8 @@ type CheckboxProps = (
 ```
 
 - Wraps Base UI Checkbox (`Checkbox.Root` and `Checkbox.Indicator`), mapping `checked === 'indeterminate'` to Base UI's `indeterminate` prop and styling via `data-checked`, `data-indeterminate` and `data-disabled`. The input border contrasts with background, card, popover, sunken, hovered rows and selected rows. The root is 24 × 24 with a `size-4 rounded-xs border border-input bg-card` inner box.
-  - Checked and indeterminate: `bg-primary border-input text-primary-foreground`, with the `Check` or `Minus` glyph at `xs`.
+  - Checked and indeterminate: `bg-primary border-primary text-primary-foreground`, one solid shape without a gray edge. The `Check` or `Minus` glyph is `xs` with stroke 3, because a thin glyph fades on a fill.
+  - Pointer over an empty box: `border-primary bg-selected`.
   - Focus-visible: `ring`.
   - Disabled: reduced opacity and `cursor-not-allowed`.
 - The clickable area is at least 24 × 24, even when the label is hidden.

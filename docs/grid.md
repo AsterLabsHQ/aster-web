@@ -150,7 +150,7 @@ The caller owns everything else through these props.
 
 Provide `tree` for hierarchical windows so semantics persist when the rendered rows contain only top-level leaves. The leading column combines selection and the optional one-based display number. The caller supplies the header, number and badge formatters, separate count labels with plural forms, and all resize menu labels. The title stays pinned after the leading column, followed by any other explicitly pinned columns.
 
-The leading column uses compact padding and a select-all checkbox named by `selectAllLabel`. It is at least 40 px wide. A measured sample includes the checkbox slot, gap, padding and the largest row number formatted by the caller. This width also accounts for the divider and pixel rounding. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
+The leading column uses compact padding and a select-all checkbox named by `selectAllLabel`. It is at least 40 px wide. The row number and the checkbox share one slot, so nothing moves when one replaces the other. The slot is as wide as the checkbox or the largest row number formatted by the caller, whichever is wider. A measured sample includes this slot and the padding. This width also accounts for the divider and pixel rounding. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
 
 ### Layout and visuals
 

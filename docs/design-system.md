@@ -92,7 +92,9 @@ Rules:
 
 Rules:
 
-- One brand color, indigo. Do not introduce a second one.
+- One brand color, violet. Do not introduce a second one.
+- The brand steps: `#684aff` fills a primary button, a checked box and the focus outline. `#efebff` is the selected fill, with `#5535dc` for text on it. In the dark theme the fill stays `#684aff`, the selected fill is `#2c2552`, and text, links and the outline are `#a899ff`.
+- A work item type keeps its own color when the brand changes. The iteration icon stays indigo, `#4b5bdc`.
 - Color never carries meaning alone. Tags carry text. Overdue cells say "延期 2 天", not just red. Priority shows its label.
 - No gradients, glows or colored shadows.
 
@@ -253,7 +255,7 @@ Panels on `shell` use a `border`, not a shadow.
   | `md` | 16     | Default                                    |
   | `lg` | 18     | The rail                                   |
 
-  Every size uses stroke 2 on the 24 grid. Icons use `currentColor`.
+  Every size uses stroke 2 on the 24 grid. Only the glyph in a checked box uses stroke 3. Icons use `currentColor`.
 
 - Decorative icons are `aria-hidden`. Icon-only buttons need a translated `aria-label`.
 - Do not use other icon sets, icon fonts, emoji or copied SVG in product UI. The logo lives inside `@aster/ui`.
@@ -360,7 +362,7 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 - Rows are `--row-h` tall with `border-subtle` row and column lines. Group and tree expand toggles rotate a single `ChevronRight` 90° when expanded while rows appear instantly.
 - Hover is `table-row-hover`. The selected row is `table-row-selected`. The active cell has a 2 px inset `ring` outline.
 - Cell ranges use `selected` over plain, hovered and selected rows. The anchor keeps its row fill and its 2 px outline inside the 1 px `ring` range boundary. Close the boundary on each side of a group row. Pinned and scrolling cells meet without a gap. A standalone editable grid shows a square `ring` handle inside the lower right corner of a range or a single editable active cell. Hide it during editing and in the timeline. The 14 × 14 px target leaves the edit arrow accessible. `Ctrl` + `D` fills down without using the handle. Use a dashed outline for the rows a fill would change. Float the name lookup status and Cancel button at the bottom of the grid.
-- The first column holds the checkbox and the row number. The title column is the row header.
+- The first column holds the row number and the checkbox in one place. The number shows at rest. The checkbox takes its place while the pointer is over the row, while the row is selected and while its cell is active in a focused table. So a long list is not a column of empty boxes. Without a fine pointer the checkbox always shows. The select-all box in the header always shows. The title column is the row header.
 
 **Cell renderers**
 
