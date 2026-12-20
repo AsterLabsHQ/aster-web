@@ -1,0 +1,162 @@
+# The board
+
+This document specifies the board: work items as cards in columns. It sits under the [view toolbar](view-query.md), like the table and the Gantt view.
+
+## Decisions
+
+- **Columns are the first level of grouping of the view.** The caller delivers them in the order of the field: workflow nodes, options or people. Nobody reorders columns by hand, so a board and a table of the same view agree.
+- **The server decides every move.** The board reports what a person asked for, shows it as pending and then shows the result. It never assumes that a workflow step succeeded.
+- **Each column loads its own window.** A column with 4,000 cards costs as much as one with 40.
+- **A card shows, the detail drawer edits.** A card has no buttons of its own. This keeps it quiet, and a screen reader can read it as one option.
+- **Three parts.** B1: reading, keyboard and selection. B2: moving cards. B3: swimlanes. Each part is complete in itself, and no part leaves a placeholder for the next.
+
+## Package
+
+`@aster/board` in `packages/board` holds the board. It may import `react`, `@aster/ui`, `@aster/tokens` and `@aster/grid`. From the grid it takes the selection model, `useWindow` and the mounted-row cache, as the timeline does. It is a heavy package: the application loads it on demand.
+
+Parts without product meaning live in `@aster/ui`: the card, the column frame and the collapsed strip.
+
+## B1: reading
+
+### Interface
+
+```ts
+type BoardColumn = {
+  readonly id: string
+  readonly title: string
+  readonly mark?:
+    | { readonly kind: 'option'; readonly hue: OptionHue }
+    | { readonly kind: 'icon'; readonly icon: IconName }
+    | ({ readonly kind: 'person' } & GridPerson)
+    | undefined
+  readonly count: number // all cards of the column, loaded or not
+  readonly limit?: number | undefined // work in progress
+  readonly collapsed: boolean
+  readonly addable: boolean
+}
+
+type BoardFact = Exclude<CellContent, { kind: 'link' } | { kind: 'empty' }>
+
+type BoardCard = {
+  readonly id: string
+  readonly key: string // "WEB-12"
+  readonly title: string
+  readonly type: WorkItemType
+  readonly priority?:
+    { readonly label: string; readonly hue: OptionHue } | undefined
+  readonly facts: readonly BoardFact[] // the fields that the view shows, in its order
+  readonly person?: GridPerson | undefined
+  readonly note?:
+    | { readonly text: string; readonly tone?: 'destructive' | 'warning' }
+    | undefined
+  readonly agentText?: string | undefined // set while an agent works on the item
+}
+
+type BoardProps = {
+  readonly label: string
+  readonly resultKey: string
+  readonly columns: readonly BoardColumn[]
+  readonly getCard: (columnId: string, index: number) => BoardCard | undefined // undefined: loading
+  readonly onRangeChange: (columnId: string, start: number, end: number) => void
+  readonly onOpen: (cardId: string) => void
+  readonly onColumnToggle: (columnId: string) => void
+  readonly onAdd?: ((columnId: string) => void) | undefined
+  readonly selection: GridSelection
+  readonly onSelectionChange: (selection: GridSelection) => void
+  readonly bulkBar?: GridBulkBar | undefined
+  readonly labels: BoardLabels
+}
+```
+
+Keep `getCard` stable while the data is unchanged, and replace it when cards load or change. A new `resultKey` means another result: the board returns to the start, drops the active card and keeps no measurements. `onRangeChange` has the contract of the grid: zero-based, half-open, only on a change, and `[0, 0)` for a column that is collapsed or scrolled out of the board.
+
+### Layout
+
+- **The board** fills its container and scrolls sideways. Columns are 288 px wide, 12 px apart, with 16 px before the first and after the last.
+- **A column** stands on `background` without a box. Its header has a fixed height and stays above the cards: the mark, the title at weight 500, the count, then Add and the collapse button. The title truncates, the count never does.
+- **The count** shows `count`, or `count / limit` when there is a limit. Over the limit it is `warning-text`, with a label that says so in words.
+- **A collapsed column** is a strip of 44 px with the mark, the count and the title in vertical writing. The whole strip is a button that opens the column.
+- **Cards** are 8 px apart on `card` with `border` and `rounded-md`, with 12 px of padding.
+  1. The type icon and the key in `muted-foreground`, and the priority as a `Tag` at the end.
+  2. The title in `text-body` at weight 500, at most two lines. A title that is cut shows in full in the shared tooltip.
+  3. The facts, as grid cells draw them, in one wrapping row. Without facts the row does not exist.
+  4. The avatar and the name, and the note at the end. A running agent shows its text in a `Tag` with the `Bot` icon in the row of facts.
+- **Compact density** takes 8 px of padding and 6 px between cards.
+- **States of a card:** hover uses `shadow-raised` at once. Selected uses the `selected` fill with a `primary` border. The active card has the 2 px `ring` outline only while the board has the focus.
+- **Loading** cards are skeletons of the estimated height. They never change the height of what is above the first visible card.
+- **An empty column** says "No items" in `muted-foreground` under its header.
+
+### Scrolling
+
+- Each column scrolls on its own, and the board scrolls sideways. The wheel over a column scrolls the column. With `Shift`, or with a sideways gesture, it scrolls the board.
+- Both directions are virtual. Columns use an overscan of one, cards an overscan of four. Cards are measured, because their height depends on the title and the facts.
+- A column that scrolls out of the board keeps its scroll position and its measurements until `resultKey` changes.
+- The window of a column takes its scroll element and its start from outside. With swimlanes the same window then runs inside the scroll element of the whole board.
+- Scrolling renders only the cards that enter, as in the grid. Nothing animates during a scroll.
+
+### Keyboard and accessibility
+
+The board is a `group` with its label. Each open column is a multi-select `listbox` named by its title and count. Each card is an `option` with `aria-posinset` and `aria-setsize` of the whole column. The focus is on the listbox, and `aria-activedescendant` names the active card.
+
+The board is one tab stop for the cards. `Shift+Tab` from there reaches the header buttons of the active column only.
+
+| Key                              | Action                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ArrowUp`, `ArrowDown`           | The card above or below                                                                               |
+| `ArrowLeft`, `ArrowRight`        | The card at the same height in the next column, the header of an empty column, or the collapsed strip |
+| `Home`, `End`                    | The first or last card of the column                                                                  |
+| `Ctrl+Home`, `Ctrl+End`          | The first card of the first column or the last card of the last column                                |
+| `PageUp`, `PageDown`             | One page of the column                                                                                |
+| `Enter`                          | Open the card, or open a collapsed column                                                             |
+| `Space`                          | Select or deselect the card                                                                           |
+| `Shift` + `ArrowUp`, `ArrowDown` | Extend the selection inside the column                                                                |
+| `Ctrl+A`                         | Select every card of the result                                                                       |
+| `Escape`                         | Clear the selection                                                                                   |
+
+- **Pointer:** a click opens the card. `Ctrl` or `Cmd` with a click selects it, `Shift` with a click extends inside the column. On hover, and while anything is selected, a checkbox takes the place of the type icon. It is for the pointer only and hidden from assistive technology, because `Space` does the same.
+- **The bulk bar** is the one of the grid, at the bottom of the board. It leaves the last card of every column reachable.
+- **Changes underneath:** the active card is remembered by id. When it leaves its column, the card that takes its place becomes active. When it moves to another column, it stays active there if that column is open.
+
+### Stories and tests
+
+- **Story `Board`:** five columns from the server of the view toolbar stories: one with 4,000 cards, one empty, one over its limit, one collapsed, all types, an agent and an overdue item.
+- **Story `WithToolbar`:** the view toolbar above the board, with the same query as the table story. The first group of the query gives the columns, and Status gives them when there is no group.
+- **Stories `Loading` and `Narrow`:** skeletons that resolve; a board of 480 px.
+- **Unit tests:** the neighbor at the same height, selection ranges, windows and range reports.
+- **Browser tests:** each key, the pointer rules, the scroll position of a column after it left the board, a collapsed column, a title that is cut, and one cost test: scrolling renders only the cards that enter.
+- **Pictures** in both themes: the board, selection with the bulk bar, the toolbar page, narrow.
+
+## B2: moving cards
+
+```ts
+type BoardMove = {
+  readonly cardIds: readonly string[]
+  readonly toColumn: string
+  readonly place:
+    | { readonly kind: 'sorted' }
+    | { readonly kind: 'start' | 'end' }
+    | { readonly kind: 'between'; readonly after?: string; readonly before?: string }
+}
+// added to BoardProps
+readonly moving?: {
+  readonly order: 'manual' | 'sorted' // sorted: a person chooses only the column
+  readonly targets: (
+    cardIds: readonly string[],
+    signal: SearchSignal,
+  ) => Promise<ReadonlyMap<string, { readonly reason: string } | 'allowed'>>
+  readonly onMove: (move: BoardMove) => void
+  readonly pending: ReadonlySet<string>
+  readonly labels: BoardMovingLabels
+}
+```
+
+- **A drag** starts after 4 px with a mouse or pen. On a touch screen a swipe scrolls, and a long press starts the drag. A picture of the card follows the pointer, with the number of cards when several move. The cards stay in their old place at reduced contrast.
+- **Manual order:** a line shows the place between two cards. **Sorted:** the whole column is outlined and says by what it is sorted.
+- **Forbidden columns** turn `sunken` as soon as the targets are known and give the reason under the pointer. A drop there sends nothing. Until the targets are known, every column accepts the drop, and the server decides.
+- **After the drop** the cards are at their new place, marked as pending, until the caller delivers new columns. A refusal moves them back over `duration-base`, and the caller explains it in a toast. A step that needs more input opens the caller's dialog. Closing the dialog moves the cards back.
+- **By keyboard:** `M` opens the menu "Move to" with the columns, their marks and the reasons. `Alt+ArrowUp` and `Alt+ArrowDown` move a card inside its column when the order is manual. The board avoids `Ctrl+Shift` and `Alt+Shift`, because Windows uses them to switch the input language.
+- **At the edges** the column scrolls up and down and the board sideways, with the shared edge-scroll helper. A collapsed column opens after 600 ms under the pointer.
+
+## B3: swimlanes
+
+The second level of grouping gives the lanes. A lane has a header across the board with its title, count and collapse button, and the same columns below. The whole board then has one scroll element, the column headers stay at its top, and lanes are virtual. A move to another lane changes both fields in one request.
