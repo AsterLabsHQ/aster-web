@@ -229,6 +229,14 @@ function literals(file, text) {
       declaration(call.arguments[0]) === name.start
     )
   }
+  function exportedFunction(tag, name) {
+    const fn = program.body.find(
+      (item) => item.declaration?.id?.name === name,
+    )?.declaration
+    return (
+      fn?.type === 'FunctionDeclaration' && declaration(tag) === fn.id.start
+    )
+  }
   function attribute(name, n, opening, site) {
     if (name?.toLowerCase() === 'translate') {
       if (
@@ -284,6 +292,36 @@ function literals(file, text) {
       control.name === 'AgentAvatar' &&
       name === 'size' &&
       n?.value === 'md'
+    )
+      return
+    if (
+      file === 'packages/ui/src/detail-drawer.tsx' &&
+      control?.from === './resize-handle' &&
+      control.name === 'PaneHandle' &&
+      name === 'side' &&
+      n?.value === 'start'
+    )
+      return
+    if (
+      file === 'packages/ui/src/resize-handle.tsx' &&
+      name === 'side' &&
+      n?.value === 'end' &&
+      exportedFunction(tag, 'PaneHandle')
+    )
+      return
+    if (
+      file === 'packages/ui/src/icon-button.tsx' &&
+      name === 'icon' &&
+      n?.value === 'X' &&
+      exportedFunction(tag, 'IconFace')
+    )
+      return
+    if (
+      file === 'packages/ui/src/foundations.tsx' &&
+      control?.from === './skeleton' &&
+      control.name === 'Skeleton' &&
+      ((name === 'shape' && ['text', 'block'].includes(n?.value)) ||
+        (name === 'size' && ['xs', 'sm'].includes(n?.value)))
     )
       return
     if (file === 'packages/ui/src/breadcrumb.tsx') {
@@ -530,7 +568,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 127, literals)
+checkPairs('messages', 136, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

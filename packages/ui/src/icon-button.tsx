@@ -1,4 +1,5 @@
 import { Toolbar } from '@base-ui/react/toolbar'
+import { Drawer } from '@base-ui/react/drawer'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
@@ -136,6 +137,21 @@ export function ToolbarIcon({
 export function IconButton(props: IconButtonProps) {
   const target = useRequestedFocus<HTMLButtonElement>(props.focusRequest)
   return <IconButtonControl action={props} attach={target} />
+}
+
+export function DrawerCloseIcon({ label }: { label: string }) {
+  return (
+    <BaseTooltip.Root>
+      <BaseTooltip.Trigger
+        render={<Drawer.Close />}
+        aria-label={label}
+        className={target}
+      >
+        <IconFace icon="X" />
+      </BaseTooltip.Trigger>
+      <TooltipPortal content={label} />
+    </BaseTooltip.Root>
+  )
 }
 
 export function IconButtonControl({

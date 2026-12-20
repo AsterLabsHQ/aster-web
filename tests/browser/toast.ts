@@ -349,6 +349,8 @@ async function swipe(page: Page, book: string) {
 }
 
 async function overlay(page: Page, book: string, kind: 'drawer' | 'dialog') {
+  if (kind === 'drawer')
+    await page.setViewportSize({ width: 1440, height: 800 })
   await openLasting(page, book, 'overlays')
   await button(page, 'Next toast').click()
   await button(page, 'Next toast').click()

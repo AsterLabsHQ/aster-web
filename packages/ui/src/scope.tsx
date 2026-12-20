@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -40,9 +41,26 @@ export function Scope({
   children: ReactNode
 }) {
   const host = useRef<HTMLDivElement>(null)
+  // A list can keep keyboard focus during a pointer press that opens an overlay.
+  const [pointer, setPointer] = useState(false)
+  function pointerDown() {
+    setPointer(true)
+  }
+  function keyDown() {
+    setPointer(false)
+  }
   return (
-    <div data-density={density} data-theme={theme}>
-      <div ref={host} data-overlay-host="" />
+    <div
+      data-density={density}
+      data-theme={theme}
+      onPointerDownCapture={pointerDown}
+      onKeyDownCapture={keyDown}
+    >
+      <div
+        ref={host}
+        data-overlay-host=""
+        data-pointer={pointer ? '' : undefined}
+      />
       <PortalHost.Provider value={host}>
         <ScopeTheme.Provider value={theme}>
           <ScopeDensity.Provider value={density}>

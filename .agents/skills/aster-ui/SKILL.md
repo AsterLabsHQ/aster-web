@@ -25,6 +25,7 @@ Use this skill to build or change anything a user sees in aster-web.
 - Use `NodeFlow` from `@aster/node-flow` for one item's workflow. Put actions in `NodeCard` and confirmations in `NodeOwners`. See `docs/node-flow.md`.
 - Use `AgentRunPanel` with `AgentPlan`, `AgentQuestion` and `AgentLog` for one run of an agent. See `docs/agent-run.md`.
 - Use `ConfirmDialog` before an action that a person cannot take back. Its title is a question, its button the verb of the action.
+- Use `DetailDrawer` from `@aster/ui` for work item details beside a list. Pass the list's `focusRef` as `returnFocus`. See `docs/detail-drawer.md`.
 - The result of an action that its own place does not show goes through `useToast`. Read "Toasts" in `docs/design-system.md` before you add one.
 
 ## Build inside `@aster/ui`

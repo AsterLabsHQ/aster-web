@@ -485,8 +485,17 @@ export function classes(
         basePart(receiver, 'Tooltip', 'Trigger') &&
         basePart(part, 'Menu', 'Item')
       )
-    if (!basePart(part, 'Toolbar', 'Button')) return false
     const hint = basePart(receiver, 'Tooltip', 'Trigger')
+    if (
+      file === 'packages/ui/src/icon-button.tsx' &&
+      hint &&
+      basePart(part, 'Drawer', 'Close')
+    )
+      return (
+        value.openingElement.selfClosing &&
+        value.openingElement.attributes.length === 0
+      )
+    if (!basePart(part, 'Toolbar', 'Button')) return false
     if (file === 'packages/ui/src/controls.tsx') return hint
     return (
       file === 'packages/ui/src/icon-button.tsx' &&

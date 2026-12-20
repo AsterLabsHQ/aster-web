@@ -32,6 +32,76 @@
     max-height: 3lh;
     overflow: hidden;
   }
+  [data-drawer-probe='min'] {
+    width: var(--shell-drawer-min);
+  }
+  [data-drawer-probe='initial'] {
+    width: var(--shell-drawer);
+  }
+  [data-drawer-probe='max'] {
+    width: var(--shell-drawer-max-fraction);
+  }
+  [data-detail-drawer] {
+    container: drawer / inline-size;
+    inset: 0;
+    transition-property: opacity, translate;
+    transition-duration: var(--aster-transition-duration-slow);
+    transition-timing-function: var(--aster-ease-enter);
+  }
+  @media (width >= theme(--breakpoint-lg)) {
+    [data-detail-drawer] {
+      inset: var(--shell-drawer-inset) var(--shell-drawer-inset)
+        var(--shell-drawer-inset) auto;
+    }
+  }
+  [data-detail-drawer][data-starting-style],
+  [data-detail-drawer][data-ending-style] {
+    opacity: 0;
+    translate: calc(6 * var(--spacing)) 0;
+  }
+  [data-detail-drawer][data-ending-style] {
+    pointer-events: none;
+    transition-duration: var(--aster-transition-duration-fast);
+    transition-timing-function: var(--aster-ease-exit);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-detail-drawer] {
+      transition-property: opacity;
+      transition-duration: var(--aster-transition-duration-fast);
+    }
+    [data-detail-drawer][data-starting-style],
+    [data-detail-drawer][data-ending-style] {
+      translate: none;
+    }
+  }
+  [data-drawer-header] {
+    height: var(--shell-header);
+  }
+  [data-drawer-header],
+  [data-drawer-footer] {
+    border-color: transparent;
+  }
+  [data-drawer-header]:has(+ [data-overflow-y-start]),
+  [data-overflow-y-end] + [data-drawer-footer] {
+    border-color: var(--border-subtle);
+  }
+  [data-drawer-body] {
+    transition-property: opacity;
+    transition-duration: var(--aster-transition-duration-fast);
+  }
+  @starting-style {
+    [data-detail-drawer][data-open]:not([data-starting-style])
+      [data-drawer-body] {
+      opacity: 0;
+    }
+  }
+  @container drawer (width >= theme(--container-field-list)) {
+    [data-field-list] > dl[data-columns='2'],
+    [data-drawer-fields] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   [data-node-action] {
     position: relative;
     max-width: 100%;
@@ -40,6 +110,7 @@
     max-width: 33%;
   }
   [data-agent-run],
+  [data-drawer-content],
   [data-flow-frame],
   [data-flow-panel] {
     contain: inline-size;
@@ -361,6 +432,10 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  [data-overlay-host][data-pointer] [data-detail-drawer]:focus {
+    outline: 0 none;
   }
 
   [data-grid-header] {

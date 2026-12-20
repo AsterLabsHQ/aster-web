@@ -35,6 +35,7 @@ export {
   type BoardFact,
 } from './board-parts'
 export { BoardReturn } from './board-return'
+export { DetailDrawer, type DetailDrawerProps } from './detail-drawer'
 export {
   FilterToolbar,
   type FilterToolbarTarget,

@@ -6,6 +6,35 @@
       "function f(AgentAvatar){return <AgentAvatar size=^'md'/>}"
     ]
   },
+  "packages/ui/src/detail-drawer.tsx": {
+    "prefix": "import {PaneHandle} from './resize-handle'\n",
+    "I18N-LITERAL <PaneHandle side='start'/>": [
+      "<PaneHandle side=^'end'/>",
+      "function f(PaneHandle){return <PaneHandle side=^'start'/>}"
+    ]
+  },
+  "packages/ui/src/resize-handle.tsx": {
+    "prefix": "export function PaneHandle(){}\n",
+    "I18N-LITERAL <PaneHandle side='end'/>": [
+      "<PaneHandle side=^'start'/>",
+      "function f(PaneHandle){return <PaneHandle side=^'end'/>}"
+    ]
+  },
+  "packages/ui/src/icon-button.tsx": {
+    "prefix": "export function IconFace(){}\n",
+    "I18N-LITERAL <IconFace icon='X'/>": [
+      "<IconFace icon=^'Save'/>",
+      "function f(IconFace){return <IconFace icon=^'X'/>}"
+    ]
+  },
+  "packages/ui/src/foundations.tsx": {
+    "prefix": "import {Skeleton} from './skeleton'\n",
+    "I18N-LITERAL <><Skeleton shape='text' size='xs'/><Skeleton shape='block' size='sm'/></>": [
+      "<Skeleton shape=^'Save'/>",
+      "<Skeleton size=^'Save'/>",
+      "function f(Skeleton){return <Skeleton shape=^'block'/>}"
+    ]
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "prefix": "import {Menu} from './menu'\n",
     "I18N-LITERAL <li aria-current='page'/>": [

@@ -46,6 +46,11 @@
     ]
   },
   "packages/ui/src/icon-button.tsx": {
+    "UI-STYLE import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';<Tooltip.Trigger render={<Drawer.Close/>}/>": [
+      "import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';function wrap(Drawer){return <Tooltip.Trigger ^render={<Drawer.Close/>}/>}",
+      "import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';function wrap(Tooltip){return <Tooltip.Trigger ^render={<Drawer.Close/>}/>}",
+      "import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';<Tooltip.Trigger ^render={<Drawer.Close disabled/>}/>"
+    ],
     "UI-STYLE import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger render={<Toolbar.Button/>}/>": [
       "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";<Tooltip.Trigger ^render={<button/>}/>",
       "import {Tooltip} from \"@base-ui/react/tooltip\";import {Toolbar} from \"@base-ui/react/toolbar\";function wrap(Toolbar){return <Tooltip.Trigger ^render={<Toolbar.Button/>}/>}"

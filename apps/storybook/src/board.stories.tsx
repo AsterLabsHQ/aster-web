@@ -32,6 +32,7 @@ import { expect, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
 import { formArgs, type FormArgs } from './form-examples'
 import { bulkActions, useRowSelection } from './grid-selection'
+import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
 import { StoryLocale } from './story-locale'
 import { useFields, useLabels } from './view-examples'
@@ -53,6 +54,7 @@ type Args = FormArgs & {
     | 'moving'
     | 'sorted'
     | 'lanes'
+    | 'detail'
     | 'opened'
     | 'opened-lanes'
 }
@@ -278,6 +280,7 @@ function useBoardSource(locale: FormArgs['locale'], lanes: boolean) {
       rows,
       unassigned: t('boardUnassigned'),
       context,
+      statuses,
       cardWindow,
       card,
       mark,
@@ -291,7 +294,10 @@ function useBoardSource(locale: FormArgs['locale'], lanes: boolean) {
 function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const t = useMessages()
   const swimlanes = example === 'lanes' || example === 'opened-lanes'
-  const withPanel = example === 'opened' || example === 'opened-lanes'
+  const detail = example === 'detail'
+  const [focusRequest, setRequest] = useState<object>()
+  const [visible, setVisible] = useState(false)
+  const withPanel = detail || example === 'opened' || example === 'opened-lanes'
   const [opened, setOpened] = useState<string>()
   const focus = useListFocus()
   const { dates, fields, server } = useBoardSource(locale, swimlanes)
@@ -396,6 +402,9 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   }, [result, withPanel])
   const openedIndex = order.findIndex(({ row }) => row.id === opened)
   const current = openedIndex < 0 ? undefined : order.at(openedIndex)
+  const related = order.at(openedIndex === 0 ? -1 : 0)?.row
+  const status = server.statuses.find((s) => s.id === current?.row.status[0])
+  if (current && !status) throw Error('UNKNOWN_BOARD_STATUS')
   function step(direction: number) {
     const index = openedIndex + direction
     const next = index < 0 ? undefined : order.at(index)
@@ -552,7 +561,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         }
       : undefined
   const shared: Omit<BoardProps, 'lanes' | 'onLaneToggle'> = {
-    opened,
+    opened: detail && !visible ? undefined : opened,
     focusRef: withPanel ? focus.attach : undefined,
     moving,
     label: t('boardLabel'),
@@ -572,6 +581,10 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       setCollapsed(next)
     },
     onOpen: (id) => {
+      if (detail) {
+        if (opened === id) setRequest({})
+        setVisible(true)
+      }
       if (withPanel) setOpened(id)
       else report(t('gridOpened', { title: t('gridRecord', { id }) }))
     },
@@ -615,13 +628,32 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       edgeToEdge
       narrow={example === 'narrow'}
       footer={
-        current && (
-          <OpenedPanel
-            title={[current.row.key, current.row.title].join(' ')}
-            previous={step(-1)}
-            next={step(1)}
-            close={close}
+        current && detail && status && related ? (
+          <ItemDrawer
+            open={visible}
+            onOpenChange={setVisible}
+            focusRequest={focusRequest}
+            returnFocus={focus.ref}
+            title={current.row.title}
+            status={status}
+            record={current.row.key}
+            milestone={t('gridBeta')}
+            related={{
+              title: [related.key, related.title].join(' '),
+              open: () => {
+                setOpened(related.id)
+              },
+            }}
           />
+        ) : (
+          current && (
+            <OpenedPanel
+              title={[current.row.key, current.row.title].join(' ')}
+              previous={step(-1)}
+              next={step(1)}
+              close={close}
+            />
+          )
         )
       }
       toolbar={
