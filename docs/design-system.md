@@ -390,7 +390,7 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 
 ### View filters
 
-Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the Filter, Sort and Group captions. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
+Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the Filter, Sort and Group captions. An empty filter, sort or group shows the same search and field list as SearchSelect. On selection the popover expands in place. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
 
 ### Form controls
 

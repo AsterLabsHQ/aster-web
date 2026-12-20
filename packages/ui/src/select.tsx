@@ -1,6 +1,6 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { Check, ChevronDown } from '@aster/ui/icons'
-import { FormControl, controlBox } from './form-control'
+import { FormControl, controlBox, useRequestedFocus } from './form-control'
 import { popupSurface } from './popup-surface'
 import { useScope } from './scope'
 
@@ -10,6 +10,7 @@ export type SelectOption = {
   readonly disabled?: boolean | undefined
 }
 export type SelectProps = {
+  focusRequest?: object | undefined
   placeholder?: string
   label: string
   labelHidden?: boolean
@@ -23,6 +24,7 @@ export type SelectProps = {
   error?: string
 }
 export function Select({
+  focusRequest,
   placeholder,
   label,
   labelHidden,
@@ -38,6 +40,7 @@ export function Select({
   function change(next: string | null) {
     if (next !== null) onValueChange(next)
   }
+  const trigger = useRequestedFocus<HTMLButtonElement>(focusRequest)
   const { host } = useScope()
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
@@ -52,6 +55,7 @@ export function Select({
           onOpenChange={onOpenChange}
         >
           <BaseSelect.Trigger
+            ref={trigger}
             aria-labelledby={labelId}
             aria-invalid={invalid}
             aria-describedby={description}

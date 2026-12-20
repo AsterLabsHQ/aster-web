@@ -156,6 +156,7 @@ function DateValue({ value }: { value: ValueProps }) {
           labelHidden
           label={label}
           options={modes()}
+          focusRequest={focus}
           value={mode()}
           placeholder={labels.chooseValue}
           defaultOpen={!!focus}
@@ -233,6 +234,7 @@ function PeopleValue({
       labelHidden
       label={label}
       labels={labels.peoplePicker}
+      focusRequest={focus}
       items={items}
       value={row.values?.map(selected) ?? []}
       placeholder={labels.chooseValue}
@@ -300,6 +302,7 @@ export function ConditionValue(value: ValueProps & { field: ViewField }) {
           labelHidden
           label={label}
           labels={labels.valuePicker}
+          focusRequest={focus}
           items={type.options}
           value={selected}
           placeholder={labels.chooseValue}

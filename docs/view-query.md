@@ -215,7 +215,7 @@ The server must be able to evaluate this model for every field the person may re
 ## Stories and tests
 
 - **Story `UI/ViewToolbar` → `WithGrid`:** the toolbar above a real `Grid` with 600 work items. A small server in the story evaluates the whole model, including relative dates, "Me", empty values, sort and three levels of groups, and answers after 400 ms. This story is the reference for how a page wires the parts.
-- **Stories `Panel`, `Narrow`, `Unknown`.** Panel shows each kind of field and a group. Narrow uses a 480 px toolbar. Unknown has missing fields in the filter, sort and grouping, and a missing option. `ReorderList`, `FilterChip` and `SearchField` have their own stories.
+- **Stories `Empty`, `SavedView`, `Panel`, `Narrow`, `Unknown`.** Empty starts with no rules. In SavedView, Switch view clears all three panels. Panel shows each kind of field and a group. Narrow uses a 480 px toolbar. Unknown has missing fields in the filter, sort and grouping, and a missing option. `ReorderList`, `FilterChip` and `SearchField` have their own stories.
 - **Unit tests:** every operator's completeness, draft to filter, changing field and operator, counting, the limit, and the evaluator of the story for each operator with empty values.
 - **Browser flows** in three engines: build a condition by mouse and by keyboard, edit and remove through a chip, collapse and expand at both widths, groups, typed values with an input method, the draft after an outside change, reordering by drag and by keys, and the focus after every removal.
-- **Pictures:** toolbar, panel, panel with a group, chip editor, narrow, unknown, sort panel, group panel and the full page with two chips, a sort and one group level, in both themes.
+- **Pictures:** toolbar, empty filter, empty sort, empty group, panel, panel with a group, chip editor, narrow, unknown, sort panel, group panel and the full page with two chips, a sort and one group level, in both themes.

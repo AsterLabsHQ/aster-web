@@ -652,8 +652,14 @@ async function mounts(page: Page, book: string) {
 async function toolbar(page: Page, book: string) {
   await open(page, book, 'with-toolbar')
   await button(page, 'Group').click()
+  const dialog = page.getByRole('dialog', { name: 'Group', exact: true })
+  await expect(
+    dialog.getByRole('combobox', { name: 'Search fields' }),
+  ).toBeFocused()
   await page.getByRole('option', { name: 'Assignee', exact: true }).click()
+  await expect(button(page, 'Add group')).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(button(page, 'Group 1 level')).toBeFocused()
   await expect(
     page.getByRole('listbox', { name: /^Maya Patel / }),
   ).toBeVisible()

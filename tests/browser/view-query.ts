@@ -11,6 +11,9 @@ export const viewPictures = [
   'unknown',
   'sort',
   'grouping',
+  'empty-filter',
+  'empty-sort',
+  'empty-group',
   'page',
 ] as const
 type Picture = (typeof viewPictures)[number]
@@ -37,9 +40,9 @@ async function open(
   await openForm(page, book, 'viewtoolbar--' + story)
   await expect(filter(page)).toBeVisible()
 }
-async function pauseStory(page: Page, book: string) {
+async function pauseStory(page: Page, book: string, story = 'with-grid') {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
-  await open(page, book)
+  await open(page, book, story)
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
 }
 // In Firefox, fill() ends a composition on its own.
@@ -55,6 +58,111 @@ async function closeList(page: Page) {
 async function dismiss(page: Page) {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+type Action = 'Filter' | 'Sort' | 'Group'
+async function fieldList(page: Page, action: Action) {
+  await focus(combo(page, 'Search fields'))
+  const popup = page.getByRole('dialog')
+  await expect(popup).toHaveAccessibleName(action)
+  await expect(popup.getByRole('listbox')).toBeVisible()
+  await expect(popup.getByRole('combobox')).toHaveCount(1)
+  await expect(
+    popup.getByRole('button', { name: /^(Add|Move|Remove|Clear)/ }),
+  ).toHaveCount(0)
+}
+async function chooseTitle(page: Page, action: Action) {
+  await fieldList(page, action)
+  const monitor = await panel(page).evaluateHandle(async (node) => {
+    await Promise.all(node.getAnimations().map((a) => a.finished))
+    const before = node.getBoundingClientRect()
+    const failures = new Set<string>()
+    let frame: number
+    function checkFocus() {
+      if (!node.contains(document.activeElement))
+        failures.add('focus left the dialog')
+    }
+    function sample() {
+      checkFocus()
+      const rows = node.querySelector('[data-filter-panel]')
+      const list = node.querySelector('[role=listbox]')
+      if (!!rows === !!list)
+        failures.add('expected exactly one of list and panel')
+      if (
+        !node.isConnected ||
+        document.querySelectorAll('[role=dialog]').length !== 1
+      )
+        failures.add('dialog replaced or stacked')
+      frame = requestAnimationFrame(sample)
+    }
+    document.addEventListener('focusin', checkFocus)
+    sample()
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('focusin', checkFocus)
+      checkFocus()
+      const after = node.getBoundingClientRect()
+      return {
+        connected: node.isConnected,
+        failures: [...failures],
+        sameCorner: after.x === before.x && after.y === before.y,
+        wider: after.width > before.width,
+      }
+    }
+  })
+  await option(page, 'Title').click()
+  await focus(
+    action === 'Filter'
+      ? page.getByRole('textbox', { name: 'Title value' })
+      : action === 'Sort'
+        ? combo(page, 'Direction for Title')
+        : button(page, 'Add group'),
+  )
+  await expect(combo(page, 'Field')).toHaveText('Title')
+  expect(await monitor.evaluate((finish) => finish())).toEqual({
+    connected: true,
+    failures: [],
+    sameCorner: true,
+    wider: true,
+  })
+}
+async function cancelRow(page: Page, add: Locator, count: number) {
+  await add.click()
+  await focus(combo(page, 'Search fields'))
+  await expect(combo(page, 'Field')).toHaveCount(count + 1)
+  await closeList(page)
+  await focus(add)
+  await expect(combo(page, 'Field')).toHaveCount(count)
+}
+function firstField(action: Action) {
+  return async (page: Page, book: string) => {
+    await open(page, book, 'empty')
+    await button(page, action).click()
+    await chooseTitle(page, action)
+    const add =
+      action === 'Filter'
+        ? 'Add condition'
+        : action === 'Sort'
+          ? 'Add sort'
+          : 'Add group'
+    await cancelRow(page, button(page, add), 1)
+    await button(page, 'Remove Title').click()
+    await fieldList(page, action)
+    await dismiss(page)
+    await focus(button(page, action))
+  }
+}
+function outside(action: Action) {
+  return async (page: Page, book: string) => {
+    await pauseStory(page, book, 'saved-view')
+    await button(page, 'Switch view').click()
+    await button(page, new RegExp('^' + action + ' 1 ')).click()
+    await expect(combo(page, 'Field')).toHaveText('Status')
+    await page.clock.fastForward(410)
+    await page.clock.resume()
+    await fieldList(page, action)
+    await dismiss(page)
+    await focus(button(page, action))
+  }
 }
 async function done(page: Page) {
   await filter(page).click()
@@ -111,16 +219,25 @@ export async function picture(
   density: string,
   locale: string,
 ) {
-  const example =
-    state === 'page'
+  const empty = state.startsWith('empty-')
+  const example = empty
+    ? 'empty'
+    : state === 'page'
       ? 'with-grid'
       : state === 'narrow' || state === 'unknown'
         ? state
         : 'panel'
   await page.setViewportSize({
-    width: state === 'narrow' ? 512 : state === 'unknown' ? 960 : 1280,
-    height:
-      state === 'page'
+    width: empty
+      ? 800
+      : state === 'narrow'
+        ? 512
+        : state === 'unknown'
+          ? 960
+          : 1280,
+    height: empty
+      ? 340
+      : state === 'page'
         ? 720
         : state === 'sort' || state === 'grouping'
           ? 450
@@ -143,6 +260,24 @@ export async function picture(
   const zh = locale === 'zh-CN'
   const action = button(page, zh ? /^筛选/ : /^Filter/)
   await expect(action).toBeVisible()
+  if (empty) {
+    const name =
+      state === 'empty-filter'
+        ? zh
+          ? '筛选'
+          : 'Filter'
+        : state === 'empty-sort'
+          ? zh
+            ? '排序'
+            : 'Sort'
+          : zh
+            ? '分组'
+            : 'Group'
+    await button(page, name).click()
+    await focus(combo(page, zh ? '搜索字段' : 'Search fields'))
+    await expect(page.getByRole('dialog')).toHaveAccessibleName(name)
+    await page.mouse.move(0, 0)
+  }
   if (state === 'page') await preparePage(page, zh, action)
   if (state === 'sort' || state === 'grouping') {
     if (state === 'sort')
@@ -175,6 +310,75 @@ export async function picture(
 
 export const viewFlows = {
   reorder,
+  filterField: firstField('Filter'),
+  sortField: firstField('Sort'),
+  groupField: firstField('Group'),
+  outsideFilter: outside('Filter'),
+  outsideSort: outside('Sort'),
+  outsideGroup: outside('Group'),
+  async escape(page: Page, book: string) {
+    await open(page, book, 'empty')
+    for (const name of ['Filter', 'Sort', 'Group'] as const) {
+      const trigger = button(page, name)
+      await trigger.press('Enter')
+      await fieldList(page, name)
+      await dismiss(page)
+      await focus(trigger)
+    }
+  },
+  async sortKeys(page: Page, book: string) {
+    await open(page, book)
+    await button(page, 'Sort').press('Enter')
+    await fieldList(page, 'Sort')
+    await page.keyboard.type('Stat')
+    await page.keyboard.press('Enter')
+    const direction = combo(page, 'Direction for Status')
+    await focus(direction)
+    await page.keyboard.press('Enter')
+    await expect(option(page, 'Last to first')).toBeVisible()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await expect(direction).toHaveText('Last to first')
+    await focus(direction)
+    await dismiss(page)
+    await focus(button(page, 'Sort 1 field'))
+    await expect(
+      page.getByRole('columnheader', { name: 'Status' }),
+    ).toHaveAttribute('aria-sort', 'descending')
+  },
+  async fieldComposition(page: Page, book: string) {
+    await open(page, book, 'empty')
+    await filter(page).click()
+    const search = combo(page, 'Search fields')
+    await focus(search)
+    await compose(search, 'Tit')
+    await search.press('Enter')
+    await focus(search)
+    await expect(option(page, 'Title')).toBeVisible()
+    await search.dispatchEvent('compositionend')
+    await search.press('Enter')
+    await focus(page.getByRole('textbox', { name: 'Title value' }))
+  },
+  async overflow(page: Page, book: string) {
+    await open(page, book, 'narrow', 760)
+    const more = button(page, /more filter/)
+    await more.click()
+    await button(page, 'Clear all').click()
+    await expect(more).toHaveCount(0)
+    await chooseTitle(page, 'Filter')
+    await button(page, 'Remove Title').click()
+    await fieldList(page, 'Filter')
+    await dismiss(page)
+    await focus(button(page, 'Filter'))
+  },
+  async cancelCondition(page: Page, book: string) {
+    await open(page, book, 'panel')
+    await filter(page).click()
+    await cancelRow(page, button(page, 'Add condition').first(), 5)
+    await cancelRow(page, button(page, 'Add group'), 5)
+    await expect(button(page, 'Remove group')).toHaveCount(1)
+    await expect(button(page, 'Filter 5 conditions')).toBeVisible()
+  },
   async ordering(page: Page, book: string) {
     await open(page, book)
     await button(page, 'Sort').click()
@@ -232,7 +436,7 @@ export const viewFlows = {
     await focus(combo(page, 'Field'))
     await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', '607')
     await button(page, 'Remove Status').click()
-    await focus(button(page, 'Add group'))
+    await fieldList(page, 'Group')
   },
   async drag(page: Page, book: string) {
     await open(page, book, 'panel')
@@ -285,9 +489,7 @@ export const viewFlows = {
       })
       await focus(remove)
       await remove.click()
-      await focus(
-        button(page, name.startsWith('Sort') ? 'Add sort' : 'Add group'),
-      )
+      await fieldList(page, name.startsWith('Sort') ? 'Sort' : 'Group')
       await dismiss(page)
     }
   },
@@ -399,16 +601,17 @@ export const viewFlows = {
     await expect(button(page, 'Add condition').first()).toBeDisabled()
     await button(page, 'Remove group').last().click()
     await focus(combo(page, 'Field').nth(3))
+  },
+  async removeCondition(page: Page, book: string) {
+    await open(page, book, 'panel')
+    await filter(page).click()
     await button(page, 'Remove Title').click()
     await focus(combo(page, 'Field').nth(1))
     await expect(combo(page, 'Field').nth(1)).toContainText('Estimate')
     await button(page, 'Clear all').click()
-    await focus(button(page, 'Add condition'))
-    await button(page, 'Add condition').click()
-    await focus(combo(page, 'Search fields'))
-    await closeList(page)
-    await button(page, 'Remove Field').click()
-    await focus(button(page, 'Add condition'))
+    await fieldList(page, 'Filter')
+    await dismiss(page)
+    await focus(filter(page))
   },
   async composition(page: Page, book: string) {
     await open(page, book)

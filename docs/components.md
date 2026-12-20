@@ -47,6 +47,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `RadioGroup`          | Single choice in a list or cards                                  | Radio        | done   |
 | `Switch`              | Immediate setting                                                 | Switch       | done   |
 | `Select`              | Single choice from a short list                                   | Select       | done   |
+| `SearchList`          | Searchable choices inside an open popover                         | Combobox     | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox     | done   |
 | `Tag`                 | Option value tag, subtle or solid, optional remove                | —            | done   |
 | `CountBadge`          | Numeric count, destructive or neutral                             | —            | done   |
@@ -601,6 +602,7 @@ type SelectOption = {
   readonly disabled?: boolean | undefined
 }
 type SelectProps = {
+  focusRequest?: object | undefined
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   label: string
@@ -614,10 +616,15 @@ type SelectProps = {
 }
 ```
 
+- A new `focusRequest` object focuses either select trigger. Set `restoreFocus={false}` on `SearchSelect` to move focus elsewhere after a choice. Use `onDismiss` on a new field to discard the row when the list closes without a choice.
 - Both selects start open when `defaultOpen` is true. `onOpenChange` reports opening and closing.
 - **Trigger:** the border and surface of `Input`, the label of the chosen option, and a `ChevronDown` at `sm`. It is as wide as its container. A long label is cut with an ellipsis.
 - **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check marks the chosen option. Opening it scrolls to that option.
 - Typing a letter, arrows, `Home`, `End` and `Escape` come from Base UI. Closing returns the focus to the trigger.
+
+### SearchList (`search-select.tsx`)
+
+Use this APG editable combobox as the only content of a filter or order popover. Pass `label`, `labels` and `items` as for `SearchSelect`. It focuses the search input on mount. A choice calls `onValueChange(choice)`. Escape belongs to the popover.
 
 ### SearchSelect (`search-select.tsx`)
 
@@ -643,6 +650,8 @@ type Choice =
     }
 
 type SearchSelectProps = {
+  focusRequest?: object | undefined
+  restoreFocus?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   label: string
@@ -670,6 +679,7 @@ type SearchSelectProps = {
 } & (
   | {
       multiple?: false
+      onDismiss?: (() => void) | undefined
       value: Choice | null
       onValueChange: (value: Choice | null) => void
     }
