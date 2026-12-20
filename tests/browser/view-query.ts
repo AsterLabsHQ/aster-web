@@ -42,6 +42,11 @@ async function pauseStory(page: Page, book: string) {
   await open(page, book)
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
 }
+// In Firefox, fill() ends a composition on its own.
+async function compose(input: Locator, text: string) {
+  await input.dispatchEvent('compositionstart')
+  await input.pressSequentially(text)
+}
 async function closeList(page: Page) {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toHaveCount(0)
@@ -411,8 +416,7 @@ export const viewFlows = {
     await option(page, 'Title').click()
     const input = page.getByRole('textbox', { name: 'Title value' })
     await focus(input)
-    await input.dispatchEvent('compositionstart')
-    await input.fill('plan')
+    await compose(input, 'plan')
     await input.press('Enter')
     await expect(filter(page)).toHaveAccessibleName('Filter')
     await input.dispatchEvent('compositionend')
@@ -493,8 +497,7 @@ export const viewFlows = {
     await option(page, 'Title').click()
     const input = page.getByRole('textbox', { name: 'Title value' })
     await focus(input)
-    await input.dispatchEvent('compositionstart')
-    await input.fill('planning')
+    await compose(input, 'planning')
     await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', '101')
     await expect(input).toHaveValue('planning')
     await focus(input)

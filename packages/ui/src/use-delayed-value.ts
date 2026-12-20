@@ -19,6 +19,13 @@ export function useDelayedBusy(busy: boolean) {
   return visible
 }
 
+// Returns what is still on its way once `key` arrives, or nothing if it was never sent.
+// A caller may skip values, so an arrival also settles everything sent before it.
+export function settle(pending: readonly string[], key: string) {
+  const index = pending.indexOf(key)
+  return index === -1 ? undefined : pending.slice(index + 1)
+}
+
 // A controlled parent may echo an older submission after the next edit.
 export function usePendingValue<T>(value: T, identify: (value: T) => string) {
   const key = identify(value)
@@ -28,12 +35,12 @@ export function usePendingValue<T>(value: T, identify: (value: T) => string) {
     current: T
   }>({ observed: key, pending: [], current: value })
   const changed = state.observed !== key
-  const index = changed ? state.pending.indexOf(key) : -1
-  const external = changed && index === -1
+  const rest = changed ? settle(state.pending, key) : undefined
+  const external = changed && rest === undefined
   if (changed) {
     setState({
       observed: key,
-      pending: external ? [] : state.pending.toSpliced(index, 1),
+      pending: rest ?? [],
       current: external ? value : state.current,
     })
   }
