@@ -22,12 +22,68 @@
 }
 
 @layer base {
+  [data-search-field]::-webkit-search-cancel-button {
+    display: none;
+  }
+  @starting-style {
+    [data-filter-chip] {
+      opacity: 0;
+    }
+  }
+
   [data-required-mark]::before {
     content: '*';
   }
 
   [data-field-list] {
     container-type: inline-size;
+  }
+
+  [data-filter-panel] {
+    container-type: inline-size;
+  }
+
+  [data-filter-row] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(
+        --aster-spacing-control-sm
+      );
+  }
+
+  [data-filter-row][data-enter] {
+    transition-property: opacity, translate;
+    transition-duration: var(--aster-transition-duration-base);
+    transition-timing-function: var(--aster-ease-enter);
+  }
+
+  @starting-style {
+    [data-filter-row][data-enter] {
+      opacity: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-filter-row][data-enter] {
+        translate: 0 var(--spacing);
+      }
+    }
+  }
+
+  [data-filter-remove] {
+    grid-column: -2;
+    grid-row: 1;
+  }
+
+  [data-filter-value] {
+    grid-column: 1 / -2;
+  }
+
+  @container (width >= theme(--container-filter-panel)) {
+    [data-filter-row] {
+      grid-template-columns:
+        minmax(0, 30fr) minmax(0, 29fr) minmax(0, 41fr)
+        var(--aster-spacing-control-sm);
+    }
+    [data-filter-value] {
+      grid-column: 3;
+    }
   }
 
   @container (width >= theme(--container-field-list)) {
@@ -113,12 +169,22 @@
     scrollbar-color: var(--scrollbar-thumb-hover) transparent;
   }
 
-  [data-grid-resize] {
+  [data-grid-resize],
+  [data-reorder-grip] {
     touch-action: none;
   }
 }
 
 @layer utilities {
+  [data-filter-row] button[role='combobox'] {
+    gap: var(--spacing);
+    padding-inline-end: var(--spacing);
+  }
+
+  [data-filter-actions] > button:first-child {
+    margin-inline-start: calc(-2.5 * var(--spacing));
+  }
+
   /* Include the row divider without moving cell content. */
   [data-grid-range][aria-selected='true'] {
     margin-bottom: -1px;

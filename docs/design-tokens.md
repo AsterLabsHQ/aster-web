@@ -302,11 +302,13 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Containers
 
-| Role                                      | Design | CSS   |
-| ----------------------------------------- | ------ | ----- |
-| --container-field-list (max-w-field-list) | 560px  | 35rem |
-| --container-sm (max-w-sm)                 | 384px  | 24rem |
-| --container-md (max-w-md)                 | 448px  | 28rem |
+| Role                                          | Design | CSS   |
+| --------------------------------------------- | ------ | ----- |
+| --container-filter-panel (max-w-filter-panel) | 480px  | 30rem |
+| --container-toolbar (max-w-toolbar)           | 720px  | 45rem |
+| --container-field-list (max-w-field-list)     | 560px  | 35rem |
+| --container-sm (max-w-sm)                     | 384px  | 24rem |
+| --container-md (max-w-md)                     | 448px  | 28rem |
 
 ## Radii
 
@@ -404,6 +406,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | placeholder on sunken                        | light | 4.6831  | 4.5       | Pass   |
 | popover-foreground on accent                 | light | 14.4813 | 4.5       | Pass   |
 | destructive-text on accent                   | light | 6.3183  | 4.5       | Pass   |
+| destructive-text on muted                    | light | 6.3183  | 4.5       | Pass   |
+| destructive-text on muted-hover              | light | 6.1393  | 4.5       | Pass   |
 | card-foreground on selected                  | light | 14.4223 | 4.5       | Pass   |
 | card on foreground                           | light | 16.3555 | 4.5       | Pass   |
 | option-foreground on option-gray             | light | 6.0607  | 4.5       | Pass   |
@@ -611,6 +615,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | placeholder on sunken                        | dark  | 4.8703  | 4.5       | Pass   |
 | popover-foreground on accent                 | dark  | 12.5738 | 4.5       | Pass   |
 | destructive-text on accent                   | dark  | 7.7253  | 4.5       | Pass   |
+| destructive-text on muted                    | dark  | 7.7253  | 4.5       | Pass   |
+| destructive-text on muted-hover              | dark  | 6.9528  | 4.5       | Pass   |
 | card-foreground on selected                  | dark  | 11.8294 | 4.5       | Pass   |
 | card on foreground                           | dark  | 14.5993 | 4.5       | Pass   |
 | option-foreground on option-gray             | dark  | 4.8345  | 4.5       | Pass   |

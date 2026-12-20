@@ -2,9 +2,8 @@ import type {
   GridEditingProps,
   GridDatesConfig,
   GridCommonProps,
-  GridSearchSignal,
 } from '@aster/grid'
-import type { CalendarDate, WorkCalendar } from '@aster/ui'
+import type { SearchSignal, CalendarDate, WorkCalendar } from '@aster/ui'
 import type { OptionHue, WorkItemType } from '@aster/tokens'
 import type { ReactNode } from 'react'
 import type { TimelineScale, TimelineTick } from './scale'
@@ -61,7 +60,7 @@ export type TimelineLinking = {
     barId: string,
     side: 'predecessor' | 'successor',
     query: string,
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<readonly TimelineLinkCandidate[]>
   readonly formatDraft: (
     from: string,

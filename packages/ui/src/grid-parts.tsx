@@ -142,6 +142,7 @@ export function BulkSpace({ ref }: { ref: Ref<HTMLDivElement> }) {
 }
 
 export function GridFrame({
+  fill = false,
   bulkProbe,
   bulk,
   aboveBulk = false,
@@ -159,6 +160,7 @@ export function GridFrame({
   embedded = false,
 }: {
   bulkProbe?: Ref<HTMLDivElement> | undefined
+  fill?: boolean | undefined
   bulk?: ReactNode
   aboveBulk?: boolean
   pasteLabels?: { resolving: string; cancel: string } | undefined
@@ -207,7 +209,9 @@ export function GridFrame({
       className={
         embedded
           ? 'relative w-full min-w-0 overflow-x-clip overflow-y-visible'
-          : 'relative min-w-0 overflow-x-auto'
+          : fill
+            ? 'relative h-full min-w-0 overflow-x-auto'
+            : 'relative min-w-0 overflow-x-auto'
       }
     >
       <output className="sr-only">
@@ -229,7 +233,9 @@ export function GridFrame({
           className={
             embedded
               ? 'w-full min-w-0 overflow-x-clip overflow-y-visible'
-              : 'relative min-w-(--spacer-width)'
+              : fill
+                ? 'relative h-full min-w-(--spacer-width)'
+                : 'relative min-w-(--spacer-width)'
           }
         >
           {boundaryRef && (
@@ -286,15 +292,17 @@ const gridTable = cva(
   'peer w-full min-w-0 bg-card text-body text-card-foreground focus-visible:-outline-offset-2',
   {
     variants: {
-      embedded: {
-        false: 'block h-120 overflow-auto rounded-md border border-border',
-        true: 'block overflow-x-clip overflow-y-visible',
+      layout: {
+        standalone: 'block h-120 overflow-auto rounded-md border border-border',
+        fill: 'block h-full overflow-auto rounded-md border border-border',
+        embedded: 'block overflow-x-clip overflow-y-visible',
       },
     },
   },
 )
 
 export function GridRoot({
+  fill = false,
   ref,
   rootNode,
   tree,
@@ -314,6 +322,7 @@ export function GridRoot({
   children,
 }: Part<HTMLTableElement> & {
   rootNode?: HTMLTableElement | null
+  fill?: boolean | undefined
   tree: boolean
   label: string
   rowCount: number
@@ -330,6 +339,7 @@ export function GridRoot({
   panStrip?: HTMLElement | null | undefined
 }) {
   useHorizontalPanBridge(rootNode ?? null, panStrip ?? null, embedded)
+  const layout = embedded ? 'embedded' : fill ? 'fill' : 'standalone'
   function focusGrid(event: PointerEvent<HTMLTableElement>) {
     if (event.button !== 0) return
     if (editingInvalid) {
@@ -378,7 +388,7 @@ export function GridRoot({
           onPointerUp={onRangeEnd}
           onPointerCancel={onRangeEnd}
           onLostPointerCapture={onRangeEnd}
-          className={gridTable({ embedded })}
+          className={gridTable({ layout })}
         >
           {children}
         </table>
@@ -404,7 +414,7 @@ export function GridRoot({
         onPointerUp={onRangeEnd}
         onPointerCancel={onRangeEnd}
         onLostPointerCapture={onRangeEnd}
-        className={gridTable({ embedded })}
+        className={gridTable({ layout })}
       >
         {children}
       </table>
@@ -951,6 +961,7 @@ export function GridCheckbox({
 }
 
 export function GridToggle({
+  depth = 0,
   expanded,
   label,
   onToggle,
@@ -960,6 +971,7 @@ export function GridToggle({
   label: string
   onToggle: () => void
   onGuardPointerDown?: (() => boolean) | undefined
+  depth?: number | undefined
 }) {
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     event.stopPropagation()
@@ -967,26 +979,29 @@ export function GridToggle({
       event.preventDefault()
   }
   return (
-    <BaseButton
-      type="button"
-      tabIndex={-1}
-      aria-label={label}
-      aria-expanded={expanded}
-      onPointerDown={handlePointerDown}
-      onClick={onToggle}
-      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
-    >
-      <span
-        aria-hidden="true"
-        data-grid-chevron=""
-        className={cn(
-          'inline-flex shrink-0 motion-safe:transition-transform motion-safe:duration-base motion-safe:ease-enter',
-          expanded && 'rotate-90',
-        )}
+    <>
+      {indent(depth)}
+      <BaseButton
+        type="button"
+        tabIndex={-1}
+        aria-label={label}
+        aria-expanded={expanded}
+        onPointerDown={handlePointerDown}
+        onClick={onToggle}
+        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
       >
-        <ChevronRight size="sm" />
-      </span>
-    </BaseButton>
+        <span
+          aria-hidden="true"
+          data-grid-chevron=""
+          className={cn(
+            'inline-flex shrink-0 motion-safe:transition-transform motion-safe:duration-base motion-safe:ease-enter',
+            expanded && 'rotate-90',
+          )}
+        >
+          <ChevronRight size="sm" />
+        </span>
+      </BaseButton>
+    </>
   )
 }
 
@@ -1045,11 +1060,17 @@ export function GridValue({
 export function GridHeaderLabel({
   children,
   sort,
+  onSort,
+  disabled,
+  align,
 }: {
   children: string
   sort: 'ascending' | 'descending' | undefined
+  onSort?: (() => void) | undefined
+  disabled?: boolean
+  align?: 'start' | 'end' | undefined
 }) {
-  return (
+  const label = (
     <>
       <span className="min-w-0 truncate">{children}</span>
       {sort !== undefined && (
@@ -1065,6 +1086,20 @@ export function GridHeaderLabel({
         </span>
       )}
     </>
+  )
+  if (!onSort) return label
+  return (
+    <BaseButton
+      tabIndex={-1}
+      disabled={disabled}
+      onClick={onSort}
+      className={cn(
+        'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 hover:text-foreground',
+        align === 'end' && 'justify-end',
+      )}
+    >
+      {label}
+    </BaseButton>
   )
 }
 

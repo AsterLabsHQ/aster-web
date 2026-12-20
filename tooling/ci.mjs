@@ -242,8 +242,9 @@ actual.scripts = Object.fromEntries(
 )
 const dependencies = {
   web: ['i18n', 'identity', 'platform', 'transport', 'ui'],
-  storybook: ['i18n', 'ui', 'grid', 'timeline'],
+  storybook: ['i18n', 'ui', 'grid', 'timeline', 'view-query'],
   grid: ['tokens', 'ui'],
+  'view-query': ['ui'],
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['platform'],
   ui: ['tokens'],
@@ -255,7 +256,7 @@ function graph(tasks, root, paths = projects) {
     const deps = (dependencies[id] ?? []).filter(
       (dep) =>
         id !== 'storybook' ||
-        !['grid', 'timeline'].includes(dep) ||
+        !['grid', 'timeline', 'view-query'].includes(dep) ||
         paths.includes('packages/' + dep),
     )
     for (const dep of deps) expected.add(dep)
@@ -292,10 +293,14 @@ if (mode === 'test') {
     task('grid', 'ui', 'tokens'),
   ]
   const paths = ['packages/grid']
-  for (const owner of ['grid', 'timeline']) {
+  for (const owner of ['grid', 'timeline', 'view-query']) {
     if (owner === 'timeline') {
       paths.push('packages/timeline')
       render.push(task('timeline', 'ui', 'tokens', 'grid'))
+    }
+    if (owner === 'view-query') {
+      paths.push('packages/view-query')
+      render.push(task('view-query', 'ui'))
     }
     const storybook = task(
       'storybook',

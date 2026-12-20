@@ -2,7 +2,7 @@ import { ChevronDown, Search } from '@aster/ui/icons'
 import { Combobox } from '@base-ui/react/combobox'
 import { useRef, useState } from 'react'
 import { Button } from './controls'
-import { FormControl, controlBox } from './form-control'
+import { FormControl, controlBox, useRequestedFocus } from './form-control'
 import { imeConfirmation } from './grid-editor'
 import { usePickerFilter } from './picker-filter'
 import {
@@ -22,6 +22,8 @@ import { useScope } from './scope'
 export type { Choice } from './picker-items'
 
 export type SearchSelectProps = {
+  focusRequest?: object | undefined
+  restoreFocus?: boolean
   label: string
   labelHidden?: boolean
   placeholder: string
@@ -41,6 +43,7 @@ export type SearchSelectProps = {
     overflowLabel: (hidden: number) => string
   }
   search?: {
+    readonly local?: Choice | undefined
     readonly query: string
     readonly onQueryChange: (query: string) => void
     readonly phase: 'searching' | 'failed' | 'ready'
@@ -60,6 +63,7 @@ export type SearchSelectProps = {
 )
 
 export function SearchSelect(props: SearchSelectProps) {
+  const trigger = useRequestedFocus<HTMLButtonElement>(props.focusRequest)
   const { host } = useScope()
   const { items, search, labels, label, size, placeholder } = props
   const inputRef = useRef<HTMLInputElement>(null)
@@ -75,7 +79,7 @@ export function SearchSelect(props: SearchSelectProps) {
   const onQuery = search?.onQueryChange ?? setLocalQuery
   const ids = selected.map(idOf)
   const removable = selectedIds(ids)
-  const results = chosenFirst(
+  const remote = chosenFirst(
     !search
       ? filterChoices(items, query)
       : phase === 'failed'
@@ -85,6 +89,13 @@ export function SearchSelect(props: SearchSelectProps) {
           : items,
     initial,
   )
+  const local = search?.local
+  const results = local ? [local, ...remote] : remote
+  function available(item: Choice) {
+    return (
+      (phase === 'ready' || item === local) && !disabledChoice(item, removable)
+    )
+  }
   function changeOpen(next: boolean) {
     if (next) setInitial(selected)
     setOpen(next)
@@ -110,14 +121,14 @@ export function SearchSelect(props: SearchSelectProps) {
   ) {
     const id = changedId(next, ids)
     const item = results.find((row) => row.id === id)
-    if (phase !== 'ready' || !item || disabledChoice(item, removable)) {
+    if (!item || !available(item)) {
       details.cancel()
       return
     }
     pick(item)
   }
   function pickFirst() {
-    const item = results.find((row) => !disabledChoice(row, removable))
+    const item = results.find(available)
     if (!item) return
     pick(item)
     if (!multiple) changeOpen(false)
@@ -133,7 +144,7 @@ export function SearchSelect(props: SearchSelectProps) {
   }
   const { input, keyDown, start, end, setHighlight } = usePickerFilter(
     { query, onQuery, isImeKey: imeConfirmation, enterOnEmpty: true },
-    phase !== 'ready',
+    phase !== 'ready' && local === undefined,
     pickFirst,
   )
   function key(
@@ -169,6 +180,7 @@ export function SearchSelect(props: SearchSelectProps) {
           onInputValueChange={input}
         >
           <Combobox.Trigger
+            ref={trigger}
             aria-labelledby={labelId}
             aria-invalid={invalid}
             aria-describedby={description}
@@ -200,6 +212,7 @@ export function SearchSelect(props: SearchSelectProps) {
               className="z-popover min-w-(--anchor-width)"
             >
               <Combobox.Popup
+                finalFocus={props.restoreFocus}
                 aria-label={label}
                 initialFocus={inputRef}
                 className={popupSurface({ kind: 'search' })}

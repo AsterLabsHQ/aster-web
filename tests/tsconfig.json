@@ -17,6 +17,9 @@
       "path": "../packages/timeline"
     },
     {
+      "path": "../packages/view-query"
+    },
+    {
       "path": "../packages/i18n"
     },
     {
@@ -33,6 +36,9 @@
     },
     {
       "path": "../domains/identity"
+    },
+    {
+      "path": "../apps/storybook"
     }
   ]
 }

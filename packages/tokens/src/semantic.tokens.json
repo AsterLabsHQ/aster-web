@@ -6,6 +6,11 @@
       "lg": { "$type": "dimension", "$value": { "value": 960, "unit": "px" } }
     },
     "container": {
+      "filter-panel": {
+        "$type": "dimension",
+        "$value": { "value": 480, "unit": "px" }
+      },
+      "toolbar": { "$type": "dimension", "$value": "{semantic.breakpoint.md}" },
       "field-list": {
         "$type": "dimension",
         "$value": { "value": 560, "unit": "px" }

@@ -6,10 +6,12 @@ import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
 import type { Ref } from 'react'
 import { Glyph } from './glyph'
+import { useRequestedFocus } from './form-control'
 import type { IconButtonSize, IconButtonVariant } from './overlay-types'
 import { TooltipPortal } from './tooltip'
 
 export type IconButtonProps = {
+  focusRequest?: object | undefined
   icon: IconName
   label: string
   variant?: IconButtonVariant
@@ -71,6 +73,7 @@ export function IconFace({
 }
 
 export function ToolbarIcon({
+  onFocus,
   label,
   disabled,
   attach,
@@ -82,6 +85,7 @@ export function ToolbarIcon({
   disabled: boolean
   attach: React.Ref<HTMLButtonElement>
   onClear?: () => void
+  onFocus?: (() => void) | undefined
 }) {
   if (!onClear)
     return (
@@ -103,6 +107,7 @@ export function ToolbarIcon({
             disabled={disabled}
             aria-label={label}
             onClick={onClear}
+            onFocus={onFocus}
             className={target}
           >
             <IconFace icon={icon} />
@@ -115,7 +120,8 @@ export function ToolbarIcon({
 }
 
 export function IconButton(props: IconButtonProps) {
-  return <IconButtonControl action={props} />
+  const target = useRequestedFocus<HTMLButtonElement>(props.focusRequest)
+  return <IconButtonControl action={props} attach={target} />
 }
 
 export function IconButtonControl({

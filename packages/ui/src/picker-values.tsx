@@ -1,10 +1,8 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment } from 'react'
 import { cn } from './cn'
-import { useMeasurements, useWidth } from './use-width'
+import { Probe, useMeasuredList } from './measured-list'
 import { PickerValue } from './picker-parts'
-import { labelOf, visibleChoices, type Choice } from './picker-items'
-
-type Slot = number | null
+import { labelOf, type Choice } from './picker-items'
 
 function TriggerValue({ item, last }: { item: Choice; last: boolean }) {
   return (
@@ -15,23 +13,6 @@ function TriggerValue({ item, last }: { item: Choice; last: boolean }) {
       )}
     >
       <PickerValue item={item} />
-    </span>
-  )
-}
-
-function Probe({
-  slot,
-  report,
-  children,
-}: {
-  slot: Slot
-  report: (slot: Slot, width: number) => void
-  children: ReactNode
-}) {
-  const attach = useWidth(slot, report)
-  return (
-    <span ref={attach} className="flex w-max items-center gap-1">
-      {children}
     </span>
   )
 }
@@ -47,14 +28,7 @@ export function PickerValues({
   overflowText,
   overflowLabel,
 }: ValuesProps) {
-  const { widths, report } = useMeasurements<Slot>()
-  const frame = useWidth(null, report)
-  const count = visibleChoices(
-    values.length,
-    widths.get(null),
-    (index) => widths.get(index),
-    (hidden) => widths.get(-hidden),
-  )
+  const { frame, report, count } = useMeasuredList(values.length)
   const hidden = values.length - count
   return (
     <span

@@ -1,9 +1,6 @@
+import { isImeKeyEvent, useGridSearch } from '@aster/grid'
 import {
-  isImeKeyEvent,
-  useGridSearch,
-  type GridSearchSignal,
-} from '@aster/grid'
-import {
+  type SearchSignal,
   Menu,
   MenuItem,
   MenuRadioGroup,
@@ -39,7 +36,7 @@ function candidateId(candidate: TimelineLinkCandidate) {
 
 function LinkPicker({ barId, side, links, submit }: PickerProps) {
   const [query, setQuery] = useState('')
-  function search(text: string, signal: GridSearchSignal) {
+  function search(text: string, signal: SearchSignal) {
     return links.search(barId, side, text, signal)
   }
   const { items, phase } = useGridSearch(query, search, candidateId)

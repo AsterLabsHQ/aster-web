@@ -149,13 +149,13 @@ Type steps are named for the role the text plays. Each step carries its own line
 
 **Control heights** are component tokens:
 
-| Utility        | Height | Use                                            |
-| -------------- | ------ | ---------------------------------------------- |
-| `h-control-xs` | 22     | Tags, chips, inline add buttons                |
-| `h-control-sm` | 28     | Toolbar buttons, icon buttons, view tabs       |
-| `h-control-md` | 32     | Navigation items, inline inputs, filter fields |
-| `h-control-lg` | 36     | Form inputs, the comment composer              |
-| `h-control-xl` | 44     | Quick-create tiles, the space switcher         |
+| Utility        | Height | Use                                                    |
+| -------------- | ------ | ------------------------------------------------------ |
+| `h-control-xs` | 22     | Tags, inline add buttons                               |
+| `h-control-sm` | 28     | Toolbar buttons, filter chips, icon buttons, view tabs |
+| `h-control-md` | 32     | Navigation items, inline inputs, filter fields         |
+| `h-control-lg` | 36     | Form inputs, the comment composer                      |
+| `h-control-xl` | 44     | Quick-create tiles, the space switcher                 |
 
 **Rows and timeline sizing:** `--row-h` is 40 in comfortable density and 32 in compact density. The single-tier table header is 36 in both. Timeline dimension tokens scale by density and root font size and are always measured from CSS probes in scope:
 
@@ -249,6 +249,8 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
+Use `User` for a person field, `Hash` for a number field and `GripVertical` for reordering.
+
 Type glyphs:
 
 | Type        | Glyph         |
@@ -321,7 +323,11 @@ Type glyphs:
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
-- Active filters show as removable chips in the toolbar row.
+- Active filters show as removable chips in the toolbar row. [The view toolbar](view-query.md) specifies the row and its panels.
+
+### Reordering rows
+
+Use a `GripVertical` menu button at the start of each row. Keep the pointer on the same spot on the row during a drag. Other rows make room over `duration-base`. Reduced motion moves rows instantly. Return focus to the grip and announce the new position.
 
 ### Bulk actions
 
@@ -378,6 +384,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 - The current node card follows the graph:
   - Header: the node name, its status tag, the primary "完成节点" action and more actions.
   - Body: the owner, the schedule and the dependencies, as fields.
+
+### View filters
+
+Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the Filter, Sort and Group captions. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
 
 ### Form controls
 

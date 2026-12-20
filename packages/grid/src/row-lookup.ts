@@ -1,5 +1,5 @@
 import { afterPause } from './paste-status'
-import { createSearch } from './person-search'
+import { createSearch } from '@aster/ui'
 import type { GridCommonProps } from './types'
 
 export function createRowLookup() {

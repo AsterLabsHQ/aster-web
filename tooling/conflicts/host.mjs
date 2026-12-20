@@ -130,6 +130,7 @@ const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
 const GRID_CLIPBOARD = 'packages/ui/src/grid-clipboard.ts'
 const BULK_WIDTH = 'packages/ui/src/bulk-width.ts'
 const EDGE_SCROLL = 'packages/ui/src/edge-scroll.ts'
+const REORDER_GEOMETRY = 'packages/ui/src/reorder-list/geometry.ts'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOTION_MEMBERS = new Set([
   'matchMedia',
@@ -148,7 +149,7 @@ const grants = {
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
   'packages/grid/src/worker/entry.ts': 'MessageEvent.data',
-  'packages/grid/src/person-search.ts':
+  'packages/ui/src/choice-search.ts':
     'AbortController.signal AbortController.abort',
   'packages/platform/src/index.ts':
     'AbortController.signal AbortController.abort',
@@ -306,6 +307,56 @@ function isReassigned(sym, ownerFn, checker) {
 
 function gridMembers(file, source, checker) {
   const approved = new Map()
+  const matches = (node, id) =>
+    ts.isIdentifier(node) &&
+    ts.isIdentifier(id) &&
+    checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
+  if (file === REORDER_GEOMETRY) {
+    for (const owner of source.statements) {
+      if (!ts.isFunctionDeclaration(owner) || !owner.body) continue
+      const receiver = parameter(owner, 'HTMLElement')
+      if (!receiver) continue
+      if (owner.name?.text === 'rowHeight') {
+        const result = owner.body.statements[0]
+        if (
+          result &&
+          ts.isReturnStatement(result) &&
+          access(result.expression, receiver, 'offsetHeight')
+        )
+          approved.set(result.expression, 'HTMLElement.offsetHeight')
+      }
+      if (owner.name?.text !== 'scrollList') continue
+      const [condition, result] = owner.body.statements
+      const delta = owner.parameters[1]?.name
+      if (
+        condition &&
+        ts.isIfStatement(condition) &&
+        ts.isExpressionStatement(condition.thenStatement) &&
+        delta
+      ) {
+        const move = condition.thenStatement.expression
+        if (
+          call(move, receiver, 'scrollBy', 2) &&
+          ts.isNumericLiteral(move.arguments[0]) &&
+          move.arguments[0].text === '0' &&
+          matches(move.arguments[1], delta)
+        )
+          approved.set(move.expression, 'Element.scrollBy')
+      }
+      if (
+        result &&
+        ts.isReturnStatement(result) &&
+        result.expression &&
+        ts.isObjectLiteralExpression(result.expression)
+      )
+        for (const prop of result.expression.properties)
+          if (ts.isPropertyAssignment(prop))
+            for (const key of ['scrollTop', 'clientHeight'])
+              if (access(prop.initializer, receiver, key))
+                approved.set(prop.initializer, 'Element.' + key)
+    }
+    return approved
+  }
   if (file !== BULK_WIDTH && file !== EDGE_SCROLL && file !== GRID_CLIPBOARD)
     return approved
   const edge = file === EDGE_SCROLL
@@ -316,10 +367,6 @@ function gridMembers(file, source, checker) {
         (file === BULK_WIDTH ? 'watchWidth' : edge ? 'position' : 'listen'),
   )
   if (!fn?.body || !fn.parameters.length) return approved
-  const matches = (node, id) =>
-    ts.isIdentifier(node) &&
-    ts.isIdentifier(id) &&
-    checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
   function access(node, id, name) {
     return (
       node &&

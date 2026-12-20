@@ -1,11 +1,13 @@
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { cva } from 'class-variance-authority'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
 import { useScope } from './scope'
+import { popupSurface } from './popup-surface'
 
 export type PopoverProps = {
+  size?: 'popover' | 'panel' | 'order'
   trigger: OverlayTrigger
   title: string
   titleHidden?: boolean
@@ -35,6 +37,7 @@ function wrapOpenChange(onOpenChange: PopoverProps['onOpenChange']) {
 
 export function Popover({
   trigger,
+  size = 'popover',
   title,
   titleHidden = false,
   side = 'bottom',
@@ -44,7 +47,6 @@ export function Popover({
   onOpenChange,
   children,
 }: PopoverProps) {
-  const { host } = useScope()
   return (
     <BasePopover.Root
       open={open}
@@ -52,21 +54,58 @@ export function Popover({
       onOpenChange={wrapOpenChange(onOpenChange)}
     >
       <ActionTrigger Trigger={BasePopover.Trigger} trigger={trigger} />
-      <BasePopover.Portal container={host}>
-        <BasePopover.Positioner
-          side={side}
-          align={align}
-          sideOffset={6}
-          className="z-popover"
-        >
-          <BasePopover.Popup className="max-h-(--available-height) w-70 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 wrap-anywhere text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
-            <BasePopover.Title className={popoverTitle({ titleHidden })}>
-              {title}
-            </BasePopover.Title>
-            {children}
-          </BasePopover.Popup>
-        </BasePopover.Positioner>
-      </BasePopover.Portal>
+      <PopoverContent
+        size={size}
+        side={side}
+        align={align}
+        title={title}
+        titleHidden={titleHidden}
+      >
+        {children}
+      </PopoverContent>
     </BasePopover.Root>
+  )
+}
+
+export function PopoverContent({
+  size: kind,
+  anchor,
+  finalFocus,
+  side,
+  align,
+  titleHidden,
+  title,
+  children,
+}: Required<
+  Pick<
+    PopoverProps,
+    'size' | 'side' | 'align' | 'titleHidden' | 'title' | 'children'
+  >
+> & {
+  anchor?: RefObject<HTMLButtonElement | null> | undefined
+  finalFocus?: RefObject<HTMLButtonElement | null> | undefined
+}) {
+  const { host } = useScope()
+  return (
+    <BasePopover.Portal container={host}>
+      <BasePopover.Positioner
+        anchor={anchor}
+        side={side}
+        align={align}
+        sideOffset={6}
+        className="z-popover"
+      >
+        <BasePopover.Popup
+          finalFocus={finalFocus}
+          initialFocus={kind !== 'popover' ? false : undefined}
+          className={popupSurface({ kind })}
+        >
+          <BasePopover.Title className={popoverTitle({ titleHidden })}>
+            {title}
+          </BasePopover.Title>
+          {children}
+        </BasePopover.Popup>
+      </BasePopover.Positioner>
+    </BasePopover.Portal>
   )
 }

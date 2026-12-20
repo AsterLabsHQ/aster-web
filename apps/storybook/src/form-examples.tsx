@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n'
 import { Scope, type Choice } from '@aster/ui'
 import { FormFrame } from '@aster/ui/foundations'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { expect, waitFor } from 'storybook/test'
 import { StoryLocale } from './story-locale'
 
@@ -17,13 +17,24 @@ export const formArgs = {
   density: 'comfortable',
 } as const
 
+export function useLateAnswer<T>(initial: T) {
+  const [{ sent, received }, setValues] = useState({
+    sent: initial,
+    received: initial,
+  })
+  function submit(next: T) {
+    setValues((previous) => ({ sent: next, received: previous.sent }))
+  }
+  return { sent, received, submit }
+}
+
 export function FormExample({
   settings,
   width = 'control',
   children,
 }: {
   settings: FormArgs
-  width?: 'control' | 'details' | 'sheet'
+  width?: 'control' | 'details' | 'sheet' | 'reorder'
   children: ReactNode
 }) {
   return (

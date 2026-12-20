@@ -10,6 +10,7 @@
     "@aster/i18n": "workspace:*",
     "@aster/timeline": "workspace:*",
     "@aster/ui": "workspace:*",
+    "@aster/view-query": "workspace:*",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-vitest": "catalog:",
     "@storybook/react-vite": "catalog:",

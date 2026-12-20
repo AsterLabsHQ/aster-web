@@ -7,8 +7,15 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
-import { type ComponentType, type MouseEvent, type ReactNode } from 'react'
-import { FormControl, controlBox } from './form-control'
+import {
+  type ComponentType,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
+import { FormControl, controlBox, useRequestedFocus } from './form-control'
+import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
@@ -34,7 +41,7 @@ export function Brand() {
   )
 }
 
-const button = cva(
+export const button = cva(
   'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium data-disabled:cursor-not-allowed data-disabled:opacity-60 motion-safe:transition-colors motion-safe:duration-fast',
   {
     variants: {
@@ -44,6 +51,8 @@ const button = cva(
           'bg-secondary text-secondary-foreground hover:bg-secondary-hover',
         outline: 'border border-border bg-card text-foreground hover:bg-accent',
         ghost: 'text-foreground hover:bg-accent',
+        selected:
+          'bg-selected text-selected-foreground hover:bg-selected-hover',
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
       },
@@ -117,6 +126,7 @@ export function ActionTrigger({
 }
 
 export type ButtonProps = {
+  focusRequest?: object | undefined
   children: string
   variant?: ButtonVariant
   size?: ButtonSize
@@ -166,6 +176,7 @@ export function ToolbarAction({
 }
 
 export function Button({
+  focusRequest,
   children,
   variant = 'secondary',
   size = 'md',
@@ -176,8 +187,10 @@ export function Button({
   onClick,
   testId,
 }: ButtonProps) {
+  const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
   return (
     <BaseButton
+      ref={target}
       type={type}
       className={button({ variant, size })}
       disabled={disabled}
@@ -219,31 +232,101 @@ export function CancelButton({
   )
 }
 
-export function Input({
-  label,
-  labelHidden,
-  error,
-  value,
-  onChange,
-  size = 'lg',
-  disabled,
-}: {
+type InputProps = {
   label: string
   labelHidden?: boolean
-  error?: string
+  error?: string | undefined
   value: string
   onChange: (value: string) => void
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
+  focusRequest?: object | undefined
+}
+
+export function Input(
+  props: InputProps & {
+    delay?: {
+      closed: boolean
+      validate?: (value: string) => string | undefined
+    }
+  },
+) {
+  if (props.delay) return <DelayedInput input={props} delay={props.delay} />
+  return <InputControl input={props} />
+}
+
+function useInputEdit(input: InputProps, closed: boolean) {
+  return useDelayedValue({
+    value: input.value,
+    onValueChange: input.onChange,
+    commitOnClose: closed,
+  })
+}
+function DelayedInput({
+  input,
+  delay,
+}: {
+  input: InputProps
+  delay: { closed: boolean; validate?: (value: string) => string | undefined }
 }) {
+  const edit = useInputEdit(input, delay.closed)
+  return <InputControl input={input} edit={edit} validate={delay.validate} />
+}
+
+function InputControl({
+  input,
+  edit,
+  validate,
+}: {
+  input: InputProps
+  edit?: ReturnType<typeof useDelayedValue>
+  validate?: ((value: string) => string | undefined) | undefined
+}) {
+  const target = useRequestedFocus<HTMLInputElement>(input.focusRequest)
+  const {
+    label,
+    labelHidden,
+    error,
+    value,
+    onChange,
+    size = 'lg',
+    disabled,
+  } = input
+  function key(event: KeyboardEvent<HTMLInputElement>) {
+    if (
+      edit?.composing === true ||
+      isNativeComposing(event) ||
+      imeConfirmation(event)
+    )
+      event.stopPropagation()
+    else if (event.key === 'Enter') {
+      event.preventDefault()
+      edit?.flush()
+    }
+  }
   return (
-    <FormControl label={label} labelHidden={labelHidden} error={error}>
+    <FormControl
+      label={label}
+      labelHidden={labelHidden}
+      error={
+        edit
+          ? edit.text === value && !edit.composing
+            ? validate?.(value)
+            : undefined
+          : error
+      }
+    >
       {({ id, invalid, description }) => (
         <BaseInput
+          ref={target}
+          onCompositionStart={edit?.start}
+          onCompositionEnd={edit?.end}
+          onBlur={edit?.flush}
+          onKeyDown={edit && key}
           id={id}
-          value={value}
+          value={edit?.text ?? value}
           disabled={disabled}
-          onValueChange={onChange}
+          onValueChange={edit?.change ?? onChange}
           aria-invalid={invalid}
           aria-describedby={description}
           className={controlBox({ size })}

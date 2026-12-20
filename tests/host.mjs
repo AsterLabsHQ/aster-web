@@ -120,6 +120,15 @@ pair(
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
+const reorder = 'packages/ui/src/reorder-list/geometry.ts'
+const listGeometry =
+  'function rowHeight(row:HTMLElement){return row.offsetHeight} function scrollList(view:HTMLElement,dy:number,other:HTMLElement){if(dy!==0)view.scrollBy(0,dy);return {top:view.scrollTop,height:view.clientHeight}}'
+inputs.set(reorder, 'export {}\n' + listGeometry + '\n')
+pair(
+  reorder,
+  safe,
+  'function other(el:HTMLElement){^el.scrollBy(0,1);return ^el.scrollTop+^el.clientHeight+^el.offsetHeight}',
+)
 const copy = 'packages/ui/src/grid-clipboard.ts'
 const position =
   'function position(view:HTMLElement,other:HTMLElement){const rect=view.getBoundingClientRect();return [rect.left,rect.top]}'
@@ -293,7 +302,7 @@ pair(
   'function f(event:MessageEvent){return ^event.source}',
 )
 pair(
-  'packages/grid/src/person-search.ts',
+  'packages/ui/src/choice-search.ts',
   'function f(){const c=new AbortController();c.abort();return c.signal}',
   'function f(c:AbortController){return ^c.signal.reason}',
 )
@@ -440,6 +449,14 @@ function rejectedGridAccess(file, marked) {
     code,
   )
 }
+rejectedGridAccess(
+  reorder,
+  listGeometry
+    .replace('view.scrollBy(0,dy)', '^view.scrollBy(dy,0)')
+    .replace('view.scrollTop', '^other.scrollTop')
+    .replace('view.clientHeight', '^other.clientHeight')
+    .replace('row.offsetHeight', '^row.offsetWidth'),
+)
 rejectedGridAccess(
   edge,
   position.replace('rect.top', '^rect.width,^other.getBoundingClientRect()'),

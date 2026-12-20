@@ -102,7 +102,8 @@
     "ARCH-ESCAPE import \"./local\"": "^import \"../../beta/src/index\"",
     "ARCH-ALIAS import \"./local\"": "^import \"./local?worker\"",
     "ARCH-DEEP import \"@aster/platform\"": "^import \"@aster/platform/browser\"",
-    "ARCH-CSS import \"./local\"": "^import \"./local.css\""
+    "ARCH-CSS import \"./local\"": "^import \"./local.css\"",
+    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\""
   },
   "domains/alpha/src/data/load.ts": {
     "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
@@ -156,7 +157,8 @@
     ],
     "ARCH-LUCIDE import \"@aster/ui/foundations\"; import {Bot} from \"@aster/ui/icons\"": "^import \"lucide-react\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\"",
-    "ARCH-NETWORK <div lang=\"en\"/>": "^<div onClick={()=>{}}/>"
+    "ARCH-NETWORK <div lang=\"en\"/>": "^<div onClick={()=>{}}/>",
+    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\""
   },
   "packages/ui/src/icons.tsx": {
     "ARCH-EDGE import {Bug} from \"lucide-react\"": "^import \"lucide-react/dynamic\""
@@ -172,7 +174,7 @@
     "ARCH-PURE function receive(){};addEventListener('message',receive)": "function receive(){};^addEventListener('error',receive)",
     "ARCH-PURE postMessage({})": "^postMessage({},[])"
   },
-  "packages/grid/src/person-search.ts": {
+  "packages/ui/src/choice-search.ts": {
     "ARCH-NETWORK new AbortController()": "new ^AbortSignal()"
   },
   "packages/grid/src/index.ts": {
@@ -397,5 +399,26 @@
   },
   "apps/storybook/src/field.stories.tsx": {
     "ARCH-NETWORK <a href=\"#release-plan\"/>": ["^<a href=\"elsewhere\"/>"]
+  },
+  "packages/view-query/src/index.ts": {
+    "ARCH-EDGE import \"react\"": "^import \"@aster/platform\"",
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\"",
+    "ARCH-EDGE import \"@aster/ui/icons\"": "^import \"@aster/platform\""
+  },
+  "packages/ui/src/use-delayed-value.ts": {
+    "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,300);return ()=>{^clearTimeout(0)}}",
+      "function afterPause(deliver:()=>void){^setTimeout(deliver,300)}",
+      "^requestAnimationFrame(()=>{})"
+    ]
+  },
+  "apps/storybook/src/view-query-server.ts": {
+    "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,400);return ()=>{clearTimeout(timer)}}": [
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,400);return ()=>{^clearTimeout(0)}}",
+      "function afterPause(deliver:()=>void){^setTimeout(deliver,400)}",
+      "^requestAnimationFrame(()=>{})"
+    ]
   }
 }

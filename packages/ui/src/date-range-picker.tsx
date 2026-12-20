@@ -30,6 +30,7 @@ import {
 } from './calendar-grid'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
+import { controlBox, useRequestedFocus } from './form-control'
 import {
   imeConfirmation,
   isNativeComposing,
@@ -79,14 +80,21 @@ export type DateRangePickerProps = {
 }
 
 export function DateRangeTrigger({
+  label,
+  empty,
+  focusRequest,
   children,
   open,
   onOpen,
 }: {
+  label?: string
+  empty?: boolean
+  focusRequest?: object | undefined
   children: string
   open: boolean
   onOpen: (anchor: HTMLElement) => void
 }) {
+  const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
   // Focus leaving the picker closes it. Holding that back until the click keeps
   // the same press from closing the picker and opening it again.
   function holdFocus(event: PointerEvent<HTMLElement>) {
@@ -98,15 +106,113 @@ export function DateRangeTrigger({
   }
   return (
     <BaseButton
+      ref={target}
+      aria-label={label === undefined ? undefined : label + ' ' + children}
       type="button"
       aria-haspopup="dialog"
       aria-expanded={open}
       onPointerDown={holdFocus}
       onClick={toggle}
-      className="inline-flex h-control-md cursor-pointer items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground hover:bg-accent"
+      className={
+        label === undefined
+          ? 'inline-flex h-control-md cursor-pointer items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground hover:bg-accent'
+          : cn(
+              controlBox({ size: 'md', trigger: true }),
+              'pr-1 tabular-nums hover:bg-accent',
+            )
+      }
     >
-      {children}
+      {label === undefined ? (
+        children
+      ) : (
+        <span className={cn('truncate', empty === true && 'text-placeholder')}>
+          {children}
+        </span>
+      )}
     </BaseButton>
+  )
+}
+
+export function DateField({
+  label,
+  placeholder,
+  formatRange,
+  dates,
+  start,
+  end,
+  single,
+  onChange,
+  focusRequest,
+}: {
+  label: string
+  placeholder: string
+  formatRange: (start: string, end: string) => string
+  dates: Pick<
+    DateRangePickerProps,
+    'locale' | 'weekStartsOn' | 'today' | 'calendar' | 'labels'
+  >
+  start: CalendarDate | undefined
+  end: CalendarDate | undefined
+  single: boolean
+  onChange: (
+    start: CalendarDate | undefined,
+    end: CalendarDate | undefined,
+  ) => void
+  focusRequest?: object | undefined
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const from = start ? formatCalendarDate(start) : ''
+  const to = end ? formatCalendarDate(end) : ''
+  const [a, setStart] = useState(from)
+  const [b, setEnd] = useState(to)
+  function open(target: HTMLElement) {
+    setStart(from)
+    setEnd(to)
+    setAnchor(target)
+  }
+  function change(x: string, y: string, commit: boolean) {
+    setStart(x)
+    setEnd(y)
+    const parsed = parseDateRange(x, y, dates.labels)
+    onChange(parsed.start, parsed.end)
+    if (commit) setAnchor(null)
+  }
+  function close() {
+    setAnchor(null)
+  }
+  function display() {
+    return from && to ? formatRange(from, to) : from || to || placeholder
+  }
+  return (
+    <>
+      <DateRangeTrigger
+        label={label}
+        empty={from === '' && to === ''}
+        open={anchor !== null}
+        onOpen={open}
+        focusRequest={focusRequest}
+      >
+        {display()}
+      </DateRangeTrigger>
+      {anchor && (
+        <DateRangePicker
+          anchor={anchor}
+          label={label}
+          single={single}
+          returnFocus
+          commitOnPick
+          locale={dates.locale}
+          weekStartsOn={dates.weekStartsOn}
+          today={dates.today}
+          calendar={dates.calendar}
+          labels={dates.labels}
+          startText={a}
+          endText={b}
+          onChange={change}
+          onExit={close}
+        />
+      )}
+    </>
   )
 }
 

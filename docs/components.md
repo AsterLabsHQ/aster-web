@@ -66,21 +66,35 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                               | Purpose                                                                                   | Status  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `MetricCard`                            | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | done    |
-| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                             | batch 4 |
-| `EmptyState`                            | Empty view with art, text and action                                                      | done    |
-| `Field`, `FieldList`                    | Label column and inline-editable value                                                    | done    |
-| `@aster/grid` and grid parts            | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
-| `SplitPane`, `SplitPaneMenu`            | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
-| `@aster/timeline` and timeline parts    | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
-| `NodeGraph`, `NodeCard`                 | Workflow node graph and the current node card                                             | batch 4 |
-| `BoardColumn`, `BoardCard`              | Board                                                                                     | batch 4 |
-| `CommentComposer`, `ActivityItem`       | Comments and activity                                                                     | batch 4 |
-| `AgentRunPanel`                         | Agent plan steps with run controls                                                        | batch 4 |
-| `Breadcrumb`                            | Drawer and page breadcrumb                                                                | batch 2 |
+| Component                              | Purpose                                                                                   | Status  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
+| `MetricCard`                           | Label plus metric value, optional risk tone                                               | done    |
+| `Block`                                | Card with title, actions and body, for workbenches and space home                         | done    |
+| `ViewToolbar` (`@aster/view-query`)    | [Filter panel, groups, chips and search](view-query.md)                                   | done    |
+| `FilterChip`, `SearchField`            | Removable filter button and debounced search input                                        | done    |
+| Sort and group controls, `ReorderList` | Order and group results                                                                   | done    |
+| `EmptyState`                           | Empty view with art, text and action                                                      | done    |
+| `Field`, `FieldList`                   | Label column and inline-editable value                                                    | done    |
+| `@aster/grid` and grid parts           | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
+| `SplitPane`, `SplitPaneMenu`           | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
+| `@aster/timeline` and timeline parts   | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
+| `NodeGraph`, `NodeCard`                | Workflow node graph and the current node card                                             | batch 4 |
+| `BoardColumn`, `BoardCard`             | Board                                                                                     | batch 4 |
+| `CommentComposer`, `ActivityItem`      | Comments and activity                                                                     | batch 4 |
+| `AgentRunPanel`                        | Agent plan steps with run controls                                                        | batch 4 |
+| `Breadcrumb`                           | Drawer and page breadcrumb                                                                | batch 2 |
+
+### View filters
+
+The APG toolbar has one tab stop. The chip face follows the button pattern. Its adjacent pointer action has a keyboard equivalent on the face (Delete or Backspace). The searchbox keeps editing keys except ArrowLeft at the start. Trailing actions stay outside the toolbar. The panel is a non-modal dialog. Nested comboboxes and the date picker close first.
+
+Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invalid` for an unavailable choice. `SearchField` takes a label, `clearLabel`, placeholder, value and `onValueChange`. Its optional `onExit` handles Escape when empty. `Popover` defaults to `size="popover"`. Use `size="panel"` for filters or `size="order"` for a shorter row of controls. Both keep actions outside the scrolling list. `createSearch`, `SearchSignal` and `useChoiceSearch` share cancellable searches between the grid and the panel. A `SearchSelect` may supply `search.local` for an immediately available choice above the remote matches.
+
+### ReorderList
+
+`ReorderList` takes `items` with a stable `id` and a localized `name`. It calls `renderRow` for each item and reports the new array through `onReorder`. Set `disabled` on an item to disable its grip. Supply the grip name, menu actions and position announcement through `labels`.
+
+The grip follows the APG menu button pattern. Click, Enter or Space opens Move up and Move down. ArrowUp and ArrowDown move the row directly so repeated moves keep focus on the grip. Dragging near an edge scrolls the list. Escape cancels a drag.
 
 ### DateRangePicker
 
@@ -94,13 +108,14 @@ For one date, set `single` and pass an empty `endText`. The picker shows only St
 
 The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's `emptyText` for zero rows. The leading column has a select-all checkbox, a 40 px minimum and room for the measured largest formatted number. The frozen region reserves 96 px for scrolling columns. A narrow frame scrolls around the minimum table width. Option slots allow 80 px per tag, a 4 px gap and 40 px for overflow when needed. Group toggles expose their expanded state on the button in a flat grid. Tree rows expose it on the row as well. Loaded titles use a body `th`, and unloaded rows contain ordinary cells with skeletons. Menus use `gridRef` to return focus to the table.
 
-`@aster/grid` exports `Grid`, `GridProps`, `GridSelection`, `isSelected`, `selectedCount`, `GridBulkBar`, `GridColumn`, `GridColumnEdit`, `GridTextEdit`, `GridDateRangeEdit`, `GridDateRangeValue`, `GridDatesConfig`, `GridColumnWithoutDateRange`, `GridCommonProps`, `GridEditingProps`, `GridOptionsEdit`, `GridPersonEdit`, `GridOptionChoice`, `GridPerson`, `GridSearchSignal`, `useGridSearch`, `isImeKeyEvent`, `GridEditLabels`, `GridOptionsEditLabels`, `GridPersonEditLabels`, `GridCellCommit`, `GridCellStatus`, `GridCommitErrorContext`, `CellContent` and `DisplayRow`. See [the grid contract](grid.md) for the server-ordered display window and key bindings. Table 9.3.1 supplies column sizing, pinning and row selection. Virtual Core 3.21.0 publishes immutable snapshots through `useSyncExternalStore` for rows and unpinned columns. The range callback receives a zero-based half-open interval with overscan. A detached active cell stays mounted outside that interval.
+`@aster/grid` exports `Grid`, `GridProps`, `GridSelection`, `isSelected`, `selectedCount`, `GridBulkBar`, `GridColumn`, `GridColumnEdit`, `GridTextEdit`, `GridDateRangeEdit`, `GridDateRangeValue`, `GridDatesConfig`, `GridColumnWithoutDateRange`, `GridCommonProps`, `GridEditingProps`, `GridOptionsEdit`, `GridPersonEdit`, `GridOptionChoice`, `GridPerson`, `useGridSearch`, `isImeKeyEvent`, `GridEditLabels`, `GridOptionsEditLabels`, `GridPersonEditLabels`, `GridCellCommit`, `GridCellStatus`, `GridCommitErrorContext`, `CellContent` and `DisplayRow`. See [the grid contract](grid.md) for the server-ordered display window and key bindings. Table 9.3.1 supplies column sizing, pinning and row selection. Virtual Core 3.21.0 publishes immutable snapshots through `useSyncExternalStore` for rows and unpinned columns. The range callback receives a zero-based half-open interval with overscan. A detached active cell stays mounted outside that interval.
 
 - Pass `selection` as explicit ids or the whole result with exceptions. `itemCount` excludes groups. `rowIds` resolves the item ids in a half-open display interval for Shift-click across unloaded rows. Clear a whole-result selection when changing `resultKey`.
 - Pass `bulkBar` with a toolbar label, count text, actions in priority order and labels for More and Clear. Set `busyText` while an action runs. The APG toolbar has one tab stop. Use the arrow keys, Home and End to move, and Escape to return to the table. The `Bulk` story holds interval requests until **Release IDs**, even after cancellation. **Finish export** ends the busy state. In `Editable Schedule` the toolbar spans the whole timeline frame.
 - The `Ranges` story shows selection across groups and pinned columns as rows load. `GridCell.range` marks the four edges and sets `aria-selected`. The active cell anchors the range. While several cells are selected, the grid hides active and hover hints. Collapsing the range clears the live region silently. `rangeLabels` supplies the size and copy announcements, and `GridColumn.copyText` can override the displayed text for copying. `useEdgeScroll` scrolls both axes during a drag. `useGridClipboard` handles document copy, cut and paste events while the table has focus. `useRangeAnnouncement` waits for 400 ms of inactivity.
 - The `Clipboard` story shows batch edits, separate owner and reviewer lookups, unreadable input, skipped cells and caller-owned undo and redo. A late paste skips changed cells and preserves a newer selection. The 14 × 14 px fill handle repeats a range or a single editable cell. It stays hidden in the timeline and during editing. Use `Ctrl` + `D` to fill down from the first row. `GridFrame` shows a cancellable status after 300 ms of name lookup. Editors and batch actions use the same validation and send one `GridCommit`.
-- `GridRoot`, `GridHeader`, `GridBody`, `GridRow`, `GridCell` and `GridSpacer` own native table markup. The focusable table exposes `grid` or `treegrid` and the active descendant. Use `tree` to identify a hierarchy across unloaded windows. Every tree item supplies authoritative one-based `posInSet` and sibling `setSize`, including leaves outside a complete window. The scrollport is 30 rem high. Group rows use 2.75 rem and a single cell with `aria-colspan`. Rows and headers have implicit roles. Pass the visible column title as `GridCell.headerLabel` to name the header separately from its menu and resize value.
+- `GridRoot`, `GridHeader`, `GridBody`, `GridRow`, `GridCell` and `GridSpacer` own native table markup. The focusable table exposes `grid` or `treegrid` and the active descendant. Use `tree` to identify a hierarchy across unloaded windows. Every tree item supplies authoritative one-based `posInSet` and sibling `setSize`, including leaves outside a complete window. The scrollport is 30 rem high by default. A standalone grid with `fill` takes its container’s height. Group rows use 2.75 rem and a single cell with `aria-colspan`. Rows and headers have implicit roles. Pass the visible column title as `GridCell.headerLabel` to name the header separately from its menu and resize value.
+- In `UI/ViewToolbar` → `WithGrid`, click a header label or press Enter on it to replace the sort. Use Shift+Enter for the column menu. The first sort shows an arrow. Group rows indent by level.
 - `GridHeaderLabel`, `GridCheckbox`, `GridToggle`, `GridIndent`, `GridValue`, `GridOptions` and `GridCount` render the content. `GridHint` uses a shared Base UI tooltip for full values on hover and active cells. Its button stays outside the tab sequence. Links open once on a click on the text, Enter or assistive click. Pressing cell padding only activates the cell. Right and Left expand and collapse linked parents. Leaves reserve the disclosure slot. `GridToggle` rotates a single `ChevronRight` 90° when expanded (`duration-base ease-enter`). `GridHeaderLabel` rotates a single `ArrowUp` 180° for descending sort (`duration-fast ease-enter`). Checkbox and Menu accept `inGrid` to keep their triggers outside the tab sequence; under `can-hover`, the `inGrid` column menu trigger rests at `opacity-0` and reveals on header hover, active header cell (`data-active`) or open menu (`data-popup-open`).
 - The first pinned column combines the checkbox with the optional one-based row number. The title comes next, followed by any additional pinned columns. Supply `selectAllLabel`, `formatRowNumber`, `formatCount` and a separate pluralized group `countLabel`. Pass localized `overflowText` and `overflowLabel` for option overflow. Only Avatar marks a derived initial with `translate="no"`.
 - `ResizeHandle` captures its own pointer and previews a bounded width until release. On a header, F2 focuses the active column's separator or the title separator from the leading column. Left and Right adjust by 8 px, or 32 px with Shift. Enter and Escape restore grid focus. Enter on the active column header opens its menu, which adjusts by 8 px and returns focus to that header. Ctrl+Home returns to the first column header. F2 reveals the separator and keeps it in view. Escape cancels an active drag. Supply `resizeLabel`, `resizeMenu`, `narrowLabel` and `widenLabel`.
@@ -393,13 +408,13 @@ type IconButtonProps = {
 ### Popover (`popover.tsx`)
 
 ```ts
-<Popover trigger={OverlayTrigger} title={string} titleHidden?={boolean} side? align? open? defaultOpen? onOpenChange?>
+<Popover trigger={OverlayTrigger} title={string} titleHidden?={boolean} size?={"popover" | "panel" | "order"} side? align? open? defaultOpen? onOpenChange?>
   {content}
 </Popover>
 ```
 
 - **Trigger:** accepts `OverlayTrigger` (`string`, button descriptor `{ label, variant?, size?, icon?, trailingIcon?, disabled? }`, or icon-only descriptor `{ icon, label, iconOnly: true, variant?, size?, disabled? }`), rendered directly on Base UI's `Popover.Trigger` (avoiding the banned `render` prop).
-- **Surface:** `bg-popover text-popover-foreground shadow-overlay rounded-md p-3 w-70` (280 px from the 4 px spacing scale). No arbitrary values.
+- **Surface:** `bg-popover text-popover-foreground shadow-overlay rounded-md p-3 w-70` (280 px from the 4 px spacing scale). The panel size is 600 px wide (400 px for ordering) and keeps the header and footer outside the scrolling list.
 - **Title:** use Base UI's Title part. When `titleHidden` is set, the title is visually hidden (`sr-only`) but still names the popup.
 
 ### Menu (`menu.tsx`)

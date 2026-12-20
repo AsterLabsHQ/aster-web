@@ -336,6 +336,7 @@ export function renderCells<Row>(
         onActivate={activateFirst}
       >
         <GridToggle
+          depth={group.depth}
           label={group.label}
           expanded={!group.collapsed}
           onToggle={toggle}

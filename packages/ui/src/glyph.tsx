@@ -18,6 +18,8 @@ import {
   FileText,
   Flag,
   Funnel,
+  GripVertical,
+  Hash,
   House,
   Inbox,
   LayoutGrid,
@@ -37,6 +39,7 @@ import {
   SquareKanban,
   Star,
   Table,
+  User,
   X,
   Zap,
   type IconName,
@@ -44,6 +47,9 @@ import {
 } from '@aster/ui/icons'
 
 const glyphs = {
+  GripVertical,
+  Hash,
+  User,
   Inbox,
   SquareCheck,
   LayoutGrid,

@@ -121,7 +121,13 @@
   },
   "spacingPx": 4,
   "breakpoint": { "md": 720, "lg": 960 },
-  "container": { "field-list": 560, "sm": 384, "md": 448 },
+  "container": {
+    "filter-panel": 480,
+    "toolbar": 720,
+    "field-list": 560,
+    "sm": 384,
+    "md": 448
+  },
   "layoutClasses": [
     "gap-1",
     "gap-1.5",

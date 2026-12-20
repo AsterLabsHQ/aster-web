@@ -34,12 +34,30 @@ export function ThemePair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-4">{children}</div>
 }
 
+export function ViewFrame({
+  toolbar,
+  children,
+}: {
+  toolbar: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex h-dvh flex-col gap-3 bg-background p-4">
+      {toolbar}
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
 const frame = cva('grid w-full gap-3 p-4', {
   variants: {
     width: {
       control: 'max-w-sm',
+      reorder: 'h-40 max-w-sm',
       details: 'max-w-145',
       sheet: 'max-w-224',
+      narrow: 'min-h-dvh max-w-128',
+      toolbar: 'min-h-dvh',
     },
   },
 })
@@ -48,7 +66,7 @@ export function FormFrame({
   width,
   children,
 }: {
-  width: 'control' | 'details' | 'sheet'
+  width: 'control' | 'details' | 'sheet' | 'narrow' | 'toolbar' | 'reorder'
   children: ReactNode
 }) {
   return <div className={frame({ width })}>{children}</div>

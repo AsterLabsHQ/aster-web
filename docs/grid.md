@@ -76,6 +76,7 @@ type GridColumn<Row> = {
   rowHeader?: true // the title column; exactly one column
   align?: 'start' | 'end'
   sort?: 'ascending' | 'descending' // shown with aria-sort, applied by the server
+  onSort?: () => void
   cell: (row: Row) => CellContent
 }
 
@@ -97,6 +98,7 @@ type DisplayRow<Row> =
   | {
       kind: 'group'
       id: string
+      depth?: number
       label: string
       count: number
       countLabel: string
@@ -105,6 +107,7 @@ type DisplayRow<Row> =
 
 type GridProps<Row> = {
   label: string
+  fill?: boolean // standalone grid only
   columns: readonly GridColumn<Row>[]
   rowCount: number // total display rows, including group rows
   getRow: (index: number) => DisplayRow<Row> | undefined // undefined = not loaded yet
@@ -115,7 +118,7 @@ type GridProps<Row> = {
   rowIds: (
     start: number,
     end: number,
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<readonly string[]>
   bulkBar?: GridBulkBar
   selectRowLabel: (row: Row) => string // accessible name of the row checkbox
@@ -191,13 +194,15 @@ Hovering a data value or making its cell active reveals its full text through a 
 
 Pressing blank space in a link cell activates the cell without opening the link. This applies to read-only cells too. The disclosure owns its pointer gesture separately from the link. Sort arrows point up for ascending and down for descending. Unsorted columns have no arrow.
 
+When a column provides `onSort`, clicking the header label or pressing Enter calls it. The caller replaces the sort and supplies the resulting rows. Only the first sort gets an arrow. Group rows use `depth` to indent nested groups, starting at zero.
+
 ### Virtualization
 
 Each axis owns one Virtual Core instance. `useWindow` publishes an immutable snapshot only when items, total size, range, count or requested measurements change. The upper tick labels and the open picker subscribe to `WindowOffsets` separately. Core reads the scroll bounds before the strip updates the pane translation.
 
 `useMountedRows` keeps the mounted rows and the focus anchor. It drops rows as they leave the window. Keep `getRow` stable while the data is unchanged. Replace it when rows load or change. A new result, count or layout revision also resets the cache. The grid, bars and lanes render each row separately. Grid rows subscribe to their own selection through `table.Subscribe`.
 
-The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes the actual scrollport, header and a density-sized row sample. Both axes use coordinates relative to the scrolling data. Subtract the sticky header height or frozen width before extracting visible items, paging or reporting. Font and density changes invalidate measurements and keep the active anchor. Horizontal overscan is two columns. Range reports use zero-based half-open intervals and exclude detached focus anchors. `useDensity` reads the nearest UI scope and triggers measurement when it changes.
+The scrollport is 30 rem tall by default. With `fill`, it takes the height of its container. Group rows are 2.75 rem tall. Core observes the actual scrollport, header and a density-sized row sample. Both axes use coordinates relative to the scrolling data. Subtract the sticky header height or frozen width before extracting visible items, paging or reporting. Font and density changes invalidate measurements and keep the active anchor. Horizontal overscan is two columns. Range reports use zero-based half-open intervals and exclude detached focus anchors. `useDensity` reads the nearest UI scope and triggers measurement when it changes.
 
 - **Rows.** One TanStack Virtual row virtualizer on the scroll element.
   - Group rows and data rows differ in height, so measure each mounted row. Use the estimate only for rows never seen.
@@ -232,7 +237,8 @@ The scrollport is 30 rem tall and group rows are 2.75 rem tall. Core observes th
   | Space                  | Toggle the selection of the row, or of all rows in a range. On the header checkbox, select or clear every row                                                     |
   | Shift+Space            | Select the row, or all rows in a range                                                                                                                            |
   | Ctrl+A                 | Select every row of the result                                                                                                                                    |
-  | Enter                  | Toggle the header checkbox, open a column menu, toggle a group, open a link or toggle a non-link expandable title                                                 |
+  | Enter                  | Toggle the header checkbox, sort a sortable column, open a column menu, toggle a group, open a link or toggle a non-link expandable title                         |
+  | Shift+Enter            | Open the column menu on a sortable header                                                                                                                         |
   | F2                     | On a column header cell, focus its resize separator (or the title separator from the selection header); on a body cell, edit when editable (no-op when read-only) |
   | Left and Right         | On a tree row header cell, collapse and expand first, then move                                                                                                   |
 
@@ -340,7 +346,7 @@ type GridPerson = {
 
 // Structural match for @aster/platform CancellationSignal and browser AbortSignal,
 // keeping @aster/grid and domains (lib: ['ES2023']) free of lib.dom declarations.
-type GridSearchSignal = {
+type SearchSignal = {
   readonly aborted: boolean
   addEventListener: (
     type: 'abort',
@@ -383,11 +389,11 @@ type GridPersonEdit<Row> =
       readonly kind: 'person'
       readonly search: (
         query: string,
-        signal: GridSearchSignal,
+        signal: SearchSignal,
       ) => Promise<readonly GridPerson[]>
       readonly resolve: (
         names: readonly string[],
-        signal: GridSearchSignal,
+        signal: SearchSignal,
       ) => Promise<ReadonlyMap<string, GridPerson>>
       readonly allowClear?: boolean | undefined
       readonly multiple?: false | undefined
@@ -399,11 +405,11 @@ type GridPersonEdit<Row> =
       readonly kind: 'person'
       readonly search: (
         query: string,
-        signal: GridSearchSignal,
+        signal: SearchSignal,
       ) => Promise<readonly GridPerson[]>
       readonly resolve: (
         names: readonly string[],
-        signal: GridSearchSignal,
+        signal: SearchSignal,
       ) => Promise<ReadonlyMap<string, GridPerson>>
       readonly allowClear?: boolean | undefined
       readonly multiple: true
@@ -657,7 +663,7 @@ type TimelineGridConfig<Row> = Omit<
 1. **Editors (`GridColumn.edit?`).**
    - **`text`:** Single-line `<BaseInput>` inside the cell, keeping `--row-h`. Enforces optional positive UTF-16 `maxLength` (`>= 1`) and runs `validate(value)` on every edit and before commit.
    - **`options`:** Anchored Base UI `Combobox` popup portaled into `Scope` `host` (`z-popover`), displaying `Tag` choices (`hue`, optional `variant`) with client-side substring filtering over `label` and copy from `editLabels.options`. Single mode (`multiple?: false`) selects one `id` (or `null` via `clearLabel` when `allowClear: true`) and commits on pick; multiple mode (`multiple: true`) toggles an ordered `readonly string[]` draft with removable `Tag` chips (`removeLabel(label)`) and optional clear (`allowClear: true`), committing when the popup closes. A disabled choice cannot be picked, but one picked earlier can still be removed from a multiple value.
-   - **`person`:** Anchored Base UI `Combobox` popup with caller-driven async `search(query, signal)` and copy from `editLabels.person`. Renders `Avatar` (`memberId`, `name`, `src`) for people and `AgentAvatar` when `agent === true` (never a person tint). Each query change, close, or `resultKey` reset aborts the previous `GridSearchSignal` and drops stale generations. Non-abort rejections show `editLabels.person.searchErrorText` inline inside the popup without closing the session. Equality and deduplication use `memberId`; single mode commits on pick (or `null` when `allowClear: true`), and multiple mode commits on popup close. Earlier matches stay in place while a search runs, and a `Spinner` inside the filter reports progress, so the list never moves.
+   - **`person`:** Anchored Base UI `Combobox` popup with caller-driven async `search(query, signal)` and copy from `editLabels.person`. Renders `Avatar` (`memberId`, `name`, `src`) for people and `AgentAvatar` when `agent === true` (never a person tint). Each query change, close, or `resultKey` reset aborts the previous `SearchSignal` and drops stale generations. Non-abort rejections show `editLabels.person.searchErrorText` inline inside the popup without closing the session. Equality and deduplication use `memberId`; single mode commits on pick (or `null` when `allowClear: true`), and multiple mode commits on popup close. Earlier matches stay in place while a search runs, and a `Spinner` inside the filter reports progress, so the list never moves.
    - **Filtering in both pickers:** Typing highlights the first match. While a filter is typed, `Enter` picks the highlighted match, or else the first enabled one, and does nothing when there is no match or a search is still running, so it never picks an earlier result or silently closes the popup.
    - **`dateRange`:** Standalone `DateRangePicker` in `@aster/ui`, anchored to the cell as a non-modal dialog (`role="dialog"`, labelled by `column.header`) in `Scope` `host` (`z-popover`), driven by grid-level `dates` (`locale`, `weekStartsOn`, `today`, `calendar: WorkCalendar`, `labels: DateRangeLabels`, sharing `DateRangeLabels` between standalone `DateRangePicker` and `Grid`). Renders `Start` and `End` date inputs (`YYYY-MM-DD`, either side optional, placeholder `edit.placeholder ?? dates.labels.placeholder`, formatted with `formatCalendarDate` and parsed with `parseCalendarDate`) above the shared civil-day calendar grid (`calendar.ts` in `@aster/ui`, `0000`–`9999`, zero `Date` time-zone math) formatted with `Intl.DateTimeFormat(locale, { ..., timeZone: 'UTC' })`, `weekStartsOn`, `today`, and `calendar.isNonWorking`. Built-in validation checks `parseCalendarDate` validity (`labels.invalidDateText`) and `compareDates(start, end) <= 0` when both sides are present (`labels.invalidOrderText`) before calling `validate?.(value)`.
 2. **Permission (`canEdit(row, columnId)`).**
@@ -733,10 +739,10 @@ The calendar grid names the month and announces changes politely. Each weekday h
    - Inline `text` `<BaseInput>` scrolls and clips natively beneath sticky `thead` and pinned columns (`z-sticky`).
    - Anchored popups (`options`, `person`, `dateRange`) track the cell via Base UI `Positioner` inside a measured unobstructed data boundary probe (below sticky `thead`, and inline-end of `pinnedWidth` for unpinned cells). When the cell is completely occluded behind sticky `thead`, behind `pinnedWidth`, or outside the scrollport (`data-anchor-hidden` / occlusion check), the popup hides (`opacity-0 pointer-events-none`, because `invisible` would drop focus from the filter) without unmounting or losing focus. Any key press inside the focused editor immediately jumps `(editRowIndex, editColumnIndex)` back into the unobstructed viewport (`'auto'`).
 3. **`resultKey` or `layoutRevision` changes:**
-   - **`resultKey` changes** (new filter, sort, grouping, query, or principal): cancel and discard the edit session immediately without calling `onCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), and restore focus to `<table>` if the editor held focus.
-   - **`layoutRevision` changes with the same `resultKey`** (group/tree toggle or server row insertion/removal shifted display indices): resolve `rowId` across loaded rows (checking `getRow(editRowIndex)` first, then loaded indices) and `columnId` across `columns`. If found and still editable, keep the edit session and `draft` alive at `(nextRowIndex, nextColumnIndex)` and apply rule 1. If `columnId` was removed (or lost `edit`), cancel without committing, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous`, and restore focus to `<table>` if the editor held focus. If `rowId` is absent, apply rule 4.
+   - **`resultKey` changes** (new filter, sort, grouping, query, or principal): cancel and discard the edit session immediately without calling `onCommit`, abort any active `SearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), and restore focus to `<table>` if the editor held focus.
+   - **`layoutRevision` changes with the same `resultKey`** (group/tree toggle or server row insertion/removal shifted display indices): resolve `rowId` across loaded rows (checking `getRow(editRowIndex)` first, then loaded indices) and `columnId` across `columns`. If found and still editable, keep the edit session and `draft` alive at `(nextRowIndex, nextColumnIndex)` and apply rule 1. If `columnId` was removed (or lost `edit`), cancel without committing, abort any active `SearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous`, and restore focus to `<table>` if the editor held focus. If `rowId` is absent, apply rule 4.
 4. **Editing row disappears from the result** (deleted, filtered out, collapsed under a group/tree parent, moved to an unloaded window, or `rowCount === 0`):
-   - Cancel and discard the edit session immediately **without** calling `onCommit`, abort any active `GridSearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), clamp `(activeRow, activeColumn)` to `rowCount <= 0 ? -1 : Math.min(editRowIndex, rowCount - 1)`, and restore focus to `<table>` if focus was inside the unmounting editor so focus never drops to `document.body`.
+   - Cancel and discard the edit session immediately **without** calling `onCommit`, abort any active `SearchSignal`, announce `editDiscardedText(session.header)` if `draft` differed from `previous` (silent when unmodified), clamp `(activeRow, activeColumn)` to `rowCount <= 0 ? -1 : Math.min(editRowIndex, rowCount - 1)`, and restore focus to `<table>` if focus was inside the unmounting editor so focus never drops to `document.body`.
 
 ### Focus model and live announcements
 
@@ -785,7 +791,7 @@ Existing `destructive` (`{primitive.red.dark.9}` = `#c4282d`) reaches only `2.90
 Ship G2 in three single-purpose pull requests:
 
 - **G2a:** `invalid` token and `ring` active-cell outline (including `Input` invalid border migration and updated baselines), `calendar.ts` and `WorkCalendar` move to `@aster/ui`, owner-scoped gate grants (`KeyboardEvent.isComposing`, `HTMLInputElement.select`, `Node.ownerDocument`, `Document.activeElement`) with fixtures, the pure edit-session reducer (`packages/grid/src/editing.ts`) with exhaustive unit tests, entry and exit transitions, focus model, `text` editor (including `rowHeader` trailing `Pencil`), pending/error `cellStatus` rendering, `<output>` live announcements, stories with a mock async commit (configurable latency and failure injection), no-intermediate-frame optimistic commit timing proof, browser tests across Chromium, Firefox and WebKit, and the Chromium CDP `Input.imeSetComposition` + `Input.insertText` composition test.
-- **G2b:** `options` and `person` single/multi-select pickers (including printable-key initial filter query, multi-select commit-on-close, the owner-scoped `AbortController` grant with fixtures, and async `GridSearchSignal` cancellation) plus the unobstructed data positioning boundary and occlusion handling.
+- **G2b:** `options` and `person` single/multi-select pickers (including printable-key initial filter query, multi-select commit-on-close, the owner-scoped `AbortController` grant with fixtures, and async `SearchSignal` cancellation) plus the unobstructed data positioning boundary and occlusion handling.
 - **G2c:** standalone APG `DateRangePicker` in `@aster/ui` and the grid `dateRange` editor (including embedded `Timeline` shared `today` and `calendar` wiring).
 
 The Editable story models an update to the first milestone, a result replacement, first-row removal and permission loss. Change `serverChange` in the story controls to deliver an update while typing. The interaction examples dispatch the same updates without moving focus. Clicking a button directly moves focus outside the editor and follows the usual blur rules. State screenshots cover the active title with pending and failed cells, the invalid editor with its polite message, and a dirty editor with a conflict hint in light comfortable zh-CN and dark compact en.
@@ -894,7 +900,7 @@ readonly pasteLabels: { readonly resolving: string; readonly cancel: string }
 // GridPersonEdit
 readonly resolve: (
   names: readonly string[],
-  signal: GridSearchSignal,
+  signal: SearchSignal,
 ) => Promise<ReadonlyMap<string, GridPerson>> // only names with exactly one match
 
 // GridDatesConfig
@@ -958,7 +964,7 @@ readonly itemCount: number // item rows of the whole result, without groups
 readonly rowIds: (
   start: number,
   end: number,
-  signal: GridSearchSignal,
+  signal: SearchSignal,
 ) => Promise<readonly string[]> // item rows of a half-open interval of display rows
 readonly selectAllLabel: string
 ```
@@ -1390,7 +1396,7 @@ type TimelineLinking = {
     barId: string,
     side: 'predecessor' | 'successor',
     query: string,
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<readonly TimelineLinkCandidate[]>
   readonly formatDraft: (
     from: string,

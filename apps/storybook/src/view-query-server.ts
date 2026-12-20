@@ -1,0 +1,373 @@
+import type { DisplayRow } from '@aster/grid'
+import {
+  compareDates,
+  dayOfWeek,
+  diffDays,
+  formatCalendarDate,
+  type CalendarDate,
+  type SearchSignal,
+} from '@aster/ui'
+import type {
+  FilterCondition,
+  FilterPeriod,
+  PersonChoice,
+  ViewQuery,
+  ViewSort,
+} from '@aster/view-query'
+
+export type WorkItem = {
+  readonly id: string
+  readonly key: string
+  readonly title: string
+  readonly status: readonly string[]
+  readonly owner: readonly string[]
+  readonly due?: CalendarDate | undefined
+  readonly estimate?: string | undefined
+  readonly labels: readonly string[]
+}
+
+type Context = {
+  readonly today: CalendarDate
+  readonly weekStartsOn: 0 | 1
+  readonly me: string
+}
+
+function within(
+  date: CalendarDate,
+  period: FilterPeriod,
+  { today, weekStartsOn }: Context,
+) {
+  const delta = diffDays(today, date)
+  if (period.kind !== 'calendar') {
+    const distance = period.kind === 'last' ? -delta : delta
+    return distance >= 0 && distance < period.days
+  }
+  if (period.unit === 'month')
+    return (
+      (date.year - today.year) * 12 + date.month - today.month === period.offset
+    )
+  const elapsed = (dayOfWeek(today) - weekStartsOn + 7) % 7
+  return Math.floor((delta + elapsed) / 7) === period.offset
+}
+
+function compareDecimals(a: string, b: string) {
+  const [ai, af = ''] = a.split('.')
+  const [bi, bf = ''] = b.split('.')
+  const precision = Math.max(af.length, bf.length)
+  return (
+    BigInt((ai ?? '') + af.padEnd(precision, '0')) -
+    BigInt((bi ?? '') + bf.padEnd(precision, '0'))
+  )
+}
+
+function cell(row: WorkItem, field: string) {
+  switch (field) {
+    case 'key':
+      return row.key
+    case 'title':
+      return row.title
+    case 'status':
+      return row.status
+    case 'owner':
+      return row.owner
+    case 'due':
+      return row.due
+    case 'estimate':
+      return row.estimate
+    case 'labels':
+      return row.labels
+  }
+}
+
+function matches(row: WorkItem, condition: FilterCondition, context: Context) {
+  const value = cell(row, condition.fieldId)
+  const empty =
+    value === undefined ||
+    ((typeof value === 'string' || 'length' in value) && value.length === 0)
+  const op = condition.operator
+  if (op === 'empty') return empty
+  if (op === 'notEmpty') return !empty
+  if (empty)
+    return (
+      op === 'notContains' || op === 'isNot' || op === 'ne' || op === 'noneOf'
+    )
+  if ('text' in condition) {
+    if (typeof value !== 'string') return false
+    const needle = condition.text.toLowerCase()
+    const target = value.toLowerCase()
+    switch (condition.operator) {
+      case 'is':
+        return target === needle
+      case 'isNot':
+        return target !== needle
+      case 'contains':
+        return target.includes(needle)
+      case 'notContains':
+        return !target.includes(needle)
+    }
+  }
+  if ('number' in condition) {
+    if (typeof value !== 'string') return false
+    const delta = compareDecimals(value, condition.number)
+    switch (condition.operator) {
+      case 'eq':
+        return delta === 0n
+      case 'ne':
+        return delta !== 0n
+      case 'lt':
+        return delta < 0n
+      case 'lte':
+        return delta <= 0n
+      case 'gt':
+        return delta > 0n
+      case 'gte':
+        return delta >= 0n
+    }
+  }
+  if ('values' in condition) {
+    if (typeof value === 'string' || !('includes' in value)) return false
+    const ids = condition.values.map((v) =>
+      v.kind === 'me' ? context.me : v.id,
+    )
+    const has = (id: string) => value.includes(id)
+    switch (condition.operator) {
+      case 'anyOf':
+        return ids.some(has)
+      case 'noneOf':
+        return !ids.some(has)
+      case 'allOf':
+        return ids.every(has)
+    }
+  }
+  if (typeof value === 'string' || !('day' in value)) return false
+  if ('day' in condition) {
+    const day =
+      condition.day.kind === 'today' ? context.today : condition.day.date
+    const delta = compareDates(value, day)
+    switch (condition.operator) {
+      case 'on':
+        return delta === 0
+      case 'before':
+        return delta < 0
+      case 'after':
+        return delta > 0
+    }
+  }
+  if ('start' in condition)
+    return (
+      compareDates(value, condition.start) >= 0 &&
+      compareDates(value, condition.end) <= 0
+    )
+  return 'period' in condition && within(value, condition.period, context)
+}
+
+export function evaluate(
+  rows: readonly WorkItem[],
+  { filter, text }: Pick<ViewQuery, 'filter' | 'text'>,
+  context: Context,
+) {
+  const needle = text.toLowerCase()
+  return rows.filter((row) => {
+    if (
+      !row.title.toLowerCase().includes(needle) &&
+      !row.key.toLowerCase().includes(needle)
+    )
+      return false
+    const test = (condition: FilterCondition) =>
+      matches(row, condition, context)
+    const combine = (item: (typeof filter.items)[number]) => {
+      if (!('conditions' in item)) return test(item)
+      return item.match === 'all'
+        ? item.conditions.every(test)
+        : item.conditions.some(test)
+    }
+    return (
+      filter.items.length === 0 ||
+      (filter.match === 'all'
+        ? filter.items.every(combine)
+        : filter.items.some(combine))
+    )
+  })
+}
+
+function afterPause(deliver: () => void) {
+  const timer = setTimeout(deliver, 400)
+  return () => {
+    clearTimeout(timer)
+  }
+}
+
+export function requestPeople(
+  people: readonly PersonChoice[],
+  query: string,
+  signal: SearchSignal,
+) {
+  return new Promise<readonly PersonChoice[]>((resolve) => {
+    if (signal.aborted) {
+      resolve([])
+      return
+    }
+    const cancel = afterPause(() => {
+      signal.removeEventListener('abort', abort)
+      resolve(
+        people.filter((person) =>
+          person.label.toLowerCase().includes(query.toLowerCase()),
+        ),
+      )
+    })
+    function abort() {
+      cancel()
+      resolve([])
+    }
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+type Entry = { readonly id: string; readonly label: string }
+type Ordering = {
+  readonly statuses: readonly Entry[]
+  readonly labels: readonly Entry[]
+  readonly people: readonly Entry[]
+  readonly locale: string
+  readonly blank: string
+  readonly countLabel: (count: number) => string
+  readonly joinLabels: (first: string, second: string) => string
+}
+export type Result = {
+  rows: readonly DisplayRow<WorkItem>[]
+  itemCount: number
+}
+
+function describe(row: WorkItem, id: string, order: Ordering) {
+  const value = cell(row, id)
+  if (value === undefined) return order.blank
+  if (typeof value === 'string') return value === '' ? order.blank : value
+  if ('year' in value) return formatCalendarDate(value)
+  if (!value.length) return order.blank
+  const choices =
+    id === 'status'
+      ? order.statuses
+      : id === 'labels'
+        ? order.labels
+        : order.people
+  return choices
+    .filter((c) => value.includes(c.id))
+    .map((c) => c.label)
+    .reduce(order.joinLabels)
+}
+
+function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
+  const collator = new Intl.Collator(order.locale)
+  const sign = direction === 'ascending' ? 1 : -1
+  const ranks = fieldId === 'status' ? order.statuses : order.labels
+  function empty(value: ReturnType<typeof cell>) {
+    return (
+      value === undefined ||
+      ((typeof value === 'string' || 'length' in value) && value.length === 0)
+    )
+  }
+  return (a: WorkItem, b: WorkItem) => {
+    const x = cell(a, fieldId),
+      y = cell(b, fieldId)
+    if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y))
+    if (
+      fieldId === 'estimate' &&
+      typeof x === 'string' &&
+      typeof y === 'string'
+    ) {
+      const difference = compareDecimals(x, y)
+      return difference === 0n ? 0 : difference < 0n ? -sign : sign
+    }
+    if (fieldId === 'status' || fieldId === 'labels') {
+      const left = fieldId === 'status' ? a.status : a.labels
+      const right = fieldId === 'status' ? b.status : b.labels
+      for (const choice of ranks) {
+        const difference =
+          Number(right.includes(choice.id)) - Number(left.includes(choice.id))
+        if (difference !== 0) return sign * difference
+      }
+      return 0
+    }
+    if (fieldId === 'due' && a.due && b.due)
+      return sign * compareDates(a.due, b.due)
+    return (
+      sign *
+      collator.compare(describe(a, fieldId, order), describe(b, fieldId, order))
+    )
+  }
+}
+
+export function orderRows(
+  items: readonly WorkItem[],
+  { sort, group }: Pick<ViewQuery, 'sort' | 'group'>,
+  order: Ordering,
+): Result {
+  const comparisons = sort.map((s) => comparator(s, order))
+  function compare(a: WorkItem, b: WorkItem) {
+    for (const compareField of comparisons) {
+      const result = compareField(a, b)
+      if (result !== 0) return result
+    }
+    return 0
+  }
+  const rows: DisplayRow<WorkItem>[] = []
+  function collect(items: readonly WorkItem[], path: readonly string[]) {
+    const fieldId = group.at(path.length)
+    if (fieldId === undefined) {
+      for (const row of items.toSorted(compare))
+        rows.push({
+          kind: 'item',
+          id: row.id,
+          row,
+          depth: 0,
+          expanded: false,
+          expandable: false,
+        })
+      return
+    }
+    const sortGroup = comparator({ fieldId, direction: 'ascending' }, order)
+    const groups = new Map<string, { first: WorkItem; members: WorkItem[] }>()
+    for (const row of items) {
+      const value = cell(row, fieldId)
+      const identity =
+        value === undefined || typeof value === 'string'
+          ? value
+          : 'year' in value
+            ? formatCalendarDate(value)
+            : value.toSorted()
+      const key = JSON.stringify([fieldId, identity])
+      const bucket = groups.get(key)
+      if (bucket) bucket.members.push(row)
+      else groups.set(key, { first: row, members: [row] })
+    }
+    const buckets = Array.from(groups).toSorted(([, a], [, b]) =>
+      sortGroup(a.first, b.first),
+    )
+    for (const [key, { first, members }] of buckets) {
+      const next = [...path, key]
+      rows.push({
+        kind: 'group',
+        id: JSON.stringify(next),
+        depth: path.length,
+        label: describe(first, fieldId, order),
+        count: members.length,
+        countLabel: order.countLabel(members.length),
+        collapsed: false,
+      })
+      collect(members, next)
+    }
+  }
+  collect(items, [])
+  return { rows, itemCount: items.length }
+}
+
+export function requestRows(
+  rows: readonly WorkItem[],
+  query: ViewQuery,
+  context: Context & Ordering,
+  receive: (result: Result) => void,
+) {
+  return afterPause(() => {
+    receive(orderRows(evaluate(rows, query, context), query, context))
+  })
+}

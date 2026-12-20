@@ -13,6 +13,9 @@
         "oxlint-tsgolint",
         "@fontsource/noto-sans-sc"
       ]
+    },
+    "packages/view-query": {
+      "project": ["src/**/*.{ts,tsx}"]
     }
   }
 }

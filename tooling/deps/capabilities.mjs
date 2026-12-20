@@ -15,7 +15,7 @@ const adapters = new Map([
     ['document', 'location', 'history', 'window', 'console', 'URLSearchParams'],
   ],
 
-  ['packages/grid/src/person-search.ts', ['AbortController']],
+  ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/platform/src/index.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
@@ -194,8 +194,15 @@ function pasteGlobals(file, program, { global }) {
 // The scheduler returns a cancellation function for the same request.
 function schedulerGlobals(file, program, { global, declaration }) {
   const frame = file === 'packages/ui/src/edge-scroll.ts'
-  const paste = file === 'packages/grid/src/paste-status.ts'
-  if (!frame && !paste && file !== 'packages/ui/src/range-announcement.ts')
+  const shortDelay =
+    file === 'packages/grid/src/paste-status.ts' ||
+    file === 'packages/ui/src/use-delayed-value.ts'
+  if (
+    !frame &&
+    !shortDelay &&
+    file !== 'apps/storybook/src/view-query-server.ts' &&
+    file !== 'packages/ui/src/range-announcement.ts'
+  )
     return
   const fn = program.body.find(
     (node) =>
@@ -237,7 +244,7 @@ function schedulerGlobals(file, program, { global, declaration }) {
     init.arguments.length !== (frame ? 1 : 2) ||
     (!frame &&
       (init.arguments[1].type !== 'Literal' ||
-        init.arguments[1].value !== (paste ? 300 : 400))) ||
+        init.arguments[1].value !== (shortDelay ? 300 : 400))) ||
     init.arguments[0].type !== 'Identifier' ||
     declaration(init.arguments[0]) !== fn.params[0].start ||
     cancel.arguments.length !== 1 ||

@@ -1,0 +1,213 @@
+import {
+  Box,
+  Button,
+  ErrorMessage,
+  FilterLayout,
+  IconButton,
+  ReorderList,
+  SearchSelect,
+  Select,
+  type Choice,
+  type ReorderLabels,
+} from '@aster/ui'
+import { useState } from 'react'
+import { fieldChoice } from './condition'
+import type { ViewField, ViewQuery } from './model'
+import {
+  applyOrder,
+  orderChoices,
+  orderRows,
+  type Mode,
+  type OrderRow,
+} from './order'
+import type { PanelLabels } from './panel-labels'
+
+type Directions = {
+  text: string
+  number: string
+  date: string
+  options: string
+}
+export type OrderLabels = {
+  sort: string
+  group: string
+  addSort: string
+  addGroup: string
+  sortLimit: string
+  groupLimit: string
+  sortCount: (count: number) => string
+  groupingCount: (count: number) => string
+  remove: (name: string) => string
+  direction: (name: string) => string
+  ascending: Directions
+  descending: Directions
+  reorder: ReorderLabels
+}
+
+function initial(query: ViewQuery, mode: Mode) {
+  const rows = orderRows(query, mode)
+  const fresh = rows.length === 0
+  if (fresh) rows.push({ id: '0', direction: 'ascending' })
+  return { rows, focus: { id: '0', fresh }, next: rows.length }
+}
+
+export function OrderPanel({
+  mode,
+  fields,
+  labels,
+  query,
+  onQueryChange,
+}: {
+  mode: Mode
+  fields: readonly ViewField[]
+  labels: PanelLabels & { order: OrderLabels }
+  query: ViewQuery
+  onQueryChange: (query: ViewQuery) => void
+}) {
+  const copy = labels.order
+  const sorting = mode === 'sort'
+  const [{ rows, focus, next }, setDraft] = useState<{
+    rows: readonly OrderRow[]
+    focus?: { id?: string | undefined; fresh?: boolean } | undefined
+    next: number
+  }>(() => initial(query, mode))
+  function update(
+    items: readonly OrderRow[],
+    target?: { id: string | undefined },
+  ) {
+    setDraft({ rows: items, focus: target, next })
+    const result = applyOrder(query, mode, items)
+    const key = JSON.stringify(orderRows(result, mode))
+    if (key !== JSON.stringify(orderRows(query, mode))) onQueryChange(result)
+  }
+  function add() {
+    const id = String(next)
+    setDraft({
+      rows: [...rows, { id, direction: 'ascending' }],
+      focus: { id, fresh: true },
+      next: next + 1,
+    })
+  }
+  function itemFor(row: OrderRow) {
+    const field = fields.find((item) => item.id === row.fieldId)
+    const unknown = row.fieldId !== undefined && !field
+    return {
+      id: row.id,
+      name: field?.label ?? (unknown ? labels.unknownField : labels.field),
+      disabled: unknown,
+      row,
+      field,
+    }
+  }
+  const items = rows.map(itemFor)
+  function reorder(ordered: readonly (typeof items)[number][]) {
+    update(ordered.map((item) => item.row))
+  }
+  function render({ row, field, name, disabled }: (typeof items)[number]) {
+    const request = focus?.id === row.id ? focus : undefined
+    function remove() {
+      const index = rows.indexOf(row)
+      const remaining = rows.filter((item) => item !== row)
+      update(remaining, {
+        id: (remaining.at(index) ?? remaining.at(index - 1))?.id,
+      })
+    }
+    function replace(changed: OrderRow) {
+      update(rows.map((item) => (item === row ? changed : item)))
+    }
+    function pick(choice: Choice | null) {
+      if (choice) replace({ ...row, fieldId: choice.id })
+    }
+    function direction(value: string) {
+      if (value === 'ascending' || value === 'descending')
+        replace({ ...row, direction: value })
+    }
+    const kind = field?.type.kind
+    function label(direction: Directions) {
+      switch (kind) {
+        case 'date':
+          return direction.date
+        case 'options':
+          return direction.options
+        case 'number':
+          return direction.number
+        case undefined:
+        case 'people':
+        case 'text':
+          return direction.text
+      }
+    }
+    function options() {
+      return [
+        { value: 'ascending', label: label(copy.ascending) },
+        { value: 'descending', label: label(copy.descending) },
+      ]
+    }
+    return (
+      <>
+        <Box className="w-full min-w-0">
+          {disabled ? (
+            <ErrorMessage>{name}</ErrorMessage>
+          ) : (
+            <SearchSelect
+              labelHidden
+              label={labels.field}
+              labels={labels.fieldPicker}
+              items={orderChoices(fields, mode, rows, row).map(fieldChoice)}
+              value={field ? fieldChoice(field) : null}
+              placeholder={labels.chooseField}
+              defaultOpen={request?.fresh === true}
+              focusRequest={request}
+              onValueChange={pick}
+            />
+          )}
+        </Box>
+        {sorting && !disabled && (
+          <Box className="w-full min-w-0">
+            {field && (
+              <Select
+                labelHidden
+                label={copy.direction(name)}
+                options={options()}
+                value={row.direction}
+                onValueChange={direction}
+              />
+            )}
+          </Box>
+        )}
+        <IconButton
+          icon="X"
+          label={copy.remove(name)}
+          onClick={remove}
+          focusRequest={disabled ? request : undefined}
+        />
+      </>
+    )
+  }
+  const full = rows.length >= 3
+  const foot = (
+    <Button
+      size="sm"
+      variant="ghost"
+      icon="Plus"
+      disabled={full}
+      focusRequest={focus?.id === undefined ? focus : undefined}
+      onClick={add}
+    >
+      {sorting ? copy.addSort : copy.addGroup}
+    </Button>
+  )
+  return (
+    <FilterLayout
+      foot={foot}
+      hint={full ? (sorting ? copy.sortLimit : copy.groupLimit) : undefined}
+    >
+      <ReorderList
+        items={items}
+        renderRow={render}
+        onReorder={reorder}
+        labels={copy.reorder}
+      />
+    </FilterLayout>
+  )
+}

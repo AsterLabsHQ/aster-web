@@ -1,4 +1,4 @@
-import { useGridClipboard, type useGridFocus } from '@aster/ui'
+import { createSearch, useGridClipboard, type useGridFocus } from '@aster/ui'
 import { useLayoutEffect, useState, type KeyboardEvent } from 'react'
 import {
   clearCells,
@@ -14,7 +14,6 @@ import type { Cell } from './navigation'
 import { planPaste, resolvePeople, type ClipboardInput } from './paste'
 import { parsePaste } from './paste-job'
 import { afterPause } from './paste-status'
-import { createSearch } from './person-search'
 import { corner, type RangeSource, type CellRange } from './range'
 import type { GridCommit, GridSkippedCell, GridProps } from './types'
 import { write, type Proposal } from './write'

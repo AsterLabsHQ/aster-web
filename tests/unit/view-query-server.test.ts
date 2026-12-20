@@ -1,0 +1,345 @@
+import { expect, it, vi } from 'vitest'
+import type {
+  FilterCondition,
+  FilterPeriod,
+} from '../../packages/view-query/src/model'
+import {
+  evaluate,
+  orderRows,
+  requestRows,
+  requestPeople,
+  type WorkItem,
+} from '../../apps/storybook/src/view-query-server'
+
+const today = { year: 2026, month: 12, day: 20 }
+const context = {
+  today,
+  weekStartsOn: 1,
+  me: 'maya',
+  locale: 'en',
+  statuses: [
+    { id: 'done', label: 'Done' },
+    { id: 'active', label: 'Active' },
+  ],
+  labels: [
+    { id: 'b', label: 'Beta' },
+    { id: 'a', label: 'Alpha' },
+  ],
+  people: [
+    { id: 'maya', label: 'Anne' },
+    { id: 'leo', label: 'Ben' },
+  ],
+  blank: 'None',
+  joinLabels: (a: string, b: string) => a + ', ' + b,
+  countLabel: (n: number) => String(n),
+} as const
+const tomorrow = { ...today, day: 21 }
+const sample: WorkItem = {
+  id: '1',
+  key: 'WEB-1',
+  title: 'Release plan',
+  status: ['active'],
+  owner: ['maya'],
+  estimate: '9007199254740992.01',
+  due: today,
+  labels: ['a', 'b'],
+}
+const other: WorkItem = {
+  id: '2',
+  key: 'WEB-2',
+  title: 'Notes',
+  status: ['done'],
+  owner: ['leo'],
+  estimate: '9007199254740992',
+  due: tomorrow,
+  labels: ['b'],
+}
+const empty: WorkItem = {
+  id: '3',
+  key: 'WEB-3',
+  title: '',
+  status: [],
+  owner: [],
+  labels: [],
+}
+const rows = [sample, other, empty]
+const id = 'criterion'
+const title = { id, fieldId: 'title' }
+const estimate = { id, fieldId: 'estimate', number: '9007199254740992.010' }
+const due = { id, fieldId: 'due', day: { kind: 'today' } } as const
+const labels = {
+  id,
+  fieldId: 'labels',
+  values: [{ kind: 'id', id: 'a' }],
+} as const
+
+function select(condition: FilterCondition) {
+  return evaluate(
+    rows,
+    { text: '', filter: { match: 'all', items: [condition] } },
+    context,
+  )
+}
+
+const cases: [FilterCondition, WorkItem[]][] = [
+  [{ ...title, operator: 'empty' }, [empty]],
+  [{ ...title, operator: 'notEmpty' }, [sample, other]],
+  [{ ...title, operator: 'contains', text: 'PLAN' }, [sample]],
+  [{ ...title, operator: 'notContains', text: 'PLAN' }, [other, empty]],
+  [{ ...title, operator: 'is', text: 'Release plan' }, [sample]],
+  [{ ...title, operator: 'isNot', text: 'Release plan' }, [other, empty]],
+  [{ ...estimate, operator: 'eq' }, [sample]],
+  [{ ...estimate, operator: 'ne' }, [other, empty]],
+  [{ ...estimate, operator: 'lt' }, [other]],
+  [{ ...estimate, operator: 'lte' }, [sample, other]],
+  [{ ...estimate, operator: 'gt', number: other.estimate ?? '' }, [sample]],
+  [{ ...estimate, operator: 'gte' }, [sample]],
+  [{ ...labels, operator: 'anyOf' }, [sample]],
+  [{ ...labels, operator: 'noneOf' }, [other, empty]],
+  [
+    {
+      ...labels,
+      operator: 'allOf',
+      values: [...labels.values, { kind: 'id', id: 'b' }],
+    },
+    [sample],
+  ],
+  [
+    { id, fieldId: 'owner', operator: 'anyOf', values: [{ kind: 'me' }] },
+    [sample],
+  ],
+  [{ ...due, operator: 'on' }, [sample]],
+  [
+    { ...due, operator: 'before', day: { kind: 'date', date: tomorrow } },
+    [sample],
+  ],
+  [{ ...due, operator: 'after' }, [other]],
+  [
+    { id, fieldId: 'due', operator: 'between', start: today, end: tomorrow },
+    [sample, other],
+  ],
+  [
+    {
+      id,
+      fieldId: 'due',
+      operator: 'within',
+      period: { kind: 'next', days: 2 },
+    },
+    [sample, other],
+  ],
+]
+
+it.each(cases)('evaluates %j and empty cells', (condition, expected) => {
+  expect(select(condition)).toEqual(expected)
+})
+
+it('uses the calendar week boundary and includes today in rolling periods', () => {
+  function between(period: FilterPeriod) {
+    return select({ id, fieldId: 'due', operator: 'within', period })
+  }
+  expect(between({ kind: 'last', days: 1 })).toEqual([sample])
+  expect(between({ kind: 'next', days: 1 })).toEqual([sample])
+  expect(between({ kind: 'calendar', unit: 'week', offset: 1 })).toEqual([
+    other,
+  ])
+  expect(between({ kind: 'calendar', unit: 'month', offset: 0 })).toEqual([
+    sample,
+    other,
+  ])
+  const condition: FilterCondition = {
+    id,
+    fieldId: 'due',
+    operator: 'within',
+    period: { kind: 'calendar', unit: 'week', offset: 0 },
+  }
+  expect(select(condition)).toEqual([sample])
+  expect(
+    evaluate(
+      rows,
+      { filter: { match: 'all', items: [condition] }, text: '' },
+      { ...context, weekStartsOn: 0 },
+    ),
+  ).toEqual([sample, other])
+})
+
+it('combines nested matches with partial title or key searches', () => {
+  const conditions: FilterCondition[] = [
+    { ...title, operator: 'contains', text: 'plan' },
+    { ...labels, id: 'label', operator: 'noneOf' },
+  ]
+  const group = { id: 'group', match: 'any', conditions } as const
+  const present = {
+    id: 'present',
+    fieldId: 'status',
+    operator: 'notEmpty',
+  } as const
+  const filter = { match: 'all', items: [group, present] } as const
+  expect(evaluate(rows, { filter, text: 'web-' }, context)).toEqual([
+    sample,
+    other,
+  ])
+  expect(evaluate(rows, { filter, text: '-2' }, context)).toEqual([other])
+  expect(evaluate(rows, { filter, text: 'release' }, context)).toEqual([sample])
+  expect(
+    evaluate(
+      rows,
+      {
+        filter: {
+          match: 'any',
+          items: [
+            { ...group, match: 'all' },
+            { ...title, operator: 'empty' },
+          ],
+        },
+        text: '',
+      },
+      context,
+    ),
+  ).toEqual([empty])
+})
+
+it('only returns the live request after 400 ms', () => {
+  vi.useFakeTimers()
+  try {
+    const receive = vi.fn()
+    const query = {
+      text: 'plan',
+      sort: [],
+      group: [],
+      filter: { match: 'all', items: [] },
+    } as const
+    const cancel = requestRows(rows, query, context, receive)
+    cancel()
+    requestRows(rows, { ...query, text: 'notes' }, context, receive)
+    vi.advanceTimersByTime(399)
+    expect(receive).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(receive).toHaveBeenCalledExactlyOnceWith({
+      itemCount: 1,
+      rows: [
+        {
+          kind: 'item',
+          id: other.id,
+          row: other,
+          depth: 0,
+          expanded: false,
+          expandable: false,
+        },
+      ],
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each([
+  ['status', '21'],
+  ['owner', '12'],
+  ['estimate', '21'],
+  ['title', '21'],
+  ['due', '12'],
+] as const)(
+  'orders %s with empty cells last in either direction',
+  (fieldId, expected) => {
+    function ids(direction: 'ascending' | 'descending') {
+      return orderRows(
+        rows,
+        { sort: [{ fieldId, direction }], group: [] },
+        context,
+      )
+        .rows.map((row) => row.id)
+        .join('')
+    }
+    expect(ids('ascending')).toBe(expected + '3')
+    expect(ids('descending')).toBe(expected.split('').reverse().join('') + '3')
+  },
+)
+
+it('orders ties by the next sort and keeps source order on a full tie', () => {
+  const same = { ...other, id: '4', owner: sample.owner, status: sample.status }
+  const duplicate = { ...same, id: '5' }
+  const source = [sample, same, empty, other, duplicate]
+  const sort = [
+    { fieldId: 'status', direction: 'descending' },
+    { fieldId: 'owner', direction: 'descending' },
+    { fieldId: 'estimate', direction: 'ascending' },
+  ] as const
+  expect(
+    orderRows(source, { sort, group: [] }, context).rows.map((r) => r.id),
+  ).toEqual(['4', '5', '1', '2', '3'])
+  expect(source[0]).toBe(sample)
+})
+
+it('orders three levels by the field, counts descendants and sorts inside leaves', () => {
+  const extra = { ...sample, id: '4', estimate: '-3' }
+  const nested = orderRows(
+    [...rows, extra],
+    {
+      group: ['status', 'owner', 'due'],
+      sort: [{ fieldId: 'estimate', direction: 'ascending' }],
+    },
+    context,
+  )
+  expect(nested.itemCount).toBe(4)
+  expect(
+    nested.rows.map((row) =>
+      row.kind === 'item' ? row.id : [row.depth, row.label, row.count],
+    ),
+  ).toEqual([
+    [0, 'Done', 1],
+    [1, 'Ben', 1],
+    [2, '2026-12-21', 1],
+    '2',
+    [0, 'Active', 2],
+    [1, 'Anne', 2],
+    [2, '2026-12-20', 2],
+    '4',
+    '1',
+    [0, 'None', 1],
+    [1, 'None', 1],
+    [2, 'None', 1],
+    '3',
+  ])
+  expect(new Set(nested.rows.map((r) => r.id)).size).toBe(nested.rows.length)
+})
+
+it('cancels a directory request and preserves matching member ids', async () => {
+  vi.useFakeTimers()
+  try {
+    const controller = new AbortController()
+    const people = context.people.map((p) => ({
+      ...p,
+      kind: 'person' as const,
+    }))
+    const pending = requestPeople(people, 'a', controller.signal)
+    controller.abort()
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(pending).resolves.toEqual([])
+    const matches = requestPeople(people, 'EN', new AbortController().signal)
+    vi.advanceTimersByTime(400)
+    await expect(matches).resolves.toEqual([
+      { id: 'leo', label: 'Ben', kind: 'person' },
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('groups equal dates and sets regardless of storage order', () => {
+  const duplicate = {
+    ...sample,
+    id: '4',
+    labels: ['b', 'a'],
+    due: { day: 20, month: 12, year: 2026 },
+  }
+  const result = orderRows(
+    [sample, duplicate],
+    { sort: [], group: ['labels', 'due'] },
+    context,
+  )
+  expect(
+    result.rows.map((row) =>
+      row.kind === 'group' ? [row.label, row.count] : row.id,
+    ),
+  ).toEqual([['Beta, Alpha', 2], ['2026-12-20', 2], '1', '4'])
+})

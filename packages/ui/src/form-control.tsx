@@ -1,5 +1,22 @@
-import { createContext, useContext, useId, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { cva } from 'class-variance-authority'
+
+export function useRequestedFocus<T extends HTMLElement>(
+  request: object | undefined,
+) {
+  const target = useRef<T>(null)
+  useLayoutEffect(() => {
+    if (request) target.current?.focus()
+  }, [request])
+  return target
+}
 
 export const FieldStatusContext = createContext<{
   invalid: boolean

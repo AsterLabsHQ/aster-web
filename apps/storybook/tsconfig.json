@@ -17,6 +17,9 @@
       "path": "../../packages/timeline"
     },
     {
+      "path": "../../packages/view-query"
+    },
+    {
       "path": "../../packages/ui"
     }
   ]

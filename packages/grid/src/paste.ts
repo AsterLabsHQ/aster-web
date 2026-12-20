@@ -1,3 +1,4 @@
+import type { SearchSignal } from '@aster/ui'
 import { columnKind } from './clipboard'
 import type { Cell } from './navigation'
 import type { CellRange, RangeSource } from './range'
@@ -7,7 +8,6 @@ import type {
   GridOptionsEdit,
   GridPerson,
   GridPersonEdit,
-  GridSearchSignal,
 } from './types'
 import { rowLimit } from './worker/limits'
 import type { ClipboardCell, ClipboardDocument } from './worker/paste'
@@ -22,7 +22,7 @@ type Conversion = Proposal['value'] | ((people: Matches) => Proposal['value'])
 
 export async function resolvePeople(
   resolvers: ReadonlyMap<Resolver, ReadonlySet<string>>,
-  signal: GridSearchSignal,
+  signal: SearchSignal,
 ): Promise<Matches> {
   const matches = new Map<Resolver, People>()
   await Promise.all(
