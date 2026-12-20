@@ -66,21 +66,21 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                               | Purpose                                                                                   | Status  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `MetricCard`                            | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                 | Card with title, actions and body, for workbenches and space home                         | done    |
-| `Toolbar`, `FilterChip`, `ViewSwitcher` | Filter, sort, group, search and view controls                                             | batch 4 |
-| `EmptyState`                            | Empty view with art, text and action                                                      | done    |
-| `Field`, `FieldList`                    | Label column and inline-editable value                                                    | done    |
-| `@aster/grid` and grid parts            | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
-| `SplitPane`, `SplitPaneMenu`            | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
-| `@aster/timeline` and timeline parts    | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
-| `NodeGraph`, `NodeCard`                 | Workflow node graph and the current node card                                             | batch 4 |
-| `BoardColumn`, `BoardCard`              | Board                                                                                     | batch 4 |
-| `CommentComposer`, `ActivityItem`       | Comments and activity                                                                     | batch 4 |
-| `AgentRunPanel`                         | Agent plan steps with run controls                                                        | batch 4 |
-| `Breadcrumb`                            | Drawer and page breadcrumb                                                                | batch 2 |
+| Component                                                                       | Purpose                                                                                   | Status  |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
+| `MetricCard`                                                                    | Label plus metric value, optional risk tone                                               | done    |
+| `Block`                                                                         | Card with title, actions and body, for workbenches and space home                         | done    |
+| `ViewToolbar` (`@aster/view-query`), `FilterChip`, `SearchField`, `ReorderList` | Filter, sort, group and search, specified in [the view toolbar](view-query.md)            | in work |
+| `EmptyState`                                                                    | Empty view with art, text and action                                                      | done    |
+| `Field`, `FieldList`                                                            | Label column and inline-editable value                                                    | done    |
+| `@aster/grid` and grid parts                                                    | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
+| `SplitPane`, `SplitPaneMenu`                                                    | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
+| `@aster/timeline` and timeline parts                                            | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
+| `NodeGraph`, `NodeCard`                                                         | Workflow node graph and the current node card                                             | batch 4 |
+| `BoardColumn`, `BoardCard`                                                      | Board                                                                                     | batch 4 |
+| `CommentComposer`, `ActivityItem`                                               | Comments and activity                                                                     | batch 4 |
+| `AgentRunPanel`                                                                 | Agent plan steps with run controls                                                        | batch 4 |
+| `Breadcrumb`                                                                    | Drawer and page breadcrumb                                                                | batch 2 |
 
 ### DateRangePicker
 

@@ -149,13 +149,13 @@ Type steps are named for the role the text plays. Each step carries its own line
 
 **Control heights** are component tokens:
 
-| Utility        | Height | Use                                            |
-| -------------- | ------ | ---------------------------------------------- |
-| `h-control-xs` | 22     | Tags, chips, inline add buttons                |
-| `h-control-sm` | 28     | Toolbar buttons, icon buttons, view tabs       |
-| `h-control-md` | 32     | Navigation items, inline inputs, filter fields |
-| `h-control-lg` | 36     | Form inputs, the comment composer              |
-| `h-control-xl` | 44     | Quick-create tiles, the space switcher         |
+| Utility        | Height | Use                                                    |
+| -------------- | ------ | ------------------------------------------------------ |
+| `h-control-xs` | 22     | Tags, inline add buttons                               |
+| `h-control-sm` | 28     | Toolbar buttons, filter chips, icon buttons, view tabs |
+| `h-control-md` | 32     | Navigation items, inline inputs, filter fields         |
+| `h-control-lg` | 36     | Form inputs, the comment composer                      |
+| `h-control-xl` | 44     | Quick-create tiles, the space switcher                 |
 
 **Rows and timeline sizing:** `--row-h` is 40 in comfortable density and 32 in compact density. The single-tier table header is 36 in both. Timeline dimension tokens scale by density and root font size and are always measured from CSS probes in scope:
 
@@ -321,7 +321,7 @@ Type glyphs:
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
-- Active filters show as removable chips in the toolbar row.
+- Active filters show as removable chips in the toolbar row. [The view toolbar](view-query.md) specifies the row and its panels.
 
 ### Bulk actions
 
