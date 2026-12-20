@@ -22,6 +22,9 @@
 }
 
 @layer base {
+  [data-search-field]::-webkit-search-cancel-button {
+    display: none;
+  }
   @starting-style {
     [data-filter-chip] {
       opacity: 0;
@@ -75,7 +78,7 @@
   @container (width >= theme(--container-filter-panel)) {
     [data-filter-row] {
       grid-template-columns:
-        minmax(0, 26fr) minmax(0, 32fr) minmax(0, 42fr)
+        minmax(0, 30fr) minmax(0, 29fr) minmax(0, 41fr)
         var(--aster-spacing-control-sm);
     }
     [data-filter-value] {
@@ -166,12 +169,22 @@
     scrollbar-color: var(--scrollbar-thumb-hover) transparent;
   }
 
-  [data-grid-resize] {
+  [data-grid-resize],
+  [data-reorder-grip] {
     touch-action: none;
   }
 }
 
 @layer utilities {
+  [data-filter-row] button[role='combobox'] {
+    gap: var(--spacing);
+    padding-inline-end: var(--spacing);
+  }
+
+  [data-filter-actions] > button:first-child {
+    margin-inline-start: calc(-2.5 * var(--spacing));
+  }
+
   /* Include the row divider without moving cell content. */
   [data-grid-range][aria-selected='true'] {
     margin-bottom: -1px;

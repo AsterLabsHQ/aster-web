@@ -5,12 +5,34 @@ import type {
 } from '../../packages/view-query/src/model'
 import {
   evaluate,
+  orderRows,
   requestRows,
+  requestPeople,
   type WorkItem,
 } from '../../apps/storybook/src/view-query-server'
 
 const today = { year: 2026, month: 12, day: 20 }
-const context = { today, weekStartsOn: 1, me: 'maya' } as const
+const context = {
+  today,
+  weekStartsOn: 1,
+  me: 'maya',
+  locale: 'en',
+  statuses: [
+    { id: 'done', label: 'Done' },
+    { id: 'active', label: 'Active' },
+  ],
+  labels: [
+    { id: 'b', label: 'Beta' },
+    { id: 'a', label: 'Alpha' },
+  ],
+  people: [
+    { id: 'maya', label: 'Anne' },
+    { id: 'leo', label: 'Ben' },
+  ],
+  blank: 'None',
+  joinLabels: (a: string, b: string) => a + ', ' + b,
+  countLabel: (n: number) => String(n),
+} as const
 const tomorrow = { ...today, day: 21 }
 const sample: WorkItem = {
   id: '1',
@@ -192,8 +214,132 @@ it('only returns the live request after 400 ms', () => {
     vi.advanceTimersByTime(399)
     expect(receive).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
-    expect(receive).toHaveBeenCalledExactlyOnceWith([other])
+    expect(receive).toHaveBeenCalledExactlyOnceWith({
+      itemCount: 1,
+      rows: [
+        {
+          kind: 'item',
+          id: other.id,
+          row: other,
+          depth: 0,
+          expanded: false,
+          expandable: false,
+        },
+      ],
+    })
   } finally {
     vi.useRealTimers()
   }
+})
+
+it.each([
+  ['status', '21'],
+  ['owner', '12'],
+  ['estimate', '21'],
+  ['title', '21'],
+  ['due', '12'],
+] as const)(
+  'orders %s with empty cells last in either direction',
+  (fieldId, expected) => {
+    function ids(direction: 'ascending' | 'descending') {
+      return orderRows(
+        rows,
+        { sort: [{ fieldId, direction }], group: [] },
+        context,
+      )
+        .rows.map((row) => row.id)
+        .join('')
+    }
+    expect(ids('ascending')).toBe(expected + '3')
+    expect(ids('descending')).toBe(expected.split('').reverse().join('') + '3')
+  },
+)
+
+it('orders ties by the next sort and keeps source order on a full tie', () => {
+  const same = { ...other, id: '4', owner: sample.owner, status: sample.status }
+  const duplicate = { ...same, id: '5' }
+  const source = [sample, same, empty, other, duplicate]
+  const sort = [
+    { fieldId: 'status', direction: 'descending' },
+    { fieldId: 'owner', direction: 'descending' },
+    { fieldId: 'estimate', direction: 'ascending' },
+  ] as const
+  expect(
+    orderRows(source, { sort, group: [] }, context).rows.map((r) => r.id),
+  ).toEqual(['4', '5', '1', '2', '3'])
+  expect(source[0]).toBe(sample)
+})
+
+it('orders three levels by the field, counts descendants and sorts inside leaves', () => {
+  const extra = { ...sample, id: '4', estimate: '-3' }
+  const nested = orderRows(
+    [...rows, extra],
+    {
+      group: ['status', 'owner', 'due'],
+      sort: [{ fieldId: 'estimate', direction: 'ascending' }],
+    },
+    context,
+  )
+  expect(nested.itemCount).toBe(4)
+  expect(
+    nested.rows.map((row) =>
+      row.kind === 'item' ? row.id : [row.depth, row.label, row.count],
+    ),
+  ).toEqual([
+    [0, 'Done', 1],
+    [1, 'Ben', 1],
+    [2, '2026-12-21', 1],
+    '2',
+    [0, 'Active', 2],
+    [1, 'Anne', 2],
+    [2, '2026-12-20', 2],
+    '4',
+    '1',
+    [0, 'None', 1],
+    [1, 'None', 1],
+    [2, 'None', 1],
+    '3',
+  ])
+  expect(new Set(nested.rows.map((r) => r.id)).size).toBe(nested.rows.length)
+})
+
+it('cancels a directory request and preserves matching member ids', async () => {
+  vi.useFakeTimers()
+  try {
+    const controller = new AbortController()
+    const people = context.people.map((p) => ({
+      ...p,
+      kind: 'person' as const,
+    }))
+    const pending = requestPeople(people, 'a', controller.signal)
+    controller.abort()
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(pending).resolves.toEqual([])
+    const matches = requestPeople(people, 'EN', new AbortController().signal)
+    vi.advanceTimersByTime(400)
+    await expect(matches).resolves.toEqual([
+      { id: 'leo', label: 'Ben', kind: 'person' },
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('groups equal dates and sets regardless of storage order', () => {
+  const duplicate = {
+    ...sample,
+    id: '4',
+    labels: ['b', 'a'],
+    due: { day: 20, month: 12, year: 2026 },
+  }
+  const result = orderRows(
+    [sample, duplicate],
+    { sort: [], group: ['labels', 'due'] },
+    context,
+  )
+  expect(
+    result.rows.map((row) =>
+      row.kind === 'group' ? [row.label, row.count] : row.id,
+    ),
+  ).toEqual([['Beta, Alpha', 2], ['2026-12-20', 2], '1', '4'])
 })

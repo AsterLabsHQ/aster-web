@@ -17,7 +17,7 @@ This document specifies how people filter, sort, group and search a list of work
 
 The parts without product meaning live in `@aster/ui`: `FilterChip`, `SearchField`, `ReorderList`, and the toolbar versions of existing parts.
 
-`FilterToolbar` in `@aster/ui` shares one popover across the toolbar triggers. The overflow button opens the panel at the Filter button so the panel stays in place when the overflow count changes.
+`FilterToolbar` in `@aster/ui` shares one popover across Filter, Sort, Group and the chips. The overflow button opens the panel at the Filter button so the panel stays in place when the overflow count changes.
 
 ## The model (`packages/view-query/src/model.ts`)
 
@@ -112,6 +112,8 @@ type ViewQuery = {
 }
 ```
 
+Member ids never start with `@`. The people picker reserves `@me` for "Me".
+
 A `ViewQuery` is plain JSON, so a saved view stores it as it is.
 
 | Field   | Operators, the first is the default                                                   |
@@ -151,8 +153,8 @@ type ViewToolbarProps = {
 ```
 
 - **One row,** 44 px high and never wrapped: Filter, Sort, Group, the chips, then the search field and `trailing` at the end.
-- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Below 720 px of toolbar width they show only the icon and the count, with a tooltip.
-- **Search** is a field of 200 px. Below 720 px it is an icon button. A press turns it into the field, which takes the room of the chips until the focus leaves it while it is empty. The text filters by title and key. `Escape` clears it, and a second `Escape` leaves it.
+- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of toolbar width they show only the icon and the count, with a tooltip.
+- **Search** is a field of 200 px. Below 720 px it is an icon button. A press turns it into the field, which takes the room of the chips until the focus leaves it while it is empty. The text filters by title and key. The X clears it by pointer. `Escape` clears it, and a second `Escape` leaves it.
 - **Busy.** While results load, a spinner replaces the icon of the Filter button after 300 ms. Nothing moves and nothing is disabled.
 - **Keyboard.** An APG `toolbar` with one tab stop from Filter to the search field. Arrow keys, `Home` and `End` move inside it. Inside the search field they move the caret, and `ArrowLeft` at its start goes back to the control before it. `trailing` is beside the toolbar and keeps its own keys.
 
@@ -171,11 +173,11 @@ One chip for each item of the top level, in its order.
 
 ## The filter panel
 
-- **Size.** A popover of 560 px, or as wide as the window allows. Its list scrolls, and its head and foot stay. Below 480 px a condition takes two lines.
-- **Match.** With two or more items, a small `Select` at the top offers "Match all conditions" and "Match any condition".
-- **Rows.** Each condition is one row: the field (`SearchSelect`), the operator (`Select`), the value and a remove button. The columns line up over all rows. Every control has a hidden label that names the field it belongs to.
+- **Size.** A popover of 600 px, or as wide as the window allows. Its list scrolls, and its head and foot stay. Below 480 px a condition takes two lines.
+- **Match.** With two or more items, a row-sized `Select` at the top offers "Match all conditions" and "Match any condition".
+- **Rows.** Each condition is one row: the field (`SearchSelect`), the operator (`Select`), the value and a remove button. The first three columns share space in the ratio 30:29:41. They line up across groups. Every control has a hidden label that names the field it belongs to.
 - **Values.**
-  - Text and numbers: `Input`. A text that is not a number shows an error and is unfinished.
+  - Text and numbers: `Input`. An invalid number is unfinished. Its error appears after the pause or on blur.
   - Options and people: `SearchSelect` with several values.
   - A day: a `Select` with "Today" and "Exact date", and a date trigger beside it for the exact one.
   - Between: a `DateRangePicker` behind one trigger.
@@ -186,14 +188,15 @@ One chip for each item of the top level, in its order.
 - **Empty.** The panel of an empty filter opens with one new condition and its field list open. Nobody has to press Add condition first.
 - **Removing** a row moves the focus to the next row, then the previous one, then Add condition.
 - **A new row** fades in and rises 4 px over `duration-base`. Reduced motion keeps only the fade. A removed row goes at once.
-- **The draft** starts over when the caller passes a filter that the panel did not send, for example after a switch to another view.
+- **The draft** ignores echoes of earlier edits. It starts over when the caller passes a filter that the panel did not send, for example after a switch to another view.
 
 ## Sort and group
 
 - **Sort panel.** A popover of 400 px with up to 3 rows: a grip, the field, the direction and a remove button. The first row decides first. A field can be used once.
 - **The direction** is worded for the kind of field: "A → Z", "1 → 9", "Earliest first", or "First to last" for options in their own order.
 - **Group panel.** The same with up to 3 levels and without a direction. The order of the groups follows the field.
-- **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
+- **Both panels** open a field list for the first empty row. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
+- **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, open its move menu, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. The list scrolls at its edges. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
 - **A click on a column header** replaces the whole sort, and the toolbar shows it. The caller wires this.
 
 ## Backend requirements
@@ -203,7 +206,7 @@ The server must be able to evaluate this model for every field the person may re
 ## Stories and tests
 
 - **Story `UI/ViewToolbar` → `WithGrid`:** the toolbar above a real `Grid` with 600 work items. A small server in the story evaluates the whole model, including relative dates, "Me", empty values, sort and three levels of groups, and answers after 400 ms. This story is the reference for how a page wires the parts.
-- **Stories `Panel`, `Narrow`, `Unknown`:** the filter panel with every kind of field and a group; a toolbar of 480 px; conditions on a field and a value that no longer exist. `ReorderList`, `FilterChip` and `SearchField` have their own stories.
+- **Stories `Panel`, `Narrow`, `Unknown`.** Panel shows each kind of field and a group. Narrow uses a 480 px toolbar. Unknown has missing fields in the filter, sort and grouping, and a missing option. `ReorderList`, `FilterChip` and `SearchField` have their own stories.
 - **Unit tests:** every operator's completeness, draft to filter, changing field and operator, counting, the limit, and the evaluator of the story for each operator with empty values.
 - **Browser flows** in three engines: build a condition by mouse and by keyboard, edit and remove through a chip, collapse and expand at both widths, groups, typed values with an input method, the draft after an outside change, reordering by drag and by keys, and the focus after every removal.
-- **Pictures:** toolbar, panel, panel with a group, chip editor, narrow, unknown, sort and group panel, in both themes.
+- **Pictures:** toolbar, panel, panel with a group, chip editor, narrow, unknown, sort panel, group panel and the full page with two chips, a sort and one group level, in both themes.

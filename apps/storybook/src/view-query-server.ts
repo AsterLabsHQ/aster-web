@@ -1,8 +1,18 @@
-import { compareDates, dayOfWeek, diffDays, type CalendarDate } from '@aster/ui'
+import type { DisplayRow } from '@aster/grid'
+import {
+  compareDates,
+  dayOfWeek,
+  diffDays,
+  formatCalendarDate,
+  type CalendarDate,
+  type SearchSignal,
+} from '@aster/ui'
 import type {
   FilterCondition,
   FilterPeriod,
+  PersonChoice,
   ViewQuery,
+  ViewSort,
 } from '@aster/view-query'
 
 export type WorkItem = {
@@ -187,13 +197,177 @@ function afterPause(deliver: () => void) {
   }
 }
 
+export function requestPeople(
+  people: readonly PersonChoice[],
+  query: string,
+  signal: SearchSignal,
+) {
+  return new Promise<readonly PersonChoice[]>((resolve) => {
+    if (signal.aborted) {
+      resolve([])
+      return
+    }
+    const cancel = afterPause(() => {
+      signal.removeEventListener('abort', abort)
+      resolve(
+        people.filter((person) =>
+          person.label.toLowerCase().includes(query.toLowerCase()),
+        ),
+      )
+    })
+    function abort() {
+      cancel()
+      resolve([])
+    }
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+type Entry = { readonly id: string; readonly label: string }
+type Ordering = {
+  readonly statuses: readonly Entry[]
+  readonly labels: readonly Entry[]
+  readonly people: readonly Entry[]
+  readonly locale: string
+  readonly blank: string
+  readonly countLabel: (count: number) => string
+  readonly joinLabels: (first: string, second: string) => string
+}
+export type Result = {
+  rows: readonly DisplayRow<WorkItem>[]
+  itemCount: number
+}
+
+function describe(row: WorkItem, id: string, order: Ordering) {
+  const value = cell(row, id)
+  if (value === undefined) return order.blank
+  if (typeof value === 'string') return value === '' ? order.blank : value
+  if ('year' in value) return formatCalendarDate(value)
+  if (!value.length) return order.blank
+  const choices =
+    id === 'status'
+      ? order.statuses
+      : id === 'labels'
+        ? order.labels
+        : order.people
+  return choices
+    .filter((c) => value.includes(c.id))
+    .map((c) => c.label)
+    .reduce(order.joinLabels)
+}
+
+function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
+  const collator = new Intl.Collator(order.locale)
+  const sign = direction === 'ascending' ? 1 : -1
+  const ranks = fieldId === 'status' ? order.statuses : order.labels
+  function empty(value: ReturnType<typeof cell>) {
+    return (
+      value === undefined ||
+      ((typeof value === 'string' || 'length' in value) && value.length === 0)
+    )
+  }
+  return (a: WorkItem, b: WorkItem) => {
+    const x = cell(a, fieldId),
+      y = cell(b, fieldId)
+    if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y))
+    if (
+      fieldId === 'estimate' &&
+      typeof x === 'string' &&
+      typeof y === 'string'
+    ) {
+      const difference = compareDecimals(x, y)
+      return difference === 0n ? 0 : difference < 0n ? -sign : sign
+    }
+    if (fieldId === 'status' || fieldId === 'labels') {
+      const left = fieldId === 'status' ? a.status : a.labels
+      const right = fieldId === 'status' ? b.status : b.labels
+      for (const choice of ranks) {
+        const difference =
+          Number(right.includes(choice.id)) - Number(left.includes(choice.id))
+        if (difference !== 0) return sign * difference
+      }
+      return 0
+    }
+    if (fieldId === 'due' && a.due && b.due)
+      return sign * compareDates(a.due, b.due)
+    return (
+      sign *
+      collator.compare(describe(a, fieldId, order), describe(b, fieldId, order))
+    )
+  }
+}
+
+export function orderRows(
+  items: readonly WorkItem[],
+  { sort, group }: Pick<ViewQuery, 'sort' | 'group'>,
+  order: Ordering,
+): Result {
+  const comparisons = sort.map((s) => comparator(s, order))
+  function compare(a: WorkItem, b: WorkItem) {
+    for (const compareField of comparisons) {
+      const result = compareField(a, b)
+      if (result !== 0) return result
+    }
+    return 0
+  }
+  const rows: DisplayRow<WorkItem>[] = []
+  function collect(items: readonly WorkItem[], path: readonly string[]) {
+    const fieldId = group.at(path.length)
+    if (fieldId === undefined) {
+      for (const row of items.toSorted(compare))
+        rows.push({
+          kind: 'item',
+          id: row.id,
+          row,
+          depth: 0,
+          expanded: false,
+          expandable: false,
+        })
+      return
+    }
+    const sortGroup = comparator({ fieldId, direction: 'ascending' }, order)
+    const groups = new Map<string, { first: WorkItem; members: WorkItem[] }>()
+    for (const row of items) {
+      const value = cell(row, fieldId)
+      const identity =
+        value === undefined || typeof value === 'string'
+          ? value
+          : 'year' in value
+            ? formatCalendarDate(value)
+            : value.toSorted()
+      const key = JSON.stringify([fieldId, identity])
+      const bucket = groups.get(key)
+      if (bucket) bucket.members.push(row)
+      else groups.set(key, { first: row, members: [row] })
+    }
+    const buckets = Array.from(groups).toSorted(([, a], [, b]) =>
+      sortGroup(a.first, b.first),
+    )
+    for (const [key, { first, members }] of buckets) {
+      const next = [...path, key]
+      rows.push({
+        kind: 'group',
+        id: JSON.stringify(next),
+        depth: path.length,
+        label: describe(first, fieldId, order),
+        count: members.length,
+        countLabel: order.countLabel(members.length),
+        collapsed: false,
+      })
+      collect(members, next)
+    }
+  }
+  collect(items, [])
+  return { rows, itemCount: items.length }
+}
+
 export function requestRows(
   rows: readonly WorkItem[],
   query: ViewQuery,
-  context: Context,
-  receive: (result: readonly WorkItem[]) => void,
+  context: Context & Ordering,
+  receive: (result: Result) => void,
 ) {
   return afterPause(() => {
-    receive(evaluate(rows, query, context))
+    receive(orderRows(evaluate(rows, query, context), query, context))
   })
 }

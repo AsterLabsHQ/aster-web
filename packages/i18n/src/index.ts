@@ -7,6 +7,11 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  reorderMove: { name: string }
+  reorderPosition: { name: string; position: number; total: number }
+  viewSortCount: { count: number }
+  viewGroupCount: { count: number }
+  viewDirection: { name: string }
   viewLast: { count: number }
   viewNext: { count: number }
   viewDate: { date: string }

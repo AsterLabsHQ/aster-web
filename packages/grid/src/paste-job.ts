@@ -1,4 +1,4 @@
-import type { GridSearchSignal } from './types'
+import type { SearchSignal } from '@aster/ui'
 import { maxLength } from './worker/limits'
 import type { ClipboardDocument, ClipboardInput } from './worker/paste'
 import { supported, type Job, type Message } from './worker/protocol'
@@ -7,7 +7,7 @@ let sequence = 0
 
 export async function parsePaste(
   input: ClipboardInput,
-  signal: GridSearchSignal,
+  signal: SearchSignal,
 ): Promise<ClipboardDocument | undefined> {
   if (signal.aborted) return
   const { json, text, html } = input

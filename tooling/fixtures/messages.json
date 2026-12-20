@@ -170,16 +170,15 @@
     "I18N-LITERAL import {ToolbarIcon} from \"./icon-button\";<ToolbarIcon icon=\"Search\"/>": "import {ToolbarIcon} from \"./icon-button\";<ToolbarIcon icon=^\"Other\"/>",
     "I18N-LITERAL import {PopoverContent} from \"./popover\";<PopoverContent side=\"bottom\"/>": "import {PopoverContent} from \"./popover\";<PopoverContent side=^\"Save\"/>",
     "I18N-LITERAL import {PopoverContent} from \"./popover\";<PopoverContent align=\"start\"/>": "import {PopoverContent} from \"./popover\";<PopoverContent align=^\"Save\"/>",
-    "I18N-LITERAL import {PopoverContent} from \"./popover\";<PopoverContent size=\"panel\"/>": "import {PopoverContent} from \"./popover\";<PopoverContent size=^\"Save\"/>",
     "I18N-LITERAL import {ChipControl} from \"./filter-chip\";<ChipControl toolbar={{attach}}/>": "import {ChipControl} from \"./filter-chip\";<ChipControl toolbar={{label:^\"Save\"}}/>",
-    "I18N-LITERAL import {SearchInput} from \"./search-field\";<SearchInput toolbar={{attach}}/>": "import {SearchInput} from \"./search-field\";<SearchInput toolbar={{label:^\"Save\"}}/>"
+    "I18N-LITERAL import {SearchInput} from \"./search-field\";<SearchInput toolbar={{attach}}/>": "import {SearchInput} from \"./search-field\";<SearchInput toolbar={{label:^\"Save\"}}/>",
+    "I18N-LITERAL import {PopoverContent} from \"./popover\";<PopoverContent size={full?\"panel\":\"order\"}/>": "import {PopoverContent} from \"./popover\";<PopoverContent size={full?^\"panel\":^\"Save\"}/>"
   },
   "packages/view-query/src/view-toolbar.tsx": {
     "I18N-LITERAL import {FilterToolbar} from \"@aster/ui\";<FilterToolbar action={{icon:\"Funnel\",label}}/>": "import {FilterToolbar} from \"@aster/ui\";<FilterToolbar action={{icon:\"Funnel\",label:^\"Save\"}}/>",
-    "I18N-LITERAL import {FilterToolbar} from \"@aster/ui\";<FilterToolbar search={{label,onValueChange:()=>{change()}}}/>": "import {FilterToolbar} from \"@aster/ui\";<FilterToolbar search={{label:^\"Save\"}}/>"
-  },
-  "packages/view-query/src/panel.tsx": {
-    "I18N-LITERAL import {Select} from '@aster/ui';<Select size='sm'/>": "import {Select} from '@aster/ui';function wrap(Select){return <Select size=^'sm'/>}"
+    "I18N-LITERAL import {FilterToolbar} from \"@aster/ui\";<FilterToolbar search={{label,onValueChange:()=>{change()}}}/>": "import {FilterToolbar} from \"@aster/ui\";<FilterToolbar search={{label:^\"Save\"}}/>",
+    "I18N-LITERAL import {FilterToolbar} from \"@aster/ui\";<FilterToolbar sort={{icon:\"ArrowUpDown\",label}}/>": "import {FilterToolbar} from \"@aster/ui\";<FilterToolbar sort={{icon:\"ArrowUpDown\",label:^\"Save\"}}/>",
+    "I18N-LITERAL import {FilterToolbar} from \"@aster/ui\";<FilterToolbar group={{icon:\"Rows3\",label}}/>": "import {FilterToolbar} from \"@aster/ui\";<FilterToolbar group={{icon:\"Rows3\",label:^\"Save\"}}/>"
   },
   "packages/view-query/src/value.tsx": {
     "I18N-LITERAL import {Input} from '@aster/ui';<Input size='md'/>": "import {Input} from '@aster/ui';<Input size=^'Save'/>",

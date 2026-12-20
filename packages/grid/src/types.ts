@@ -30,8 +30,6 @@ export type GridPerson = {
   readonly agent?: boolean | undefined
 }
 
-export type GridSearchSignal = SearchSignal
-
 export type GridTextEdit<Row> = {
   readonly kind: 'text'
   readonly value: (row: Row) => string
@@ -64,11 +62,11 @@ export type GridPersonEdit<Row> = {
   readonly kind: 'person'
   readonly search: (
     query: string,
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<readonly GridPerson[]>
   readonly resolve: (
     names: readonly string[],
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<ReadonlyMap<string, GridPerson>>
   readonly allowClear?: boolean | undefined
 } & (
@@ -177,6 +175,7 @@ export type GridColumn<
   rowHeader?: true
   align?: 'start' | 'end'
   sort?: 'ascending' | 'descending'
+  onSort?: () => void
   readonly copyText?: ((row: Row) => string) | undefined
   cell: (row: Row) => CellContent
   edit?: Edit | undefined
@@ -278,6 +277,7 @@ export type DisplayRow<Row> =
   | {
       kind: 'group'
       id: string
+      depth?: number
       label: string
       count: number
       countLabel: string
@@ -327,7 +327,7 @@ export type GridCommonProps<Row> = {
   readonly rowIds: (
     start: number,
     end: number,
-    signal: GridSearchSignal,
+    signal: SearchSignal,
   ) => Promise<readonly string[]>
   selectRowLabel: (row: Row) => string
   onGroupToggle: (groupId: string) => void
@@ -405,6 +405,7 @@ export type GridProps<Row> =
   | (Omit<GridCommonProps<Row>, 'columns'> &
       GridStandaloneEditingProps<Row> & {
         embedded?: undefined
+        fill?: boolean
         onRangeChange: (start: number, end: number) => void
       })
   | (Omit<GridCommonProps<Row>, 'columns'> &
@@ -412,5 +413,6 @@ export type GridProps<Row> =
         readonly resultKey: string
         readonly layoutRevision: string | number
         embedded: GridEmbeddedConfig
+        fill?: never
         onRangeChange?: never
       })

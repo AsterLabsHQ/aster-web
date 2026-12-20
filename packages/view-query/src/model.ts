@@ -295,12 +295,13 @@ export function toFilter(draft: DraftFilter): ViewFilter {
 }
 export function countConditions(draft: DraftFilter) {
   return draft.items.reduce(
-    (n, item) => n + 1 + ('conditions' in item ? item.conditions.length : 0),
+    (n, item) => n + ('conditions' in item ? item.conditions.length : 1),
     0,
   )
 }
 export function remainingConditions(draft: DraftFilter, limit: number) {
-  return Math.max(0, limit - countConditions(draft))
+  const groups = draft.items.filter((item) => 'conditions' in item).length
+  return Math.max(0, limit - countConditions(draft) - groups)
 }
 
 export function addCondition(

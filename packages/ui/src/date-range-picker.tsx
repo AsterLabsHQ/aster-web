@@ -30,7 +30,7 @@ import {
 } from './calendar-grid'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
-import { useRequestedFocus } from './form-control'
+import { controlBox, useRequestedFocus } from './form-control'
 import {
   imeConfirmation,
   isNativeComposing,
@@ -81,12 +81,14 @@ export type DateRangePickerProps = {
 
 export function DateRangeTrigger({
   label,
+  empty,
   focusRequest,
   children,
   open,
   onOpen,
 }: {
   label?: string
+  empty?: boolean
   focusRequest?: object | undefined
   children: string
   open: boolean
@@ -114,13 +116,18 @@ export function DateRangeTrigger({
       className={
         label === undefined
           ? 'inline-flex h-control-md cursor-pointer items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground hover:bg-accent'
-          : 'flex h-control-md w-full min-w-0 cursor-pointer items-center justify-center rounded-sm border border-input bg-card px-1 text-caption text-foreground tabular-nums hover:bg-accent'
+          : cn(
+              controlBox({ size: 'md', trigger: true }),
+              'pr-1 tabular-nums hover:bg-accent',
+            )
       }
     >
       {label === undefined ? (
         children
       ) : (
-        <span className="truncate">{children}</span>
+        <span className={cn('truncate', empty === true && 'text-placeholder')}>
+          {children}
+        </span>
       )}
     </BaseButton>
   )
@@ -128,6 +135,7 @@ export function DateRangeTrigger({
 
 export function DateField({
   label,
+  placeholder,
   formatRange,
   dates,
   start,
@@ -137,6 +145,7 @@ export function DateField({
   focusRequest,
 }: {
   label: string
+  placeholder: string
   formatRange: (start: string, end: string) => string
   dates: Pick<
     DateRangePickerProps,
@@ -172,14 +181,13 @@ export function DateField({
     setAnchor(null)
   }
   function display() {
-    return from && to
-      ? formatRange(from, to)
-      : from || to || dates.labels.placeholder
+    return from && to ? formatRange(from, to) : from || to || placeholder
   }
   return (
     <>
       <DateRangeTrigger
         label={label}
+        empty={from === '' && to === ''}
         open={anchor !== null}
         onOpen={open}
         focusRequest={focusRequest}

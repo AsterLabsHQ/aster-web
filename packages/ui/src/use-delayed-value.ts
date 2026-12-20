@@ -19,6 +19,35 @@ export function useDelayedBusy(busy: boolean) {
   return visible
 }
 
+// A controlled parent may echo an older submission after the next edit.
+export function usePendingValue<T>(value: T, identify: (value: T) => string) {
+  const key = identify(value)
+  const [state, setState] = useState<{
+    observed: string
+    pending: readonly string[]
+    current: T
+  }>({ observed: key, pending: [], current: value })
+  const changed = state.observed !== key
+  const index = changed ? state.pending.indexOf(key) : -1
+  const external = changed && index === -1
+  if (changed) {
+    setState({
+      observed: key,
+      pending: external ? [] : state.pending.toSpliced(index, 1),
+      current: external ? value : state.current,
+    })
+  }
+  function send(next: T) {
+    const id = identify(next)
+    setState((previous) => ({
+      ...previous,
+      current: next,
+      pending: [...previous.pending, id],
+    }))
+  }
+  return { current: external ? value : state.current, external, send }
+}
+
 export function useDelayedValue({
   value,
   onValueChange,
@@ -28,30 +57,34 @@ export function useDelayedValue({
   onValueChange: (value: string) => void
   commitOnClose?: boolean | undefined
 }) {
-  const [source, setSource] = useState(value)
+  const { current, external, send } = usePendingValue(value, (text) => text)
   const [text, setText] = useState(value)
   const [composing, setComposing] = useState(false)
-  if (value !== source) {
-    setSource(value)
+  if (external) {
     setText(value)
     setComposing(false)
   }
+  function publish(next: string) {
+    if (next === current) return
+    send(next)
+    onValueChange(next)
+  }
   function flush() {
-    if (!composing && text !== value) onValueChange(text)
+    if (!composing) publish(text)
   }
   // A caller can replace the handler while a request is pending.
   const deliver = useEffectEvent(flush)
   useLayoutEffect(() => {
-    if (text === value || composing) return
+    if (text === current || composing) return
     if (commitOnClose) {
       deliver()
       return
     }
     return afterPause(deliver)
-  }, [text, value, composing, commitOnClose])
+  }, [text, current, composing, commitOnClose])
   function clear() {
     setText('')
-    if (value !== '') onValueChange('')
+    publish('')
   }
   function start() {
     setComposing(true)

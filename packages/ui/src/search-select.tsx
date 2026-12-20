@@ -43,6 +43,7 @@ export type SearchSelectProps = {
     overflowLabel: (hidden: number) => string
   }
   search?: {
+    readonly local?: Choice | undefined
     readonly query: string
     readonly onQueryChange: (query: string) => void
     readonly phase: 'searching' | 'failed' | 'ready'
@@ -78,7 +79,7 @@ export function SearchSelect(props: SearchSelectProps) {
   const onQuery = search?.onQueryChange ?? setLocalQuery
   const ids = selected.map(idOf)
   const removable = selectedIds(ids)
-  const results = chosenFirst(
+  const remote = chosenFirst(
     !search
       ? filterChoices(items, query)
       : phase === 'failed'
@@ -88,6 +89,13 @@ export function SearchSelect(props: SearchSelectProps) {
           : items,
     initial,
   )
+  const local = search?.local
+  const results = local ? [local, ...remote] : remote
+  function available(item: Choice) {
+    return (
+      (phase === 'ready' || item === local) && !disabledChoice(item, removable)
+    )
+  }
   function changeOpen(next: boolean) {
     if (next) setInitial(selected)
     setOpen(next)
@@ -113,14 +121,14 @@ export function SearchSelect(props: SearchSelectProps) {
   ) {
     const id = changedId(next, ids)
     const item = results.find((row) => row.id === id)
-    if (phase !== 'ready' || !item || disabledChoice(item, removable)) {
+    if (!item || !available(item)) {
       details.cancel()
       return
     }
     pick(item)
   }
   function pickFirst() {
-    const item = results.find((row) => !disabledChoice(row, removable))
+    const item = results.find(available)
     if (!item) return
     pick(item)
     if (!multiple) changeOpen(false)
@@ -136,7 +144,7 @@ export function SearchSelect(props: SearchSelectProps) {
   }
   const { input, keyDown, start, end, setHighlight } = usePickerFilter(
     { query, onQuery, isImeKey: imeConfirmation, enterOnEmpty: true },
-    phase !== 'ready',
+    phase !== 'ready' && local === undefined,
     pickFirst,
   )
   function key(

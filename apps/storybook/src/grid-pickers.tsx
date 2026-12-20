@@ -4,10 +4,9 @@ import type {
   GridColumnWithoutDateRange,
   GridOptionChoice,
   GridPerson,
-  GridSearchSignal,
 } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
-import { Button, Inline } from '@aster/ui'
+import { Button, Inline, type SearchSignal } from '@aster/ui'
 import { useCallback, useState } from 'react'
 
 function useDirectory(ambiguous: boolean) {
@@ -37,7 +36,7 @@ function useDirectory(ambiguous: boolean) {
   const [canceled, setCanceled] = useState(false)
   const [waiting, setWaiting] = useState<(() => void)[]>([])
   const wait = useCallback(
-    async (signal: GridSearchSignal, queried: boolean) => {
+    async (signal: SearchSignal, queried: boolean) => {
       if (fail) throw new Error('GRID_DIRECTORY_UNAVAILABLE')
       if (hold && queried) {
         const cancel = () => {
@@ -91,10 +90,10 @@ function useDirectory(ambiguous: boolean) {
 
 function useLookup(
   directory: readonly GridPerson[],
-  wait: (signal: GridSearchSignal, queried: boolean) => Promise<void>,
+  wait: (signal: SearchSignal, queried: boolean) => Promise<void>,
 ) {
   const search = useCallback(
-    async (query: string, signal: GridSearchSignal) => {
+    async (query: string, signal: SearchSignal) => {
       await wait(signal, query !== '')
       return directory.filter((person) =>
         person.name.toLowerCase().includes(query.toLowerCase()),
@@ -103,7 +102,7 @@ function useLookup(
     [directory, wait],
   )
   const resolve = useCallback(
-    async (names: readonly string[], signal: GridSearchSignal) => {
+    async (names: readonly string[], signal: SearchSignal) => {
       await wait(signal, true)
       const found = new Map<string, GridPerson>()
       for (const name of names) {

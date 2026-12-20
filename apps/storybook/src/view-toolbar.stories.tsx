@@ -1,13 +1,14 @@
 import { Grid, type GridColumn, type CellContent } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import { Button, Scope, addDays, formatCalendarDate } from '@aster/ui'
-import { FormFrame } from '@aster/ui/foundations'
+import { FormFrame, ViewFrame } from '@aster/ui/foundations'
 import {
   ViewToolbar,
   type ViewQuery,
   type ViewFilter,
   type ViewQueryLabels,
   type ViewField,
+  type ViewSort,
 } from '@aster/view-query'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useState } from 'react'
@@ -17,12 +18,20 @@ import {
   formArgs,
   popupGone,
   useFormChoices,
+  useLateAnswer,
   type FormArgs,
 } from './form-examples'
 import { useRowSelection } from './grid-selection'
 import { usePanelLabels } from './panel-labels'
 import { StoryLocale, useCountFormat, useRangeLabels } from './story-locale'
-import { requestRows, type WorkItem } from './view-query-server'
+import {
+  requestRows,
+  requestPeople,
+  orderRows,
+  type Result,
+  type WorkItem,
+} from './view-query-server'
+import { useReorderLabels } from './reorder-labels'
 
 type Args = FormArgs & { example: 'grid' | 'panel' | 'narrow' | 'unknown' }
 
@@ -30,6 +39,32 @@ function useLabels(): ViewQueryLabels {
   const t = useMessages()
   return {
     ...usePanelLabels(),
+    order: {
+      sort: t('viewSort'),
+      group: t('viewGroup'),
+      addSort: t('viewAddSort'),
+      addGroup: t('viewAddGroup'),
+      sortLimit: t('viewSortLimit'),
+      groupLimit: t('viewGroupLimit'),
+      sortCount: (count) => t('viewSortCount', { count }),
+      groupingCount: (count) => t('viewGroupCount', { count }),
+      remove: (label) => t('tagRemove', { label }),
+      direction: (name) => t('viewDirection', { name }),
+      ascending: {
+        text: t('viewAscendingText'),
+        number: t('viewAscendingNumber'),
+        date: t('viewAscendingDate'),
+        options: t('viewAscendingOptions'),
+      },
+      descending: {
+        text: t('viewDescendingText'),
+        number: t('viewDescendingNumber'),
+        date: t('viewDescendingDate'),
+        options: t('viewDescendingOptions'),
+      },
+      reorder: useReorderLabels(),
+    },
+    searchClear: t('viewClearSearch'),
     filter: t('buttonGhost'),
     filterCount: (count) => t('viewCount', { count }),
     searchLabel: t('viewSearch'),
@@ -141,17 +176,12 @@ function useFields() {
       ...common,
       id: 'owner',
       label: t('gridOwner'),
-      icon: 'Inbox',
+      icon: 'User',
       type: {
         kind: 'people',
         multiple: false,
         people: {
-          search: (query) =>
-            Promise.resolve(
-              people.filter((person) =>
-                person.label.toLowerCase().includes(query.toLowerCase()),
-              ),
-            ),
+          search: (query, signal) => requestPeople(people, query, signal),
           find: (id) => people.find((person) => person.id === id),
         },
       },
@@ -167,7 +197,7 @@ function useFields() {
       ...common,
       id: 'estimate',
       label: t('gridEstimate'),
-      icon: 'ChartColumn',
+      icon: 'Hash',
       type: { kind: 'number' },
     },
     {
@@ -182,16 +212,48 @@ function useFields() {
 }
 
 function Results({
-  rows,
+  result,
   resultKey,
+  sort,
+  onSort,
 }: {
-  rows: readonly WorkItem[]
+  result: Result
   resultKey: string
+  sort: ViewSort | undefined
+  onSort: (id: string) => void
 }) {
   const t = useMessages()
   const { selection, onSelectionChange } = useRowSelection(resultKey)
   const { statuses, people, labels } = useFields()
   const [widths, setWidths] = useState(new Map<string, number>())
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [previous, setPrevious] = useState(resultKey)
+  if (previous !== resultKey) {
+    setPrevious(resultKey)
+    setCollapsed(new Set())
+  }
+  function toggle(id: string) {
+    const next = new Set(collapsed)
+    if (!next.delete(id)) next.add(id)
+    setCollapsed(next)
+  }
+  function visible() {
+    if (!collapsed.size) return result.rows
+    const output: Result['rows'][number][] = []
+    let hidden: number | undefined
+    for (const row of result.rows) {
+      if (row.kind === 'item') {
+        if (hidden === undefined) output.push(row)
+        continue
+      }
+      const depth = row.depth ?? 0
+      if (hidden !== undefined && depth > hidden) continue
+      hidden = collapsed.has(row.id) ? depth : undefined
+      output.push({ ...row, collapsed: hidden !== undefined })
+    }
+    return output
+  }
+  const rows = visible()
   function options(
     ids: readonly string[],
     choices: typeof statuses | typeof labels,
@@ -217,6 +279,10 @@ function Results({
       width: widths.get(id) ?? width,
       minWidth: 96,
       maxWidth: 480,
+      ...(sort?.fieldId === id ? { sort: sort.direction } : {}),
+      onSort: () => {
+        onSort(id)
+      },
       cell,
     }
   }
@@ -263,35 +329,28 @@ function Results({
   ]
   return (
     <Grid
+      fill
       label={t('gridItemsTitle')}
       columns={columns}
       resultKey={resultKey}
-      layoutRevision={0}
+      layoutRevision={JSON.stringify(Array.from(collapsed))}
       selection={selection}
       onSelectionChange={onSelectionChange}
       rowCount={rows.length}
-      itemCount={rows.length}
-      getRow={(index) => {
-        const row = rows.at(index)
-        return (
-          row && {
-            kind: 'item',
-            id: row.id,
-            row,
-            depth: 0,
-            expanded: false,
-            expandable: false,
-          }
-        )
-      }}
+      itemCount={result.itemCount}
+      getRow={(index) => rows.at(index)}
       rowIds={(start, end) =>
-        Promise.resolve(rows.slice(start, end).map((row) => row.id))
+        Promise.resolve(
+          rows
+            .slice(start, end)
+            .flatMap((row) => (row.kind === 'item' ? [row.id] : [])),
+        )
       }
       onColumnResize={(id, width) => {
         setWidths(new Map(widths).set(id, width))
       }}
       onRangeChange={() => undefined}
-      onGroupToggle={() => undefined}
+      onGroupToggle={toggle}
       onExpandToggle={() => undefined}
       selectRowLabel={(row) =>
         t('gridSelectRow', {
@@ -305,7 +364,7 @@ function Results({
       widenLabel={t('gridWiden')}
       formatCount={useCountFormat()}
       formatRowNumber={(value) => t('metricNumber', { value })}
-      emptyText={t('gridEmpty')}
+      emptyText={t(rows.length === 0 ? 'gridEmpty' : 'gridBlank')}
       rangeLabels={useRangeLabels()}
     />
   )
@@ -318,8 +377,11 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const [query, setQuery] = useState<ViewQuery>(() => ({
     text: '',
     filter: initialFilter(example, t('viewPlan')),
-    sort: [],
-    group: [],
+    sort:
+      example === 'unknown'
+        ? [{ fieldId: 'retired', direction: 'ascending' }]
+        : [],
+    group: example === 'unknown' ? ['retired'] : [],
   }))
   const [server] = useState(() => {
     const titles = [
@@ -353,27 +415,46 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         today: dates.today,
         weekStartsOn: dates.weekStartsOn,
         me: people[0].id,
+        statuses,
+        labels,
+        people,
+        locale,
+        blank: t('gridBlank'),
+        countLabel: (count: number) => t('gridItems', { count }),
+        joinLabels: (first: string, second: string) =>
+          t('viewValues', { first, second }),
       },
     }
   })
-  const [answer, setAnswer] = useState({ query, rows: server.rows })
+  const [answer, setAnswer] = useState(() => ({
+    query,
+    result: orderRows(server.rows, query, server.context),
+  }))
   useEffect(() => {
     if (example === 'grid' && answer.query !== query) {
-      return requestRows(server.rows, query, server.context, (rows) => {
-        setAnswer({ query, rows })
+      return requestRows(server.rows, query, server.context, (result) => {
+        setAnswer({ query, result })
       })
     }
   }, [example, query, server, answer.query])
   const [requested, setRequested] = useState<ViewQuery>()
   useEffect(() => {
     if (!requested) return
-    return requestRows(server.rows, requested, server.context, (rows) => {
+    return requestRows(server.rows, requested, server.context, (result) => {
       setRequested(undefined)
       setQuery(requested)
-      setAnswer({ query: requested, rows })
+      setAnswer({ query: requested, result })
     })
   }, [requested, server])
   const showGrid = example === 'grid'
+  const primary = query.sort[0]
+  function sortBy(fieldId: string) {
+    const direction =
+      primary?.fieldId === fieldId && primary.direction === 'ascending'
+        ? 'descending'
+        : 'ascending'
+    setQuery({ ...query, sort: [{ fieldId, direction }] })
+  }
   const toolbar = (
     <ViewToolbar
       label={t('viewToolbar')}
@@ -407,10 +488,14 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     return <FormFrame width="narrow">{toolbar}</FormFrame>
   if (!showGrid) return <FormFrame width="toolbar">{toolbar}</FormFrame>
   return (
-    <>
-      {toolbar}
-      <Results rows={answer.rows} resultKey={JSON.stringify(answer.query)} />
-    </>
+    <ViewFrame toolbar={toolbar}>
+      <Results
+        result={answer.result}
+        resultKey={JSON.stringify(answer.query)}
+        sort={primary}
+        onSort={sortBy}
+      />
+    </ViewFrame>
   )
 }
 
@@ -498,6 +583,57 @@ export const Panel: Story = {
     await expect(
       canvas.getByRole('button', { name: zh ? '筛选' : 'Filter' }),
     ).toHaveFocus()
+    await userEvent.click(
+      canvas.getByRole('button', { name: zh ? '排序' : 'Sort' }),
+    )
+    await userEvent.click(
+      await canvas.findByRole('option', { name: zh ? '状态' : 'Status' }),
+    )
+    const direction = await canvas.findByRole('combobox', {
+      name: zh ? '状态的排序方向' : 'Direction for Status',
+    })
+    await userEvent.click(direction)
+    await userEvent.click(
+      await canvas.findByRole('option', {
+        name: zh ? '按选项逆序' : 'Last to first',
+      }),
+    )
+    await waitFor(async () => {
+      await expect(canvas.queryByRole('listbox')).toBeNull()
+    })
+    await userEvent.keyboard('{Escape}')
+    await popupGone(canvas)
+    await expect(
+      canvas.getByRole('button', {
+        name: zh ? '排序 1 个字段' : 'Sort 1 field',
+      }),
+    ).toHaveFocus()
+    await userEvent.click(
+      canvas.getByRole('button', { name: zh ? '分组' : 'Group' }),
+    )
+    await userEvent.click(
+      await canvas.findByRole('option', { name: zh ? '负责人' : 'Assignee' }),
+    )
+    await waitFor(async () => {
+      await expect(canvas.queryByRole('listbox')).toBeNull()
+    })
+    await userEvent.keyboard('{Escape}')
+    await popupGone(canvas)
+    await expect(
+      canvas.getByRole('button', { name: zh ? '分组 1 层' : 'Group 1 level' }),
+    ).toHaveFocus()
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: zh ? '排序 1 个字段' : 'Sort 1 field',
+      }),
+    )
+    await expect(
+      await canvas.findByRole('combobox', {
+        name: zh ? '状态的排序方向' : 'Direction for Status',
+      }),
+    ).toHaveTextContent(zh ? '按选项逆序' : 'Last to first')
+    await userEvent.keyboard('{Escape}')
+    await popupGone(canvas)
   },
 }
 
@@ -541,5 +677,69 @@ export const Unknown: Story = {
         name: zh ? /^状态.*未知/ : /^Status.*Unknown/,
       }),
     ).toHaveFocus()
+  },
+}
+
+function DelayedPanel({ locale }: Pick<FormArgs, 'locale'>) {
+  const t = useMessages()
+  const { fields } = useFields()
+  const answer = useLateAnswer<ViewQuery>({
+    filter: { match: 'all', items: [] },
+    text: '',
+    sort: [],
+    group: [],
+  })
+  const first = answer.sent.filter.items[0]
+  return (
+    <>
+      <ViewToolbar
+        label={t('viewToolbar')}
+        fields={fields}
+        query={answer.received}
+        onQueryChange={answer.submit}
+        labels={useLabels()}
+        dates={useDateConfig(locale)}
+        maxConditions={8}
+      />
+      <output>{first && 'text' in first && first.text}</output>
+    </>
+  )
+}
+
+export const LateAnswer: Story = {
+  args: { example: 'panel' },
+  render: ({ locale, theme, density }) => (
+    <StoryLocale locale={locale}>
+      <Scope theme={theme} density={density}>
+        <DelayedPanel locale={locale} />
+      </Scope>
+    </StoryLocale>
+  ),
+  play: async ({ canvas, args, userEvent }) => {
+    const zh = args.locale === 'zh-CN'
+    await userEvent.click(
+      canvas.getByRole('button', { name: zh ? /^筛选/ : /^Filter/ }),
+    )
+    await userEvent.click(
+      await canvas.findByRole('option', { name: zh ? '标题' : 'Title' }),
+    )
+    const input = await canvas.findByRole('textbox', {
+      name: zh ? '标题的值' : 'Title value',
+    })
+    await userEvent.type(input, 'a')
+    await canvas.findByText(/^a$/)
+    await userEvent.keyboard('b')
+    await canvas.findByText(/^ab$/)
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('button', {
+          name: zh ? '标题 包含 a' : 'Title contains a',
+        }),
+      ).toBeVisible()
+    })
+    await expect(input).toHaveValue('ab')
+    await expect(input).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await popupGone(canvas)
   },
 }

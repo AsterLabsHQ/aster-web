@@ -308,8 +308,13 @@ function InputControl({
     <FormControl
       label={label}
       labelHidden={labelHidden}
-      error={edit ? validate?.(edit.text) : error}
-      reserveError={validate !== undefined}
+      error={
+        edit
+          ? edit.text === value && !edit.composing
+            ? validate?.(value)
+            : undefined
+          : error
+      }
     >
       {({ id, invalid, description }) => (
         <BaseInput

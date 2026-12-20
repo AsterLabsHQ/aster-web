@@ -42,7 +42,7 @@ export function useChoiceSearch<Item, Result>(
     setResults({ query, phase: 'searching', items: results.items })
   const enabled = search !== undefined
   const request = useEffectEvent(async (text: string, signal: SearchSignal) => {
-    if (!search) throw new Error('CHOICE_SEARCH_SESSION')
+    if (!search) throw new Error('CHOICE_SEARCH_REQUIRED')
     return search(text, signal)
   })
   useLayoutEffect(() => {

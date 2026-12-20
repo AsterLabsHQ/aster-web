@@ -7,7 +7,7 @@ import { useScope } from './scope'
 import { popupSurface } from './popup-surface'
 
 export type PopoverProps = {
-  size?: 'popover' | 'panel'
+  size?: 'popover' | 'panel' | 'order'
   trigger: OverlayTrigger
   title: string
   titleHidden?: boolean
@@ -97,7 +97,7 @@ export function PopoverContent({
       >
         <BasePopover.Popup
           finalFocus={finalFocus}
-          initialFocus={kind === 'panel' ? false : undefined}
+          initialFocus={kind !== 'popover' ? false : undefined}
           className={popupSurface({ kind })}
         >
           <BasePopover.Title className={popoverTitle({ titleHidden })}>

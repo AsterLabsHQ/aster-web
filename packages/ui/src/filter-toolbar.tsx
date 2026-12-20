@@ -27,11 +27,14 @@ import { TooltipPortal } from './tooltip'
 import { useDelayedBusy } from './use-delayed-value'
 import { useWidth, useMeasurements } from './use-width'
 
+type ActionKind = 'action' | 'sort' | 'group'
 export type FilterToolbarTarget =
-  { kind: 'action' | 'more' } | { kind: 'chip'; id: string }
+  { kind: ActionKind | 'more' } | { kind: 'chip'; id: string }
 
 export type FilterToolbarProps = {
   label: string
+  sort: FilterToolbarProps['action']
+  group: FilterToolbarProps['action']
   action: {
     label: string
     accessibleLabel: string
@@ -68,6 +71,8 @@ const small = button({ size: 'sm', variant: 'ghost' })
 export function FilterToolbar({
   label,
   action,
+  sort,
+  group,
   chips,
   separator,
   overflowLabel,
@@ -170,8 +175,15 @@ export function FilterToolbar({
     else return
     event.preventDefault()
   }
-  function openAction() {
+
+  function openFilter() {
     onActiveChange({ kind: 'action' })
+  }
+  function openSort() {
+    onActiveChange({ kind: 'sort' })
+  }
+  function openGroup() {
+    onActiveChange({ kind: 'group' })
   }
   function openMore() {
     onActiveChange({ kind: 'more' })
@@ -233,6 +245,55 @@ export function FilterToolbar({
       </Fragment>
     )
   }
+  const [last, setLast] = useState<ActionKind>('action')
+  const kind =
+    active === null
+      ? last
+      : active.kind === 'sort' || active.kind === 'group'
+        ? active.kind
+        : 'action'
+  if (kind !== last) setLast(kind)
+  const current = kind === 'sort' ? sort : kind === 'group' ? group : action
+  function trigger(
+    item: FilterToolbarProps['action'],
+    openAction: () => void,
+    primary = false,
+  ) {
+    return (
+      <Tooltip.Root disabled={!narrow}>
+        <Tooltip.Trigger
+          render={
+            <Popover.Trigger
+              onClick={openAction}
+              render={
+                <Toolbar.Button
+                  ref={primary ? first : undefined}
+                  onFocus={focusFirst}
+                  aria-label={item.accessibleLabel}
+                  className={
+                    item.count !== ''
+                      ? button({ size: 'sm', variant: 'selected' })
+                      : small
+                  }
+                >
+                  {primary && busy && item.busyLabel !== undefined ? (
+                    <Spinner size="sm" label={item.busyLabel} />
+                  ) : (
+                    <Glyph name={item.icon} size="sm" />
+                  )}
+                  {!narrow && <span>{item.label} </span>}
+                  {item.count !== '' && (
+                    <span className="tabular-nums">{item.count}</span>
+                  )}
+                </Toolbar.Button>
+              }
+            />
+          }
+        />
+        {narrow && <TooltipPortal content={item.accessibleLabel} />}
+      </Tooltip.Root>
+    )
+  }
   return (
     <div
       ref={root}
@@ -251,38 +312,9 @@ export function FilterToolbar({
           onKeyDown={key}
           onBlurCapture={leave}
         >
-          <Tooltip.Root disabled={!narrow}>
-            <Tooltip.Trigger
-              render={
-                <Popover.Trigger
-                  onClick={openAction}
-                  render={
-                    <Toolbar.Button
-                      ref={first}
-                      onFocus={focusFirst}
-                      aria-label={action.accessibleLabel}
-                      className={
-                        action.count !== ''
-                          ? button({ size: 'sm', variant: 'selected' })
-                          : small
-                      }
-                    >
-                      {busy && action.busyLabel !== undefined ? (
-                        <Spinner size="sm" label={action.busyLabel} />
-                      ) : (
-                        <Glyph name={action.icon} size="sm" />
-                      )}
-                      {!narrow && <span>{action.label} </span>}
-                      {action.count !== '' && (
-                        <span className="tabular-nums">{action.count}</span>
-                      )}
-                    </Toolbar.Button>
-                  }
-                />
-              }
-            />
-            {narrow && <TooltipPortal content={action.accessibleLabel} />}
-          </Tooltip.Root>
+          {trigger(action, openFilter, true)}
+          {trigger(sort, openSort)}
+          {trigger(group, openGroup)}
           {!expanded && (
             <div
               ref={frame}
@@ -363,13 +395,13 @@ export function FilterToolbar({
           )}
         </Toolbar.Root>
         <PopoverContent
-          title={currentChip ? chipName(currentChip) : action.label}
+          title={currentChip ? chipName(currentChip) : current.label}
           anchor={fromMore ? first : undefined}
           finalFocus={fromMore && hidden === 0 ? first : undefined}
           titleHidden
           side="bottom"
           align="start"
-          size="panel"
+          size={kind === 'action' ? 'panel' : 'order'}
         >
           {children}
         </PopoverContent>

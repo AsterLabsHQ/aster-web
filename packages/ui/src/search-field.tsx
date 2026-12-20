@@ -1,7 +1,8 @@
 import { Search } from '@aster/ui/icons'
 import { Input } from '@base-ui/react/input'
 import { Toolbar } from '@base-ui/react/toolbar'
-import type { KeyboardEvent, Ref } from 'react'
+import { useRef, type KeyboardEvent, type Ref } from 'react'
+import { ChipRemove } from './filter-chip'
 import { cn } from './cn'
 import { controlBox } from './form-control'
 import { imeConfirmation, isNativeComposing } from './grid-editor'
@@ -9,6 +10,7 @@ import { useDelayedValue } from './use-delayed-value'
 
 export type SearchFieldProps = {
   label: string
+  clearLabel: string
   placeholder: string
   value: string
   onValueChange: (text: string) => void
@@ -33,6 +35,11 @@ export function SearchInput({
   }
 }) {
   const draft = useDelayedValue(field)
+  const target = useRef<HTMLInputElement>(null)
+  function clear() {
+    target.current?.focus()
+    draft.clear()
+  }
   function key(event: KeyboardEvent<HTMLInputElement>) {
     if (draft.composing || imeConfirmation(event) || isNativeComposing(event)) {
       event.stopPropagation()
@@ -60,7 +67,8 @@ export function SearchInput({
   }
   const input = (
     <Input
-      ref={toolbar?.attach}
+      ref={target}
+      data-search-field=""
       type="search"
       aria-label={field.label}
       placeholder={field.placeholder}
@@ -70,7 +78,11 @@ export function SearchInput({
       onCompositionEnd={draft.end}
       onKeyDown={key}
       onBlur={blur}
-      className={cn(controlBox({ size: 'sm' }), 'pl-8')}
+      className={cn(
+        controlBox({ size: 'sm' }),
+        'pl-8',
+        draft.text !== '' && 'pr-7',
+      )}
     />
   )
   return (
@@ -85,9 +97,18 @@ export function SearchInput({
         <Search size="sm" />
       </span>
       {toolbar ? (
-        <Toolbar.Input onFocus={toolbar.onFocus} render={input} />
+        <Toolbar.Input
+          ref={toolbar.attach}
+          onFocus={toolbar.onFocus}
+          render={input}
+        />
       ) : (
         input
+      )}
+      {draft.text !== '' && (
+        <span className="absolute inset-y-0 right-0.5 flex items-center py-0.5">
+          <ChipRemove label={field.clearLabel} onRemove={clear} keepFocus />
+        </span>
       )}
     </div>
   )

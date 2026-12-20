@@ -75,13 +75,11 @@ function useBinding(errorId: string | undefined): Binding {
 }
 
 export function FormControl({
-  reserveError = false,
   label,
   labelHidden,
   error,
   children,
 }: {
-  reserveError?: boolean
   label: string
   labelHidden?: boolean | undefined
   error?: string | undefined
@@ -91,13 +89,7 @@ export function FormControl({
   const hasError = Boolean(error)
   const binding = useBinding(hasError ? errorId : undefined)
   return (
-    <div
-      className={
-        reserveError
-          ? 'relative grid min-w-0 gap-1'
-          : 'relative grid min-w-0 gap-2'
-      }
-    >
+    <div className="relative grid min-w-0 gap-2">
       <label
         id={binding.labelId}
         htmlFor={binding.id}
@@ -106,13 +98,7 @@ export function FormControl({
         {label}
       </label>
       {children(binding)}
-      {reserveError ? (
-        <div className="h-5 text-caption whitespace-nowrap">
-          {hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
-        </div>
-      ) : (
-        hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>
-      )}
+      {hasError && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>
   )
 }

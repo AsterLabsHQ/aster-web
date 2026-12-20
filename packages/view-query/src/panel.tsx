@@ -85,7 +85,6 @@ function Match({
     <Select
       labelHidden
       label={labels.match}
-      size="sm"
       options={options()}
       value={value}
       onValueChange={select}

@@ -1,3 +1,8 @@
+import {
+  applyOrder,
+  orderChoices,
+  orderRows,
+} from '../../packages/view-query/src/order'
 import { expect, it } from 'vitest'
 import {
   filterKey,
@@ -133,7 +138,7 @@ it('counts draft groups towards the limit but submits only populated groups', ()
     items: [{ id: 'g', match: 'all', conditions: [] }],
   }
   const next = addCondition(addCondition(draft, base, 'g'), { id: '2' })
-  expect(countConditions(next)).toBe(3)
+  expect(countConditions(next)).toBe(2)
   expect(remainingConditions(next, 4)).toBe(1)
   expect(remainingConditions(next, 3)).toBe(0)
   expect(remainingConditions(next, 2)).toBe(0)
@@ -145,7 +150,7 @@ it('counts draft groups towards the limit but submits only populated groups', ()
   ])
   expect(toFilter(removeItem(edited, '1')).items).toEqual([])
   expect(removeItem(edited, 'g').items).toEqual([{ id: '2' }])
-  expect(countConditions(draft)).toBe(1)
+  expect(countConditions(draft)).toBe(0)
 })
 
 it('compares incoming filters by value while preserving item order', () => {
@@ -159,4 +164,35 @@ it('compares incoming filters by value while preserving item order', () => {
     }),
   ).toBe(key)
   expect(filterKey({ match: 'any', items: [b, a] })).not.toBe(key)
+})
+
+it('publishes only filled rows and leaves the other ordering intact', () => {
+  const query = {
+    text: 'plan',
+    filter: { match: 'all', items: [] },
+    sort: [{ fieldId: 'a', direction: 'descending' }],
+    group: ['b'],
+  } as const
+  const draft = [
+    { id: '1', direction: 'ascending' },
+    { id: '2', fieldId: 'c', direction: 'ascending' },
+  ] as const
+  expect(
+    applyOrder(query, 'sort', [...draft, ...orderRows(query, 'sort')]),
+  ).toEqual({
+    ...query,
+    sort: [{ fieldId: 'c', direction: 'ascending' }, ...query.sort],
+  })
+  expect(
+    applyOrder(query, 'group', [...draft, ...orderRows(query, 'group')]),
+  ).toEqual({ ...query, group: ['c', 'b'] })
+})
+it('offers eligible fields once and keeps the current selection', () => {
+  const a = { ...options, sortable: true }
+  const b = { ...options, id: 'b', groupable: true }
+  const c = { ...options, id: 'c', sortable: true, groupable: true }
+  const row = { id: '0', fieldId: 'a', direction: 'descending' } as const
+  const rows = [row, { ...row, id: '1', fieldId: 'c' }]
+  expect(orderChoices([a, b, c], 'sort', rows, row)).toEqual([a])
+  expect(orderChoices([a, b, c], 'group', rows, row)).toEqual([b])
 })

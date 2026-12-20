@@ -1,5 +1,6 @@
 import {
   FilterToolbar,
+  usePendingValue,
   formatCalendarDate,
   type FilterToolbarTarget,
 } from '@aster/ui'
@@ -16,15 +17,18 @@ import {
   type ViewQuery,
   type ViewFilter,
 } from './model'
+import { OrderPanel, type OrderLabels } from './order-panel'
 import { FilterPanel } from './panel'
 import { periodKey, type PanelLabels } from './panel-labels'
 
 export type ViewQueryLabels = PanelLabels & {
+  readonly order: OrderLabels
   readonly formatNumber: (value: string) => string
   readonly countText: (count: number) => string
   readonly filter: string
   readonly filterCount: (count: number) => string
   readonly searchLabel: string
+  readonly searchClear: string
   readonly searchPlaceholder: string
   readonly busy: string
   readonly or: string
@@ -132,8 +136,6 @@ function chipLabel(
 type Session = {
   target: FilterToolbarTarget
   initial: ViewFilter
-  observed: string
-  sent: string
   open: boolean
   generation: number
 }
@@ -151,16 +153,33 @@ export function ViewToolbar({
 }: ViewToolbarProps) {
   const [session, setSession] = useState<Session | null>(null)
   const { filter } = query
-  const incoming = filterKey(filter)
-  if (session?.open === true && incoming !== session.observed) {
-    if (incoming === session.sent)
-      setSession({ ...session, observed: incoming })
-    else if (session.target.kind === 'chip') setSession(null)
+  const submitted = usePendingValue(filter, filterKey)
+  const sorts = usePendingValue(query.sort, (rows) =>
+    JSON.stringify(rows.map(({ fieldId, direction }) => [fieldId, direction])),
+  )
+  const groups = usePendingValue(query.group, (rows) => JSON.stringify(rows))
+  const search = usePendingValue(query.text, (text) => text)
+  function currentQuery(): ViewQuery {
+    return {
+      text: search.current,
+      filter: submitted.current,
+      sort: sorts.current,
+      group: groups.current,
+    }
+  }
+  const current = currentQuery()
+  const mode = session?.target.kind
+  const outside =
+    mode === 'sort'
+      ? sorts.external
+      : mode === 'group'
+        ? groups.external
+        : submitted.external
+  if (session?.open === true && outside) {
+    if (session.target.kind === 'chip') setSession(null)
     else
       setSession({
         ...session,
-        observed: incoming,
-        sent: incoming,
         initial: filter,
         generation: session.generation + 1,
       })
@@ -174,8 +193,6 @@ export function ViewToolbar({
         ? {
             target,
             initial: filter,
-            observed: incoming,
-            sent: incoming,
             open: true,
             generation: (session?.generation ?? 0) + 1,
           }
@@ -183,12 +200,12 @@ export function ViewToolbar({
     )
   }
   function changeFilter(next: ViewFilter) {
-    setSession((current) => current && { ...current, sent: filterKey(next) })
-    onQueryChange({ ...query, filter: next })
+    submitted.send(next)
+    onQueryChange({ ...current, filter: next })
   }
   function remove(id: string) {
     changeActive(null)
-    changeFilter(toFilter(removeItem(filter, id)))
+    changeFilter(toFilter(removeItem(current.filter, id)))
   }
   function removeEditedItem() {
     if (editor !== undefined) remove(editor)
@@ -211,6 +228,18 @@ export function ViewToolbar({
       },
     }
   }
+  const order = labels.order
+  const sort = query.sort.length
+  const group = query.group.length
+  function changeOrder(next: ViewQuery) {
+    if (mode === 'sort') sorts.send(next.sort)
+    else groups.send(next.group)
+    onQueryChange(next)
+  }
+  function changeText(text: string) {
+    search.send(text)
+    onQueryChange({ ...current, text })
+  }
   return (
     <FilterToolbar
       label={label}
@@ -221,37 +250,58 @@ export function ViewToolbar({
         icon: 'Funnel',
         busyLabel: busy === true ? labels.busy : undefined,
       }}
+      sort={{
+        label: order.sort,
+        accessibleLabel: sort ? order.sortCount(sort) : order.sort,
+        count: sort ? labels.countText(sort) : '',
+        icon: 'ArrowUpDown',
+      }}
+      group={{
+        label: order.group,
+        accessibleLabel: group ? order.groupingCount(group) : order.group,
+        count: group ? labels.countText(group) : '',
+        icon: 'Rows3',
+      }}
       chips={items.map(makeChip)}
       separator={filter.match === 'any' ? labels.or : undefined}
       overflowText={labels.moreText}
       overflowLabel={labels.moreLabel}
       search={{
         label: labels.searchLabel,
+        clearLabel: labels.searchClear,
         placeholder: labels.searchPlaceholder,
         value: query.text,
-        onValueChange: (text) => {
-          onQueryChange({ ...query, text })
-        },
+        onValueChange: changeText,
       }}
       trailing={trailing}
       active={active}
       onActiveChange={changeActive}
     >
-      {session && (
-        <FilterPanel
-          key={session.generation}
-          sent={session.sent}
-          open={session.open}
-          itemId={editor}
-          onRemove={editor === undefined ? undefined : removeEditedItem}
-          fields={fields}
-          dates={dates}
-          labels={labels}
-          maxConditions={maxConditions}
-          filter={filter}
-          onFilterChange={changeFilter}
-        />
-      )}
+      {session &&
+        (mode === 'sort' || mode === 'group' ? (
+          <OrderPanel
+            key={session.generation}
+            mode={mode}
+            fields={fields}
+            labels={labels}
+            query={current}
+            onQueryChange={changeOrder}
+          />
+        ) : (
+          <FilterPanel
+            key={session.generation}
+            sent={filterKey(current.filter)}
+            open={session.open}
+            itemId={editor}
+            onRemove={editor === undefined ? undefined : removeEditedItem}
+            fields={fields}
+            dates={dates}
+            labels={labels}
+            maxConditions={maxConditions}
+            filter={current.filter}
+            onFilterChange={changeFilter}
+          />
+        ))}
     </FilterToolbar>
   )
 }

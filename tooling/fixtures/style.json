@@ -1,4 +1,8 @@
 {
+  "packages/ui/src/date-range-picker.tsx": {
+    "prefix": "import {Button} from '@base-ui/react/button';import {controlBox} from './form-control';\n",
+    "UI-VARIANT <Button className={controlBox({size:'md',trigger:true})}/>": "<Button ^className={controlBox({size:'huge',trigger:true})}/>"
+  },
   "packages/ui/src/search-field.tsx": {
     "prefix": "import {Toolbar} from '@base-ui/react/toolbar';import {Input} from '@base-ui/react/input';import {controlBox} from './form-control';\n",
     "UI-STYLE const input=<Input/>;<Toolbar.Input render={input}/>": "function field(Input){const input=<Input/>;return <Toolbar.Input ^render={input}/>}",
@@ -121,6 +125,7 @@
       "const b=^cva(\"flex\",{variants:{kind:{a:\"flex\"}},compoundVariants:[{kind:\"a\",className:\"grid\"}]})"
     ],
     "UI-VARIANT const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div className={b({kind:\"a\"})}/>": "const b=cva(\"\",{variants:{kind:{a:\"flex\",b:\"grid\"}}}); <div ^className={b({kind:\"x\"})}/>",
+    "UI-ARBITRARY <div className=\"translate-y-(--reorder-y)\"/>": "<div ^className=\"translate-x-(--reorder-y)\"/>",
     "UI-ARBITRARY <div className=\"hover:w-[var(--pane-width)]\"/>": [
       "<div ^className=\"w-[22px]\"/>",
       "<div ^className=\"w-[var(--other)]\"/>",

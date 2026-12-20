@@ -20,16 +20,19 @@ export function FilterLayout({
       )}
       <div
         data-aster-scroll=""
-        className="flex min-h-0 flex-col gap-3 overflow-y-auto p-3"
+        className="flex min-h-0 flex-col gap-3 overflow-y-auto px-2 py-3"
       >
         {children}
       </div>
-      <div className="shrink-0 border-t border-border-subtle px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1">{foot}</div>
+      <div className="shrink-0 border-t border-border-subtle px-4 py-2">
+        <div
+          data-filter-actions=""
+          className="flex flex-wrap items-center gap-1"
+        >
+          {foot}
+        </div>
         {hint !== undefined && (
-          <output className="px-2 text-caption text-muted-foreground">
-            {hint}
-          </output>
+          <output className="text-caption text-muted-foreground">{hint}</output>
         )}
       </div>
     </div>
@@ -48,13 +51,17 @@ export function FilterGroupBox({
   add: ReactNode
 }) {
   return (
-    <div className="flex shrink-0 flex-col gap-3 rounded-md bg-sunken px-1 py-2">
+    <div className="relative flex shrink-0 flex-col gap-3 rounded-md bg-sunken p-2">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-md border border-border-subtle"
+      />
       <div className="flex items-center justify-between gap-2">
         <div className="w-56 min-w-0">{match}</div>
         {remove}
       </div>
       {children}
-      <div>{add}</div>
+      <div data-filter-actions="">{add}</div>
     </div>
   )
 }
@@ -83,7 +90,7 @@ export function FilterRow({
       className={
         grouped
           ? 'grid shrink-0 items-start gap-2'
-          : 'grid shrink-0 items-start gap-2 px-1'
+          : 'grid shrink-0 items-start gap-2 px-2'
       }
     >
       <div

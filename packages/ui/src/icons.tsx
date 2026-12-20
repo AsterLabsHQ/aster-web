@@ -40,6 +40,9 @@ import {
   Minus as LucideMinus,
   ListTodo as LucideListTodo,
   CircleAlert as LucideCircleAlert,
+  GripVertical as LucideGripVertical,
+  User as LucideUser,
+  Hash as LucideHash,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -107,6 +110,9 @@ export const Calendar = icon(LucideCalendar)
 export const Minus = icon(LucideMinus)
 export const ListTodo = icon(LucideListTodo)
 export const CircleAlert = icon(LucideCircleAlert)
+export const GripVertical = icon(LucideGripVertical)
+export const User = icon(LucideUser)
+export const Hash = icon(LucideHash)
 
 export type IconName =
   | 'Inbox'
@@ -149,3 +155,6 @@ export type IconName =
   | 'Minus'
   | 'ListTodo'
   | 'CircleAlert'
+  | 'GripVertical'
+  | 'User'
+  | 'Hash'

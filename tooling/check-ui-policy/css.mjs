@@ -659,6 +659,7 @@ const defaults = {
   'size-full': 'width:100%;height:100%',
   'h-px': 'height:1px',
   'w-px': 'width:1px',
+  'h-dvh': 'height:100dvh',
   'min-h-dvh': 'min-height:100dvh',
   'shrink-0': 'flex-shrink:0',
   'ml-auto': 'margin-left:auto',

@@ -23,7 +23,11 @@ function step(speed: number, seconds: number) {
   return Math.sign(speed) * Math.max(1, Math.abs(speed) * seconds)
 }
 
-function position(viewport: HTMLElement, clientX: number, clientY: number) {
+export function position(
+  viewport: HTMLElement,
+  clientX: number,
+  clientY: number,
+) {
   const rect = viewport.getBoundingClientRect()
   return { x: clientX - rect.left, y: clientY - rect.top }
 }

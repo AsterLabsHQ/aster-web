@@ -35,9 +35,17 @@ const galleries = [
 ].map((name) => 'foundation-' + name)
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['toolbar', 'panel', 'group', 'editor', 'narrow', 'unknown'].map(
-      (name) => 'view-' + name + '-' + cell,
-    ),
+    [
+      'toolbar',
+      'panel',
+      'group',
+      'editor',
+      'narrow',
+      'unknown',
+      'sort',
+      'grouping',
+      'page',
+    ].map((name) => 'view-' + name + '-' + cell),
 )
 const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   [
@@ -68,6 +76,11 @@ const smokeProbes = [
     'groups',
     'composition',
     'draft',
+    'ordering',
+    'levels',
+    'drag',
+    'missing',
+    'reorder',
     'search',
     'unknown',
   ].map((name) => 'view ' + name + ' @smoke'),
@@ -479,9 +492,7 @@ export function fixtures() {
                 (path) =>
                   path.startsWith(engine + '/') &&
                   (path === engine + '/' + cell + '.png' ||
-                    (!path.includes('/grid-') &&
-                      !path.includes('/timeline-') &&
-                      !path.includes('/form-') &&
+                    ((path.includes('/shell-') || path.includes('/dialog-')) &&
                       path.endsWith('-' + cell + '.png') &&
                       (mode === 'full' ||
                         path.includes('/dialog-') ||

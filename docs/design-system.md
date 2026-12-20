@@ -249,6 +249,8 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
+Use `User` for a person field, `Hash` for a number field and `GripVertical` for reordering.
+
 Type glyphs:
 
 | Type        | Glyph         |
@@ -323,6 +325,10 @@ Type glyphs:
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
 - Active filters show as removable chips in the toolbar row. [The view toolbar](view-query.md) specifies the row and its panels.
 
+### Reordering rows
+
+Use a `GripVertical` menu button at the start of each row. Keep the pointer on the same spot on the row during a drag. Other rows make room over `duration-base`. Reduced motion moves rows instantly. Return focus to the grip and announce the new position.
+
 ### Bulk actions
 
 Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame. Use the 44 px control height, a popover surface, a border and the overlay shadow. Leave 16 px on each side and below it. Keep the count in tabular figures and move trailing actions into More as space shrinks. Destructive actions stay at the end of the menu. The bar rises 8 px while fading in over `duration-base` and leaves over `duration-fast`. Reduced motion keeps only the fade.
@@ -381,7 +387,7 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 
 ### View filters
 
-Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the filter caption. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
+Use a single `h-control-xl` row of small controls. Filter chips use `muted` and fade in. Mark unavailable values in `destructive-text`. At widths below `toolbar`, collapse the search field and hide the Filter, Sort and Group captions. Inside the panel, align field, operator, value and remove across groups. Below `filter-panel`, move the value to a second line. New conditions fade in and rise one spacing step over `duration-base`. Reduced motion keeps only the fade.
 
 ### Form controls
 

@@ -3,7 +3,7 @@ import { Button } from '@base-ui/react/button'
 import { Popover } from '@base-ui/react/popover'
 import { Toolbar } from '@base-ui/react/toolbar'
 import { Tooltip } from '@base-ui/react/tooltip'
-import type { KeyboardEvent, Ref } from 'react'
+import type { KeyboardEvent, PointerEvent, Ref } from 'react'
 import { TooltipPortal } from './tooltip'
 import { useMeasurements, useWidth } from './use-width'
 
@@ -22,6 +22,31 @@ const face =
   'flex h-full min-w-0 cursor-pointer items-center rounded-sm pr-1 pl-2 hover:bg-muted-hover motion-safe:transition-colors motion-safe:duration-fast'
 const remove =
   'inline-flex h-full w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted-hover hover:text-foreground motion-safe:transition-colors motion-safe:duration-fast'
+
+export function ChipRemove({
+  label,
+  onRemove,
+  keepFocus = false,
+}: {
+  label: string
+  onRemove: () => void
+  keepFocus?: boolean
+}) {
+  function press(event: PointerEvent) {
+    if (keepFocus) event.preventDefault()
+  }
+  return (
+    <Button
+      aria-label={label}
+      tabIndex={-1}
+      className={remove}
+      onPointerDown={press}
+      onClick={onRemove}
+    >
+      <X size="sm" />
+    </Button>
+  )
+}
 
 function ChipText({ chip }: { chip: FilterChipProps }) {
   return (
@@ -137,14 +162,7 @@ export function ChipControl({
         )}
         {clipped && <TooltipPortal content={chipName(chip)} />}
       </Tooltip.Root>
-      <Button
-        aria-label={chip.removeLabel}
-        tabIndex={-1}
-        className={remove}
-        onClick={discard}
-      >
-        <X size="sm" />
-      </Button>
+      <ChipRemove label={chip.removeLabel} onRemove={discard} />
     </span>
   )
 }

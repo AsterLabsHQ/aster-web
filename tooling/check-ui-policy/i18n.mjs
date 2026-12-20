@@ -28,6 +28,16 @@ function keys(en, zh) {
       ![en[name], zh[name]].every((v) => typeof v === 'string' && v.trim())
     )
       throw Error('I18N-KEYS #/' + name)
+    for (const [locale, value] of [
+      ['en', en[name]],
+      ['zh-CN', zh[name]],
+    ]) {
+      for (const letter of value.match(/\p{Letter}/gu) ?? []) {
+        if (/\p{Script=Latin}/u.test(letter)) continue
+        if (locale === 'zh-CN' && /\p{Script=Han}/u.test(letter)) continue
+        throw Error('I18N-SCRIPT ' + locale + '#/' + name)
+      }
+    }
   }
   return names.length
 }
@@ -277,13 +287,6 @@ function literals(file, text) {
     )
       return
     if (control?.from === '@aster/ui') {
-      if (
-        file === 'packages/view-query/src/panel.tsx' &&
-        control.name === 'Select' &&
-        name === 'size' &&
-        n?.value === 'sm'
-      )
-        return
       if (file === 'packages/view-query/src/value.tsx') {
         if (control.name === 'Input' && name === 'size' && n?.value === 'md')
           return
@@ -307,7 +310,10 @@ function literals(file, text) {
         control.name === 'PopoverContent' &&
         ((name === 'side' && n?.value === 'bottom') ||
           (name === 'align' && n?.value === 'start') ||
-          (name === 'size' && n?.value === 'panel'))
+          (name === 'size' &&
+            n?.type === 'ConditionalExpression' &&
+            n.consequent.value === 'panel' &&
+            n.alternate.value === 'order'))
       )
         return
       if (
@@ -324,7 +330,12 @@ function literals(file, text) {
       control?.from === '@aster/ui' &&
       control.name === 'FilterToolbar'
     ) {
-      if (name === 'action' && fields(n)?.get('icon')?.value === 'Funnel')
+      const icon = fields(n)?.get('icon')?.value
+      if (
+        (name === 'action' && icon === 'Funnel') ||
+        (name === 'sort' && icon === 'ArrowUpDown') ||
+        (name === 'group' && icon === 'Rows3')
+      )
         return inspectSlot(n, ['icon'])
       if (name === 'search') return inspectSlot(n, ['onValueChange'])
     }
@@ -436,16 +447,18 @@ function literals(file, text) {
 }
 
 for (const [en, zh, message] of [
+  [{ x: '中' }, { x: '中文' }, 'I18N-SCRIPT en#/x'],
+  [{ x: 'Unknown' }, { x: '未Ж值' }, 'I18N-SCRIPT zh-CN#/x'],
   [{ x: 'a' }, { y: 'b' }, 'I18N-KEYS #/x'],
   [{}, {}, 'I18N-KEYS #'],
   [{ x: ' ' }, { x: 'b' }, 'I18N-KEYS #/x'],
   [{ '': 'a' }, { '': 'b' }, 'I18N-KEYS #/'],
   [{ ' ': 'a' }, { ' ': 'b' }, 'I18N-KEYS #/ '],
 ]) {
-  assert.equal(keys({ x: 'a' }, { x: 'b' }), 1)
+  assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 107, literals)
+checkPairs('messages', 108, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

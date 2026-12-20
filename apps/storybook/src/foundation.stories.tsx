@@ -302,6 +302,9 @@ export const Icons: StoryObj<typeof meta> = {
     const svg = { selector: 'svg' }
     const [reference] = canvas.getAllByTestId('glyph-reference')
     if (!reference) throw new Error('Missing glyph reference')
+    for (const name of ['User', 'Hash', 'GripVertical']) {
+      await expect(canvas.getAllByText(name)).toHaveLength(2)
+    }
     for (const name of Object.keys(Glyphs)) {
       const expected = within(within(reference).getByTestId(name)).getByText(
         '',

@@ -1036,7 +1036,8 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
         if (collapseRange()) revealCell(activeRow, activeColumn)
         if (activeRow < 0 && activeColumn > 0) {
           move(activeRow, activeColumn)
-          setMenuColumn(activeColumn)
+          if (column?.onSort && !event.shiftKey) column.onSort()
+          else setMenuColumn(activeColumn)
         } else if (current?.kind === 'group') onGroupToggle(current.id)
         else if (current?.kind === 'item') {
           if (
@@ -1135,7 +1136,14 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     const menu = props.resizeMenu(c.header)
     return (
       <>
-        <GridHeaderLabel sort={c.sort}>{c.header}</GridHeaderLabel>
+        <GridHeaderLabel
+          sort={c.sort}
+          onSort={c.onSort}
+          disabled={editingInvalid}
+          align={c.align}
+        >
+          {c.header}
+        </GridHeaderLabel>
         <Menu
           inGrid
           gridRef={root.ref}
@@ -1351,6 +1359,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
   const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
+      fill={props.fill}
       bulkProbe={props.hasBulk ? bulkProbe.attach : undefined}
       bulk={props.hasBulk ? <SelectionBar focus={root.focus} /> : undefined}
       aboveBulk={props.aboveBulk || embeddedConfig?.bulkOpen === true}
@@ -1371,6 +1380,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
       emptyText={!embedded && rowCount === 0 ? props.emptyText : undefined}
     >
       <GridRoot
+        fill={props.fill}
         ref={root.attach}
         rootNode={root.node}
         embedded={embedded}

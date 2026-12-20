@@ -138,6 +138,7 @@ function DateValue({ value }: { value: ValueProps }) {
         formatRange={labels.formatRange}
         focusRequest={focus}
         dates={dates}
+        placeholder={labels.chooseDates}
         single={false}
         start={row.start}
         end={row.end}
@@ -167,6 +168,7 @@ function DateValue({ value }: { value: ValueProps }) {
             label={label}
             formatRange={labels.formatRange}
             dates={dates}
+            placeholder={labels.chooseDate}
             single
             start={row.day?.kind === 'date' ? row.day.date : undefined}
             end={undefined}
@@ -178,12 +180,12 @@ function DateValue({ value }: { value: ValueProps }) {
   )
 }
 
-function person(item: PersonChoice): Choice {
-  return { ...item, id: 'id:' + item.id }
+function peopleChoices(items: readonly PersonChoice[]) {
+  return items
 }
 
-function peopleChoices(items: readonly PersonChoice[]) {
-  return items.map(person)
+function meChoice(label: string): Choice {
+  return { kind: 'option', id: '@me', icon: 'User', label }
 }
 
 function PeopleValue({
@@ -201,18 +203,20 @@ function PeopleValue({
     open ? people.search : undefined,
     peopleChoices,
   )
-  const me: Choice = { kind: 'option', id: 'me', label: labels.me }
-  const matches = [...items]
-  if (labels.me.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
-    matches.unshift(me)
+  const me = meChoice(labels.me)
+  const local = labels.me
+    .toLocaleLowerCase()
+    .includes(query.toLocaleLowerCase())
+    ? me
+    : undefined
   function selected(v: FilterValue): Choice {
     if (v.kind === 'me') return me
     const loaded = people.find(v.id)
-    if (loaded) return person(loaded)
+    if (loaded) return loaded
     return (
-      items.find((item) => item.id === 'id:' + v.id) ?? {
+      items.find((item) => item.id === v.id) ?? {
         kind: 'option',
-        id: 'id:' + v.id,
+        id: v.id,
         label: labels.valuePicker.searching,
       }
     )
@@ -221,22 +225,20 @@ function PeopleValue({
     onChange({ ...row, values: choices.map(pick) })
   }
   function pick(choice: Choice): FilterValue {
-    return choice.id === me.id
-      ? { kind: 'me' }
-      : { kind: 'id', id: choice.id.slice(3) }
+    return choice.id === me.id ? { kind: 'me' } : { kind: 'id', id: choice.id }
   }
   return (
     <SearchSelect
       multiple
       labelHidden
       label={label}
-      labels={labels.valuePicker}
-      items={matches}
+      labels={labels.peoplePicker}
+      items={items}
       value={row.values?.map(selected) ?? []}
       placeholder={labels.chooseValue}
       defaultOpen={!!focus}
       onOpenChange={setOpen}
-      search={{ query, onQueryChange: setQuery, phase }}
+      search={{ local, query, onQueryChange: setQuery, phase }}
       onValueChange={choose}
     />
   )

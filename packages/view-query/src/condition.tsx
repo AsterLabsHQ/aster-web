@@ -30,7 +30,7 @@ type RowProps = {
   onChange: (row: DraftCondition) => void
   onRemove: (() => void) | undefined
 }
-function choice(field: ViewField): Choice {
+export function fieldChoice(field: ViewField): Choice {
   return { kind: 'option', id: field.id, label: field.label, icon: field.icon }
 }
 
@@ -95,8 +95,8 @@ export function Condition({
       labelHidden
       label={labels.field}
       labels={labels.fieldPicker}
-      items={fields.filter((item) => item.filterable).map(choice)}
-      value={field ? choice(field) : null}
+      items={fields.filter((item) => item.filterable).map(fieldChoice)}
+      value={field ? fieldChoice(field) : null}
       placeholder={labels.chooseField}
       defaultOpen={fresh}
       onOpenChange={toggle}

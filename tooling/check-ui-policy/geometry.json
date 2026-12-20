@@ -104,6 +104,14 @@
     "max": 16777216
   },
   {
+    "file": "packages/ui/src/reorder-list/geometry.ts",
+    "variable": "--reorder-y",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 16777216
+  },
+  {
     "file": "packages/ui/src/split-pane/geometry.ts",
     "variable": "--pane-width",
     "type": "number",

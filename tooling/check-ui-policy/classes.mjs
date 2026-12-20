@@ -139,7 +139,14 @@ export function classes(
       './form-control',
       'controlBox',
       'tsx',
-      ['controls', 'textarea', 'select', 'search-select', 'search-field'],
+      [
+        'controls',
+        'textarea',
+        'select',
+        'search-select',
+        'search-field',
+        'date-range-picker',
+      ],
     ],
     [
       './popup-surface',

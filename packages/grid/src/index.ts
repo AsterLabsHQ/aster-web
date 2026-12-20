@@ -48,7 +48,6 @@ export type {
   GridPersonEdit,
   GridPersonEditLabels,
   GridProps,
-  GridSearchSignal,
   GridSharedVertical,
   GridTextEdit,
 } from './types'

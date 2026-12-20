@@ -1,11 +1,10 @@
-import { useChoiceSearch } from '@aster/ui'
+import { useChoiceSearch, type SearchSignal } from '@aster/ui'
 import { useCallback } from 'react'
-import type { GridSearchSignal } from './types'
 
 export function useGridSearch<Item>(
   query: string,
   search:
-    | ((query: string, signal: GridSearchSignal) => Promise<readonly Item[]>)
+    | ((query: string, signal: SearchSignal) => Promise<readonly Item[]>)
     | undefined,
   identity: (item: Item) => string,
 ) {

@@ -37,6 +37,9 @@ export type PanelLabels = {
   readonly field: string
   readonly chooseField: string
   readonly chooseValue: string
+  readonly chooseDate: string
+  readonly chooseDates: string
+  readonly peoplePicker: SearchSelectProps['labels']
   readonly value: (field: string) => string
   readonly fieldOperator: (field: string) => string
   readonly removeCondition: (field: string) => string
