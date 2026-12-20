@@ -11,6 +11,9 @@
       "path": "packages/board"
     },
     {
+      "path": "packages/node-flow"
+    },
+    {
       "path": "packages/grid"
     },
     {

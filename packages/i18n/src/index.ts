@@ -9,6 +9,11 @@ type Locale = keyof typeof resources
 type Variables = {
   boardMember: { id: string }
   boardShowMore: { count: number }
+  flowAfter: { names: string }
+  flowStage: { number: number }
+  flowLate: { count: number }
+  flowProgress: { count: number; total: number }
+  flowRequests: { count: number }
   boardMoved: { record: string; column: string }
   boardMovedLane: { record: string; lane: string }
   boardMovedBoth: { record: string; column: string; lane: string }

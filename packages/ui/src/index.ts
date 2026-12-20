@@ -259,3 +259,17 @@ export {
 } from './board-drag'
 export { afterPause as boardHold } from './range-announcement'
 export { Toaster, useToast, type ToastMessage } from './toast'
+
+export {
+  FlowFrame,
+  FlowColumn,
+  FlowTab,
+  FlowLine,
+  type FlowNodeData,
+} from './node-flow-parts'
+export {
+  NodeCard,
+  NodeOwners,
+  type NodeCardProps,
+  type NodeOwnersProps,
+} from './node-card'

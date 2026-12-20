@@ -272,6 +272,9 @@ importers:
       '@aster/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@aster/node-flow':
+        specifier: workspace:*
+        version: link:../../packages/node-flow
       '@aster/timeline':
         specifier: workspace:*
         version: link:../../packages/timeline
@@ -398,6 +401,18 @@ importers:
       react-i18next:
         specifier: 'catalog:'
         version: 18.0.3(@types/react@19.3.4)(i18next@27.2.13(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+
+  packages/node-flow:
+    dependencies:
+      '@aster/tokens':
+        specifier: workspace:*
+        version: link:../tokens
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
 
   packages/platform:
     dependencies:

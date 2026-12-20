@@ -7,6 +7,15 @@
     ],
     "ARCH-NETWORK function afterPause(f){const t=setTimeout(f,600);return ()=>{clearTimeout(t)}}": "function afterPause(f){const t=^setTimeout(f,601);return ()=>{^clearTimeout(t)}}"
   },
+  "packages/ui/src/node-card.tsx": {
+    "prefix": "import {Fragment} from 'react'\n",
+    "ARCH-NETWORK export function NodeOwners({owners}){return <ul data-node-owners=''>{owners.map(id=><Fragment key={id}><li/></Fragment>)}</ul>}": [
+      "export function NodeCard(){return ^<ul data-node-owners=''>^<li/></ul>}",
+      "export function NodeOwners(){return ^<ul>^<li/></ul>}",
+      "export function NodeOwners(){return ^<li/>}",
+      "export function NodeOwners(Fragment){return <ul data-node-owners=''><Fragment>^<li/></Fragment></ul>}"
+    ]
+  },
   "packages/ui/src/board-parts.tsx": {
     "ARCH-NETWORK export function BoardFrame(){function context(){};function track(){};return <div data-aster-scroll='' onContextMenu={context} onPointerLeave={track}/>}": [
       "export function BoardFrame(){function context(){};return ^<div onContextMenu={context}/>}",
@@ -45,6 +54,7 @@
     ]
   },
   "domains/alpha/src/index.tsx": {
+    "ARCH-EDGE import type { ButtonProps } from \"@aster/ui\"": "^import type { NodeFlowProps } from \"@aster/node-flow\"",
     "ARCH-HEAVY import type {BoardProps} from \"@aster/board\"": "^import \"@aster/board\"",
     "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [
       "^import \"@aster/grid\"",
@@ -178,6 +188,7 @@
     "ARCH-EDGE import \"@aster/grid\"": "^import \"echarts\"",
     "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/virtual-core\"",
     "ARCH-EDGE import \"@aster/board\"": "^import \"@tanstack/react-virtual\"",
+    "ARCH-EDGE import \"@aster/node-flow\"": "^import \"@aster/platform\"",
     "ARCH-NETWORK <div/>": [
       "^<table/>",
       "^<thead/>",
@@ -214,6 +225,12 @@
     "ARCH-HEAVY import \"@tanstack/virtual-core\"": "^import \"@aster/timeline\"",
     "ARCH-EDGE import \"@tanstack/virtual-core\"": "^import \"@tanstack/react-virtual\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\""
+  },
+  "packages/node-flow/src/index.ts": {
+    "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/i18n\"",
+    "ARCH-DEEP import \"@aster/tokens\"": "^import \"@aster/tokens/reference\"",
+    "ARCH-HEAVY import \"@aster/ui\"": "^import \"@aster/grid\""
   },
   "packages/board/src/index.ts": {
     "ARCH-EDGE import \"react\"": "^import \"react-dom\"",

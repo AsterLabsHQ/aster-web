@@ -120,6 +120,28 @@ pair(
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
+const flow = 'packages/ui/src/node-flow-parts.tsx'
+inputs.set(
+  flow,
+  "import {useRef} from 'react';import {ScrollArea as S} from '@base-ui/react/scroll-area'\n",
+)
+const reveal =
+  'function FlowFrame(){const viewport=useRef<HTMLDivElement>(null);function reveal(tab:HTMLButtonElement){const view=viewport.current;if(!view)return;const item=^tab.getBoundingClientRect();const frame=^view.getBoundingClientRect();^view.scrollBy(Math.round((^item.left+^item.right-^frame.left-^frame.right)/2),0)}return <S.Viewport ref={viewport}/>}'
+const centered = reveal.replaceAll('^', '')
+for (const bad of [
+  reveal.replace('S.Viewport', 'S.Root'),
+  reveal.replace('FlowFrame()', 'FlowFrame(S:unknown)'),
+  reveal.replace('return <S.', '<div ref={viewport}/>;return <S.'),
+  reveal.replace('view.scrollBy', 'tab.scrollBy'),
+  reveal.replace('view.getBoundingClientRect', 'tab.getBoundingClientRect'),
+  reveal.replace(',0)', ',1)'),
+  reveal.replace('item.left', 'item.top'),
+  reveal.replace('frame.right', 'frame.width'),
+  reveal.replace('/2', '/3'),
+  reveal.replace('Math.round', 'Math.floor'),
+  reveal.replace('FlowFrame()', 'FlowFrame(Math:unknown)'),
+])
+  pair(flow, centered, bad)
 const boardParts = 'packages/ui/src/board-parts.tsx'
 inputs.set(
   boardParts,

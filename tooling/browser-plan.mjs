@@ -49,6 +49,12 @@ const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'swimlanes-narrow',
   ].map((name) => 'board-' + name + '-' + cell),
 )
+const workflow = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['flow', 'branches', 'cards', 'narrow'].map(
+      (name) => 'workflow-' + name + '-' + cell,
+    ),
+)
 const toast = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['tones', 'stack', 'narrow'].map((name) => 'toast-' + name + '-' + cell),
 )
@@ -81,6 +87,17 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ].map((state) => 'form-' + state + '-' + cell),
 )
 const smokeProbes = [
+  ...[
+    'scrolling',
+    'isolatedScroll',
+    'selection',
+    'completion',
+    'unavailable',
+    'refusal',
+    'wheel',
+    'motion',
+    'reducedMotion',
+  ].map((name) => 'workflow ' + name + ' @smoke'),
   ...[
     'order',
     'motion',
@@ -319,6 +336,7 @@ const baselines = engines.flatMap((engine) => [
   ),
   ...[
     ...board,
+    ...workflow,
     ...toast,
     ...viewQuery,
     ...forms,
@@ -367,6 +385,7 @@ function plan(matrix) {
         ...[
           ...probes,
           ...board,
+          ...workflow,
           ...toast,
           ...viewQuery,
           ...forms,
@@ -417,6 +436,7 @@ function comparisons(matrix, engine, spec) {
     return []
   if (
     board.includes(spec.title) ||
+    workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
@@ -627,6 +647,7 @@ export function fixtures() {
                 forms.length +
                 toast.length +
                 board.length +
+                workflow.length +
                 viewQuery.length)
         : 19 +
             grid.length +
@@ -634,6 +655,7 @@ export function fixtures() {
             forms.length +
             toast.length +
             board.length +
+            workflow.length +
             viewQuery.length,
     )
     if (mode === 'full') checkFiles(shots)

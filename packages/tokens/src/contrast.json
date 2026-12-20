@@ -72,6 +72,8 @@
         "rows",
         "timeline"
       ],
+      "workflowActive": ["primary", "sunken", "card"],
+      "workflowSelected": ["selected-foreground", "selected", "sunken"],
       "timelineHandle": ["primary", "card"],
       "timelineLink": ["timeline-link", "card", "sunken", "rows", "timeline"],
       "timelineCritical": [
@@ -136,7 +138,7 @@
       "border-strong": ["fields", "rows", "timeline"],
       "scrollbar-thumb": ["fields", "rows", "timeline"],
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
-      "primary": ["card", "background"],
+      "primary": ["card", "background", "sunken"],
       "timeline-link": ["card", "sunken", "rows", "timeline"],
       "timeline-critical": ["card", "sunken", "rows", "timeline"],
       "timeline-today": ["card", "sunken", "rows", "timeline"],

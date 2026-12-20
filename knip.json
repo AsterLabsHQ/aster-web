@@ -4,6 +4,9 @@
     "packages/board": {
       "project": ["src/**/*.{ts,tsx}"]
     },
+    "packages/node-flow": {
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "packages/grid": {
       "project": ["src/**/*.{ts,tsx}"]
     },

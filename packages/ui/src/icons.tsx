@@ -38,6 +38,7 @@ import {
   Paperclip as LucidePaperclip,
   ArrowUp as LucideArrowUp,
   Calendar as LucideCalendar,
+  Clock as LucideClock,
   Minus as LucideMinus,
   ListTodo as LucideListTodo,
   CircleAlert as LucideCircleAlert,
@@ -110,6 +111,7 @@ export const ChevronsUpDown = icon(LucideChevronsUpDown)
 export const Paperclip = icon(LucidePaperclip)
 export const ArrowUp = icon(LucideArrowUp)
 export const Calendar = icon(LucideCalendar)
+export const Clock = icon(LucideClock)
 export const Minus = icon(LucideMinus)
 export const ListTodo = icon(LucideListTodo)
 export const CircleAlert = icon(LucideCircleAlert)
@@ -157,6 +159,7 @@ export type IconName =
   | 'Paperclip'
   | 'ArrowUp'
   | 'Calendar'
+  | 'Clock'
   | 'Minus'
   | 'ListTodo'
   | 'CircleAlert'

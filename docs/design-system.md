@@ -213,6 +213,8 @@ Panels on `shell` use a `border`, not a shadow.
 | Menus, popovers, tooltips, timeline detail card and cluster chooser      | Open and close (`data-starting-style` / `data-ending-style`)                                                                                        | `opacity`, `scale` (`transition-[opacity,scale]`)                                                    | Enter: `duration-base`, `ease-enter`; exit: `duration-fast`, `ease-exit`          | Opacity-only fade (`duration-fast`, no scale)                     |
 | Dialogs and detail drawer                                                | Open and close (`data-starting-style` / `data-ending-style`)                                                                                        | Popup: `opacity`, `scale` (`transition-[opacity,scale]`); backdrop: `opacity` (`transition-opacity`) | Enter: `duration-slow`, `ease-enter`; exit: `duration-fast`, `ease-exit`          | Opacity-only fade (`duration-fast`, no scale)                     |
 | Toasts                                                                   | Arrival, removal and the change of place of the others                                                                                              | `opacity`, `transform` (CSS on the toast root)                                                       | Enter and move: `duration-base`, `ease-enter`; exit: `duration-fast`, `ease-exit` | Opacity-only fade (`duration-fast`), place changes at once        |
+| Workflow mark and node border                                            | Node state changes                                                                                                                                  | Mark opacity and scale, border color                                                                 | `duration-base`                                                                   | Mark fades only                                                   |
+| Workflow card                                                            | Selection changes                                                                                                                                   | Opacity                                                                                              | `duration-fast`                                                                   | Same fade                                                         |
 | Inline progress spinner                                                  | While busy indicator is mounted                                                                                                                     | `transform` (`animate-spin` / `aster-spin`)                                                          | `animation-spin` (`linear`, infinite)                                             | Static (`none`)                                                   |
 
 **Never animated:**
@@ -250,7 +252,7 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
-Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering and `FoldHorizontal` to collapse a board column.
+Use `Clock` for waiting nodes and blockers. Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering and `FoldHorizontal` to collapse a board column.
 
 Type glyphs:
 
@@ -375,16 +377,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 
 ### Workflow node graph
 
-- Nodes are pills: `rounded-full`, height 26 and `text-caption`. 1 px `border-strong` connectors join them.
-- Parallel branches stack vertically between two bracket lines.
-- The graph scrolls horizontally inside `sunken`.
-- Node states:
-  - pending: a `border-strong` border and a gray dot;
-  - current: a 1.5 px `primary` border, weight 500, and a dot in the node's status hue;
-  - done: a check.
-- The current node card follows the graph:
-  - Header: the node name, its status tag, the primary "完成节点" action and more actions.
-  - Body: the owner, the schedule and the dependencies, as fields.
+- The graph of a work item's workflow stands on `sunken` at the top of the drawer. Nodes are pills of 26 px height in `text-caption`, joined by 1 px `border-strong` lines. Parallel branches stack. It scrolls sideways only.
+- A state shows in the border and in a mark before the name, never in the position. The current node has the only `primary` border.
+- The card of the selected node follows the graph: the name, its state, one primary action such as "完成节点" and more actions in the header, then the owners, the schedule and the dependencies as fields.
+- [The workflow](node-flow.md) specifies the layout, the states, the keys and the card.
 
 ### View filters
 

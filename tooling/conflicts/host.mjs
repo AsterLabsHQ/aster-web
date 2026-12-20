@@ -212,6 +212,67 @@ function editorRef(node, checker) {
   return attached
 }
 
+function namedImport(id, checker, from, name) {
+  if (!ts.isIdentifier(id)) return false
+  const spec = checker.getSymbolAtLocation(id)?.declarations?.[0]
+  return (
+    spec &&
+    ts.isImportSpecifier(spec) &&
+    (spec.propertyName ?? spec.name).text === name &&
+    spec.parent.parent.parent.moduleSpecifier.text === from
+  )
+}
+
+function flowViewport(node, owner, checker) {
+  if (
+    !node ||
+    !ts.isPropertyAccessExpression(node) ||
+    node.name.text !== 'current' ||
+    !ts.isIdentifier(node.expression)
+  )
+    return false
+  const ref = checker.getSymbolAtLocation(node.expression)
+  const decl = ref?.valueDeclaration
+  if (
+    !decl ||
+    !ts.isVariableDeclaration(decl) ||
+    enclosingFn(decl) !== owner ||
+    !(decl.parent.flags & ts.NodeFlags.Const) ||
+    !decl.initializer ||
+    !ts.isCallExpression(decl.initializer) ||
+    decl.initializer.arguments.length !== 1 ||
+    decl.initializer.arguments[0].kind !== ts.SyntaxKind.NullKeyword ||
+    !namedImport(decl.initializer.expression, checker, 'react', 'useRef')
+  )
+    return false
+  const targets = []
+  function find(part) {
+    if (
+      ts.isJsxAttribute(part) &&
+      part.name.getText() === 'ref' &&
+      part.initializer &&
+      ts.isJsxExpression(part.initializer) &&
+      part.initializer.expression &&
+      checker.getSymbolAtLocation(part.initializer.expression) === ref
+    )
+      targets.push(part.parent.parent.tagName)
+    ts.forEachChild(part, find)
+  }
+  find(owner)
+  const [target] = targets
+  return (
+    targets.length === 1 &&
+    ts.isPropertyAccessExpression(target) &&
+    target.name.text === 'Viewport' &&
+    namedImport(
+      target.expression,
+      checker,
+      '@base-ui/react/scroll-area',
+      'ScrollArea',
+    )
+  )
+}
+
 function enclosingFn(node) {
   for (let cur = node.parent; cur; cur = cur.parent)
     if (ts.isFunctionLike(cur)) return cur
@@ -312,6 +373,88 @@ function gridMembers(file, source, checker) {
     ts.isIdentifier(node) &&
     ts.isIdentifier(id) &&
     checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
+  if (file === 'packages/ui/src/node-flow-parts.tsx') {
+    function visit(reveal) {
+      if (!ts.isFunctionDeclaration(reveal) || reveal.name?.text !== 'reveal') {
+        ts.forEachChild(reveal, visit)
+        return
+      }
+      const owner = enclosingFn(reveal)
+      if (
+        !owner ||
+        !ts.isFunctionDeclaration(owner) ||
+        owner.name?.text !== 'FlowFrame' ||
+        !reveal.body ||
+        reveal.parameters.length !== 1
+      )
+        return
+      const tab = parameter(reveal, 'HTMLButtonElement')
+      const [binding, , first, second, move] = reveal.body.statements
+      const view = constant(binding)
+      const item = constant(first)
+      const frame = constant(second)
+      if (
+        !tab ||
+        !flowViewport(view?.initializer, owner, checker) ||
+        !call(item?.initializer, tab, 'getBoundingClientRect', 0) ||
+        !call(frame?.initializer, view.name, 'getBoundingClientRect', 0) ||
+        !move ||
+        !ts.isExpressionStatement(move) ||
+        !call(move.expression, view.name, 'scrollBy', 2)
+      )
+        return
+      const [horizontal, vertical] = move.expression.arguments
+      if (
+        !ts.isNumericLiteral(vertical) ||
+        vertical.text !== '0' ||
+        !ts.isCallExpression(horizontal) ||
+        horizontal.arguments.length !== 1 ||
+        !ts.isPropertyAccessExpression(horizontal.expression) ||
+        horizontal.expression.name.text !== 'round' ||
+        !checker
+          .getSymbolAtLocation(horizontal.expression.expression)
+          ?.valueDeclaration?.getSourceFile()
+          .fileName.endsWith('/lib.es5.d.ts')
+      )
+        return
+      const [delta] = horizontal.arguments
+      if (
+        !ts.isBinaryExpression(delta) ||
+        delta.operatorToken.kind !== ts.SyntaxKind.SlashToken ||
+        !ts.isNumericLiteral(delta.right) ||
+        delta.right.text !== '2' ||
+        !ts.isParenthesizedExpression(delta.left)
+      )
+        return
+      let expr = delta.left.expression
+      const coordinates = []
+      for (const [op, rect, side] of [
+        [ts.SyntaxKind.MinusToken, frame, 'right'],
+        [ts.SyntaxKind.MinusToken, frame, 'left'],
+        [ts.SyntaxKind.PlusToken, item, 'right'],
+      ]) {
+        if (
+          !ts.isBinaryExpression(expr) ||
+          expr.operatorToken.kind !== op ||
+          !access(expr.right, rect.name, side)
+        )
+          return
+        coordinates.push(expr.right)
+        expr = expr.left
+      }
+      if (!access(expr, item.name, 'left')) return
+      for (const n of [...coordinates, expr])
+        approved.set(n, 'DOMRectReadOnly.' + n.name.text)
+      approved.set(item.initializer.expression, 'Element.getBoundingClientRect')
+      approved.set(
+        frame.initializer.expression,
+        'Element.getBoundingClientRect',
+      )
+      approved.set(move.expression.expression, 'Element.scrollBy')
+    }
+    visit(source)
+    return approved
+  }
   if (file === 'packages/ui/src/board-parts.tsx') {
     for (const fn of source.statements) {
       if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'titleClipped')
