@@ -69,6 +69,37 @@ export function timelineHandler(file, tag, name) {
   )
 }
 
+function nodeOwnerList(opening, { parent, binding }) {
+  const tag = opening.name.name
+  if (tag !== 'ul' && tag !== 'li') return false
+  let list = opening
+  if (tag === 'li') {
+    list = undefined
+    for (let n = parent(parent(opening)); n; n = parent(n)) {
+      if (n.type !== 'JSXElement') continue
+      const part = n.openingElement
+      const ref = binding(part.name)
+      if (ref?.from === 'react' && ref.name === 'Fragment') continue
+      list = part
+      break
+    }
+  }
+  if (
+    list?.name.name !== 'ul' ||
+    !list.attributes.some(
+      (a) => a.name?.name === 'data-node-owners' && a.value?.value === '',
+    )
+  )
+    return false
+  let owner = parent(list)
+  while (owner && !isFn(owner)) owner = parent(owner)
+  return (
+    owner?.type === 'FunctionDeclaration' &&
+    owner.id?.name === 'NodeOwners' &&
+    parent(owner)?.type === 'ExportNamedDeclaration'
+  )
+}
+
 function boardListAttribute(opening, attr, { parent, declaration }) {
   let owner = parent(opening)
   while (owner && !isFn(owner)) owner = parent(owner)
@@ -974,6 +1005,12 @@ export function capabilities(source, owner, receivers) {
           (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
         if (
           !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
+          !(
+            ui &&
+            file === 'packages/ui/src/node-card.tsx' &&
+            tag === n.name.name &&
+            nodeOwnerList(n, bindings)
+          ) &&
           !list &&
           grant !== '*' &&
           !(ui && grant === owner) &&

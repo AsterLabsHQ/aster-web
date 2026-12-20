@@ -120,6 +120,21 @@ pair(
   'function f(el:HTMLDivElement,observer:ResizeObserver){const r=^el.getBoundingClientRect();^r.width;^observer.observe(el);^observer.disconnect()}',
 )
 const edge = 'packages/ui/src/edge-scroll.ts'
+const flow = 'packages/ui/src/node-flow-parts.tsx'
+inputs.set(
+  flow,
+  "import {useRef} from 'react';import {Tabs as T} from '@base-ui/react/tabs'\n",
+)
+const revealTab =
+  'function FlowTab(){const tab=useRef<HTMLButtonElement>(null);function reveal(){^tab.current?.scrollIntoView({inline:"center",block:"nearest",behavior:"instant"})}return <T.Tab ref={tab}/>}'
+for (const bad of [
+  revealTab.replace('instant', 'smooth'),
+  revealTab.replace('T.Tab', 'T.Panel'),
+  revealTab.replace('FlowTab()', 'FlowTab(T:unknown)'),
+  revealTab.replace('reveal()', 'reveal(tab:{current:HTMLButtonElement})'),
+  revealTab.replace('return <T.Tab', '<button ref={tab}/>;return <T.Tab'),
+])
+  pair(flow, revealTab.replace('^', ''), bad)
 const boardParts = 'packages/ui/src/board-parts.tsx'
 inputs.set(
   boardParts,

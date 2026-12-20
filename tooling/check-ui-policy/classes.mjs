@@ -155,7 +155,7 @@ export function classes(
       'ts',
       ['menu', 'select', 'search-select', 'popover', 'board-parts'],
     ],
-    ['./controls', 'button', 'tsx', ['filter-toolbar']],
+    ['./controls', 'button', 'tsx', ['filter-toolbar', 'node-card']],
   ]
   for (const [from, name, ext, consumers] of shared) {
     if (
@@ -441,6 +441,11 @@ export function classes(
     }
     if (value?.type !== 'JSXElement') return false
     const part = value.openingElement.name
+    if (file === 'packages/ui/src/node-flow-parts.tsx')
+      return (
+        basePart(receiver, 'Tooltip', 'Trigger') &&
+        basePart(part, 'Tabs', 'Tab')
+      )
     if (file === 'packages/ui/src/board-parts.tsx')
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&

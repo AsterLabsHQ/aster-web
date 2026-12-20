@@ -212,6 +212,93 @@ function editorRef(node, checker) {
   return attached
 }
 
+function namedImport(id, checker, from, name) {
+  if (!ts.isIdentifier(id)) return false
+  const spec = checker.getSymbolAtLocation(id)?.declarations?.[0]
+  return (
+    spec &&
+    ts.isImportSpecifier(spec) &&
+    (spec.propertyName ?? spec.name).text === name &&
+    spec.parent.parent.parent.moduleSpecifier.text === from
+  )
+}
+
+function flowReveal(node, checker) {
+  const call = node.parent
+  if (
+    !ts.isCallExpression(call) ||
+    call.expression !== node ||
+    call.arguments.length !== 1 ||
+    !ts.isPropertyAccessExpression(node) ||
+    !ts.isPropertyAccessExpression(node.expression) ||
+    node.expression.name.text !== 'current' ||
+    !ts.isIdentifier(node.expression.expression)
+  )
+    return false
+  const [options] = call.arguments
+  const expected = new Map([
+    ['inline', 'center'],
+    ['block', 'nearest'],
+    ['behavior', 'instant'],
+  ])
+  if (!ts.isObjectLiteralExpression(options)) return false
+  for (const prop of options.properties)
+    if (
+      !ts.isPropertyAssignment(prop) ||
+      !ts.isStringLiteral(prop.initializer) ||
+      expected.get(prop.name.getText()) !== prop.initializer.text ||
+      !expected.delete(prop.name.getText())
+    )
+      return false
+  if (expected.size) return false
+  const reveal = enclosingFn(node)
+  if (
+    !reveal ||
+    !ts.isFunctionDeclaration(reveal) ||
+    reveal.name?.text !== 'reveal'
+  )
+    return false
+  const owner = enclosingFn(reveal)
+  const ref = checker.getSymbolAtLocation(node.expression.expression)
+  const decl = ref?.valueDeclaration
+  if (
+    !owner ||
+    !ts.isFunctionDeclaration(owner) ||
+    owner.name?.text !== 'FlowTab' ||
+    !decl ||
+    !ts.isVariableDeclaration(decl) ||
+    enclosingFn(decl) !== owner ||
+    !(decl.parent.flags & ts.NodeFlags.Const) ||
+    !decl.initializer ||
+    !ts.isCallExpression(decl.initializer) ||
+    decl.initializer.arguments.length !== 1 ||
+    decl.initializer.arguments[0].kind !== ts.SyntaxKind.NullKeyword ||
+    !namedImport(decl.initializer.expression, checker, 'react', 'useRef')
+  )
+    return false
+  const targets = []
+  function find(part) {
+    if (
+      ts.isJsxAttribute(part) &&
+      part.name.getText() === 'ref' &&
+      part.initializer &&
+      ts.isJsxExpression(part.initializer) &&
+      part.initializer.expression &&
+      checker.getSymbolAtLocation(part.initializer.expression) === ref
+    )
+      targets.push(part.parent.parent.tagName)
+    ts.forEachChild(part, find)
+  }
+  find(owner)
+  const [target] = targets
+  return (
+    targets.length === 1 &&
+    ts.isPropertyAccessExpression(target) &&
+    target.name.text === 'Tab' &&
+    namedImport(target.expression, checker, '@base-ui/react/tabs', 'Tabs')
+  )
+}
+
 function enclosingFn(node) {
   for (let cur = node.parent; cur; cur = cur.parent)
     if (ts.isFunctionLike(cur)) return cur
@@ -1105,6 +1192,12 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           d.name?.getText()
         if (allowed.includes(key)) continue
         if (grid.get(n) === key) continue
+        if (
+          file === 'packages/ui/src/node-flow-parts.tsx' &&
+          key === 'Element.scrollIntoView' &&
+          flowReveal(n, checker)
+        )
+          continue
         if (
           file === 'packages/ui/src/textarea.tsx' &&
           key === 'HTMLTextAreaElement.value' &&

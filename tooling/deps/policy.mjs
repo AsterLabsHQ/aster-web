@@ -34,6 +34,7 @@ const matrix = {
   storybook: [
     ...ui,
     ...render,
+    '@aster/node-flow',
     '@aster/view-query',
     '@aster/ui/foundations',
     '@aster/ui/styles.css',
@@ -44,6 +45,7 @@ const matrix = {
     'axe-core',
   ],
   domain: [...ui, ...foundations, '@aster/view-query'],
+  'node-flow': ['react', '@aster/ui', '@aster/tokens'],
   'view-query': ['react', '@aster/ui', '@aster/ui/icons'],
   data: ['@aster/platform', '@tanstack/react-query'],
   platform: ['@tanstack/react-query', 'zod', 'react'],

@@ -1,0 +1,151 @@
+import type { OptionHue } from '@aster/tokens'
+import { Check, Clock } from '@aster/ui/icons'
+import { Tooltip } from '@base-ui/react/tooltip'
+import { Fragment, useId, type ReactNode } from 'react'
+import { CellAvatar, type GridPerson } from './cell-value'
+import { button } from './controls'
+import { Spinner } from './spinner'
+import { Tag } from './tag'
+import { TooltipPortal } from './tooltip'
+
+export type NodeCardProps = {
+  readonly name: string
+  readonly state: { readonly text: string; readonly hue: OptionHue }
+  readonly note?: string | undefined
+  readonly blocked?: string | undefined
+  readonly action?:
+    | undefined
+    | {
+        readonly label: string
+        readonly onSelect: () => void
+        readonly pending?: string
+        readonly unavailable?: string
+      }
+  readonly menu?: ReactNode
+  readonly children?: ReactNode
+}
+
+export type NodeOwnersProps = {
+  readonly owners: readonly {
+    readonly id: string
+    readonly person: GridPerson
+    readonly confirmed?: string
+  }[]
+  readonly progress?: string
+  readonly emptyText: string
+}
+
+function NodeAction({
+  action,
+}: {
+  action: NonNullable<NodeCardProps['action']>
+}) {
+  const { label, onSelect, pending, unavailable } = action
+  const reason = useId()
+  const busy = pending !== undefined
+  const disabled = busy || unavailable !== undefined
+  return (
+    <Tooltip.Root disabled={unavailable === undefined}>
+      <Tooltip.Trigger
+        type="button"
+        data-node-action=""
+        aria-label={pending ?? label}
+        aria-disabled={disabled}
+        aria-busy={busy}
+        aria-describedby={unavailable === undefined ? undefined : reason}
+        data-disabled={disabled ? '' : undefined}
+        closeOnClick={false}
+        onClick={disabled ? undefined : onSelect}
+        className={button({ size: 'sm', variant: 'primary' })}
+      >
+        <span className={busy ? 'invisible' : ''}>{label}</span>
+        {busy && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Spinner size="sm" label={pending} />
+          </span>
+        )}
+      </Tooltip.Trigger>
+      {unavailable !== undefined && (
+        <>
+          <span className="hidden" id={reason}>
+            {unavailable}
+          </span>
+          <TooltipPortal content={unavailable} />
+        </>
+      )}
+    </Tooltip.Root>
+  )
+}
+
+export function NodeCard({
+  name,
+  state,
+  note,
+  blocked,
+  action,
+  menu,
+  children,
+}: NodeCardProps) {
+  return (
+    <div className="min-w-0 rounded-md border border-border bg-card px-3 text-card-foreground">
+      <div className="flex h-control-xl items-center gap-2">
+        <h2 className="min-w-0 truncate text-title-sm">{name}</h2>
+        <span className="flex shrink-0 grow">
+          <Tag hue={state.hue}>{state.text}</Tag>
+        </span>
+        {action !== undefined && <NodeAction action={action} />}
+        {menu}
+      </div>
+      {note !== undefined && (
+        <p className="pb-2 text-caption wrap-anywhere text-muted-foreground">
+          {note}
+        </p>
+      )}
+      {blocked !== undefined && (
+        <p className="flex items-center gap-1.5 pb-2 text-caption wrap-anywhere text-muted-foreground">
+          <Clock size="sm" />
+          {blocked}
+        </p>
+      )}
+      {children != null && children !== false && (
+        <div className="pb-3">{children}</div>
+      )}
+    </div>
+  )
+}
+
+export function NodeOwners({ owners, progress, emptyText }: NodeOwnersProps) {
+  return (
+    <span className="flex flex-col gap-1 whitespace-pre-wrap">
+      {progress !== undefined && (
+        <span className="text-caption text-muted-foreground tabular-nums">
+          {progress}
+        </span>
+      )}
+      {owners.length === 0 ? (
+        <span className="text-placeholder">{emptyText}</span>
+      ) : (
+        <ul data-node-owners="" className="flex flex-col gap-1">
+          {owners.map(({ id, person, confirmed }) => (
+            <Fragment key={id}>
+              <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
+                  <CellAvatar person={person} />
+                  {person.name}
+                </span>
+                {confirmed !== undefined && (
+                  <span className="flex items-center gap-1 text-caption wrap-anywhere text-muted-foreground">
+                    <span className="text-success-text">
+                      <Check size="sm" />
+                    </span>
+                    {confirmed}
+                  </span>
+                )}
+              </li>
+            </Fragment>
+          ))}
+        </ul>
+      )}
+    </span>
+  )
+}

@@ -1,4 +1,5 @@
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
+import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
 import { toastFlows, toastPictures, toastPicture } from './toast'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
@@ -379,6 +380,11 @@ for (const [name, run] of Object.entries(boardFlows)) {
     await run(page, storybook, settleScroll)
   })
 }
+for (const [name, run] of Object.entries(workflowFlows)) {
+  storyTest('workflow ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(viewFlows)) {
   storyTest('view ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -436,6 +442,7 @@ for (const [theme, density, locale] of [
     }
   }
   registerPictures('board', boardPictures, boardPicture)
+  registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('toast', toastPictures, toastPicture)
   registerPictures('view', viewPictures, picture)
   for (const state of Object.keys(formStories) as FormState[]) {

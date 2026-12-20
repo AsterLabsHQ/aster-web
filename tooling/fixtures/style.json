@@ -299,6 +299,19 @@
       "function DependencyPath({line}){return line.map(line=><path ^d={line.d}/>)}"
     ]
   },
+  "packages/ui/src/node-card.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {button} from './controls';\n",
+    "UI-VARIANT <Tooltip.Trigger className={button({size:'sm',variant:'primary'})}/>": "<Tooltip.Trigger ^className={button({size:'sm',variant:'unknown'})}/>"
+  },
+  "packages/ui/src/node-flow-parts.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {Tabs as T} from '@base-ui/react/tabs'\n",
+    "UI-STYLE <Tooltip.Trigger render={<T.Tab/>}/>": [
+      "<Tooltip.Trigger ^render={<T.Panel/>}/>",
+      "<Tooltip.Popup ^render={<T.Tab/>}/>",
+      "function f(T){return <Tooltip.Trigger ^render={<T.Tab/>}/>}",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<T.Tab/>}/>}"
+    ]
+  },
   "packages/ui/src/board-parts.tsx": {
     "UI-DATA-SURFACE export function BoardLaneFrame(){return <div data-board-lane-actions='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
       "export function BoardLaneFrame(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",

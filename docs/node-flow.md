@@ -66,7 +66,7 @@ The graph sits on `sunken` with a `border-subtle` border, `rounded-md` and 12 px
 
 - `late` applies to completed nodes. Its `stateText` says so in words.
 - A milestone has a diamond in place of the dot, and `Check` when it is completed.
-- The selected node has the `selected` fill. The focus ring is the usual one. Selected, active and focused can all be true for one node, and each must stay visible.
+- The selected node has the `selected` fill and a `selected-foreground` border for contrast. An active node keeps its thicker edge. The focus ring is the usual one. Selected, active and focused can all be true for one node, and each must stay visible.
 - Lines are 1 px `border-strong`. A line from or to a skipped node is dashed.
 - The hint of a node gives the name when it is cut, and the state.
 - **Motion.** When a node changes its state, the mark changes with a fade and a small scale over `duration-base`, and the border changes its color. The content of the card fades in over `duration-fast` when another node is selected. Reduced motion keeps only the fades.

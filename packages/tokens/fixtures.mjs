@@ -243,6 +243,8 @@ export function fixtures(palette, themes) {
     'timelineBarMuted',
     'timelineNonworkingMuted',
     'timelineTodayLine',
+    'workflowActive',
+    'workflowSelected',
     'timelineHandle',
     'timelineLink',
     'timelineCritical',

@@ -1,0 +1,243 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { openForm } from './form-parts'
+
+export const workflowPictures = ['flow', 'branches', 'cards', 'narrow'] as const
+
+export async function workflowPicture(
+  page: Page,
+  book: string,
+  state: (typeof workflowPictures)[number],
+  theme: string,
+  density: string,
+  locale: string,
+) {
+  const width = state === 'narrow' ? 320 : 580
+  await page.setViewportSize({ width, height: 720 })
+  const scope = await openForm(
+    page,
+    book,
+    'workflow--' + (state === 'narrow' ? 'flow' : state),
+    theme,
+    density,
+    locale,
+  )
+  await expect(scope.getByRole('heading').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    width,
+  )
+  const height = await scope.evaluate((el) =>
+    Math.ceil(el.getBoundingClientRect().bottom),
+  )
+  await page.setViewportSize({ width, height })
+  await page.mouse.move(0, 0)
+  return scope
+}
+
+const tab = (page: Page, name: string) =>
+  page.getByRole('tab', { name, exact: true })
+const action = (page: Page) =>
+  page.getByRole('button', { name: 'Complete node', exact: true })
+const viewport = (page: Page) => page.locator('[data-flow-viewport]')
+
+async function open(page: Page, book: string, story = 'flow') {
+  await page.setViewportSize({ width: 580, height: 440 })
+  await openForm(page, book, 'workflow--' + story)
+  await expect(page.getByRole('tablist', { name: 'Workflow' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function focused(target: Locator) {
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport({ ratio: 1 })
+}
+
+async function selected(page: Page, name: string) {
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('heading', { name, exact: true })).toBeVisible()
+  const active = page.getByRole('tab', { selected: true })
+  await expect(active).toHaveAccessibleName(new RegExp('^' + name + ' '))
+  await expect(panel).toHaveAccessibleName(new RegExp('^' + name + ' '))
+  expect(
+    await panel.evaluate((el) => {
+      const owner = el.ownerDocument.getElementById(
+        el.getAttribute('aria-labelledby') ?? '',
+      )
+      return (
+        owner?.getAttribute('aria-selected') === 'true' &&
+        owner.getAttribute('aria-controls') === el.id
+      )
+    }),
+  ).toBe(true)
+}
+
+async function scrolling(page: Page, book: string) {
+  await open(page, book, 'large')
+  const tabs = page.getByRole('tab')
+  await expect(tabs).toHaveCount(50)
+  const active = tab(page, 'Stage 25 In progress')
+  await expect(active).toBeVisible()
+  await expect
+    .poll(() =>
+      active.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const frame = el
+          .closest('[data-flow-viewport]')
+          ?.getBoundingClientRect()
+        if (!frame) throw Error('Missing workflow viewport')
+        return Math.abs((box.left + box.right - frame.left - frame.right) / 2)
+      }),
+    )
+    .toBeLessThan(2)
+  await page.keyboard.press('Tab')
+  await focused(active)
+  await page.keyboard.press('End')
+  await focused(tabs.last())
+  await page.keyboard.press('ArrowLeft')
+  await focused(tabs.nth(48))
+  await expect(tabs.nth(47)).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Home')
+  await focused(tabs.first())
+  await expect(tabs.nth(1)).toBeInViewport({ ratio: 1 })
+  await selected(page, 'Stage 25')
+  await page.keyboard.press('Enter')
+  await selected(page, 'Stage 1')
+}
+
+async function selection(page: Page, book: string) {
+  await open(page, book)
+  const design = tab(page, 'Design review In progress')
+  await expect(design).toHaveAccessibleDescription('After Design')
+  await design.focus()
+  await page.keyboard.press('ArrowRight')
+  await focused(tab(page, 'Security review In progress'))
+  await selected(page, 'Design review')
+  await page.keyboard.press('Space')
+  await selected(page, 'Security review')
+  await design.click()
+  await selected(page, 'Design review')
+  await design.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  const development = tab(page, 'Development Pending')
+  await focused(development)
+  await expect(development).toHaveAccessibleDescription(
+    /Product review.*Design review.*Security review/,
+  )
+}
+
+async function completion(page: Page, book: string) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+  await open(page, book)
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
+  const button = action(page)
+  await button.focus()
+  const original = await button.evaluateHandle((el) => el)
+  const width = await original.evaluate(
+    (el) => el.getBoundingClientRect().width,
+  )
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  const pending = page.getByRole('button', { name: 'Completing…' })
+  await focused(pending)
+  await expect(pending).toBeDisabled()
+  expect(
+    await original.evaluate(
+      (el) =>
+        el.isConnected &&
+        el === document.activeElement &&
+        el.getBoundingClientRect().width,
+    ),
+  ).toBe(width)
+  await selected(page, 'Design review')
+  await page.clock.runFor(500)
+  await page.keyboard.press('Enter')
+  await selected(page, 'Product review')
+  await focused(tab(page, 'Product review In progress'))
+  await expect(action(page)).toBeEnabled()
+  await expect(tab(page, 'Design review Completed')).toBeVisible()
+  await expect(page.getByText('1 request sent', { exact: true })).toBeVisible()
+}
+
+async function unavailable(page: Page, book: string) {
+  await open(page, book)
+  await tab(page, 'Security review In progress').click()
+  const button = action(page)
+  await expect(button).toBeDisabled()
+  await expect(button).toHaveAccessibleDescription('Add a reviewer first.')
+  await button.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Add a reviewer first.')
+  await button.click({ force: true })
+  await button.focus()
+  await focused(button)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Space')
+  await focused(button)
+  await selected(page, 'Security review')
+  await expect(page.getByText(/requests? sent/)).toHaveCount(0)
+}
+
+async function refusal(page: Page, book: string) {
+  await open(page, book)
+  await tab(page, 'Product review In progress').click()
+  await action(page).click()
+  await expect(page.getByRole('alert')).toContainText(
+    'Product review could not be completed',
+  )
+  await expect(
+    page
+      .getByRole('region', { name: 'Notifications' })
+      .getByText('Product review could not be completed'),
+  ).toBeVisible()
+  await selected(page, 'Product review')
+  await expect(action(page)).toBeEnabled()
+}
+
+async function wheel(page: Page, book: string) {
+  await open(page, book, 'large')
+  const frame = viewport(page)
+  const left = await frame.evaluate((el) => el.scrollLeft)
+  await tab(page, 'Stage 25 In progress').hover()
+  const top = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(top)
+  expect(await frame.evaluate((el) => el.scrollLeft)).toBe(left)
+}
+
+async function motion(page: Page, book: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, book)
+  const transitions = await page.evaluateHandle(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    )
+    const seen = new Set<string>()
+    document.addEventListener('transitionrun', (event) => {
+      const el = event.target
+      if (!(el instanceof Element)) return
+      if (el.hasAttribute('data-flow-mark'))
+        seen.add('mark ' + event.propertyName)
+      if (el.hasAttribute('data-flow-panel'))
+        seen.add('panel ' + event.propertyName)
+    })
+    return seen
+  })
+  await action(page).click()
+  await selected(page, 'Product review')
+  await expect
+    .poll(() => transitions.evaluate((seen) => Array.from(seen).sort()))
+    .toEqual(['mark opacity', 'panel opacity'])
+}
+
+export const workflowFlows = {
+  scrolling,
+  selection,
+  completion,
+  unavailable,
+  refusal,
+  wheel,
+  motion,
+}
