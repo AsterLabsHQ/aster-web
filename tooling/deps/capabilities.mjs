@@ -74,6 +74,19 @@ function boardListAttribute(opening, attr, { parent, declaration }) {
   while (owner && !isFn(owner)) owner = parent(owner)
   if (
     owner?.type === 'FunctionDeclaration' &&
+    owner.id?.name === 'BoardFrame' &&
+    parent(owner)?.type === 'ExportNamedDeclaration' &&
+    opening.attributes.some((a) => a.name?.name === 'data-aster-scroll') &&
+    (attr.name.name === 'onContextMenu' || attr.name.name === 'onPointerLeave')
+  ) {
+    const name = attr.name.name === 'onContextMenu' ? 'context' : 'track'
+    const handler = owner.body.body.find(
+      (n) => n.type === 'FunctionDeclaration' && n.id.name === name,
+    )
+    return !!handler && declaration(attr.value?.expression) === handler.id.start
+  }
+  if (
+    owner?.type === 'FunctionDeclaration' &&
     owner.id?.name === 'Card' &&
     parent(owner)?.type === 'Program' &&
     attr.name.name === 'onContextMenu' &&

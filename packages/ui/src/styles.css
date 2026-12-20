@@ -125,6 +125,19 @@
     writing-mode: vertical-rl;
   }
 
+  [data-board-drop='sorted'] {
+    top: max(0px, var(--board-y) - var(--spacing));
+    left: max(0px, var(--board-x) - var(--spacing));
+    right: max(
+      0px,
+      100% - var(--board-x) - var(--spacer-width) - var(--spacing)
+    );
+    bottom: max(
+      0px,
+      100% - var(--board-y) - var(--grid-height) - var(--spacing)
+    );
+  }
+
   @media (hover: hover) {
     [data-board-column]:not(:hover):not(:focus-within) [data-board-collapse] {
       opacity: 0;

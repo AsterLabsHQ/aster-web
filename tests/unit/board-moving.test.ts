@@ -5,6 +5,9 @@ import {
   moveCards,
   projectBoard,
   stepMove,
+  projectMoves,
+  waitingMove,
+  sameOrder,
 } from '../../packages/board/src/moving'
 import type { BoardProps, BoardMove } from '../../packages/board/src/types'
 
@@ -67,10 +70,10 @@ it('uses only known anchors and re-evaluates the gap when data arrives', () => {
   ).toBeUndefined()
 })
 
-function source(): BoardProps {
+function source(right = 'efg'): BoardProps {
   const data = new Map([
     ['left', 'abcd'],
-    ['right', 'efg'],
+    ['right', right],
   ])
   return {
     resultKey: 'result',
@@ -114,7 +117,6 @@ function source(): BoardProps {
     moving: {
       order: 'manual',
       targets: vi.fn(),
-      pending: new Set(['e']),
       onMove: vi.fn(),
       labels: {
         moveTo: '',
@@ -147,7 +149,9 @@ it('steps one place in manual order without wrapping or crossing columns', () =>
 
 it('allows window eviction but cancels if a card becomes busy or its position contradicts its id', () => {
   const board = source()
-  expect(dragValid(board, ['a', 'e'], board)).toBe(false)
+  expect(
+    dragValid({ ...board, pending: new Set(['e']) }, ['a', 'e'], board),
+  ).toBe(false)
   expect(
     dragValid(
       { ...board, locateCard: () => undefined, getCard: () => undefined },
@@ -243,4 +247,89 @@ it('retains a pending card after its source window closes', () => {
     expect(view.getCard('right', index)?.id).toBe('a')
     expect(view.columns.map((c) => c.count)).toEqual([3, 4])
   }
+})
+
+function gap(id: string, after = 'e', before = 'f'): BoardMove {
+  return {
+    cardIds: [id],
+    toColumn: 'right',
+    place: { kind: 'between', after, before },
+  }
+}
+function order(board: BoardProps) {
+  return board.columns.map((c) =>
+    Array.from({ length: c.count }, (_, i) => board.getCard(c.id, i)?.id).join(
+      '',
+    ),
+  )
+}
+it('projects two submissions into one gap and reports the underlying server window', async () => {
+  const board = source()
+  const first = waitingMove(board, gap('a'))
+  const second = waitingMove(projectMoves(board, [first]), gap('b'))
+  const view = projectMoves(board, [first, second])
+  expect(order(view)).toEqual(['cd', 'eabfg'])
+  expect(view.sourceRange?.('right', 1, 4)).toEqual({ first: 1, last: 2 })
+  expect(await view.cardIds('right', 0, 5, signal)).toEqual(Array.from('eabfg'))
+  expect(stepMove(view, 'a', 1)).toBeUndefined()
+  expect(stepMove(view, 'b', 1)).toBeUndefined()
+  expect(stepMove(view, 'c', 1)?.place).toEqual({ kind: 'end' })
+})
+it('anchors the second move to the first, then keeps it when the first is refused', () => {
+  const board = source()
+  const first = waitingMove(board, gap('a'))
+  const second = waitingMove(projectMoves(board, [first]), gap('b', 'e', 'a'))
+  expect(order(projectMoves(board, [first, second]))).toEqual(['cd', 'ebafg'])
+  expect(order(projectMoves(board, [second]))).toEqual(['acd', 'ebfg'])
+})
+it('rebases both moves on new data and retains the remaining move after acceptance', () => {
+  const board = source()
+  const first = waitingMove(board, gap('a'))
+  const second = waitingMove(projectMoves(board, [first]), gap('b', 'a', 'f'))
+  const fresh = source('xefg')
+  expect(order(projectMoves(fresh, [first, second]))).toEqual(['cd', 'xeabfg'])
+  expect(order(projectMoves(projectMoves(fresh, [first]), [second]))).toEqual([
+    'cd',
+    'xeabfg',
+  ])
+})
+it('skips only provably unchanged orders', () => {
+  const board = source()
+  const same = (ids: string, place: BoardMove['place']) =>
+    sameOrder(board, { cardIds: Array.from(ids), toColumn: 'left', place })
+  expect(same('b', { kind: 'between', after: 'a', before: 'c' })).toBe(true)
+  expect(same('bc', { kind: 'between', after: 'a', before: 'd' })).toBe(true)
+  expect(same('cb', { kind: 'between', after: 'a', before: 'd' })).toBe(false)
+  expect(same('ab', { kind: 'start' })).toBe(true)
+  expect(same('cd', { kind: 'end' })).toBe(true)
+  expect(same('ac', { kind: 'start' })).toBe(false)
+  expect(same('ac', { kind: 'sorted' })).toBe(true)
+  expect(same('ae', { kind: 'sorted' })).toBe(false)
+  expect(
+    sameOrder(
+      { ...board, getCard: () => undefined },
+      { cardIds: ['a'], toColumn: 'left', place: { kind: 'start' } },
+    ),
+  ).toBe(false)
+})
+
+it('keeps server coordinates when eviction precedes refusal', async () => {
+  const board = source()
+  const first = waitingMove(board, gap('a'))
+  const second = waitingMove(projectMoves(board, [first]), gap('b', 'e', 'a'))
+  const evicted = {
+    ...board,
+    getCard: () => undefined,
+    locateCard: () => undefined,
+  }
+  const view = projectMoves(evicted, [second])
+  expect(await view.cardIds('left', 0, 3, signal)).toEqual(Array.from('acd'))
+  expect(await view.cardIds('right', 0, 4, signal)).toEqual(Array.from('ebfg'))
+})
+it('retains the gap when both neighbors leave in a refused batch', () => {
+  const board = source()
+  const first = waitingMove(board, { ...gap('a'), cardIds: ['a', 'b'] })
+  const second = waitingMove(projectMoves(board, [first]), gap('c', 'a', 'b'))
+  expect(order(projectMoves(board, [first, second]))).toEqual(['d', 'eacbfg'])
+  expect(order(projectMoves(board, [second]))).toEqual(['abd', 'ecfg'])
 })

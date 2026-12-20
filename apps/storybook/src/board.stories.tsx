@@ -12,7 +12,7 @@ import { Scope, addDays } from '@aster/ui'
 import { ViewFrame } from '@aster/ui/foundations'
 import { ViewToolbar, type ViewQuery } from '@aster/view-query'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { expect, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
 import { formArgs, type FormArgs } from './form-examples'
@@ -31,6 +31,12 @@ type Args = FormArgs & {
   example: 'board' | 'loading' | 'narrow' | 'toolbar' | 'moving' | 'sorted'
 }
 type CardWindow = ReadonlyMap<number, BoardCard>
+type MoveRequest = {
+  move: BoardMove
+  settle: (result: 'accepted' | 'refused') => void
+  visible: ReadonlySet<string>
+  query: ViewQuery
+}
 
 function useBoardSource(locale: FormArgs['locale']) {
   const t = useMessages()
@@ -218,11 +224,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     group: [],
   })
   const [rows, setRows] = useState(server.rows)
-  const [request, submit] = useState<{
-    move: BoardMove
-    visible: ReadonlySet<string>
-  }>()
-  const pending = request?.move
+  const [queue, setQueue] = useState<readonly MoveRequest[]>([])
+  const request = queue[0]
   const [feedback, notify] = useState<{ label: string; message: string }>()
   const [requests] = useState(() =>
     boardRequests(
@@ -241,12 +244,10 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     receipt: new Map<string, Map<number, BoardCard>>(),
   }))
   useEffect(() => {
-    if (!pending && query === answer.query && rows === answer.rows) return
-    const source =
-      rows === answer.rows
-        ? answer.result
-        : boardResult(rows, answer.query, server.context)
-    const change = pending ? source.move(pending) : rows
+    if (!request && query === answer.query && rows === answer.rows) return
+    const change = request
+      ? boardResult(rows, request.query, server.context).move(request.move)
+      : rows
     const nextRows = typeof change === 'string' ? rows : change
     return requestBoard(nextRows, query, server.context, (result) => {
       if (typeof change === 'string') {
@@ -261,7 +262,10 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         })
       }
       setRows(nextRows)
-      submit(undefined)
+      if (request) {
+        setQueue((current) => current.slice(1))
+        request.settle(typeof change === 'string' ? 'refused' : 'accepted')
+      }
       setAnswer((previous) => {
         const windows = new Map<string, CardWindow>()
         const receipt = new Map<string, Map<number, BoardCard>>()
@@ -289,18 +293,26 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         return { query, rows: nextRows, result, windows, receipt }
       })
     })
-  }, [
-    query,
-    answer.query,
-    rows,
-    answer.rows,
-    answer.result,
-    server,
-    pending,
-    request,
-  ])
+  }, [query, answer.query, rows, answer.rows, server, request])
   const resultKey = JSON.stringify(answer.query)
   const { result, windows, receipt } = answer
+  const pendingPositions = useMemo(() => {
+    const positions = new Map<string, { columnId: string; index: number }>()
+    const ids = new Set<string>()
+    for (const { move } of queue) {
+      for (const id of move.cardIds) ids.add(id)
+      const { place } = move
+      if (place.kind === 'between') {
+        if (place.before !== undefined) ids.add(place.before)
+        if (place.after !== undefined) ids.add(place.after)
+      }
+    }
+    if (ids.size)
+      result.locate(ids, (columnId, index, row) =>
+        positions.set(row.id, { columnId, index }),
+      )
+    return positions
+  }, [result, queue])
   const [collapsed, setCollapsed] = useState(() => new Set(['done']))
   const [notice, report] = useState('')
   const { selection, onSelectionChange } = useRowSelection(resultKey)
@@ -352,15 +364,17 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
           order: sortedFields.length ? 'sorted' : 'manual',
           targets: (_, signal) =>
             result.targets(server.errors.forbidden, signal),
-          onMove(move) {
+          onMove(move, settle) {
             const visible = new Set<string>()
             for (const cards of windows.values())
               for (const card of cards.values()) visible.add(card.id)
             for (const id of move.cardIds)
               if (locateCard(receipt, id)) visible.add(id)
-            submit({ move, visible })
+            setQueue((current) => [
+              ...current,
+              { move, settle, visible, query: answer.query },
+            ])
           },
-          pending: new Set(pending?.cardIds),
           labels: {
             moveTo: t('boardMoveTo'),
             up: t('reorderUp'),
@@ -402,7 +416,11 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         resultKey={resultKey}
         getCard={getCard}
         cardIds={result.cardIds}
-        locateCard={(id) => locateCard(windows, id) ?? locateCard(receipt, id)}
+        locateCard={(id) =>
+          locateCard(windows, id) ??
+          locateCard(receipt, id) ??
+          pendingPositions.get(id)
+        }
         onRangeChange={onRangeChange}
         onColumnToggle={(id) => {
           const next = new Set(collapsed)

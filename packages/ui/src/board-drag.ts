@@ -26,4 +26,19 @@ function onWindowExit(cancel: () => void) {
   }
 }
 
-export { afterPause as boardHold, onWindowExit as onBoardWindowExit }
+function listen(card: HTMLElement, dragging: () => boolean) {
+  function move(event: TouchEvent) {
+    if (dragging()) event.preventDefault()
+  }
+  card.addEventListener('touchmove', move, { passive: false })
+  return () => {
+    card.removeEventListener('touchmove', move)
+  }
+}
+
+export {
+  afterPause as boardHover,
+  afterPause as afterBoardReturn,
+  onWindowExit as onBoardWindowExit,
+  listen as watchBoardTouch,
+}

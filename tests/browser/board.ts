@@ -106,6 +106,7 @@ export async function boardPicture(
     await page.keyboard.press('m')
     await expect(page.getByRole('menu')).toBeVisible()
     await expect(page.getByRole('menuitem').nth(3)).toBeDisabled()
+    await expect(page.getByRole('menuitem').nth(1)).toBeFocused()
   }
   if (state === 'manual' || state === 'sorted' || state === 'forbidden') {
     if (state === 'manual') {
@@ -444,13 +445,17 @@ async function remove(
 }
 
 async function paused(page: Page, book: string, story: string) {
-  await page.setViewportSize({ width: 480, height: 520 })
+  await page.setViewportSize(
+    story === 'moving'
+      ? { width: 1312, height: 720 }
+      : { width: 480, height: 520 },
+  )
   await page.clock.install({ time: new Date('2026-12-10T00:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-10T01:00:00Z'))
   await openForm(page, book, 'board--' + story)
   const list = firstColumn(page)
   await expect(list).toBeVisible()
-  if (story === 'board') {
+  if (story === 'board' || story === 'moving') {
     await expect(
       list.getByRole('option', { name: 'Loading item' }).first(),
     ).toBeVisible()
@@ -766,6 +771,85 @@ async function refused(page: Page, book: string) {
   await placed(page, 3, /^In progress /, 3)
 }
 
+async function queued(page: Page, book: string) {
+  await paused(page, book, 'moving')
+  const review = list(page, /^In review /)
+  const pending = review.locator('[data-moving]')
+  async function drop(card: number, after: number, before: number) {
+    await beginDrag(page, card)
+    await moveTo(page, before)
+    await page.clock.runFor(32)
+    await checkLine(page, after, before)
+    await page.mouse.up()
+  }
+  await drop(1, 4008, 4009)
+  await drop(3, 1, 4009)
+  await drop(2, 1, 3)
+  await expect(pending).toHaveCount(3)
+  await expect(pending).toContainText(['WEB-1', 'WEB-2', 'WEB-3'])
+  await page.clock.fastForward(420)
+  await expect(
+    page.getByText('WEB-1 moved to In review', { exact: true }),
+  ).toBeAttached()
+  await expect(pending).toHaveCount(2)
+  await expect(pending).toContainText(['WEB-2', 'WEB-3'])
+  await page.clock.fastForward(420)
+  await expect(
+    page.getByText('WEB-3 needs a reviewer.', { exact: true }),
+  ).toBeVisible()
+  await expect(pending).toHaveCount(1)
+  await expect(pending).toContainText('WEB-2')
+  await expect(
+    list(page, /^In progress /)
+      .getByRole('option')
+      .first(),
+  ).toHaveAccessibleName(/^WEB-3\b/)
+  await page.clock.fastForward(420)
+  await expect(
+    page.getByText('WEB-2 moved to In review', { exact: true }),
+  ).toBeAttached()
+  await placed(page, 1, /^In review /, 2)
+  await placed(page, 2, /^In review /, 3)
+  await placed(page, 3, /^In progress /, 1)
+}
+
+async function samePlace(page: Page, book: string) {
+  await paused(page, book, 'moving')
+  async function back(before: number) {
+    await beginDrag(page, 2)
+    await moveTo(page, 4002)
+    await checkLine(page, 4001, 4002)
+    await moveTo(page, before)
+    await page.clock.runFor(32)
+    await expect(picture(page)).toBeVisible()
+    await expect(page.locator('[data-board-drop]')).toHaveCount(0)
+    await page.mouse.up()
+    await expect(picture(page)).toHaveCount(0)
+    await expect(page.locator('[data-moving]')).toHaveCount(0)
+  }
+  await back(2)
+  await back(3)
+  await card(page, 2).click({ modifiers: ['Control'] })
+  await card(page, 3).click({ modifiers: ['Shift'] })
+  await back(3)
+  await back(4)
+}
+
+async function sameSorted(page: Page, book: string) {
+  await open(page, book, 'moving-sorted')
+  await beginDrag(page, 1)
+  await moveTo(page, 4001)
+  await expect(page.locator('[data-board-drop=sorted]')).toBeVisible()
+  await moveTo(page, 11)
+  await expect(picture(page)).toBeVisible()
+  await expect(page.locator('[data-board-drop],[data-board-hint]')).toHaveCount(
+    0,
+  )
+  await page.mouse.up()
+  await expect(picture(page)).toHaveCount(0)
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+}
+
 async function blocked(page: Page, book: string) {
   const column = await open(page, book, 'moving')
   await beginDrag(page, 1)
@@ -802,7 +886,9 @@ async function sorted(page: Page, book: string) {
   )
   const outline = await bounds(page.locator('[data-board-drop=sorted]'))
   expect(outline.y).toBeLessThan(box.y)
-  expect(outline.x).toBeCloseTo(box.x, 0)
+  expect(outline.x).toBeCloseTo(box.x - 4, 0)
+  expect(outline.width).toBeCloseTo(box.width + 8, 0)
+  expect(outline.y).toBeGreaterThanOrEqual(0)
   expect(outline.height).toBeGreaterThan(box.height)
   await page.mouse.up()
   await expect(planned.getByRole('option', { name: /^WEB-1\b/ })).toBeVisible()
@@ -815,9 +901,13 @@ async function moveMenu(page: Page, book: string) {
   await column.focus()
   await page.keyboard.press('m')
   await expect(page.getByRole('menu', { name: 'Move to' })).toBeVisible()
+  await expect(item(page, 'Planned')).toBeFocused()
+  await expect(item(page, 'In progress')).toBeDisabled()
   await expect(item(page, /Blocked/)).toContainText(forbidden)
   await expect(item(page, /Blocked/)).toBeDisabled()
   await expect(item(page, 'Move up')).toBeDisabled()
+  await page.keyboard.press('ArrowDown')
+  await expect(item(page, 'In review')).toBeFocused()
   await page.keyboard.press('p')
   await expect(item(page, 'Planned')).toBeFocused()
   await page.keyboard.press('Enter')
@@ -944,43 +1034,84 @@ async function interrupted(page: Page, book: string) {
 
 async function direct(page: Page, book: string) {
   await open(page, book, 'moving')
-  // Use a live pointer so native capture and release still run.
-  async function input(kind: 'touch' | 'pen') {
-    await page.evaluate((type) => {
-      window.addEventListener(
-        'pointerdown',
-        (event) => {
-          Object.defineProperty(event, 'pointerType', { value: type })
-        },
-        { capture: true, once: true },
-      )
-    }, kind)
-    await beginDrag(page, 1)
-  }
-  await input('touch')
-  const source = firstColumn(page)
-  await page.mouse.move(120, 1, { steps: 4 })
-  await page.mouse.up()
-  await expect
-    .poll(() => source.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(0)
-  await source.evaluate((el) => {
-    el.scrollTop = 0
+  // Keep a live pointer so capture and release still run.
+  await page.evaluate(() => {
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        Object.defineProperty(event, 'pointerType', { value: 'pen' })
+      },
+      { capture: true, once: true },
+    )
   })
-  await expect.poll(() => source.evaluate((el) => el.scrollTop)).toBe(0)
+  const { x, y } = await beginDrag(page, 1)
+  await page.mouse.move(x + 3, y)
   await expect(picture(page)).toHaveCount(0)
-  await expect(page.locator('[data-moving]')).toHaveCount(0)
-  await input('touch')
+  await page.mouse.move(x + 4, y)
   await expect(picture(page)).toBeVisible()
   await moveTo(page, 4002)
   await checkLine(page, 4001, 4002)
   await page.mouse.up()
   await placed(page, 1, /^Planned /, 2)
-  await input('pen')
-  await moveTo(page, 3)
-  await checkLine(page, 2, 3)
-  await page.mouse.up()
-  await placed(page, 1, /^In progress /, 2)
+}
+
+export async function boardTouch(page: Page, book: string) {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const source = await open(page, book, 'moving')
+  async function touch(
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    point?: { x: number; y: number },
+  ) {
+    await session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [point] : [],
+    })
+  }
+  async function point(n: number) {
+    const box = await bounds(surface(page, n))
+    return {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + box.height / 4),
+    }
+  }
+  const swipe = await point(2)
+  const cancelled = await source.evaluateHandle((el) => {
+    let received = false
+    el.addEventListener(
+      'pointercancel',
+      () => {
+        received = true
+      },
+      { once: true },
+    )
+    return () => received
+  })
+  await touch('touchStart', swipe)
+  for (const distance of [30, 60, 90])
+    await touch('touchMove', { x: swipe.x, y: swipe.y - distance })
+  await touch('touchEnd')
+  await expect
+    .poll(() => source.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  expect(await cancelled.evaluate((read) => read())).toBe(true)
+  await expect(picture(page)).toHaveCount(0)
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+
+  const planned = list(page, /^Planned /)
+  const start = await point(4002)
+  await touch('touchStart', start)
+  // A resting finger is never quite still.
+  await touch('touchMove', { x: start.x + 3, y: start.y + 3 })
+  await expect(picture(page)).toBeVisible()
+  await touch('touchMove', { x: start.x, y: start.y - 75 })
+  await touch('touchMove', await point(4009))
+  await checkLine(page, 4008, 4009)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  expect(await planned.evaluate((el) => el.scrollTop)).toBe(0)
+  await touch('touchEnd')
+  await placed(page, 4002, /^In review /, 2)
+  await session.detach()
 }
 
 async function edge(
@@ -1151,6 +1282,9 @@ export const boardFlows = {
   cost,
   manual,
   refused,
+  queued,
+  samePlace,
+  sameSorted,
   blocked,
   sorted,
   moveMenu,

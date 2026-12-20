@@ -84,6 +84,9 @@ const smokeProbes = [
     'cost',
     'manual',
     'refused',
+    'queued',
+    'samePlace',
+    'sameSorted',
     'blocked',
     'sorted',
     'moveMenu',
@@ -299,10 +302,12 @@ export function preflight() {
     )
   }
 }
+const touchProbe = 'board touch @smoke'
 function plan(matrix) {
   assert(['full', 'pr'].includes(matrix), 'CI_MATRIX mode')
   const expected = [
     'chromium/network.spec.ts/production shell requests only its closure',
+    'chromium/visual.spec.ts/' + touchProbe,
   ]
   for (const engine of engines) {
     const all = matrix === 'full' || engine === 'chromium'
@@ -355,6 +360,7 @@ const pairwise = new Set([
 function comparisons(matrix, engine, spec) {
   if (
     spec.file !== 'visual.spec.ts' ||
+    spec.title === touchProbe ||
     probes.includes(spec.title) ||
     (matrix !== 'full' && engine !== 'chromium')
   )

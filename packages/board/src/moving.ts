@@ -53,7 +53,7 @@ export function dropAt(
 }
 
 export function stepMove(
-  board: BoardProps,
+  board: Projection,
   id: string,
   direction: number,
 ): BoardMove | undefined {
@@ -61,7 +61,7 @@ export function stepMove(
   if (
     !origin ||
     board.moving?.order !== 'manual' ||
-    board.moving.pending.has(id)
+    board.pending?.has(id) === true
   )
     return
   const { columnId, index } = origin
@@ -77,7 +77,11 @@ export function stepMove(
   if (place) return { cardIds: [id], toColumn: columnId, place }
 }
 
-function knownPosition(board: BoardProps, original: BoardProps, id: string) {
+function knownPosition(
+  board: BoardProps,
+  original: Pick<BoardProps, 'locateCard'>,
+  id: string,
+) {
   const position = board.locateCard(id) ?? original.locateCard(id)
   if (!position) return
   const { columnId, index } = position
@@ -87,7 +91,7 @@ function knownPosition(board: BoardProps, original: BoardProps, id: string) {
   if (card === undefined || card.id === id) return position
 }
 export function dragValid(
-  board: BoardProps,
+  board: Projection,
   ids: readonly string[],
   original: BoardProps,
 ) {
@@ -97,7 +101,7 @@ export function dragValid(
     ids.length > 0 &&
     ids.every(
       (id) =>
-        !moving.pending.has(id) &&
+        board.pending?.has(id) !== true &&
         knownPosition(board, original, id) !== undefined,
     )
   )
@@ -129,6 +133,8 @@ function lowerBound(values: readonly number[], index: number) {
 
 // Store only the holes left by moving cards. Windows stay in server coordinates.
 export type Projection = BoardProps & {
+  pending?: ReadonlySet<string>
+  sourcePosition?: (at: Position) => Position | undefined
   sourceRange?: (
     column: string,
     from: number,
@@ -136,10 +142,10 @@ export type Projection = BoardProps & {
   ) => { first: number; last: number }
 }
 export function projectBoard(
-  board: BoardProps,
+  board: Projection,
   move: BoardMove,
   cards: ReadonlyMap<string, BoardCard>,
-  original: BoardProps = board,
+  original: Pick<BoardProps, 'locateCard'> = board,
 ): Projection {
   const { cardIds, toColumn, place } = move
   const target = board.columns.find((column) => column.id === toColumn)
@@ -147,10 +153,12 @@ export function projectBoard(
   const locate = (id: string) => knownPosition(board, original, id)
   const removed = new Map<string, number[]>()
   const inserted = new Map<string, number>()
+  const origins: Position[] = []
   for (const [offset, id] of cardIds.entries()) {
     inserted.set(id, offset)
     const origin = locate(id)
     if (!origin) return board
+    origins.push(origin)
     const holes = removed.get(origin.columnId) ?? []
     holes.push(origin.index)
     removed.set(origin.columnId, holes)
@@ -193,7 +201,16 @@ export function projectBoard(
   }
   return {
     ...board,
-    sourceRange,
+    sourcePosition({ columnId, index }) {
+      const i = sourceIndex(columnId, index)
+      const at =
+        i === undefined ? origins.at(index - start) : { columnId, index: i }
+      if (at) return board.sourcePosition?.(at) ?? at
+    },
+    sourceRange(column, from, to) {
+      const range = sourceRange(column, from, to)
+      return board.sourceRange?.(column, range.first, range.last) ?? range
+    },
     columns: board.columns.map((column) => ({
       ...column,
       count:
@@ -221,7 +238,9 @@ export function projectBoard(
       const source = sourceIndex(column, index)
       if (source !== undefined) return board.getCard(column, source)
       const id = cardIds.at(index - start)
-      return id === undefined ? undefined : cards.get(id)
+      if (id === undefined) return
+      const at = locate(id)
+      return (at && board.getCard(at.columnId, at.index)) ?? cards.get(id)
     },
     onRangeChange(column, from, to) {
       const { first, last } = sourceRange(column, from, to)
@@ -242,4 +261,130 @@ export function projectBoard(
       return ids
     },
   }
+}
+
+type Position = NonNullable<ReturnType<BoardProps['locateCard']>>
+export type Waiting = {
+  move: BoardMove
+  cards: ReadonlyMap<string, BoardCard>
+  positions: ReadonlyMap<string, Position>
+  outer: BoardMove['place'] | undefined
+}
+
+// Keep the positions needed after eviction without retaining older projections.
+export function waitingMove(
+  board: Projection,
+  move: BoardMove,
+  original: BoardProps = board,
+): Waiting {
+  const positions = new Map<string, Position>()
+  const { place, cardIds } = move
+  function keep(id?: string) {
+    if (id === undefined) return
+    const at = board.locateCard(id) ?? original.locateCard(id)
+    if (at) positions.set(id, board.sourcePosition?.(at) ?? at)
+  }
+  let outer: BoardMove['place'] | undefined
+  for (const id of cardIds) keep(id)
+  if (place.kind === 'between') {
+    keep(place.before)
+    keep(place.after)
+    const pending = board.pending
+    const edge =
+      place.before !== undefined ? board.locateCard(place.before) : undefined
+    const column = board.columns.find((c) => c.id === move.toColumn)
+    if (
+      edge &&
+      pending &&
+      column &&
+      place.after !== undefined &&
+      pending.has(place.after) &&
+      place.before !== undefined &&
+      pending.has(place.before)
+    ) {
+      // Both neighbors may leave together if a batch is refused.
+      outer = placeAt(
+        edge.index,
+        column.count,
+        (i) => board.getCard(column.id, i)?.id,
+        new Set([...pending, ...cardIds]),
+      )
+      if (outer?.kind === 'between') {
+        keep(outer.after)
+        keep(outer.before)
+      }
+    }
+  }
+  return {
+    move,
+    positions,
+    outer,
+    cards: new Map([
+      ...moveCards(original, cardIds),
+      ...moveCards(board, cardIds),
+    ]),
+  }
+}
+
+export function projectMoves(
+  source: BoardProps,
+  queue: readonly Waiting[],
+): Projection {
+  if (!queue.length) return source
+  const pending = new Set<string>()
+  const positions = new Map<string, Position>()
+  for (const item of queue) {
+    for (const [id, at] of item.positions) positions.set(id, at)
+    for (const id of item.move.cardIds) pending.add(id)
+  }
+  const saved = { locateCard: (id: string) => positions.get(id) }
+  let board: Projection = {
+    ...source,
+    locateCard: (id) =>
+      source.locateCard(id) ?? knownPosition(source, saved, id),
+  }
+  for (const { move, cards, outer } of queue) {
+    const { place, toColumn } = move
+    const lost = (id?: string) =>
+      id === undefined || board.locateCard(id)?.columnId !== toColumn
+    const useOuter =
+      outer !== undefined &&
+      place.kind === 'between' &&
+      lost(place.after) &&
+      lost(place.before)
+    board = projectBoard(
+      board,
+      useOuter ? { ...move, place: outer } : move,
+      cards,
+    )
+  }
+  return { ...board, pending }
+}
+
+export function sameOrder(
+  board: BoardProps,
+  { cardIds, toColumn, place }: BoardMove,
+) {
+  const first = cardIds.at(0)
+  if (first === undefined) return false
+  const at = board.locateCard(first)
+  if (!at || at.columnId !== toColumn) return false
+  if (place.kind === 'sorted')
+    return cardIds.every((id) => board.locateCard(id)?.columnId === toColumn)
+  if (
+    !cardIds.every((id, i) => board.getCard(toColumn, at.index + i)?.id === id)
+  )
+    return false
+  const end = at.index + cardIds.length
+  if (place.kind !== 'between')
+    return place.kind === 'start'
+      ? at.index === 0
+      : end === board.columns.find((c) => c.id === toColumn)?.count
+  return (
+    (place.before !== undefined &&
+      board.getCard(toColumn, end)?.id === place.before) ||
+    (place.after !== undefined &&
+      at.index > 0 &&
+      board.getCard(toColumn, at.index - 1)?.id === place.after)
+  )
 }

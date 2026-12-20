@@ -1,5 +1,5 @@
-import { useLayoutEffect, useState } from 'react'
-import { boardHold, positionBoardOverlay } from './board-drag'
+import { useEffectEvent, useLayoutEffect, useState } from 'react'
+import { afterBoardReturn, positionBoardOverlay } from './board-drag'
 import { BoardPicture, type BoardCardData } from './board-parts'
 import { position } from './edge-scroll'
 import { usePrefersReducedMotion } from './motion'
@@ -12,29 +12,34 @@ export function BoardReturn({
   unassignedLabel,
   locate,
   widthRef,
+  onFinish,
 }: {
   card: BoardCardData
   selected: boolean
   unassignedLabel: string
   locate: (start: boolean) => Point | undefined
+  onFinish: () => void
   widthRef: (element: HTMLDivElement | null) => void
 }) {
   const reduced = usePrefersReducedMotion()
   const [returning, setReturning] = useState(false)
-  const [finished, setFinished] = useState(false)
+  const finish = useEffectEvent(onFinish)
   useLayoutEffect(() => {
-    if (reduced) return
-    return boardHold(() => {
-      setFinished(true)
+    if (reduced) {
+      finish()
+      return
+    }
+    return afterBoardReturn(() => {
+      finish()
     })
   }, [reduced])
-  if (finished || reduced) return null
+  if (reduced) return null
   function start(element: HTMLDivElement | null) {
     if (!element) return
     const from = locate(true),
       to = locate(false)
     if (!from || !to) {
-      setFinished(true)
+      onFinish()
       return
     }
     const point = returning ? to : from

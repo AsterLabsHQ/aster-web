@@ -706,7 +706,6 @@ const defaults = {
   'object-cover': 'object-fit:cover',
   'text-left': 'text-align:left',
   'select-none': 'user-select:none',
-  'touch-pinch-zoom': 'touch-action:pinch-zoom',
   truncate: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap',
   'line-clamp-2':
     'overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2',

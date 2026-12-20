@@ -38,8 +38,10 @@ export type BoardProps = {
         ) => Promise<
           ReadonlyMap<string, { readonly reason: string } | 'allowed'>
         >
-        readonly onMove: (move: BoardMove) => void
-        readonly pending: ReadonlySet<string>
+        readonly onMove: (
+          move: BoardMove,
+          settle: (result: 'accepted' | 'refused') => void,
+        ) => void
         readonly labels: BoardMovingLabels
       }
     | undefined

@@ -6,6 +6,7 @@ import { TooltipPortal } from './tooltip'
 import type {
   ReactElement,
   ReactNode,
+  Ref,
   RefObject,
   PointerEvent,
   MouseEvent,
@@ -215,6 +216,10 @@ export function MenuItem({
 }
 
 export function MenuAction({
+  ref,
+  mark,
+  description,
+  current = false,
   disabledReason,
   icon,
   shortcut,
@@ -223,6 +228,10 @@ export function MenuAction({
   onSelect,
   children,
 }: Omit<MenuItemProps, 'tone'> & {
+  ref?: Ref<HTMLDivElement> | undefined
+  mark?: ReactNode
+  description?: string | undefined
+  current?: boolean
   disabledReason?: string | undefined
   tone?: 'default' | 'destructive' | undefined
 }) {
@@ -242,12 +251,32 @@ export function MenuAction({
     )
   return (
     <BaseMenu.Item
+      ref={ref}
+      label={children}
+      aria-current={current || undefined}
       disabled={disabled}
       onClick={onSelect}
       className={menuItem({ tone })}
     >
       {icon !== undefined && <Glyph name={icon} size="sm" />}
-      <span className="min-w-0">{children}</span>
+      {mark !== undefined || description !== undefined ? (
+        <span className="flex min-w-0 flex-1 flex-col py-1">
+          <span className="flex items-center gap-2">
+            {mark}
+            <span className="min-w-0">{children}</span>
+            {current && (
+              <span className="ml-auto inline-flex shrink-0">
+                <Check size="sm" />
+              </span>
+            )}
+          </span>
+          {description !== undefined && (
+            <span className="text-caption">{description}</span>
+          )}
+        </span>
+      ) : (
+        <span className="min-w-0">{children}</span>
+      )}
       {shortcut !== undefined && (
         <span className="ml-auto max-w-12 min-w-0 text-end text-caption text-muted-foreground tabular-nums">
           {shortcut}

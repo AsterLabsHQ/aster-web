@@ -41,8 +41,9 @@ import type { Density } from '@aster/tokens'
 import { neighbor, extraCards, rangeReporter, readingPosition } from './windows'
 import type { BoardProps, BoardCard, BoardColumn } from './types'
 
-import { dragStore, useDrag, type Submission } from './drag'
-import { projectBoard, type Projection } from './moving'
+import { dragStore } from './drag-store'
+import { useDrag, type Submission } from './drag'
+import { projectMoves, type Projection } from './moving'
 type Press = 'open' | 'toggle' | 'extend'
 type CardAction = (column: BoardColumn, index: number, mode: Press) => void
 
@@ -391,12 +392,6 @@ function Cards({
         node,
         items: view.items,
         width: listWidth,
-        pan() {
-          const top = offsets.getSnapshot()
-          return (delta: number) => {
-            axis.scrollToOffset(top + delta)
-          }
-        },
         scroll(delta) {
           axis.scrollToOffset(offsets.getSnapshot() + delta)
         },
@@ -424,8 +419,8 @@ function Cards({
         pending={!!card && busy === card.id}
         dragging={!!card && drag.dragging?.has(card.id) === true}
         moving={
-          card && board.moving?.pending.has(card.id) === true
-            ? board.moving.labels.pending
+          card && board.pending?.has(card.id) === true
+            ? board.moving?.labels.pending
             : undefined
         }
         menu={card && drag.menuId === card.id ? drag.menu : undefined}
@@ -522,6 +517,83 @@ function useProbe() {
   return { attach, ...useRect(node) }
 }
 
+type Box = { x: number; y: number; width: number }
+
+function submission(next: Submission, id: number) {
+  let box: Box | undefined
+  return {
+    ...next,
+    id,
+    remember(value: Box | undefined) {
+      box = value
+    },
+    position: () => box,
+  }
+}
+
+type Request = ReturnType<typeof submission>
+type Queue = {
+  waiting: readonly Request[]
+  answers: readonly { request: Request; result: 'accepted' | 'refused' }[]
+}
+
+function useMoves(source: BoardProps) {
+  const [identity] = useState(() => {
+    let id = 0
+    return () => ++id
+  })
+  const [queue, setQueue] = useState<Queue>({ waiting: [], answers: [] })
+  const [returned, setReturned] = useState<readonly Request[]>([])
+  const [message, announce] = useState('')
+  const [reveal, setReveal] = useState<{ card: BoardCard }>()
+  const { waiting, answers } = queue
+  const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
+  function submit(next: Submission) {
+    const moving = source.moving
+    if (!moving) return
+    const request = submission(next, identity())
+    if (next.menu) setReveal({ card: request.card })
+    announce('')
+    setQueue((previous) => ({
+      ...previous,
+      waiting: [...previous.waiting, request],
+    }))
+    moving.onMove(next.move, (result) => {
+      setQueue((previous) => {
+        if (!previous.waiting.includes(request)) return previous
+        return {
+          waiting: previous.waiting.filter((item) => item !== request),
+          answers: [...previous.answers, { request, result }],
+        }
+      })
+    })
+  }
+  if (answers.length) {
+    const messages: string[] = []
+    const refused: Request[] = []
+    for (const { request, result } of answers) {
+      if (request.menu) setReveal({ card: request.card })
+      if (result === 'refused') refused.push(request)
+      else {
+        const destination = board.columns.find(
+          (c) => c.id === request.move.toColumn,
+        )
+        if (destination && board.moving)
+          messages.push(
+            board.moving.labels.moved(request.card.key, destination.title),
+          )
+      }
+    }
+    if (refused.length) setReturned([...returned, ...refused])
+    announce(messages.join(' '))
+    setQueue({ waiting, answers: [] })
+  }
+  const finish = useCallback((request: Request) => {
+    setReturned((previous) => previous.filter((item) => item !== request))
+  }, [])
+  return { board, waiting, reveal, submit, returned, message, finish }
+}
+
 function Result({
   board: source,
   focused,
@@ -529,25 +601,8 @@ function Result({
   board: BoardProps
   focused: ReturnType<typeof focusState>
 }) {
-  const [submission, setSubmission] = useState<Submission>()
-  const [settled, setSettled] = useState<BoardCard>()
-  const [message, announce] = useState('')
-  const [returned, setReturned] = useState<BoardCard>()
-  const pending =
-    submission && source.moving?.pending.has(submission.card.id) === true
-      ? submission
-      : undefined
-  function project(source: BoardProps, pending: Submission) {
-    return projectBoard(source, pending.move, pending.cards, {
-      ...pending.original,
-      locateCard: (id) =>
-        pending.atDrop.locateCard(id) ?? pending.original.locateCard(id),
-    })
-  }
-  const board: Projection = useMemo(
-    () => (pending ? project(source, pending) : source),
-    [source, pending],
-  )
+  const moves = useMoves(source)
+  const { board, waiting, returned, message } = moves
   const {
     columns,
     getCard,
@@ -727,16 +782,9 @@ function Result({
     setCursor(target)
     focused.restore(session.focus.get(target.columnId))
   }
-  const [snapshot] = useState(
-    () => new Map<string, { x: number; y: number; width: number }>(),
-  )
   function submit(next: Submission) {
     if (next.menu) focused.enter()
-    setSettled(undefined)
-    snapshot.clear()
-    setReturned(undefined)
-    announce('')
-    setSubmission(next)
+    moves.submit(next)
   }
   const { gesture, overlay, ...drag } = useDrag(
     session.drag,
@@ -763,39 +811,35 @@ function Result({
     }
   })
   useLayoutEffect(() => {
-    if (pending?.menu === true) restoreMoved(pending.card)
-    else if (settled) restoreMoved(settled)
-  }, [pending, settled])
+    if (moves.reveal) restoreMoved(moves.reveal.card)
+  }, [moves.reveal])
   useLayoutEffect(() => {
-    if (!pending) return
-    const box = session.drag.position(pending.card.id, board)
-    if (box) snapshot.set(pending.card.id, box)
-  }, [pending, submission, session, board, snapshot])
-  if (submission && !pending) {
-    const { card, move: request } = submission
-    const at = board.locateCard(card.id)
-    const destination = columns.find((c) => c.id === request.toColumn)
-    const origin = submission.original.locateCard(card.id)
-    if (
-      at &&
-      destination &&
-      at.columnId === destination.id &&
-      (origin?.columnId !== at.columnId || origin.index !== at.index)
-    ) {
-      announce(board.moving?.labels.moved(card.key, destination.title) ?? '')
-    } else setReturned(card)
-    if (submission.menu) setSettled(card)
-    setSubmission(undefined)
-  }
-  function returnWidth(element: HTMLDivElement | null) {
-    if (!element || !returned) return
-    setSpacerWidth(element, snapshot.get(returned.id)?.width ?? 0)
-  }
-  function returnPosition(start: boolean) {
-    if (!returned) return
-    return start
-      ? snapshot.get(returned.id)
-      : session.drag.position(returned.id, board)
+    for (const item of waiting)
+      item.remember(session.drag.position(item.card.id, board))
+  }, [waiting, session, board])
+  function returning(item: Request) {
+    function locate(start: boolean) {
+      return start
+        ? item.position()
+        : session.drag.position(item.card.id, board)
+    }
+    function widthRef(element: HTMLDivElement | null) {
+      if (element) setSpacerWidth(element, item.position()?.width ?? 0)
+    }
+    function finish() {
+      moves.finish(item)
+    }
+    return (
+      <BoardReturn
+        key={item.id}
+        card={item.card}
+        selected={isSelected(selection, item.card.id)}
+        unassignedLabel={board.labels.unassigned}
+        locate={locate}
+        widthRef={widthRef}
+        onFinish={finish}
+      />
+    )
   }
   function keyDown(event: KeyboardEvent) {
     if (
@@ -940,15 +984,7 @@ function Result({
       overlay={
         <>
           {overlay}
-          {returned && (
-            <BoardReturn
-              card={returned}
-              selected={isSelected(selection, returned.id)}
-              unassignedLabel={board.labels.unassigned}
-              locate={returnPosition}
-              widthRef={returnWidth}
-            />
-          )}
+          {returned.map(returning)}
         </>
       }
       announcement={message}

@@ -309,6 +309,29 @@ export function classes(
       parentOf(owner).type === 'ExportNamedDeclaration'
     )
   }
+  function columnFade(attr) {
+    if (
+      file !== 'packages/ui/src/board-parts.tsx' ||
+      attr.type !== 'JSXAttribute'
+    )
+      return false
+    const tag = parentOf(attr)
+    if (!tag.attributes.some((a) => a.name?.name === 'data-forbidden'))
+      return false
+    const control = binding(tag.name)
+    if (
+      tag.name.name !== 'div' &&
+      !(control?.from === '@base-ui/react/button' && control.name === 'Button')
+    )
+      return false
+    let owner = tag
+    while (owner && owner.type !== 'FunctionDeclaration')
+      owner = parentOf(owner)
+    return (
+      owner?.id?.name === 'BoardColumnFrame' &&
+      parentOf(owner).type === 'ExportNamedDeclaration'
+    )
+  }
   function inspect(
     n,
     rows,
@@ -338,7 +361,13 @@ export function classes(
       const full = [...implicit, ...row]
       for (const token of full) {
         tokens.add(token)
-        const id = utilityRule(token, rounded, context)
+        const id = utilityRule(
+          token,
+          rounded,
+          token === 'motion-safe:transition-opacity' && columnFade(n)
+            ? { ...context, dataSurfaceBan: false }
+            : context,
+        )
         if (id) reject(id)
         if (!internal && !layout.has(token)) reject('UI-TOKEN')
         const group = token.match(

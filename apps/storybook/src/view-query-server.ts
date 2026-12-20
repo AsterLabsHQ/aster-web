@@ -421,16 +421,16 @@ function placeCards(
   rows: WorkItem[],
   moved: WorkItem[],
   place: BoardMove['place'],
+  target: readonly WorkItem[],
 ) {
   if (place.kind === 'between') {
-    const anchor = place.before ?? place.after
-    const index = rows.findIndex((row) => row.id === anchor)
-    if (index < 0) return
-    return rows.toSpliced(
-      place.before === undefined ? index + 1 : index,
-      0,
-      ...moved,
-    )
+    // A neighbor from an earlier move may have been refused.
+    const before = target.find((row) => row.id === place.before)
+    const after = target.find((row) => row.id === place.after)
+    const anchor = before ?? after
+    if (!anchor) return
+    const index = rows.indexOf(anchor)
+    return rows.toSpliced(before ? index : index + 1, 0, ...moved)
   }
   return place.kind === 'end' ? [...rows, ...moved] : [...moved, ...rows]
 }
@@ -489,7 +489,7 @@ export function boardResult(
       moved.push(changeGroup(row, field, toColumn, target[0]))
       source.delete(id)
     }
-    return placeCards([...source.values()], moved, place) ?? 'changed'
+    return placeCards([...source.values()], moved, place, target) ?? 'changed'
   }
   return {
     field,

@@ -248,6 +248,8 @@ export {
 
 export {
   positionBoardOverlay,
-  boardHold,
+  boardHover,
+  watchBoardTouch,
   onBoardWindowExit,
 } from './board-drag'
+export { afterPause as boardHold } from './range-announcement'

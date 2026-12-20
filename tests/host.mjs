@@ -144,6 +144,12 @@ pair(
   safe,
   'function other(el:HTMLElement){^el.scrollBy(0,1);return ^el.scrollTop+^el.clientHeight+^el.offsetHeight}',
 )
+const boardDrag = 'packages/ui/src/board-drag.ts'
+const touchListener =
+  'function listen(card:HTMLElement,dragging:()=>boolean){function move(e:TouchEvent){if(dragging())e.preventDefault()}card.addEventListener("touchmove",move,{passive:false});return ()=>{card.removeEventListener("touchmove",move)}}'
+inputs.set(boardDrag, 'export {}\n' + touchListener + '\n')
+pair(boardDrag, safe, 'function other(e:TouchEvent){^e.preventDefault()}')
+pair(ui, safe, touchListener.replace(/(e\.preventDefault|card\.)/g, '^$1'))
 const copy = 'packages/ui/src/grid-clipboard.ts'
 const position =
   'function position(view:HTMLElement,other:HTMLElement){const rect=view.getBoundingClientRect();return [rect.left,rect.top]}'
@@ -483,6 +489,23 @@ rejectedGridAccess(
     '^data.setData("text/other","");^data.getData("text/other")',
   ),
 )
+const deniedTouch = touchListener.replace(/(e\.preventDefault|card\.)/g, '^$1')
+for (const mutation of [
+  deniedTouch.replace('if(dragging())', ''),
+  deniedTouch.replace('if(dragging())', 'if(!dragging())'),
+  deniedTouch.replace('"touchmove"', '"touchstart"'),
+  deniedTouch.replace('passive:false', 'passive:true'),
+  deniedTouch.replace('passive:false', 'passive:false,capture:true'),
+  deniedTouch.replace(
+    'return ()=>{^card',
+    'const alias=card;return ()=>{^alias',
+  ),
+  deniedTouch.replace(
+    'removeEventListener("touchmove",move)',
+    'removeEventListener("touchmove",()=>{})',
+  ),
+])
+  rejectedGridAccess(boardDrag, mutation)
 const deniedListener = listener.replace(
   /(table\.ownerDocument|doc\.|e\.preventDefault|e\.clipboardData|e\.type|data\.types|data\.getData|data\.setData)/g,
   '^$1',

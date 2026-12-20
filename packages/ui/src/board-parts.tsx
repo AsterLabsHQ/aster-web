@@ -30,7 +30,7 @@ import { Glyph } from './glyph'
 import { BulkSpace, GridCheckbox, GridValue } from './grid-parts'
 import { useHoverGuard } from './hover-guard'
 import { IconButtonControl } from './icon-button'
-import { MenuGroup, MenuItem, MenuSeparator } from './menu'
+import { MenuAction, MenuGroup, MenuSeparator } from './menu'
 import { popupSurface } from './popup-surface'
 import { useDensity, useScope } from './scope'
 import { Skeleton } from './skeleton'
@@ -98,6 +98,7 @@ export type BoardGesture = {
   ) => void
   move: (event: PointerEvent<HTMLElement>) => void
   end: (event: PointerEvent<HTMLElement>) => void
+  touching: () => boolean
   context: (card: BoardCardData) => void
   refresh: () => void
   cancel: () => void
@@ -220,6 +221,9 @@ export function BoardFrame({
   }, [commands, gesture])
   const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
     useHoverGuard()
+  function context(event: MouseEvent) {
+    if (gesture?.touching() === true) event.preventDefault()
+  }
   function track(event: PointerEvent<HTMLDivElement>) {
     onPointerMove(event)
     gesture?.move(event)
@@ -267,6 +271,8 @@ export function BoardFrame({
           data-aster-scroll=""
           tabIndex={-1}
           onPointerMove={track}
+          onPointerLeave={track}
+          onContextMenu={context}
           onPointerUp={gesture?.end}
           onPointerCancel={gesture?.end}
           onLostPointerCapture={gesture?.end}
@@ -486,7 +492,7 @@ export function BoardColumnFrame({
           tabIndex={tabIndex}
           onClick={onToggle}
           onKeyDown={headerKey}
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:bg-sunken"
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
         >
           <span className="sr-only">{labels.expand(name)}</span>
           <ColumnMark mark={mark} />
@@ -505,7 +511,7 @@ export function BoardColumnFrame({
           ref={targetRef}
           data-board-column=""
           data-forbidden={forbidden ? '' : undefined}
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col data-forbidden:bg-sunken"
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
         >
           <div className="flex h-control-xl shrink-0 items-center gap-2 pl-1">
             <ColumnMark mark={mark} />
@@ -583,7 +589,6 @@ const surface = cva(
       density: { comfortable: 'gap-2 p-3', compact: 'gap-1.5 p-2' },
       selected: { true: 'bg-selected', false: 'border-border bg-card' },
       theme: { light: '', dark: '' },
-      movable: { true: 'touch-pinch-zoom' },
       dragging: { true: 'opacity-40' },
     },
     compoundVariants: [
@@ -647,7 +652,6 @@ function Card({
   const density = useDensity()
   const { theme } = useScope()
   const [pointer, setPointer] = useState<number>()
-  const movable = !!commands && moving === undefined
   const checkbox = showCheckbox || pending
   const { priority, facts, agentText, person, note } = card
   function press(event: PointerEvent<HTMLDivElement>) {
@@ -707,7 +711,6 @@ function Card({
         density,
         theme,
         dragging,
-        movable,
       })}
       onContextMenu={context}
       onPointerDown={press}
@@ -865,6 +868,7 @@ export function BoardOption({
 
 export type BoardMoveMenu = {
   label: string
+  current: string | undefined
   columns: readonly BoardColumnData[]
   reason: (id: string) => string | undefined
   choose: (id: string) => void
@@ -878,6 +882,16 @@ export type BoardMoveMenu = {
 function MoveMenu({ menu }: { menu: BoardMoveMenu }) {
   const { host } = useScope()
   const anchor = useRef<HTMLSpanElement>(null)
+  const [initial, setInitial] = useState<HTMLDivElement | null>(null)
+  const first = menu.columns.find(
+    ({ id }) => id !== menu.current && menu.reason(id) === undefined,
+  )
+  const canUp = menu.up !== undefined && menu.canStep(-1)
+  const canDown = menu.down !== undefined && menu.canStep(1)
+  // The board opens this menu without a trigger. Base UI takes over on focus.
+  useLayoutEffect(() => {
+    initial?.focus()
+  }, [initial])
   function change(open: boolean, details: Menu.Root.ChangeEventDetails) {
     if (!open && details.reason !== 'item-press') menu.close()
   }
@@ -887,21 +901,17 @@ function MoveMenu({ menu }: { menu: BoardMoveMenu }) {
       menu.choose(id)
     }
     return (
-      <Menu.Item
+      <MenuAction
         key={id}
-        label={title}
-        disabled={reason !== undefined}
-        onClick={choose}
-        className="flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 py-1 text-body text-popover-foreground select-none data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-highlighted:bg-accent"
+        ref={id === first?.id ? setInitial : undefined}
+        mark={<ColumnMark mark={mark} />}
+        description={reason}
+        current={id === menu.current}
+        disabled={id === menu.current || reason !== undefined}
+        onSelect={choose}
       >
-        <ColumnMark mark={mark} />
-        <span className="flex min-w-0 flex-col">
-          {title}
-          {reason !== undefined && (
-            <span className="text-caption">{reason}</span>
-          )}
-        </span>
-      </Menu.Item>
+        {title}
+      </MenuAction>
     )
   }
   function up() {
@@ -939,12 +949,20 @@ function MoveMenu({ menu }: { menu: BoardMoveMenu }) {
             {menu.up !== undefined && menu.down !== undefined && (
               <>
                 <MenuSeparator />
-                <MenuItem disabled={!menu.canStep(-1)} onSelect={up}>
+                <MenuAction
+                  ref={!first && canUp ? setInitial : undefined}
+                  disabled={!canUp}
+                  onSelect={up}
+                >
                   {menu.up}
-                </MenuItem>
-                <MenuItem disabled={!menu.canStep(1)} onSelect={down}>
+                </MenuAction>
+                <MenuAction
+                  ref={!first && !canUp && canDown ? setInitial : undefined}
+                  disabled={!canDown}
+                  onSelect={down}
+                >
                   {menu.down}
-                </MenuItem>
+                </MenuAction>
               </>
             )}
           </Menu.Popup>
@@ -960,8 +978,6 @@ const overlay = cva(
     variants: {
       kind: {
         picture: 'z-popover rounded-md shadow-overlay',
-        sorted:
-          'z-sticky h-(--grid-height) rounded-md outline-2 -outline-offset-2 outline-ring',
         line: 'z-sticky h-0.5 rounded-xs bg-ring',
       },
     },
@@ -975,13 +991,21 @@ export function BoardIndicator({
   ref: Ref<HTMLDivElement>
   sorted: boolean
 }) {
-  const kind = sorted ? 'sorted' : 'line'
+  if (sorted)
+    return (
+      <div
+        ref={ref}
+        aria-hidden="true"
+        data-board-drop="sorted"
+        className="pointer-events-none fixed z-sticky rounded-lg border-2 border-ring"
+      />
+    )
   return (
     <div
       ref={ref}
       aria-hidden="true"
-      data-board-drop={kind}
-      className={overlay({ kind })}
+      data-board-drop="line"
+      className={overlay({ kind: 'line' })}
     />
   )
 }
