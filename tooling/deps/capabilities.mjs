@@ -73,6 +73,18 @@ function boardListAttribute(opening, attr, { parent, declaration }) {
   let owner = parent(opening)
   while (owner && !isFn(owner)) owner = parent(owner)
   if (
+    owner?.type === 'FunctionDeclaration' &&
+    owner.id?.name === 'Card' &&
+    parent(owner)?.type === 'Program' &&
+    attr.name.name === 'onContextMenu' &&
+    opening.attributes.some((a) => a.name?.name === 'data-board-card')
+  ) {
+    const handler = owner.body.body.find(
+      (n) => n.type === 'FunctionDeclaration' && n.id.name === 'context',
+    )
+    return !!handler && declaration(attr.value?.expression) === handler.id.start
+  }
+  if (
     owner?.type !== 'FunctionDeclaration' ||
     owner.id?.name !== 'WindowPart' ||
     parent(owner)?.type !== 'Program'
@@ -231,11 +243,13 @@ function pasteGlobals(file, program, { global }) {
 // The scheduler returns a cancellation function for the same request.
 function schedulerGlobals(file, program, { global, declaration }) {
   const frame = file === 'packages/ui/src/edge-scroll.ts'
+  const board = file === 'packages/ui/src/board-drag.ts'
   const shortDelay =
     file === 'packages/grid/src/paste-status.ts' ||
     file === 'packages/ui/src/use-delayed-value.ts'
   if (
     !frame &&
+    !board &&
     !shortDelay &&
     file !== 'apps/storybook/src/view-query-server.ts' &&
     file !== 'packages/ui/src/range-announcement.ts'
@@ -281,7 +295,7 @@ function schedulerGlobals(file, program, { global, declaration }) {
     init.arguments.length !== (frame ? 1 : 2) ||
     (!frame &&
       (init.arguments[1].type !== 'Literal' ||
-        init.arguments[1].value !== (shortDelay ? 300 : 400))) ||
+        init.arguments[1].value !== (board ? 600 : shortDelay ? 300 : 400))) ||
     init.arguments[0].type !== 'Identifier' ||
     declaration(init.arguments[0]) !== fn.params[0].start ||
     cancel.arguments.length !== 1 ||
@@ -290,6 +304,48 @@ function schedulerGlobals(file, program, { global, declaration }) {
   )
     return
   return new Set([init.callee, cancel.callee])
+}
+
+function boardExit(file, program, { global, declaration }) {
+  if (file !== 'packages/ui/src/board-drag.ts') return
+  const fn = program.body.find(
+    (n) => n.type === 'FunctionDeclaration' && n.id.name === 'onWindowExit',
+  )
+  if (
+    !fn ||
+    fn.params.length !== 1 ||
+    fn.params[0].type !== 'Identifier' ||
+    fn.body.body.length !== 2
+  )
+    return
+  const [first, last] = fn.body.body
+  const cleanup = last.argument
+  if (
+    first.type !== 'ExpressionStatement' ||
+    last.type !== 'ReturnStatement' ||
+    cleanup?.type !== 'ArrowFunctionExpression' ||
+    cleanup.params.length ||
+    cleanup.body.type !== 'BlockStatement' ||
+    cleanup.body.body.length !== 1 ||
+    cleanup.body.body[0].type !== 'ExpressionStatement'
+  )
+    return
+  const calls = [first.expression, cleanup.body.body[0].expression]
+  for (const [index, call] of calls.entries()) {
+    if (
+      call?.type !== 'CallExpression' ||
+      call.optional ||
+      call.callee.type !== 'Identifier' ||
+      global(call.callee) !==
+        (index ? 'removeEventListener' : 'addEventListener') ||
+      call.arguments.length !== 2 ||
+      call.arguments[0].value !== 'blur' ||
+      call.arguments[1].type !== 'Identifier' ||
+      declaration(call.arguments[1]) !== fn.params[0].start
+    )
+      return
+  }
+  return new Set(calls.map((call) => call.callee))
 }
 
 function collectPanBridge(file, program, { declaration, parent }) {
@@ -822,6 +878,7 @@ export function capabilities(source, owner, receivers) {
   const panBridge = collectPanBridge(file, program, bindings)
   const observer = widthObserver(file, program, bindings)
   const paste = pasteGlobals(file, program, bindings)
+  const exit = boardExit(file, program, bindings)
   const schedule = schedulerGlobals(file, program, bindings)
   const reducedMotion = collectReducedMotion(file, program, bindings)
   const links = ui && file === 'packages/ui/src/timeline-links.tsx'
@@ -855,7 +912,8 @@ export function capabilities(source, owner, receivers) {
           return
       }
       if (name === 'window' && reducedMotion.windows.has(n)) return
-      if (n === observer || paste.has(n) || schedule?.has(n)) return
+      if (n === observer || paste.has(n) || exit?.has(n) || schedule?.has(n))
+        return
       if (name === 'Object' && allowedObject(n)) return
       if (pure) return deny(n, 'ARCH-PURE')
       if (name === 'Worker' || name === 'SharedWorker')

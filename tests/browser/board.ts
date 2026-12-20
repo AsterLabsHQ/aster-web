@@ -6,6 +6,10 @@ export const boardPictures = [
   'selection',
   'toolbar',
   'narrow',
+  'manual',
+  'forbidden',
+  'sorted',
+  'menu',
 ] as const
 type Picture = (typeof boardPictures)[number]
 const card = (page: Page, n: number) =>
@@ -62,8 +66,16 @@ export async function boardPicture(
 ) {
   const narrow = state === 'narrow'
   await page.setViewportSize({ width: narrow ? 480 : 1312, height: 760 })
-  const story =
-    state === 'toolbar' ? 'with-toolbar' : narrow ? 'narrow' : 'board'
+  const story = {
+    board: 'board',
+    selection: 'board',
+    toolbar: 'with-toolbar',
+    narrow: 'narrow',
+    manual: 'moving',
+    forbidden: 'moving',
+    sorted: 'moving-sorted',
+    menu: 'moving',
+  }[state]
   const scope = await openForm(
     page,
     book,
@@ -73,7 +85,14 @@ export async function boardPicture(
     locale,
   )
   await expect(card(page, 1)).toBeVisible()
-  if (!narrow) await expect(card(page, 4008)).toBeVisible()
+  if (!narrow)
+    await expect(
+      page
+        .getByRole('listbox')
+        .nth(2)
+        .getByRole('option', { name: /^WEB-/ })
+        .first(),
+    ).toBeVisible()
   if (state === 'board') await alignment(card(page, 1))
   if (state === 'selection') {
     await card(page, 1).click({ modifiers: ['Control'] })
@@ -82,6 +101,34 @@ export async function boardPicture(
     await expect(page.getByRole('toolbar')).toBeVisible()
   }
   await page.mouse.move(0, 0)
+  if (state === 'menu') {
+    await page.getByRole('listbox').first().focus()
+    await page.keyboard.press('m')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expect(page.getByRole('menuitem').nth(3)).toBeDisabled()
+  }
+  if (state === 'manual' || state === 'sorted' || state === 'forbidden') {
+    if (state === 'manual') {
+      await card(page, 1).click({ modifiers: ['Control'] })
+      await page.keyboard.press('Shift+ArrowDown')
+    }
+    const destination = page
+      .locator('[data-board-column]')
+      .nth(state === 'forbidden' ? 3 : 1)
+    const { x, y, width, height } = await bounds(destination)
+    await beginDrag(page, 1)
+    await page.mouse.move(x + width * 0.7, y + height * 0.4)
+    await expect(page.locator('[data-forbidden]')).toBeVisible()
+    await expect(
+      page.locator(
+        state === 'forbidden'
+          ? '[data-board-hint]'
+          : state === 'manual'
+            ? '[data-board-drop=line]'
+            : '[data-board-drop=sorted]',
+      ),
+    ).toBeVisible()
+  }
   return scope
 }
 
@@ -609,7 +656,509 @@ async function boundary(page: Page, book: string) {
   await expect(page.getByRole('toolbar')).toContainText('3 selected')
 }
 
+async function bounds(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) throw Error('Missing board part')
+  return box
+}
+
+const picture = (page: Page) => page.locator('[data-board-picture]')
+const surface = (page: Page, n: number) =>
+  card(page, n).locator('[data-board-card]')
+const list = (page: Page, name: RegExp) => page.getByRole('listbox', { name })
+const item = (page: Page, name: string | RegExp) =>
+  page.getByRole('menuitem', { name })
+const forbidden = 'Only a project lead can block items.'
+
+async function beginDrag(page: Page, n: number) {
+  const box = await bounds(surface(page, n))
+  const dx = Math.floor(box.width / 3)
+  const dy = Math.floor(box.height / 3)
+  const x = Math.round(box.x) + dx
+  const y = Math.round(box.y) + dy
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  return { box, x, y, dx, dy }
+}
+
+async function moveTo(page: Page, n: number) {
+  const box = await bounds(surface(page, n))
+  const x = Math.round(box.x + box.width / 2)
+  const y = Math.round(box.y + box.height / 4)
+  await page.mouse.move(x, y)
+  return { x, y }
+}
+
+async function checkLine(page: Page, above: number, below: number) {
+  await expect
+    .poll(async () => {
+      const line = await page.locator('[data-board-drop=line]').boundingBox()
+      if (!line) return false
+      const a = await bounds(surface(page, above))
+      const b = await bounds(surface(page, below))
+      return (
+        line.y >= a.y + a.height &&
+        line.y + line.height <= b.y &&
+        Math.abs(line.x - b.x) < 2
+      )
+    })
+    .toBe(true)
+}
+
+async function placed(page: Page, n: number, column: RegExp, index: number) {
+  const destination = list(page, column)
+  await expect(
+    destination.getByRole('option').nth(index - 1),
+  ).toHaveAccessibleName(new RegExp('^WEB-' + String(n) + '\\b'))
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+  await expect(
+    destination.getByRole('option').nth(index - 1),
+  ).toHaveAccessibleName(new RegExp('^WEB-' + String(n) + '\\b'))
+}
+
+async function manual(page: Page, book: string) {
+  await open(page, book, 'moving')
+  const { x, y } = await beginDrag(page, 1)
+  await page.mouse.move(x + 3, y)
+  await page.mouse.up()
+  await expect(page.getByText('Opened WEB-1', { exact: true })).toBeVisible()
+  const origin = await beginDrag(page, 1)
+  await page.mouse.move(x + 4, y)
+  await expect(picture(page)).toBeVisible()
+  const ghost = await picture(page).elementHandle()
+  async function follows(x: number, y: number) {
+    await expect
+      .poll(async () => {
+        const box = await ghost.boundingBox()
+        return (
+          box && [
+            Math.round(box.x - x),
+            Math.round(box.y - y),
+            box.width,
+            box.height,
+          ]
+        )
+      })
+      .toEqual([-origin.dx, -origin.dy, origin.box.width, origin.box.height])
+  }
+  await follows(x + 4, y)
+  await moveTo(page, 4009)
+  const final = await moveTo(page, 4002)
+  await follows(final.x, final.y)
+  await checkLine(page, 4001, 4002)
+  await page.mouse.up()
+  await expect(card(page, 1).locator('[data-moving]')).toBeVisible()
+  await placed(page, 1, /^Planned /, 2)
+}
+
+async function refused(page: Page, book: string) {
+  await open(page, book, 'moving')
+  await beginDrag(page, 3)
+  await moveTo(page, 4009)
+  await checkLine(page, 4008, 4009)
+  await page.mouse.up()
+  await expect(
+    list(page, /^In review /).locator('[data-moving]'),
+  ).toContainText('WEB-3')
+  await expect(
+    page.getByText('WEB-3 needs a reviewer.', { exact: true }),
+  ).toBeVisible()
+  await placed(page, 3, /^In progress /, 3)
+}
+
+async function blocked(page: Page, book: string) {
+  const column = await open(page, book, 'moving')
+  await beginDrag(page, 1)
+  await moveTo(page, 4002)
+  const denied = page.locator('[data-forbidden]')
+  await expect(denied).toContainText('Blocked')
+  const box = await bounds(denied)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.locator('[data-board-hint]')).toHaveText(forbidden)
+  await expect(page.locator('[data-board-drop]')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(picture(page)).toHaveCount(0)
+  await expect(column.getByRole('option').first()).toHaveAccessibleName(
+    /^WEB-1\b/,
+  )
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+}
+
+async function sorted(page: Page, book: string) {
+  const column = await open(page, book, 'moving-sorted')
+  await column.focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  await active(column, /^WEB-1\b/)
+  await page.keyboard.press('m')
+  await expect(item(page, 'Planned')).toBeVisible()
+  await expect(item(page, 'Move up')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await beginDrag(page, 1)
+  const planned = list(page, /^Planned /)
+  const box = await bounds(planned)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.locator('[data-board-hint]')).toHaveText(
+    'Sorted by Estimate',
+  )
+  const outline = await bounds(page.locator('[data-board-drop=sorted]'))
+  expect(outline.y).toBeLessThan(box.y)
+  expect(outline.x).toBeCloseTo(box.x, 0)
+  expect(outline.height).toBeGreaterThan(box.height)
+  await page.mouse.up()
+  await expect(planned.getByRole('option', { name: /^WEB-1\b/ })).toBeVisible()
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+  await expect(planned.getByRole('option', { name: /^WEB-1\b/ })).toBeVisible()
+}
+
+async function moveMenu(page: Page, book: string) {
+  const column = await open(page, book, 'moving')
+  await column.focus()
+  await page.keyboard.press('m')
+  await expect(page.getByRole('menu', { name: 'Move to' })).toBeVisible()
+  await expect(item(page, /Blocked/)).toContainText(forbidden)
+  await expect(item(page, /Blocked/)).toBeDisabled()
+  await expect(item(page, 'Move up')).toBeDisabled()
+  await page.keyboard.press('p')
+  await expect(item(page, 'Planned')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByText('WEB-1 moved to Planned', { exact: true }),
+  ).toBeAttached()
+  await active(list(page, /^Planned /), /^WEB-1\b/)
+  await placed(page, 1, /^Planned /, 1)
+}
+
+async function reorder(page: Page, book: string) {
+  const column = await open(page, book, 'moving')
+  await column.focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  await placed(page, 1, /^In progress /, 2)
+  await active(column, /^WEB-1\b/)
+  await page.keyboard.press('Alt+ArrowUp')
+  await placed(page, 1, /^In progress /, 1)
+  await active(column, /^WEB-1\b/)
+  await card(page, 2).click({ button: 'right' })
+  await expect(item(page, 'Planned')).toBeVisible()
+  await item(page, 'Move down').click()
+  await placed(page, 2, /^In progress /, 3)
+  await active(column, /^WEB-2\b/)
+}
+
+async function many(page: Page, book: string) {
+  await open(page, book, 'moving')
+  await card(page, 1).click({ modifiers: ['Control'] })
+  await card(page, 2).click({ modifiers: ['Shift'] })
+  await beginDrag(page, 2)
+  await moveTo(page, 4002)
+  await expect(page.locator('[data-dragging]')).toHaveCount(2)
+  await expect(picture(page).getByText('2', { exact: true })).toBeVisible()
+  await page.mouse.up()
+  await placed(page, 1, /^Planned /, 2)
+  await placed(page, 2, /^Planned /, 3)
+  await beginDrag(page, 3)
+  await moveTo(page, 4001)
+  await expect(page.locator('[data-dragging]')).toHaveCount(1)
+  await page.mouse.up()
+  await placed(page, 3, /^Planned /, 1)
+  await expect(
+    list(page, /^Planned /).getByRole('option', { selected: true }),
+  ).toHaveCount(2)
+}
+
+async function moveAll(page: Page, book: string) {
+  const source = await open(page, book, 'moving')
+  await source.focus()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('m')
+  const planned = item(page, /^Planned/)
+  await expect(planned).toBeEnabled()
+  await planned.click()
+  const destination = list(page, /^Planned 4,036/)
+  await expect(
+    page.getByText('WEB-1 moved to Planned', { exact: true }),
+  ).toBeAttached()
+  await active(destination, /^WEB-1\b/)
+  await expect(page.getByRole('listbox')).toHaveCount(1)
+  await page.keyboard.press('End')
+  await expect(card(page, 4036)).toBeVisible()
+  await active(destination, /^WEB-4036\b/)
+}
+
+async function moveReading(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const column = await open(page, book, 'moving')
+  await card(page, 1).click({ modifiers: ['Control'] })
+  await card(page, 4001).click({ modifiers: ['Control'] })
+  const check = await reading(page, column, 'WEB-2', settleScroll)
+  await beginDrag(page, 4001)
+  await moveTo(page, 4009)
+  await page.mouse.up()
+  await placed(page, 1, /^In review /, 2)
+  await placed(page, 4001, /^In review /, 3)
+  await check(list(page, /^In progress 3,999/))
+}
+
+async function interrupted(page: Page, book: string) {
+  const column = await open(page, book, 'moving')
+  const scroller = page
+    .getByRole('group', { name: 'Work item board' })
+    .locator(':scope > [data-aster-scroll]')
+  for (const action of [
+    'Escape',
+    'blur',
+    'lostpointercapture',
+    'pointercancel',
+  ]) {
+    const pointer = await scroller.evaluateHandle((el) => {
+      let id: number
+      el.addEventListener(
+        'pointerdown',
+        (event) => {
+          if (event instanceof PointerEvent) id = event.pointerId
+        },
+        { once: true, capture: true },
+      )
+      return () => id
+    })
+    await beginDrag(page, 1)
+    await moveTo(page, 4002)
+    await expect(picture(page)).toBeVisible()
+    if (action === 'Escape') await page.keyboard.press('Escape')
+    else if (action === 'blur')
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    else
+      await scroller.dispatchEvent(action, {
+        pointerId: await pointer.evaluate((get) => get()),
+      })
+    await expect(picture(page)).toHaveCount(0)
+    await page.mouse.up()
+    await expect(page.locator('[data-moving],[data-dragging]')).toHaveCount(0)
+    await expect(column.getByRole('option').first()).toHaveAccessibleName(
+      /^WEB-1\b/,
+    )
+  }
+}
+
+async function direct(page: Page, book: string) {
+  await open(page, book, 'moving')
+  // Use a live pointer so native capture and release still run.
+  async function input(kind: 'touch' | 'pen') {
+    await page.evaluate((type) => {
+      window.addEventListener(
+        'pointerdown',
+        (event) => {
+          Object.defineProperty(event, 'pointerType', { value: type })
+        },
+        { capture: true, once: true },
+      )
+    }, kind)
+    await beginDrag(page, 1)
+  }
+  await input('touch')
+  const source = firstColumn(page)
+  await page.mouse.move(120, 1, { steps: 4 })
+  await page.mouse.up()
+  await expect
+    .poll(() => source.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  await source.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await expect.poll(() => source.evaluate((el) => el.scrollTop)).toBe(0)
+  await expect(picture(page)).toHaveCount(0)
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+  await input('touch')
+  await expect(picture(page)).toBeVisible()
+  await moveTo(page, 4002)
+  await checkLine(page, 4001, 4002)
+  await page.mouse.up()
+  await placed(page, 1, /^Planned /, 2)
+  await input('pen')
+  await moveTo(page, 3)
+  await checkLine(page, 2, 3)
+  await page.mouse.up()
+  await placed(page, 1, /^In progress /, 2)
+}
+
+async function edge(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  await open(page, book, 'moving')
+  await page.setViewportSize({ width: 580, height: 520 })
+  const scroller = page
+    .getByRole('group', { name: 'Work item board' })
+    .locator(':scope > [data-aster-scroll]')
+  const board = await bounds(scroller)
+  const planned = list(page, /^Planned /)
+  const grab = await beginDrag(page, 1)
+  await page.mouse.move(board.x + board.width - 4, board.y + board.height / 2)
+  await expect
+    .poll(() => scroller.evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(110)
+  const x = Math.round(board.x + board.width * 0.45)
+  await page.mouse.move(x, board.y + board.height - 20)
+  await expect
+    .poll(() => planned.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(100)
+  await page.mouse.move(x, board.y + board.height / 2)
+  await settleScroll(planned)
+  const at = await moveTo(page, 4003)
+  await checkLine(page, 4002, 4003)
+  const ghost = await bounds(picture(page))
+  expect(ghost.x + grab.dx).toBeCloseTo(at.x, 0)
+  expect(ghost.y + grab.dy).toBeCloseTo(at.y, 0)
+  await page.mouse.up()
+  await placed(page, 1, /^Planned /, 3)
+}
+
+async function regroup(page: Page, book: string) {
+  await open(page, book, 'with-toolbar')
+  await button(page, 'Group').click()
+  await page.getByRole('option', { name: 'Assignee', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const maya = list(page, /^Maya Patel /)
+  await expect(maya).toBeVisible()
+  await maya.focus()
+  await active(maya, /^WEB-1\b/)
+  await page.keyboard.press('m')
+  await item(page, 'Unassigned').click()
+  const unassigned = list(page, /^Unassigned /)
+  await expect(
+    unassigned.getByRole('option', { name: /^WEB-1\b.*Unassigned/ }),
+  ).toBeVisible()
+  await active(unassigned, /^WEB-1\b/)
+}
+
+async function changeResult(page: Page, book: string) {
+  await open(page, book, 'with-toolbar')
+  await beginDrag(page, 1)
+  await moveTo(page, 4002)
+  await expect(picture(page)).toBeVisible()
+  const search = page.getByRole('searchbox')
+  await search.pressSequentially('WEB-4013')
+  await search.press('Enter')
+  await expect(card(page, 4013)).toBeVisible()
+  await expect(picture(page)).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await search.press('Control+a')
+  await search.press('Backspace')
+  await search.press('Enter')
+  await expect(
+    firstColumn(page).getByRole('option').first(),
+  ).toHaveAccessibleName(/^WEB-1\b/)
+}
+
+async function cost(page: Page, book: string) {
+  await page.addInitScript(() => {
+    type Fiber = {
+      child: Fiber | null
+      sibling: Fiber | null
+      flags: number
+      memoizedProps: { card?: unknown; onPress?: unknown } | null
+    }
+    let renders = 0
+    const previous = new WeakMap<object, Set<Fiber>>()
+    Object.defineProperty(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
+      value: {
+        supportsFiber: true,
+        inject: () => 1,
+        onCommitFiberRoot(_: number, root: { current: Fiber }) {
+          const before = previous.get(root)
+          const after = new Set<Fiber>()
+          function visit(node: Fiber | null) {
+            if (!node) return
+            // A reused subtree can still carry React's PerformedWork flag.
+            if (
+              node.memoizedProps?.card !== undefined &&
+              node.memoizedProps.onPress !== undefined
+            ) {
+              after.add(node)
+              if ((node.flags & 1) !== 0 && before?.has(node) !== true)
+                renders++
+            }
+            visit(node.child)
+            visit(node.sibling)
+          }
+          visit(root.current)
+          previous.set(root, after)
+        },
+      },
+    })
+    window.addEventListener('read-card-renders', () => {
+      document.documentElement.dataset.cardRenders = String(renders)
+    })
+  })
+  const read = () =>
+    page.evaluate(() => {
+      window.dispatchEvent(new Event('read-card-renders'))
+      return Number(document.documentElement.dataset.cardRenders)
+    })
+  await open(page, book, 'moving')
+  await beginDrag(page, 1)
+  await moveTo(page, 4002)
+  await expect(page.locator('[data-forbidden]')).toBeVisible()
+  const before = await read()
+  expect(before).toBeGreaterThan(0)
+  const ghost = await picture(page).elementHandle()
+  const start = await ghost.boundingBox()
+  await moveTo(page, 4009)
+  await moveTo(page, 4003)
+  await checkLine(page, 4002, 4003)
+  expect(await ghost.boundingBox()).not.toEqual(start)
+  expect(await read()).toBe(before)
+  await page.mouse.up()
+  await placed(page, 1, /^Planned /, 3)
+  expect(await read()).toBeGreaterThan(before)
+}
+
+async function arrival(page: Page, book: string) {
+  await open(page, book, 'moving')
+  await beginDrag(page, 4001)
+  await moveTo(page, 2)
+  await checkLine(page, 1, 2)
+  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  await expect(card(page, 4037)).toBeVisible()
+  await checkLine(page, 4037, 1)
+  await page.mouse.up()
+  await placed(page, 4001, /^In progress /, 2)
+}
+
+async function expand(page: Page, book: string) {
+  await open(page, book, 'moving')
+  const strip = await bounds(button(page, 'Expand Done 23'))
+  await beginDrag(page, 1)
+  await page.mouse.move(strip.x + strip.width / 2, strip.y + strip.height / 2)
+  await expect(list(page, /^Done /)).toBeVisible()
+  await expect(card(page, 4014)).toBeVisible()
+  await moveTo(page, 4014)
+  await page.mouse.up()
+  await placed(page, 1, /^Done /, 1)
+}
+
 export const boardFlows = {
+  moveAll,
+  moveReading,
+  direct,
+  edge,
+  regroup,
+  changeResult,
+  cost,
+  manual,
+  refused,
+  blocked,
+  sorted,
+  moveMenu,
+  reorder,
+  many,
+  interrupted,
+  arrival,
+  expand,
   boundary,
   cancel,
   insert,

@@ -158,6 +158,14 @@ type BoardMove = {
     | { readonly kind: 'start' | 'end' }
     | { readonly kind: 'between'; readonly after?: string; readonly before?: string }
 }
+type BoardMovingLabels = {
+  readonly moveTo: string
+  readonly up: string
+  readonly down: string
+  readonly sortedBy: string
+  readonly pending: string
+  readonly moved: (key: string, column: string) => string
+}
 // added to BoardProps
 readonly moving?: {
   readonly order: 'manual' | 'sorted' // sorted: a person chooses only the column
@@ -171,12 +179,20 @@ readonly moving?: {
 }
 ```
 
-- **A drag** starts after 4 px with a mouse or pen. On a touch screen a swipe scrolls, and a long press starts the drag. A picture of the card follows the pointer, with the number of cards when several move. The cards stay in their old place at reduced contrast.
+- **A drag** starts after 4 px with a mouse or pen. On a touch screen a swipe scrolls the dominant axis. A hold of 600 ms starts the drag. A picture of the card follows the pointer, with the number of cards when several move. The cards stay in their old place at reduced contrast.
 - **Manual order:** a line shows the place between two cards. **Sorted:** the whole column is outlined and says by what it is sorted.
 - **Forbidden columns** turn `sunken` as soon as the targets are known and give the reason under the pointer. A drop there sends nothing. Until the targets are known, every column accepts the drop, and the server decides.
 - **After the drop** the cards are at their new place, marked as pending, until the caller delivers new columns. A refusal moves them back over `duration-base`, and the caller explains it in a toast. A step that needs more input opens the caller's dialog. Closing the dialog moves the cards back.
 - **By keyboard:** `M` opens the menu "Move to" with the columns, their marks and the reasons. `Alt+ArrowUp` and `Alt+ArrowDown` move a card inside its column when the order is manual. The board avoids `Ctrl+Shift` and `Alt+Shift`, because Windows uses them to switch the input language.
 - **At the edges** the column scrolls up and down and the board sideways, with the shared edge-scroll helper. A collapsed column opens after 600 ms under the pointer.
+
+### Move details
+
+- Dragging a selected card moves the selection. Other drags and the up and down commands move one card. The context menu offers the same commands as the keyboard.
+- The APG menu opens from the active option. A manual menu move goes to the start. A sorted move shows the pending cards first until the server gives their positions.
+- When a selection includes unloaded cards, the board asks for their IDs before offering a drop. A manual gap needs a known neighbor or a column boundary. The line tracks the measured cards as they load. A moving card never serves as a neighbor.
+- The caller adds all submitted IDs to `pending` immediately. It clears them with the next answer and supplies the moved positions through `locateCard`. The board accepts one move at a time. Only a confirmed change of position gets a success announcement.
+- On refusal the visible picture returns over `duration-base`. The data changes at once. Reduced motion skips the picture.
 
 ## B3: swimlanes
 

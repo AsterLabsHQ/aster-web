@@ -57,6 +57,7 @@ const incorrect = new Map([
   ['overflow-y-hidden', 'overflow-y:visible'],
   ['isolate', 'isolation:auto'],
   ['pointer-events-none', 'pointer-events:auto'],
+  ['touch-pinch-zoom', 'touch-action:auto'],
   ['rotate-45', 'rotate:0deg'],
   ['rotate-90', 'rotate:0deg'],
   ['rotate-180', 'rotate:0deg'],

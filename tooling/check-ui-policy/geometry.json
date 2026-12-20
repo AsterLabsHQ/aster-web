@@ -1,5 +1,21 @@
 [
   {
+    "file": "packages/ui/src/board-drag.ts",
+    "variable": "--board-x",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 16777216
+  },
+  {
+    "file": "packages/ui/src/board-drag.ts",
+    "variable": "--board-y",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 16777216
+  },
+  {
     "file": "packages/grid/src/geometry.ts",
     "variable": "--column-width",
     "type": "number",

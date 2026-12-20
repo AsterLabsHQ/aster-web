@@ -3,6 +3,8 @@ import {
   type BoardCard,
   type BoardColumn,
   type BoardFact,
+  type BoardMove,
+  type BoardProps,
 } from '@aster/board'
 import { isSelected } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
@@ -25,7 +27,9 @@ import {
   type WorkItem,
 } from './view-query-server'
 
-type Args = FormArgs & { example: 'board' | 'loading' | 'narrow' | 'toolbar' }
+type Args = FormArgs & {
+  example: 'board' | 'loading' | 'narrow' | 'toolbar' | 'moving' | 'sorted'
+}
 type CardWindow = ReadonlyMap<number, BoardCard>
 
 function useBoardSource(locale: FormArgs['locale']) {
@@ -182,7 +186,20 @@ function useBoardSource(locale: FormArgs['locale']) {
         }),
       )
     }
-    return { rows, context, cardWindow, mark }
+    const errors = {
+      forbidden: t('boardForbidden'),
+      reviewer: t('boardRefused', { record: t('gridRecord', { id: '3' }) }),
+      changed: t('boardChanged'),
+    }
+    return {
+      rows,
+      context,
+      cardWindow,
+      card,
+      mark,
+      errors,
+      notifications: t('boardNotifications'),
+    }
   })
   return { dates, fields, server }
 }
@@ -194,12 +211,26 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const [query, setQuery] = useState<ViewQuery>({
     text: '',
     filter: { match: 'all', items: [] },
-    sort: [],
+    sort:
+      example === 'sorted'
+        ? [{ fieldId: 'estimate', direction: 'ascending' }]
+        : [],
     group: [],
   })
   const [rows, setRows] = useState(server.rows)
+  const [request, submit] = useState<{
+    move: BoardMove
+    visible: ReadonlySet<string>
+  }>()
+  const pending = request?.move
+  const [feedback, notify] = useState<{ label: string; message: string }>()
   const [requests] = useState(() =>
-    boardRequests(example === 'board' || example === 'loading'),
+    boardRequests(
+      example === 'board' ||
+        example === 'loading' ||
+        example === 'moving' ||
+        example === 'sorted',
+    ),
   )
   useEffect(() => requests.clear, [requests])
   const [answer, setAnswer] = useState(() => ({
@@ -207,12 +238,33 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     rows,
     result: boardResult(rows, query, server.context),
     windows: new Map<string, CardWindow>(),
+    receipt: new Map<string, Map<number, BoardCard>>(),
   }))
   useEffect(() => {
-    if (query === answer.query && rows === answer.rows) return
-    return requestBoard(rows, query, server.context, (result) => {
+    if (!pending && query === answer.query && rows === answer.rows) return
+    const source =
+      rows === answer.rows
+        ? answer.result
+        : boardResult(rows, answer.query, server.context)
+    const change = pending ? source.move(pending) : rows
+    const nextRows = typeof change === 'string' ? rows : change
+    return requestBoard(nextRows, query, server.context, (result) => {
+      if (typeof change === 'string') {
+        notify({
+          label: server.notifications,
+          message:
+            change === 'forbidden'
+              ? server.errors.forbidden
+              : change === 'reviewer'
+                ? server.errors.reviewer
+                : server.errors.changed,
+        })
+      }
+      setRows(nextRows)
+      submit(undefined)
       setAnswer((previous) => {
         const windows = new Map<string, CardWindow>()
+        const receipt = new Map<string, Map<number, BoardCard>>()
         if (query === previous.query) {
           for (const [id, cards] of previous.windows) {
             const start = Math.min(...cards.keys())
@@ -225,13 +277,30 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
               ),
             )
           }
+          // Reconcile the visible cards even if the pending order shifted the window.
+          if (request)
+            result.locate(request.visible, (id, index, row) => {
+              if (windows.get(id)?.has(index) === true) return
+              const cards = receipt.get(id) ?? new Map<number, BoardCard>()
+              cards.set(index, server.card(row))
+              receipt.set(id, cards)
+            })
         }
-        return { query, rows, result, windows }
+        return { query, rows: nextRows, result, windows, receipt }
       })
     })
-  }, [query, answer.query, rows, answer.rows, server])
+  }, [
+    query,
+    answer.query,
+    rows,
+    answer.rows,
+    answer.result,
+    server,
+    pending,
+    request,
+  ])
   const resultKey = JSON.stringify(answer.query)
-  const { result, windows } = answer
+  const { result, windows, receipt } = answer
   const [collapsed, setCollapsed] = useState(() => new Set(['done']))
   const [notice, report] = useState('')
   const { selection, onSelectionChange } = useRowSelection(resultKey)
@@ -259,8 +328,9 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     [answer.query, requests, server],
   )
   const getCard = useCallback(
-    (id: string, index: number) => windows.get(id)?.get(index),
-    [windows],
+    (id: string, index: number) =>
+      windows.get(id)?.get(index) ?? receipt.get(id)?.get(index),
+    [windows, receipt],
   )
   const columns = result.columns.map((c): BoardColumn => {
     const mark = server.mark(result.field, c.id)
@@ -273,8 +343,41 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       mark,
     }
   })
+  const sortedFields = answer.query.sort.flatMap(({ fieldId }) =>
+    fields.filter((field) => field.id === fieldId).map((field) => field.label),
+  )
+  const moving: BoardProps['moving'] =
+    example === 'moving' || example === 'sorted' || example === 'toolbar'
+      ? {
+          order: sortedFields.length ? 'sorted' : 'manual',
+          targets: (_, signal) =>
+            result.targets(server.errors.forbidden, signal),
+          onMove(move) {
+            const visible = new Set<string>()
+            for (const cards of windows.values())
+              for (const card of cards.values()) visible.add(card.id)
+            for (const id of move.cardIds)
+              if (locateCard(receipt, id)) visible.add(id)
+            submit({ move, visible })
+          },
+          pending: new Set(pending?.cardIds),
+          labels: {
+            moveTo: t('boardMoveTo'),
+            up: t('reorderUp'),
+            down: t('reorderDown'),
+            sortedBy: sortedFields.length
+              ? t('boardSorted', {
+                  fields: sortedFields.reduce(server.context.joinLabels),
+                })
+              : '',
+            pending: t('boardMoving'),
+            moved: (record, column) => t('boardMoved', { record, column }),
+          },
+        }
+      : undefined
   return (
     <ViewFrame
+      feedback={feedback}
       edgeToEdge
       narrow={example === 'narrow'}
       toolbar={
@@ -293,12 +396,13 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
       }
     >
       <WorkBoard
+        moving={moving}
         label={t('boardLabel')}
         columns={columns}
         resultKey={resultKey}
         getCard={getCard}
         cardIds={result.cardIds}
-        locateCard={(id) => locateCard(windows, id)}
+        locateCard={(id) => locateCard(windows, id) ?? locateCard(receipt, id)}
         onRangeChange={onRangeChange}
         onColumnToggle={(id) => {
           const next = new Set(collapsed)
@@ -311,7 +415,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         onAdd={(id) => {
           const column = columns.find((c) => c.id === id)
           if (column) report(t('boardAdd', { column: column.title }))
-          if (example === 'board') {
+          if (example === 'board' || example === 'moving') {
             const itemId = String(rows.length + 1)
             setRows([
               {
@@ -335,7 +439,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
           result.itemCount,
           report,
           undefined,
-          example === 'board' ? markDone : undefined,
+          example === 'board' || example === 'moving' ? markDone : undefined,
         )}
         labels={{
           loading: t('boardLoading'),
@@ -409,11 +513,66 @@ export const Narrow: Story = {
 }
 export const WithToolbar: Story = {
   args: { example: 'toolbar' },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, userEvent, args }) => {
     await userEvent.type(canvas.getByRole('searchbox'), 'WEB-4013{Enter}')
     await waitFor(async () => {
       await expect(canvas.getAllByRole('option')).toHaveLength(1)
     })
     await expect(canvas.getByRole('option')).toHaveAccessibleName(/WEB-4013/)
+    await userEvent.keyboard('{Control>}')
+    await userEvent.click(canvas.getByText('WEB-4013'))
+    await userEvent.keyboard('{/Control}{Escape}m')
+    await userEvent.click(
+      await canvas.findByRole('menuitem', {
+        name: args.locale === 'zh-CN' ? '待开始' : 'Planned',
+      }),
+    )
+    await expect(
+      await canvas.findByRole('listbox', { name: /^(Planned|待开始)/ }),
+    ).toHaveTextContent('WEB-4013')
+    await canvas.findByText(/WEB-4013.*(Planned|待开始)/)
+  },
+}
+
+export const Moving: Story = {
+  args: { example: 'moving' },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText('WEB-1')
+    await userEvent.tab()
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    await canvas.findByText(/WEB-1.*(In progress|进行中)/)
+    const first = await canvas.findByRole('option', { name: /^WEB-2\b/ })
+    await expect(canvas.getAllByRole('option')[0]).toBe(first)
+    await expect(canvas.getAllByRole('option')[1]).toHaveAccessibleName(
+      /^WEB-1\b/,
+    )
+  },
+}
+
+export const MovingSorted: Story = {
+  args: { example: 'sorted' },
+  play: async ({ canvas, userEvent, args }) => {
+    await canvas.findByText('WEB-1')
+    await userEvent.tab()
+    await userEvent.keyboard('m')
+    await canvas.findByText(
+      args.locale === 'zh-CN'
+        ? '只有项目负责人可以将工作项标为阻塞。'
+        : 'Only a project lead can block items.',
+    )
+    await expect(
+      canvas.queryByRole('menuitem', {
+        name: args.locale === 'zh-CN' ? '下移' : 'Move down',
+      }),
+    ).toBeNull()
+    await userEvent.click(
+      canvas.getByRole('menuitem', {
+        name: args.locale === 'zh-CN' ? '待开始' : 'Planned',
+      }),
+    )
+    await canvas.findByText(/WEB-1.*(Planned|待开始)/)
+    await expect(
+      canvas.getByRole('listbox', { name: /^(Planned|待开始)/ }),
+    ).toHaveTextContent('WEB-1')
   },
 }

@@ -34,9 +34,16 @@ const galleries = [
   'icons',
 ].map((name) => 'foundation-' + name)
 const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
-  ['board', 'selection', 'toolbar', 'narrow'].map(
-    (name) => 'board-' + name + '-' + cell,
-  ),
+  [
+    'board',
+    'selection',
+    'toolbar',
+    'narrow',
+    'manual',
+    'forbidden',
+    'sorted',
+    'menu',
+  ].map((name) => 'board-' + name + '-' + cell),
 )
 const viewQuery = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
@@ -68,6 +75,23 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
 )
 const smokeProbes = [
   ...[
+    'moveAll',
+    'moveReading',
+    'direct',
+    'edge',
+    'regroup',
+    'changeResult',
+    'cost',
+    'manual',
+    'refused',
+    'blocked',
+    'sorted',
+    'moveMenu',
+    'reorder',
+    'many',
+    'interrupted',
+    'arrival',
+    'expand',
     'boundary',
     'cancel',
     'insert',

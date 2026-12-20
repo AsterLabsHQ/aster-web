@@ -9,7 +9,7 @@ import {
 } from './values.mjs'
 
 const dataSurfaceChrome = new Map([
-  ['packages/ui/src/board-parts.tsx', new Set()],
+  ['packages/ui/src/board-parts.tsx', new Set(['MoveMenu'])],
   [
     'packages/ui/src/grid-parts.tsx',
     new Set(['GridToggle', 'GridHeaderLabel']),
@@ -153,7 +153,7 @@ export function classes(
       './popup-surface',
       'popupSurface',
       'ts',
-      ['menu', 'select', 'search-select', 'popover'],
+      ['menu', 'select', 'search-select', 'popover', 'board-parts'],
     ],
     ['./controls', 'button', 'tsx', ['filter-toolbar']],
   ]

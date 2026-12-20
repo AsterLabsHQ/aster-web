@@ -300,6 +300,12 @@
     ]
   },
   "packages/ui/src/board-parts.tsx": {
+    "UI-VARIANT import {popupSurface} from './popup-surface';function MoveMenu(){return <div className={popupSurface({kind:'menu'})}/>}": "import {popupSurface} from './popup-surface';function MoveMenu(){return <div ^className={popupSurface({kind:'unknown'})}/>}",
+    "UI-DATA-SURFACE function MoveMenu(){return <div className='motion-safe:transition-opacity'/>}": "function Card(){return <div ^className='motion-safe:transition-opacity'/>}",
+    "UI-ARBITRARY <div className='translate-x-(--board-x) translate-y-(--board-y)'/>": [
+      "<div ^className='translate-x-(--board-y)'/>",
+      "<div ^className='translate-y-(--board-x)'/>"
+    ],
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
     "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
       "<Tooltip.Trigger ^render={<button/>}/>",
