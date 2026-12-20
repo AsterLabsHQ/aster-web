@@ -31,7 +31,7 @@ type CardWindow = ReadonlyMap<number, BoardCard>
 function useBoardSource(locale: FormArgs['locale']) {
   const t = useMessages()
   const dates = useDateConfig(locale)
-  const { fields, people, statuses, labels } = useFields()
+  const { fields, people, statuses, labels } = useFields(true)
   const [server] = useState(() => {
     const titles = [
       t('boardLongTitle'),
@@ -103,7 +103,7 @@ function useBoardSource(locale: FormArgs['locale']) {
       return choice
         ? {
             memberId: choice.id,
-            name: choice.id === 'amelia' ? t('boardName') : choice.label,
+            name: choice.label,
             agent: 'agent' in choice,
           }
         : undefined
@@ -165,6 +165,7 @@ function useBoardSource(locale: FormArgs['locale']) {
       if (choice) return { kind: 'option', hue: choice.hue }
       const owner = person(id)
       if (owner) return { kind: 'person', ...owner }
+      if (field === 'owner') return { kind: 'unassigned' }
       const source = fields.find((x) => x.id === field)
       return source ? { kind: 'icon', icon: source.icon } : undefined
     }
@@ -261,13 +262,17 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     (id: string, index: number) => windows.get(id)?.get(index),
     [windows],
   )
-  const columns: BoardColumn[] = result.columns.map((c) => ({
-    ...c,
-    collapsed: collapsed.has(c.id),
-    addable: c.id !== 'done',
-    limit: c.id === 'review' ? 4 : undefined,
-    mark: server.mark(result.field, c.id),
-  }))
+  const columns = result.columns.map((c): BoardColumn => {
+    const mark = server.mark(result.field, c.id)
+    return {
+      ...c,
+      title: mark?.kind === 'unassigned' ? t('boardUnassigned') : c.title,
+      collapsed: collapsed.has(c.id),
+      addable: c.id !== 'done',
+      limit: c.id === 'review' ? 4 : undefined,
+      mark,
+    }
+  })
   return (
     <ViewFrame
       edgeToEdge

@@ -39,6 +39,7 @@ export type BoardColumnData = {
     | { readonly kind: 'option'; readonly hue: OptionHue }
     | { readonly kind: 'icon'; readonly icon: IconName }
     | ({ readonly kind: 'person' } & GridPerson)
+    | { readonly kind: 'unassigned' }
     | undefined
   readonly count: number
   readonly limit?: number | undefined
@@ -223,6 +224,14 @@ export function BoardFrame({
   )
 }
 
+function NobodyAvatar() {
+  return (
+    <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+      <User size="xs" />
+    </span>
+  )
+}
+
 function ColumnMark({ mark }: { mark: BoardColumnData['mark'] }) {
   if (!mark) return null
   switch (mark.kind) {
@@ -232,6 +241,8 @@ function ColumnMark({ mark }: { mark: BoardColumnData['mark'] }) {
       return <Glyph name={mark.icon} />
     case 'person':
       return <CellAvatar person={mark} />
+    case 'unassigned':
+      return <NobodyAvatar />
   }
 }
 
@@ -641,9 +652,7 @@ function Card({
           {person !== undefined && (
             <div className="flex min-w-0 items-center gap-1.5">
               {person === null ? (
-                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed">
-                  <User size="xs" />
-                </span>
+                <NobodyAvatar />
               ) : (
                 <CellAvatar person={person} />
               )}

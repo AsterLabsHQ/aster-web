@@ -28,6 +28,7 @@ type BoardColumn = {
     | { readonly kind: 'option'; readonly hue: OptionHue }
     | { readonly kind: 'icon'; readonly icon: IconName }
     | ({ readonly kind: 'person' } & GridPerson)
+    | { readonly kind: 'unassigned' } // the column of cards without a person
     | undefined
   readonly count: number // all cards of the column, loaded or not
   readonly limit?: number | undefined // work in progress

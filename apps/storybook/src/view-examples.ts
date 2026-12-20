@@ -65,9 +65,9 @@ export function useLabels(): ViewQueryLabels {
   }
 }
 
-export function useFields() {
+export function useFields(longName = false) {
   const t = useMessages()
-  const { people, statuses } = useFormChoices()
+  const { people, statuses } = useFormChoices(longName)
   const labels = [
     { kind: 'option', id: 'web', hue: 'blue', label: t('gridWeb') },
     { kind: 'option', id: 'mobile', hue: 'orange', label: t('gridMobile') },

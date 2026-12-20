@@ -548,6 +548,12 @@ async function toolbar(page: Page, book: string) {
   await expect(
     page.getByRole('listbox', { name: /^Maya Patel / }),
   ).toBeVisible()
+  for (const name of ['Charlotte Montgomery-Sutherland', 'Unassigned']) {
+    const column = page.getByRole('listbox', { name: new RegExp('^' + name) })
+    await expect(
+      column.getByRole('option', { name: new RegExp(name) }).first(),
+    ).toBeAttached()
+  }
   const search = page.getByRole('searchbox')
   await search.pressSequentially('WEB-4013')
   await search.press('Enter')
