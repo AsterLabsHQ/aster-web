@@ -9,7 +9,10 @@ export default defineConfig({
   root,
   optimizeDeps: {
     include: [
+      '@aster/ui > @base-ui/react/collapsible',
+      '@aster/ui > @base-ui/react/fieldset',
       '@aster/ui > @base-ui/react/toast',
+      '@aster/ui > @base-ui/react/alert-dialog',
       '@aster/ui > @base-ui/react/drawer',
     ],
   },

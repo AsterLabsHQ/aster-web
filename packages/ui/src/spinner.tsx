@@ -19,10 +19,14 @@ const spinnerArc = cva(
   },
 )
 
+export function SpinnerArc({ size = 'md' }: { size?: SpinnerSize }) {
+  return <span aria-hidden="true" className={spinnerArc({ size })} />
+}
+
 export function Spinner({ size = 'md', label }: SpinnerProps) {
   return (
     <output aria-label={label} className="inline-flex items-center">
-      <span aria-hidden="true" className={spinnerArc({ size })} />
+      <SpinnerArc size={size} />
       <span className="sr-only">{label}</span>
     </output>
   )

@@ -1,5 +1,5 @@
 import type { WorkItemType } from '@aster/tokens'
-import { useId, type ReactNode } from 'react'
+import { useId, type RefObject, type ReactNode } from 'react'
 import { CountBadge, type CountBadgeProps } from './badge'
 import { TypeIcon } from './type-icon'
 
@@ -19,13 +19,25 @@ export type BlockProps = {
 
 export function SectionTitle({
   id,
+  target,
   level,
   children,
 }: {
-  id?: string
+  id?: string | undefined
+  target?: RefObject<HTMLHeadingElement | null> | undefined
   level: 2 | 3
   children: ReactNode
 }) {
+  if (target)
+    return level === 2 ? (
+      <h2 id={id} ref={target} tabIndex={-1} className="min-w-0 text-title-sm">
+        {children}
+      </h2>
+    ) : (
+      <h3 id={id} ref={target} tabIndex={-1} className="min-w-0 text-title-sm">
+        {children}
+      </h3>
+    )
   return level === 2 ? (
     <h2 id={id} className="min-w-0 text-title-sm">
       {children}

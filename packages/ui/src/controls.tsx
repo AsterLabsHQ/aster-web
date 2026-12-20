@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { FormControl, controlBox, useRequestedFocus } from './form-control'
 import { imeConfirmation, isNativeComposing } from './grid-editor'
@@ -19,6 +20,7 @@ import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
+import { Spinner } from './spinner'
 import { useScope } from './scope'
 
 export { Scope } from './scope'
@@ -80,6 +82,7 @@ function ActionContent({ label, icon, trailingIcon, size = 'sm' }: TextAction) {
 }
 
 type TriggerPart = ComponentType<{
+  ref?: RefObject<HTMLButtonElement | null> | undefined
   className: string
   disabled?: boolean
   'aria-label'?: string
@@ -89,15 +92,22 @@ type TriggerPart = ComponentType<{
 export function ActionTrigger({
   Trigger,
   trigger,
+  triggerRef,
 }: {
   Trigger: TriggerPart
+  triggerRef?: RefObject<HTMLButtonElement | null> | undefined
   trigger: OverlayTrigger
 }) {
   if (typeof trigger === 'string')
-    return <Trigger className={button()}>{trigger}</Trigger>
+    return (
+      <Trigger ref={triggerRef} className={button()}>
+        {trigger}
+      </Trigger>
+    )
   if (trigger.iconOnly === true)
     return (
       <Trigger
+        ref={triggerRef}
         disabled={trigger.disabled ?? false}
         aria-label={trigger.label}
         className="group inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm data-disabled:cursor-not-allowed data-disabled:opacity-60"
@@ -112,6 +122,7 @@ export function ActionTrigger({
   const { variant = 'secondary', size = 'md' } = trigger
   return (
     <Trigger
+      ref={triggerRef}
       disabled={trigger.disabled ?? false}
       className={button({ variant, size })}
     >
@@ -339,6 +350,80 @@ function InputControl({
   )
 }
 
+export function DialogFrame({
+  leading,
+  title,
+  description,
+  children,
+  initialFocus,
+  finalFocus,
+}: {
+  leading?: ReactNode
+  title: string
+  description: string
+  children: ReactNode
+  initialFocus?: RefObject<HTMLElement | null>
+  finalFocus?: RefObject<HTMLElement | null> | undefined
+}) {
+  const { host } = useScope()
+  return (
+    <BaseDialog.Portal container={host}>
+      <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
+      <BaseDialog.Popup
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
+        className="fixed top-1/2 left-1/2 z-dialog grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+      >
+        {leading}
+        <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
+        <BaseDialog.Description className="text-body-lg text-muted-foreground">
+          {description}
+        </BaseDialog.Description>
+        {children}
+      </BaseDialog.Popup>
+    </BaseDialog.Portal>
+  )
+}
+
+export function DialogAction({
+  target,
+  variant = 'secondary',
+  label,
+  disabled,
+  pending,
+  onClick,
+}: {
+  target: RefObject<HTMLButtonElement | null>
+  variant?: 'secondary' | 'primary' | 'destructive'
+  label: string
+  disabled: boolean
+  pending?: string | undefined
+  onClick: () => void
+}) {
+  return (
+    <BaseButton
+      ref={target}
+      disabled={disabled}
+      focusableWhenDisabled
+      aria-busy={pending !== undefined || undefined}
+      aria-label={pending}
+      className={button({ variant, size: 'md' })}
+      onClick={onClick}
+    >
+      <span
+        className={pending === undefined ? 'truncate' : 'invisible truncate'}
+      >
+        {label}
+      </span>
+      {pending !== undefined && (
+        <span className="absolute">
+          <Spinner size="sm" label={pending} />
+        </span>
+      )}
+    </BaseButton>
+  )
+}
+
 export function Dialog({
   trigger,
   title,
@@ -350,7 +435,6 @@ export function Dialog({
   description: string
   close: string
 }) {
-  const { host } = useScope()
   return (
     <BaseDialog.Root>
       <BaseDialog.Trigger
@@ -358,21 +442,13 @@ export function Dialog({
       >
         {trigger}
       </BaseDialog.Trigger>
-      <BaseDialog.Portal container={host}>
-        <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
-        <BaseDialog.Popup className="fixed top-1/2 left-1/2 z-dialog grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
-          <Brand />
-          <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
-          <BaseDialog.Description className="text-body-lg text-muted-foreground">
-            {description}
-          </BaseDialog.Description>
-          <BaseDialog.Close
-            className={button({ variant: 'secondary', size: 'md' })}
-          >
-            {close}
-          </BaseDialog.Close>
-        </BaseDialog.Popup>
-      </BaseDialog.Portal>
+      <DialogFrame leading={<Brand />} title={title} description={description}>
+        <BaseDialog.Close
+          className={button({ variant: 'secondary', size: 'md' })}
+        >
+          {close}
+        </BaseDialog.Close>
+      </DialogFrame>
     </BaseDialog.Root>
   )
 }

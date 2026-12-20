@@ -278,6 +278,14 @@ function literals(file, text) {
     )
       return
     const control = binding(tag)
+    if (
+      file === 'packages/ui/src/agent-run-panel.tsx' &&
+      control?.from === './avatar' &&
+      control.name === 'AgentAvatar' &&
+      name === 'size' &&
+      n?.value === 'md'
+    )
+      return
     if (file === 'packages/ui/src/breadcrumb.tsx') {
       if (
         tag.type === 'JSXIdentifier' &&
@@ -522,7 +530,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 125, literals)
+checkPairs('messages', 127, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

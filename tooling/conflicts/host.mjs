@@ -223,6 +223,48 @@ function namedImport(id, checker, from, name) {
   )
 }
 
+function removedPanelControl(node, checker) {
+  if (
+    !ts.isPropertyAccessExpression(node) ||
+    !ts.isIdentifier(node.expression) ||
+    !ts.isPrefixUnaryExpression(node.parent) ||
+    node.parent.operator !== ts.SyntaxKind.ExclamationToken ||
+    checker.getTypeAtLocation(node.expression).getSymbol()?.name !==
+      'HTMLElement'
+  )
+    return false
+  const effect = enclosingFn(node)
+  if (
+    !effect ||
+    !ts.isArrowFunction(effect) ||
+    !ts.isCallExpression(effect.parent) ||
+    effect.parent.arguments[0] !== effect ||
+    !namedImport(effect.parent.expression, checker, 'react', 'useLayoutEffect')
+  )
+    return false
+  const owner = enclosingFn(effect)
+  const binding = checker.getSymbolAtLocation(node.expression)?.valueDeclaration
+  if (
+    !owner ||
+    !ts.isFunctionDeclaration(owner) ||
+    owner.name?.text !== 'usePanelFocus' ||
+    !binding ||
+    !ts.isBindingElement(binding) ||
+    !ts.isArrayBindingPattern(binding.parent) ||
+    binding.parent.elements[0] !== binding ||
+    enclosingFn(binding) !== owner
+  )
+    return false
+  const state = binding.parent.parent
+  return (
+    ts.isVariableDeclaration(state) &&
+    !!(state.parent.flags & ts.NodeFlags.Const) &&
+    state.initializer &&
+    ts.isCallExpression(state.initializer) &&
+    namedImport(state.initializer.expression, checker, 'react', 'useState')
+  )
+}
+
 function flowViewport(node, owner, checker) {
   if (
     !node ||
@@ -522,6 +564,87 @@ function gridMembers(file, source, checker) {
     }
     return approved
   }
+  function resizeObserver(setup, measure) {
+    const observer = constant(setup)
+    const init = observer?.initializer
+    if (
+      init &&
+      ts.isNewExpression(init) &&
+      ts.isIdentifier(init.expression) &&
+      init.expression.text === 'ResizeObserver' &&
+      checker.getSymbolAtLocation(init.expression)?.declarations?.some(dom) &&
+      init.arguments?.length === 1 &&
+      matches(init.arguments[0], measure)
+    )
+      return observer.name
+  }
+  if (file === 'packages/ui/src/agent-log-size.ts') {
+    const owner = source.statements.find(
+      (s) => ts.isFunctionDeclaration(s) && s.name?.text === 'watchMessages',
+    )
+    if (owner?.body?.statements.length !== 4) return approved
+    const [map, measure, setup, result] = owner.body.statements
+    const listeners = constant(map)
+    if (
+      !listeners ||
+      !ts.isFunctionDeclaration(measure) ||
+      !measure.name ||
+      !measure.body ||
+      !ts.isReturnStatement(result) ||
+      !result.expression ||
+      !ts.isFunctionExpression(result.expression)
+    )
+      return approved
+    const observer = resizeObserver(setup, measure.name)
+    const watch = result.expression
+    const element = parameter(watch, 'HTMLElement')
+    const [, add, , cleanup] = watch.body.statements
+    if (
+      !observer ||
+      !element ||
+      !add ||
+      !ts.isExpressionStatement(add) ||
+      !call(add.expression, observer, 'observe', 1) ||
+      !matches(add.expression.arguments[0], element) ||
+      !cleanup ||
+      !ts.isReturnStatement(cleanup) ||
+      !cleanup.expression ||
+      !ts.isArrowFunction(cleanup.expression) ||
+      !ts.isBlock(cleanup.expression.body)
+    )
+      return approved
+    const [, remove] = cleanup.expression.body.statements
+    if (
+      !remove ||
+      !ts.isExpressionStatement(remove) ||
+      !call(remove.expression, observer, 'unobserve', 1) ||
+      !matches(remove.expression.arguments[0], element)
+    )
+      return approved
+    const [loop] = measure.body.statements
+    if (
+      !loop ||
+      !ts.isForOfStatement(loop) ||
+      !ts.isVariableDeclarationList(loop.initializer) ||
+      !measure.parameters[0] ||
+      !matches(loop.expression, measure.parameters[0].name) ||
+      !ts.isExpressionStatement(loop.statement) ||
+      !ts.isCallExpression(loop.statement.expression)
+    )
+      return approved
+    const get = loop.statement.expression.expression
+    const entry = loop.initializer.declarations[0]?.name
+    if (
+      !entry ||
+      !call(get, listeners.name, 'get', 1) ||
+      !access(get.arguments[0], entry, 'target')
+    )
+      return approved
+    approved.set(get.arguments[0], 'ResizeObserverEntry.target')
+    approved.set(add.expression.expression, 'ResizeObserver.observe')
+    approved.set(remove.expression.expression, 'ResizeObserver.unobserve')
+    return approved
+  }
   if (
     file !== BULK_WIDTH &&
     file !== EDGE_SCROLL &&
@@ -668,24 +791,17 @@ function gridMembers(file, source, checker) {
     )
       return approved
     const rect = constant(measure.body.statements[0])
-    const observer = constant(setup)
-    const init = observer?.initializer
+    const observer = resizeObserver(setup, measure.name)
     if (
       !rect ||
       !call(rect.initializer, receiver, 'getBoundingClientRect', 0) ||
-      !init ||
-      !ts.isNewExpression(init) ||
-      !ts.isIdentifier(init.expression) ||
-      init.expression.text !== 'ResizeObserver' ||
-      !checker.getSymbolAtLocation(init.expression)?.declarations?.some(dom) ||
-      init.arguments?.length !== 1 ||
-      !matches(init.arguments[0], measure.name)
+      !observer
     )
       return approved
     if (
       !observe ||
       !ts.isExpressionStatement(observe) ||
-      !call(observe.expression, observer.name, 'observe', 1) ||
+      !call(observe.expression, observer, 'observe', 1) ||
       !matches(observe.expression.arguments[0], receiver) ||
       !cleanup ||
       !ts.isReturnStatement(cleanup) ||
@@ -698,7 +814,7 @@ function gridMembers(file, source, checker) {
     if (
       !disconnect ||
       !ts.isExpressionStatement(disconnect) ||
-      !call(disconnect.expression, observer.name, 'disconnect', 0)
+      !call(disconnect.expression, observer, 'disconnect', 0)
     )
       return approved
     approved.set(rect.initializer.expression, 'Element.getBoundingClientRect')
@@ -1248,6 +1364,12 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           d.name?.getText()
         if (allowed.includes(key)) continue
         if (grid.get(n) === key) continue
+        if (
+          file === 'packages/ui/src/panel-focus.ts' &&
+          key === 'Node.isConnected' &&
+          removedPanelControl(n, checker)
+        )
+          continue
         if (
           file === 'packages/ui/src/textarea.tsx' &&
           key === 'HTMLTextAreaElement.value' &&

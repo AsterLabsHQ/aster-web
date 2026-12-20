@@ -19,6 +19,7 @@ import { useWidth, useMeasurements } from './use-width'
 import { StatusDot } from './badge'
 import { Tabs } from './tabs'
 import { TooltipPortal } from './tooltip'
+import { useChanged } from './use-changed'
 
 export type FlowNodeData = {
   readonly id: string
@@ -37,13 +38,6 @@ type FlowControls = readonly [
   center: (tab: HTMLButtonElement) => void,
 ]
 const FlowContext = createContext<FlowControls | null>(null)
-
-// Only replacements of the keyed child get a starting style.
-function useChanged(value: string) {
-  const [initial, setInitial] = useState<string | null>(value)
-  if (initial !== null && initial !== value) setInitial(null)
-  return initial === null
-}
 
 export function FlowFrame({
   label,

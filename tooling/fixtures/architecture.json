@@ -1,4 +1,23 @@
 {
+  "packages/ui/src/agent-run-panel.tsx": {
+    "prefix": "import {usePanelFocus} from './panel-focus'\n",
+    "ARCH-NETWORK export function AgentRunPanel(){const {enter,leave}=usePanelFocus();return <section data-agent-run='' onFocusCapture={enter} onBlurCapture={leave}/>}": [
+      "export function AgentRunPanel(){const {leave}=usePanelFocus();return ^<section data-agent-run='' onFocusCapture={leave}/>}",
+      "export function AgentRunPanel(){const {enter}=usePanelFocus();return ^<section data-agent-run='' onBlurCapture={enter}/>}",
+      "export function AgentRunPanel(){const {enter}=usePanelFocus();return ^<div data-agent-run='' onFocusCapture={enter}/>}",
+      "export function AgentRunPanel(){const {leave}=usePanelFocus();return ^<section onBlurCapture={leave}/>}",
+      "export function AgentRunPanel(usePanelFocus){const {enter}=usePanelFocus();return ^<section data-agent-run='' onFocusCapture={enter}/>}",
+      "export function AgentRunPanel(){const {leave}=usePanelFocus();{const leave=()=>{};return ^<section data-agent-run='' onBlurCapture={leave}/>}}"
+    ]
+  },
+  "packages/ui/src/agent-plan.tsx": {
+    "ARCH-NETWORK export function AgentPlan({label}){return <ol aria-label={label}><li/></ol>}": [
+      "export function Other({label}){return ^<ol aria-label={label}>^<li/></ol>}",
+      "export function AgentPlan(){return ^<ol>^<li/></ol>}",
+      "export function AgentPlan(){return ^<li/>}",
+      "export function AgentPlan({label}){return ^<ul aria-label={label}>^<li/></ul>}"
+    ]
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "ARCH-NETWORK <ol><li/></ol>": ["^<ul/>", "^<dl/>"]
   },
@@ -347,6 +366,13 @@
   "packages/ui/src/foundations.tsx": {
     "ARCH-DEEP import {colorReference} from \"@aster/tokens/reference\"": "^import \"@aster/tokens/internal\""
   },
+  "packages/ui/src/agent-log-size.ts": {
+    "ARCH-NETWORK export function watchMessages(){const listeners=new Map();function measure(){}const o=new ResizeObserver(measure)}": [
+      "export function watchMessages(other){const listeners=new Map();function measure(){}const o=new ^ResizeObserver(other)}",
+      "export function other(){const listeners=new Map();function measure(){}const o=new ^ResizeObserver(measure)}",
+      "export function watchMessages(){const listeners=new Map();function measure(){}const o=new ResizeObserver(measure);const copy=new ^ResizeObserver(measure)}"
+    ]
+  },
   "packages/ui/src/bulk-width.ts": {
     "ARCH-NETWORK export function watchWidth(){function measure(){} measure();const o=new ResizeObserver(measure)}": [
       "export function watchWidth(){function measure(){} measure();const o=new ^ResizeObserver(()=>{})}",
@@ -455,6 +481,10 @@
     "ARCH-NETWORK <h3/>": ["^<dl/>"]
   },
   "packages/ui/src/textarea.tsx": {
+    "ARCH-NETWORK <textarea readOnly={true}/>": [
+      "^<input readOnly={true}/>",
+      "^<textarea readOnly={true} onInput={()=>{}}/>"
+    ],
     "ARCH-NETWORK <textarea onChange={()=>{}} placeholder='hint'/>": [
       "^<input onChange={()=>{}}/>",
       "^<div placeholder='hint'/>",

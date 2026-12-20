@@ -40,6 +40,7 @@ import {
   Calendar as LucideCalendar,
   Clock as LucideClock,
   Minus as LucideMinus,
+  Pause as LucidePause,
   ListTodo as LucideListTodo,
   CircleAlert as LucideCircleAlert,
   TriangleAlert as LucideTriangleAlert,
@@ -113,6 +114,7 @@ export const ArrowUp = icon(LucideArrowUp)
 export const Calendar = icon(LucideCalendar)
 export const Clock = icon(LucideClock)
 export const Minus = icon(LucideMinus)
+export const Pause = icon(LucidePause)
 export const ListTodo = icon(LucideListTodo)
 export const CircleAlert = icon(LucideCircleAlert)
 export const TriangleAlert = icon(LucideTriangleAlert)
@@ -161,6 +163,7 @@ export type IconName =
   | 'Calendar'
   | 'Clock'
   | 'Minus'
+  | 'Pause'
   | 'ListTodo'
   | 'CircleAlert'
   | 'TriangleAlert'

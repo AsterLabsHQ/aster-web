@@ -7,6 +7,17 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  runExample: { version: number }
+  runOrigin: { count: number }
+  runStep: { count: number; total: number }
+  runFolded: { count: number }
+  runBatch: { id: number }
+  runTime: { minutes: string; seconds: string }
+  runRead: { id: number }
+  runFound: { id: number }
+  runMissing: { id: number }
+  runDetails: { id: number }
+  runRaw: { data: string }
   boardMember: { id: string }
   boardShowMore: { count: number }
   flowAfter: { names: string }

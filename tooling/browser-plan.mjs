@@ -50,6 +50,17 @@ const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'swimlanes-narrow',
   ].map((name) => 'board-' + name + '-' + cell),
 )
+const confirmPictures = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['primary', 'destructive', 'failing'].map(
+      (name) => 'confirm-' + name + '-' + cell,
+    ),
+)
+const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
+    (name) => 'agent-' + name + '-' + cell,
+  ),
+)
 const workflow = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     ['flow', 'branches', 'cards', 'narrow'].map(
@@ -93,6 +104,23 @@ const choices = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ),
 )
 const smokeProbes = [
+  ...['primary', 'destructive', 'failing'].map(
+    (name) => 'confirm ' + name + ' @smoke',
+  ),
+  ...[
+    'complete',
+    'outside',
+    'observer',
+    'answer',
+    'pause',
+    'composition',
+    'cancel',
+    'announce',
+    'fold',
+    'follow',
+    'earlier',
+    'expand',
+  ].map((name) => 'agent ' + name + ' @smoke'),
   ...['pending', 'refusal', 'reason', 'radio', 'alignment', 'breadcrumb'].map(
     (name) => 'choice ' + name + ' @smoke',
   ),
@@ -362,6 +390,8 @@ const baselines = engines.flatMap((engine) => [
   ),
   ...[
     ...board,
+    ...confirmPictures,
+    ...agent,
     ...workflow,
     ...toast,
     ...viewQuery,
@@ -412,6 +442,8 @@ function plan(matrix) {
         ...[
           ...probes,
           ...board,
+          ...confirmPictures,
+          ...agent,
           ...workflow,
           ...toast,
           ...viewQuery,
@@ -464,6 +496,8 @@ function comparisons(matrix, engine, spec) {
     return []
   if (
     board.includes(spec.title) ||
+    confirmPictures.includes(spec.title) ||
+    agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
@@ -677,6 +711,8 @@ export function fixtures() {
                 choices.length +
                 toast.length +
                 board.length +
+                confirmPictures.length +
+                agent.length +
                 workflow.length +
                 viewQuery.length)
         : 19 +
@@ -686,6 +722,8 @@ export function fixtures() {
             choices.length +
             toast.length +
             board.length +
+            confirmPictures.length +
+            agent.length +
             workflow.length +
             viewQuery.length,
     )

@@ -37,32 +37,33 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Primitives
 
-| Component             | Purpose                                                           | Base UI   | Status |
-| --------------------- | ----------------------------------------------------------------- | --------- | ------ |
-| `Button`              | Text button: primary, secondary, outline, ghost, destructive      | Button    | done   |
-| `IconButton`          | Icon-only button with a required label                            | Button    | done   |
-| `Input`               | Single-line text field                                            | Input     | done   |
-| `Textarea`            | Multi-line text, autosize                                         | —         | done   |
-| `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox  | done   |
-| `RadioGroup`          | Single choice in a list or cards                                  | Radio     | done   |
-| `Switch`              | Immediate setting                                                 | Switch    | done   |
-| `Select`              | Single choice from a short list                                   | Select    | done   |
-| `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox  | done   |
-| `Tag`                 | Option value tag, subtle or solid, optional remove                | —         | done   |
-| `CountBadge`          | Numeric count, destructive or neutral                             | —         | done   |
-| `StatusDot`           | Small hue dot paired with text                                    | —         | done   |
-| `Avatar`              | Person avatar with image or tinted initial                        | Avatar    | done   |
-| `AgentAvatar`         | Agent avatar, inverts with theme                                  | —         | done   |
-| `AvatarGroup`         | Overlapping avatars with `+N`                                     | —         | done   |
-| `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs      | done   |
-| `Tooltip`             | Hover and focus hint                                              | Tooltip   | done   |
-| `Menu`                | Action menu, context menu                                         | Menu      | done   |
-| `Popover`             | Anchored floating panel                                           | Popover   | done   |
-| `Dialog`              | Modal dialog                                                      | Dialog    | done   |
-| `Toaster`, `useToast` | Result of an action that its own place does not show              | Toast     | done   |
-| `Separator`           | Divider                                                           | Separator | done   |
-| `Skeleton`            | Loading placeholder                                               | —         | done   |
-| `Spinner`             | Inline progress                                                   | —         | done   |
+| Component             | Purpose                                                           | Base UI      | Status |
+| --------------------- | ----------------------------------------------------------------- | ------------ | ------ |
+| `Button`              | Text button: primary, secondary, outline, ghost, destructive      | Button       | done   |
+| `IconButton`          | Icon-only button with a required label                            | Button       | done   |
+| `Input`               | Single-line text field                                            | Input        | done   |
+| `Textarea`            | Multi-line text, autosize                                         | —            | done   |
+| `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox     | done   |
+| `RadioGroup`          | Single choice in a list or cards                                  | Radio        | done   |
+| `Switch`              | Immediate setting                                                 | Switch       | done   |
+| `Select`              | Single choice from a short list                                   | Select       | done   |
+| `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox     | done   |
+| `Tag`                 | Option value tag, subtle or solid, optional remove                | —            | done   |
+| `CountBadge`          | Numeric count, destructive or neutral                             | —            | done   |
+| `StatusDot`           | Small hue dot paired with text                                    | —            | done   |
+| `Avatar`              | Person avatar with image or tinted initial                        | Avatar       | done   |
+| `AgentAvatar`         | Agent avatar, inverts with theme                                  | —            | done   |
+| `AvatarGroup`         | Overlapping avatars with `+N`                                     | —            | done   |
+| `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs         | done   |
+| `Tooltip`             | Hover and focus hint                                              | Tooltip      | done   |
+| `Menu`                | Action menu, context menu                                         | Menu         | done   |
+| `Popover`             | Anchored floating panel                                           | Popover      | done   |
+| `Dialog`              | Modal dialog                                                      | Dialog       | done   |
+| `ConfirmDialog`       | Confirm a single action                                           | Alert dialog | done   |
+| `Toaster`, `useToast` | Result of an action that its own place does not show              | Toast        | done   |
+| `Separator`           | Divider                                                           | Separator    | done   |
+| `Skeleton`            | Loading placeholder                                               | —            | done   |
+| `Spinner`             | Inline progress                                                   | —            | done   |
 
 ### Composites
 
@@ -82,7 +83,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done    |
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
 | `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
-| `AgentRunPanel`                          | Agent plan steps with run controls                                                        | batch 4 |
+| `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done    |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
 
 ### View filters
@@ -144,6 +145,26 @@ The graph follows APG Tabs with manual activation. Left and Right move in column
 `NodeCard` takes a name, state tag, optional note, blocker, primary action and menu. The heading defaults to level 2. Set `level={3}` under the item title in a drawer. The name truncates first. Its tab hint gives the full name and state. Omit the action when the user cannot complete this node. While a request runs, set `action.pending` to the spinner label. For a missing prerequisite, set `action.unavailable` to the reason. Both keep the button focusable and ignore presses.
 
 Pass a `FieldList` as children. In an owner field, give `NodeOwners` a list of ids and people, optional confirmation text per person and an empty label. Supply progress only when everyone must confirm. UI/Workflow shows the four examples and a delayed response.
+
+### ConfirmDialog
+
+Use the APG Alert Dialog pattern for a decision that must be made before work continues. Control `open` with `onOpenChange`. Ask a question in `title`. Say what changes and what stays in `description`. Give both buttons clear verbs with `cancelLabel` and `confirmLabel`.
+
+The last button confirms. It gets focus for the default primary tone. For `tone="destructive"`, cancel gets focus. Tab stays inside. Escape or cancel closes the dialog. A press outside leaves it open. Use `returnFocus` for a persistent target when the opener disappears.
+
+Close in `onConfirm` for an immediate action. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
+
+### Agent run
+
+Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` under the item title. The heading names the section and the state tag announces changes. The name truncates first. Pass the origin and optional localized progress, without a separator. The panel keeps a decorative dot with the origin when the line wraps. Use `action` for Pause, Resume or Run again and `menu` for other permitted actions. Pending and unavailable actions keep focus. If a run update removes the focused control, the heading gets focus. Leave focus alone if the person moved it or it was outside.
+
+- `AgentPlan` takes ordered steps with stable ids and a spoken state for each. Set `activity` to `waiting` for a yellow clock or `paused` for a pause mark. Only `working` (the default) spins. The APG disclosure keeps the last completed step visible.
+- `AgentQuestion` takes plain text and either a note or a controlled answer. Keep the draft until the server accepts it. While sending, set `pending`. Return an error in `answer.error`. The optional `answer.hint` describes the field and shows the shortcut beside the button. For a viewer who cannot answer, name the person who can in the state and note.
+- `AgentLog` is a controlled APG disclosure. Start with `open={false}`. Supply entries in time order and keep their ids when prepending history. The named scroll region accepts keyboard focus. Longer entries have their own disclosures. Unchanged entries skip rendering on append. Latest returns focus to the region and resumes following.
+
+For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`.
+
+See [the run contract](agent-run.md) for props and keys. UI/Agent run shows all eight states and a live example.
 
 ### Board
 
@@ -456,6 +477,8 @@ type IconButtonProps = {
 
 ### Menu (`menu.tsx`)
 
+Pass `triggerRef` to restore focus to the button after a menu action opens a dialog.
+
 ```ts
 <Menu trigger={OverlayTrigger} label={string} side? align? open? defaultOpen? onOpenChange?>
   <MenuGroup label?={string}>
@@ -545,6 +568,7 @@ Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). U
 ```ts
 type TextareaProps = {
   fit?: 'limited' | 'content'
+  readOnly?: boolean
   label: string
   labelHidden?: boolean
   value: string
@@ -555,6 +579,7 @@ type TextareaProps = {
 }
 ```
 
+- Set `readOnly` to keep the text focusable and selectable while a request runs.
 - The surface, label, focus, invalid and disabled states match `Input`. The text is `text-body-lg` with `px-3 py-2`.
 - With the default `fit="limited"`, it grows from 3 to 12 lines and then scrolls. The limits are `textarea-min` and `textarea-max`. With `fit="content"`, it grows from one line without a limit. A hidden copy of the text sets the height in CSS.
 - The page does not jump while the field grows or shrinks. The caret stays visible.

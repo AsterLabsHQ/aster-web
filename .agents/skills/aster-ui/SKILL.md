@@ -23,6 +23,8 @@ Use this skill to build or change anything a user sees in aster-web.
 - Filter, sort, group and search of a list, table, Gantt chart or board come from `ViewToolbar` in `@aster/view-query`. Read `docs/view-query.md` first. Do not build another filter row. Use `ReorderList` wherever people order rows by hand, and `SearchField` for a search outside the toolbar.
 - Cards in columns come from `Board` in `@aster/board`. Read `docs/board.md` first. A card has no buttons of its own: the detail drawer edits.
 - Use `NodeFlow` from `@aster/node-flow` for one item's workflow. Put actions in `NodeCard` and confirmations in `NodeOwners`. See `docs/node-flow.md`.
+- Use `AgentRunPanel` with `AgentPlan`, `AgentQuestion` and `AgentLog` for one run of an agent. See `docs/agent-run.md`.
+- Use `ConfirmDialog` before an action that a person cannot take back. Its title is a question, its button the verb of the action.
 - The result of an action that its own place does not show goes through `useToast`. Read "Toasts" in `docs/design-system.md` before you add one.
 
 ## Build inside `@aster/ui`

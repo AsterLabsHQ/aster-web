@@ -7,6 +7,8 @@ import {
   keepReading,
   chartFocus,
 } from './opened'
+import { confirmFlows, confirmPictures, confirmPicture } from './confirm-dialog'
+import { agentFlows, agentPictures, agentPicture } from './agent-run'
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
 import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
 import { choiceFlows, choicePictures, choicePicture } from './choice'
@@ -361,20 +363,21 @@ const storyTest = test.extend<
     { auto: true },
   ],
   storybook: [
-    async ({ browserName: _browserName }, provide, workerInfo) => {
-      const port = 4200 + workerInfo.parallelIndex
+    async ({ browserName: _browserName }, provide) => {
       const server = await preview({
         configFile: false,
         root: 'apps/storybook',
         build: { outDir: 'storybook-static' },
         preview: {
           host: '127.0.0.1',
-          port,
+          port: 0,
           strictPort: true,
         },
       })
       try {
-        await provide('http://127.0.0.1:' + String(port))
+        const url = server.resolvedUrls?.local[0]
+        if (url === undefined) throw Error('Missing Storybook preview URL')
+        await provide(new URL(url).origin)
       } finally {
         await server.close()
       }
@@ -405,6 +408,16 @@ storyTest('board touch @smoke', async ({ page, storybook }) => {
 for (const [name, run] of Object.entries(boardFlows)) {
   storyTest('board ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook, settleScroll)
+  })
+}
+for (const [name, run] of Object.entries(confirmFlows)) {
+  storyTest('confirm ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
+for (const [name, run] of Object.entries(agentFlows)) {
+  storyTest('agent ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
   })
 }
 for (const [name, run] of Object.entries(workflowFlows)) {
@@ -510,6 +523,8 @@ for (const [theme, density, locale] of [
     })
   }
   registerPictures('board', boardPictures, boardPicture)
+  registerPictures('confirm', confirmPictures, confirmPicture)
+  registerPictures('agent', agentPictures, agentPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('choice', choicePictures, choicePicture)
   registerPictures('toast', toastPictures, toastPicture)

@@ -19,6 +19,7 @@ import { useScope } from './scope'
 
 export type MenuProps = {
   trigger: OverlayTrigger
+  triggerRef?: RefObject<HTMLButtonElement | null> | undefined
   label: string
   inGrid?: boolean
   gridRef?: RefObject<HTMLElement | null> | undefined
@@ -98,6 +99,7 @@ function wrapCheckedChange(
 
 export function Menu({
   trigger,
+  triggerRef,
   label,
   inGrid = false,
   gridRef,
@@ -111,6 +113,7 @@ export function Menu({
   return (
     <MenuParts
       trigger={trigger}
+      triggerRef={triggerRef}
       label={label}
       inGrid={inGrid}
       gridRef={gridRef}
@@ -129,6 +132,7 @@ export function MenuParts({
   toolbarTrigger,
   returnToTrigger = true,
   trigger,
+  triggerRef,
   inGrid = false,
   gridRef,
   label,
@@ -149,6 +153,7 @@ export function MenuParts({
       {toolbarTrigger ??
         (inGrid ? (
           <BaseMenu.Trigger
+            ref={triggerRef}
             tabIndex={-1}
             onPointerDown={keepMenuFocus}
             aria-label={label}
@@ -158,7 +163,11 @@ export function MenuParts({
             <Ellipsis size="xs" />
           </BaseMenu.Trigger>
         ) : (
-          <ActionTrigger Trigger={BaseMenu.Trigger} trigger={trigger} />
+          <ActionTrigger
+            Trigger={BaseMenu.Trigger}
+            trigger={trigger}
+            triggerRef={triggerRef}
+          />
         ))}
       <BaseMenu.Portal container={host}>
         <BaseMenu.Positioner
