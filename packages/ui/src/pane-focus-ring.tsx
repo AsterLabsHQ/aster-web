@@ -1,5 +1,10 @@
 import { cn } from './cn'
 
+// Portals keep their React owner but sit outside its CSS focus scope.
+export function markPaneFocus(element: HTMLElement | null, focused: boolean) {
+  element?.toggleAttribute('data-pane-focused', focused)
+}
+
 // A pane is taller than its scroller, so its own outline would run out of view.
 // This one follows the visible part and sits above the headers, rows and pinned cells.
 export function PaneFocusRing({

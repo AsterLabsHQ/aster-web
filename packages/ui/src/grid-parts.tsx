@@ -382,6 +382,7 @@ export function GridRoot({
           aria-rowcount={rowCount}
           aria-colcount={columnCount}
           aria-multiselectable={true}
+          data-grid-root=""
           aria-activedescendant={activeId}
           tabIndex={0}
           data-aster-scroll={embedded ? undefined : ''}
@@ -408,6 +409,7 @@ export function GridRoot({
         aria-rowcount={rowCount}
         aria-colcount={columnCount}
         aria-multiselectable={true}
+        data-grid-root=""
         aria-activedescendant={activeId}
         tabIndex={0}
         data-aster-scroll={embedded ? undefined : ''}
@@ -603,10 +605,6 @@ const headerCell = cva(
         panned: 'relative translate-x-(--grid-x)',
       },
       align: { start: 'text-left', end: 'justify-end text-end' },
-      outline: {
-        none: '',
-        active: 'outline-2 -outline-offset-2 outline-ring',
-      },
     },
   },
 )
@@ -644,7 +642,7 @@ const bodyCell = cva(
       },
       outline: {
         none: '',
-        active: 'outline-2 -outline-offset-2 outline-ring',
+        editing: 'outline-2 -outline-offset-2 outline-ring',
         invalid: 'outline-2 -outline-offset-2 outline-invalid',
       },
     },
@@ -755,7 +753,6 @@ export function GridCell({
       : embedded
         ? 'panned'
         : 'flow'
-    const outline = active ? 'active' : 'none'
     return (
       <th
         ref={ref}
@@ -764,7 +761,7 @@ export function GridCell({
         aria-colindex={colIndex}
         aria-sort={sort}
         data-active={active ? '' : undefined}
-        className={headerCell({ leading, position, align, outline })}
+        className={headerCell({ leading, position, align })}
         onPointerDown={activate}
       >
         {children}
@@ -779,7 +776,7 @@ export function GridCell({
     editableText && !editing && !busy,
     picker && !editing && !busy,
   )
-  const outline = invalid ? 'invalid' : active || editing ? 'active' : 'none'
+  const outline = invalid ? 'invalid' : editing ? 'editing' : 'none'
   function startFill(event: PointerEvent) {
     if (
       event.button !== 0 ||

@@ -124,11 +124,13 @@ async function opening(page: Page, book: string) {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowUp')
   await expectActive(grid, title(grid, 1))
+  await expect(title(grid, 1)).toHaveCSS('outline-width', '2px')
   await page.keyboard.press('Enter')
   await expect(drawer).toHaveAccessibleName(
     'WEB-1002 Refresh the project dashboard',
   )
   await opened(drawer)
+  await expect(title(grid, 1)).toHaveCSS('outline-style', 'none')
   await page.keyboard.press('Tab')
   await focused(follow)
   await page.keyboard.press('Tab')
@@ -138,7 +140,8 @@ async function opening(page: Page, book: string) {
   await expect(page.getByRole('tooltip')).toHaveText('Close')
   await page.keyboard.press('Enter')
   await expect(drawer).toHaveCount(0)
-  await expect(grid).toBeFocused()
+  await expectActive(grid, title(grid, 1))
+  await expect(title(grid, 1)).toHaveCSS('outline-width', '2px')
 }
 
 async function pointer(page: Page, book: string) {
@@ -301,7 +304,7 @@ async function resizing(page: Page, book: string) {
   await size(530)
   await page.mouse.up()
   await focused(drawer)
-  await expect(drawer).toHaveCSS('outline-width', '0px')
+  await expect(drawer).toHaveCSS('outline-style', 'none')
   await drawer.getByRole('textbox').press('Tab')
   await focused(handle)
   await page.keyboard.press('ArrowLeft')

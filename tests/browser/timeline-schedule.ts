@@ -174,6 +174,7 @@ export async function checkPicking(page: Page) {
   await button(page, 'Edit dates').click()
   const start = page.getByRole('textbox', { name: 'Start' })
   await expect(start).toBeFocused()
+  await expect(face(page)).toHaveCSS('outline-width', '2px')
   await expect(start).toHaveValue('2026-12-02')
   await start.fill('2026-12-04')
   await page.keyboard.press('Escape')

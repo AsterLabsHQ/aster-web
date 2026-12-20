@@ -95,6 +95,7 @@ export async function checkDateRange(
   await expectActive(grid, schedule)
   await open()
   await expect(dialog).toHaveAccessibleName('Schedule')
+  await expect(schedule).toHaveCSS('outline-width', '2px')
   await expect(start).toHaveValue('2026-12-11')
   await expect
     .poll(() =>
