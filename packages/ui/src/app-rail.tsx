@@ -1,0 +1,114 @@
+import type { IconName } from '@aster/ui/icons'
+import { Tooltip } from '@base-ui/react/tooltip'
+import { useContext, type ReactNode } from 'react'
+import { CountBadge, type CountBadgeProps } from './badge'
+import { Brand } from './controls'
+import { Glyph } from './glyph'
+import {
+  currentPage,
+  followLink,
+  FollowContext,
+  type NavTarget,
+} from './nav-target'
+import { PaneScroll } from './pane-scroll'
+import { useClippedText } from './use-clipped-text'
+import { TooltipPortal } from './tooltip'
+
+export type RailItem = NavTarget & {
+  readonly id: string
+  readonly icon: IconName
+  readonly text: string
+  readonly unread?: {
+    readonly count: number
+    readonly label: string
+    readonly format: CountBadgeProps['format']
+  }
+}
+
+export type AppRailProps = {
+  readonly label: string
+  readonly home: NavTarget & { readonly label: string }
+  readonly items: readonly RailItem[]
+  readonly endItems?: readonly RailItem[]
+  readonly account: ReactNode
+}
+
+function RailLink({ item }: { item: RailItem }) {
+  const { room, clipped, probe } = useClippedText(item.text)
+  const afterFollow = useContext(FollowContext)
+  const { unread } = item
+  return (
+    <Tooltip.Root disabled={!clipped}>
+      <Tooltip.Trigger
+        render={
+          <a
+            href={item.href}
+            aria-current={currentPage(item.current)}
+            onClick={followLink(item, afterFollow)}
+            data-active={
+              currentPage(item.current) !== undefined ? '' : undefined
+            }
+            className="relative flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-sm text-micro text-muted-foreground hover:bg-shell-hover data-active:bg-card data-active:text-foreground data-active:shadow-raised motion-safe:transition-colors motion-safe:duration-fast"
+          >
+            <Glyph name={item.icon} size="lg" />
+            {probe}
+            <span ref={room} className="w-14 truncate text-center">
+              {item.text}
+            </span>
+            {unread && unread.count > 0 && (
+              <span className="sr-only">{unread.label}</span>
+            )}
+            {unread && unread.count > 0 && (
+              <span className="absolute -top-1 -right-1 flex">
+                <CountBadge
+                  tone="destructive"
+                  count={unread.count}
+                  format={unread.format}
+                />
+              </span>
+            )}
+          </a>
+        }
+      />
+      {clipped && <TooltipPortal content={item.text} side="right" />}
+    </Tooltip.Root>
+  )
+}
+
+export function AppRail({
+  label,
+  home,
+  items,
+  endItems,
+  account,
+}: AppRailProps) {
+  const afterFollow = useContext(FollowContext)
+  return (
+    <nav
+      aria-label={label}
+      data-app-rail=""
+      className="flex h-full shrink-0 flex-col items-center gap-2 bg-shell py-3"
+    >
+      <a
+        aria-label={home.label}
+        aria-current={currentPage(home.current)}
+        href={home.href}
+        onClick={followLink(home, afterFollow)}
+        className="flex size-9 shrink-0 items-center justify-center rounded-sm hover:bg-shell-hover motion-safe:transition-colors motion-safe:duration-fast"
+      >
+        <Brand />
+      </a>
+      <PaneScroll>
+        <div className="flex flex-col items-center gap-2 py-2">
+          {items.map((item) => (
+            <RailLink key={item.id} item={item} />
+          ))}
+        </div>
+      </PaneScroll>
+      {endItems?.map((item) => (
+        <RailLink key={item.id} item={item} />
+      ))}
+      {account}
+    </nav>
+  )
+}

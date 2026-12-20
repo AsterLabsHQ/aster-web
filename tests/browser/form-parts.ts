@@ -13,6 +13,26 @@ export const formStories = {
   details: 'field--details',
 }
 export type FormState = keyof typeof formStories
+export async function expectScrim(page: Page) {
+  const scrim = page.locator('[data-overlay-host] .bg-scrim')
+  await expect(scrim).toBeVisible()
+  const color = await scrim.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--scrim)'
+    el.append(probe)
+    const paint = getComputedStyle(probe).color
+    probe.remove()
+    return paint
+  })
+  await expect(scrim).toHaveCSS('background-color', color)
+  await expect(scrim).toHaveCSS('opacity', '1')
+  expect(await scrim.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  })
+}
+
 export async function openForm(
   page: Page,
   storybook: string,

@@ -1,6 +1,7 @@
 import {
   brandAttributes,
   formHandler,
+  skipHref,
   timelineHandler,
   uiHandlers,
 } from '../deps/capabilities.mjs'
@@ -295,11 +296,11 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/detail-drawer.tsx' &&
       control?.from === './resize-handle' &&
       control.name === 'PaneHandle' &&
       name === 'side' &&
-      n?.value === 'start'
+      ((file === 'packages/ui/src/detail-drawer.tsx' && n?.value === 'start') ||
+        (file === 'packages/ui/src/app-shell.tsx' && n?.value === 'end'))
     )
       return
     if (
@@ -324,6 +325,38 @@ function literals(file, text) {
         (name === 'size' && ['xs', 'sm'].includes(n?.value)))
     )
       return
+    if (file === 'packages/ui/src/app-shell.tsx') {
+      if (tag.name === 'a' && name === 'href' && skipHref(file, n)) return
+      const root = binding(tag.object)
+      if (
+        root?.from === '@base-ui/react/drawer' &&
+        root.name === 'Drawer' &&
+        tag.property?.name === 'Root' &&
+        name === 'swipeDirection' &&
+        n?.value === 'left'
+      )
+        return
+    }
+    if (
+      file === 'packages/ui/src/app-rail.tsx' ||
+      file === 'packages/ui/src/sidebar.tsx'
+    ) {
+      if (
+        file === 'packages/ui/src/app-rail.tsx' &&
+        control?.from === './badge' &&
+        control.name === 'CountBadge' &&
+        name === 'tone' &&
+        n?.value === 'destructive'
+      )
+        return
+      if (
+        control?.from === './tooltip' &&
+        control.name === 'TooltipPortal' &&
+        name === 'side' &&
+        n?.value === 'right'
+      )
+        return
+    }
     if (file === 'packages/ui/src/breadcrumb.tsx') {
       if (
         tag.type === 'JSXIdentifier' &&
@@ -568,7 +601,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 136, literals)
+checkPairs('messages', 149, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

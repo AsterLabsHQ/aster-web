@@ -109,6 +109,12 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'details',
   ].map((state) => 'form-' + state + '-' + cell),
 )
+const appShell = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['workspace', 'drawer', 'long', 'states'].map(
+      (state) => 'app-shell-' + state + '-' + cell,
+    ),
+)
 const choices = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['sheet', 'settings', 'narrow', 'breadcrumb'].map(
     (state) => 'choice-' + state + '-' + cell,
@@ -149,6 +155,19 @@ const smokeProbes = [
     'scrolling',
     'board',
   ].map((name) => 'drawer ' + name + ' @smoke'),
+  ...[
+    'pressure',
+    'hints',
+    'links',
+    'skip',
+    'position',
+    'menu',
+    'resize',
+    'drawer',
+    'wide',
+    'fold',
+    'switcher',
+  ].map((name) => 'app shell ' + name + ' @smoke'),
   ...['pending', 'refusal', 'reason', 'radio', 'alignment', 'breadcrumb'].map(
     (name) => 'choice ' + name + ' @smoke',
   ),
@@ -437,6 +456,7 @@ const baselines = engines.flatMap((engine) => [
     ...drawer,
     ...viewQuery,
     ...forms,
+    ...appShell,
     ...choices,
     ...galleries,
     ...grid,
@@ -490,6 +510,7 @@ function plan(matrix) {
           ...drawer,
           ...viewQuery,
           ...forms,
+          ...appShell,
           ...choices,
           ...galleries,
           ...grid,
@@ -545,6 +566,7 @@ function comparisons(matrix, engine, spec) {
     drawer.includes(spec.title) ||
     viewQuery.includes(spec.title) ||
     forms.includes(spec.title) ||
+    appShell.includes(spec.title) ||
     choices.includes(spec.title) ||
     galleries.includes(spec.title) ||
     grid.includes(spec.title) ||
@@ -751,6 +773,7 @@ export function fixtures() {
               (grid.length +
                 timeline.length +
                 forms.length +
+                appShell.length +
                 choices.length +
                 toast.length +
                 drawer.length +
@@ -763,6 +786,7 @@ export function fixtures() {
             grid.length +
             timeline.length +
             forms.length +
+            appShell.length +
             choices.length +
             toast.length +
             drawer.length +

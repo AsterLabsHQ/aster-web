@@ -12,7 +12,8 @@ export const drawerPictures = [
 ] as const
 const desktop = { width: 1440, height: 800 }
 
-const body = (page: Page) => page.locator('[data-drawer-body]')
+const body = (page: Page) =>
+  page.locator('[data-detail-drawer] [data-pane-body]')
 const row = (grid: Locator, index: number) =>
   grid.locator('tr[data-index="' + String(index) + '"]')
 const title = (grid: Locator, index: number) =>

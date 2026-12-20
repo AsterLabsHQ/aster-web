@@ -21,6 +21,7 @@ export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
 import { Spinner } from './spinner'
+import { DialogScrim } from './scrim'
 import { useScope } from './scope'
 
 export { Scope } from './scope'
@@ -369,7 +370,7 @@ export function DialogFrame({
   const { host } = useScope()
   return (
     <BaseDialog.Portal container={host}>
-      <BaseDialog.Backdrop className="fixed inset-0 z-dialog bg-scrim transition-opacity duration-slow ease-enter data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast" />
+      <DialogScrim />
       <BaseDialog.Popup
         initialFocus={initialFocus}
         finalFocus={finalFocus}

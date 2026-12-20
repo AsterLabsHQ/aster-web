@@ -629,6 +629,7 @@ const defaults = {
   grow: 'flex-grow:1',
   'w-max': 'width:max-content',
   'min-w-max': 'min-width:max-content',
+  'max-w-max': 'max-width:max-content',
   'wrap-anywhere': 'overflow-wrap:anywhere',
   'transition-none': 'transition-property:none',
   visible: 'visibility:visible',

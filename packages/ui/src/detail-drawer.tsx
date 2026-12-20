@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { ScrollArea } from '@base-ui/react/scroll-area'
+import { PaneScroll } from './pane-scroll'
 import {
   useEffectEvent,
   useId,
@@ -32,24 +32,6 @@ export type DetailDrawerProps = {
     readonly resize: string
   }
   readonly children: ReactNode
-}
-
-function Body({ children }: { children: ReactNode }) {
-  return (
-    <ScrollArea.Root className="min-h-0 grow">
-      <ScrollArea.Viewport
-        data-drawer-body=""
-        className="h-full overscroll-contain focus-visible:-outline-offset-2"
-      >
-        <ScrollArea.Content data-drawer-content="">
-          {children}
-        </ScrollArea.Content>
-      </ScrollArea.Viewport>
-      <ScrollArea.Scrollbar className="flex w-2 justify-center">
-        <ScrollArea.Thumb className="w-1 rounded-xs bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover" />
-      </ScrollArea.Scrollbar>
-    </ScrollArea.Root>
-  )
 }
 
 export function DetailDrawer({
@@ -167,13 +149,14 @@ export function DetailDrawer({
                 <div id={pane} className="flex h-full min-w-0 flex-col">
                   <div
                     data-drawer-header=""
+                    data-pane-head=""
                     className="flex shrink-0 items-center gap-1 border-b px-5"
                   >
                     <div className="mr-2 min-w-0 grow">{breadcrumb}</div>
                     {actions}
                     <DrawerCloseIcon label={labels.close} />
                   </div>
-                  <Body key={itemKey}>{children}</Body>
+                  <PaneScroll key={itemKey}>{children}</PaneScroll>
                   {footer != null && footer !== false && (
                     <div data-drawer-footer="" className="shrink-0 border-t">
                       {footer}

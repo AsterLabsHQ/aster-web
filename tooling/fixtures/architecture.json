@@ -27,6 +27,44 @@
       "^<span onPointerDownCapture={pointerDown}/>)}"
     ]
   },
+  "packages/ui/src/app-shell.tsx": {
+    "prefix": "const page = 'content';\n",
+    "ARCH-NETWORK <a href={`#${page}`}/>": [
+      "^<a href={page}/>",
+      "^<a href={`/${page}`}/>",
+      "^<a href={`#${page}`} onClick={()=>{}}/>",
+      "^<div href={`#${page}`}/>"
+    ]
+  },
+  "packages/ui/src/app-rail.tsx": {
+    "prefix": "import {followLink as follow} from './nav-target'\n",
+    "ARCH-NETWORK function RailLink(item){return <a href={item.href} onClick={follow(item,null)}/>}": [
+      "function RailLink(item,follow){return ^<a href={item.href} onClick={follow(item,null)}/>}",
+      "function RailLink(item){return ^<a href={item.href} onClick={follow(item,null)} onKeyDown={()=>{}}/>}",
+      "function RailLink(item){return ^<a href={item.href} onClick={follow(item,null)} tabIndex={0}/>}",
+      "function RailLink(item){return ^<a href={item.href} onClick={follow(item,null)} role='button'/>}",
+      "function RailLink(item){return ^<div href={item.href} onClick={follow(item,null)}/>}"
+    ]
+  },
+  "packages/ui/src/sidebar.tsx": {
+    "prefix": "import {followLink} from './nav-target'\n",
+    "ARCH-NETWORK function SidebarItem(item){return <a href={item.href} onClick={followLink(item,null)}/>}": [
+      "function SidebarItem(item,other){return ^<a href={item.href} onClick={followLink(other,null)}/>}",
+      "function SidebarItem(item){return ^<a href={item.href} onClick={item.onFollow}/>}",
+      "function SidebarItem(item){return ^<a href={item.url} onClick={followLink(item,null)}/>}",
+      "function SidebarItem(item){return ^<a href={item.href} onClick={followLink(item,null)} {...item}/>}"
+    ]
+  },
+  "packages/ui/src/page-header.tsx": {
+    "prefix": "import {followLink} from './nav-target'\n",
+    "ARCH-NETWORK function PageHeader(){function revealTab(){}return <div data-header-tabs='' onFocus={revealTab}/>}": [
+      "function PageHeader(){function revealTab(){}return ^<div onFocus={revealTab}/>}",
+      "function PageHeader(other){function revealTab(){}return ^<div data-header-tabs='' onFocus={other}/>}",
+      "function PageHeader(){function revealTab(){}return ^<span data-header-tabs='' onFocus={revealTab}/>}",
+      "function Other(){function revealTab(){}return ^<div data-header-tabs='' onFocus={revealTab}/>}"
+    ],
+    "ARCH-NETWORK <h1/>": "function other(item){return ^<a href={item.href} onClick={followLink(item,null)}/>}"
+  },
   "packages/ui/src/breadcrumb.tsx": {
     "ARCH-NETWORK <ol><li/></ol>": ["^<ul/>", "^<dl/>"]
   },

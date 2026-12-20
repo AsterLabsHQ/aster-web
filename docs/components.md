@@ -207,19 +207,30 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 
 ### Shell
 
-| Component                                           | Purpose                                                         | Status  |
-| --------------------------------------------------- | --------------------------------------------------------------- | ------- |
-| `AppShell`                                          | Rail, sidebar, header and content grid with responsive collapse | batch 5 |
-| `Rail`, `RailItem`                                  | App rail with labelled icons and unread badge                   | batch 5 |
-| `Sidebar`, `NavSection`, `NavItem`, `SpaceSwitcher` | Space navigation                                                | batch 5 |
-| `PageHeader`                                        | Type icon, title, view tabs and actions                         | batch 5 |
-| `DetailDrawer`                                      | Floating detail panel with header actions and pinned footer     | done    |
+| Component                                                   | Purpose                                                     | Status |
+| ----------------------------------------------------------- | ----------------------------------------------------------- | ------ |
+| `AppShell`                                                  | [Rail, sidebar, header and content](app-shell.md)           | done   |
+| `AppRail`                                                   | App rail with labelled icons and unread badge               | done   |
+| `Sidebar`, `SidebarSection`, `SidebarItem`, `SpaceSwitcher` | Space navigation                                            | done   |
+| `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
+| `DetailDrawer`                                              | Floating detail panel with header actions and pinned footer | done   |
 
 ### DetailDrawer (`detail-drawer.tsx`)
 
 [Detail drawer](detail-drawer.md) defines the props and keyboard behavior. Use the APG dialog pattern with a modal focus trap only below `lg`. The list supplies its focus ref and keeps its own Escape. When the item changes, focus returns to the drawer and the new body starts at the top. Keep drafts by item in the caller.
 
 Tab reaches the left edge, which follows the APG window splitter pattern. Left widens and Right narrows by 8 px, or 32 px with Shift. Home and End set the minimum and maximum. Escape cancels a drag. Enter returns focus to the drawer instead of collapsing it because closing has its own button and restores the list.
+
+## App shell
+
+Use [the app shell](app-shell.md) for the frame around a page. Pass AppRail and the optional Sidebar as slots. AppShell places its children inside main. Keep the frame mounted across navigation. The caller supplies addresses, current links, section state, desktop width and drawer state.
+
+- AppRail and Sidebar use the APG link pattern. Give the two navigation landmarks distinct names. A plain click or Enter calls onFollow. Supply the full unread label and a CountBadge formatter. Only clipped labels get hints.
+- SidebarSection uses the APG disclosure pattern. Omit both open and onOpenChange for a fixed section. A folded section keeps the current SidebarItem. Its menu and link are separate tab stops.
+- SpaceSwitcher uses the APG menu button pattern. Pass a MenuRadioGroup with the current space and a MenuItem for all spaces.
+- AppShell uses the APG modal dialog pattern below md. Supply an IconButton in PageHeader to open it. Request focus on that button when opening so Escape can return to it.
+- The desktop sidebar uses the APG window splitter pattern. Tab reaches its end edge. Left and Right resize it by 8 px, or 32 px with Shift. Home and End set the limits. Enter ends resizing and keeps focus on the edge. The sidebar cannot collapse because its links must stay available.
+- PageHeader owns the only h1. For view tabs, wrap the header and its TabPanels in Tabs and pass the TabList to the header. The title shortens first. The tab list scrolls before the actions lose space.
 
 ## Batch 1 contracts
 

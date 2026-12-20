@@ -16,7 +16,7 @@ const activeTabGeometry = new Map([
 export const geometry = new Map([
   ['--row-h', ['size', 'h', 'min-h']],
   ['--transform-origin', ['origin']],
-  ['--anchor-width', ['min-w']],
+  ['--anchor-width', ['min-w', 'w']],
   ['--available-width', ['max-w']],
   ['--available-height', ['max-h']],
   ...activeTabGeometry,
@@ -157,7 +157,8 @@ export function utilityRule(token, rounded, context) {
     )
     if (!match || !geometry.get(match[2])?.includes(match[1]))
       return 'UI-ARBITRARY'
-    if (match[2] === '--anchor-width' && !context?.anchor) return 'UI-ARBITRARY'
+    if (match[2] === '--anchor-width' && context?.anchor !== match[1])
+      return 'UI-ARBITRARY'
     if (
       activeTabGeometry.has(match[2]) &&
       !(context?.file === 'packages/ui/src/tabs.tsx' && context?.tabsIndicator)

@@ -415,6 +415,84 @@ function gridMembers(file, source, checker) {
     ts.isIdentifier(node) &&
     ts.isIdentifier(id) &&
     checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
+  const header = file === 'packages/ui/src/page-header.tsx'
+  if (header || file === 'packages/ui/src/sidebar.tsx') {
+    function visitShell(attr) {
+      ts.forEachChild(attr, visitShell)
+      if (
+        !ts.isJsxAttribute(attr) ||
+        !attr.initializer ||
+        !ts.isJsxExpression(attr.initializer)
+      )
+        return
+      const value = attr.initializer.expression
+      if (!value) return
+      const tag = attr.parent.parent.tagName.getText()
+      const owner = enclosingFn(attr)
+      if (!owner || !ts.isFunctionDeclaration(owner)) return
+      const reveal =
+        !header &&
+        tag === 'a' &&
+        owner.name?.text === 'SidebarItem' &&
+        attr.name.getText() === 'ref' &&
+        ts.isConditionalExpression(value)
+      const tabs =
+        header &&
+        tag === 'div' &&
+        owner.name?.text === 'PageHeader' &&
+        attr.name.getText() === 'onFocus' &&
+        attr.parent.properties.some(
+          (p) =>
+            ts.isJsxAttribute(p) && p.name.getText() === 'data-header-tabs',
+        )
+      if (!reveal && !tabs) return
+      const handler = reveal ? value.whenTrue : value
+      if (!ts.isIdentifier(handler)) return
+      const fn = checker.getSymbolAtLocation(handler)?.valueDeclaration
+      if (!fn || !ts.isFunctionDeclaration(fn) || fn.parameters.length !== 1)
+        return
+      const param = fn.parameters[0].name
+      const receiver = directParam(param, fn, checker)
+      const first = fn.body?.statements[0]
+      if (
+        !receiver ||
+        isReassigned(receiver, fn, checker) ||
+        !first ||
+        !ts.isExpressionStatement(first)
+      )
+        return
+      const expr = first.expression
+      if (!ts.isCallExpression(expr) || expr.arguments.length !== 1) return
+      const arg = expr.arguments[0]
+      if (
+        ts.isPropertyAccessExpression(expr.expression) &&
+        expr.expression.name.text === 'scrollIntoView' &&
+        (tabs
+          ? enclosingFn(fn) === owner &&
+            access(expr.expression.expression, param, 'target')
+          : matches(expr.expression.expression, param)) &&
+        ts.isObjectLiteralExpression(arg) &&
+        arg.properties.length === (tabs ? 3 : 2)
+      ) {
+        const option = (name, value) =>
+          arg.properties.some(
+            (p) =>
+              ts.isPropertyAssignment(p) &&
+              p.name.getText() === name &&
+              ts.isStringLiteral(p.initializer) &&
+              p.initializer.text === value,
+          )
+        if (
+          option('block', 'nearest') &&
+          option('behavior', 'instant') &&
+          (!tabs || option('inline', 'nearest'))
+        )
+          approved.set(expr.expression, 'Element.scrollIntoView')
+      }
+    }
+    visitShell(source)
+    return approved
+  }
   if (file === 'packages/ui/src/node-flow-parts.tsx') {
     function visit(reveal) {
       if (!ts.isFunctionDeclaration(reveal) || reveal.name?.text !== 'reveal') {

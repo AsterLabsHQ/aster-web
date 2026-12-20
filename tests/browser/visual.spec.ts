@@ -11,6 +11,7 @@ import { confirmFlows, confirmPictures, confirmPicture } from './confirm-dialog'
 import { agentFlows, agentPictures, agentPicture } from './agent-run'
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
 import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
+import { appFlows, appPictures, appPicture, shellSheet } from './app-shell'
 import { choiceFlows, choicePictures, choicePicture } from './choice'
 import { toastFlows, toastPictures, toastPicture } from './toast'
 import {
@@ -21,6 +22,7 @@ import {
 } from './drawer'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
+  expectScrim,
   formFlows,
   formStories,
   openForm,
@@ -325,6 +327,7 @@ for (const dark of [false, true])
           await trigger.click()
           const dialog = page.getByRole('dialog')
           await expect(dialog).toBeVisible()
+          await expectScrim(page)
           await expect(
             scope.locator('[data-overlay-host] [role=dialog]'),
           ).toHaveCount(1)
@@ -436,6 +439,11 @@ for (const [name, run] of Object.entries(viewFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(appFlows)) {
+  storyTest('app shell ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(choiceFlows)) {
   storyTest('choice ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -488,7 +496,11 @@ for (const [theme, density, locale] of [
         await checkFonts(scope, scope)
         await afterFonts?.(page, state)
         const file = name + '.png'
-        await expect(page).toHaveScreenshot(file, {
+        const target =
+          subject === 'app-shell' && state === 'states'
+            ? await shellSheet(page)
+            : page
+        await expect(target).toHaveScreenshot(file, {
           maxDiffPixels: 0,
           threshold: 0,
         })
@@ -539,6 +551,7 @@ for (const [theme, density, locale] of [
   registerPictures('confirm', confirmPictures, confirmPicture)
   registerPictures('agent', agentPictures, agentPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
+  registerPictures('app-shell', appPictures, appPicture)
   registerPictures('choice', choicePictures, choicePicture)
   registerPictures('toast', toastPictures, toastPicture)
   registerPictures(

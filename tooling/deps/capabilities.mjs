@@ -62,6 +62,52 @@ const formTags = new Map([
   ['apps/storybook/src/field.stories.tsx', ['a']],
 ])
 
+export function skipHref(file, value) {
+  return (
+    file === 'packages/ui/src/app-shell.tsx' &&
+    value?.type === 'TemplateLiteral' &&
+    value.expressions.length === 1 &&
+    value.expressions[0].type === 'Identifier' &&
+    value.quasis[0].value.cooked === '#' &&
+    value.quasis[1].value.cooked === ''
+  )
+}
+
+function shellLink(file, opening, { binding, declaration }) {
+  const attributes = new Map()
+  for (const attr of opening.attributes) {
+    const name = attr.name?.name
+    if (
+      !name ||
+      attributes.has(name) ||
+      name === 'role' ||
+      name === 'tabIndex' ||
+      uiHandlers.has(name)
+    )
+      return false
+    attributes.set(name, attr.value?.expression)
+  }
+  const href = attributes.get('href')
+  if (skipHref(file, href)) return !attributes.has('onClick')
+  if (
+    file !== 'packages/ui/src/app-rail.tsx' &&
+    file !== 'packages/ui/src/sidebar.tsx'
+  )
+    return false
+  const click = attributes.get('onClick')
+  const helper = binding(click?.callee)
+  return (
+    href?.type === 'MemberExpression' &&
+    !href.computed &&
+    href.property.name === 'href' &&
+    declaration(href.object) !== undefined &&
+    click?.type === 'CallExpression' &&
+    helper?.from === './nav-target' &&
+    helper.name === 'followLink' &&
+    declaration(click.arguments[0]) === declaration(href.object)
+  )
+}
+
 export function timelineHandler(file, tag, name) {
   return (
     file === 'packages/ui/src/timeline-parts.tsx' &&
@@ -166,6 +212,24 @@ function scopeInput(opening, attr, { parent, declaration }) {
     (node) => node.type === 'FunctionDeclaration' && node.id.name === name,
   )
   return !!fn && declaration(attr.value?.expression) === fn.id.start
+}
+
+function headerTabFocus(opening, attr, { parent, declaration }) {
+  if (
+    attr.name.name !== 'onFocus' ||
+    !opening.attributes.some(
+      (a) => a.name?.name === 'data-header-tabs' && a.value?.value === '',
+    )
+  )
+    return false
+  let owner = parent(opening)
+  while (owner && !isFn(owner)) owner = parent(owner)
+  if (owner?.type !== 'FunctionDeclaration' || owner.id?.name !== 'PageHeader')
+    return false
+  const handler = owner.body.body.find(
+    (n) => n.type === 'FunctionDeclaration' && n.id.name === 'revealTab',
+  )
+  return !!handler && declaration(attr.value?.expression) === handler.id.start
 }
 
 function boardListAttribute(opening, attr, { parent, declaration }) {
@@ -1067,6 +1131,8 @@ export function capabilities(source, owner, receivers) {
       const tag =
         receivers?.get(n.start) ??
         (/^[a-z]/.test(n.name.name) ? n.name.name : constant(n.name)?.value)
+      const navigation =
+        tag === 'a' && n.name.name === 'a' && shellLink(file, n, bindings)
       if (tag !== undefined) {
         const grant = tags.get(tag)
         const list =
@@ -1075,6 +1141,7 @@ export function capabilities(source, owner, receivers) {
           tag === n.name.name &&
           (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
         if (
+          !navigation &&
           !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
           !(ui && tag === n.name.name && cardList(n, bindings, file)) &&
           !list &&
@@ -1086,6 +1153,7 @@ export function capabilities(source, owner, receivers) {
       }
       for (const attr of n.attributes) {
         if (brand.has(attr)) continue
+        if (navigation && ['href', 'onClick'].includes(attr.name.name)) continue
         if (
           file === 'apps/storybook/src/field.stories.tsx' &&
           tag === 'a' &&
@@ -1113,6 +1181,9 @@ export function capabilities(source, owner, receivers) {
             (file === 'packages/ui/src/board-parts.tsx' &&
               tag === 'div' &&
               boardListAttribute(n, attr, bindings)) ||
+            (file === 'packages/ui/src/page-header.tsx' &&
+              tag === 'div' &&
+              headerTabFocus(n, attr, bindings)) ||
             timelineHandler(file, tag, attr.name.name) ||
             formHandler(file, tag, attr.name.name) ||
             (file === 'packages/ui/src/textarea.tsx' &&
