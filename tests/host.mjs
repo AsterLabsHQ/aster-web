@@ -123,18 +123,25 @@ const edge = 'packages/ui/src/edge-scroll.ts'
 const flow = 'packages/ui/src/node-flow-parts.tsx'
 inputs.set(
   flow,
-  "import {useRef} from 'react';import {Tabs as T} from '@base-ui/react/tabs'\n",
+  "import {useRef} from 'react';import {ScrollArea as S} from '@base-ui/react/scroll-area'\n",
 )
-const revealTab =
-  'function FlowTab(){const tab=useRef<HTMLButtonElement>(null);function reveal(){^tab.current?.scrollIntoView({inline:"center",block:"nearest",behavior:"instant"})}return <T.Tab ref={tab}/>}'
+const reveal =
+  'function FlowFrame(){const viewport=useRef<HTMLDivElement>(null);function reveal(tab:HTMLButtonElement){const view=viewport.current;if(!view)return;const item=^tab.getBoundingClientRect();const frame=^view.getBoundingClientRect();^view.scrollBy(Math.round((^item.left+^item.right-^frame.left-^frame.right)/2),0)}return <S.Viewport ref={viewport}/>}'
+const centered = reveal.replaceAll('^', '')
 for (const bad of [
-  revealTab.replace('instant', 'smooth'),
-  revealTab.replace('T.Tab', 'T.Panel'),
-  revealTab.replace('FlowTab()', 'FlowTab(T:unknown)'),
-  revealTab.replace('reveal()', 'reveal(tab:{current:HTMLButtonElement})'),
-  revealTab.replace('return <T.Tab', '<button ref={tab}/>;return <T.Tab'),
+  reveal.replace('S.Viewport', 'S.Root'),
+  reveal.replace('FlowFrame()', 'FlowFrame(S:unknown)'),
+  reveal.replace('return <S.', '<div ref={viewport}/>;return <S.'),
+  reveal.replace('view.scrollBy', 'tab.scrollBy'),
+  reveal.replace('view.getBoundingClientRect', 'tab.getBoundingClientRect'),
+  reveal.replace(',0)', ',1)'),
+  reveal.replace('item.left', 'item.top'),
+  reveal.replace('frame.right', 'frame.width'),
+  reveal.replace('/2', '/3'),
+  reveal.replace('Math.round', 'Math.floor'),
+  reveal.replace('FlowFrame()', 'FlowFrame(Math:unknown)'),
 ])
-  pair(flow, revealTab.replace('^', ''), bad)
+  pair(flow, centered, bad)
 const boardParts = 'packages/ui/src/board-parts.tsx'
 inputs.set(
   boardParts,

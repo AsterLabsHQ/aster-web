@@ -104,6 +104,55 @@ async function scrolling(page: Page, book: string) {
   await selected(page, 'Stage 1')
 }
 
+async function isolatedScroll(page: Page, book: string) {
+  await open(page, book)
+  const release = tab(page, 'Release Pending')
+  // Keep the comment in place when the two cards have different heights.
+  await page.addStyleTag({
+    content: `
+      #storybook-root { height: 320px; overflow: auto }
+      #storybook-root > [lang] { min-height: 600px }
+    `,
+  })
+  await page.locator('#storybook-root').evaluate((drawer) => {
+    const comment = document.createElement('textarea')
+    comment.rows = 10
+    drawer.append(comment)
+    comment.focus()
+  })
+  const comment = page.getByRole('textbox')
+  const measure = await release.evaluateHandle((node) => {
+    const drawer = node.closest('#storybook-root')
+    const view = node.closest('[data-flow-viewport]')
+    if (!drawer || !view) throw Error('Missing workflow containers')
+    drawer.scrollTop = 400
+    return () => {
+      if (!node.isConnected || !view.isConnected || !drawer.isConnected)
+        throw Error('Workflow was replaced')
+      const box = node.getBoundingClientRect()
+      const frame = view.getBoundingClientRect()
+      return {
+        top: drawer.scrollTop,
+        left: view.scrollLeft,
+        visible: box.left >= frame.left && box.right <= frame.right,
+        above: frame.bottom < drawer.getBoundingClientRect().top,
+      }
+    }
+  })
+  const before = await measure.evaluate((read) => read())
+  expect(before).toMatchObject({ top: 400, visible: false, above: true })
+  await expect(comment).toBeFocused()
+  await expect(comment).toBeInViewport()
+  await release.evaluate((node: HTMLElement) => {
+    node.click()
+  })
+  await selected(page, 'Release')
+  await expect(comment).toBeFocused()
+  const after = await measure.evaluate((read) => read())
+  expect(after).toMatchObject({ top: before.top, visible: true, above: true })
+  expect(after.left).toBeGreaterThan(before.left)
+}
+
 async function selection(page: Page, book: string) {
   await open(page, book)
   const design = tab(page, 'Design review In progress')
@@ -204,40 +253,55 @@ async function wheel(page: Page, book: string) {
   expect(await frame.evaluate((el) => el.scrollLeft)).toBe(left)
 }
 
-async function motion(page: Page, book: string) {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await open(page, book)
-  const transitions = await page.evaluateHandle(async () => {
-    await Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((animation) => animation instanceof CSSTransition)
-        .map((animation) => animation.finished),
-    )
-    const seen = new Set<string>()
+async function motion(page: Page, book: string, reduce = false) {
+  await page.emulateMedia({
+    reducedMotion: reduce ? 'reduce' : 'no-preference',
+  })
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(window, { flowTransitions: seen })
     document.addEventListener('transitionrun', (event) => {
       const el = event.target
       if (!(el instanceof Element)) return
       if (el.hasAttribute('data-flow-mark'))
-        seen.add('mark ' + event.propertyName)
+        seen.push('mark ' + event.propertyName)
       if (el.hasAttribute('data-flow-panel'))
-        seen.add('panel ' + event.propertyName)
+        seen.push('panel ' + event.propertyName)
     })
-    return seen
   })
+  await open(page, book)
+  const transitions = () =>
+    page.evaluate(async () => {
+      await Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.finished),
+      )
+      return (
+        window as typeof window & { flowTransitions: string[] }
+      ).flowTransitions.sort()
+    })
+  expect(await transitions()).toEqual([])
   await action(page).click()
   await selected(page, 'Product review')
+  const marks = reduce ? ['mark opacity'] : ['mark opacity', 'mark scale']
+  await expect.poll(transitions).toEqual([...marks, 'panel opacity'])
+  await tab(page, 'Security review In progress').click()
+  await selected(page, 'Security review')
   await expect
-    .poll(() => transitions.evaluate((seen) => Array.from(seen).sort()))
-    .toEqual(['mark opacity', 'panel opacity'])
+    .poll(transitions)
+    .toEqual([...marks, 'panel opacity', 'panel opacity'])
 }
 
 export const workflowFlows = {
   scrolling,
+  isolatedScroll,
   selection,
   completion,
   unavailable,
   refusal,
   wheel,
   motion,
+  reducedMotion: (page: Page, book: string) => motion(page, book, true),
 }

@@ -69,16 +69,17 @@ The graph sits on `sunken` with a `border-subtle` border, `rounded-md` and 12 px
 - The selected node has the `selected` fill and a `selected-foreground` border for contrast. An active node keeps its thicker edge. The focus ring is the usual one. Selected, active and focused can all be true for one node, and each must stay visible.
 - Lines are 1 px `border-strong`. A line from or to a skipped node is dashed.
 - The hint of a node gives the name when it is cut, and the state.
-- **Motion.** When a node changes its state, the mark changes with a fade and a small scale over `duration-base`, and the border changes its color. The content of the card fades in over `duration-fast` when another node is selected. Reduced motion keeps only the fades.
+- **Motion.** The graph and card appear without motion. When a node changes its state, the mark changes with a fade and a small scale over `duration-base`, and the border changes its color. The content of the card fades in over `duration-fast` when another node is selected. Reduced motion keeps only the fades.
 
 ## Scrolling
 
-The graph scrolls sideways and never up or down. It opens with the selected node in the middle, as far as the ends allow, without an animation. A side with more content fades out over 24 px. A node that receives the focus or the selection comes into view together with its neighbors. A vertical wheel moves the page, not the graph.
+The graph scrolls sideways and never up or down. It opens with the selected node in the middle, as far as the ends allow, without an animation. A side with more content fades out over 24 px. A node that receives the focus or the selection comes into view together with its neighbors. Centering moves only the graph viewport. The page and drawer keep their positions unless the browser follows focus. A vertical wheel moves the page, not the graph.
 
 ## Keyboard and accessibility
 
 The graph uses the tabs of Base UI: a `tablist` named by `label`, one `tab` per node in reading order, column by column from top to bottom, and the card as the `tabpanel`.
 
+- Key each tab by node id so focus stays with the node when rows change.
 - The name of a tab is the name of the node with `stateText`. Its description is `follows` with the names of its direct predecessors. The lines are hidden from assistive technology.
 - `ArrowLeft`, `ArrowRight`, `Home` and `End` move the focus, `Enter` or `Space` selects. Selecting may load a form, so moving the focus does not select.
 - **A second press never completes the next node.** After a node is completed, the caller usually selects the next one. When `value` changes while the focus is inside the card, the focus goes to the tab of the new node. It does not stay on a button that now belongs to another node.
@@ -87,6 +88,7 @@ The graph uses the tabs of Base UI: a `tablist` named by `label`, one `tab` per 
 
 ```ts
 type NodeCardProps = {
+  readonly level?: 2 | 3 // defaults to 2
   readonly name: string
   readonly state: { readonly text: string; readonly hue: OptionHue }
   readonly note?: string // "Completed by Ava on Dec 12"
@@ -112,7 +114,7 @@ type NodeOwnersProps = {
 }
 ```
 
-- **Frame:** `card` with a border and `rounded-md`. The header is 44 px high with the name in `text-title-sm`, the state as a `Tag`, then the primary action and the menu at the end. The name is cut before anything else.
+- **Frame:** `card` with a border and `rounded-md`. The header is 44 px high with the name in `text-title-sm`, the state as a `Tag`, then the primary action and the menu at the end. The name is cut before anything else. Use level 3 below the item heading in the drawer.
 - **At most one primary button.** A node that the person cannot complete has none, and `note` or `blocked` says why.
 - **`unavailable`** keeps the button in place and focusable, marks it with `aria-disabled`, and gives the reason as its hint and description. A button that vanishes or stays silent teaches nothing.
 - **`pending`** shows a spinner in the button, keeps its width and the focus, and ignores further presses.
@@ -124,5 +126,5 @@ type NodeOwnersProps = {
 
 - **Stories `UI/Workflow`:** `Flow` with the workflow of a requirement (a line, three parallel reviews, development, test, release), where "Complete node" goes to a delayed answer and the next node opens. One node asks for a reviewer first (`unavailable`), one refuses after the press and shows a toast. `Branches` with a skipped branch, an edge that passes two columns, a late node, a milestone and two active nodes. `Large` with 50 nodes. `Cards` with every state of the card.
 - **Unit tests of the layout:** many generated workflows of up to 50 nodes, each checked for the rules above: every edge leads to the right, no two nodes and no line and node share a place, the same input gives the same output, and never more crossings than the order of the definition has. A few written cases pin exact results.
-- **Browser flows:** the opening position, keys and their scrolling, selecting by pointer and keys, the focus after completing, a double press on "Complete node" sends one request, `unavailable` by pointer and keyboard, a vertical wheel over the graph, reduced motion.
+- **Browser flows:** the opening position, selection inside a scrolled drawer, motion on changes only, keys and their scrolling, selecting by pointer and keys, the focus after completing, a double press on "Complete node" sends one request, `unavailable` by pointer and keyboard, a vertical wheel over the graph, reduced motion.
 - **Pictures** in both themes: `Flow` at 580 px, `Branches`, `Cards`, `Flow` at 320 px.

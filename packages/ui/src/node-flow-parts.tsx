@@ -8,6 +8,7 @@ import {
   Fragment,
   createContext,
   useContext,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -29,9 +30,20 @@ export type FlowNodeData = {
   readonly milestone?: boolean
 }
 
-const selection = createContext<string | null>(null)
-const listWidth = createContext(0)
-const returnFocus = createContext(false)
+type FlowControls = readonly [
+  value: string,
+  width: number,
+  restore: boolean,
+  center: (tab: HTMLButtonElement) => void,
+]
+const FlowContext = createContext<FlowControls | null>(null)
+
+// Only replacements of the keyed child get a starting style.
+function useChanged(value: string) {
+  const [initial, setInitial] = useState<string | null>(value)
+  if (initial !== null && initial !== value) setInitial(null)
+  return initial === null
+}
 
 export function FlowFrame({
   label,
@@ -49,6 +61,19 @@ export function FlowFrame({
   const { widths, report } = useMeasurements<number>()
   const watch = useWidth(0, report)
   const width = widths.get(0) ?? 0
+  const viewport = useRef<HTMLDivElement>(null)
+  function reveal(tab: HTMLButtonElement) {
+    const view = viewport.current
+    if (!view) return
+    const item = tab.getBoundingClientRect()
+    const frame = view.getBoundingClientRect()
+    // Some engines truncate fractional scroll distances.
+    view.scrollBy(
+      Math.round((item.left + item.right - frame.left - frame.right) / 2),
+      0,
+    )
+  }
+  const changed = useChanged(value)
   const [focused, setFocused] = useState<string>()
   function change(next: string | null) {
     if (next !== null) onValueChange(next)
@@ -68,6 +93,7 @@ export function FlowFrame({
         className="min-w-0 rounded-md border border-border-subtle bg-sunken"
       >
         <ScrollArea.Viewport
+          ref={viewport}
           tabIndex={-1}
           data-flow-viewport=""
           className="rounded-md"
@@ -79,13 +105,9 @@ export function FlowFrame({
               aria-label={label}
               className="flex w-max px-3 py-2"
             >
-              <listWidth.Provider value={width}>
-                <selection.Provider value={value}>
-                  <returnFocus.Provider value={restore}>
-                    {children}
-                  </returnFocus.Provider>
-                </selection.Provider>
-              </listWidth.Provider>
+              <FlowContext.Provider value={[value, width, restore, reveal]}>
+                {children}
+              </FlowContext.Provider>
             </BaseTabs.List>
           </ScrollArea.Content>
         </ScrollArea.Viewport>
@@ -97,7 +119,7 @@ export function FlowFrame({
         className="mt-3 min-w-0"
       >
         <Fragment key={value}>
-          <div data-flow-panel="">{panel}</div>
+          <div data-flow-panel={changed}>{panel}</div>
         </Fragment>
       </BaseTabs.Panel>
     </Tabs>
@@ -157,22 +179,20 @@ export function FlowTab({
 }) {
   const { state } = node
   const tab = useRef<HTMLButtonElement>(null)
-  const context = useContext(selection)
-  const width = useContext(listWidth)
-  const selected = context === node.id
-  const restore = useContext(returnFocus)
+  const context = useContext(FlowContext)
+  if (!context) throw Error('FLOW_FRAME_REQUIRED')
+  const [value, width, restore, center] = context
+  const selected = value === node.id
+  const changed = useChanged(state)
   const id = useId()
   function reveal() {
-    tab.current?.scrollIntoView({
-      inline: 'center',
-      block: 'nearest',
-      behavior: 'instant',
-    })
+    if (tab.current) center(tab.current)
   }
+  const centerSelected = useEffectEvent(reveal)
   useLayoutEffect(() => {
     if (!selected) return
     if (restore) tab.current?.focus()
-    reveal()
+    else centerSelected()
   }, [selected, restore, width])
   return (
     <div className="flex h-8.5 max-w-40 items-center">
@@ -189,9 +209,9 @@ export function FlowTab({
             />
           }
         >
-          <Fragment key={node.state}>
+          <Fragment key={state}>
             <span
-              data-flow-mark=""
+              data-flow-mark={changed}
               className="flex size-3 shrink-0 items-center justify-center"
             >
               <Mark node={node} />

@@ -135,11 +135,11 @@ The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's 
 
 The graph follows APG Tabs with manual activation. Left and Right move in column order. Home and End go to the ends. Enter or Space selects. If the selection changes while focus is in the panel, focus moves to the new tab to prevent a repeated press on the next action.
 
-`FlowFrame` owns the scroll area, tab list and panel. `FlowColumn` centers rows. `FlowLine` joins rows in half-row steps or crosses a reserved slot. `FlowTab` shows the mark, name and hint. Use `NodeFlow` to compose these parts.
+`FlowFrame` owns the scroll area, tab list and panel. It centers a tab by scrolling only the graph sideways. The first paint is still. Marks animate on state changes and the card fades on selection changes. `FlowColumn` centers rows. `FlowLine` joins rows in half-row steps or crosses a reserved slot. `FlowTab` shows the mark, name and hint. Use `NodeFlow` to compose these parts.
 
 ### NodeCard and NodeOwners
 
-`NodeCard` takes a name, state tag, optional note, blocker, primary action and menu. The name truncates first. Its tab hint gives the full name and state. Omit the action when the user cannot complete this node. While a request runs, set `action.pending` to the spinner label. For a missing prerequisite, set `action.unavailable` to the reason. Both keep the button focusable and ignore presses.
+`NodeCard` takes a name, state tag, optional note, blocker, primary action and menu. The heading defaults to level 2. Set `level={3}` under the item title in a drawer. The name truncates first. Its tab hint gives the full name and state. Omit the action when the user cannot complete this node. While a request runs, set `action.pending` to the spinner label. For a missing prerequisite, set `action.unavailable` to the reason. Both keep the button focusable and ignore presses.
 
 Pass a `FieldList` as children. In an owner field, give `NodeOwners` a list of ids and people, optional confirmation text per person and an empty label. Supply progress only when everyone must confirm. UI/Workflow shows the four examples and a delayed response.
 

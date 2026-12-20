@@ -53,9 +53,10 @@ export function NodeFlow({
   function slotView(slot: Slot, row: number) {
     if ('edge' in slot)
       return <FlowLine key={row} dashed={skipped(slot.edge)} />
+    // A numeric id must stay distinct from a line's row key.
     return (
       <FlowTab
-        key={row}
+        key={JSON.stringify(slot.id)}
         node={get(slot.id)}
         description={description(slot.id)}
       />

@@ -3,6 +3,7 @@ import { Check, Clock } from '@aster/ui/icons'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { Fragment, useId, type ReactNode } from 'react'
 import { CellAvatar, type GridPerson } from './cell-value'
+import { SectionTitle } from './block'
 import { button } from './controls'
 import { Spinner } from './spinner'
 import { Tag } from './tag'
@@ -10,6 +11,7 @@ import { TooltipPortal } from './tooltip'
 
 export type NodeCardProps = {
   readonly name: string
+  readonly level?: 2 | 3
   readonly state: { readonly text: string; readonly hue: OptionHue }
   readonly note?: string | undefined
   readonly blocked?: string | undefined
@@ -79,6 +81,7 @@ function NodeAction({
 
 export function NodeCard({
   name,
+  level = 2,
   state,
   note,
   blocked,
@@ -89,7 +92,9 @@ export function NodeCard({
   return (
     <div className="min-w-0 rounded-md border border-border bg-card px-3 text-card-foreground">
       <div className="flex h-control-xl items-center gap-2">
-        <h2 className="min-w-0 truncate text-title-sm">{name}</h2>
+        <SectionTitle level={level}>
+          <span className="block truncate">{name}</span>
+        </SectionTitle>
         <span className="flex shrink-0 grow">
           <Tag hue={state.hue}>{state.text}</Tag>
         </span>

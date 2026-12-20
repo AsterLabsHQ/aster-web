@@ -56,12 +56,12 @@
     transition-duration: var(--aster-transition-duration-base);
   }
   @starting-style {
-    [data-flow-panel],
-    [data-flow-mark] {
+    [data-flow-panel='true'],
+    [data-flow-mark='true'] {
       opacity: 0;
     }
     @media (prefers-reduced-motion: no-preference) {
-      [data-flow-mark] {
+      [data-flow-mark='true'] {
         scale: 0.85;
       }
     }

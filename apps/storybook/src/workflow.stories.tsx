@@ -178,7 +178,7 @@ function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
               ? 'green'
               : 'gray',
       },
-      ...(state === 'active' && !large ? { action } : {}),
+      ...(state === 'active' ? { action } : {}),
       ...(id === 'development' && !branches
         ? { blocked: t('flowBlocked') }
         : {}),
@@ -210,16 +210,14 @@ function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
           }
         : {}),
     }
-    return (
-      <NodeCard
-        name={info.name}
-        state={info.state}
-        action={info.action}
-        note={info.note}
-        blocked={info.blocked}
-        menu={info.menu}
-      >
-        {large ? (
+    if (large)
+      return (
+        <NodeCard
+          level={3}
+          name={info.name}
+          state={info.state}
+          note={info.note}
+        >
           <FieldList>
             {nodes.map((stage) => (
               <Field
@@ -231,10 +229,19 @@ function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
               </Field>
             ))}
           </FieldList>
-        ) : (
-          state === 'active' && (
-            <Owners empty={id === 'security'} single={id === 'product'} />
-          )
+        </NodeCard>
+      )
+    return (
+      <NodeCard
+        name={info.name}
+        state={info.state}
+        action={info.action}
+        note={info.note}
+        blocked={info.blocked}
+        menu={info.menu}
+      >
+        {state === 'active' && (
+          <Owners empty={id === 'security'} single={id === 'product'} />
         )}
       </NodeCard>
     )
@@ -305,7 +312,7 @@ export const Flow: Story = {
     await waitFor(async () => {
       await expect(canvas.getByRole('tab', { selected: true })).toHaveFocus()
     })
-    await expect(canvas.getByRole('heading')).toHaveTextContent(
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
       /Product review|产品评审/,
     )
   },
@@ -327,7 +334,9 @@ export const Large: Story = {
     await canvas.findByRole('tablist')
     await userEvent.tab()
     await userEvent.keyboard('{End}{Enter}')
-    await expect(canvas.getByRole('heading')).toHaveTextContent('50')
+    await expect(canvas.getByRole('heading', { level: 3 })).toHaveTextContent(
+      '50',
+    )
   },
 }
 export const Cards: Story = {
