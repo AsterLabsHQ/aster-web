@@ -375,16 +375,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 
 ### Workflow node graph
 
-- Nodes are pills: `rounded-full`, height 26 and `text-caption`. 1 px `border-strong` connectors join them.
-- Parallel branches stack vertically between two bracket lines.
-- The graph scrolls horizontally inside `sunken`.
-- Node states:
-  - pending: a `border-strong` border and a gray dot;
-  - current: a 1.5 px `primary` border, weight 500, and a dot in the node's status hue;
-  - done: a check.
-- The current node card follows the graph:
-  - Header: the node name, its status tag, the primary "完成节点" action and more actions.
-  - Body: the owner, the schedule and the dependencies, as fields.
+- The graph of a work item's workflow stands on `sunken` at the top of the drawer. Nodes are pills of 26 px height in `text-caption`, joined by 1 px `border-strong` lines. Parallel branches stack. It scrolls sideways only.
+- A state shows in the border and in a mark before the name, never in the position. The current node has the only `primary` border.
+- The card of the selected node follows the graph: the name, its state, one primary action such as "完成节点" and more actions in the header, then the owners, the schedule and the dependencies as fields.
+- [The workflow](node-flow.md) specifies the layout, the states, the keys and the card.
 
 ### View filters
 
