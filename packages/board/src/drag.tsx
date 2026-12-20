@@ -16,6 +16,8 @@ import {
   type WindowOffsets,
 } from '@aster/grid'
 import {
+  commonOrigin,
+  targetReason,
   dragValid,
   dropAt,
   waitingMove,
@@ -24,7 +26,8 @@ import {
   type Projection,
   type Waiting,
 } from './moving'
-import type { BoardMove, BoardCard } from './types'
+import type { BoardMove, BoardCard, BoardLane, BoardList } from './types'
+import { listKey, listOf, listCount } from './lists'
 import { boardGesture } from './gesture'
 import type { Active } from './model'
 
@@ -52,7 +55,6 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
   }
   return (
     <>
-      {hit && <BoardIndicator ref={ref(hit.box)} sorted={hit.box.height > 0} />}
       <BoardPicture
         ref={ref(point)}
         card={card}
@@ -67,6 +69,7 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
         unassignedLabel={original.labels.unassigned}
         hint={hint}
       />
+      {hit && <BoardIndicator ref={ref(hit.box)} sorted={hit.box.height > 0} />}
     </>
   )
 }
@@ -80,7 +83,45 @@ type Layout = {
   expanded: number
   collapsed: number
   header: number
+  laneHeader: number
+  inset: number
   gap: number
+}
+
+function laneAt(
+  store: Store,
+  lanes: readonly BoardLane[],
+  y: number,
+  layout: Layout,
+) {
+  // The active lane can be mounted far outside the contiguous window.
+  let start = -Infinity
+  let id: string | undefined
+  for (const [key, element] of store.lanes) {
+    const top = corner(element).y
+    if (top <= y && top > start) {
+      start = top
+      id = key
+    }
+  }
+  if (id === undefined) return
+  const index = lanes.findIndex((lane) => lane.id === id)
+  if (index < 0) return
+  const lane = lanes.at(index)
+  if (!lane) return
+  const next = lanes.at(index + 1)
+  const following = next && store.lanes.get(next.id)
+  const top = start + layout.laneHeader
+  let bottom = top
+  if (following) bottom = corner(following).y - layout.inset
+  else if (!lane.collapsed) {
+    for (const columnId of store.columns.keys()) {
+      const track = store.tracks.get(listKey({ columnId, laneId: id }))
+      if (track) bottom = Math.max(bottom, top + track.height())
+    }
+  }
+  if (y >= bottom) return
+  return { lane, top, bottom }
 }
 
 export function useDrag(
@@ -102,8 +143,16 @@ export function useDrag(
     expanded,
     collapsed,
     header,
+    laneHeader,
     gap,
   } = layout
+  function originOf(action: Action) {
+    return commonOrigin(
+      action.ids,
+      (id) => board.locateCard(id) ?? action.original.locateCard(id),
+    )
+  }
+  const own: Partial<BoardList> = active ? originOf(active) : {}
   function sample(dx: number, dy: number) {
     const press = store.press()
     const action = store.action()
@@ -111,63 +160,91 @@ export function useDrag(
     if (!node || !point || !press || !action || action.menu || !moving)
       return false
     if (dx) axis.scrollToOffset(offsets.getSnapshot() + dx)
+    if (dy) store.scrollY(dy)
     const local = boardPosition(node, point.x, point.y)
-    const column =
+    const inside =
       local.x >= 0 && local.x <= width && local.y >= 0 && local.y <= height
-        ? columns.find((c) => {
-            const el = store.columns.get(c.id)
-            if (!el) return false
-            const x = boardPosition(el, point.x, point.y).x
-            return x >= 0 && x < (c.collapsed ? collapsed : expanded)
-          })
+    const column = inside
+      ? columns.find((c) => {
+          const el = store.columns.get(c.id)
+          if (!el) return false
+          const x = boardPosition(el, point.x, point.y).x
+          return x >= 0 && x < (c.collapsed ? collapsed : expanded)
+        })
+      : undefined
+    const row =
+      inside && board.lanes && local.y >= header
+        ? laneAt(store, board.lanes, point.y, layout)
         : undefined
-    store.hover(
+    const lane = row?.lane
+    store.hoverColumn(
       column?.collapsed === true ? column.id : undefined,
       board.onColumnToggle,
     )
-    const allowed = column && store.targets()?.get(column.id)
+    store.hoverLane(
+      lane?.collapsed === true ? lane.id : undefined,
+      board.onLaneToggle,
+    )
+    const target = lane ? { laneId: lane.id } : {}
+    const to = column ? { columnId: column.id, ...target } : undefined
     let hint = !action.ids.length
       ? board.labels.loading
-      : allowed !== undefined && allowed !== 'allowed'
-        ? allowed.reason
-        : undefined
+      : targetReason(
+          store.targets(),
+          to ?? target,
+          action === active ? own : originOf(action),
+        )
     let hit: Hit | undefined
-    if (column && !column.collapsed && hint === undefined) {
-      const id = column.id
-      const el = store.columns.get(id)
-      const track = store.tracks.get(id)
-      if (dy) track?.scroll(dy)
-      if (el) {
+    if (
+      column &&
+      !column.collapsed &&
+      to &&
+      hint === undefined &&
+      (!board.lanes || (row && !row.lane.collapsed))
+    ) {
+      const track = store.tracks.get(listKey(to))
+      if (dy && !row) track?.scroll(dy)
+      const el = store.columns.get(column.id)
+      const count = listCount(board, to)
+      if (el && count !== undefined) {
         const { x, y } = corner(el)
+        const top = point.y - local.y
+        const visibleStart = top + header + laneHeader
+        const visibleEnd = top + height
         if (moving.order === 'sorted') {
-          hit = {
-            id,
-            box: { x, y, width: expanded, height },
-            place: { kind: 'sorted' },
+          const start = row ? Math.max(row.top, visibleStart) : y
+          const end = row ? Math.min(row.bottom, visibleEnd) : y + height
+          if (start < end) {
+            hit = {
+              to,
+              box: { x, y: start, width: expanded, height: end - start },
+              place: { kind: 'sorted' },
+            }
+            hint = moving.labels.sortedBy
           }
-          hint = moving.labels.sortedBy
-        } else if (!column.count) {
+        } else if (!count) {
           hit = {
-            id,
-            box: { x, y: y + header, width: expanded, height: 0 },
+            to,
+            box: { x, y: row?.top ?? y + header, width: expanded, height: 0 },
             place: { kind: 'start' },
           }
         } else if (track) {
           const origin = corner(track.node)
           const drop = dropAt(
-            track.items.map((item) => ({
+            track.items().map((item) => ({
               index: item.index,
               start: item.start,
               end: item.end - gap,
             })),
             point.y - origin.y,
-            column.count,
-            (i) => board.getCard(id, i)?.id,
+            count,
+            (i) => board.getCard(to, i)?.id,
             action.members,
+            track.shown,
           )
           if (drop)
             hit = {
-              id,
+              to,
               box: {
                 x: origin.x,
                 y: origin.y + drop.line,
@@ -177,13 +254,29 @@ export function useDrag(
               place: drop.place,
             }
         }
+        if (
+          row &&
+          hit &&
+          hit.box.y < visibleStart &&
+          (hit.place.kind === 'start' || hit.place.kind === 'end')
+        ) {
+          hit = { ...hit, box: { ...hit.box, y: visibleStart } }
+        }
+        if (
+          row &&
+          hit &&
+          (hit.box.y < visibleStart ||
+            hit.box.y >= visibleEnd ||
+            hit.box.y > row.bottom)
+        )
+          hit = undefined
       }
     }
     if (
       hit &&
       sameOrder(board, {
         cardIds: action.ids,
-        toColumn: hit.id,
+        to: hit.to,
         place: hit.place,
       })
     ) {
@@ -204,7 +297,12 @@ export function useDrag(
   }
   const edge = useEdgeScroll(
     node,
-    { left: 0, top: header, width, height: height - header },
+    {
+      left: 0,
+      top: header + laneHeader,
+      width,
+      height: height - header - laneHeader,
+    },
     sample,
   )
   function cancel() {
@@ -224,7 +322,9 @@ export function useDrag(
       (active.menu &&
         (!anchor ||
           !columns.some((c) => c.id === anchor.columnId && !c.collapsed) ||
-          board.getCard(anchor.columnId, anchor.index)?.id !==
+          (board.lanes !== undefined &&
+            !board.lanes.some((l) => l.id === anchor.laneId && !l.collapsed)) ||
+          board.getCard(listOf(anchor), anchor.index)?.id !==
             active.card.id)) ||
       (active.ids.length > 0 && !dragValid(board, active.ids, active.original)))
   if (invalid) {
@@ -290,7 +390,7 @@ export function useDrag(
       !dragValid(board, move.cardIds, action.original)
     )
       return
-    const destination = columns.find((c) => c.id === move.toColumn)
+    const destination = columns.find((c) => c.id === move.to.columnId)
     if (!destination || sameOrder(board, move)) return
     if (destination.collapsed) board.onColumnToggle(destination.id)
     submit({
@@ -315,24 +415,14 @@ export function useDrag(
   }
   function reason(id: string) {
     if (active?.menu === true && !active.ids.length) return board.labels.loading
-    const target = targets?.get(id)
-    return target === 'allowed' ? undefined : target?.reason
+    return targetReason(targets, { columnId: id }, own)
   }
   const manual = moving?.order === 'manual'
   const menu: BoardMoveMenu | undefined =
     active?.menu === true && moving
       ? {
           label: moving.labels.moveTo,
-          current:
-            anchor &&
-            active.ids.length &&
-            active.ids.every(
-              (id) =>
-                (board.locateCard(id) ?? active.original.locateCard(id))
-                  ?.columnId === anchor.columnId,
-            )
-              ? anchor.columnId
-              : undefined,
+          current: own.columnId,
           columns,
           reason,
           up: manual ? moving.labels.up : undefined,
@@ -346,7 +436,7 @@ export function useDrag(
             cancel()
             send(active, {
               cardIds: active.ids,
-              toColumn: id,
+              to: { columnId: id },
               place: { kind: manual ? 'start' : 'sorted' },
             })
           },
@@ -372,6 +462,10 @@ export function useDrag(
     menu,
     menuId: active?.menu === true ? active.card.id : undefined,
     dragging: active && !active.menu ? active.members : undefined,
+    forbiddenLane: (laneId: string) =>
+      !!active &&
+      !active.menu &&
+      targetReason(targets, { laneId }, own) !== undefined,
     forbidden: (id: string) =>
       !!active && !active.menu && reason(id) !== undefined,
     key(key: string, alt: boolean, card: BoardCard | undefined) {

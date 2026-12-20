@@ -300,6 +300,16 @@
     ]
   },
   "packages/ui/src/board-parts.tsx": {
+    "UI-DATA-SURFACE export function BoardLaneFrame(){return <div data-board-lane-actions='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardLaneFrame(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardLaneFrame(){return <div data-board-lane-actions='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardCell(){return <div data-board-lane-actions='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ],
+    "UI-DATA-SURFACE export function BoardCell(){return <div data-board-cell='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardCell(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardCell(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-transform'/>}",
+      "export function Card(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ],
     "UI-VARIANT import {popupSurface} from './popup-surface';function MoveMenu(){return <div className={popupSurface({kind:'menu'})}/>}": "import {popupSurface} from './popup-surface';function MoveMenu(){return <div ^className={popupSurface({kind:'unknown'})}/>}",
     "UI-DATA-SURFACE function MoveMenu(){return <div className='motion-safe:transition-opacity'/>}": "function Card(){return <div ^className='motion-safe:transition-opacity'/>}",
     "UI-DATA-SURFACE export function BoardColumnFrame(){return <div data-forbidden='' className='motion-safe:transition-opacity'/>}": [

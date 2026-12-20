@@ -93,9 +93,9 @@ it('reports changes independently and resets for another result', () => {
   send('a', null, 30, report)
   rangeReporter()('a', null, 30, report)
   expect(report.mock.calls).toEqual([
-    ['a', 0, 13],
-    ['b', 0, 13],
-    ['a', 0, 0],
-    ['a', 0, 0],
+    [{ columnId: 'a' }, 0, 13],
+    [{ columnId: 'b' }, 0, 13],
+    [{ columnId: 'a' }, 0, 0],
+    [{ columnId: 'a' }, 0, 0],
   ])
 })

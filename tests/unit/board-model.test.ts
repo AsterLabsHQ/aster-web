@@ -4,7 +4,11 @@ import {
   reconcileActive,
   cardInterval,
 } from '../../packages/board/src/model'
-import type { BoardColumn, BoardCard } from '../../packages/board/src/types'
+import type {
+  BoardColumn,
+  BoardCard,
+  BoardList,
+} from '../../packages/board/src/types'
 
 const inbox: BoardColumn = {
   id: 'inbox',
@@ -14,7 +18,7 @@ const inbox: BoardColumn = {
   addable: true,
 }
 const done = { ...inbox, id: 'done', title: 'Done', count: 4 }
-function getCard(column: string, index: number): BoardCard {
+function getCard({ columnId: column }: BoardList, index: number): BoardCard {
   const id = column + String(index)
   return { id, key: id, title: id, type: 'task', facts: [] }
 }
@@ -35,10 +39,10 @@ describe('board selection', () => {
         ids: ['inbox2', 'inbox3', 'inbox4', 'inbox5'],
       })
       expect(read.mock.calls).toEqual([
-        ['inbox', 2],
-        ['inbox', 3],
-        ['inbox', 4],
-        ['inbox', 5],
+        [{ columnId: 'inbox' }, 2],
+        [{ columnId: 'inbox' }, 3],
+        [{ columnId: 'inbox' }, 4],
+        [{ columnId: 'inbox' }, 5],
       ])
     }
   })
@@ -54,7 +58,7 @@ describe('board selection', () => {
   })
 
   it('requests the entire interval when a card is missing', () => {
-    const read = vi.fn((column: string, index: number) =>
+    const read = vi.fn((column: BoardList, index: number) =>
       index === 3 ? undefined : getCard(column, index),
     )
     expect(cardInterval(target, initial, read)).toEqual({
@@ -63,8 +67,8 @@ describe('board selection', () => {
       ids: undefined,
     })
     expect(read.mock.calls).toEqual([
-      ['inbox', 2],
-      ['inbox', 3],
+      [{ columnId: 'inbox' }, 2],
+      [{ columnId: 'inbox' }, 3],
     ])
   })
 })
@@ -91,7 +95,8 @@ describe('active card', () => {
     const unknown = vi.fn(() => undefined)
     const waiting = reconcileActive(initial, [inbox], () => undefined, unknown)
     expect(waiting).toEqual({ ...initial, id: undefined })
-    const next = (column: string, index: number) => getCard(column, index + 1)
+    const next = (column: BoardList, index: number) =>
+      getCard(column, index + 1)
     expect(reconcileActive(waiting, [inbox], next, unknown)).toEqual({
       ...initial,
       id: 'inbox3',
@@ -127,7 +132,8 @@ describe('active card', () => {
 
   it('takes the replacement, or the new last card when the old position is gone', () => {
     const columns = [inbox, { ...done, collapsed: true }]
-    const next = (column: string, index: number) => getCard(column, index + 1)
+    const next = (column: BoardList, index: number) =>
+      getCard(column, index + 1)
     expect(
       reconcileActive(initial, columns, next, () => ({
         columnId: 'done',

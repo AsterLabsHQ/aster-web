@@ -4,6 +4,7 @@ import type {
   FilterPeriod,
 } from '../../packages/view-query/src/model'
 import {
+  boardListKey,
   boardRequests,
   boardResult,
   evaluate,
@@ -360,17 +361,31 @@ it('serves exact independent board windows in field order with empty statuses', 
     { id: 'done', title: 'Done', count: 1 },
     { id: 'active', title: 'Active', count: 2 },
   ])
-  expect(result.read('active', 1, 2)).toEqual([sample])
-  expect(result.read('done', 0, 1)).toEqual([other])
-  expect(result.read('active', 0, 0)).toEqual([])
+  const active = { columnId: 'active' }
+  const done = { columnId: 'done' }
+  expect(result.read(active, 1, 2)).toEqual([sample])
+  expect(result.read(done, 0, 1)).toEqual([other])
+  expect(result.read(active, 0, 0)).toEqual([])
   const windows = new Map([
-    ['active', new Map(result.read('active', 1, 2).map((row) => [1, row]))],
-    ['done', new Map(result.read('done', 0, 1).map((row) => [0, row]))],
+    [
+      boardListKey(active),
+      {
+        list: active,
+        cards: new Map(result.read(active, 1, 2).map((row) => [1, row])),
+      },
+    ],
+    [
+      boardListKey(done),
+      {
+        list: done,
+        cards: new Map(result.read(done, 0, 1).map((row) => [0, row])),
+      },
+    ],
   ])
   expect(locateCard(windows, '4')).toBeUndefined()
   expect(locateCard(windows, '1')).toEqual({ columnId: 'active', index: 1 })
   expect(locateCard(windows, '2')).toEqual({ columnId: 'done', index: 0 })
-  windows.delete('active')
+  windows.delete(boardListKey(active))
   expect(locateCard(windows, '1')).toBeUndefined()
   expect(
     boardResult(source, { ...query, text: 'release' }, context).columns.map(
@@ -386,7 +401,88 @@ it('serves exact independent board windows in field order with empty statuses', 
     ['Anne', 2],
     ['Ben', 1],
   ])
-  expect(owners.read('maya', 0, 1).map((row) => row.id)).toEqual(['4'])
+  expect(owners.lanes).toEqual([
+    { id: 'done', title: 'Done', count: 1, counts: new Map([['leo', 1]]) },
+    { id: 'active', title: 'Active', count: 2, counts: new Map([['maya', 2]]) },
+  ])
+  const list = { columnId: 'maya', laneId: 'active' }
+  expect(owners.read(list, 0, 1).map((row) => row.id)).toEqual(['4'])
+  expect(owners.read({ ...list, laneId: 'done' }, 0, 1)).toEqual([])
+})
+
+it('moves across both fields, accepts empty cells and ignores a third group', () => {
+  const query = {
+    text: '',
+    group: ['status', 'owner', 'title'],
+    sort: [],
+    filter: { match: 'all', items: [] },
+  } as const
+  const source = [sample, other, { ...sample, id: '4', title: 'Other' }]
+  const before = boardResult(source, query, context)
+  const to = { columnId: 'done', laneId: 'leo' }
+  const next = before.move({
+    cardIds: ['1'],
+    to,
+    place: { kind: 'between', after: '2' },
+  })
+  if (typeof next === 'string') throw Error(next)
+  const after = boardResult(next, query, context)
+  expect(after.read(to, 0, 2)).toEqual([
+    other,
+    { ...sample, status: ['done'], owner: ['leo'] },
+  ])
+  expect(after.read({ columnId: 'active', laneId: 'maya' }, 0, 2)).toEqual([
+    source[2],
+  ])
+  const located = vi.fn()
+  after.locate(new Set(['1']), located)
+  expect(located).toHaveBeenCalledWith(to, 1, next[1])
+  const empty = { columnId: 'active', laneId: 'leo' }
+  const result = before.move({
+    cardIds: ['1'],
+    to: empty,
+    place: { kind: 'start' },
+  })
+  if (typeof result === 'string') throw Error(result)
+  expect(boardResult(result, query, context).read(empty, 0, 1)).toEqual([
+    { ...sample, owner: ['leo'] },
+  ])
+})
+
+it('moves a selection to the front of each lane unless a drop names one', () => {
+  const query = {
+    text: '',
+    group: ['status', 'owner'],
+    sort: [],
+    filter: { match: 'all', items: [] },
+  } as const
+  const source = [
+    sample,
+    other,
+    { ...other, id: '4', status: ['active'] },
+    { ...sample, id: '5', status: ['done'] },
+  ]
+  const board = boardResult(source, query, context)
+  const move = {
+    cardIds: ['1', '4'],
+    to: { columnId: 'done' },
+    place: { kind: 'start' },
+  } as const
+  const maya = { ...move.to, laneId: 'maya' }
+  const leo = { ...move.to, laneId: 'leo' }
+  const menu = board.move(move)
+  if (typeof menu === 'string') throw Error(menu)
+  const split = boardResult(menu, query, context)
+  expect(split.read(maya, 0, 2).map((row) => row.id)).toEqual(['1', '5'])
+  expect(split.read(leo, 0, 2).map((row) => row.id)).toEqual(['4', '2'])
+  const drop = board.move({ ...move, to: leo })
+  if (typeof drop === 'string') throw Error(drop)
+  const joined = boardResult(drop, query, context)
+  expect(joined.read(leo, 0, 3).map((row) => row.id)).toEqual(['1', '4', '2'])
+  expect(joined.read(maya, 0, 2).map((row) => row.id)).toEqual(['5'])
+  expect(board.move({ ...move, to: { ...move.to, laneId: 'missing' } })).toBe(
+    'changed',
+  )
 })
 
 it('delivers only the latest requested window in each column', () => {
@@ -432,11 +528,12 @@ it('returns ordered board ids for a half-open interval and cancels pending reads
       context,
     )
     const controller = new AbortController()
-    const pending = result.cardIds('active', 0, 3, controller.signal)
+    const list = { columnId: 'active' }
+    const pending = result.cardIds(list, 0, 3, controller.signal)
     controller.abort()
     expect(vi.getTimerCount()).toBe(0)
     await expect(pending).resolves.toEqual([])
-    const ids = result.cardIds('active', 1, 3, new AbortController().signal)
+    const ids = result.cardIds(list, 1, 3, new AbortController().signal)
     vi.advanceTimersByTime(400)
     await expect(ids).resolves.toEqual(['4', '1'])
   } finally {

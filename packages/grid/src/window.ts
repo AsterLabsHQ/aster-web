@@ -442,6 +442,11 @@ class AnchoredWindow extends Virtualizer<HTMLElement, HTMLElement> {
     item.end <= (this.scrollOffset ?? 0)
 }
 
+// Normal-flow rows can move before the resize observer delivers their sizes.
+class CallerAnchoredWindow extends Virtualizer<HTMLElement, HTMLElement> {
+  override shouldAdjustScrollPositionOnItemSizeChange = () => false
+}
+
 export function useWindow(
   element: HTMLElement | null,
   count: number,
@@ -495,7 +500,9 @@ export function useWindow(
   const [instance] = useState(() =>
     layout?.preserveAnchor === true
       ? new AnchoredWindow(options)
-      : new Virtualizer<HTMLElement, HTMLElement>(options),
+      : layout?.preserveAnchor === false
+        ? new CallerAnchoredWindow(options)
+        : new Virtualizer<HTMLElement, HTMLElement>(options),
   )
   const [axis] = useState<WindowAxis>(() =>
     createWindowAxis(instance, viewport.size),

@@ -8,10 +8,11 @@ import {
   createSearch,
 } from '@aster/ui'
 import { isSelected, type WindowItem } from '@aster/grid'
-import type { BoardMove, BoardProps, BoardCard } from './types'
+import type { BoardMove, BoardProps, BoardCard, BoardList } from './types'
+import { listKey } from './lists'
 type Point = { x: number; y: number }
 export type Box = Point & { width: number; height: number }
-export type Hit = { box: Box; place: BoardMove['place']; id: string }
+export type Hit = { box: Box; place: BoardMove['place']; to: BoardList }
 type Preview = {
   point: Box
   hit: Hit | undefined
@@ -39,7 +40,9 @@ type Press = {
 }
 export type Track = {
   node: HTMLElement
-  items: readonly WindowItem[]
+  items: () => readonly Pick<WindowItem, 'index' | 'start' | 'end'>[]
+  height: () => number
+  shown: number
   width: number
   scroll: (delta: number) => void
 }
@@ -48,18 +51,51 @@ export function corner(node: HTMLElement) {
   const at = boardPosition(node, 0, 0)
   return { x: -at.x, y: -at.y }
 }
+function hoverTimer() {
+  let current: string | undefined
+  let stop: (() => void) | undefined
+  return (id?: string, toggle?: (id: string) => void) => {
+    if (id === current) return
+    stop?.()
+    current = id
+    stop =
+      id !== undefined && toggle
+        ? boardHover(() => {
+            toggle(id)
+          })
+        : undefined
+  }
+}
+
+function sourcesFor(board: BoardProps) {
+  const sources: { list: BoardList; count: number }[] = []
+  for (const column of board.columns) {
+    const columnId = column.id
+    if (!column.count) continue
+    if (!board.lanes) sources.push({ list: { columnId }, count: column.count })
+    else
+      for (const lane of board.lanes) {
+        const count = lane.counts.get(columnId) ?? 0
+        if (count) sources.push({ list: { columnId, laneId: lane.id }, count })
+      }
+  }
+  return sources
+}
+
 export function dragStore() {
   let preview: Preview | undefined
   const listeners = new Set<() => void>()
   const tracks = new Map<string, Track>()
   const columns = new Map<string, HTMLElement>()
+  const lanes = new Map<string, HTMLElement>()
+  let vertical: ((dy: number) => void) | undefined
   let press: Press | undefined
   let action: Action | undefined
   let point: Point | undefined
   let request: ReturnType<typeof createSearch> | undefined
   let targets: Targets | undefined
-  let hover: string | undefined
-  let stopHover: (() => void) | undefined
+  const hoverColumn = hoverTimer()
+  const hoverLane = hoverTimer()
   let release: (() => void) | undefined
   let stopTouch: (() => void) | undefined
   let hold: (() => void) | undefined
@@ -76,12 +112,11 @@ export function dragStore() {
     stopBlur?.()
     stopBlur = undefined
     stopPress?.()
-    stopHover?.()
+    hoverColumn()
+    hoverLane()
     request?.abort()
     stopPress = undefined
-    stopHover = undefined
     request = undefined
-    hover = undefined
     targets = undefined
     action = undefined
     point = undefined
@@ -93,6 +128,13 @@ export function dragStore() {
   return {
     tracks,
     columns,
+    lanes,
+    bindScroll(fn?: (dy: number) => void) {
+      vertical = fn
+    },
+    scrollY: (dy: number) => {
+      vertical?.(dy)
+    },
     reset,
     publish,
     read: () => preview,
@@ -111,8 +153,8 @@ export function dragStore() {
     },
     position(id: string, board: BoardProps) {
       const at = board.locateCard(id)
-      const track = at && tracks.get(at.columnId)
-      const row = track?.items.find((item) => item.index === at?.index)
+      const track = at && tracks.get(listKey(at))
+      const row = track?.items().find((item) => item.index === at?.index)
       if (!track || !row) return
       const { x, y } = corner(track.node)
       return { x, y: y + row.start, width: track.width }
@@ -141,15 +183,8 @@ export function dragStore() {
     capture(node: HTMLElement, pointer: number) {
       release = captureBoard(node, pointer)
     },
-    hover(id: string | undefined, toggle: (id: string) => void) {
-      if (id === hover) return
-      stopHover?.()
-      hover = id
-      if (id !== undefined)
-        stopHover = boardHover(() => {
-          toggle(id)
-        })
-    },
+    hoverColumn,
+    hoverLane,
     begin(
       next: Action,
       show: (action: Action) => void,
@@ -180,22 +215,19 @@ export function dragStore() {
       else {
         action = next
         show(next)
-        const { columns, selection, cardIds } = next.original
-        const sources = columns.filter((c) => c.count)
+        const { selection, cardIds } = next.original
+        const sources = sourcesFor(next.original)
         void Promise.all(
-          sources.map((c) => cardIds(c.id, 0, c.count, job.signal)),
+          sources.map(({ list, count }) => cardIds(list, 0, count, job.signal)),
         ).then((lists) => {
           if (job.signal.aborted) return
-          const positions = new Map<
-            string,
-            { columnId: string; index: number }
-          >()
+          const positions = new Map<string, BoardList & { index: number }>()
           lists.forEach((ids, i) => {
-            const column = sources.at(i)
-            if (column)
+            const source = sources.at(i)
+            if (source)
               ids.forEach((id, index) => {
                 if (isSelected(selection, id))
-                  positions.set(id, { columnId: column.id, index })
+                  positions.set(id, { ...source.list, index })
               })
           })
           const ids =

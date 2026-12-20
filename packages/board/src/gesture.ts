@@ -1,5 +1,6 @@
 import type { BoardGesture } from '@aster/ui'
 import type { Action, Store } from './drag-store'
+import { listOf } from './lists'
 import type { Active } from './model'
 import type { BoardProps, BoardCard, BoardMove } from './types'
 
@@ -97,7 +98,7 @@ export function boardGesture({
       if (action && hit)
         send(action, {
           cardIds: action.ids,
-          toColumn: hit.id,
+          to: hit.to,
           place: hit.place,
         })
       else if (
@@ -109,7 +110,7 @@ export function boardGesture({
       ) {
         const id = press.card.id
         const at = board.locateCard(id)
-        if (!at || board.getCard(at.columnId, at.index)?.id !== id) return
+        if (!at || board.getCard(listOf(at), at.index)?.id !== id) return
         focus({ ...at, id }, true)
         board.onOpen(id)
       }

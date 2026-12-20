@@ -1,5 +1,5 @@
 import type { OptionHue, WorkItemType } from '@aster/tokens'
-import { User, type IconName } from '@aster/ui/icons'
+import { ChevronRight, User, type IconName } from '@aster/ui/icons'
 import { Fieldset } from '@base-ui/react/fieldset'
 import { Button } from '@base-ui/react/button'
 import { Menu } from '@base-ui/react/menu'
@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -78,6 +79,7 @@ export type BoardCardData = {
 }
 
 export type BoardLabels = {
+  readonly showMore: (count: number) => string
   readonly loading: string
   readonly empty: string
   readonly count: (count: number, limit?: number) => string
@@ -152,7 +154,10 @@ const cardSpace = cva('w-full', {
   variants: {
     density: { compact: 'pb-1.5', comfortable: 'pb-2' },
     loading: { true: 'h-(--grid-height) overflow-hidden' },
-    position: { true: 'absolute top-0 translate-y-(--row-y)' },
+    position: {
+      true: 'absolute top-0 translate-y-(--row-y)',
+      false: 'relative',
+    },
   },
 })
 
@@ -180,6 +185,8 @@ function Placeholder() {
   )
 }
 
+const laneFocus = createContext(false)
+
 export function BoardFrame({
   label,
   ref,
@@ -190,6 +197,7 @@ export function BoardFrame({
   insetRef,
   gapRef,
   headerRef,
+  laneRef,
   estimateRef,
   bulkProbe,
   children,
@@ -206,6 +214,7 @@ export function BoardFrame({
   insetRef: Ref<HTMLDivElement>
   gapRef: Ref<HTMLDivElement>
   headerRef: Ref<HTMLDivElement>
+  laneRef?: Ref<HTMLDivElement> | undefined
   estimateRef: Ref<HTMLDivElement>
   bulkProbe?: Ref<HTMLDivElement> | undefined
   bulk?: ReactNode
@@ -215,6 +224,13 @@ export function BoardFrame({
 }) {
   const density = useDensity()
   const [handles] = useState(createHints)
+  const [within, setWithin] = useState(false)
+  function enter() {
+    setWithin(true)
+  }
+  function leave() {
+    setWithin(false)
+  }
   const [commands] = useState(createActions)
   useLayoutEffect(() => {
     commands.bind(gesture)
@@ -246,6 +262,8 @@ export function BoardFrame({
     <div className="relative h-full min-w-0">
       <Fieldset.Root
         onKeyDown={onKeyDown}
+        onFocus={laneRef ? enter : undefined}
+        onBlur={laneRef ? leave : undefined}
         aria-label={label}
         className="relative h-full min-w-0 bg-background"
       >
@@ -259,6 +277,7 @@ export function BoardFrame({
           <div ref={insetRef} className="size-4" />
           <div ref={gapRef} className={cardSpace({ density })} />
           <div ref={headerRef} className="h-control-xl" />
+          {laneRef && <div ref={laneRef} className="h-control-lg" />}
           <div className="w-72">
             <div ref={estimateRef} className={cardSpace({ density })}>
               <Placeholder />
@@ -277,12 +296,27 @@ export function BoardFrame({
           onPointerCancel={gesture?.end}
           onLostPointerCapture={gesture?.end}
           onScrollCapture={scroll}
-          className="absolute inset-0 overflow-x-auto overflow-y-hidden"
+          data-board-swimlanes={laneRef ? '' : undefined}
+          className={
+            laneRef
+              ? 'absolute inset-0 overflow-auto'
+              : 'absolute inset-0 overflow-x-auto overflow-y-hidden'
+          }
         >
           <hints.Provider value={handles}>
-            <div ref={trackRef} className="relative h-full w-(--spacer-width)">
+            <div
+              ref={trackRef}
+              data-board-lanes={laneRef ? '' : undefined}
+              className={
+                laneRef
+                  ? 'relative w-(--spacer-width)'
+                  : 'relative h-full w-(--spacer-width)'
+              }
+            >
               <actions.Provider value={gesture ? commands : null}>
-                {children}
+                <laneFocus.Provider value={within}>
+                  {children}
+                </laneFocus.Provider>
               </actions.Provider>
             </div>
             {overlay}
@@ -325,15 +359,14 @@ function ColumnMark({ mark }: { mark: BoardColumnData['mark'] }) {
 }
 
 const roles = { column: 'listbox', card: 'option' } as const
-type WindowPartProps = Part &
-  (
+type WindowPartProps = Part & { flow: boolean } & (
     | {
         role: 'listbox'
         label: string
         active: boolean
         activeDescendant: string | undefined
-        onFocus: () => void
-        onBlur: () => void
+        onFocus: (event: FocusEvent<HTMLDivElement>) => void
+        onBlur: (event: FocusEvent<HTMLDivElement>) => void
       }
     | {
         role: 'option'
@@ -349,15 +382,20 @@ type WindowPartProps = Part &
 
 function WindowPart(part: WindowPartProps) {
   const density = useDensity()
+  const position = !part.flow
   const loading = part.role === roles.card && part.loading
   if (part.role === 'listbox')
     return (
       <div
         role={part.role}
         ref={part.ref}
-        data-aster-scroll=""
+        data-aster-scroll={part.flow ? undefined : ''}
         data-board-list=""
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+        className={
+          part.flow
+            ? 'w-full'
+            : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto'
+        }
         aria-label={part.label}
         aria-multiselectable
         aria-activedescendant={part.activeDescendant}
@@ -379,15 +417,35 @@ function WindowPart(part: WindowPartProps) {
       aria-posinset={part.index + 1}
       aria-setsize={part.count}
       aria-selected={part.selected}
-      className={cardSpace({ density, position: true, loading })}
+      className={cardSpace({ density, position, loading })}
     >
       {part.children}
     </div>
   )
 }
 
+type FocusRef = (focus: (() => void) | null) => void
+
+function focusPart(focusRef: FocusRef) {
+  return (element: HTMLElement | null) => {
+    focusRef(
+      element
+        ? () => {
+            element.focus({ preventScroll: true })
+          }
+        : null,
+    )
+  }
+}
+
+function buttonKey(event: KeyboardEvent) {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+}
+
 export function BoardColumnFrame({
   ref,
+  headingOnly = false,
+  current = false,
   targetRef,
   forbidden,
   scrollRef,
@@ -404,8 +462,10 @@ export function BoardColumnFrame({
 }: Part & {
   targetRef: (node: HTMLElement | null) => void
   forbidden: boolean
-  scrollRef: (element: HTMLDivElement | null) => void
-  focusRef: (focus: (() => void) | null) => void
+  headingOnly?: boolean
+  current?: boolean
+  scrollRef?: (element: HTMLDivElement | null) => void
+  focusRef: FocusRef
   column: BoardColumnData
   active: boolean
   activeDescendant: string | undefined
@@ -442,19 +502,12 @@ export function BoardColumnFrame({
     )
   const tabIndex = active ? 0 : -1
   const [inside, setInside] = useState(false)
-  const headerTabIndex = active && inside ? 0 : -1
-  function bindElement(element: HTMLElement | null) {
-    focusRef(
-      element
-        ? () => {
-            element.focus({ preventScroll: true })
-          }
-        : null,
-    )
-  }
+  const within = useContext(laneFocus)
+  const headerTabIndex = (active && inside) || (current && within) ? 0 : -1
+  const bindElement = focusPart(focusRef)
 
   function attachList(element: HTMLDivElement | null) {
-    scrollRef(element)
+    scrollRef?.(element)
     if (!empty) bindElement(element)
   }
 
@@ -475,9 +528,6 @@ export function BoardColumnFrame({
     setInside(false)
     onBlur()
   }
-  function headerKey(event: KeyboardEvent) {
-    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
-  }
   return (
     <div
       ref={ref}
@@ -491,20 +541,39 @@ export function BoardColumnFrame({
           onBlur={blur}
           tabIndex={tabIndex}
           onClick={onToggle}
-          onKeyDown={headerKey}
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
+          onKeyDown={buttonKey}
+          className={
+            headingOnly
+              ? 'pointer-events-auto absolute top-0 left-full h-full w-11 cursor-pointer rounded-sm bg-muted hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast'
+              : 'pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast'
+          }
         >
           <span className="sr-only">{labels.expand(name)}</span>
-          <ColumnMark mark={mark} />
-          <span
-            aria-hidden="true"
-            className="flex min-h-0 flex-col items-center gap-2"
-          >
-            {badge}
-            <span data-board-vertical="" className="min-h-0 truncate">
-              {title}
-            </span>
-          </span>
+          {headingOnly ? (
+            <Tooltip.Trigger
+              render={<span />}
+              handle={values}
+              payload={title}
+              tabIndex={-1}
+              className="flex h-full items-center justify-center gap-1"
+            >
+              <ColumnMark mark={mark} />
+              <ChevronRight size="sm" />
+            </Tooltip.Trigger>
+          ) : (
+            <>
+              <ColumnMark mark={mark} />
+              <span
+                aria-hidden="true"
+                className="flex min-h-0 flex-col items-center gap-2"
+              >
+                {badge}
+                <span data-board-vertical="" className="min-h-0 truncate">
+                  {title}
+                </span>
+              </span>
+            </>
+          )}
         </Button>
       ) : (
         <div
@@ -524,8 +593,8 @@ export function BoardColumnFrame({
                   tabIndex={empty ? tabIndex : headerTabIndex}
                   onFocus={headerFocus}
                   onBlur={blur}
-                  onKeyDown={headerKey}
-                  attach={empty ? bindElement : null}
+                  onKeyDown={buttonKey}
+                  attach={empty || headingOnly ? bindElement : null}
                   action={{
                     icon: 'FoldHorizontal',
                     label: labels.collapse(empty ? name : title),
@@ -539,7 +608,7 @@ export function BoardColumnFrame({
                   tabIndex={headerTabIndex}
                   onFocus={headerFocus}
                   onBlur={blur}
-                  onKeyDown={headerKey}
+                  onKeyDown={buttonKey}
                   action={{
                     icon: 'Plus',
                     label: labels.add(title),
@@ -549,13 +618,14 @@ export function BoardColumnFrame({
               )}
             </div>
           </div>
-          {empty ? (
+          {headingOnly ? null : empty ? (
             <div className="py-3 text-center text-muted-foreground">
               {labels.empty}
             </div>
           ) : (
             <WindowPart
               ref={attachList}
+              flow={false}
               role={roles.column}
               label={name}
               activeDescendant={activeDescendant}
@@ -568,6 +638,230 @@ export function BoardColumnFrame({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+export function BoardHeadings({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-board-headings=""
+      className="sticky top-0 z-sticky h-control-xl bg-background"
+    >
+      {children}
+    </div>
+  )
+}
+
+export function BoardSpace({
+  ref,
+  horizontal,
+}: {
+  ref: Ref<HTMLDivElement>
+  horizontal: boolean
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      ref={ref}
+      className={
+        horizontal ? 'w-(--spacer-width) shrink-0' : 'h-(--grid-height)'
+      }
+    />
+  )
+}
+
+type BoardFocus = {
+  active: boolean
+  focusRef: FocusRef
+  onFocus: () => void
+  onBlur: () => void
+}
+
+export function BoardLaneFrame({
+  ref,
+  index,
+  lane,
+  current,
+  labels,
+  active,
+  forbidden,
+  focusRef,
+  onFocus,
+  onBlur,
+  onToggle,
+  onAdd,
+  children,
+}: Part &
+  BoardFocus & {
+    index: number
+    lane: BoardColumnData
+    current: boolean
+    labels: BoardLabels
+    forbidden: boolean
+    onToggle: () => void
+    onAdd: (() => void) | undefined
+  }) {
+  const within = useContext(laneFocus)
+  const { title, mark, collapsed, addable } = lane
+  const count = labels.count(lane.count)
+  const name = [title, count].join(' ')
+  const { values } = useHints()
+  return (
+    <div ref={ref} data-index={index} className="isolate pb-4">
+      <Fieldset.Root data-board-lane="" aria-label={name} className="min-w-0">
+        <div
+          data-board-lane-header=""
+          className="sticky top-11 z-sticky h-control-lg border-t border-border bg-background"
+        >
+          <div
+            data-board-lane-actions=""
+            data-forbidden={forbidden ? '' : undefined}
+            className="sticky left-4 flex h-full w-max max-w-72 items-center gap-1 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast"
+          >
+            <Button
+              ref={focusPart(focusRef)}
+              tabIndex={active ? 0 : -1}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              onClick={onToggle}
+              onKeyDown={buttonKey}
+              aria-expanded={!collapsed}
+              className="flex h-control-sm min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1 font-medium hover:bg-accent"
+            >
+              <span
+                aria-hidden="true"
+                className={
+                  collapsed
+                    ? 'inline-flex shrink-0 text-muted-foreground'
+                    : 'inline-flex shrink-0 rotate-90 text-muted-foreground'
+                }
+              >
+                <ChevronRight size="sm" />
+              </span>
+              <ColumnMark mark={mark} />
+              <Tooltip.Trigger
+                render={<span />}
+                handle={values}
+                payload={title}
+                tabIndex={-1}
+                className="truncate"
+              >
+                {title}
+              </Tooltip.Trigger>
+              <span className="shrink-0 text-caption font-normal text-muted-foreground tabular-nums">
+                {count}
+              </span>
+            </Button>
+            {addable && onAdd && (
+              <IconButtonControl
+                muted
+                tabIndex={current && within ? 0 : -1}
+                onKeyDown={buttonKey}
+                action={{
+                  icon: 'Plus',
+                  label: labels.add(title),
+                  onClick: onAdd,
+                }}
+              />
+            )}
+          </div>
+        </div>
+        {!collapsed && <div className="flex gap-3">{children}</div>}
+      </Fieldset.Root>
+    </div>
+  )
+}
+
+export function BoardCell({
+  ref,
+  column,
+  label,
+  labels,
+  active,
+  activeDescendant,
+  focusRef,
+  onFocus,
+  onBlur,
+  forbidden,
+  children,
+  more,
+}: Part &
+  BoardFocus & {
+    column: BoardColumnData
+    label: string
+    labels: BoardLabels
+    activeDescendant: string | undefined
+    forbidden: boolean
+    more?: ReactNode
+  }) {
+  // Focus events from the portalled move menu also reach the list.
+  function focus(event: FocusEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) onFocus()
+  }
+  function blur(event: FocusEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) onBlur()
+  }
+  return (
+    <div
+      ref={ref}
+      data-board-cell=""
+      data-forbidden={forbidden ? '' : undefined}
+      className={
+        column.collapsed
+          ? 'w-11 shrink-0 rounded-sm bg-muted py-2 text-center text-caption text-muted-foreground tabular-nums data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast'
+          : 'w-72 shrink-0 data-forbidden:opacity-60 motion-safe:transition-opacity motion-safe:duration-fast'
+      }
+    >
+      {column.collapsed
+        ? labels.count(column.count)
+        : column.count > 0 && (
+            <>
+              <WindowPart
+                ref={focusPart(focusRef)}
+                role={roles.column}
+                flow
+                label={label}
+                activeDescendant={activeDescendant}
+                active={active}
+                onFocus={focus}
+                onBlur={blur}
+              >
+                {children}
+              </WindowPart>
+              {more}
+            </>
+          )}
+    </div>
+  )
+}
+
+export function BoardMore({
+  ref,
+  label,
+  active,
+  focusRef,
+  onFocus,
+  onBlur,
+  onClick,
+}: BoardFocus & {
+  ref: Ref<HTMLDivElement>
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <div ref={ref} data-board-more="">
+      <Button
+        ref={focusPart(focusRef)}
+        tabIndex={active ? 0 : -1}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={onClick}
+        onKeyDown={buttonKey}
+        className="flex h-control-lg w-full cursor-pointer items-center justify-center rounded-sm font-medium hover:bg-accent"
+      >
+        {label}
+      </Button>
     </div>
   )
 }
@@ -804,6 +1098,7 @@ function Card({
 
 export function BoardOption({
   ref,
+  flow,
   dragging,
   moving,
   menu,
@@ -820,6 +1115,7 @@ export function BoardOption({
   onPress,
 }: {
   ref: Ref<HTMLDivElement>
+  flow: boolean
   dragging: boolean
   moving: string | undefined
   menu: BoardMoveMenu | undefined
@@ -838,6 +1134,7 @@ export function BoardOption({
   return (
     <WindowPart
       role={roles.card}
+      flow={flow}
       loading={card === undefined}
       ref={ref}
       id={id}
@@ -978,7 +1275,7 @@ const overlay = cva(
     variants: {
       kind: {
         picture: 'z-popover rounded-md shadow-overlay',
-        line: 'z-sticky h-0.5 rounded-xs bg-ring',
+        line: 'z-popover h-0.5 rounded-xs bg-ring',
       },
     },
   },

@@ -1,8 +1,9 @@
+import { listOf, sameList } from './lists'
 import { selectionInterval } from '@aster/grid'
-import type { BoardColumn, BoardProps } from './types'
+import type { BoardColumn, BoardProps, BoardList } from './types'
 
-export type Active = {
-  readonly columnId: string
+export type Active = BoardList & {
+  readonly part?: 'lane' | 'more'
   readonly index: number
   readonly id: string | undefined
 }
@@ -18,7 +19,8 @@ export function activeAt(
   return {
     columnId: column.id,
     index: position,
-    id: position < 0 ? undefined : getCard(column.id, position)?.id,
+    id:
+      position < 0 ? undefined : getCard({ columnId: column.id }, position)?.id,
   }
 }
 
@@ -57,12 +59,12 @@ export function cardInterval(
   getCard: BoardProps['getCard'],
 ) {
   const from =
-    anchor?.columnId === target.columnId && anchor.index >= 0
+    anchor && sameList(anchor, target) && anchor.index >= 0
       ? anchor.index
       : target.index
   return selectionInterval(
     from,
     target.index,
-    (index) => getCard(target.columnId, index)?.id,
+    (index) => getCard(listOf(target), index)?.id,
   )
 }
