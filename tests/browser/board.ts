@@ -104,7 +104,13 @@ async function alignment(first: Locator) {
         marker.remove()
         return y
       }
+      const add = el
+        .closest('[data-board-column]')
+        ?.querySelector('[data-board-collapse] + button')
+      if (!add) throw Error('Missing column action')
       return {
+        addRight: add.getBoundingClientRect().right,
+        cardRight: el.getBoundingClientRect().right,
         title: left(':scope > .line-clamp-2'),
         tag: left('.flex-wrap [class*="bg-option-"]'),
         avatar: left('.rounded-full'),
@@ -118,6 +124,12 @@ async function alignment(first: Locator) {
   const before = await geometry()
   const left = (selector: string) =>
     first.locator(selector).evaluate((el) => el.getBoundingClientRect().left)
+  const icon = first.locator('.bg-type-requirement')
+  expect(
+    before.key -
+      (await icon.evaluate((el) => el.getBoundingClientRect().right)),
+  ).toBe(8)
+  expect(before.addRight).toBe(before.cardRight)
   expect(await left('.bg-type-requirement')).toBe(before.title)
   expect(before.tag).toBe(before.title)
   expect(before.avatar).toBe(before.title)
@@ -146,8 +158,10 @@ async function keyboard(page: Page, book: string) {
   await page.keyboard.press('Enter')
   await expect(page.getByText('Opened WEB-1', { exact: true })).toBeVisible()
   await page.keyboard.press('Shift+Tab')
-  await expect(button(page, 'Collapse In progress')).toBeFocused()
+  await expect(button(page, 'Add an item to In progress')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
+  await expect(button(page, 'Collapse In progress')).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(button(page, 'Add an item to In progress')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(
@@ -273,6 +287,55 @@ async function tooltip(page: Page, book: string) {
   )
 }
 
+async function reading(
+  page: Page,
+  list: Locator,
+  key: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  await list.hover()
+  await page.mouse.wheel(0, 210)
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  await settleScroll(list)
+  await expect(card(page, 1)).not.toBeInViewport()
+  await expect(card(page, 2)).toBeInViewport()
+  const observation = await list.evaluateHandle((column, cardKey) => {
+    // Virtual slots keep their nodes when a different card takes the same index.
+    function top() {
+      if (!column.isConnected) throw Error('Column detached')
+      const item = Array.from(column.querySelectorAll('[role=option]')).find(
+        (option) =>
+          option.querySelector('[data-board-card] > :first-child > .truncate')
+            ?.textContent === cardKey,
+      )
+      return item?.getBoundingClientRect().top
+    }
+    const before = top()
+    if (before === undefined) throw Error('Missing card')
+    const positions = new Set<number | undefined>()
+    let frame: number
+    function sample() {
+      positions.add(top())
+      frame = requestAnimationFrame(sample)
+    }
+    sample()
+    return () => {
+      cancelAnimationFrame(frame)
+      positions.add(top())
+      return { before, positions: Array.from(positions) }
+    }
+  }, key)
+  return async (updated: Locator) => {
+    await settleScroll(updated)
+    const { before, positions } = await observation.evaluate((finish) =>
+      finish(),
+    )
+    expect(positions).toEqual([before])
+  }
+}
+
 async function insert(
   page: Page,
   book: string,
@@ -281,27 +344,56 @@ async function insert(
   const list = await open(page, book)
   await list.focus()
   await active(list, /^WEB-1\b/)
-  const handle = await list.elementHandle()
-  const top = () =>
-    handle.evaluate((el) => {
-      if (!el.isConnected) throw Error('Column detached')
-      return el.scrollTop
-    })
-  await list.hover()
-  await page.mouse.wheel(0, 210)
-  await expect.poll(top).toBeGreaterThan(160)
-  await settleScroll(list)
-  const before = await top()
+  const check = await reading(page, list, 'WEB-2', settleScroll)
   // Deliver the insertion while focus stays on the list.
   await button(page, 'Add an item to In progress').dispatchEvent('click')
   const updated = page.getByRole('listbox', { name: 'In progress 4,001' })
   await expect(updated).toBeFocused()
   await expect(card(page, 4037)).toBeVisible()
   await expect(card(page, 1)).toHaveAttribute('aria-posinset', '2')
-  await settleScroll(updated)
-  expect(await top()).toBe(before)
+  const height = (index: number) =>
+    card(page, index).evaluate((el) => el.getBoundingClientRect().height)
+  expect(await height(4037)).toBeGreaterThan(await height(1))
+  await check(updated)
   await page.keyboard.press('ArrowDown')
   await active(updated, /^WEB-2\b/)
+}
+
+async function prepend(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const list = await open(page, book)
+  const start = await card(page, 1).evaluate(
+    (el) => el.getBoundingClientRect().top,
+  )
+  await list.focus()
+  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  const updated = page.getByRole('listbox', { name: 'In progress 4,001' })
+  await expect(updated).toBeFocused()
+  await expect(card(page, 4037)).toBeVisible()
+  await settleScroll(updated)
+  expect(await updated.evaluate((el) => el.scrollTop)).toBe(0)
+  expect(
+    await card(page, 4037).evaluate((el) => el.getBoundingClientRect().top),
+  ).toBe(start)
+}
+
+async function remove(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const list = await open(page, book)
+  await card(page, 2).click({ modifiers: ['Control'] })
+  const check = await reading(page, list, 'WEB-3', settleScroll)
+  await button(page, 'Mark done').click()
+  const updated = page.getByRole('listbox', { name: 'In progress 3,999' })
+  await expect(updated).toBeVisible()
+  await expect(card(page, 2)).toHaveCount(0)
+  await expect(card(page, 3)).toHaveAttribute('aria-posinset', '2')
+  await check(updated)
 }
 
 async function paused(page: Page, book: string, story: string) {
@@ -515,6 +607,8 @@ export const boardFlows = {
   boundary,
   cancel,
   insert,
+  prepend,
+  remove,
   gap,
   keyboard,
   distant,

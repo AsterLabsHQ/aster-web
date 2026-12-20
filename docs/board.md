@@ -90,12 +90,12 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
 ### Layout
 
 - **The board** fills its container and scrolls sideways. Columns are 288 px wide, 12 px apart, with 16 px before the first and after the last.
-- **A column** stands on `background` without a box. Its header has a fixed height and stays above the cards: the mark, the title at weight 500, the count, then Add and the collapse button. The title truncates, the count never does.
+- **A column** stands on `background` without a box. Its fixed header stays above the cards and shows the mark, the title at weight 500, the count, the collapse button and Add in that order. Add ends at the right edge of the cards. The title truncates, the count never does.
 - Both header buttons use `muted-foreground` and turn `foreground` on hover. The collapse button uses `FoldHorizontal`. Reserve its space and show it when the column has hover or focus, and on devices without hover.
 - **The count** shows `count`, or `count / limit` when there is a limit. Over the limit it uses `warning-text`. Its label and tooltip use the same words, such as “6 items, 2 over the limit”.
 - **A collapsed column** is a borderless 44 px strip on `muted`. Below the mark, the count stands upright on one line, followed by the title in vertical writing. The whole strip is a button that opens the column.
 - **Cards** are 8 px apart on `card` with `border` and `rounded-md`, with 12 px of padding.
-  1. The type icon, the key in `muted-foreground` and the priority as a `Tag` at the end share a baseline. The icon and its replacement checkbox line up with the left edge of the title, tags and avatar. Nothing shifts on hover.
+  1. The type icon, the key in `muted-foreground` and the priority as a `Tag` at the end share a baseline. The key starts 8 px after the icon. The icon and its replacement checkbox occupy the same box and line up with the left edge of the title, tags and avatar. Nothing shifts on hover.
   2. The title in `text-body` at weight 500, at most two lines. A title that is cut shows in full in the shared tooltip.
   3. The facts use grid cell drawing in one wrapping row. Omit the row when empty. Text, dates and numbers show the field icon in `muted-foreground` before the value. Other facts have no field icon. Include the field and value together in the option name and shared tooltip, such as “Estimate 2 hours”. A running agent shows its text in a `Tag` with the `Bot` icon here.
   4. The avatar and the name, and the note at the end. When `person` is `undefined`, the view hides people. For `null`, show `User` in a dashed circle the size of the avatar and “Unassigned” (未分配), both in `muted-foreground`.
@@ -108,6 +108,7 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
 
 - Each column scrolls on its own, and the board scrolls sideways. The wheel over a column scrolls the column. With `Shift`, or with a sideways gesture, it scrolls the board.
 - Both directions are virtual. Columns use an overscan of one, cards an overscan of four. Cards are measured, because their height depends on the title and the facts.
+- Within the same `resultKey`, keep the top edge of the first visible card at the same pixel when cards above it change, arrive, leave or move. Before paint, use `locateCard` to find its new position by id. Keep that edge fixed as estimates give way to measured heights. If the card left the column or its position is unknown, use the next visible card whose position in the column is known. If none remain, keep the scroll position. At scroll position zero, leave the column at the top so a new first card comes into view.
 - A column that scrolls out of the board keeps its scroll position and its measurements until `resultKey` changes. For a sideways arrow, mount the destination and restore its position before choosing the nearest card by height.
 - The window of a column takes its scroll element and its start from outside. With swimlanes the same window then runs inside the scroll element of the whole board.
 - Scrolling renders only the cards that enter, as in the grid. Nothing animates during a scroll.
@@ -116,7 +117,7 @@ Keep `getCard` stable while the data is unchanged, and replace it when cards loa
 
 The board is a `group` with its label. An empty column names its collapse button with the title and count and shows the empty message. A listbox needs an option, so each nonempty open column is a multi-select `listbox` named by its title and count. Each card is an `option` with `aria-posinset` and `aria-setsize` of the whole column. The focus is on the listbox, and `aria-activedescendant` names the active card.
 
-The board is one tab stop for the cards. `Shift+Tab` from there reaches the header buttons of the active column only.
+The board is one tab stop for the cards. `Shift+Tab` from there reaches only the active column's header buttons, first Add when present, then Collapse.
 
 | Key                              | Action                                                                                                |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- |

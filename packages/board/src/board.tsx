@@ -35,7 +35,7 @@ import {
 } from '@aster/ui'
 import { activeAt, reconcileActive, cardInterval, type Active } from './model'
 import type { Density } from '@aster/tokens'
-import { neighbor, extraCards, rangeReporter } from './windows'
+import { neighbor, extraCards, rangeReporter, readingPosition } from './windows'
 import type { BoardProps, BoardCard, BoardColumn } from './types'
 
 type Press = 'open' | 'toggle' | 'extend'
@@ -237,7 +237,8 @@ function Cards({
           revision,
         }
   })
-  const { view, axis, offsets } = useWindow(
+  const [preserve] = useState(readingPosition)
+  const { view, axis, offsets, restorePosition } = useWindow(
     element,
     count,
     active,
@@ -260,6 +261,28 @@ function Cards({
     revision,
     active,
   )
+  useLayoutEffect(() => {
+    if (view.count !== count) return
+    preserve(
+      id,
+      { items: view.items, cards, count, source: getCard },
+      offsets.getSnapshot(),
+      height,
+      board.locateCard,
+      restorePosition,
+    )
+  }, [
+    preserve,
+    view,
+    count,
+    id,
+    cards,
+    getCard,
+    offsets,
+    height,
+    board.locateCard,
+    restorePosition,
+  ])
   const [initialOffset] = useState(() => {
     let pending = true
     return () => {

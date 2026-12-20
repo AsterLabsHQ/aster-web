@@ -412,25 +412,11 @@ export function BoardColumnFrame({
           data-board-column=""
           className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col"
         >
-          <div className="flex h-control-xl shrink-0 items-center gap-2 px-1">
+          <div className="flex h-control-xl shrink-0 items-center gap-2 pl-1">
             <ColumnMark mark={mark} />
             <span className="truncate font-medium">{title}</span>
             {badge}
             <div className="ml-auto flex shrink-0 items-center">
-              {addable && onAdd && (
-                <IconButtonControl
-                  muted
-                  tabIndex={headerTabIndex}
-                  onFocus={headerFocus}
-                  onBlur={blur}
-                  onKeyDown={headerKey}
-                  action={{
-                    icon: 'Plus',
-                    label: labels.add(title),
-                    onClick: onAdd,
-                  }}
-                />
-              )}
               <span data-board-collapse="" className="inline-flex">
                 <IconButtonControl
                   muted
@@ -446,6 +432,20 @@ export function BoardColumnFrame({
                   }}
                 />
               </span>
+              {addable && onAdd && (
+                <IconButtonControl
+                  muted
+                  tabIndex={headerTabIndex}
+                  onFocus={headerFocus}
+                  onBlur={blur}
+                  onKeyDown={headerKey}
+                  action={{
+                    icon: 'Plus',
+                    label: labels.add(title),
+                    onClick: onAdd,
+                  }}
+                />
+              )}
             </div>
           </div>
           {empty ? (
@@ -581,7 +581,7 @@ function Card({
       onPointerUp={release}
       onPointerCancel={cancel}
     >
-      <div className="flex h-6 items-center gap-1.5 text-caption text-muted-foreground tabular-nums">
+      <div className="flex h-6 items-center gap-0.5 text-caption text-muted-foreground tabular-nums">
         <span
           aria-hidden="true"
           className="inline-flex size-6 shrink-0 items-center"
@@ -609,7 +609,7 @@ function Card({
         </span>
         <span className="min-w-0 flex-1 truncate">{card.key}</span>
         {priority && (
-          <span aria-hidden="true" className="inline-flex min-w-0">
+          <span aria-hidden="true" className="ml-1 inline-flex min-w-0">
             <Tag hue={priority.hue}>{priority.label}</Tag>
           </span>
         )}

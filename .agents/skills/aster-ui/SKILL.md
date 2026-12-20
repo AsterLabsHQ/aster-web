@@ -20,6 +20,7 @@ Use this skill to build or change anything a user sees in aster-web.
 - If a screen needs a look that no `ui` variant provides, add the variant to `ui` first, then use it.
 - Use `Input` for one line and `Textarea` for longer text. `Select` is for short lists, `SearchSelect` for fields, options and people. Put fields of a work item into a `FieldList`. Use `Block` for a titled section and `EmptyState` when there is nothing to show.
 - Filter, sort, group and search of a list, table, Gantt chart or board come from `ViewToolbar` in `@aster/view-query`. Read `docs/view-query.md` first. Do not build another filter row. Use `ReorderList` wherever people order rows by hand, and `SearchField` for a search outside the toolbar.
+- Cards in columns come from `Board` in `@aster/board`. Read `docs/board.md` first. A card has no buttons of its own: the detail drawer edits.
 
 ## Build inside `@aster/ui`
 

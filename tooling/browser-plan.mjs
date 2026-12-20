@@ -71,6 +71,8 @@ const smokeProbes = [
     'boundary',
     'cancel',
     'insert',
+    'prepend',
+    'remove',
     'gap',
     'keyboard',
     'distant',

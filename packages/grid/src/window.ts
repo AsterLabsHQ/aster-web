@@ -314,6 +314,9 @@ export type WindowOffsets = {
   readonly getSnapshot: () => number
 }
 
+export type WindowPosition =
+  { readonly index: number; readonly top: number } | { readonly offset: number }
+
 function createOffsetObserver() {
   let current = 0
   const subscribers = new Set<() => void>()
@@ -332,16 +335,45 @@ function createOffsetObserver() {
     for (const notify of subscribers) notify()
   }
   let listener: ((offset: number) => void) | undefined
+  let report: ((offset: number, isScrolling: boolean) => void) | undefined
   return {
     offsets,
-    observe: (inst: Axis, cb: (offset: number, isScrolling: boolean) => void) =>
-      observeElementOffset(inst, (offset, isScrolling) => {
+    observe: (
+      inst: Axis,
+      cb: (offset: number, isScrolling: boolean) => void,
+    ) => {
+      report = (offset, isScrolling) => {
         // Core reads the scroll bounds before the strip writes its translation.
         cb(offset, isScrolling)
         if (offset === current) return
         publish(offset)
         listener?.(offset)
-      }),
+      }
+      const dispose = observeElementOffset(inst, report)
+      return () => {
+        report = undefined
+        dispose?.()
+      }
+    },
+    restore(instance: Axis, position: WindowPosition) {
+      let target: number
+      if ('offset' in position) target = position.offset
+      else {
+        // A reorder can place the anchor outside the mounted range.
+        instance.getVirtualItems()
+        const item = instance.measurementsCache.at(position.index)
+        if (!item) return current
+        target = item.start - position.top
+      }
+      if (target === current && target === instance.scrollOffset) return current
+      const next = instance.getOffsetForAlignment(target, 'start')
+      if (next !== current || next !== instance.scrollOffset) {
+        instance.scrollToOffset(next)
+        // The native event can arrive after paint. Publish the new window now.
+        report?.(next, false)
+      }
+      return current
+    },
     setListener: (next: ((offset: number) => void) | undefined) => {
       listener = next
     },
@@ -431,6 +463,7 @@ export function useWindow(
   readonly axis: WindowAxis
   readonly view: WindowSnapshot
   readonly offsets: WindowOffsets
+  readonly restorePosition: (position: WindowPosition) => number
 } {
   const [store] = useState(createWindowStore)
   const rangeExtractor = useCallback(
@@ -511,5 +544,9 @@ export function useWindow(
     layout?.start,
     layout?.inset,
   ])
-  return { axis, view, offsets: offsetObserver.offsets }
+  const restorePosition = useCallback(
+    (position: WindowPosition) => offsetObserver.restore(instance, position),
+    [instance, offsetObserver],
+  )
+  return { axis, view, offsets: offsetObserver.offsets, restorePosition }
 }

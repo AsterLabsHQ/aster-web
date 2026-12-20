@@ -4,6 +4,7 @@ import {
   type BoardColumn,
   type BoardFact,
 } from '@aster/board'
+import { isSelected } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import { Scope, addDays } from '@aster/ui'
 import { ViewFrame } from '@aster/ui/foundations'
@@ -233,6 +234,13 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const [collapsed, setCollapsed] = useState(() => new Set(['done']))
   const [notice, report] = useState('')
   const { selection, onSelectionChange } = useRowSelection(resultKey)
+  function markDone() {
+    setRows(
+      rows.map((row) =>
+        isSelected(selection, row.id) ? { ...row, status: ['done'] } : row,
+      ),
+    )
+  }
   const onRangeChange = useCallback(
     (id: string, start: number, end: number) => {
       requests.request(id, start === end, () => {
@@ -307,10 +315,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
                 title: t('boardTitle'),
                 status: [id],
                 estimate: '2',
-                owner: [],
-                labels: server.context.labels
-                  .slice(0, 1)
-                  .map((label) => label.id),
+                owner: ['release'],
+                labels: server.context.labels.map((label) => label.id),
               },
               ...rows,
             ])
@@ -318,7 +324,14 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         }}
         selection={selection}
         onSelectionChange={onSelectionChange}
-        bulkBar={bulkActions(t, selection, result.itemCount, report)}
+        bulkBar={bulkActions(
+          t,
+          selection,
+          result.itemCount,
+          report,
+          undefined,
+          example === 'board' ? markDone : undefined,
+        )}
         labels={{
           loading: t('boardLoading'),
           unassigned: t('boardUnassigned'),

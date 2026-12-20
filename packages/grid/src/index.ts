@@ -29,6 +29,7 @@ export {
   type WindowAxis,
   type WindowItem,
   type WindowOffsets,
+  type WindowPosition,
   type WindowSnapshot,
 } from './window'
 export type {
