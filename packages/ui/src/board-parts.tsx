@@ -1,5 +1,5 @@
 import type { OptionHue, WorkItemType } from '@aster/tokens'
-import type { IconName } from '@aster/ui/icons'
+import { User, type IconName } from '@aster/ui/icons'
 import { Fieldset } from '@base-ui/react/fieldset'
 import { Button } from '@base-ui/react/button'
 import { Tooltip } from '@base-ui/react/tooltip'
@@ -18,12 +18,12 @@ import { StatusDot } from './badge'
 import {
   CellAvatar,
   CellValue,
+  cellLabel,
   type CellContent,
   type GridPerson,
 } from './cell-value'
-import { CheckboxControl } from './checkbox'
 import { Glyph } from './glyph'
-import { BulkSpace, GridValue } from './grid-parts'
+import { BulkSpace, GridCheckbox, GridValue } from './grid-parts'
 import { useHoverGuard } from './hover-guard'
 import { IconButtonControl } from './icon-button'
 import { useDensity, useScope } from './scope'
@@ -46,10 +46,13 @@ export type BoardColumnData = {
   readonly addable: boolean
 }
 
-export type BoardFact = Exclude<
-  CellContent,
-  { kind: 'link' } | { kind: 'empty' }
->
+export type BoardFact = {
+  readonly field: string
+  readonly icon: IconName
+  readonly content:
+    | Exclude<CellContent, { kind: 'link' } | { kind: 'empty' }>
+    | { kind: 'number'; text: string }
+}
 
 export type BoardCardData = {
   readonly id: string
@@ -59,7 +62,7 @@ export type BoardCardData = {
   readonly priority?:
     { readonly label: string; readonly hue: OptionHue } | undefined
   readonly facts: readonly BoardFact[]
-  readonly person?: GridPerson | undefined
+  readonly person?: GridPerson | null | undefined
   readonly note?:
     | { readonly text: string; readonly tone?: 'destructive' | 'warning' }
     | undefined
@@ -70,19 +73,36 @@ export type BoardLabels = {
   readonly loading: string
   readonly empty: string
   readonly count: (count: number, limit?: number) => string
-  readonly overLimit: (count: string) => string
+  readonly overLimit: (count: number, limit: number) => string
+  readonly unassigned: string
   readonly add: (title: string) => string
   readonly collapse: (title: string) => string
   readonly expand: (title: string) => string
 }
 
 type Part = { ref: Ref<HTMLDivElement>; children: ReactNode }
-const titles = createContext<ReturnType<
-  typeof Tooltip.createHandle<string>
-> | null>(null)
+
+function createHints() {
+  return {
+    titles: Tooltip.createHandle<string>(),
+    values: Tooltip.createHandle<string>(),
+  }
+}
+
+const hints = createContext<ReturnType<typeof createHints> | null>(null)
+
+function useHints() {
+  const handles = useContext(hints)
+  if (!handles) throw Error('BOARD_FRAME_REQUIRED')
+  return handles
+}
 
 function titleClipped(element: Element) {
   return element.scrollHeight > element.clientHeight
+}
+
+function renderHint({ payload }: { payload: string | undefined }) {
+  return payload === undefined ? null : <TooltipPortal content={payload} />
 }
 
 const cardSpace = cva('w-full', {
@@ -105,11 +125,14 @@ function Placeholder() {
       <div className="w-20">
         <Skeleton shape="text" size="md" />
       </div>
-      <Skeleton shape="text" size="sm" />
+      <div className="flex flex-col gap-1">
+        <Skeleton shape="text" size="sm" />
+        <Skeleton shape="text" size="sm" />
+      </div>
       <div className="w-2/3">
         <Skeleton shape="text" size="md" />
       </div>
-      <Skeleton shape="circle" size="sm" />
+      <Skeleton shape="circle" size="md" />
     </div>
   )
 }
@@ -138,7 +161,7 @@ export function BoardFrame({
   bulk?: ReactNode
 }) {
   const density = useDensity()
-  const [handle] = useState(() => Tooltip.createHandle<string>())
+  const [handles] = useState(createHints)
   const { scrolled, dismissHover, onPointerMove, cancelStaleHover } =
     useHoverGuard()
   function show(open: boolean, details: Tooltip.Root.ChangeEventDetails) {
@@ -147,8 +170,10 @@ export function BoardFrame({
       details.cancel()
   }
   useLayoutEffect(() => {
-    if (scrolled && handle.isOpen) handle.close()
-  }, [scrolled, handle])
+    if (!scrolled) return
+    if (handles.titles.isOpen) handles.titles.close()
+    if (handles.values.isOpen) handles.values.close()
+  }, [scrolled, handles])
   return (
     <div className="relative h-full min-w-0">
       <Fieldset.Root
@@ -179,19 +204,18 @@ export function BoardFrame({
           onScrollCapture={dismissHover}
           className="absolute inset-0 overflow-x-auto overflow-y-hidden"
         >
-          <titles.Provider value={handle}>
+          <hints.Provider value={handles}>
             <div ref={trackRef} className="relative h-full w-(--spacer-width)">
               {children}
             </div>
-          </titles.Provider>
+          </hints.Provider>
         </div>
 
-        <Tooltip.Root handle={handle} onOpenChange={show}>
-          {({ payload }) =>
-            typeof payload === 'string' ? (
-              <TooltipPortal content={payload} />
-            ) : null
-          }
+        <Tooltip.Root handle={handles.titles} onOpenChange={show}>
+          {renderHint}
+        </Tooltip.Root>
+        <Tooltip.Root handle={handles.values} onOpenChange={cancelStaleHover}>
+          {renderHint}
         </Tooltip.Root>
       </Fieldset.Root>
       {bulk}
@@ -300,20 +324,29 @@ export function BoardColumnFrame({
 }) {
   const { title, count, limit, collapsed, mark, addable } = column
   const empty = count === 0
-  const over = limit !== undefined && count > limit
+  const { values } = useHints()
+  const over =
+    limit !== undefined && count > limit
+      ? labels.overLimit(count, limit)
+      : undefined
   const number = labels.count(count, limit)
-  const name = [title, over ? labels.overLimit(number) : number].join(' ')
-  const badge = (
-    <span
-      className={
-        over
-          ? 'shrink-0 text-caption whitespace-nowrap text-warning-text tabular-nums'
-          : 'shrink-0 text-caption whitespace-nowrap text-muted-foreground tabular-nums'
-      }
-    >
-      {number}
-    </span>
-  )
+  const name = [title, over ?? number].join(' ')
+  const badge =
+    over !== undefined ? (
+      <Tooltip.Trigger
+        render={<span />}
+        handle={values}
+        payload={over}
+        className="shrink-0 text-caption whitespace-nowrap text-warning-text tabular-nums"
+      >
+        <span aria-hidden="true">{number}</span>
+        <span className="sr-only">{over}</span>
+      </Tooltip.Trigger>
+    ) : (
+      <span className="shrink-0 text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+        {number}
+      </span>
+    )
   const tabIndex = active ? 0 : -1
   const [inside, setInside] = useState(false)
   const headerTabIndex = active && inside ? 0 : -1
@@ -360,21 +393,25 @@ export function BoardColumnFrame({
           tabIndex={tabIndex}
           onClick={onToggle}
           onKeyDown={headerKey}
-          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-card py-3 font-medium hover:bg-accent focus-visible:-outline-offset-2"
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-11 cursor-pointer flex-col items-center gap-2 rounded-md bg-muted py-3 font-medium hover:bg-muted-hover focus-visible:-outline-offset-2"
         >
           <span className="sr-only">{labels.expand(name)}</span>
           <ColumnMark mark={mark} />
           <span
             aria-hidden="true"
-            data-board-vertical=""
-            className="flex min-h-0 items-center gap-2"
+            className="flex min-h-0 flex-col items-center gap-2"
           >
             {badge}
-            <span className="truncate">{title}</span>
+            <span data-board-vertical="" className="min-h-0 truncate">
+              {title}
+            </span>
           </span>
         </Button>
       ) : (
-        <div className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col">
+        <div
+          data-board-column=""
+          className="pointer-events-auto absolute top-0 left-full flex h-full w-72 flex-col"
+        >
           <div className="flex h-control-xl shrink-0 items-center gap-2 px-1">
             <ColumnMark mark={mark} />
             <span className="truncate font-medium">{title}</span>
@@ -382,6 +419,7 @@ export function BoardColumnFrame({
             <div className="ml-auto flex shrink-0 items-center">
               {addable && onAdd && (
                 <IconButtonControl
+                  muted
                   tabIndex={headerTabIndex}
                   onFocus={headerFocus}
                   onBlur={blur}
@@ -393,18 +431,21 @@ export function BoardColumnFrame({
                   }}
                 />
               )}
-              <IconButtonControl
-                tabIndex={empty ? tabIndex : headerTabIndex}
-                onFocus={headerFocus}
-                onBlur={blur}
-                onKeyDown={headerKey}
-                attach={empty ? bindElement : null}
-                action={{
-                  icon: 'ChevronRight',
-                  label: labels.collapse(empty ? name : title),
-                  onClick: onToggle,
-                }}
-              />
+              <span data-board-collapse="" className="inline-flex">
+                <IconButtonControl
+                  muted
+                  tabIndex={empty ? tabIndex : headerTabIndex}
+                  onFocus={headerFocus}
+                  onBlur={blur}
+                  onKeyDown={headerKey}
+                  attach={empty ? bindElement : null}
+                  action={{
+                    icon: 'FoldHorizontal',
+                    label: labels.collapse(empty ? name : title),
+                    onClick: onToggle,
+                  }}
+                />
+              </span>
             </div>
           </div>
           {empty ? (
@@ -455,11 +496,33 @@ const surface = cva(
   },
 )
 
+function factCell(content: BoardFact['content']): CellContent {
+  return content.kind === 'number'
+    ? { kind: 'text', text: content.text }
+    : content
+}
+
 function Fact({ fact }: { fact: BoardFact }) {
+  const { values } = useHints()
+  const cell = factCell(fact.content)
+  const label = [fact.field, cellLabel(cell, '')].join(' ')
   return (
-    <div className="flex max-w-full min-w-0 items-center gap-1">
-      <CellValue cell={fact} />
-    </div>
+    <Tooltip.Trigger
+      render={<span />}
+      handle={values}
+      payload={label}
+      className="flex max-w-full min-w-0 items-center"
+    >
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="flex min-w-0 items-center gap-1">
+        {(cell.kind === 'text' || cell.kind === 'date') && (
+          <span className="inline-flex shrink-0">
+            <Glyph name={fact.icon} size="sm" />
+          </span>
+        )}
+        <CellValue cell={cell} />
+      </span>
+    </Tooltip.Trigger>
   )
 }
 
@@ -467,18 +530,22 @@ function Card({
   card,
   selected,
   showCheckbox,
+  pending,
+  unassignedLabel,
   onPress,
 }: {
   card: BoardCardData
   selected: boolean
   showCheckbox: boolean
+  pending: boolean
+  unassignedLabel: string
   onPress: Press
 }) {
-  const handle = useContext(titles)
+  const { titles } = useHints()
   const density = useDensity()
   const { theme } = useScope()
   const [pointer, setPointer] = useState<number>()
-  if (!handle) throw Error('BOARD_FRAME_REQUIRED')
+  const checkbox = showCheckbox || pending
   const { priority, facts, agentText, person, note } = card
   function press(event: PointerEvent) {
     if (event.button !== 0) return
@@ -517,9 +584,9 @@ function Card({
       <div className="flex h-6 items-center gap-1.5 text-caption text-muted-foreground tabular-nums">
         <span
           aria-hidden="true"
-          className="inline-flex size-6 shrink-0 items-center justify-center"
+          className="inline-flex size-6 shrink-0 items-center"
         >
-          {!showCheckbox && (
+          {!checkbox && (
             <span className="inline-flex group-hover:hidden">
               <TypeIcon type={card.type} size="sm" />
             </span>
@@ -528,17 +595,15 @@ function Card({
             onPointerDown={keepFocus}
             onPointerUp={keepFocus}
             className={
-              showCheckbox ? 'inline-flex' : 'hidden group-hover:inline-flex'
+              checkbox ? 'inline-flex' : 'hidden group-hover:inline-flex'
             }
           >
-            <CheckboxControl
-              options={{
-                inGrid: true,
-                labelHidden: true,
-                label: card.key,
-                checked: selected,
-              }}
-              onGridToggle={toggle}
+            <GridCheckbox
+              leading
+              label={card.key}
+              checked={selected}
+              busy={pending}
+              onToggle={toggle}
             />
           </span>
         </span>
@@ -552,7 +617,7 @@ function Card({
       <Tooltip.Trigger
         render={<span />}
         tabIndex={-1}
-        handle={handle}
+        handle={titles}
         payload={card.title}
         className="line-clamp-2 text-body font-medium wrap-anywhere"
       >
@@ -573,10 +638,18 @@ function Card({
       )}
       {(person !== undefined || note !== undefined) && (
         <div className="flex items-center gap-2 text-caption text-muted-foreground">
-          {person && (
+          {person !== undefined && (
             <div className="flex min-w-0 items-center gap-1.5">
-              <CellAvatar person={person} />
-              <span className="truncate">{person.name}</span>
+              {person === null ? (
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed">
+                  <User size="xs" />
+                </span>
+              ) : (
+                <CellAvatar person={person} />
+              )}
+              <span className="truncate">
+                {person === null ? unassignedLabel : person.name}
+              </span>
             </div>
           )}
           {note && (
@@ -604,6 +677,8 @@ export function BoardOption({
   showCheckbox,
   card,
   loadingLabel,
+  unassignedLabel,
+  pending,
   onPress,
 }: {
   ref: Ref<HTMLDivElement>
@@ -615,6 +690,8 @@ export function BoardOption({
   showCheckbox: boolean
   card: BoardCardData | undefined
   loadingLabel: string
+  unassignedLabel: string
+  pending: boolean
   onPress: Press
 }) {
   return (
@@ -634,6 +711,8 @@ export function BoardOption({
           card={card}
           selected={selected}
           showCheckbox={showCheckbox}
+          pending={pending}
+          unassignedLabel={unassignedLabel}
           onPress={onPress}
         />
       ) : (

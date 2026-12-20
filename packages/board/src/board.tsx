@@ -13,6 +13,7 @@ import {
   setRows,
   selectedCount,
   isSelected,
+  useSelectionRange,
   useWindow,
   useMountedRows,
   useObservedRef,
@@ -32,7 +33,7 @@ import {
   BulkBar,
   useDensity,
 } from '@aster/ui'
-import { activeAt, reconcileActive, selectRange, type Active } from './model'
+import { activeAt, reconcileActive, cardInterval, type Active } from './model'
 import type { Density } from '@aster/tokens'
 import { neighbor, extraCards, rangeReporter } from './windows'
 import type { BoardProps, BoardCard, BoardColumn } from './types'
@@ -42,6 +43,7 @@ type CardAction = (column: BoardColumn, index: number, mode: Press) => void
 
 function focusState() {
   let inside = false
+  let restoring = false
   return {
     enter() {
       inside = true
@@ -49,11 +51,23 @@ function focusState() {
     leave: () => {
       inside = false
     },
-    inside: () => inside,
+    restoring: () => restoring,
+    restore(focus?: () => void) {
+      if (!inside || !focus) return
+      restoring = true
+      try {
+        focus()
+      } finally {
+        restoring = false
+      }
+    },
   }
 }
 
 function createSession() {
+  let pending:
+    | ({ columnId: string } & ({ height: number } | { index: number }))
+    | undefined
   let anchor: Active | undefined
   const focus = new Map<string, () => void>()
   const ports = new Map<
@@ -76,6 +90,10 @@ function createSession() {
     }
   >()
   return {
+    defer(next?: typeof pending) {
+      pending = next
+    },
+    pending: () => pending,
     focus,
     ports,
     report,
@@ -100,6 +118,8 @@ const Option = memo(function Option({
   active,
   showCheckbox,
   loadingLabel,
+  unassignedLabel,
+  pending,
   press,
 }: {
   size: number
@@ -113,6 +133,8 @@ const Option = memo(function Option({
   active: boolean
   showCheckbox: boolean
   loadingLabel: string
+  unassignedLabel: string
+  pending: boolean
   press: (index: number, mode: Press) => void
 }) {
   const loaded = card !== undefined
@@ -137,6 +159,8 @@ const Option = memo(function Option({
       showCheckbox={showCheckbox}
       card={card}
       loadingLabel={loadingLabel}
+      unassignedLabel={unassignedLabel}
+      pending={pending}
       onPress={activate}
     />
   )
@@ -152,6 +176,8 @@ type ColumnProps = {
   current: boolean
   visible: boolean
   selected: boolean
+  busy: string | undefined
+  onReady: (column: BoardColumn) => void
   press: CardAction
   revision: string
 }
@@ -166,6 +192,8 @@ function Cards({
   visible,
   selected,
   press,
+  busy,
+  onReady,
   revision,
   element,
   start,
@@ -178,7 +206,7 @@ function Cards({
   prefix: string
 }) {
   const { id, count } = column
-  const { getCard, getCardId, selection, onRangeChange, resultKey } = board
+  const { getCard, selection, onRangeChange, resultKey } = board
   const [action] = useState(() => {
     let current = press
     let owner = column
@@ -244,8 +272,7 @@ function Cards({
     session.saved.set(id, memory)
     if (view.count !== count) return
     const restore = initialOffset()
-    if (restore !== undefined && active >= 0) axis.scrollToIndex(active)
-    else if (restore !== undefined && restore > 0) {
+    if (restore !== undefined && restore > 0) {
       axis.scrollToOffset(restore)
       if ((view.range?.startIndex ?? 0) === 0 && restore >= height) return
     }
@@ -260,11 +287,13 @@ function Cards({
     visible,
     onRangeChange,
     initialOffset,
-    active,
     height,
     axis,
   ])
   useLayoutEffect(() => {
+    if (!view.range || view.count !== count) return
+    const first = axis.indexAt(memory.offset())
+    if (first !== undefined && first > view.range.endIndex) return
     const port = {
       page: (index: number, direction: number) => {
         const item = view.items.find((row) => row.index === index)
@@ -282,19 +311,33 @@ function Cards({
         const item = view.items.find((row) => row.index === index)
         return item ? (item.start + item.end) / 2 - offsets.getSnapshot() : 0
       },
-      at: (y: number) => neighbor(view.items, y + offsets.getSnapshot()),
+      at: (y: number) => neighbor(view.items, y + memory.offset()),
     }
     session.ports.set(id, port)
+    onReady(column)
     return () => {
       session.ports.delete(id)
     }
-  }, [axis, height, padding, id, session, offsets, view.items])
+  }, [
+    axis,
+    height,
+    padding,
+    id,
+    session,
+    offsets,
+    view,
+    count,
+    memory,
+    column,
+    onReady,
+  ])
   function track(node: HTMLDivElement | null) {
     if (node) setGridHeight(node, view.totalSize)
   }
   function option(item: WindowItem) {
     const { index } = item
     if (index >= count) return null
+    const card = cards.get(index)
     return (
       <Option
         key={index}
@@ -304,8 +347,10 @@ function Cards({
         start={item.start - start}
         index={index}
         id={prefix + String(index)}
-        card={cards.get(index)}
-        selected={isSelected(selection, getCardId(id, index))}
+        card={card}
+        selected={!!card && isSelected(selection, card.id)}
+        pending={!!card && busy === card.id}
+        unassignedLabel={board.labels.unassigned}
         active={index === active}
         showCheckbox={selected}
         loadingLabel={board.labels.loading}
@@ -372,6 +417,8 @@ function Column(
           visible={props.visible}
           selected={props.selected}
           press={props.press}
+          busy={props.busy}
+          onReady={props.onReady}
           revision={revision}
           element={scroll.node}
           start={0}
@@ -397,7 +444,7 @@ function Result({
 }) {
   const {
     columns,
-    getCardId,
+    getCard,
     locateCard,
     selection,
     onSelectionChange,
@@ -405,7 +452,7 @@ function Result({
   } = board
   const [session] = useState(createSession)
   const [cursor, setCursor] = useState<Active>()
-  const active = reconcileActive(cursor, columns, getCardId, locateCard)
+  const active = reconcileActive(cursor, columns, getCard, locateCard)
   if (
     cursor?.id !== active?.id ||
     cursor?.index !== active?.index ||
@@ -415,6 +462,12 @@ function Result({
   const current = columns.findIndex((c) => c.id === active?.columnId)
 
   const total = columns.reduce((sum, c) => sum + c.count, 0)
+  const { busy, change, select } = useSelectionRange({
+    selection,
+    itemCount: total,
+    resultKey: board.resultKey,
+    onSelectionChange,
+  })
   const selected = selectedCount(selection, total) > 0
   const scroller = useObservedRef<HTMLDivElement>()
   const { width } = useRect(scroller.node)
@@ -464,71 +517,82 @@ function Result({
         session.report(column.id, null, column.count, board.onRangeChange)
     })
   }, [board.onRangeChange, columns, session, range])
-  function reveal(target: Active, focus = true) {
+  function reveal(target: Active) {
     const index = columns.findIndex((column) => column.id === target.columnId)
     if (index < 0) return
     axis.scrollToIndex(index)
-    if (focus) session.focus.get(target.columnId)?.()
-    if (target.index >= 0)
-      session.ports.get(target.columnId)?.reveal(target.index)
+    if (target.index < 0) return
+    const port = session.ports.get(target.columnId)
+    if (port) port.reveal(target.index)
+    else session.defer({ columnId: target.columnId, index: target.index })
   }
   function move(target: Active) {
+    session.defer()
     focused.enter()
     setCursor(target)
-    if (target.columnId === active?.columnId) reveal(target)
+    reveal(target)
+    focused.restore(session.focus.get(target.columnId))
+  }
+  function onReady(column: BoardColumn) {
+    const pending = session.pending()
+    if (pending?.columnId !== column.id) return
+    const port = session.ports.get(column.id)
+    if (!port) return
+    session.defer()
+    if ('index' in pending) port.reveal(pending.index)
+    else move(activeAt(column, port.at(pending.height), getCard))
   }
   const restoreFocus = useEffectEvent(() => {
-    if (focused.inside() && active) reveal(active)
+    if (active) focused.restore(session.focus.get(active.columnId))
   })
-  const collapsedActive = columns.at(current)?.collapsed
+  const header = active?.index === -1
   const retained = view.items.some((item) => item.index === current)
+  const collapsedActive = columns.at(current)?.collapsed
   useLayoutEffect(() => {
     restoreFocus()
-  }, [
-    active?.columnId,
-    active?.index,
-    active?.id,
-    revision,
-    current,
-    view.count,
-    view.totalSize,
-    retained,
-    collapsedActive,
-  ])
+  }, [active?.columnId, header, retained, collapsedActive])
   function enter(column: BoardColumn, header: boolean) {
     focused.enter()
+    if (focused.restoring()) return
     const target =
-      active?.columnId === column.id ? active : activeAt(column, 0, getCardId)
+      active?.columnId === column.id ? active : activeAt(column, 0, getCard)
     if (!header || column.collapsed || !column.count) {
       if (active?.columnId !== column.id) setCursor(target)
-      reveal(target, false)
+      reveal(target)
     }
   }
   function clear() {
     session.setAnchor()
-    onSelectionChange(clearSelection())
+    change(clearSelection())
   }
   function press(column: BoardColumn, index: number, mode: Press) {
-    const target = activeAt(column, index, getCardId)
+    const target = activeAt(column, index, getCard)
     if (target.id === undefined) return
     move(target)
     if (mode === 'extend') {
       const from = session.anchor() ?? active
       const location = from?.id === undefined ? undefined : locateCard(from.id)
-      const valid =
-        location &&
-        location.columnId === from?.columnId &&
-        location.index === from.index
-          ? from
-          : undefined
-      session.setAnchor(valid?.columnId === target.columnId ? valid : target)
-      onSelectionChange(
-        selectRange(selection, session.anchor(), target, getCardId, total),
+      const candidate = location ? { ...location, id: from?.id } : from
+      const available =
+        candidate?.columnId === column.id &&
+        candidate.index >= 0 &&
+        candidate.index < column.count
+      const loaded = available ? getCard(column.id, candidate.index) : undefined
+      const anchor =
+        available && (!loaded || loaded.id === candidate.id)
+          ? candidate
+          : target
+      session.setAnchor(anchor)
+      select(
+        cardInterval(anchor, target, getCard),
+        target.id,
+        true,
+        (start, end, signal) => board.cardIds(column.id, start, end, signal),
       )
     } else {
       session.setAnchor(target)
       if (mode === 'toggle')
-        onSelectionChange(
+        change(
           setRows(
             selection,
             [target.id],
@@ -556,7 +620,7 @@ function Result({
       case 'A':
         if (!ctrl) return
         event.preventDefault()
-        onSelectionChange(selectAll())
+        change(selectAll())
         return
       case 'Enter':
       case ' ':
@@ -584,7 +648,16 @@ function Result({
         const other = nextColumn < 0 ? undefined : columns.at(nextColumn)
         if (!other) return
         destination = other
-        next = session.ports.get(other.id)?.at(port?.midpoint(index) ?? 0) ?? 0
+        const height = port?.midpoint(index) ?? 0
+        const mounted = session.ports.get(other.id)
+        if (!mounted && other.count > 0 && !other.collapsed) {
+          event.preventDefault()
+          session.setAnchor()
+          session.defer({ columnId: other.id, height })
+          axis.scrollToIndex(nextColumn)
+          return
+        }
+        next = mounted ? mounted.at(height) : 0
         break
       }
       case 'PageUp':
@@ -598,13 +671,19 @@ function Result({
         return
     }
     event.preventDefault()
-    const target = activeAt(destination, next, getCardId)
+    const target = activeAt(destination, next, getCard)
     if (
       event.shiftKey &&
       (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-    )
-      press(destination, target.index, 'extend')
-    else {
+    ) {
+      if (active.id === undefined || target.id === undefined) {
+        reveal(active)
+        return
+      }
+      if (!session.anchor()) session.setAnchor(active)
+      move(target)
+      change(setRows(selection, [active.id, target.id], true, total))
+    } else {
       session.setAnchor()
       move(target)
     }
@@ -635,6 +714,8 @@ function Result({
         estimate={estimate.height}
         revision={revision}
         press={press}
+        onReady={onReady}
+        busy={busy}
         onFocus={enter}
         onBlur={focused.leave}
       />

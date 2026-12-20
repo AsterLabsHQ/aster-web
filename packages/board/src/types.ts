@@ -1,5 +1,5 @@
 import type { GridSelection, GridBulkBar } from '@aster/grid'
-import type { BoardLabels } from '@aster/ui'
+import type { BoardLabels, SearchSignal } from '@aster/ui'
 import type {
   BoardCardData as BoardCard,
   BoardColumnData as BoardColumn,
@@ -10,7 +10,12 @@ export type BoardProps = {
   readonly label: string
   readonly resultKey: string
   readonly columns: readonly BoardColumn[]
-  readonly getCardId: (columnId: string, index: number) => string
+  readonly cardIds: (
+    columnId: string,
+    start: number,
+    end: number,
+    signal: SearchSignal,
+  ) => Promise<readonly string[]>
   readonly locateCard: (
     id: string,
   ) => { readonly columnId: string; readonly index: number } | undefined

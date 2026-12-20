@@ -36,10 +36,12 @@ export function ThemePair({ children }: { children: ReactNode }) {
 
 export function ViewFrame({
   narrow,
+  edgeToEdge,
   toolbar,
   children,
 }: {
   narrow?: boolean
+  edgeToEdge?: boolean
   toolbar?: ReactNode
   children: ReactNode
 }) {
@@ -47,11 +49,15 @@ export function ViewFrame({
     <div
       className={cn(
         'flex h-dvh flex-col gap-3 bg-background',
-        toolbar !== undefined && 'p-4',
+        toolbar !== undefined && edgeToEdge !== true && 'p-4',
         narrow === true && 'max-w-120',
       )}
     >
-      {toolbar}
+      {toolbar !== undefined && edgeToEdge === true ? (
+        <div className="px-4 pt-4">{toolbar}</div>
+      ) : (
+        toolbar
+      )}
       <div className="min-h-0 flex-1">{children}</div>
     </div>
   )

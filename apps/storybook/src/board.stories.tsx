@@ -16,10 +16,15 @@ import { formArgs, type FormArgs } from './form-examples'
 import { bulkActions, useRowSelection } from './grid-selection'
 import { StoryLocale } from './story-locale'
 import { useFields, useLabels } from './view-examples'
-import { boardResult, requestBoard, type WorkItem } from './view-query-server'
+import {
+  boardRequests,
+  boardResult,
+  locateCard,
+  requestBoard,
+  type WorkItem,
+} from './view-query-server'
 
 type Args = FormArgs & { example: 'board' | 'loading' | 'narrow' | 'toolbar' }
-type Result = ReturnType<typeof boardResult>
 type CardWindow = ReadonlyMap<number, BoardCard>
 
 function useBoardSource(locale: FormArgs['locale']) {
@@ -108,15 +113,23 @@ function useBoardSource(locale: FormArgs['locale']) {
       const facts: BoardFact[] = []
       if (options.length)
         facts.push({
-          kind: 'options',
-          options,
-          overflowText: (count) => t('gridMore', { count }),
-          overflowLabel: (count) => t('gridMoreLabel', { count }),
+          field: t('gridTags'),
+          icon: 'Bookmark',
+          content: {
+            kind: 'options',
+            options,
+            overflowText: (count) => t('gridMore', { count }),
+            overflowLabel: (count) => t('gridMoreLabel', { count }),
+          },
         })
       if (row.estimate !== undefined)
         facts.push({
-          kind: 'text',
-          text: t('gridHours', { count: Number(row.estimate) }),
+          field: t('gridEstimate'),
+          icon: 'Hash',
+          content: {
+            kind: 'number',
+            text: t('gridHours', { count: Number(row.estimate) }),
+          },
         })
       const owner = person(row.owner[0])
       return {
@@ -131,7 +144,7 @@ function useBoardSource(locale: FormArgs['locale']) {
               ? { label: t('gridMedium'), hue: 'gray' }
               : undefined,
         facts,
-        person: owner,
+        person: owner ?? null,
         agentText:
           owner?.agent === true && row.status[0] === 'active'
             ? t('boardRun')
@@ -154,7 +167,20 @@ function useBoardSource(locale: FormArgs['locale']) {
       const source = fields.find((x) => x.id === field)
       return source ? { kind: 'icon', icon: source.icon } : undefined
     }
-    return { rows, context, card, mark }
+    function cardWindow(
+      items: readonly WorkItem[],
+      start: number,
+      old?: CardWindow,
+    ): CardWindow {
+      return new Map(
+        items.map((row, offset) => {
+          const index = start + offset
+          const previous = old?.get(index)
+          return [index, previous?.id === row.id ? previous : card(row)]
+        }),
+      )
+    }
+    return { rows, context, cardWindow, mark }
   })
   return { dates, fields, server }
 }
@@ -169,58 +195,63 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     sort: [],
     group: [],
   })
+  const [rows, setRows] = useState(server.rows)
+  const [requests] = useState(() =>
+    boardRequests(example === 'board' || example === 'loading'),
+  )
+  useEffect(() => requests.clear, [requests])
   const [answer, setAnswer] = useState(() => ({
     query,
-    result: boardResult(server.rows, query, server.context),
+    rows,
+    result: boardResult(rows, query, server.context),
+    windows: new Map<string, CardWindow>(),
   }))
-  const [loading, setLoading] = useState(example === 'loading')
   useEffect(() => {
-    if (query === answer.query && !loading) return
-    return requestBoard(server.rows, query, server.context, (result) => {
-      if (query !== answer.query) setAnswer({ query, result })
-      setLoading(false)
+    if (query === answer.query && rows === answer.rows) return
+    return requestBoard(rows, query, server.context, (result) => {
+      setAnswer((previous) => {
+        const windows = new Map<string, CardWindow>()
+        if (query === previous.query) {
+          for (const [id, cards] of previous.windows) {
+            const start = Math.min(...cards.keys())
+            windows.set(
+              id,
+              server.cardWindow(
+                result.read(id, start, start + cards.size),
+                start,
+                cards,
+              ),
+            )
+          }
+        }
+        return { query, rows, result, windows }
+      })
     })
-  }, [query, answer.query, server, loading])
+  }, [query, answer.query, rows, answer.rows, server])
   const resultKey = JSON.stringify(answer.query)
-  const { result } = answer
+  const { result, windows } = answer
   const [collapsed, setCollapsed] = useState(() => new Set(['done']))
   const [notice, report] = useState('')
   const { selection, onSelectionChange } = useRowSelection(resultKey)
-  const [loaded, setLoaded] = useState<{
-    result: Result
-    windows: ReadonlyMap<string, CardWindow>
-  }>(() => ({ result, windows: new Map() }))
-  const windows = loaded.windows
   const onRangeChange = useCallback(
     (id: string, start: number, end: number) => {
-      const rows = result.read(id, start, end)
-      setLoaded((prev) => {
-        const current =
-          prev.result === result ? prev.windows : new Map<string, CardWindow>()
-        const old = current.get(id)
-        const next = new Map(current)
-        if (!rows.length) next.delete(id)
-        else
-          next.set(
-            id,
-            new Map(
-              rows.map((row, k) => [
-                start + k,
-                old?.get(start + k) ?? server.card(row),
-              ]),
-            ),
-          )
-        return { result, windows: next }
+      requests.request(id, start === end, () => {
+        setAnswer((prev) => {
+          if (prev.query !== answer.query) return prev
+          const items = prev.result.read(id, start, end)
+          const old = prev.windows.get(id)
+          const next = new Map(prev.windows)
+          if (!items.length) next.delete(id)
+          else next.set(id, server.cardWindow(items, start, old))
+          return { ...prev, windows: next }
+        })
       })
     },
-    [result, server],
+    [answer.query, requests, server],
   )
   const getCard = useCallback(
-    (id: string, index: number) =>
-      loading || result !== loaded.result
-        ? undefined
-        : windows.get(id)?.get(index),
-    [loading, result, loaded.result, windows],
+    (id: string, index: number) => windows.get(id)?.get(index),
+    [windows],
   )
   const columns: BoardColumn[] = result.columns.map((c) => ({
     ...c,
@@ -231,6 +262,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   }))
   return (
     <ViewFrame
+      edgeToEdge
       narrow={example === 'narrow'}
       toolbar={
         example === 'toolbar' ? (
@@ -252,8 +284,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         columns={columns}
         resultKey={resultKey}
         getCard={getCard}
-        getCardId={result.getCardId}
-        locateCard={result.locateCard}
+        cardIds={result.cardIds}
+        locateCard={(id) => locateCard(windows, id)}
         onRangeChange={onRangeChange}
         onColumnToggle={(id) => {
           const next = new Set(collapsed)
@@ -266,12 +298,30 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
         onAdd={(id) => {
           const column = columns.find((c) => c.id === id)
           if (column) report(t('boardAdd', { column: column.title }))
+          if (example === 'board') {
+            const itemId = String(rows.length + 1)
+            setRows([
+              {
+                id: itemId,
+                key: t('gridRecord', { id: itemId }),
+                title: t('boardTitle'),
+                status: [id],
+                estimate: '2',
+                owner: [],
+                labels: server.context.labels
+                  .slice(0, 1)
+                  .map((label) => label.id),
+              },
+              ...rows,
+            ])
+          }
         }}
         selection={selection}
         onSelectionChange={onSelectionChange}
         bulkBar={bulkActions(t, selection, result.itemCount, report)}
         labels={{
           loading: t('boardLoading'),
+          unassigned: t('boardUnassigned'),
           empty: t('boardEmpty'),
           add: (column) => t('boardAdd', { column }),
           expand: (column) => t('boardExpand', { column }),
@@ -280,7 +330,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
             limit === undefined
               ? t('badgeCount', { count })
               : t('boardLimit', { count, limit }),
-          overLimit: (value) => t('boardExceeded', { value }),
+          overLimit: (count, limit) =>
+            t('boardExceeded', { count, over: count - limit }),
         }}
       />
       {notice && <output>{notice}</output>}

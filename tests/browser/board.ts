@@ -74,6 +74,7 @@ export async function boardPicture(
   )
   await expect(card(page, 1)).toBeVisible()
   if (!narrow) await expect(card(page, 4008)).toBeVisible()
+  if (state === 'board') await alignment(card(page, 1))
   if (state === 'selection') {
     await card(page, 1).click({ modifiers: ['Control'] })
     await page.keyboard.press('Shift+ArrowDown')
@@ -82,6 +83,48 @@ export async function boardPicture(
   }
   await page.mouse.move(0, 0)
   return scope
+}
+
+async function alignment(first: Locator) {
+  const geometry = () =>
+    first.locator('[data-board-card]').evaluate((el) => {
+      function find(selector: string) {
+        const child = el.querySelector(selector)
+        if (!child) throw Error(selector)
+        return child
+      }
+      function left(selector: string) {
+        return find(selector).getBoundingClientRect().left
+      }
+      function baseline(selector: string) {
+        const marker = document.createElement('span')
+        marker.style.display = 'inline-block'
+        find(selector).append(marker)
+        const y = marker.getBoundingClientRect().bottom
+        marker.remove()
+        return y
+      }
+      return {
+        title: left(':scope > .line-clamp-2'),
+        tag: left('.flex-wrap [class*="bg-option-"]'),
+        avatar: left('.rounded-full'),
+        key: left(':scope > :first-child > .truncate'),
+        keyBaseline: baseline(':scope > :first-child > .truncate'),
+        priorityBaseline: baseline(
+          ':scope > :first-child [class*="bg-option-"] .truncate',
+        ),
+      }
+    })
+  const before = await geometry()
+  const left = (selector: string) =>
+    first.locator(selector).evaluate((el) => el.getBoundingClientRect().left)
+  expect(await left('.bg-type-requirement')).toBe(before.title)
+  expect(before.tag).toBe(before.title)
+  expect(before.avatar).toBe(before.title)
+  expect(before.keyBaseline).toBe(before.priorityBaseline)
+  await first.hover()
+  expect(await left('[role=checkbox] > span')).toBe(before.title)
+  expect(await geometry()).toEqual(before)
 }
 
 async function keyboard(page: Page, book: string) {
@@ -119,7 +162,7 @@ async function columns(page: Page, book: string) {
   await active(page.getByRole('listbox', { name: 'Planned 7' }), /^WEB-4001\b/)
   await page.keyboard.press('ArrowRight')
   await active(
-    page.getByRole('listbox', { name: /In review 6 \/ 4, over the limit/ }),
+    page.getByRole('listbox', { name: 'In review 6 items, 2 over the limit' }),
     /^WEB-4008\b/,
   )
   await page.keyboard.press('ArrowRight')
@@ -197,8 +240,9 @@ async function pointer(page: Page, book: string) {
   const column = await open(page, book)
   const first = card(page, 1)
   await expect(first).toHaveAccessibleName(
-    /^WEB-1 Keep saved filters.*board High Web 2 hours Maya Patel 2 days overdue$/,
+    /^WEB-1 Keep saved filters.*board High Labels Web Estimate 2 hours Maya Patel 2 days overdue$/,
   )
+  await expect(card(page, 4)).toHaveAccessibleName(/Unassigned/)
   await first.hover()
   await first.locator('[role="checkbox"]').click()
   await expect(column.getByRole('option', { selected: true })).toHaveCount(1)
@@ -221,6 +265,93 @@ async function tooltip(page: Page, book: string) {
   const full = await title.innerText()
   await title.hover()
   await expect(page.getByRole('tooltip')).toHaveText(full)
+  await card(page, 1).getByText('2 hours', { exact: true }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Estimate 2 hours')
+  await page.getByText('6 / 4', { exact: true }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText(
+    '6 items, 2 over the limit',
+  )
+}
+
+async function insert(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
+  const list = await open(page, book)
+  await list.focus()
+  await active(list, /^WEB-1\b/)
+  const handle = await list.elementHandle()
+  const top = () =>
+    handle.evaluate((el) => {
+      if (!el.isConnected) throw Error('Column detached')
+      return el.scrollTop
+    })
+  await list.hover()
+  await page.mouse.wheel(0, 210)
+  await expect.poll(top).toBeGreaterThan(160)
+  await settleScroll(list)
+  const before = await top()
+  // Deliver the insertion while focus stays on the list.
+  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  const updated = page.getByRole('listbox', { name: 'In progress 4,001' })
+  await expect(updated).toBeFocused()
+  await expect(card(page, 4037)).toBeVisible()
+  await expect(card(page, 1)).toHaveAttribute('aria-posinset', '2')
+  await settleScroll(updated)
+  expect(await top()).toBe(before)
+  await page.keyboard.press('ArrowDown')
+  await active(updated, /^WEB-2\b/)
+}
+
+async function paused(page: Page, book: string, story: string) {
+  await page.setViewportSize({ width: 480, height: 520 })
+  await page.clock.install({ time: new Date('2026-12-10T00:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-12-10T01:00:00Z'))
+  await openForm(page, book, 'board--' + story)
+  const list = firstColumn(page)
+  await expect(list).toBeVisible()
+  if (story === 'board') {
+    await expect(
+      list.getByRole('option', { name: 'Loading item' }).first(),
+    ).toBeVisible()
+    await page.clock.fastForward(420)
+    await page.clock.runFor(40)
+  }
+  await expect(card(page, 1)).toBeVisible()
+  return list
+}
+
+async function startRange(page: Page, book: string) {
+  const list = await paused(page, book, 'narrow')
+  await card(page, 1).click({ modifiers: ['Control'] })
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  const last = card(page, 4000)
+
+  await expect(last).toBeVisible()
+  await last.click({ modifiers: ['Shift'] })
+  const bar = page.getByRole('toolbar')
+  await page.clock.fastForward(310)
+  await expect(last.locator('output')).toBeVisible()
+  await expect(bar).toContainText('1 selected')
+  return { list, last, bar }
+}
+
+async function gap(page: Page, book: string) {
+  const { last, bar } = await startRange(page, book)
+  await page.clock.runFor(110)
+  await expect(bar).toContainText('4,000 selected')
+  await expect(last.locator('output')).toHaveCount(0)
+}
+
+async function cancel(page: Page, book: string) {
+  const { list, bar } = await startRange(page, book)
+  await page.keyboard.press('Escape')
+  await page.clock.fastForward(500)
+  await expect(bar).toBeHidden()
+  await expect(list.getByRole('option', { selected: true })).toHaveCount(0)
 }
 
 async function scroll(
@@ -234,10 +365,17 @@ async function scroll(
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('listbox', { name: 'Planned 7' })).toBeFocused()
   await list.evaluate((el) => {
-    el.scrollTop = 1100
+    el.scrollTop = 1050
   })
   const target = card(page, 9)
   await expect(target).toBeVisible()
+  await settleScroll(list)
+  await target.evaluate((el) => {
+    const box = el.closest('[role=listbox]')
+    if (!box) throw Error('Missing column')
+    box.scrollTop +=
+      el.getBoundingClientRect().top - box.getBoundingClientRect().top
+  })
   await settleScroll(list)
   const top = await list.evaluate((el) => el.scrollTop)
   const y = await target.evaluate((el) => el.getBoundingClientRect().top)
@@ -250,9 +388,7 @@ async function scroll(
   await expect(page.getByText('No items')).toBeVisible()
   await expect(list).toHaveCount(0)
   expect(await original.evaluate((el) => el.isConnected)).toBe(false)
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
+  await page.keyboard.press('ArrowLeft')
   await expect(target).toBeVisible()
   await settleScroll(list)
   await expect
@@ -261,6 +397,7 @@ async function scroll(
   await expect
     .poll(() => target.evaluate((el) => el.getBoundingClientRect().top))
     .toBeCloseTo(y, 0)
+  await active(list, /^WEB-9\b/)
 }
 
 async function mounts(page: Page, book: string) {
@@ -353,7 +490,32 @@ async function loading(page: Page, book: string) {
   await expect.poll(position).toBeCloseTo(before, 0)
 }
 
+async function boundary(page: Page, book: string) {
+  const list = await paused(page, book, 'board')
+  const count = await list.getByRole('option', { name: /^WEB-/ }).count()
+  expect(count).toBeGreaterThan(1)
+  await card(page, count - 1).click()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.clock.runFor(40)
+  await active(list, new RegExp('^WEB-' + String(count) + '\\b'))
+  await expect(page.getByRole('toolbar')).toContainText('2 selected')
+  await expect(card(page, count + 1)).toHaveCount(0)
+  await expect(
+    list.getByRole('option', { name: 'Loading item' }).last(),
+  ).toBeVisible()
+  await page.clock.fastForward(420)
+  await expect(card(page, count + 1)).toBeVisible()
+  await page.keyboard.press('Shift+ArrowDown')
+  await active(list, new RegExp('^WEB-' + String(count + 1) + '\\b'))
+  await expect(page.getByRole('toolbar')).toContainText('3 selected')
+}
+
 export const boardFlows = {
+  boundary,
+  cancel,
+  insert,
+  gap,
   keyboard,
   distant,
   columns,

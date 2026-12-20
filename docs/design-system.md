@@ -249,7 +249,7 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
-Use `User` for a person field, `Hash` for a number field and `GripVertical` for reordering.
+Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering and `FoldHorizontal` to collapse a board column.
 
 Type glyphs:
 

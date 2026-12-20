@@ -1,5 +1,7 @@
 import { afterPause } from './paste-status'
 import { createSearch } from '@aster/ui'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { setRows, type selectionInterval } from './row-selection'
 import type { GridCommonProps } from './types'
 
 export function createRowLookup() {
@@ -54,4 +56,43 @@ export function createRowLookup() {
       }
     },
   }
+}
+
+export function useSelectionRange({
+  selection,
+  itemCount,
+  resultKey,
+  layoutRevision,
+  onSelectionChange,
+}: Pick<
+  GridCommonProps<unknown>,
+  'selection' | 'itemCount' | 'onSelectionChange'
+> & {
+  resultKey?: string | undefined
+  layoutRevision?: string | number | undefined
+}) {
+  const [lookup] = useState(createRowLookup)
+  const { cancel } = lookup
+  const busy = useSyncExternalStore(lookup.subscribe, lookup.snapshot)
+  useLayoutEffect(
+    () => cancel,
+    [cancel, selection, resultKey, layoutRevision, itemCount],
+  )
+  function change(next: typeof selection) {
+    cancel()
+    onSelectionChange(next)
+  }
+  function select(
+    { start, end, ids }: ReturnType<typeof selectionInterval>,
+    id: string,
+    checked: boolean,
+    request: GridCommonProps<unknown>['rowIds'],
+  ) {
+    function apply(matches: readonly string[]) {
+      change(setRows(selection, matches, checked, itemCount))
+    }
+    if (ids) apply(ids)
+    else lookup.load(request, start, end, id, apply)
+  }
+  return { busy, cancel, change, select }
 }

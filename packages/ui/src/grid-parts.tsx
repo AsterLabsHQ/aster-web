@@ -929,12 +929,14 @@ export function GridCheckbox({
   checked,
   disabled = false,
   busy = false,
+  leading = false,
   onToggle,
 }: {
   label: string
   checked: boolean | 'indeterminate'
   disabled?: boolean
   busy?: boolean
+  leading?: boolean
   onToggle: (shift: boolean) => void
 }) {
   function options() {
@@ -949,10 +951,20 @@ export function GridCheckbox({
   return (
     <span className="relative inline-flex size-6 shrink-0 items-center justify-center">
       <span className={busy ? 'inline-flex opacity-0' : 'inline-flex'}>
-        <CheckboxControl options={options()} onGridToggle={onToggle} />
+        <CheckboxControl
+          options={options()}
+          onGridToggle={onToggle}
+          leading={leading}
+        />
       </span>
       {busy && (
-        <span className="pointer-events-none absolute inline-flex">
+        <span
+          className={
+            leading
+              ? 'pointer-events-none absolute left-0 inline-flex'
+              : 'pointer-events-none absolute inline-flex'
+          }
+        >
           <Spinner label={label} />
         </span>
       )}

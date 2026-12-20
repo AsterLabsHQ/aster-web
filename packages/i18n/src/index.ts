@@ -11,7 +11,7 @@ type Variables = {
   boardCollapse: { column: string }
   boardExpand: { column: string }
   boardLimit: { count: number; limit: number }
-  boardExceeded: { value: string }
+  boardExceeded: { count: number; over: number }
   reorderMove: { name: string }
   reorderPosition: { name: string; position: number; total: number }
   viewSortCount: { count: number }

@@ -3,6 +3,11 @@ import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox'
 import { cva } from 'class-variance-authority'
 import { useId, type MouseEvent, type PointerEvent } from 'react'
 
+const checkboxTarget = cva(
+  'peer group inline-flex size-6 shrink-0 cursor-pointer items-center rounded-xs data-disabled:cursor-not-allowed data-disabled:opacity-60',
+  { variants: { leading: { false: 'justify-center' } } },
+)
+
 const checkboxBox = cva(
   'inline-flex size-4 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground group-data-checked:bg-primary group-data-indeterminate:bg-primary',
   {
@@ -43,9 +48,11 @@ export function Checkbox(props: CheckboxProps) {
 export function CheckboxControl({
   options,
   onGridToggle,
+  leading = false,
 }: {
   options: CheckboxProps
   onGridToggle?: (shift: boolean) => void
+  leading?: boolean
 }) {
   const {
     label,
@@ -82,7 +89,7 @@ export function CheckboxControl({
       disabled={disabled}
       onCheckedChange={handleCheckedChange}
       aria-label={labelHidden ? label : undefined}
-      className="peer group inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-xs data-disabled:cursor-not-allowed data-disabled:opacity-60"
+      className={checkboxTarget({ leading })}
     >
       <span className={checkboxBox({ inGrid })}>
         <BaseCheckbox.Indicator className="inline-flex items-center justify-center">

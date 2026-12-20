@@ -323,15 +323,9 @@ function literals(file, text) {
         control?.from === './icon-button' &&
         control.name === 'IconButtonControl' &&
         name === 'action' &&
-        ['Plus', 'ChevronRight'].includes(fields(n)?.get('icon')?.value)
+        ['Plus', 'FoldHorizontal'].includes(fields(n)?.get('icon')?.value)
       )
         return inspectSlot(n, ['icon'])
-      if (
-        control?.from === './checkbox' &&
-        control.name === 'CheckboxControl' &&
-        name === 'options'
-      )
-        return inspectSlot(n, [])
     }
     if (file === 'packages/ui/src/filter-toolbar.tsx') {
       if (

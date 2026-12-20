@@ -1,5 +1,7 @@
 export type { BulkAction, GridBulkBar } from '@aster/ui'
+export { useSelectionRange } from './row-lookup'
 export {
+  selectionInterval,
   clearSelection,
   selectAll,
   setRows,

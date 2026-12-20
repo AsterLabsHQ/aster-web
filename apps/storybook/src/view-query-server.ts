@@ -197,23 +197,15 @@ function afterPause(deliver: () => void) {
   }
 }
 
-export function requestPeople(
-  people: readonly PersonChoice[],
-  query: string,
-  signal: SearchSignal,
-) {
-  return new Promise<readonly PersonChoice[]>((resolve) => {
+function requestList<T>(read: () => readonly T[], signal: SearchSignal) {
+  return new Promise<readonly T[]>((resolve) => {
     if (signal.aborted) {
       resolve([])
       return
     }
     const cancel = afterPause(() => {
       signal.removeEventListener('abort', abort)
-      resolve(
-        people.filter((person) =>
-          person.label.toLowerCase().includes(query.toLowerCase()),
-        ),
-      )
+      resolve(read())
     })
     function abort() {
       cancel()
@@ -221,6 +213,20 @@ export function requestPeople(
     }
     signal.addEventListener('abort', abort, { once: true })
   })
+}
+
+export function requestPeople(
+  people: readonly PersonChoice[],
+  query: string,
+  signal: SearchSignal,
+) {
+  return requestList(
+    () =>
+      people.filter((person) =>
+        person.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    signal,
+  )
 }
 
 type Entry = { readonly id: string; readonly label: string }
@@ -392,17 +398,14 @@ export function boardResult(
   context: Context & Ordering,
 ) {
   const field = query.group[0] ?? 'status'
-  const groups = groupRows(evaluate(rows, query, context), field, context)
+  const items = evaluate(rows, query, context)
+  const groups = groupRows(items, field, context)
   const compare = rowOrder(query.sort, context)
   const data = new Map<string, WorkItem[]>()
-  const locations = new Map<string, { columnId: string; index: number }>()
   const columns = []
   function add(id: string, title: string, members: WorkItem[]) {
     members.sort(compare)
     data.set(id, members)
-    members.forEach((row, index) =>
-      locations.set(row.id, { columnId: id, index }),
-    )
     return { id, title, count: members.length }
   }
   if (field === 'status') {
@@ -423,19 +426,60 @@ export function boardResult(
       ),
     )
   }
-  function getCardId(columnId: string, index: number) {
-    const row = data.get(columnId)?.at(index)
-    if (!row) throw Error('BOARD_POSITION')
-    return row.id
+  function read(columnId: string, start: number, end: number) {
+    return data.get(columnId)?.slice(start, end) ?? []
   }
   return {
     field,
     columns,
-    getCardId,
-    locateCard: (id: string) => locations.get(id),
-    itemCount: locations.size,
-    read(columnId: string, start: number, end: number) {
-      return data.get(columnId)?.slice(start, end) ?? []
+    read,
+    itemCount: items.length,
+    cardIds: (
+      columnId: string,
+      start: number,
+      end: number,
+      signal: SearchSignal,
+    ) => {
+      return requestList(
+        () => read(columnId, start, end).map((row) => row.id),
+        signal,
+      )
+    },
+  }
+}
+
+export function locateCard(
+  windows: ReadonlyMap<string, ReadonlyMap<number, { readonly id: string }>>,
+  id: string,
+) {
+  for (const [columnId, cards] of windows) {
+    for (const [index, card] of cards) {
+      if (card.id === id) return { columnId, index }
+    }
+  }
+}
+
+export function boardRequests(delayed: boolean) {
+  const pending = new Map<string, () => void>()
+  return {
+    request(id: string, empty: boolean, deliver: () => void) {
+      pending.get(id)?.()
+      pending.delete(id)
+      if (empty || !delayed) {
+        deliver()
+        return
+      }
+      pending.set(
+        id,
+        afterPause(() => {
+          pending.delete(id)
+          deliver()
+        }),
+      )
+    },
+    clear: () => {
+      for (const cancel of pending.values()) cancel()
+      pending.clear()
     },
   }
 }

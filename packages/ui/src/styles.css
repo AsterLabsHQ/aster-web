@@ -125,6 +125,12 @@
     writing-mode: vertical-rl;
   }
 
+  @media (hover: hover) {
+    [data-board-column]:not(:hover):not(:focus-within) [data-board-collapse] {
+      opacity: 0;
+    }
+  }
+
   [data-board-list] {
     overflow-anchor: none;
     outline-color: transparent;

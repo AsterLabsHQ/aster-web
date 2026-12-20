@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   activeAt,
   reconcileActive,
-  selectRange,
+  cardInterval,
 } from '../../packages/board/src/model'
-import type { BoardColumn } from '../../packages/board/src/types'
+import type { BoardColumn, BoardCard } from '../../packages/board/src/types'
 
 const inbox: BoardColumn = {
   id: 'inbox',
@@ -14,22 +14,25 @@ const inbox: BoardColumn = {
   addable: true,
 }
 const done = { ...inbox, id: 'done', title: 'Done', count: 4 }
-const getId = (column: string, index: number) => column + String(index)
-const initial = activeAt(inbox, 2, getId)
+function getCard(column: string, index: number): BoardCard {
+  const id = column + String(index)
+  return { id, key: id, title: id, type: 'task', facts: [] }
+}
+const initial = activeAt(inbox, 2, getCard)
 
 describe('board selection', () => {
-  const other = { mode: 'some', ids: new Set(['done0']) } as const
-  const target = activeAt(inbox, 5, getId)
+  const target = activeAt(inbox, 5, getCard)
 
   it('extends in either direction without reading cards outside the interval', () => {
     for (const [start, end] of [
       [initial, target],
       [target, initial],
     ] as const) {
-      const read = vi.fn(getId)
-      expect(selectRange(other, start, end, read, 4004)).toEqual({
-        mode: 'some',
-        ids: new Set(['done0', 'inbox2', 'inbox3', 'inbox4', 'inbox5']),
+      const read = vi.fn(getCard)
+      expect(cardInterval(start, end, read)).toEqual({
+        start: 2,
+        end: 6,
+        ids: ['inbox2', 'inbox3', 'inbox4', 'inbox5'],
       })
       expect(read.mock.calls).toEqual([
         ['inbox', 2],
@@ -38,30 +41,37 @@ describe('board selection', () => {
         ['inbox', 5],
       ])
     }
-    expect(other.ids).toEqual(new Set(['done0']))
   })
 
   it('starts at the target when there is no anchor in its column', () => {
-    for (const anchor of [undefined, activeAt(done, 0, getId)]) {
-      expect(selectRange(other, anchor, target, getId, 4004)).toEqual({
-        mode: 'some',
-        ids: new Set(['done0', 'inbox5']),
+    for (const anchor of [undefined, activeAt(done, 0, getCard)]) {
+      expect(cardInterval(anchor, target, getCard)).toEqual({
+        start: 5,
+        end: 6,
+        ids: ['inbox5'],
       })
     }
   })
 
-  it('removes only exceptions in the selected interval', () => {
-    const all = { mode: 'all', except: new Set(['inbox3', 'done3']) } as const
-    expect(selectRange(all, initial, target, getId, 4004)).toEqual({
-      mode: 'all',
-      except: new Set(['done3']),
+  it('requests the entire interval when a card is missing', () => {
+    const read = vi.fn((column: string, index: number) =>
+      index === 3 ? undefined : getCard(column, index),
+    )
+    expect(cardInterval(target, initial, read)).toEqual({
+      start: 2,
+      end: 6,
+      ids: undefined,
     })
+    expect(read.mock.calls).toEqual([
+      ['inbox', 2],
+      ['inbox', 3],
+    ])
   })
 })
 
 describe('active card', () => {
   it('starts at the first column and never reads an absent card', () => {
-    const read = vi.fn(getId)
+    const read = vi.fn(getCard)
     const empty = { ...inbox, count: 0 }
     const header = reconcileActive(
       undefined,
@@ -73,12 +83,24 @@ describe('active card', () => {
     expect(reconcileActive(header, [], read, () => undefined)).toBeUndefined()
     expect(read).not.toHaveBeenCalled()
     expect(reconcileActive(header, [inbox], read, () => undefined)).toEqual(
-      activeAt(inbox, 0, getId),
+      activeAt(inbox, 0, getCard),
     )
   })
 
+  it('keeps the position when the id is unknown and takes the id when it arrives', () => {
+    const unknown = vi.fn(() => undefined)
+    const waiting = reconcileActive(initial, [inbox], () => undefined, unknown)
+    expect(waiting).toEqual({ ...initial, id: undefined })
+    const next = (column: string, index: number) => getCard(column, index + 1)
+    expect(reconcileActive(waiting, [inbox], next, unknown)).toEqual({
+      ...initial,
+      id: 'inbox3',
+    })
+    expect(unknown.mock.calls).toEqual([['inbox2']])
+  })
+
   it('tracks an identity across reordering and a change of column without scanning', () => {
-    const read = vi.fn(getId)
+    const read = vi.fn(getCard)
     for (const columnId of ['inbox', 'done']) {
       const position = { columnId, index: 1 }
       expect(
@@ -96,16 +118,16 @@ describe('active card', () => {
     const strip = reconcileActive(
       initial,
       [{ ...inbox, collapsed: true }],
-      getId,
+      getCard,
       locate,
     )
     expect(strip).toEqual({ ...initial, index: -1 })
-    expect(reconcileActive(strip, [inbox], getId, locate)).toEqual(initial)
+    expect(reconcileActive(strip, [inbox], getCard, locate)).toEqual(initial)
   })
 
   it('takes the replacement, or the new last card when the old position is gone', () => {
     const columns = [inbox, { ...done, collapsed: true }]
-    const next = (column: string, index: number) => getId(column, index + 1)
+    const next = (column: string, index: number) => getCard(column, index + 1)
     expect(
       reconcileActive(initial, columns, next, () => ({
         columnId: 'done',
@@ -116,12 +138,12 @@ describe('active card', () => {
       reconcileActive(
         initial,
         [{ ...inbox, count: 2 }],
-        getId,
+        getCard,
         () => undefined,
       ),
-    ).toEqual(activeAt(inbox, 1, getId))
-    expect(reconcileActive(initial, [done], getId, () => undefined)).toEqual(
-      activeAt(done, 0, getId),
+    ).toEqual(activeAt(inbox, 1, getCard))
+    expect(reconcileActive(initial, [done], getCard, () => undefined)).toEqual(
+      activeAt(done, 0, getCard),
     )
   })
 })

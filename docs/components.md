@@ -132,9 +132,10 @@ The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's 
 
 `@aster/board` exports `Board`, `BoardProps`, `BoardColumn`, `BoardCard`, `BoardFact` and `BoardLabels`. The [board contract](board.md) covers the result, selection and keys. The UI/Board stories show the board alone, with the view toolbar, during loading and at a narrow width.
 
-- `BoardFrame` holds the horizontal scroller and the grid's `BulkBar`. Each `BoardColumnFrame` opens as an APG multi-select listbox or folds into a button. The title truncates before the count. An empty column uses its collapse button for keyboard navigation and has no listbox.
+- `BoardFrame` holds the horizontal scroller and the grid's `BulkBar`. Each `BoardColumnFrame` opens as an APG multi-select listbox or folds into a muted button with an upright count and a vertical title. The title truncates before the count. Above the limit, the count has the same hint and spoken label. The `FoldHorizontal` button appears on column hover or focus and stays visible on devices without hover. An empty column uses it for keyboard navigation and has no listbox.
 - `BoardTrack` holds the measured `BoardOption` cards. One listbox at a time takes focus. Left and Right cross columns at the same height. Ctrl+A selects across columns. Enter opens the active card. These extensions keep the board one keyboard stop. The checkbox is a pointer target for the same action as Space. Search belongs to the toolbar, so the list has no typeahead.
-- `CellValue` in `@aster/ui` draws cells for both the grid and the board. Options take their names from the card contents. Board facts wrap. The title gets two lines and a hint when clipped. The person’s name shortens before the note. Opening the card gives access to full values.
+- `CellValue` in `@aster/ui` draws cells for both the grid and the board. The title gets two lines and a hint when clipped. Facts wrap. Each fact supplies a field name, an icon and content. Its hint and the option name include the field and value. Text, dates and numbers show the field icon. A hidden person field uses `undefined`. An unassigned card uses `null` and shows a dashed circle with `User` and the unassigned label. The person’s name shortens before the note.
+- `GridCheckbox` uses `leading` on a card to align the box and its pending spinner with the title. Shift-click requests the IDs of the whole interval if any card is missing. Shift with an arrow stops at the last loaded card.
 
 ### Timeline
 

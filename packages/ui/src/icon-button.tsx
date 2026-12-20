@@ -30,6 +30,7 @@ const iconButton = cva(
         ghost: '',
         outline: '',
       },
+      muted: { true: '', false: '' },
       size: {
         xs: 'size-control-xs',
         sm: 'size-control-sm',
@@ -41,7 +42,18 @@ const iconButton = cva(
       },
     },
     compoundVariants: [
-      { variant: 'ghost', pressed: false, class: 'text-foreground' },
+      {
+        variant: 'ghost',
+        pressed: false,
+        muted: false,
+        class: 'text-foreground',
+      },
+      {
+        variant: 'ghost',
+        pressed: false,
+        muted: true,
+        class: 'text-muted-foreground hover:text-foreground',
+      },
       {
         variant: 'outline',
         pressed: false,
@@ -59,14 +71,16 @@ export function IconFace({
   size = 'sm',
   variant = 'ghost',
   pressed = false,
+  muted = false,
 }: {
   icon: IconName
   size?: IconButtonSize
   variant?: IconButtonVariant
+  muted?: boolean
   pressed?: boolean
 }) {
   return (
-    <span className={iconButton({ variant, size, pressed })}>
+    <span className={iconButton({ variant, size, pressed, muted })}>
       <Glyph name={icon} size={size} />
     </span>
   )
@@ -133,6 +147,7 @@ export function IconButtonControl({
   attach,
   description,
   invalid,
+  muted = false,
 }: {
   tabIndex?: 0 | -1
   onFocus?: () => void
@@ -142,6 +157,7 @@ export function IconButtonControl({
   attach?: Ref<HTMLButtonElement>
   description?: string | undefined
   invalid?: boolean
+  muted?: boolean
 }) {
   const {
     icon,
@@ -155,7 +171,13 @@ export function IconButtonControl({
   } = action
   const pressed = pressedProp === true
   const glyph = (
-    <IconFace icon={icon} size={size} variant={variant} pressed={pressed} />
+    <IconFace
+      icon={icon}
+      size={size}
+      variant={variant}
+      muted={muted}
+      pressed={pressed}
+    />
   )
   if (!tooltip || disabled) {
     return (

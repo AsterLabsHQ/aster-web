@@ -1,4 +1,4 @@
-import { setRows, type GridSelection } from '@aster/grid'
+import { selectionInterval } from '@aster/grid'
 import type { BoardColumn, BoardProps } from './types'
 
 export type Active = {
@@ -10,7 +10,7 @@ export type Active = {
 export function activeAt(
   column: BoardColumn,
   index: number,
-  getCardId: BoardProps['getCardId'],
+  getCard: BoardProps['getCard'],
 ): Active {
   const position = column.collapsed
     ? -1
@@ -18,19 +18,19 @@ export function activeAt(
   return {
     columnId: column.id,
     index: position,
-    id: position < 0 ? undefined : getCardId(column.id, position),
+    id: position < 0 ? undefined : getCard(column.id, position)?.id,
   }
 }
 
 export function reconcileActive(
   active: Active | undefined,
   columns: readonly BoardColumn[],
-  getCardId: BoardProps['getCardId'],
+  getCard: BoardProps['getCard'],
   locateCard: BoardProps['locateCard'],
 ): Active | undefined {
   const first = columns[0]
   if (!first) return
-  if (!active) return activeAt(first, 0, getCardId)
+  if (!active) return activeAt(first, 0, getCard)
   if (active.id !== undefined) {
     const found = locateCard(active.id)
     if (found) {
@@ -47,26 +47,22 @@ export function reconcileActive(
   }
   const origin = columns.find((column) => column.id === active.columnId)
   return origin
-    ? activeAt(origin, active.index, getCardId)
-    : activeAt(first, 0, getCardId)
+    ? activeAt(origin, active.index, getCard)
+    : activeAt(first, 0, getCard)
 }
 
-export function selectRange(
-  selection: GridSelection,
+export function cardInterval(
   anchor: Active | undefined,
   target: Active,
-  getCardId: BoardProps['getCardId'],
-  total: number,
-): GridSelection {
-  if (target.index < 0) return selection
+  getCard: BoardProps['getCard'],
+) {
   const from =
     anchor?.columnId === target.columnId && anchor.index >= 0
       ? anchor.index
       : target.index
-  const start = Math.min(from, target.index)
-  const end = Math.max(from, target.index) + 1
-  const ids: string[] = []
-  for (let index = start; index < end; index++)
-    ids.push(getCardId(target.columnId, index))
-  return setRows(selection, ids, true, total)
+  return selectionInterval(
+    from,
+    target.index,
+    (index) => getCard(target.columnId, index)?.id,
+  )
 }

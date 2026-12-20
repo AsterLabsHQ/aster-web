@@ -68,6 +68,10 @@ const forms = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
 )
 const smokeProbes = [
   ...[
+    'boundary',
+    'cancel',
+    'insert',
+    'gap',
     'keyboard',
     'distant',
     'columns',
