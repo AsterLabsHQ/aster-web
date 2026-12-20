@@ -438,7 +438,9 @@ async function pressure(page: Page, book: string) {
   await longName.click()
   const title = page.getByRole('heading', { level: 1, name: /^\S{80,}$/ })
   await expect(title).toBeVisible()
-  await expect(title).toHaveCSS('width', '96px')
+  await expect
+    .poll(() => title.evaluate((node) => node.getBoundingClientRect().width))
+    .toBeCloseTo(96, 1)
   const action = button(page, 'Save view').last()
   await expect(action).toBeInViewport({ ratio: 1 })
   const stay = await hold(action)
