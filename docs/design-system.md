@@ -445,6 +445,7 @@ Join the selected dates into a continuous band, rounding the ends of each week a
 ### Comments and activity
 
 - The composer is pinned to the bottom of the drawer. It shows the current user's avatar and an input with the placeholder "写评论，@ 提及成员或智能体".
+- Comments and changes stand in one feed, oldest first. A comment has a frame, a change is one quiet line. See [the activity contract](activity.md).
 - Comment bodies are `text-body-lg`.
 - Activity lines are `text-caption` in `muted-foreground`, with actor names in `foreground`.
 
