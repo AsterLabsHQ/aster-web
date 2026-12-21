@@ -120,7 +120,10 @@
     "UI-DYNAMIC <div className={`${\"flex\"} ${\"gap-2\"}`}/>": "<div ^className={`${\"flex\"}${\"gap-2\"}`}/>",
     "UI-DYNAMIC function f(){const cn=x=>x}; <div className={cn(\"grid\")}/>": "function f(cn){return <div ^className={cn(\"grid\")}/>}",
     "UI-DYNAMIC import {cn as join} from \"@aster/ui\"; <div className={join(\"grid\")}/>": "import {cn as join} from \"./barrel\"; <div ^className={join(\"grid\")}/>",
-    "UI-SPREAD const p={id:\"x\"}; <div {...p}/>": "const p={id:\"x\"}; mutate(p); <div ^{...p}/>"
+    "UI-SPREAD const p={id:\"x\"}; <div {...p}/>": [
+      "const p={id:\"x\"}; mutate(p); <div ^{...p}/>",
+      "function f(act){const props={id:'safe'}; return <div ^{...props.id ? {style:{opacity:0}, onClick:act} : {}}/>}"
+    ]
   },
   "domains/alpha/src/layout.tsx": {
     "prefix": "import {cn, Stack as Row,Button} from \"@aster/ui\"\n",
@@ -284,13 +287,13 @@
       "<div ^className=\"-translate-y-(--row-y)\"/>",
       "<div ^className=\"hover:-start-[var(--pinned-start)]\"/>"
     ],
-    "UI-ARBITRARY <div className=\"h-(--row-h) min-h-(--row-h) min-w-(--column-width) w-(--spacer-width) translate-x-(--drag-x) translate-y-(--row-y) start-(--pinned-start) max-w-(--available-width) max-h-(--available-height)\"/>; <div className=\"h-(--grid-height)\"/>": [
+    "UI-ARBITRARY <div className=\"h-(--row-h) min-h-(--row-h) min-w-(--column-width) w-(--spacer-width) translate-x-(--grid-x) translate-y-(--row-y) start-(--pinned-start) max-w-(--available-width) max-h-(--available-height)\"/>; <div className=\"h-(--grid-height)\"/>": [
       "<div ^className=\"w-(--row-h)\"/>",
       "<div ^className=\"min-w-(--row-h)\"/>",
       "<div ^className=\"h-(--column-width)\"/>",
       "<div ^className=\"w-(--grid-height)\"/>",
       "<div ^className=\"left-(--pinned-start)\"/>",
-      "<div ^className=\"translate-y-(--drag-x)\"/>",
+      "<div ^className=\"translate-y-(--grid-x)\"/>",
       "<div ^className=\"translate-x-(--row-y)\"/>",
       "<div ^className=\"w-(--available-width)\"/>",
       "<div ^className=\"max-w-(--available-height)\"/>",
@@ -326,9 +329,12 @@
   },
   "packages/ui/src/picker-parts.tsx": {
     "prefix": "import {Combobox} from '@base-ui/react/combobox'\n",
-    "UI-FOCUS <Combobox.Input className='outline-none'/>": [
-      "<Combobox.Trigger ^className='outline-none'/>",
-      "function Other(Combobox){return <Combobox.Input ^className='outline-none'/>}"
+    "UI-FOCUS export function PickerInput({popup=false}){return <Combobox.Input className={popup?'outline-none':'border'}/>}": [
+      "export function PickerInput({popup=false}){return <Combobox.Input ^className={popup?'outline-none':'border outline-none'}/>}",
+      "export function PickerInput({popup=false}){return <Combobox.Input ^className='outline-none'/>}",
+      "export function PickerInput({popup=false}){return <Combobox.Trigger ^className={popup?'outline-none':'border'}/>}",
+      "export function PickerInput({popup=false,Combobox}){return <Combobox.Input ^className={popup?'outline-none':'border'}/>}",
+      "export function PickerInput({popup=false,open}){return <Combobox.Input ^className={open?'outline-none':'border'}/>}"
     ]
   },
   "packages/ui/src/grid-editor.tsx": {

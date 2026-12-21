@@ -156,12 +156,10 @@ const grants = {
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',
-  [PAN_BRIDGE]:
-    'WheelEvent.deltaX WheelEvent.deltaY WheelEvent.deltaMode MouseEvent.shiftKey MouseEvent.ctrlKey MouseEvent.metaKey',
   'packages/ui/src/date-range-picker.tsx':
     'Node.contains HTMLOrSVGElement.focus',
   [GRID_EDITOR]:
-    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Node.ownerDocument Element.ownerDocument',
+    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Element.ownerDocument',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }
@@ -444,6 +442,18 @@ function isReassigned(sym, ownerFn, checker) {
   return mutated
 }
 
+function cleanupStatements(statement) {
+  const fn =
+    statement && ts.isReturnStatement(statement) && statement.expression
+  if (
+    fn &&
+    ts.isArrowFunction(fn) &&
+    !fn.parameters.length &&
+    ts.isBlock(fn.body)
+  )
+    return fn.body.statements
+}
+
 function gridMembers(file, source, checker) {
   const approved = new Map()
   const matches = (node, id) =>
@@ -698,8 +708,17 @@ function gridMembers(file, source, checker) {
     if (owner?.body?.statements.length !== 4) return approved
     const [map, measure, setup, result] = owner.body.statements
     const listeners = constant(map)
+    const init = listeners?.initializer
     if (
-      !listeners ||
+      !init ||
+      !ts.isNewExpression(init) ||
+      !ts.isIdentifier(init.expression) ||
+      init.expression.text !== 'Map' ||
+      init.arguments?.length !== 0 ||
+      !checker
+        .getSymbolAtLocation(init.expression)
+        ?.valueDeclaration?.getSourceFile()
+        .fileName.endsWith('/lib.es2015.collection.d.ts') ||
       !ts.isFunctionDeclaration(measure) ||
       !measure.name ||
       !measure.body ||
@@ -711,29 +730,31 @@ function gridMembers(file, source, checker) {
     const observer = resizeObserver(setup, measure.name)
     const watch = result.expression
     const element = parameter(watch, 'HTMLElement')
-    const [, add, , cleanup] = watch.body.statements
+    const listener = parameter(watch, undefined, 1)
+    const [set, add, , cleanup] = watch.body.statements
+    const release = cleanupStatements(cleanup)
     if (
       !observer ||
       !element ||
-      !add ||
-      !ts.isExpressionStatement(add) ||
-      !call(add.expression, observer, 'observe', 1) ||
-      !matches(add.expression.arguments[0], element) ||
-      !cleanup ||
-      !ts.isReturnStatement(cleanup) ||
-      !cleanup.expression ||
-      !ts.isArrowFunction(cleanup.expression) ||
-      !ts.isBlock(cleanup.expression.body)
+      !listener ||
+      watch.body.statements.length !== 4 ||
+      release?.length !== 2
     )
       return approved
-    const [, remove] = cleanup.expression.body.statements
-    if (
-      !remove ||
-      !ts.isExpressionStatement(remove) ||
-      !call(remove.expression, observer, 'unobserve', 1) ||
-      !matches(remove.expression.arguments[0], element)
-    )
-      return approved
+    const [drop, remove] = release
+    for (const [statement, receiver, name, count] of [
+      [set, listeners.name, 'set', 2],
+      [drop, listeners.name, 'delete', 1],
+      [add, observer, 'observe', 1],
+      [remove, observer, 'unobserve', 1],
+    ])
+      if (
+        !ts.isExpressionStatement(statement) ||
+        !call(statement.expression, receiver, name, count) ||
+        !matches(statement.expression.arguments[0], element)
+      )
+        return approved
+    if (!matches(set.expression.arguments[1], listener)) return approved
     const [loop] = measure.body.statements
     if (
       !loop ||
@@ -800,11 +821,13 @@ function gridMembers(file, source, checker) {
     )
       return statement.declarationList.declarations[0]
   }
-  function parameter(owner, type) {
-    const param = owner.parameters[0]
+  function parameter(owner, type, index = 0) {
+    const param = owner.parameters[index]
     if (
-      param?.type &&
-      checker.getTypeAtLocation(param.type).symbol?.name === type
+      param &&
+      (!type ||
+        (param.type &&
+          checker.getTypeAtLocation(param.type).symbol?.name === type))
     ) {
       const sym = directParam(param.name, owner, checker)
       if (sym && !isReassigned(sym, owner, checker)) return param.name
@@ -813,12 +836,11 @@ function gridMembers(file, source, checker) {
   if (file === BOARD_DRAG) {
     const card = parameter(fn, 'HTMLElement')
     const [handler, add, cleanup] = fn.body.statements
-    const dragging = fn.parameters[1]?.name
+    const release = cleanupStatements(cleanup)
+    const dragging = parameter(fn, undefined, 1)
     if (
       !card ||
       !dragging ||
-      !directParam(dragging, fn, checker) ||
-      isReassigned(checker.getSymbolAtLocation(dragging), fn, checker) ||
       fn.parameters.length !== 2 ||
       fn.body.statements.length !== 3 ||
       !ts.isFunctionDeclaration(handler) ||
@@ -826,12 +848,7 @@ function gridMembers(file, source, checker) {
       handler.parameters.length !== 1 ||
       handler.body?.statements.length !== 1 ||
       isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker) ||
-      !ts.isReturnStatement(cleanup) ||
-      !cleanup.expression ||
-      !ts.isArrowFunction(cleanup.expression) ||
-      cleanup.expression.parameters.length ||
-      !ts.isBlock(cleanup.expression.body) ||
-      cleanup.expression.body.statements.length !== 1
+      release?.length !== 1
     )
       return approved
     const event = parameter(handler, 'TouchEvent')
@@ -848,7 +865,7 @@ function gridMembers(file, source, checker) {
       !call(guard.thenStatement.expression, event, 'preventDefault', 0)
     )
       return approved
-    const [remove] = cleanup.expression.body.statements
+    const [remove] = release
     for (const [statement, name, count] of [
       [add, 'addEventListener', 3],
       [remove, 'removeEventListener', 2],
@@ -959,6 +976,7 @@ function gridMembers(file, source, checker) {
     coordinate(fn.body)
     return approved
   }
+  const release = cleanupStatements(cleanup)
   if (
     !access(target.initializer, receiver, 'ownerDocument') ||
     !handler ||
@@ -966,11 +984,8 @@ function gridMembers(file, source, checker) {
     !handler.body ||
     !handler.name ||
     registrations.length !== 3 ||
-    !cleanup ||
-    !ts.isReturnStatement(cleanup) ||
-    !cleanup.expression ||
-    !ts.isArrowFunction(cleanup.expression) ||
-    cleanup.expression.parameters.length
+    release?.length !== 3 ||
+    isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker)
   )
     return approved
   const event = parameter(handler, 'ClipboardEvent')
@@ -992,18 +1007,11 @@ function gridMembers(file, source, checker) {
     guard.elseStatement
   )
     return approved
-  const block = cleanup.expression.body
-  if (
-    !ts.isBlock(block) ||
-    block.statements.length !== 3 ||
-    isReassigned(checker.getSymbolAtLocation(handler.name), fn, checker)
-  )
-    return approved
   const listeners = new Map()
   for (const [index, type] of ['copy', 'cut', 'paste'].entries()) {
     for (const [statement, name] of [
       [registrations[index], 'addEventListener'],
-      [block.statements[index], 'removeEventListener'],
+      [release[index], 'removeEventListener'],
     ]) {
       if (!ts.isExpressionStatement(statement)) return approved
       const expr = statement.expression
@@ -1122,12 +1130,15 @@ function collectPanBridge(file, source, checker) {
     )
       return
     const removeCall = removeMember.parent
+    const release = cleanupStatements(fn.body.statements?.at(-1))
     if (
+      release?.length !== 1 ||
+      !ts.isExpressionStatement(release[0]) ||
+      release[0].expression !== removeCall ||
       !ts.isCallExpression(removeCall) ||
       ts.isOptionalChain(removeCall) ||
       removeCall.expression !== removeMember ||
-      removeCall.arguments.length !== 2 ||
-      isWithin(removeCall, handlerDecl)
+      removeCall.arguments.length !== 2
     )
       return
     if (
@@ -1443,7 +1454,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
     const restricted = !ui && !grants[file]
     const allowed =
       grants[file]?.split(' ') ??
-      (ui
+      (ui && file !== PAN_BRIDGE
         ? [
             'HTMLOrSVGElement.focus',
             'Element.setPointerCapture',

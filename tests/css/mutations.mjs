@@ -272,6 +272,15 @@ export async function verifyStyles(
     message: 'CSS-UNCOVERED iframe.html opacity-70',
   })
   const verify = (css, names) => computed(page, entry, css, names)
+  for (const state of ['md', 'lg', 'peer-focus-visible']) {
+    const token = state + ':block'
+    const rule = new RegExp('(\\.' + state + '\\\\:block[^{]*\\{)display:block')
+    const broken = styles.map((css) => css.replace(rule, '$1opacity:1'))
+    await verify(styles, [token])
+    await assert.rejects(verify(broken, [token]), {
+      message: `CSS-COMPUTED ${entry} ${token} light comfortable ${state}`,
+    })
+  }
   for (const [key, width, display] of [
     ['md', 720, 'grid'],
     ['lg', 960, 'flex'],

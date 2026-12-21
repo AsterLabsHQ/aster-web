@@ -114,7 +114,9 @@ function literals(file, text) {
   }
   const source = parse(file, text)
   const { program, report, diagnostics } = source
+  const bindings = scope(source)
   const {
+    direct,
     spread,
     constant,
     imported,
@@ -122,7 +124,7 @@ function literals(file, text) {
     parent: owner,
     declaration,
     local,
-  } = scope(source)
+  } = bindings
   const translations = new Map([['@aster/i18n', ['useMessages']]])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -224,10 +226,10 @@ function literals(file, text) {
       child?.type === 'JSXExpressionContainer' &&
       call?.type === 'CallExpression' &&
       derive?.type === 'FunctionDeclaration' &&
-      declaration(call.callee) === derive.id.start &&
+      direct(call.callee, derive.id.start) &&
       call.arguments.length === 1 &&
       name &&
-      declaration(call.arguments[0]) === name.start
+      direct(call.arguments[0], name.start)
     )
   }
   function exportedFunction(tag, name) {
@@ -326,7 +328,8 @@ function literals(file, text) {
     )
       return
     if (file === 'packages/ui/src/app-shell.tsx') {
-      if (tag.name === 'a' && name === 'href' && skipHref(file, n)) return
+      if (tag.name === 'a' && name === 'href' && skipHref(file, n, bindings))
+        return
       const root = binding(tag.object)
       if (
         root?.from === '@base-ui/react/drawer' &&
@@ -601,7 +604,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 149, literals)
+checkPairs('messages', 151, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

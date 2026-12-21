@@ -252,7 +252,7 @@ for (const method of capture)
   )
 const panBridge = 'packages/ui/src/pan-bridge.ts'
 const panOk =
-  'function attach(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){if(!e.ctrlKey&&!e.metaKey){strip.scrollLeft+=e.shiftKey?e.deltaY:e.deltaX+e.deltaMode}}el.addEventListener("wheel",h,{passive:true});return ()=>{el.removeEventListener("wheel",h)}}'
+  'function attach(el:HTMLElement,strip:HTMLElement){function delta(e:{deltaX:number,deltaY:number,deltaMode:number,ctrlKey:boolean,metaKey:boolean,shiftKey:boolean}){return e.ctrlKey||e.metaKey?0:e.shiftKey?e.deltaY:e.deltaX+e.deltaMode}function h(e:WheelEvent){strip.scrollLeft+=delta(e)}el.addEventListener("wheel",h,{passive:true});return ()=>{el.removeEventListener("wheel",h)}}'
 function panBad(bad) {
   const src = inputs.get(panBridge) ?? 'export {}\n{' + panOk + '}\n'
   const line = src.split('\n').length
@@ -265,46 +265,53 @@ function panBad(bad) {
   inputs.set(panBridge, src + '{' + bad.replace(/[~^]/g, '') + '}\n')
 }
 for (const bad of [
+  panOk
+    .replace('el.remove', 'if(el===strip)el.remove')
+    .replace(
+      /strip\.scrollLeft|el\.addEventListener|el\.removeEventListener/g,
+      '^~$&',
+    ),
+  'function f(e:WheelEvent){return [^e.ctrlKey,^e.metaKey,^e.shiftKey,^e.deltaY,^e.deltaX,^e.deltaMode]}',
   // Receiver aliases & parameter reassignment
-  'function f(el:HTMLElement,strip:HTMLElement){const s=el;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~s.addEventListener("wheel",h,{passive:true});^~s.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){const t=strip;function h(e:WheelEvent){^~t.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){strip=el;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){const s=el;function h(e:WheelEvent){^~strip.scrollLeft+=1}^~s.addEventListener("wheel",h,{passive:true});return ()=>{^~s.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){const t=strip;function h(e:WheelEvent){^~t.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){strip=el;function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   // Literal and computed bracket keys
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el["addEventListener"]("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip["scrollLeft"]+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){const k="scrollLeft" as const;function h(e:WheelEvent){^~strip[k]+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){const k="addEventListener" as const;function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el[k]("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el["addEventListener"]("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip["scrollLeft"]+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){const k="scrollLeft" as const;function h(e:WheelEvent){^~strip[k]+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){const k="addEventListener" as const;function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el[k]("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   // ++ and other update/assignment forms
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft++}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;++^~strip.scrollLeft}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft++}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;++^~strip.scrollLeft}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   'function f(strip:HTMLElement){^~strip["scrollLeft"]++}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft=0}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft-=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e;^~strip.scrollLeft=0}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft-=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   // Destructuring
   'function f(strip:HTMLElement){const {^~scrollLeft}=strip;return scrollLeft}',
   'function f(el:HTMLElement){const {^~addEventListener}=el;return addEventListener}',
-  'function f({el}:{el:HTMLElement},strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f({el}:{el:HTMLElement},strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   // Reads outside the increment
   'function f(strip:HTMLElement){return ^~strip.scrollLeft}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft+=e.deltaX;return x}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft;^~strip.scrollLeft+=e.deltaX+x}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft+=1;return x}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){const x=^~strip.scrollLeft;^~strip.scrollLeft+=1+x}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   // Writes to elements other than strip or outside handler
-  'function f(el:HTMLElement,strip:HTMLElement){void strip;function h(e:WheelEvent){^~el.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e}^~strip.scrollLeft+=10;^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){void strip;function h(e:WheelEvent){^~el.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){void e}^~strip.scrollLeft+=10;^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   'function f(strip:HTMLElement){^~strip.scrollLeft+=10}',
   'function f(strip:HTMLElement){^~strip.scrollTop+=10}',
   'function f(strip:HTMLElement){^~strip.scrollTop=0}',
   // Mismatched or missing removeEventListener
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("scroll",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}function h2(){}^~el.addEventListener("wheel",h,{passive:true});^~el.removeEventListener("wheel",h2)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true});^~strip.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true})}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("scroll",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}function h2(){}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~el.removeEventListener("wheel",h2)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true});return ()=>{^~strip.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true})}',
   // Non-passive, capture, extra, or non-literal options and non-wheel events
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:false});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h);^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){const o={passive:true};function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,o);^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true,capture:true});^~el.removeEventListener("wheel",h)}',
-  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=e.deltaX}^~el.addEventListener("wheel",h,{passive:true,once:true});^~el.removeEventListener("wheel",h)}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:false});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h);return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){const o={passive:true};function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,o);return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true,capture:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
+  'function f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){^~strip.scrollLeft+=1}^~el.addEventListener("wheel",h,{passive:true,once:true});return ()=>{^~el.removeEventListener("wheel",h)}}',
   'function f(el:HTMLElement){^~el.addEventListener("scroll",()=>{},{passive:true})}',
   'function f(el:HTMLElement){^~el.addEventListener("click",()=>{},{passive:true})}',
   'function f(el:HTMLElement){const ev="wheel";^~el.addEventListener(ev,()=>{},{passive:true})}',
@@ -460,8 +467,8 @@ for (const bad of [
   pair(gridEditor, gridEditorOk, bad)
 pair(
   gridEditor,
-  'function f(node:Node){return node.ownerDocument}',
-  'function f(node:Node){return ^node.parentNode}',
+  'function f(el:HTMLElement){return el.ownerDocument.activeElement===el}',
+  'function f(node:Node){return [^node.ownerDocument,^node.parentNode]}',
 )
 for (const bad of [
   'function f(el:HTMLInputElement){^el.select()}',
@@ -551,14 +558,17 @@ for (const mutation of [
   'const focused=false;' + markPane.replace('focused:', 'state:'),
 ])
   rejectedGridAccess(paneFocus, mutation)
-rejectedGridAccess(
-  messageSize,
-  watchMessages
-    .replace('entry.target', '^entry.target')
-    .replace('observer.observe', '^observer.observe')
-    .replace('observer.unobserve(element)', '^observer.unobserve(other)')
-    .replace('watch(element:', 'watch(other:HTMLElement,element:'),
-)
+const markedWatch = watchMessages
+  .replace(/entry.target|observer.unobserve|observer.observe/g, '^$&')
+  .replace('watchMessages()', 'watchMessages(other:HTMLElement)')
+for (const mutation of [
+  markedWatch.replace('unobserve(element)', 'unobserve(other)'),
+  markedWatch.replace('delete(element)', 'has(element)'),
+  markedWatch.replace('delete(element)', 'delete(other)'),
+  markedWatch.replace('set(element,listener)', 'set(element,()=>{})'),
+  markedWatch.replace('new Map', 'new WeakMap'),
+])
+  rejectedGridAccess(messageSize, mutation)
 rejectedGridAccess(
   reorder,
   listGeometry
@@ -623,11 +633,14 @@ for (const mutation of [
 // Also verify standalone bridge cases that would affect per-file bridge uniqueness.
 for (const [code, rules] of [
   [
-    'export {}\nfunction f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){if(e.target===strip)return;strip.scrollLeft+=e.deltaX}el.addEventListener("wheel",h,{passive:true});el.removeEventListener("wheel",h)}\n',
+    panOk.replace(
+      'strip.scrollLeft',
+      'if(e.target===strip)return;strip.scrollLeft',
+    ),
     ['ARCH-DOM', 'ARCH-NETWORK'],
   ],
   [
-    'export {}\nfunction f(el:HTMLElement,strip:HTMLElement){function h(e:WheelEvent){e.preventDefault();strip.scrollLeft+=e.deltaX}el.addEventListener("wheel",h,{passive:true});el.removeEventListener("wheel",h)}\n',
+    panOk.replace('strip.scrollLeft', 'e.preventDefault();strip.scrollLeft'),
     ['ARCH-DOM', 'ARCH-NETWORK'],
   ],
   [
