@@ -1010,6 +1010,9 @@ async function many(page: Page, book: string) {
   await page.mouse.up()
   await placed(page, 1, /^Planned /, 2)
   await placed(page, 2, /^Planned /, 3)
+  await expect(
+    page.getByText('2 work items moved to Planned', { exact: true }),
+  ).toBeAttached()
   await beginDrag(page, 3)
   await moveTo(page, 4001)
   await expect(page.locator('[data-dragging]')).toHaveCount(1)
@@ -1030,7 +1033,7 @@ async function moveAll(page: Page, book: string) {
   await planned.click()
   const destination = list(page, /^Planned 4,036/)
   await expect(
-    page.getByText('WEB-1 moved to Planned', { exact: true }),
+    page.getByText('4,036 work items moved to Planned', { exact: true }),
   ).toBeAttached()
   await active(destination, /^WEB-1\b/)
   await expect(page.getByRole('listbox')).toHaveCount(1)

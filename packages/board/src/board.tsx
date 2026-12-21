@@ -117,7 +117,8 @@ function useMoves(source: BoardProps, activeId: string | undefined) {
               : from.columnId === columnId
                 ? { lane }
                 : { column, lane }
-          messages.push(board.moving.labels.moved(card.key, destination))
+          const cards = { key: card.key, count: move.cardIds.length }
+          messages.push(board.moving.labels.moved(cards, destination))
         }
       }
     }

@@ -36,7 +36,7 @@ export type BoardMovingLabels = {
   readonly sortedBy: string
   readonly pending: string
   readonly moved: (
-    key: string,
+    cards: { readonly key: string; readonly count: number },
     destination:
       { column: string; lane?: string } | { lane: string; column?: never },
   ) => string
