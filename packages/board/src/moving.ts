@@ -52,6 +52,7 @@ function placeAt(
   count: number,
   read: Read,
   ids: ReadonlySet<string>,
+  mode: 'drop' | 'step',
 ): BoardMove['place'] | undefined {
   function neighbor(at: number, step: number) {
     while (at >= 0 && at < count) {
@@ -63,6 +64,7 @@ function placeAt(
   }
   const after = neighbor(index - 1, -1)
   const before = neighbor(index, 1)
+  if (mode === 'step' && (after === undefined || before === undefined)) return
   if (after === null) return { kind: 'start' }
   if (before === null) return { kind: 'end' }
   if (after === undefined && before === undefined) return
@@ -98,6 +100,7 @@ export function dropAt(
     count,
     (index) => (index < shown ? read(index) : undefined),
     ids,
+    'drop',
   )
   if (place && line !== undefined) return { line, place }
 }
@@ -128,6 +131,7 @@ export function stepMove(
     count,
     (i) => board.getCard(to, i)?.id,
     new Set([id]),
+    'step',
   )
   if (place) return { cardIds: [id], to, place }
 }
@@ -396,24 +400,23 @@ export function waitingMove(
     keep(place.before)
     keep(place.after)
     const pending = board.pending
-    const edge =
-      place.before !== undefined ? board.locateCard(place.before) : undefined
+    const neighbor = place.before ?? place.after
+    const edge = neighbor === undefined ? undefined : board.locateCard(neighbor)
     const count = listCount(board, move.to)
     if (
       edge &&
       pending &&
       count !== undefined &&
-      place.after !== undefined &&
-      pending.has(place.after) &&
-      place.before !== undefined &&
-      pending.has(place.before)
+      (place.after === undefined || pending.has(place.after)) &&
+      (place.before === undefined || pending.has(place.before))
     ) {
-      // Both neighbors may leave together if a batch is refused.
+      // Refusal can remove every known neighbor of the gap.
       outer = placeAt(
-        edge.index,
+        place.before === undefined ? edge.index + 1 : edge.index,
         count,
         (i) => board.getCard(move.to, i)?.id,
         new Set([...pending, ...cardIds]),
+        'drop',
       )
       if (outer?.kind === 'between') {
         keep(outer.after)
