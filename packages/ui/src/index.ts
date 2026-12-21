@@ -1,3 +1,14 @@
+export {
+  ActivityFeed,
+  type ActivityActor,
+  type ActivityTime,
+  type ActivityValue,
+  type ActivityChange,
+  type ActivityGroup,
+  type ActivityComment,
+  type ActivityEntry,
+  type ActivityFeedProps,
+} from './activity-feed'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export {
   AgentRunPanel,

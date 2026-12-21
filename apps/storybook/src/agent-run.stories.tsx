@@ -493,15 +493,32 @@ function History() {
         collapseLabel={t('runCollapse')}
         emptyText={t('runEmpty')}
       />
-      <Button
-        disabled={!loaded}
-        onClick={() => {
-          if (more) setMore(false)
-          else setEntries([...entries, entry(entries.length + 10)])
-        }}
-      >
-        {t('runNext')}
-      </Button>
+      <Inline className="gap-2">
+        <Button
+          disabled={!loaded}
+          onClick={() => {
+            if (more) setMore(false)
+            else setEntries([...entries, entry(entries.length + 10)])
+          }}
+        >
+          {t('runNext')}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setEntries((current) => {
+              const last = current.at(-1)
+              if (!last) return current
+              return [
+                ...current.slice(0, -1),
+                { ...last, text: last.text + '\n' + t('runGrowLine') },
+              ]
+            })
+          }}
+        >
+          {t('runGrowLast')}
+        </Button>
+      </Inline>
     </>
   )
 }

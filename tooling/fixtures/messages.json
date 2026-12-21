@@ -1,4 +1,28 @@
 {
+  "packages/ui/src/activity-feed.tsx": {
+    "prefix": "import {AgentAvatar, Avatar} from './avatar';import {CardAction} from './node-card'\n",
+    "I18N-LITERAL <><Avatar size='md'/><AgentAvatar size='md'/><CardAction variant='secondary'/><CardAction variant='outline'/><CardAction variant='ghost'/></>": [
+      "<Avatar size=^'sm'/>",
+      "<AgentAvatar size=^'sm'/>",
+      "function f(Avatar){return <Avatar size=^'md'/>}",
+      "<CardAction variant=^'primary'/>",
+      "function f(CardAction){return <CardAction variant=^'ghost'/>}"
+    ]
+  },
+  "packages/ui/src/agent-log.tsx": {
+    "prefix": "import {CardAction} from './node-card'\n",
+    "I18N-LITERAL <CardAction variant='secondary'/>": [
+      "<CardAction variant=^'ghost'/>",
+      "function f(CardAction){return <CardAction variant=^'secondary'/>}"
+    ]
+  },
+  "packages/ui/src/node-card.tsx": {
+    "prefix": "export function CardAction(){}\n",
+    "I18N-LITERAL <CardAction variant='secondary'/>": [
+      "<CardAction variant=^'ghost'/>",
+      "function f(CardAction){return <CardAction variant=^'secondary'/>}"
+    ]
+  },
   "packages/ui/src/agent-run-panel.tsx": {
     "prefix": "import {AgentAvatar} from './avatar'\n",
     "I18N-LITERAL <AgentAvatar size='md'/>": [
@@ -28,11 +52,15 @@
     ]
   },
   "packages/ui/src/foundations.tsx": {
-    "prefix": "import {Skeleton} from './skeleton'\n",
+    "prefix": "import {ScrollArea} from '@base-ui/react/scroll-area';import {Skeleton} from './skeleton'\n",
     "I18N-LITERAL <><Skeleton shape='text' size='xs'/><Skeleton shape='block' size='sm'/></>": [
       "<Skeleton shape=^'Save'/>",
       "<Skeleton size=^'Save'/>",
       "function f(Skeleton){return <Skeleton shape=^'block'/>}"
+    ],
+    "I18N-LITERAL <ScrollArea.Scrollbar orientation='horizontal'/>": [
+      "<ScrollArea.Scrollbar orientation=^'vertical'/>",
+      "function f(ScrollArea){return <ScrollArea.Scrollbar orientation=^'horizontal'/>}"
     ]
   },
   "packages/ui/src/app-shell.tsx": {

@@ -56,6 +56,10 @@ const confirmPictures = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
       (name) => 'confirm-' + name + '-' + cell,
     ),
 )
+const activity = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['feed', 'states', 'narrow'].map((name) => 'activity-' + name + '-' + cell),
+)
 const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
     (name) => 'agent-' + name + '-' + cell,
@@ -125,6 +129,19 @@ const smokeProbes = [
     (name) => 'confirm ' + name + ' @smoke',
   ),
   ...[
+    'earlier',
+    'follow',
+    'reading',
+    'jumpNew',
+    'groupAbove',
+    'groupAtEnd',
+    'aboveGrows',
+    'deleteAndAdd',
+    'revealLater',
+    'retryFailed',
+    'deleteFocus',
+  ].map((name) => 'activity ' + name + ' @smoke'),
+  ...[
     'complete',
     'outside',
     'observer',
@@ -138,6 +155,7 @@ const smokeProbes = [
     'earlier',
     'childQuestion',
     'delayedEarlier',
+    'growLast',
     'expand',
   ].map((name) => 'agent ' + name + ' @smoke'),
   ...[
@@ -469,6 +487,7 @@ const baselines = engines.flatMap((engine) => [
   ...[
     ...board,
     ...confirmPictures,
+    ...activity,
     ...agent,
     ...workflow,
     ...toast,
@@ -523,6 +542,7 @@ function plan(matrix) {
           ...probes,
           ...board,
           ...confirmPictures,
+          ...activity,
           ...agent,
           ...workflow,
           ...toast,
@@ -579,6 +599,7 @@ function comparisons(matrix, engine, spec) {
   if (
     board.includes(spec.title) ||
     confirmPictures.includes(spec.title) ||
+    activity.includes(spec.title) ||
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
@@ -806,6 +827,7 @@ export function fixtures() {
                 drawer.length +
                 board.length +
                 confirmPictures.length +
+                activity.length +
                 agent.length +
                 workflow.length +
                 viewQuery.length)
@@ -819,6 +841,7 @@ export function fixtures() {
             drawer.length +
             board.length +
             confirmPictures.length +
+            activity.length +
             agent.length +
             workflow.length +
             viewQuery.length,

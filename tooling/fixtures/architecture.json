@@ -1,4 +1,33 @@
 {
+  "packages/ui/src/activity-feed.tsx": {
+    "prefix": "import {memo} from 'react';import {usePanelFocus} from './panel-focus'\n",
+    "ARCH-NETWORK export function ActivityFeed({label}){const {enter,leave}=usePanelFocus();return <div data-activity-feed='' onFocusCapture={enter} onBlurCapture={leave}><ol aria-label={label}/></div>}": [
+      "export function ActivityFeed({label}){const {enter,leave}=usePanelFocus();return ^<div data-activity-feed='' onFocusCapture={leave}><ol aria-label={label}/></div>}",
+      "export function ActivityFeed({label}){const {enter}=usePanelFocus();return ^<div data-activity-feed='' onBlurCapture={enter}><ol aria-label={label}/></div>}",
+      "export function ActivityFeed({label}){const {enter}=usePanelFocus();return ^<section data-activity-feed='' onFocusCapture={enter}><ol aria-label={label}/></section>}",
+      "export function ActivityFeed({label}){const {enter}=usePanelFocus();return ^<div onFocusCapture={enter}><ol aria-label={label}/></div>}",
+      "export function ActivityFeed({label},usePanelFocus){const {enter}=usePanelFocus();return ^<div data-activity-feed='' onFocusCapture={enter}><ol aria-label={label}/></div>}",
+      "export function ActivityFeed({label}){const {leave}=usePanelFocus();{const leave=()=>{};return ^<div data-activity-feed='' onBlurCapture={leave}><ol aria-label={label}/></div>}}",
+      "export function ActivityFeed({label}){return ^<ol aria-label={undefined}/>}",
+      "export function Other({label}){return ^<ol aria-label={label}/>}",
+      "export function ActivityFeed({label}){return ^<ul aria-label={label}/>}"
+    ],
+    "ARCH-NETWORK function ActivityCommentRow({id}){return <article data-activity-comment='' aria-labelledby={id}/>}": [
+      "function ActivityCommentRow({id}){return ^<article aria-labelledby={id}/>}",
+      "function ActivityCommentRow(){return ^<article data-activity-comment=''/>}",
+      "function Other({id}){return ^<article data-activity-comment='' aria-labelledby={id}/>}"
+    ],
+    "ARCH-NETWORK function ActivityGroupRow(){return <ol data-activity-group-list=''><li/></ol>}": [
+      "function ActivityGroupRow(){return ^<ol>^<li/></ol>}",
+      "function Other(){return ^<ol data-activity-group-list=''>^<li/></ol>}",
+      "function ActivityGroupRow(){return ^<li/>}"
+    ],
+    "ARCH-NETWORK const ActivityRow = memo(function ActivityRow(){return <li data-activity-item='comment'/>})": [
+      "const ActivityRow = memo(function ActivityRow(){return ^<li/>})",
+      "const Other = memo(function Other(){return ^<li data-activity-item='comment'/>})",
+      "function f(memo){return memo(function ActivityRow(){return ^<li data-activity-item='comment'/>})}"
+    ]
+  },
   "packages/ui/src/agent-run-panel.tsx": {
     "prefix": "import {usePanelFocus} from './panel-focus'\n",
     "ARCH-NETWORK export function AgentRunPanel(){const {enter,leave}=usePanelFocus();return <section data-agent-run='' onFocusCapture={enter} onBlurCapture={leave}/>}": [

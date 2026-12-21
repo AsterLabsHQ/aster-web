@@ -93,7 +93,7 @@ type ActivityFeedProps = {
 
 - `Avatar` or `AgentAvatar` at 24 px in the mark column.
 - A frame with `border-subtle`, `rounded-md` and `card`. Its header is 36 px high with 12 px at the sides: the name in `text-body` at weight 500, the time and `edited` in `text-caption` and `muted-foreground`, and the menu at the end. The name is cut first.
-- The body in `text-body-lg` with 12 px at the sides and below. Long words and addresses wrap. Wide content, such as code, scrolls inside the body and never widens the frame.
+- The body in `text-body-lg` with 12 px at the sides and below. Long words and addresses wrap. A wide block, such as code, scrolls by itself, and the text around it stays. The one who renders the body takes care of that.
 - The menu button shows on hover, on focus inside the comment, while its menu is open, and always on devices without hover. The header does not move when it appears.
 - **Sending:** the text of `delivery` with a small `Spinner` replaces the time. The body keeps its color, because it is already said. There is no menu.
 - **Failed:** below the body, a row with `CircleAlert` and the reason in `destructive-text`, and the actions as small ghost buttons at its end. The row wraps in a narrow frame. A comment that failed keeps its text and its place. The reason is announced once.
@@ -112,12 +112,14 @@ type ActivityFeedProps = {
 ## Reading position
 
 - The feed uses the scroll area of its pane. Outside of a pane it is a plain list.
-- **Older entries:** `earlier` is a button at the top of the list. When entries arrive before the first one, the visible ones keep their place on the screen.
-- **New entries at the end:** when the pane is scrolled to its end, it stays at the end. Otherwise nothing moves, and a small button with `latestText` appears at the lower edge of the pane. It counts the entries that arrived since the person left the end. Pressing it goes to the first of them. The button goes away at the end of the list.
-- **A text that grows above the visible part,** such as an opened group, moves nothing on the screen either.
+- **The feed grows** (a new entry at the end, text that arrives under the same id, a failure row): when the pane was at its end, it stays at its end. Otherwise the first visible entry keeps its place, and a small button with `latestText` appears at the lower edge of the pane.
+- **What is new:** entries after the last known id are counted as new, also when another entry was removed in the same update. Pressing the button goes to the first of them, and the button clears at the end of the list. When a filter shows another list, give the feed a new `key` so it starts fresh without a count.
+- **Opening or closing a disclosure inside the feed** (a group, or a long entry in `AgentLog`): the pressed control keeps its place, also at the end.
+- **Content outside the feed changes height:** when the start of the feed is visible, nothing scrolls. When the start of the feed is above the visible part, the first visible entry keeps its place.
+- **Older entries at the start:** `earlier` is a button at the top of the list. When entries arrive before the first known one, the first visible entry keeps its place, also when the list was at its end.
 - **`reveal`:** each new object brings its entry into view, once the entry is there. With `marked` the frame of that comment has `border-primary` as long as the object is passed. Use it for a copied link, and without `marked` for a comment that the person just sent.
 - **`unread`:** a line in `selected-foreground` with its text at the end stands above the entry `from`. It takes its own space and does not move while the person reads.
-- `AgentLog` already keeps the reading position and follows its end. Take that part out into one shared helper instead of writing it twice. `AgentLog` keeps its behavior and its pictures.
+- `AgentLog` shares this helper with the feed and keeps its behavior and its pictures.
 
 ## Keyboard and accessibility
 
@@ -133,9 +135,9 @@ Appending an entry or loading older ones renders only the new entries. 500 entri
 ## Stories and tests
 
 - **Story `UI/Activity`:**
-  - `Feed`: an open `DetailDrawer` with the feed as its body and a filter with the segmented `Tabs` above it (All, Comments, Changes). The data tells one believable story of a work item with people, one agent and one automation. Buttons in the drawer's footer let another person comment, send a comment that arrives after a delayed answer, and send one that the server refuses. Loading older entries has a delayed answer too.
+  - `Feed`: an open `DetailDrawer` with a description `Textarea` above the segmented filter `Tabs` (All, Comments, Changes) and the feed (keyed by filter) as its body. The data tells one believable story of a work item with people, one agent and one automation. Buttons in the drawer's footer let another person comment, send a comment that arrives after a delayed answer, send one that the server refuses, and delete one entry while adding another in the same update. Loading older entries has a delayed answer too.
   - `States`: one sheet with every state of a comment and a change: member, agent and automation, edited, sending, failed, marked, a long name, a body with a long address and wide code, values with and without a hue, a cut value, a closed and an open group, the unread line.
   - `Empty`.
-- **Component tests:** the names and order for screen readers, the group, the failed comment with its actions, and that appending to 500 entries renders one entry.
-- **Browser flows** in three engines: older entries keep the visible ones in place, a new entry at the end follows, a new entry while reading moves nothing and shows the button with the right number, the button goes to the first new entry, a group above the visible part opens without moving it, `reveal` for an entry that arrives later, a failed comment is sent again, the focus after a deleted comment.
-- **Pictures** in both themes: `Feed` at its end, `States` at 580 px and at 320 px.
+- **Component tests:** the names and order for screen readers, the group, the failed comment with its actions, uncut values without `tabIndex`, and that appending to 500 entries renders one entry.
+- **Browser flows** in three engines: older entries keep the visible ones in place, a new entry at the end follows, a new entry while reading moves nothing and shows the button with the right number, the button goes to the first new entry, a group above the visible part opens without moving it, a visible group at the end opens without moving its button, content above the feed grows without scrolling when the start of the feed is visible and holds the first visible entry when above the viewport, `reveal` for an entry that arrives later, a refused comment at the end keeps its reason and Try again inside the viewport and can be sent again, deleting one entry while another arrives in the same update counts the new entry, the focus after a deleted comment, and the last entry of `AgentLog` growing at the end.
+- **Pictures** in both themes: `Feed` at its end without the initial drawer outline, `States` at 580 px and at 320 px.

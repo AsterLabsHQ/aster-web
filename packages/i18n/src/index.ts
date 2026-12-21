@@ -7,6 +7,13 @@ import zh from './zh-CN.json'
 const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
+  activityLatest: { count: number }
+  activityChanges: { count: number }
+  activityMinutesAgo: { count: number }
+  activityHoursAgo: { count: number }
+  activityDaysAgo: { count: number }
+  activityScaleText: { id: number }
+  activityScaleFull: { minutes: string }
   runExample: { version: number }
   runOrigin: { count: number }
   runStep: { count: number; total: number }

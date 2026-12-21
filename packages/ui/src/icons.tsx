@@ -36,6 +36,7 @@ import {
   FoldHorizontal as LucideFoldHorizontal,
   ChevronsUpDown as LucideChevronsUpDown,
   Paperclip as LucidePaperclip,
+  ArrowRight as LucideArrowRight,
   ArrowUp as LucideArrowUp,
   Calendar as LucideCalendar,
   Clock as LucideClock,
@@ -110,6 +111,7 @@ export const ChevronRight = icon(LucideChevronRight)
 export const FoldHorizontal = icon(LucideFoldHorizontal)
 export const ChevronsUpDown = icon(LucideChevronsUpDown)
 export const Paperclip = icon(LucidePaperclip)
+export const ArrowRight = icon(LucideArrowRight)
 export const ArrowUp = icon(LucideArrowUp)
 export const Calendar = icon(LucideCalendar)
 export const Clock = icon(LucideClock)
@@ -159,6 +161,7 @@ export type IconName =
   | 'FoldHorizontal'
   | 'ChevronsUpDown'
   | 'Paperclip'
+  | 'ArrowRight'
   | 'ArrowUp'
   | 'Calendar'
   | 'Clock'
