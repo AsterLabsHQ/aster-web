@@ -621,12 +621,13 @@ function flattenSpecs(suites) {
   for (const suite of suites) visit(suite, '')
   return list
 }
+export const shards = [1, 2, 3, 4]
 function ids(report, shard, matrix) {
   assert.deepEqual(report.errors, [], 'CI_REPORT errors')
   assert.equal(report.config?.updateSnapshots, 'none', 'CI_REPORT snapshots')
   assert.deepEqual(
     report.config.shard,
-    shard ? { current: shard, total: 2 } : null,
+    shard ? { current: shard, total: shards.length } : null,
     'CI_SHARD number',
   )
   const entries = []
@@ -682,7 +683,7 @@ function listing(matrix) {
   return result
 }
 function compare(expected, reports, matrix) {
-  assert.equal(reports.length, 2, 'CI_SHARD count')
+  assert.equal(reports.length, shards.length, 'CI_SHARD count')
   checkIds(
     expected,
     reports.flatMap((r, i) => ids(r, i + 1, matrix)),
@@ -691,7 +692,11 @@ function compare(expected, reports, matrix) {
 export function verifyShards(dir, matrix) {
   listing(matrix)
   const files = globSync('*.json', { cwd: dir }).sort()
-  assert.deepEqual(files, ['1.json', '2.json'], 'CI_SHARD files')
+  assert.deepEqual(
+    files,
+    shards.map((shard) => shard + '.json'),
+    'CI_SHARD files',
+  )
   compare(
     plan(matrix),
     files.map((file) => JSON.parse(readFileSync(dir + '/' + file, 'utf8'))),
@@ -734,16 +739,19 @@ export function fixtures() {
       /CI_REPORT snapshots/,
     )
     const expected = plan(mode)
-    const reports = [1, 2].map((current) => ({
+    const reports = shards.map((current) => ({
       errors: [],
-      config: { updateSnapshots: 'none', shard: { current, total: 2 } },
+      config: {
+        updateSnapshots: 'none',
+        shard: { current, total: shards.length },
+      },
       stats: { expected: 0, flaky: 0, skipped: 0, unexpected: 0 },
       suites: [],
     }))
     const visual = []
     let index = 0
     for (const { file, spec } of flattenSpecs(r.suites)) {
-      const report = reports[index++ % 2]
+      const report = reports[index++ % shards.length]
       report.suites.push({ file, specs: [spec] })
       for (const test of spec.tests) {
         report.stats.expected++
