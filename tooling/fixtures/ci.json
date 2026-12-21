@@ -3,7 +3,7 @@
   ["CI_TRIGGER", "ci/on/push/tags/0", "*"],
   ["CI_MATRIX", "ci/env/MATRIX", "pr"],
   ["CI_ACTION", "ci/jobs/foundation/steps/0/uses", "actions/checkout@main"],
-  ["CI_POLICY", "ci/jobs/browser/strategy/matrix/shard/1"],
+  ["CI_POLICY", "ci/jobs/browser/strategy/matrix/shard/3"],
   ["CI_ACTION", "ci/jobs/supply/uses", "./other.yml"],
   [
     "CI_POLICY",

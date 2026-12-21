@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -67,7 +67,7 @@ jobs:
       - run: pnpm exec playwright install chromium firefox webkit --only-shell
       - run: pnpm run build
       - run: pnpm run build:storybook
-      - run: pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/2
+      - run: pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/4
         env:
           SHARD_OUTPUT: shards/${{ matrix.shard }}.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

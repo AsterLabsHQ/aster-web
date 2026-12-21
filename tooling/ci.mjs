@@ -41,7 +41,8 @@ const commands = {
   baselines: 'node tooling/ci.mjs baselines',
   status: 'exit 1',
   shard:
-    'pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/2',
+    'pnpm exec playwright test --update-snapshots=none --shard=${{ matrix.shard }}/' +
+    browserPlan.shards.length,
 }
 const environments = {
   shard: { SHARD_OUTPUT: 'shards/${{ matrix.shard }}.json' },
@@ -117,7 +118,9 @@ const controls = {
     needs: required,
     name: 'CI Gate (Required Status Check)',
   },
-  browser: { strategy: { 'fail-fast': false, matrix: { shard: [1, 2] } } },
+  browser: {
+    strategy: { 'fail-fast': false, matrix: { shard: browserPlan.shards } },
+  },
   inventory: { env: node },
 }
 const targets = json('tooling/commands.json')
