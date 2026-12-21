@@ -13,6 +13,7 @@ import {
   useWindow,
   useObservedRef,
   type WindowItem,
+  type WindowSnapshot,
   type WindowAxis,
 } from '@aster/grid'
 import {
@@ -430,12 +431,22 @@ const Lane = memo(function Lane({
   )
 })
 
-function reports() {
+export function laneReports() {
   let previous = new Map<
     string,
     { list: BoardList; start: number; end: number }
   >()
-  return (layout: Layout, rows: readonly WindowItem[]) => {
+  return (
+    layout: Pick<
+      Layout,
+      'board' | 'items' | 'lanes' | 'limits' | 'sourceReport'
+    >,
+    view: Pick<WindowSnapshot, 'range' | 'count' | 'items'>,
+  ) => {
+    const empty = layout.lanes.length === 0
+    if (!empty && (!view.range || view.count !== layout.lanes.length))
+      return false
+    const rows = empty ? [] : view.items
     const { board, sourceReport, limits } = layout
     const next = new Map<
       string,
@@ -448,7 +459,8 @@ function reports() {
         const col = board.columns.at(item.index)
         if (!col || col.collapsed) continue
         const list = { laneId: lane.id, columnId: col.id }
-        const size = shown(lane.counts.get(col.id) ?? 0, list, limits)
+        const count = lane.counts.get(col.id) ?? 0
+        const size = Math.min(count, shown(count, list, limits) + 2)
         const key = listKey(list)
         const range = board.sourceRange?.(list, 0, size)
         const start = range?.first ?? 0
@@ -464,6 +476,7 @@ function reports() {
     for (const [key, { list, end }] of previous)
       if (end && !next.has(key)) sourceReport(list, 0, 0)
     previous = next
+    return !empty
   }
 }
 
@@ -485,7 +498,7 @@ export function Lanes(layout: Layout) {
   useLayoutEffect(() => {
     commands.update(layout)
   })
-  const [report] = useState(reports)
+  const [report] = useState(laneReports)
   const current = lanes.findIndex((l) => l.id === active?.laneId)
   function estimateLane(i: number) {
     const lane = lanes.at(i)
@@ -520,7 +533,7 @@ export function Lanes(layout: Layout) {
     }
   }, [session, axis, origin, element])
   useLayoutEffect(() => {
-    if (!view.range || view.count !== lanes.length) return
+    if (!report(layout, view)) return
     if (origin && element)
       preserve(
         layout,
@@ -529,7 +542,6 @@ export function Lanes(layout: Layout) {
         corner(origin).y,
         restorePosition,
       )
-    report(layout, view.items)
     const request = session.requested()
     if (
       request &&

@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { laneReports } from '../../packages/board/src/lanes'
 import {
   commonOrigin,
   targetReason,
@@ -137,6 +138,93 @@ function source(right = 'efg'): BoardProps {
     },
   }
 }
+
+const items = [{ index: 0, start: 0, end: 1, size: 1, key: 0, lane: 0 }]
+const windowView = {
+  items,
+  count: 1,
+  range: { startIndex: 0, endIndex: 0 },
+}
+function laneLayout() {
+  const data = source('efghijklmnopqrs')
+  const lanes = [
+    {
+      id: 'top',
+      title: 'Top',
+      collapsed: false,
+      addable: false,
+      count: 19,
+      counts: new Map(data.columns.map((column) => [column.id, column.count])),
+    },
+  ]
+  const sourceReport = vi.fn<BoardProps['onRangeChange']>()
+  const board = {
+    ...data,
+    lanes,
+    onLaneToggle: vi.fn(),
+    locateCard(id: string) {
+      const at = data.locateCard(id)
+      if (at) return { ...at, laneId: 'top' }
+    },
+  }
+  const columns = [
+    ...items,
+    { index: 1, start: 1, end: 2, size: 1, key: 1, lane: 0 },
+  ]
+  return {
+    board,
+    items: columns,
+    lanes,
+    sourceReport,
+    limits: new Map<string, number>(),
+  }
+}
+
+it('requests the two cards past the last shown card for a manual step', () => {
+  const layout = laneLayout()
+  laneReports()(layout, windowView)
+  expect(layout.sourceReport.mock.calls).toEqual([
+    [topLeft, 0, 4],
+    [topRight, 0, 12],
+  ])
+  const end = layout.sourceReport.mock.calls[1]?.[2] ?? 0
+  const board = {
+    ...layout.board,
+    getCard: (list: BoardList, i: number) =>
+      i < end ? layout.board.getCard(list, i) : undefined,
+  }
+  expect(stepMove(board, 'n', 1)?.place).toEqual({
+    kind: 'between',
+    after: 'o',
+    before: 'p',
+  })
+})
+
+it('disables a step until both sides of its gap are known', () => {
+  const board = source()
+  for (const missing of [2, 3]) {
+    const sparse = {
+      ...board,
+      getCard: (list: BoardList, i: number) =>
+        i === missing ? undefined : board.getCard(list, i),
+    }
+    expect(stepMove(sparse, 'b', 1)).toBeUndefined()
+  }
+})
+
+it('closes each outstanding range once when the final lane leaves', () => {
+  const report = laneReports()
+  const layout = laneLayout()
+  report(layout, windowView)
+  layout.sourceReport.mockClear()
+  const empty = { ...layout, lanes: [] }
+  report(empty, windowView)
+  report(empty, { items: [], count: 0, range: null })
+  expect(layout.sourceReport.mock.calls).toEqual([
+    [topLeft, 0, 0],
+    [topRight, 0, 0],
+  ])
+})
 
 it('steps one place in manual order without wrapping or crossing columns', () => {
   const board = source()
@@ -348,6 +436,22 @@ it('keeps server coordinates when eviction precedes refusal', async () => {
     Array.from('ebfg'),
   )
 })
+it.each(['after', 'before'] as const)(
+  'retains the gap when its only neighbor (%s) is refused',
+  (side) => {
+    const board = source('efghijklmnop')
+    const first = waitingMove(board, gap('a', 'm', 'n'))
+    const second = waitingMove(projectMoves(board, [first]), {
+      cardIds: ['b'],
+      to: { columnId: 'right' },
+      place: { kind: 'between', [side]: 'a' },
+    })
+    expect(order(projectMoves(board, [second]))).toEqual([
+      'acd',
+      'efghijklmbnop',
+    ])
+  },
+)
 it('retains the gap when both neighbors leave in a refused batch', () => {
   const board = source()
   const first = waitingMove(board, { ...gap('a'), cardIds: ['a', 'b'] })

@@ -1778,9 +1778,10 @@ async function laneTail(
   await page.mouse.up()
   const destination = list(page, /^In progress Eve 401$/)
   await expect(destination).toBeVisible()
-  await showMore(page).click()
   await placed(page, 1, /^In progress Eve 401$/, 11)
   await active(destination, /^WEB-1\b/)
+  await page.keyboard.press('ArrowUp')
+  await active(destination, /^WEB-26\b/)
 }
 
 async function laneGrouping(page: Page, book: string) {

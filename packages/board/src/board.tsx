@@ -25,7 +25,13 @@ import {
 import { BoardFrame, BoardReturn, BulkBar, useDensity } from '@aster/ui'
 import { cardInterval, type Active } from './model'
 import type { Density } from '@aster/tokens'
-import { navigation, focusKey, firstBatch, nextBatch } from './navigation'
+import {
+  navigation,
+  focusKey,
+  moveFocus,
+  includeCard,
+  nextBatch,
+} from './navigation'
 import { listKey, listOf, sameList } from './lists'
 import { Column } from './column'
 import { Lanes } from './lanes'
@@ -55,11 +61,12 @@ function submission(next: Submission, id: number) {
 
 type Request = ReturnType<typeof submission>
 type Queue = {
+  reveal?: { id: string } | undefined
   waiting: readonly Request[]
   answers: readonly { request: Request; result: 'accepted' | 'refused' }[]
 }
 
-function useMoves(source: BoardProps) {
+function useMoves(source: BoardProps, activeId: string | undefined) {
   const [identity] = useState(() => {
     let id = 0
     return () => ++id
@@ -67,17 +74,16 @@ function useMoves(source: BoardProps) {
   const [queue, setQueue] = useState<Queue>({ waiting: [], answers: [] })
   const [returned, setReturned] = useState<readonly Request[]>([])
   const [message, announce] = useState('')
-  const [reveal, setReveal] = useState<{ id: string }>()
   const { waiting, answers } = queue
   const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
+  const focus = moveFocus(activeId, waiting, answers)
   function submit(next: Submission) {
     const moving = source.moving
     if (!moving) return
     const request = submission(next, identity())
-    setReveal(next.menu ? { id: request.card.id } : undefined)
     announce('')
     setQueue((previous) => ({
-      ...previous,
+      answers: previous.answers,
       waiting: [...previous.waiting, request],
     }))
     moving.onMove(next.move, (result) => {
@@ -94,7 +100,6 @@ function useMoves(source: BoardProps) {
     const messages: string[] = []
     const refused: Request[] = []
     for (const { request, result } of answers) {
-      if (request.menu) setReveal({ id: request.card.id })
       if (result === 'refused') refused.push(request)
       else {
         const { card, move, positions } = request
@@ -118,12 +123,25 @@ function useMoves(source: BoardProps) {
     }
     if (refused.length) setReturned([...returned, ...refused])
     announce(messages.join(' '))
-    setQueue({ waiting, answers: [] })
+    setQueue({
+      waiting,
+      answers: [],
+      reveal: focus,
+    })
   }
   const finish = useCallback((request: Request) => {
     setReturned((previous) => previous.filter((item) => item !== request))
   }, [])
-  return { board, waiting, reveal, submit, returned, message, finish }
+  return {
+    board,
+    waiting,
+    moved: focus !== undefined,
+    reveal: focus ?? queue.reveal,
+    submit,
+    returned,
+    message,
+    finish,
+  }
 }
 
 type Navigation = {
@@ -144,7 +162,11 @@ function Result({
   focused: ReturnType<typeof focusState>
   follow: ReturnType<typeof createOpenedTracker>
 }) {
-  const moves = useMoves(source)
+  const [{ cursor, limits: savedLimits }, dispatch] = useReducer(navigate, {
+    cursor: undefined,
+    limits: new Map<string, number>(),
+  })
+  const moves = useMoves(source, cursor?.id)
   const { board, waiting, returned, message } = moves
   const {
     columns,
@@ -155,25 +177,14 @@ function Result({
     bulkBar,
   } = board
   const [session] = useState(createSession)
-  const [{ cursor, limits: savedLimits }, dispatch] = useReducer(navigate, {
-    cursor: undefined,
-    limits: new Map<string, number>(),
-  })
-  let limits = savedLimits
-  if (
+  const limits =
     cursor?.id !== undefined &&
-    (moves.reveal?.id === cursor.id || board.opened === cursor.id)
-  ) {
-    const at = locateCard(cursor.id)
-    if (at?.laneId !== undefined) {
-      const key = listKey(at)
-      const limit = limits.get(key) ?? firstBatch
-      if (at.index >= limit) {
-        limits = new Map(limits).set(key, at.index + 1)
-        dispatch({ limits })
-      }
-    }
-  }
+    (moves.moved ||
+      board.pending?.has(cursor.id) === true ||
+      board.opened === cursor.id)
+      ? includeCard(savedLimits, locateCard(cursor.id))
+      : savedLimits
+  if (limits !== savedLimits) dispatch({ limits })
   const nav = navigation(board, limits)
   const opened = nav.opened(board.opened)
   const active = nav.reconcile(cursor)

@@ -4,6 +4,28 @@ import type { BoardList, BoardProps } from './types'
 
 export const firstBatch = 10
 export const nextBatch = 20
+type Move = { move: { cardIds: readonly string[] } }
+export function moveFocus(
+  id: string | undefined,
+  waiting: readonly { card: { id: string } }[],
+  answers: readonly { request: Move }[],
+) {
+  if (id === undefined) return
+  if (answers.some(({ request }) => request.move.cardIds.includes(id)))
+    return { id }
+  return waiting.find(({ card }) => card.id === id)?.card
+}
+
+export function includeCard(
+  limits: ReadonlyMap<string, number>,
+  at: ReturnType<BoardProps['locateCard']>,
+) {
+  if (at?.laneId === undefined) return limits
+  const key = listKey(at)
+  if (at.index < (limits.get(key) ?? firstBatch)) return limits
+  return new Map(limits).set(key, at.index + 1)
+}
+
 export function shown(
   count: number,
   list: BoardList,
@@ -35,9 +57,11 @@ export function navigation(
   { columns, lanes, getCard, locateCard }: Source,
   limits: ReadonlyMap<string, number>,
 ) {
-  function cell(list: BoardList) {
-    const column = columns.find((c) => c.id === list.columnId)
-    const lane = lanes?.find((l) => l.id === list.laneId)
+  function cell(
+    list: BoardList,
+    column = columns.find((c) => c.id === list.columnId),
+    lane = lanes?.find((l) => l.id === list.laneId),
+  ) {
     const count = lane
       ? (lane.counts.get(list.columnId) ?? 0)
       : (column?.count ?? 0)
@@ -49,8 +73,7 @@ export function navigation(
         : 0
     return { count, size }
   }
-  function at(list: BoardList, i: number): Active {
-    const { size } = cell(list)
+  function at(list: BoardList, i: number, size = cell(list).size): Active {
     if (!size && list.laneId !== undefined) return laneHeader(list)
     const index = Math.min(size - 1, Math.max(0, i))
     return {
@@ -68,7 +91,8 @@ export function navigation(
         if (lane.collapsed) continue
         for (const c of cols) {
           const list = { laneId: lane.id, columnId: c.id }
-          if (cell(list).size) return at(list, last ? Infinity : 0)
+          const { size } = cell(list, c, lane)
+          if (size) return at(list, last ? Infinity : 0, size)
         }
       }
       const lane = lanes.at(last ? -1 : 0)
@@ -101,6 +125,7 @@ export function navigation(
     shift = false,
   ): Step | undefined {
     const { columnId, laneId, index, part } = active
+    if (ctrl && (key === 'Home' || key === 'End')) return edge(key === 'End')
     const row = lanes?.findIndex((l) => l.id === laneId) ?? -1
     const lane = lanes?.at(row)
     const { size, count } = cell(active)
@@ -108,8 +133,7 @@ export function navigation(
     switch (key) {
       case 'Home':
       case 'End':
-        if (ctrl) return edge(key === 'End')
-        return at(active, key === 'End' ? Infinity : 0)
+        return at(active, key === 'End' ? Infinity : 0, size)
       case 'PageDown':
       case 'PageUp':
         return { page: key === 'PageDown' ? 1 : -1 }
@@ -136,7 +160,7 @@ export function navigation(
             continue
           }
           const list = { ...listOf(active), columnId: other.id }
-          if (cell(list).size) return { across: list }
+          if (cell(list, other, lane).size) return { across: list }
         }
         return
       }

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import {
   navigation,
+  moveFocus,
+  includeCard,
   laneHeader,
   moreButton,
 } from '../../packages/board/src/navigation'
@@ -35,6 +37,56 @@ const source = {
   locateCard: () => undefined,
 }
 const { at, step, reconcile } = navigation(source, new Map())
+it('keeps the new submission focused when an older move settles alongside it', () => {
+  const card = { id: 'B' }
+  const older = { request: { move: { cardIds: ['A'] } } }
+  expect(moveFocus(card.id, [{ card }], [older])).toBe(card)
+})
+it('follows the active menu move when another reply comes last', () => {
+  const first = { request: { move: { cardIds: ['A'] } }, result: 'accepted' }
+  const second = { request: { move: { cardIds: ['B'] } }, result: 'accepted' }
+  const cursor = { ...c, id: 'B', index: 0 }
+  const target = { ...a, index: 14 }
+  const board = { ...source, locateCard: () => target }
+  for (const answers of [
+    [second, first],
+    [first, second],
+  ]) {
+    const moved = moveFocus(cursor.id, [], answers)
+    expect(moved).toEqual({ id: 'B' })
+    const limits = includeCard(new Map(), moved && board.locateCard())
+    const nav = navigation(board, limits)
+    expect(nav.cell(a).size).toBe(15)
+    expect(nav.reconcile(cursor)).toEqual({ ...target, id: 'B' })
+  }
+  expect(moveFocus('C', [], [second, first])).toBeUndefined()
+})
+it('finds the first card in one pass over sparse lanes', () => {
+  let reads = 0
+  const lanes = Array.from({ length: 10_000 }, (_, index) => {
+    const id = String(index)
+    const count = index === 9999 ? 1 : 0
+    return {
+      ...group(id, count),
+      get id() {
+        reads++
+        return id
+      },
+      counts: new Map([['a', count]]),
+    }
+  })
+  const nav = navigation(
+    { ...source, columns: [group('a', 1)], lanes },
+    new Map(),
+  )
+  const list = { columnId: 'a', laneId: '9999' }
+  expect(nav.reconcile(undefined)).toEqual({
+    ...list,
+    index: 0,
+    id: getCard(list, 0).id,
+  })
+  expect(reads).toBeLessThanOrEqual(lanes.length)
+})
 it('follows a known position before its card arrives and keeps the lane limit until requested', () => {
   const position = { ...a, index: 24 }
   const board = {
