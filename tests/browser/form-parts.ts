@@ -476,7 +476,22 @@ async function accessible(page: Page, base: string) {
   await focus(empty)
   await expect(empty).toContainText('Maya Patel')
 }
+async function readOnlyHint(page: Page, base: string) {
+  await page.setViewportSize({ width: 220, height: 640 })
+  await openForm(page, base, formStories.one)
+  const owner = page
+    .getByRole('definition')
+    .filter({ hasText: 'Maya Patel' })
+    .locator('[tabindex]')
+  await owner.focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Maya Patel')
+  await page.setViewportSize({ width: 640, height: 640 })
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await focus(owner)
+}
+
 export const formFlows = {
+  readOnlyHint,
   accessible,
   hint,
   multiline,

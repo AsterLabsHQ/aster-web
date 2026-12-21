@@ -139,7 +139,7 @@ The UI/Grid stories exercise the parts together. `GridFrame` shows the caller's 
 
 The graph follows APG Tabs with manual activation. Left and Right move in column order. Home and End go to the ends. Enter or Space selects. If the selection changes while focus is in the panel, focus moves to the new tab to prevent a repeated press on the next action.
 
-`FlowFrame` owns the scroll area, tab list and panel. It centers a tab by scrolling only the graph sideways. The first paint is still. Marks animate on state changes and the card fades on selection changes. `FlowColumn` centers rows. `FlowLine` joins rows in half-row steps or crosses a reserved slot. `FlowTab` shows the mark, name and hint. Use `NodeFlow` to compose these parts.
+`FlowFrame` owns the scroll area, tab list and panel. It centers a tab by scrolling only the graph sideways. The first paint is still. Marks animate on state changes and the card fades on selection changes. The frame centers the rows of each column and draws each edge from its `FlowSegment` coordinates. `FlowTab` shows the mark, name and hint. Use `NodeFlow` to compose these parts.
 
 ### NodeCard and NodeOwners
 
@@ -399,8 +399,6 @@ Every floating part follows the same five rules:
 - `Escape` closes it, and focus returns to the trigger. Both come from Base UI.
 
 ### Button (`controls.tsx`, extends the existing component)
-
-Set `focusableWhenDisabled` to keep focus on a navigation button at the end of a list.
 
 ```ts
 type ButtonProps = {
@@ -709,6 +707,7 @@ type SearchSelectProps = {
 - **One list.** The rows are the same parts that the grid's picker uses. Move them out of `grid-picker.tsx` so that both import them. Nothing is copied.
 - **The rules of the grid's picker hold here too.**
   - Nothing in the open popup moves while the person works. Progress is a spinner at the end of the search row, and earlier matches stay until new ones arrive.
+  - Pass the matches from `useChoiceSearch` as `items` so they stay during a query change and clear when the search function changes.
   - `Enter` takes the highlighted match or the first one, and never one from an earlier search.
   - A disabled choice that was picked earlier can still be removed.
   - Keys that belong to an input method never pick or close anything.
@@ -741,7 +740,7 @@ type FieldProps = {
 
 - **Semantics.** `FieldList` is a description list: each label is a `dt` and each value a `dd`.
 - **Label column:** 96 px, from the component token `field-label`. A long label wraps. Labels are `muted-foreground`, and the asterisk is `destructive-text`.
-- **Row:** at least `control-md` high. Use an md control with a hidden label. Show `emptyText` for missing values. Hover or focus reveals clipped single-line text in the grid tooltip. A `multiline` field shows the whole string from one line up. Use `Textarea` with `fit="content"` so editing keeps the same height, even with a wrapper.
+- **Row:** at least `control-md` high. Use an md control with a hidden label. Show `emptyText` for missing values. Hover or focus reveals clipped single-line text in the grid tooltip. A read-only value keeps focus when it fits again and leaves the tab order. A `multiline` field shows the whole string from one line up. Use `Textarea` with `fit="content"` so editing keeps the same height, even with a wrapper.
 - **`via: 'value'`:** the whole value is a button named by `edit.label` followed by the visible value for voice control, with the `accent` fill on hover. The value must not contain a link or a button.
 - **`via: 'button'`:** for values with links. A pencil `IconButton` sits at the end of the row. It shows on hover, on focus inside the row, and always on devices without hover.
 - **Editing.** When it starts, the focus goes into the editor. `Escape` calls `onEditingChange(false)` unless a popup or an input method used the key. When editing ends, by `Escape` or by the caller, the focus returns to the button, but only if it was still inside the field. Saving belongs to the caller. In Details, option, person and date editors open immediately. Closing the popup ends the edit. One Escape returns focus to the value. In a field, choosing a valid end date also commits the range.
@@ -875,7 +874,7 @@ type BreadcrumbProps = {
 ```
 
 - APG breadcrumb. Use buttons for actions because the caller supplies callbacks instead of URLs. A `nav` with an ordered list, at `text-body` in a row of `control-sm`. An item with `onSelect` is a button in `muted-foreground` that gets the `accent` fill on hover. The last item is the current place: `foreground`, weight 500, `aria-current="page"`, never a button. The separators are `/` in `faint-foreground`, hidden from assistive technology. Measure 12 px on each side of every separator, including beside the menu and the current item. The first label or menu glyph starts at the edge. Its button extends past the edge.
-- **When the space is short,** the items between the first and the last move into a menu behind "…", nearest to the first one first. The menu lists them in the order of the path. Then the first item moves into the menu too. Only when the last item stands alone beside "…" and still does not fit is it cut, and its hint gives the whole text. Only a clipped title takes focus for its hint. Static ancestors stay readable as disabled menu items.
+- **When the space is short,** the items between the first and the last move into a menu behind "…", nearest to the first one first. The menu lists them in the order of the path. Then the first item moves into the menu too. Only when the last item stands alone beside "…" and still does not fit is it cut, and its hint gives the whole text. Only a clipped title takes Tab focus for its hint, and it keeps focus when it fits again. Static ancestors stay readable as disabled menu items.
 - It measures with `useMeasuredList` or the helpers below it. Nothing flickers on the first paint, and the focus stays on "…" while its width changes.
 
 ### Stories and tests

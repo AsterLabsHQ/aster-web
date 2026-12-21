@@ -237,13 +237,14 @@ export function scan(file, text) {
       n.name.name === 'd' &&
       bindings.parent(n).name.name === 'path' &&
       n.value?.type !== 'Literal' &&
-      (file !== 'packages/ui/src/timeline-links.tsx' ||
+      ((file !== 'packages/ui/src/timeline-links.tsx' &&
+        file !== 'packages/ui/src/node-flow-parts.tsx') ||
         !isDependencyPath(n.value?.expression, bindings))
     )
       report(
         n,
         'UI-GEOMETRY',
-        'Supply a routed dependency path through TimelineLinks',
+        'Supply a routed dependency path through DependencyPath',
       )
     if (factory(n, bindings, file))
       report(n, 'UI-STYLE', 'Use checked JSX props')

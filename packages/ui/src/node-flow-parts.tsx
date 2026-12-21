@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactElement,
   type ReactNode,
 } from 'react'
 import { useWidth, useMeasurements } from './use-width'
@@ -39,22 +40,48 @@ type FlowControls = readonly [
 ]
 const FlowContext = createContext<FlowControls | null>(null)
 
+export type FlowSegment = {
+  readonly column: number
+  readonly track: number
+  readonly from: number
+  readonly to: number
+}
+type Line = {
+  readonly dashed: boolean
+  readonly segments: readonly FlowSegment[]
+}
+type Rows = readonly (ReactElement | null)[]
+// Nonnegative slots belong to columns.
+const frameSlot = -1
+const rowSlot = -2
+const gapSlot = -3
+const radiusSlot = -4
+const strokeSlot = -5
+const trackSlot = -6
+
 export function FlowFrame({
   label,
   value,
   onValueChange,
   panel,
-  children,
+  columns,
+  lines,
 }: {
   label: string
   value: string
   onValueChange: (value: string) => void
-  children: ReactNode
+  columns: readonly Rows[]
+  lines: readonly Line[]
   panel: ReactNode
 }) {
   const { widths, report } = useMeasurements<number>()
-  const watch = useWidth(0, report)
-  const width = widths.get(0) ?? 0
+  const watch = useWidth(frameSlot, report)
+  const width = widths.get(frameSlot) ?? 0
+  const row = useWidth(rowSlot, report)
+  const gap = useWidth(gapSlot, report)
+  const radius = useWidth(radiusSlot, report)
+  const stroke = useWidth(strokeSlot, report)
+  const track = useWidth(trackSlot, report)
   const viewport = useRef<HTMLDivElement>(null)
   function reveal(tab: HTMLButtonElement) {
     const view = viewport.current
@@ -100,7 +127,35 @@ export function FlowFrame({
               className="flex w-max px-3 py-2"
             >
               <FlowContext.Provider value={[value, width, restore, reveal]}>
-                {children}
+                <div className="relative flex gap-7">
+                  <div
+                    aria-hidden="true"
+                    className="invisible absolute size-0 overflow-hidden"
+                  >
+                    <div ref={row} className="w-8.5" />
+                    <div ref={gap} className="w-7" />
+                    <div ref={radius} data-flow-radius="" />
+                    <div ref={stroke} className="w-px" />
+                    <div ref={track} data-flow-track="" />
+                  </div>
+                  <svg
+                    aria-hidden="true"
+                    data-flow-links=""
+                    className="pointer-events-none absolute inset-0 h-full w-full fill-none stroke-border-strong stroke-1"
+                  >
+                    {paths(lines, columns.length, widths).map((line, index) => (
+                      <DependencyPath key={index} line={line} />
+                    ))}
+                  </svg>
+                  {columns.map((rows, index) => (
+                    <FlowColumn
+                      key={index}
+                      rows={rows}
+                      index={index}
+                      report={report}
+                    />
+                  ))}
+                </div>
               </FlowContext.Provider>
             </BaseTabs.List>
           </ScrollArea.Content>
@@ -235,33 +290,41 @@ export function FlowTab({
   )
 }
 
-export function FlowColumn({
-  children,
-  lines,
+function FlowColumn({
+  rows,
+  index,
+  report,
 }: {
-  children: ReactNode
-  lines: ReactNode
+  rows: Rows
+  index: number
+  report: (slot: number, width: number) => void
 }) {
+  const measure = useWidth(index, report)
+  const children: ReactNode[] = []
+  let space = 0
+  for (const row of rows) {
+    if (row === null) space++
+    else {
+      children.push(steps(space), row)
+      space = 0
+    }
+  }
   return (
-    <div className="flex shrink-0">
-      <div className="flex flex-col justify-center">{children}</div>
-      {lines !== undefined && (
-        <div aria-hidden="true" className="pointer-events-none relative w-7">
-          {lines}
-        </div>
-      )}
+    <div ref={measure} className="flex shrink-0 flex-col justify-center">
+      {children}
+      {steps(space)}
     </div>
   )
 }
 
-// Two steps per row let odd and even columns share a center.
+// Reserve consecutive empty rows together, independent of the number of lines.
 function steps(count: number) {
   const parts: ReactNode[] = []
   for (const size of [64, 16, 4, 1]) {
     while (count >= size) {
       parts.push(
         <Fragment key={count}>
-          <span data-flow-step={size} />
+          <span aria-hidden="true" data-flow-step={size} />
         </Fragment>,
       )
       count -= size
@@ -270,31 +333,51 @@ function steps(count: number) {
   return parts
 }
 
-export function FlowLine({
-  dashed,
-  track,
-  from,
-  to,
-}: { dashed: boolean; track?: number | undefined } & (
-  { from: number; to: number } | { from?: never; to?: never }
-)) {
-  if (from === undefined)
-    return (
-      <div aria-hidden="true" className="flex h-8.5 items-center">
-        <span data-flow-stroke="straight" data-dashed={dashed} />
-      </div>
-    )
-  const direction = from === to ? 'straight' : from < to ? 'down' : 'up'
-  return (
-    <div className="absolute inset-0">
-      {steps(Math.min(from, to))}
-      <span
-        data-flow-stroke={direction}
-        data-track={track}
-        data-dashed={dashed}
-      >
-        {steps(Math.abs(to - from))}
-      </span>
-    </div>
-  )
+function DependencyPath({ line }: { line: { d: string; dashed: boolean } }) {
+  return <path d={line.d} data-flow-dashed={line.dashed} />
+}
+
+function paths(
+  lines: readonly Line[],
+  count: number,
+  widths: ReadonlyMap<number, number>,
+) {
+  const gap = widths.get(gapSlot) ?? 0
+  const row = widths.get(rowSlot) ?? 0
+  const radius = widths.get(radiusSlot) ?? 0
+  const stroke = widths.get(strokeSlot) ?? 0
+  const spacing = widths.get(trackSlot) ?? 0
+  if (Math.min(gap, row, radius, stroke, spacing) <= 0) return []
+  const ends = new Map<number, number>()
+  let x = 0
+  for (let column = 0; column < count; column++) {
+    const width = widths.get(column)
+    if (width === undefined || width <= 0) return []
+    x += width
+    ends.set(column, x)
+    x += gap
+  }
+
+  // Center the stroke half a pixel inside the outside edge of each turn.
+  const half = stroke / 2
+  const r = radius - half
+  return lines.map(({ segments, dashed }) => {
+    const path: (string | number)[] = []
+    for (const { column, from, to, track } of segments) {
+      const start = ends.get(column)
+      if (start === undefined) throw Error('FLOW_MISSING_COLUMN')
+      const y = (row * from) / 2 + half
+      const target = (row * to) / 2 + half
+      if (path.length === 0) path.push('M', start, y)
+      if (from !== to) {
+        const bend = start + gap / 2 + track * spacing - half
+        const down = from < to
+        const dy = down ? r : -r
+        path.push('H', bend - r, 'a', r, r, 0, 0, down ? 1 : 0, r, dy)
+        path.push('V', target - dy, 'a', r, r, 0, 0, down ? 0 : 1, r, dy)
+      }
+      path.push('H', start + gap)
+    }
+    return { d: path.join(' '), dashed }
+  })
 }

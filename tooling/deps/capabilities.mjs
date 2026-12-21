@@ -360,18 +360,24 @@ function isFn(node) {
   ].includes(node?.type)
 }
 
-function widthObserver(file, program, { global, direct }) {
+function scopedObserver(file, program, { global, direct }) {
   const messages = file === 'packages/ui/src/agent-log-size.ts'
-  if (!messages && file !== 'packages/ui/src/bulk-width.ts') return
-  const wrapper = program.body.find(
-    (n) =>
-      n.type === 'ExportNamedDeclaration' &&
-      n.declaration?.type === 'FunctionDeclaration' &&
-      n.declaration.id?.name === (messages ? 'watchMessages' : 'watchWidth'),
-  )
+  const panel = file === 'packages/ui/src/panel-focus.ts'
+  if (!panel && !messages && file !== 'packages/ui/src/bulk-width.ts') return
+  const wrapper = panel
+    ? program.body.find(
+        (n) => n.type === 'FunctionDeclaration' && n.id.name === 'watchPanel',
+      )
+    : program.body.find(
+        (n) =>
+          n.type === 'ExportNamedDeclaration' &&
+          n.declaration?.type === 'FunctionDeclaration' &&
+          n.declaration.id?.name ===
+            (messages ? 'watchMessages' : 'watchWidth'),
+      )?.declaration
   if (!wrapper) return
-  const statements = wrapper.declaration.body.body
-  const measure = statements[messages ? 1 : 0]
+  const statements = wrapper.body.body
+  const measure = statements[messages || panel ? 1 : 0]
   const setup = statements[2]
   const ctor = setup?.declarations?.[0]?.init
   if (
@@ -380,7 +386,7 @@ function widthObserver(file, program, { global, direct }) {
     setup?.kind === 'const' &&
     ctor?.type === 'NewExpression' &&
     ctor.callee.type === 'Identifier' &&
-    global(ctor.callee) === 'ResizeObserver' &&
+    global(ctor.callee) === (panel ? 'MutationObserver' : 'ResizeObserver') &&
     ctor.arguments.length === 1 &&
     direct(ctor.arguments[0], measure.id.start)
   )
@@ -996,7 +1002,7 @@ export function capabilities(source, owner, receivers) {
   const { global, local, spread, constant } = bindings
   const { allowedObject, dynamic } = writes(file, bindings)
   const panBridge = collectPanBridge(file, program, bindings)
-  const observer = widthObserver(file, program, bindings)
+  const observer = scopedObserver(file, program, bindings)
   const paste = pasteGlobals(file, program, bindings)
   const exit = boardExit(file, program, bindings)
   const schedule = schedulerGlobals(file, program, bindings)
@@ -1135,6 +1141,10 @@ export function capabilities(source, owner, receivers) {
             (file === 'packages/ui/src/page-header.tsx' &&
               tag === 'div' &&
               headerTabFocus(n, attr, bindings)) ||
+            (file === 'packages/ui/src/node-flow-parts.tsx' &&
+              tag === 'path' &&
+              attr.name.name === 'd' &&
+              isDependencyPath(attr.value?.expression, bindings)) ||
             timelineHandler(file, tag, attr.name.name) ||
             formHandler(file, tag, attr.name.name) ||
             (file === 'packages/ui/src/textarea.tsx' &&

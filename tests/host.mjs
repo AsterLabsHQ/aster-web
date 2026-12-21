@@ -135,16 +135,26 @@ const markPane =
 inputs.set(paneFocus, 'export ' + markPane.replace('^', '') + '\n')
 pair(ui, safe, markPane)
 const panelFocus = 'packages/ui/src/panel-focus.ts'
-inputs.set(panelFocus, "import {useState,useLayoutEffect} from 'react'\n")
-const removed =
-  'function usePanelFocus(){const [focused]=useState<HTMLElement|null>(null);useLayoutEffect(()=>{if(focused && !^focused.isConnected)return})}'
+const watchPanel =
+  'function watchPanel(panel:HTMLElement,focused:HTMLElement,restore:()=>void){const doc=^panel.ownerDocument;function recover(){if(!^focused.isConnected && ^doc.activeElement===^doc.body)restore()}const observer=new ~MutationObserver(recover);^observer.observe(panel,{childList:true,subtree:true});recover();return ()=>{^observer.disconnect();recover()}}'
+const focusInside =
+  'function usePanelFocus(other:HTMLElement){function enter(e:{currentTarget:HTMLElement,target:HTMLElement}){if(!^e.currentTarget.contains(e.target))return}}'
+inputs.set(
+  panelFocus,
+  [watchPanel, focusInside, ''].join('\n').replace(/[~^]/g, ''),
+)
+pair(
+  panelFocus,
+  'function run(el:HTMLElement){return watchPanel(el,el,()=>{})}',
+  watchPanel.replace('watchPanel', 'other'),
+)
 for (const bad of [
-  removed.replace('usePanelFocus', 'other'),
-  removed.replace('()=>{', '(focused:HTMLElement)=>{'),
-  removed.replace('HTMLElement', 'HTMLButtonElement'),
-  removed.replace('!^focused.isConnected', '(^~focused.isConnected=false)'),
+  focusInside.replace('usePanelFocus', 'otherHook'),
+  focusInside.replace('enter', 'leave'),
+  focusInside.replace('e.currentTarget', 'other'),
+  focusInside.replace('e.target', 'other'),
 ])
-  pair(panelFocus, removed.replace('^', ''), bad)
+  pair(panelFocus, 'function run(el:HTMLElement){usePanelFocus(el)}', bad)
 const sidebar = 'packages/ui/src/sidebar.tsx'
 inputs.set(sidebar, "import {followLink} from './nav-target'\n")
 const revealCurrent =

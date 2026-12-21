@@ -13,7 +13,7 @@ import {
   TimelineCandidates,
   type TimelineItemCardPayload,
 } from '@aster/ui'
-import { type MouseEvent, useState } from 'react'
+import { type MouseEvent, useCallback, useState } from 'react'
 import type {
   TimelineBar,
   TimelineDependencyKind,
@@ -36,9 +36,11 @@ function candidateId(candidate: TimelineLinkCandidate) {
 
 function LinkPicker({ barId, side, links, submit }: PickerProps) {
   const [query, setQuery] = useState('')
-  function search(text: string, signal: SearchSignal) {
-    return links.search(barId, side, text, signal)
-  }
+  const source = links.search
+  const search = useCallback(
+    (text: string, signal: SearchSignal) => source(barId, side, text, signal),
+    [source, barId, side],
+  )
   const { items, phase } = useGridSearch(query, search, candidateId)
   const [kind, setKind] = useState<TimelineDependencyKind>(() =>
     assertLinkKinds(links.kinds),

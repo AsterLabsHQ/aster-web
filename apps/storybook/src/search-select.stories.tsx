@@ -40,7 +40,7 @@ function Searches({ held = false }: { held?: boolean }) {
       ? people.filter((person) =>
           person.label.toLowerCase().includes(query.toLowerCase()),
         )
-      : []
+      : people
   return (
     <>
       <SearchSelect

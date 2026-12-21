@@ -96,21 +96,13 @@ function SearchPicker({
   const [open, setOpen] = useState(props?.defaultOpen ?? false)
   const [localQuery, setLocalQuery] = useState('')
   const [initial, setInitial] = useState<readonly Choice[]>(selected)
-  const [matches, setMatches] = useState(items)
   const phase = search?.phase ?? 'ready'
-  if (phase === 'ready' && matches !== items) setMatches(items)
   const query = search?.query ?? localQuery
   const onQuery = search?.onQueryChange ?? setLocalQuery
   const ids = selected.map(idOf)
   const removable = selectedIds(ids)
   const remote = chosenFirst(
-    !search
-      ? filterChoices(items, query)
-      : phase === 'failed'
-        ? []
-        : phase === 'searching'
-          ? matches
-          : items,
+    !search ? filterChoices(items, query) : phase === 'failed' ? [] : items,
     initial,
   )
   const local = search?.local

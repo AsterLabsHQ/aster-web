@@ -1,8 +1,13 @@
 import { useMessages } from '@aster/i18n'
 import { Scope } from '@aster/ui'
-import { ViewToolbar, type ViewQuery } from '@aster/view-query'
+import {
+  ViewToolbar,
+  type ViewQuery,
+  type PeopleSource,
+} from '@aster/view-query'
+import { useCallback, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, waitFor } from 'storybook/test'
+import { expect, fn, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
 import {
   formArgs,
@@ -239,7 +244,10 @@ export const Unknown: Story = {
   },
 }
 
-function DelayedPanel({ locale }: Pick<FormArgs, 'locale'>) {
+function DelayedPanel({
+  locale,
+  search,
+}: Pick<FormArgs, 'locale'> & { search?: PeopleSource['search'] }) {
   const t = useMessages()
   const { fields } = useFields()
   const answer = useLateAnswer<ViewQuery>({
@@ -253,7 +261,17 @@ function DelayedPanel({ locale }: Pick<FormArgs, 'locale'>) {
     <>
       <ViewToolbar
         label={t('viewToolbar')}
-        fields={fields}
+        fields={fields.map((field) =>
+          search && field.type.kind === 'people'
+            ? {
+                ...field,
+                type: {
+                  ...field.type,
+                  people: { ...field.type.people, search },
+                },
+              }
+            : field,
+        )}
         query={answer.received}
         onQueryChange={answer.submit}
         labels={useLabels()}
@@ -270,7 +288,7 @@ export const LateAnswer: Story = {
   render: ({ locale, theme, density }) => (
     <StoryLocale locale={locale}>
       <Scope theme={theme} density={density}>
-        <DelayedPanel locale={locale} />
+        <DelayedPanel key={locale} locale={locale} />
       </Scope>
     </StoryLocale>
   ),
@@ -292,7 +310,7 @@ export const LateAnswer: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('button', {
-          name: zh ? '标题 包含 a' : 'Title contains a',
+          name: zh ? '标题 包含 ab' : 'Title contains ab',
         }),
       ).toBeVisible()
     })
@@ -300,5 +318,82 @@ export const LateAnswer: Story = {
     await expect(input).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     await popupGone(canvas)
+    const chip = canvas.getByRole('button', {
+      name: zh ? /^标题 包含/ : /^Title contains/,
+    })
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await expect(chip).toHaveFocus()
+    await userEvent.keyboard('{Delete}')
+    await expect(chip).not.toBeInTheDocument()
+    await expect(
+      canvas.getByRole('button', { name: zh ? '筛选' : 'Filter' }),
+    ).toHaveFocus()
+  },
+}
+
+export const ChangedDirectory: Story = {
+  args: { example: 'empty' },
+  play: async ({ mount, args, userEvent }) => {
+    const zh = args.locale === 'zh-CN'
+    const query = zh ? '林' : 'L'
+    const oldName = zh ? '周明远' : 'Maya Patel'
+    const newName = zh ? '林予安' : 'Leo Park'
+    const aborted = fn()
+    let release: (() => void) | undefined
+    const replacement: PeopleSource['search'] = (text) =>
+      new Promise((resolve) => {
+        release = () => {
+          resolve(
+            text === query
+              ? [{ kind: 'person', id: 'leo', label: newName }]
+              : [],
+          )
+        }
+      })
+    function Directory() {
+      const [replaced, setReplaced] = useState(false)
+      const previous = useCallback<PeopleSource['search']>((text, signal) => {
+        if (text !== '') {
+          signal.addEventListener('abort', aborted)
+          setReplaced(true)
+        }
+        return Promise.resolve([{ kind: 'person', id: 'maya', label: oldName }])
+      }, [])
+      return (
+        <DelayedPanel
+          locale={args.locale}
+          search={replaced ? replacement : previous}
+        />
+      )
+    }
+    const canvas = await mount(
+      <StoryLocale locale={args.locale}>
+        <Scope theme={args.theme} density={args.density}>
+          <Directory />
+        </Scope>
+      </StoryLocale>,
+    )
+    await userEvent.click(
+      canvas.getByRole('button', { name: zh ? '筛选' : 'Filter' }),
+    )
+    await userEvent.click(
+      await canvas.findByRole('option', { name: zh ? '负责人' : 'Assignee' }),
+    )
+    await canvas.findByRole('option', { name: oldName })
+    await userEvent.type(
+      canvas.getByRole('combobox', { name: zh ? '搜索人员' : 'Search people' }),
+      query,
+    )
+    await expect(aborted).toHaveBeenCalledTimes(1)
+    await expect(canvas.queryByRole('option', { name: oldName })).toBeNull()
+    release?.()
+    await userEvent.click(await canvas.findByRole('option', { name: newName }))
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('button', {
+          name: zh ? /^负责人 是 林予安/ : /^Assignee is Leo Park/,
+        }),
+      ).toBeVisible()
+    })
   },
 }

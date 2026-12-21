@@ -256,48 +256,6 @@ function paneFocusMark(node, checker) {
   )
 }
 
-function removedPanelControl(node, checker) {
-  if (
-    !ts.isPropertyAccessExpression(node) ||
-    !ts.isIdentifier(node.expression) ||
-    !ts.isPrefixUnaryExpression(node.parent) ||
-    node.parent.operator !== ts.SyntaxKind.ExclamationToken ||
-    checker.getTypeAtLocation(node.expression).getSymbol()?.name !==
-      'HTMLElement'
-  )
-    return false
-  const effect = enclosingFn(node)
-  if (
-    !effect ||
-    !ts.isArrowFunction(effect) ||
-    !ts.isCallExpression(effect.parent) ||
-    effect.parent.arguments[0] !== effect ||
-    !namedImport(effect.parent.expression, checker, 'react', 'useLayoutEffect')
-  )
-    return false
-  const owner = enclosingFn(effect)
-  const binding = checker.getSymbolAtLocation(node.expression)?.valueDeclaration
-  if (
-    !owner ||
-    !ts.isFunctionDeclaration(owner) ||
-    owner.name?.text !== 'usePanelFocus' ||
-    !binding ||
-    !ts.isBindingElement(binding) ||
-    !ts.isArrayBindingPattern(binding.parent) ||
-    binding.parent.elements[0] !== binding ||
-    enclosingFn(binding) !== owner
-  )
-    return false
-  const state = binding.parent.parent
-  return (
-    ts.isVariableDeclaration(state) &&
-    !!(state.parent.flags & ts.NodeFlags.Const) &&
-    state.initializer &&
-    ts.isCallExpression(state.initializer) &&
-    namedImport(state.initializer.expression, checker, 'react', 'useState')
-  )
-}
-
 function flowViewport(node, owner, checker) {
   if (
     !node ||
@@ -687,19 +645,116 @@ function gridMembers(file, source, checker) {
     }
     return approved
   }
-  function resizeObserver(setup, measure) {
+  function observerBinding(setup, measure, type) {
     const observer = constant(setup)
     const init = observer?.initializer
     if (
       init &&
       ts.isNewExpression(init) &&
       ts.isIdentifier(init.expression) &&
-      init.expression.text === 'ResizeObserver' &&
+      init.expression.text === type &&
       checker.getSymbolAtLocation(init.expression)?.declarations?.some(dom) &&
       init.arguments?.length === 1 &&
       matches(init.arguments[0], measure)
     )
       return observer.name
+  }
+  if (file === 'packages/ui/src/panel-focus.ts') {
+    const hook = source.statements.find(
+      (s) => ts.isFunctionDeclaration(s) && s.name?.text === 'usePanelFocus',
+    )
+    const enter = hook?.body?.statements.find(
+      (s) => ts.isFunctionDeclaration(s) && s.name?.text === 'enter',
+    )
+    const event = enter?.parameters[0]?.name
+    const first = enter?.body?.statements[0]
+    if (event && ts.isIdentifier(event) && first && ts.isIfStatement(first)) {
+      const check = first.expression
+      if (
+        ts.isPrefixUnaryExpression(check) &&
+        check.operator === ts.SyntaxKind.ExclamationToken
+      ) {
+        const hit = check.operand
+        if (
+          ts.isCallExpression(hit) &&
+          ts.isPropertyAccessExpression(hit.expression) &&
+          hit.expression.name.text === 'contains' &&
+          access(hit.expression.expression, event, 'currentTarget') &&
+          hit.arguments.length === 1 &&
+          access(hit.arguments[0], event, 'target')
+        )
+          approved.set(hit.expression, 'Node.contains')
+      }
+    }
+    const owner = source.statements.find(
+      (s) => ts.isFunctionDeclaration(s) && s.name?.text === 'watchPanel',
+    )
+    if (owner?.body?.statements.length !== 6) return approved
+    const panel = parameter(owner, 'HTMLElement')
+    const focused = parameter(owner, 'HTMLElement', 1)
+    const [doc, recover, setup, start, , cleanup] = owner.body.statements
+    const page = constant(doc)
+    if (
+      !panel ||
+      !focused ||
+      !page ||
+      !access(page.initializer, panel, 'ownerDocument') ||
+      !ts.isFunctionDeclaration(recover) ||
+      !recover.name
+    )
+      return approved
+    const guard = recover.body?.statements[0]
+    if (!guard || !ts.isIfStatement(guard)) return approved
+    const test = guard.expression
+    if (
+      !ts.isBinaryExpression(test) ||
+      test.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken ||
+      !ts.isPrefixUnaryExpression(test.left) ||
+      test.left.operator !== ts.SyntaxKind.ExclamationToken ||
+      !access(test.left.operand, focused, 'isConnected') ||
+      !ts.isBinaryExpression(test.right) ||
+      test.right.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      !access(test.right.left, page.name, 'activeElement') ||
+      !access(test.right.right, page.name, 'body')
+    )
+      return approved
+    approved.set(page.initializer, 'Element.ownerDocument')
+    approved.set(test.left.operand, 'Node.isConnected')
+    approved.set(test.right.left, 'DocumentOrShadowRoot.activeElement')
+    approved.set(test.right.right, 'Document.body')
+    const observer = observerBinding(setup, recover.name, 'MutationObserver')
+    if (
+      !observer ||
+      !ts.isExpressionStatement(start) ||
+      !call(start.expression, observer, 'observe', 2) ||
+      !matches(start.expression.arguments[0], panel) ||
+      !ts.isReturnStatement(cleanup) ||
+      !cleanup.expression ||
+      !ts.isArrowFunction(cleanup.expression) ||
+      !ts.isBlock(cleanup.expression.body)
+    )
+      return approved
+    const options = start.expression.arguments[1]
+    const stop = cleanup.expression.body.statements[0]
+    if (
+      ts.isObjectLiteralExpression(options) &&
+      options.properties.length === 2 &&
+      ['childList', 'subtree'].every((name) =>
+        options.properties.some(
+          (p) =>
+            ts.isPropertyAssignment(p) &&
+            p.name.getText() === name &&
+            p.initializer.kind === ts.SyntaxKind.TrueKeyword,
+        ),
+      ) &&
+      stop &&
+      ts.isExpressionStatement(stop) &&
+      call(stop.expression, observer, 'disconnect', 0)
+    ) {
+      approved.set(start.expression.expression, 'MutationObserver.observe')
+      approved.set(stop.expression.expression, 'MutationObserver.disconnect')
+    }
+    return approved
   }
   if (file === 'packages/ui/src/agent-log-size.ts') {
     const owner = source.statements.find(
@@ -727,7 +782,7 @@ function gridMembers(file, source, checker) {
       !ts.isFunctionExpression(result.expression)
     )
       return approved
-    const observer = resizeObserver(setup, measure.name)
+    const observer = observerBinding(setup, measure.name, 'ResizeObserver')
     const watch = result.expression
     const element = parameter(watch, 'HTMLElement')
     const listener = parameter(watch, undefined, 1)
@@ -921,7 +976,7 @@ function gridMembers(file, source, checker) {
     )
       return approved
     const rect = constant(measure.body.statements[0])
-    const observer = resizeObserver(setup, measure.name)
+    const observer = observerBinding(setup, measure.name, 'ResizeObserver')
     if (
       !rect ||
       !call(rect.initializer, receiver, 'getBoundingClientRect', 0) ||
@@ -1492,12 +1547,6 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           file === 'packages/ui/src/pane-focus-ring.tsx' &&
           key === 'Element.toggleAttribute' &&
           paneFocusMark(n, checker)
-        )
-          continue
-        if (
-          file === 'packages/ui/src/panel-focus.ts' &&
-          key === 'Node.isConnected' &&
-          removedPanelControl(n, checker)
         )
           continue
         if (

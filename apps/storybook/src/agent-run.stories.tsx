@@ -425,6 +425,105 @@ const meta = {
 export default meta
 type Story = StoryObj<FormArgs>
 
+function Question() {
+  const t = useMessages()
+  const [answered, setAnswered] = useState(false)
+  const [value, onValueChange] = useState('')
+  return answered ? null : (
+    <AgentQuestion
+      label={t('runAsk')}
+      text={t('runQuestion')}
+      answer={{
+        label: t('runAnswer'),
+        hint: t('runHint'),
+        value,
+        onValueChange,
+        submitLabel: t('runSend'),
+        onSubmit: () => {
+          setAnswered(true)
+        },
+      }}
+    />
+  )
+}
+
+function History() {
+  const t = useMessages()
+  const [open, setOpen] = useState(true)
+  const [more, setMore] = useState(true)
+  function entry(id: number): Entry {
+    return {
+      id: String(id),
+      time: t('runTime', {
+        minutes: String(Math.floor(id / 60) % 60).padStart(2, '0'),
+        seconds: String(id % 60).padStart(2, '0'),
+      }),
+      kind: 'progress',
+      kindText: t('runProgress'),
+      text: t('runFound', { id }),
+    }
+  }
+  const [entries, setEntries] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => entry(i + 20)),
+  )
+  const loaded = entries[0]?.id === '10'
+  return (
+    <>
+      <AgentLog
+        label={t('runLog')}
+        open={open}
+        onOpenChange={setOpen}
+        entries={entries}
+        earlier={
+          more
+            ? {
+                label: t('runEarlier'),
+                unavailable: loaded ? t('runBusy') : undefined,
+                onSelect: () => {
+                  setEntries([
+                    ...Array.from({ length: 10 }, (_, i) => entry(i + 10)),
+                    ...entries,
+                  ])
+                },
+              }
+            : undefined
+        }
+        latestLabel={t('runLatest')}
+        expandLabel={t('runExpand')}
+        collapseLabel={t('runCollapse')}
+        emptyText={t('runEmpty')}
+      />
+      <Button
+        disabled={!loaded}
+        onClick={() => {
+          if (more) setMore(false)
+          else setEntries([...entries, entry(entries.length + 10)])
+        }}
+      >
+        {t('runNext')}
+      </Button>
+    </>
+  )
+}
+
+function Updates() {
+  const t = useMessages()
+  return (
+    <AgentRunPanel
+      agent={t('gridAgent')}
+      origin={t('runOrigin', { count: 3 })}
+      state="waiting"
+      stateText={t('runWaiting')}
+      question={<Question />}
+      log={<History />}
+    />
+  )
+}
+
+export const UpdatesFromChildren: Story = {
+  render: () => <Updates />,
+}
+
 export const Live: Story = {
   render: () => <Run demo="live" />,
   play: async ({ canvas, userEvent }) => {

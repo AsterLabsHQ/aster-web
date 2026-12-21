@@ -147,6 +147,21 @@ export function tracks(
   return lines.map((_, index) => result.get(index) ?? 0)
 }
 
+function definitionEdges(
+  nodes: readonly { id: string }[],
+  edges: readonly FlowEdge[],
+) {
+  const indices = new Map(nodes.map(({ id }, index) => [id, index]))
+  function index(id: string) {
+    const result = indices.get(id)
+    if (result === undefined) throw new Error('FLOW_UNKNOWN_NODE')
+    return result
+  }
+  return edges.toSorted(
+    (a, b) => index(a.from) - index(b.from) || index(a.to) - index(b.to),
+  )
+}
+
 function layers(nodes: readonly { id: string }[], edges: readonly FlowEdge[]) {
   const parents = new Map<string, string[]>()
   for (const { id } of nodes) {
@@ -272,7 +287,7 @@ export function layout(
   nodes: readonly { readonly id: string }[],
   edges: readonly FlowEdge[],
 ): readonly Column[] {
-  const columns = orderRows(layers(nodes, edges))
+  const columns = orderRows(layers(nodes, definitionEdges(nodes, edges)))
   return columns.map((rows) => {
     const lines: Segment[] = []
     for (const { row, after } of rows)

@@ -136,6 +136,8 @@ const smokeProbes = [
     'fold',
     'follow',
     'earlier',
+    'childQuestion',
+    'delayedEarlier',
     'expand',
   ].map((name) => 'agent ' + name + ' @smoke'),
   ...[
@@ -156,6 +158,7 @@ const smokeProbes = [
     'board',
   ].map((name) => 'drawer ' + name + ' @smoke'),
   ...[
+    'title',
     'pressure',
     'hints',
     'links',
@@ -180,6 +183,7 @@ const smokeProbes = [
   ...[
     'scrolling',
     'isolatedScroll',
+    'dense',
     'selection',
     'completion',
     'unavailable',
@@ -309,6 +313,7 @@ const smokeProbes = [
     'positions',
     'accessible',
     'hint',
+    'readOnlyHint',
     'multiline',
     'schedule',
   ].map((name) => 'form ' + name + ' @smoke'),

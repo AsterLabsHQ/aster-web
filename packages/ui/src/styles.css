@@ -261,87 +261,25 @@
   }
 
   [data-flow-step] {
-    display: block;
-    height: calc(4.25 * var(--spacing));
+    height: calc(8.5 * var(--spacing));
   }
   [data-flow-step='4'] {
-    height: calc(17 * var(--spacing));
+    height: calc(34 * var(--spacing));
   }
   [data-flow-step='16'] {
-    height: calc(68 * var(--spacing));
+    height: calc(136 * var(--spacing));
   }
   [data-flow-step='64'] {
-    height: calc(272 * var(--spacing));
+    height: calc(544 * var(--spacing));
   }
-
-  [data-flow-stroke][data-track='-2'] {
-    --bend: -1.5;
+  [data-flow-radius] {
+    width: var(--aster-radius-sm);
   }
-  [data-flow-stroke][data-track='-1'] {
-    --bend: -0.75;
+  [data-flow-track] {
+    width: calc(0.75 * var(--spacing));
   }
-  [data-flow-stroke][data-track='1'] {
-    --bend: 0.75;
-  }
-  [data-flow-stroke][data-track='2'] {
-    --bend: 1.5;
-  }
-  [data-flow-stroke] {
-    display: block;
-    position: relative;
-    width: 100%;
-    border-color: var(--border-strong);
-  }
-  [data-flow-stroke][data-dashed='true'] {
-    border-style: dashed;
-  }
-  [data-flow-stroke='straight'] {
-    border-top-width: 1px;
-  }
-  [data-flow-stroke='up']::before,
-  [data-flow-stroke='up']::after,
-  [data-flow-stroke='down']::before,
-  [data-flow-stroke='down']::after {
-    content: '';
-    position: absolute;
-    border-color: inherit;
-    border-style: inherit;
-  }
-  [data-flow-stroke='down']::before,
-  [data-flow-stroke='up']::after {
-    left: 0;
-    width: calc(50% + var(--bend, 0) * var(--spacing));
-    border-right-width: 1px;
-  }
-  [data-flow-stroke='up']::before,
-  [data-flow-stroke='down']::after {
-    right: 0;
-    width: calc(50% + 1px - var(--bend, 0) * var(--spacing));
-    border-left-width: 1px;
-  }
-  [data-flow-stroke='up']::before,
-  [data-flow-stroke='down']::before {
-    top: 0;
-    bottom: 50%;
-    border-top-width: 1px;
-  }
-  [data-flow-stroke='up']::after,
-  [data-flow-stroke='down']::after {
-    top: 50%;
-    bottom: -1px;
-    border-bottom-width: 1px;
-  }
-  [data-flow-stroke='down']::before {
-    border-top-right-radius: var(--aster-radius-sm);
-  }
-  [data-flow-stroke='down']::after {
-    border-bottom-left-radius: var(--aster-radius-sm);
-  }
-  [data-flow-stroke='up']::before {
-    border-top-left-radius: var(--aster-radius-sm);
-  }
-  [data-flow-stroke='up']::after {
-    border-bottom-right-radius: var(--aster-radius-sm);
+  [data-flow-dashed='true'] {
+    stroke-dasharray: 3 3;
   }
 
   /* The targets extend past the text and glyph without widening the path. */

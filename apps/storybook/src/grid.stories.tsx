@@ -20,7 +20,7 @@ import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useDateColumns } from './date-examples'
 import { usePickers } from './grid-pickers'
 import { bulkActions, hiddenItem, useRowSelection } from './grid-selection'
@@ -703,11 +703,13 @@ type FixtureProps = Pick<
   Args,
   'example' | 'onOpenRow' | 'onRangeChange' | 'onColumnResize'
 > & {
+  columnOrder?: 'initial' | 'reversed' | 'removed'
   serverChange: ServerChange
   locale: Args['locale']
 }
 
 function Fixture({
+  columnOrder = 'initial',
   example,
   locale,
   serverChange,
@@ -820,6 +822,9 @@ function Fixture({
     },
   ]
   const reading = fixtureColumns(t, example, title, record, open)
+  if (columnOrder === 'reversed')
+    reading.splice(1, 2, ...reading.slice(1, 3).reverse())
+  if (columnOrder === 'removed') reading.splice(1, 1)
   const columns = (
     following
       ? [...editableColumns, ...reading.slice(1, 7)]
@@ -1188,6 +1193,61 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Opened: Story = { args: { example: 'opened' } }
+export const ReorderedColumns: Story = {
+  args: { example: 'work-items' },
+  play: async ({ args, mount, userEvent }) => {
+    const change =
+      fn<(order: NonNullable<FixtureProps['columnOrder']>) => void>()
+    function Columns() {
+      const [order, setOrder] =
+        useState<NonNullable<FixtureProps['columnOrder']>>('initial')
+      useLayoutEffect(() => {
+        change.mockImplementation(setOrder)
+      }, [])
+      return (
+        <Fixture
+          example="work-items"
+          locale={args.locale}
+          serverChange="none"
+          columnOrder={order}
+          onRangeChange={args.onRangeChange}
+          onOpenRow={args.onOpenRow}
+          onColumnResize={args.onColumnResize}
+        />
+      )
+    }
+    const canvas = await mount(
+      <StoryLocale locale={args.locale}>
+        <Scope theme={args.theme} density={args.density}>
+          <Columns />
+        </Scope>
+      </StoryLocale>,
+    )
+    const trigger = { name: /Column options for Status|“状态”列选项/ }
+    const widen = { name: /Widen column|增大列宽/ }
+    await userEvent.click(await canvas.findByRole('button', trigger))
+    await canvas.findByRole('menuitem', widen)
+    change('reversed')
+    await waitFor(async () => {
+      const headers = canvas.getAllByRole('columnheader')
+      await expect(headers[2]).toHaveAccessibleName(/Assignee|负责人/)
+    })
+    await userEvent.click(await canvas.findByRole('menuitem', widen))
+    await expect(args.onColumnResize).toHaveBeenLastCalledWith('status', 148)
+    await waitFor(async () => {
+      await expect(canvas.getByRole('grid')).toHaveFocus()
+    })
+    await userEvent.click(canvas.getByRole('button', trigger))
+    await canvas.findByRole('menuitem', widen)
+    change('removed')
+    await waitFor(async () => {
+      await expect(canvas.queryByRole('menu')).toBeNull()
+    })
+    change('initial')
+    await canvas.findByRole('button', trigger)
+    await expect(canvas.queryByRole('menu')).toBeNull()
+  },
+}
 export const WorkItems: Story = {
   args: { example: 'work-items' },
   play: async ({ canvas, userEvent, args, step }) => {

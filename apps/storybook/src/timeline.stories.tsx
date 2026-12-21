@@ -1267,13 +1267,9 @@ function Fixture({
     if (plan.status === 'failed' || needsReview(change, plan)) setProposal(plan)
     else applyPlan(plan)
   }
-  const editingLinks: TimelineLinking = {
-    kinds: [
-      { kind: 'finish-to-start', label: t('timelineFinishStart') },
-      { kind: 'finish-to-finish', label: t('timelineFinishFinish') },
-    ],
-    onChange: preview,
-    search: (barId, _side, query, signal) => {
+  const alreadyLinked = t('timelineAlreadyLinked')
+  const search = useCallback<TimelineLinking['search']>(
+    (barId, _side, query, signal) => {
       if (signal.aborted) return Promise.resolve([])
       const linkedIds = new Set<string>()
       for (const { from, to } of links) {
@@ -1293,12 +1289,19 @@ function Fixture({
           title: bar.title,
           typeLabel: bar.typeLabel,
           typeHue: bar.typeHue,
-          disabledReason: linkedIds.has(bar.id)
-            ? t('timelineAlreadyLinked')
-            : undefined,
+          disabledReason: linkedIds.has(bar.id) ? alreadyLinked : undefined,
         }))
       return Promise.resolve(options)
     },
+    [links, scheduledBar, alreadyLinked],
+  )
+  const editingLinks: TimelineLinking = {
+    kinds: [
+      { kind: 'finish-to-start', label: t('timelineFinishStart') },
+      { kind: 'finish-to-finish', label: t('timelineFinishFinish') },
+    ],
+    onChange: preview,
+    search,
     formatDraft: (from, to, kind) =>
       to === undefined
         ? t('timelineLinkSource', { title: barTitle(t, itemRow(from)) })
