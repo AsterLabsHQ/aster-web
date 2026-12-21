@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import { fields, scope, unwrap } from '../conflicts/scope.mjs'
+import { fields, propertyBinding, scope, unwrap } from '../conflicts/scope.mjs'
 import { json, parse, read, visit } from '../deps/source.mjs'
 import {
   actionAttribute,
@@ -119,6 +119,7 @@ export function classes(
   {
     binding,
     declaration,
+    direct,
     parent: parentOf,
     constant: lookup,
     spread,
@@ -208,7 +209,15 @@ export function classes(
   const tokens = new Set()
   const layoutProps = new Set()
   const actions = new Set()
+  let popup
   visit(program, (n, parent) => {
+    if (
+      file === 'packages/ui/src/picker-parts.tsx' &&
+      n.type === 'FunctionDeclaration' &&
+      parent.type === 'ExportNamedDeclaration' &&
+      n.id?.name === 'PickerInput'
+    )
+      popup = propertyBinding(n.params[0], 'popup', false)
     if (
       file === 'packages/ui/src/layout.tsx' &&
       n.type === 'FunctionDeclaration' &&
@@ -264,23 +273,6 @@ export function classes(
     imported,
     variants,
   })
-  function isTabsIndicator(receiver) {
-    if (
-      file !== 'packages/ui/src/tabs.tsx' ||
-      receiver?.type !== 'JSXMemberExpression' ||
-      receiver.property?.name !== 'Indicator'
-    )
-      return false
-    const origin = binding(receiver.object)
-    return origin?.from === '@base-ui/react/tabs' && origin.name === 'Tabs'
-  }
-  function hasSharedFocus(receiver) {
-    if (file === 'packages/ui/src/picker-parts.tsx')
-      return basePart(receiver, 'Combobox', 'Input')
-    if (file !== 'packages/ui/src/grid-editor.tsx') return false
-    const origin = binding(receiver)
-    return origin?.from === '@base-ui/react/input' && origin.name === 'Input'
-  }
   function proposalMotion(node) {
     if (file !== 'packages/ui/src/timeline-parts.tsx') return false
     const attr =
@@ -325,12 +317,7 @@ export function classes(
     const tag = parentOf(attr)
     if (!tag.attributes.some((a) => a.name?.name === 'data-forbidden'))
       return false
-    const control = binding(tag.name)
-    if (
-      tag.name.name !== 'div' &&
-      !(control?.from === '@base-ui/react/button' && control.name === 'Button')
-    )
-      return false
+    if (tag.name.name !== 'div' && !basePart(tag.name, 'Button')) return false
     let owner = tag
     while (owner && owner.type !== 'FunctionDeclaration')
       owner = parentOf(owner)
@@ -431,9 +418,12 @@ export function classes(
     })
   })
   function basePart(node, name, part) {
-    if (node?.type !== 'JSXMemberExpression' || node.property.name !== part)
+    if (
+      part &&
+      (node?.type !== 'JSXMemberExpression' || node.property.name !== part)
+    )
       return false
-    const origin = binding(node.object)
+    const origin = binding(part ? node.object : node)
     return (
       origin?.from === '@base-ui/react/' + name.toLowerCase() &&
       origin.name === name
@@ -445,9 +435,7 @@ export function classes(
       basePart(receiver, 'Toolbar', 'Input')
     ) {
       const input = constant(value)
-      const ref =
-        input?.type === 'JSXElement' && binding(input.openingElement.name)
-      return ref?.from === '@base-ui/react/input' && ref.name === 'Input'
+      return basePart(input?.openingElement?.name, 'Input')
     }
     if (value?.type !== 'JSXElement') return false
     const part = value.openingElement.name
@@ -555,18 +543,35 @@ export function classes(
       !layoutEntries.includes(primitive)
     )
       reject('UI-RECEIVER')
-    inspect(
-      n,
+    const inspectBranch = (rows, sharedFocus) =>
+      inspect(
+        n,
+        rows,
+        {
+          Stack: ['flex', 'flex-col'],
+          Grid: ['grid'],
+          Inline: ['flex', 'flex-wrap'],
+        }[primitive],
+        actions.has(declaration(receiver)) ||
+          isAction(parentOf(n), lookup, spread),
+        file === 'packages/ui/src/tabs.tsx' &&
+          basePart(receiver, 'Tabs', 'Indicator'),
+        sharedFocus,
+      )
+    if (
+      value?.type === 'ConditionalExpression' &&
+      direct(value.test, popup) &&
+      basePart(receiver, 'Combobox', 'Input')
+    ) {
+      const [inside, standalone] = branches(value, (branch) =>
+        options(branch, 1),
+      )
+      inspectBranch(inside, true)
+      return inspectBranch(standalone, false)
+    }
+    inspectBranch(
       options(value),
-      {
-        Stack: ['flex', 'flex-col'],
-        Grid: ['grid'],
-        Inline: ['flex', 'flex-wrap'],
-      }[primitive],
-      actions.has(declaration(receiver)) ||
-        isAction(parentOf(n), lookup, spread),
-      isTabsIndicator(receiver),
-      hasSharedFocus(receiver),
+      file === 'packages/ui/src/grid-editor.tsx' && basePart(receiver, 'Input'),
     )
   }
   visit(program, (n) => {
@@ -592,6 +597,12 @@ export function classes(
   return { tokens, combinations }
 }
 
+function branches(n, recurse) {
+  const yes = recurse(n.consequent)
+  const no = recurse(n.alternate)
+  if (yes.length + no.length > 256) reject('UI-BUDGET')
+  return [yes, no]
+}
 function expand({ declaration, layoutProps, constant, imported, variants }) {
   function options(node, depth = 0, stringOnly = false) {
     const n = unwrap(node)
@@ -633,11 +644,7 @@ function expand({ declaration, layoutProps, constant, imported, variants }) {
         }),
       )
     }
-    if (n?.type === 'ConditionalExpression') {
-      const branches = [...recurse(n.consequent), ...recurse(n.alternate)]
-      if (branches.length > 256) reject('UI-BUDGET')
-      return branches
-    }
+    if (n?.type === 'ConditionalExpression') return branches(n, recurse).flat()
     if (n?.type === 'LogicalExpression')
       return [
         ...(n.operator === '&&' ? [[]] : recurse(n.left)),

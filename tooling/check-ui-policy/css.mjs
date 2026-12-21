@@ -1105,6 +1105,8 @@ async function probeMatrix(page, entry, matrix) {
                     const keys = [...ref.style]
                     const read = () =>
                       getComputedStyle(childSpace ? targets.has : el, pseudo)
+                    if (conditions.length && css === 'display:block')
+                      el.className = 'hidden'
                     const baseline = active ? getComputedStyle(ref) : read()
                     const expected = keys.map((k) =>
                       baseline.getPropertyValue(k),
@@ -1112,7 +1114,7 @@ async function probeMatrix(page, entry, matrix) {
                     if (token.startsWith('--'))
                       el.style.color = 'var(' + token + ')'
                     else {
-                      el.className = token
+                      el.classList.add(token)
                       if (readVar) el.style.color = 'var(' + readVar + ')'
                     }
                     const actual = read()

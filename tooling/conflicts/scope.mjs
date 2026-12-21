@@ -43,6 +43,19 @@ export function fields(n) {
   return new Map(n.properties.map((p) => [key(p), p.value]))
 }
 
+export function propertyBinding(pattern, name, defaultValue) {
+  const prop = pattern?.properties?.find(
+    (p) => p.type === 'Property' && !p.computed && p.key.name === name,
+  )
+  const id =
+    defaultValue !== undefined &&
+    prop?.value.type === 'AssignmentPattern' &&
+    prop.value.right.value === defaultValue
+      ? prop.value.left
+      : prop?.value
+  if (id?.type === 'Identifier') return id.start
+}
+
 export function scope({ file, text, program }) {
   const { scopeManager } = parser.parseForESLint(text, {
     filePath: file,
@@ -70,8 +83,12 @@ export function scope({ file, text, program }) {
         if (d.id.type === 'Identifier')
           constants.set(d.id.start, unwrap(d.init))
   })
+  function reference(node) {
+    if (node?.type === 'Identifier' || node?.type === 'JSXIdentifier')
+      return references.get(node.start)
+  }
   function global(node) {
-    const ref = references.get(node.start)
+    const ref = reference(node)
     if (!ref || parents.get(node)?.type === 'TSTypeQuery') return
     const runtime = ref.resolved?.defs.some(
       (d) =>
@@ -84,7 +101,7 @@ export function scope({ file, text, program }) {
     return runtime ? undefined : ref.identifier.name
   }
   function declaration(node) {
-    const binding = references.get(node?.start)?.resolved
+    const binding = reference(node)?.resolved
     if (
       binding?.defs.length !== 1 ||
       binding.references.some((r) => r.isWrite() && !r.init)
@@ -93,11 +110,7 @@ export function scope({ file, text, program }) {
     return binding.identifiers[0].range[0]
   }
   function binding(id) {
-    if (
-      !['Identifier', 'JSXIdentifier'].includes(id?.type) ||
-      declaration(id) === undefined
-    )
-      return
+    if (declaration(id) === undefined) return
     const { node, parent } = references.get(id.start).resolved.defs[0]
     if (
       parent?.type !== 'ImportDeclaration' ||
@@ -127,8 +140,9 @@ export function scope({ file, text, program }) {
   }
   // A spread is a checked snapshot only when the binding has no other uses.
   function spread(n) {
-    const id = declaration(unwrap(n))
-    if (id === undefined) return unwrap(n)
+    n = unwrap(n)
+    if (n.type !== 'Identifier') return n
+    const id = declaration(n)
     const binding = references.get(id)?.resolved
     if (
       binding?.references.every(
@@ -140,12 +154,15 @@ export function scope({ file, text, program }) {
   return Object.freeze({
     global,
     declaration,
+    direct: (node, position) =>
+      position !== undefined &&
+      node?.type === 'Identifier' &&
+      declaration(node) === position,
     binding,
     imported,
     parent: (n) => parents.get(n),
     constant,
     local,
-
     spread,
   })
 }

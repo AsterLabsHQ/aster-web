@@ -1,4 +1,11 @@
-import { fields, key, scope, visit, unwrap } from '../conflicts/scope.mjs'
+import {
+  propertyBinding,
+  fields,
+  key,
+  scope,
+  visit,
+  unwrap,
+} from '../conflicts/scope.mjs'
 
 const builtins = new Set(
   'undefined NaN Infinity Array BigInt Boolean Date Error AggregateError TypeError RangeError JSON Math Map Number Promise RegExp Set String Symbol WeakMap WeakSet Intl'.split(
@@ -62,18 +69,65 @@ const formTags = new Map([
   ['apps/storybook/src/field.stories.tsx', ['a']],
 ])
 
-export function skipHref(file, value) {
+function enclosingFn(node, parent) {
+  for (let cur = parent(node); cur; cur = parent(cur)) if (isFn(cur)) return cur
+}
+
+function component(node, parent, name, container = 'ExportNamedDeclaration') {
+  const fn = enclosingFn(node, parent)
+  if (
+    fn?.type === 'FunctionDeclaration' &&
+    fn.id?.name === name &&
+    parent(fn)?.type === container
+  )
+    return fn
+}
+
+function unique(opening, name, { spread }) {
+  let result
+  for (const a of opening.attributes) {
+    if (a.type === 'JSXSpreadAttribute') {
+      if (fields(spread(a.argument))?.has(name) !== false) return
+    } else if (a.name.name === name) {
+      if (result) return
+      result = a
+    }
+  }
+  return result
+}
+
+export function skipHref(file, value, bindings) {
+  if (
+    file !== 'packages/ui/src/app-shell.tsx' ||
+    value?.type !== 'TemplateLiteral' ||
+    value.expressions.length !== 1 ||
+    value.quasis[0].value.cooked !== '#' ||
+    value.quasis[1].value.cooked !== ''
+  )
+    return false
+  const { parent, direct, declaration } = bindings
+  const shell = component(value, parent, 'AppShell')
+  if (!shell) return false
+  const mains = []
+  visit(shell.body, (n) => {
+    if (
+      n.type === 'JSXOpeningElement' &&
+      n.name.name === 'main' &&
+      enclosingFn(n, parent) === shell
+    )
+      mains.push(n)
+  })
   return (
-    file === 'packages/ui/src/app-shell.tsx' &&
-    value?.type === 'TemplateLiteral' &&
-    value.expressions.length === 1 &&
-    value.expressions[0].type === 'Identifier' &&
-    value.quasis[0].value.cooked === '#' &&
-    value.quasis[1].value.cooked === ''
+    mains.length === 1 &&
+    direct(
+      value.expressions[0],
+      declaration(unique(mains[0], 'id', bindings)?.value?.expression),
+    )
   )
 }
 
-function shellLink(file, opening, { binding, declaration }) {
+function shellLink(file, opening, bindings) {
+  const { binding, direct, declaration } = bindings
   const attributes = new Map()
   for (const attr of opening.attributes) {
     const name = attr.name?.name
@@ -88,7 +142,7 @@ function shellLink(file, opening, { binding, declaration }) {
     attributes.set(name, attr.value?.expression)
   }
   const href = attributes.get('href')
-  if (skipHref(file, href)) return !attributes.has('onClick')
+  if (skipHref(file, href, bindings)) return !attributes.has('onClick')
   if (
     file !== 'packages/ui/src/app-rail.tsx' &&
     file !== 'packages/ui/src/sidebar.tsx'
@@ -100,11 +154,11 @@ function shellLink(file, opening, { binding, declaration }) {
     href?.type === 'MemberExpression' &&
     !href.computed &&
     href.property.name === 'href' &&
-    declaration(href.object) !== undefined &&
     click?.type === 'CallExpression' &&
     helper?.from === './nav-target' &&
     helper.name === 'followLink' &&
-    declaration(click.arguments[0]) === declaration(href.object)
+    click.arguments.length === 2 &&
+    direct(click.arguments[0], declaration(href.object))
   )
 }
 
@@ -116,7 +170,8 @@ export function timelineHandler(file, tag, name) {
   )
 }
 
-function cardList(opening, { parent, binding }, file) {
+function cardList(opening, bindings, file) {
+  const { parent, binding, direct } = bindings
   const plan = file === 'packages/ui/src/agent-plan.tsx'
   if (!plan && file !== 'packages/ui/src/node-card.tsx') return false
   const container = plan ? 'ol' : 'ul'
@@ -134,33 +189,25 @@ function cardList(opening, { parent, binding }, file) {
       break
     }
   }
-  if (
-    list?.name.name !== container ||
-    !list.attributes.some((a) =>
-      plan
-        ? a.name?.name === 'aria-label'
-        : a.name?.name === 'data-node-owners' && a.value?.value === '',
-    )
-  )
-    return false
-  let owner = parent(list)
-  while (owner && !isFn(owner)) owner = parent(owner)
-  return (
-    owner?.type === 'FunctionDeclaration' &&
-    owner.id?.name === (plan ? 'AgentPlan' : 'NodeOwners') &&
-    parent(owner)?.type === 'ExportNamedDeclaration'
-  )
+  if (list?.name.name !== container) return false
+  const owner = component(list, parent, plan ? 'AgentPlan' : 'NodeOwners')
+  if (!owner) return false
+  return plan
+    ? direct(
+        unique(list, 'aria-label', bindings)?.value?.expression,
+        propertyBinding(owner.params[0], 'label'),
+      )
+    : list.attributes.some(
+        (a) => a.name?.name === 'data-node-owners' && a.value?.value === '',
+      )
 }
 
-function panelFocus(opening, attr, { parent, binding, declaration }) {
+function panelFocus(opening, attr, { parent, binding, direct }) {
   const name = attr.name.name
   if (name !== 'onFocusCapture' && name !== 'onBlurCapture') return false
-  let owner = parent(opening)
-  while (owner && !isFn(owner)) owner = parent(owner)
+  const owner = component(opening, parent, 'AgentRunPanel')
   if (
-    owner?.type !== 'FunctionDeclaration' ||
-    owner.id?.name !== 'AgentRunPanel' ||
-    parent(owner)?.type !== 'ExportNamedDeclaration' ||
+    !owner ||
     !opening.attributes.some(
       (a) => a.name?.name === 'data-agent-run' && a.value?.value === '',
     )
@@ -178,43 +225,40 @@ function panelFocus(opening, attr, { parent, binding, declaration }) {
         return (
           hook?.from === './panel-focus' &&
           hook.name === 'usePanelFocus' &&
-          id.properties.some(
-            (p) =>
-              p.type === 'Property' &&
-              !p.computed &&
-              p.key.name === handler &&
-              p.value.type === 'Identifier' &&
-              p.value.start === declaration(attr.value?.expression),
-          )
+          direct(attr.value?.expression, propertyBinding(id, handler))
         )
       }),
   )
 }
 
-function scopeInput(opening, attr, { parent, declaration }) {
+function localHandler(owner, attr, name, direct) {
+  const fn = owner?.body.body.find(
+    (n) => n.type === 'FunctionDeclaration' && n.id.name === name,
+  )
+  return direct(attr.value?.expression, fn?.id.start)
+}
+
+function scopeInput(opening, attr, { parent, direct }) {
   const event = attr.name.name
   if (event !== 'onPointerDownCapture' && event !== 'onKeyDownCapture')
     return false
-  const root = parent(opening)
-  let statement = parent(root)
+  let statement = parent(parent(opening))
   while (statement?.type === 'ParenthesizedExpression')
     statement = parent(statement)
-  const owner = parent(parent(statement))
-  if (
-    statement?.type !== 'ReturnStatement' ||
-    owner?.type !== 'FunctionDeclaration' ||
-    owner.id?.name !== 'Scope' ||
-    parent(owner)?.type !== 'ExportNamedDeclaration'
+  const owner = component(opening, parent, 'Scope')
+  return (
+    statement?.type === 'ReturnStatement' &&
+    parent(parent(statement)) === owner &&
+    localHandler(
+      owner,
+      attr,
+      event === 'onPointerDownCapture' ? 'pointerDown' : 'keyDown',
+      direct,
+    )
   )
-    return false
-  const name = event === 'onPointerDownCapture' ? 'pointerDown' : 'keyDown'
-  const fn = owner.body.body.find(
-    (node) => node.type === 'FunctionDeclaration' && node.id.name === name,
-  )
-  return !!fn && declaration(attr.value?.expression) === fn.id.start
 }
 
-function headerTabFocus(opening, attr, { parent, declaration }) {
+function headerTabFocus(opening, attr, { parent, direct }) {
   if (
     attr.name.name !== 'onFocus' ||
     !opening.attributes.some(
@@ -222,76 +266,64 @@ function headerTabFocus(opening, attr, { parent, declaration }) {
     )
   )
     return false
-  let owner = parent(opening)
-  while (owner && !isFn(owner)) owner = parent(owner)
-  if (owner?.type !== 'FunctionDeclaration' || owner.id?.name !== 'PageHeader')
-    return false
-  const handler = owner.body.body.find(
-    (n) => n.type === 'FunctionDeclaration' && n.id.name === 'revealTab',
+  const owner = enclosingFn(opening, parent)
+  return (
+    owner?.type === 'FunctionDeclaration' &&
+    owner.id?.name === 'PageHeader' &&
+    localHandler(owner, attr, 'revealTab', direct)
   )
-  return !!handler && declaration(attr.value?.expression) === handler.id.start
 }
 
-function boardListAttribute(opening, attr, { parent, declaration }) {
-  let owner = parent(opening)
-  while (owner && !isFn(owner)) owner = parent(owner)
-  if (
-    owner?.type === 'FunctionDeclaration' &&
-    owner.id?.name === 'BoardFrame' &&
-    parent(owner)?.type === 'ExportNamedDeclaration' &&
-    opening.attributes.some((a) => a.name?.name === 'data-aster-scroll') &&
-    (attr.name.name === 'onContextMenu' || attr.name.name === 'onPointerLeave')
-  ) {
-    const name = attr.name.name === 'onContextMenu' ? 'context' : 'track'
-    const handler = owner.body.body.find(
-      (n) => n.type === 'FunctionDeclaration' && n.id.name === name,
+function boardAttribute(opening, attr, { parent, direct }) {
+  const event = attr.name.name
+  if (event !== 'onContextMenu' && event !== 'onPointerLeave') return false
+  const frame = component(opening, parent, 'BoardFrame')
+  const owner =
+    frame ??
+    (event === 'onContextMenu' && component(opening, parent, 'Card', 'Program'))
+  return (
+    !!owner &&
+    opening.attributes.some(
+      (a) => a.name?.name === (frame ? 'data-aster-scroll' : 'data-board-card'),
+    ) &&
+    localHandler(
+      owner,
+      attr,
+      event === 'onContextMenu' ? 'context' : 'track',
+      direct,
     )
-    return !!handler && declaration(attr.value?.expression) === handler.id.start
-  }
-  if (
-    owner?.type === 'FunctionDeclaration' &&
-    owner.id?.name === 'Card' &&
-    parent(owner)?.type === 'Program' &&
-    attr.name.name === 'onContextMenu' &&
-    opening.attributes.some((a) => a.name?.name === 'data-board-card')
-  ) {
-    const handler = owner.body.body.find(
-      (n) => n.type === 'FunctionDeclaration' && n.id.name === 'context',
-    )
-    return !!handler && declaration(attr.value?.expression) === handler.id.start
-  }
-  if (
-    owner?.type !== 'FunctionDeclaration' ||
-    owner.id?.name !== 'WindowPart' ||
-    parent(owner)?.type !== 'Program'
   )
-    return false
-  const part = owner.params[0]
+}
+
+const listProps = new Set(['role', 'tabIndex', 'onFocus', 'onBlur'])
+function listAttribute(opening, attr, part, bindings) {
+  const name = attr.name.name
   const member = (node, key) =>
     part?.type === 'Identifier' &&
     node?.type === 'MemberExpression' &&
     !node.computed &&
     node.property.name === key &&
-    declaration(node.object) === part.start
+    bindings.direct(node.object, part.start)
   if (
-    !opening.attributes.some(
-      (a) => a.name?.name === 'role' && member(a.value?.expression, 'role'),
-    ) ||
+    unique(opening, name, bindings) !== attr ||
+    !member(unique(opening, 'role', bindings)?.value?.expression, 'role')
+  )
+    return false
+  if (
+    name !== 'role' &&
     !opening.attributes.some((a) => a.name?.name === 'data-board-list')
   )
     return false
-  const name = attr.name.name
   const value = attr.value?.expression
-  if (name === 'tabIndex')
-    return (
-      value?.type === 'ConditionalExpression' &&
-      member(value.test, 'active') &&
-      value.consequent.value === 0 &&
-      value.alternate.type === 'UnaryExpression' &&
-      value.alternate.operator === '-' &&
-      value.alternate.argument.value === 1
-    )
-  return (name === 'onFocus' || name === 'onBlur') && member(value, name)
+  if (name !== 'tabIndex') return member(value, name)
+  return (
+    value?.type === 'ConditionalExpression' &&
+    member(value.test, 'active') &&
+    value.consequent.value === 0 &&
+    value.alternate.type === 'UnaryExpression' &&
+    value.alternate.operator === '-' &&
+    value.alternate.argument.value === 1
+  )
 }
 
 const PAN_BRIDGE = 'packages/ui/src/pan-bridge.ts'
@@ -328,7 +360,7 @@ function isFn(node) {
   ].includes(node?.type)
 }
 
-function widthObserver(file, program, { global, declaration }) {
+function widthObserver(file, program, { global, direct }) {
   const messages = file === 'packages/ui/src/agent-log-size.ts'
   if (!messages && file !== 'packages/ui/src/bulk-width.ts') return
   const wrapper = program.body.find(
@@ -350,8 +382,7 @@ function widthObserver(file, program, { global, declaration }) {
     ctor.callee.type === 'Identifier' &&
     global(ctor.callee) === 'ResizeObserver' &&
     ctor.arguments.length === 1 &&
-    ctor.arguments[0].type === 'Identifier' &&
-    declaration(ctor.arguments[0]) === measure.id.start
+    direct(ctor.arguments[0], measure.id.start)
   )
     return ctor.callee
 }
@@ -420,7 +451,7 @@ function pasteGlobals(file, program, { global }) {
 }
 
 // The scheduler returns a cancellation function for the same request.
-function schedulerGlobals(file, program, { global, declaration }) {
+function schedulerGlobals(file, program, { global, direct }) {
   const frame = file === 'packages/ui/src/edge-scroll.ts'
   const board = file === 'packages/ui/src/board-drag.ts'
   const shortDelay =
@@ -449,22 +480,16 @@ function schedulerGlobals(file, program, { global, declaration }) {
   if (
     binding.type !== 'VariableDeclaration' ||
     binding.kind !== 'const' ||
-    binding.declarations.length !== 1 ||
-    result.type !== 'ReturnStatement' ||
-    result.argument?.type !== 'ArrowFunctionExpression' ||
-    result.argument.params.length !== 0 ||
-    result.argument.body.type !== 'BlockStatement' ||
-    result.argument.body.body.length !== 1 ||
-    result.argument.body.body[0].type !== 'ExpressionStatement'
+    binding.declarations.length !== 1
   )
     return
   const [{ id, init }] = binding.declarations
-  const cancel = result.argument.body.body[0].expression
+  const cancel = cleanupExpression(result)
   if (
     id.type !== 'Identifier' ||
     init?.type !== 'CallExpression' ||
     init.optional ||
-    cancel.type !== 'CallExpression' ||
+    cancel?.type !== 'CallExpression' ||
     cancel.optional ||
     init.callee.type !== 'Identifier' ||
     cancel.callee.type !== 'Identifier' ||
@@ -475,17 +500,28 @@ function schedulerGlobals(file, program, { global, declaration }) {
     (!frame &&
       (init.arguments[1].type !== 'Literal' ||
         init.arguments[1].value !== (board ? 600 : shortDelay ? 300 : 400))) ||
-    init.arguments[0].type !== 'Identifier' ||
-    declaration(init.arguments[0]) !== fn.params[0].start ||
+    !direct(init.arguments[0], fn.params[0].start) ||
     cancel.arguments.length !== 1 ||
-    cancel.arguments[0].type !== 'Identifier' ||
-    declaration(cancel.arguments[0]) !== id.start
+    !direct(cancel.arguments[0], id.start)
   )
     return
   return new Set([init.callee, cancel.callee])
 }
 
-function boardExit(file, program, { global, declaration }) {
+function cleanupExpression(statement) {
+  if (statement?.type !== 'ReturnStatement') return
+  const fn = statement.argument
+  if (
+    fn?.type === 'ArrowFunctionExpression' &&
+    !fn.params.length &&
+    fn.body.type === 'BlockStatement' &&
+    fn.body.body.length === 1 &&
+    fn.body.body[0].type === 'ExpressionStatement'
+  )
+    return fn.body.body[0].expression
+}
+
+function boardExit(file, program, { global, direct }) {
   if (file !== 'packages/ui/src/board-drag.ts') return
   const fn = program.body.find(
     (n) => n.type === 'FunctionDeclaration' && n.id.name === 'onWindowExit',
@@ -498,18 +534,8 @@ function boardExit(file, program, { global, declaration }) {
   )
     return
   const [first, last] = fn.body.body
-  const cleanup = last.argument
-  if (
-    first.type !== 'ExpressionStatement' ||
-    last.type !== 'ReturnStatement' ||
-    cleanup?.type !== 'ArrowFunctionExpression' ||
-    cleanup.params.length ||
-    cleanup.body.type !== 'BlockStatement' ||
-    cleanup.body.body.length !== 1 ||
-    cleanup.body.body[0].type !== 'ExpressionStatement'
-  )
-    return
-  const calls = [first.expression, cleanup.body.body[0].expression]
+  if (first.type !== 'ExpressionStatement') return
+  const calls = [first.expression, cleanupExpression(last)]
   for (const [index, call] of calls.entries()) {
     if (
       call?.type !== 'CallExpression' ||
@@ -519,33 +545,52 @@ function boardExit(file, program, { global, declaration }) {
         (index ? 'removeEventListener' : 'addEventListener') ||
       call.arguments.length !== 2 ||
       call.arguments[0].value !== 'blur' ||
-      call.arguments[1].type !== 'Identifier' ||
-      declaration(call.arguments[1]) !== fn.params[0].start
+      !direct(call.arguments[1], fn.params[0].start)
     )
       return
   }
   return new Set(calls.map((call) => call.callee))
 }
 
-function collectPanBridge(file, program, { declaration, parent }) {
+function adapterParts(fn, parent, restricted) {
+  const parts = {
+    fns: new Map(),
+    addEventListener: [],
+    removeEventListener: [],
+    scrollLeft: [],
+    matchMedia: [],
+    matches: [],
+  }
+  let invalid = false
+  visit(fn.body, (node) => {
+    if (
+      node.type === 'FunctionDeclaration' &&
+      node.id &&
+      enclosingFn(node, parent) === fn
+    )
+      parts.fns.set(node.id.start, node)
+    if (
+      node.type === 'Property' &&
+      parent(node)?.type === 'ObjectPattern' &&
+      restricted.has(key(node))
+    )
+      invalid = true
+    if (node.type !== 'MemberExpression') return
+    const prop = key(node)
+    if (node.computed && prop === undefined) invalid = true
+    if (!restricted.has(prop)) return
+    if (node.computed || node.optional || !parts[prop]) invalid = true
+    else parts[prop].push(node)
+  })
+  if (!invalid) return parts
+}
+
+function collectPanBridge(file, program, { declaration, direct, parent }) {
   const approved = new Set()
   if (file !== PAN_BRIDGE) return approved
-  const enclosingFn = (node) => {
-    for (let cur = parent(node); cur; cur = parent(cur))
-      if (isFn(cur)) return cur
-  }
-  const isWithin = (node, ancestor) => {
-    for (let cur = node; cur; cur = parent(cur))
-      if (cur === ancestor) return true
-    return false
-  }
-  const directParam = (id, ownerFn) => {
-    if (id?.type !== 'Identifier') return
-    const decl = declaration(id)
-    if (decl === undefined) return
-    if (ownerFn.params.some((p) => p.type === 'Identifier' && p.start === decl))
-      return decl
-  }
+  const directParam = (id, ownerFn) =>
+    ownerFn.params.find((p) => p.type === 'Identifier' && direct(id, p.start))
+      ?.start
   const isPassiveOnly = (arg) => {
     if (arg?.type !== 'ObjectExpression' || arg.properties.length !== 1)
       return false
@@ -563,46 +608,15 @@ function collectPanBridge(file, program, { declaration, parent }) {
   const bridges = []
   visit(program, (fn) => {
     if (!isFn(fn) || !fn.body) return
-    const adds = [],
-      removes = [],
-      scrolls = [],
-      fns = new Map()
-    let invalid = false
-    visit(fn.body, (node) => {
-      if (
-        node.type === 'FunctionDeclaration' &&
-        node.id &&
-        enclosingFn(node) === fn
-      )
-        fns.set(node.id.start, node)
-      if (node.type === 'MemberExpression') {
-        const prop = key(node)
-        if (node.computed) {
-          if (
-            prop === undefined
-              ? true
-              : typeof prop === 'string' && PAN_MEMBERS.has(prop)
-          )
-            invalid = true
-        } else if (!node.optional) {
-          if (prop === 'addEventListener') adds.push(node)
-          else if (prop === 'removeEventListener') removes.push(node)
-          else if (prop === 'scrollLeft') scrolls.push(node)
-        }
-      } else if (
-        node.type === 'Property' &&
-        parent(node)?.type === 'ObjectPattern' &&
-        PAN_MEMBERS.has(key(node))
-      ) {
-        invalid = true
-      }
-    })
-    if (
-      invalid ||
-      adds.length !== 1 ||
-      removes.length !== 1 ||
-      scrolls.length !== 1
-    )
+    const parts = adapterParts(fn, parent, PAN_MEMBERS)
+    if (!parts) return
+    const {
+      addEventListener: adds,
+      removeEventListener: removes,
+      scrollLeft: scrolls,
+      fns,
+    } = parts
+    if (adds.length !== 1 || removes.length !== 1 || scrolls.length !== 1)
       return
     const [addMember] = adds
     const [removeMember] = removes
@@ -614,7 +628,7 @@ function collectPanBridge(file, program, { declaration, parent }) {
       addCall.optional ||
       parent(addCall)?.type === 'ChainExpression' ||
       addCall.arguments.length !== 3 ||
-      enclosingFn(addCall) !== fn
+      enclosingFn(addCall, parent) !== fn
     )
       return
     const surfaceDecl = directParam(addMember.object, fn)
@@ -630,32 +644,25 @@ function collectPanBridge(file, program, { declaration, parent }) {
     const handlerDeclPos = declaration(addHandler)
     const handlerFn = fns.get(handlerDeclPos)
     if (!handlerFn?.body) return
-    const removeCall = parent(removeMember)
+    const removeCall = cleanupExpression(fn.body.body?.at(-1))
     if (
       removeCall?.type !== 'CallExpression' ||
       removeCall.callee !== removeMember ||
       removeCall.optional ||
-      parent(removeCall)?.type === 'ChainExpression' ||
       removeCall.arguments.length !== 2 ||
-      isWithin(removeCall, handlerFn)
-    )
-      return
-    if (
-      removeMember.object.type !== 'Identifier' ||
-      declaration(removeMember.object) !== surfaceDecl
+      !direct(removeMember.object, surfaceDecl)
     )
       return
     const [removeEvent, removeHandler] = removeCall.arguments
     if (
       removeEvent.type !== 'Literal' ||
       removeEvent.value !== 'wheel' ||
-      removeHandler.type !== 'Identifier' ||
-      declaration(removeHandler) !== handlerDeclPos
+      !direct(removeHandler, handlerDeclPos)
     )
       return
     if (
       parent(scrollMember)?.type === 'ChainExpression' ||
-      enclosingFn(scrollMember) !== handlerFn
+      enclosingFn(scrollMember, parent) !== handlerFn
     )
       return
     const stripDecl = directParam(scrollMember.object, fn)
@@ -674,14 +681,14 @@ function collectPanBridge(file, program, { declaration, parent }) {
   return approved
 }
 
-function collectReducedMotion(file, program, { declaration, global, parent }) {
+function collectReducedMotion(
+  file,
+  program,
+  { direct, declaration, global, parent },
+) {
   const windows = new Set()
   const members = new Set()
   if (file !== MOTION_FILE) return { windows, members }
-  const enclosingFn = (node) => {
-    for (let cur = parent(node); cur; cur = parent(cur))
-      if (isFn(cur)) return cur
-  }
   const isWithin = (node, ancestor) => {
     for (let cur = node; cur; cur = parent(cur))
       if (cur === ancestor) return true
@@ -690,8 +697,7 @@ function collectReducedMotion(file, program, { declaration, global, parent }) {
   const isMutated = (declPos, root) => {
     let mutated = false
     visit(root, (n) => {
-      if (mutated || n.type !== 'Identifier' || declaration(n) !== declPos)
-        return
+      if (mutated || !direct(n, declPos)) return
       const p = parent(n)
       if (
         (p?.type === 'AssignmentExpression' && p.left === n) ||
@@ -724,7 +730,7 @@ function collectReducedMotion(file, program, { declaration, global, parent }) {
       list?.type !== 'VariableDeclaration' ||
       list.kind !== 'const' ||
       list.declarations.length !== 1 ||
-      enclosingFn(list) !== fn
+      enclosingFn(list, parent) !== fn
     )
       return undefined
     const pos = decl.id.start
@@ -748,98 +754,49 @@ function collectReducedMotion(file, program, { declaration, global, parent }) {
   const readers = []
   visit(program, (fn) => {
     if (!isFn(fn) || !fn.body) return
-    const matchAccesses = [],
-      matchesAccesses = [],
-      adds = [],
-      removes = [],
-      fns = new Map()
-    let invalid = false
-    visit(fn.body, (node) => {
-      if (
-        node.type === 'FunctionDeclaration' &&
-        node.id &&
-        enclosingFn(node) === fn
-      )
-        fns.set(node.id.start, node)
-      if (node.type === 'MemberExpression') {
-        const prop = key(node)
-        if (node.computed) {
-          if (
-            prop === undefined
-              ? true
-              : typeof prop === 'string' && MOTION_DENIED.has(prop)
-          )
-            invalid = true
-        } else if (node.optional) {
-          if (typeof prop === 'string' && MOTION_DENIED.has(prop))
-            invalid = true
-        } else {
-          if (prop === 'matchMedia') matchAccesses.push(node)
-          else if (prop === 'matches') matchesAccesses.push(node)
-          else if (prop === 'addEventListener') adds.push(node)
-          else if (prop === 'removeEventListener') removes.push(node)
-          else if (MOTION_DENIED.has(prop)) invalid = true
-        }
-      } else if (
-        node.type === 'Property' &&
-        parent(node)?.type === 'ObjectPattern' &&
-        MOTION_DENIED.has(key(node))
-      ) {
-        invalid = true
-      }
-    })
-    if (invalid || matchAccesses.length !== 1) return
+    const parts = adapterParts(fn, parent, MOTION_DENIED)
+    if (!parts) return
+    const {
+      addEventListener: adds,
+      removeEventListener: removes,
+      matchMedia: matchAccesses,
+      matches: matchesAccesses,
+      fns,
+    } = parts
+    if (matchAccesses.length !== 1) return
     const [matchMember] = matchAccesses
     const matchCall = parent(matchMember)
     if (
       !isReducedMotionCall(matchCall, matchMember) ||
-      enclosingFn(matchCall) !== fn
+      enclosingFn(matchCall, parent) !== fn
     )
       return
 
-    if (adds.length === 0 && removes.length === 0) {
-      if (matchesAccesses.length !== 1) return
-      const [matchesMember] = matchesAccesses
+    const reader = !adds.length && !removes.length
+    const [matchesMember] = matchesAccesses
+    const queryPos = constQueryDecl(matchCall, fn)
+    if (matchesAccesses.length > 1) return
+    if (matchesMember) {
       const mp = parent(matchesMember)
       if (
-        enclosingFn(matchesMember) !== fn ||
         mp?.type === 'ChainExpression' ||
         (mp?.type === 'AssignmentExpression' && mp.left === matchesMember) ||
-        (mp?.type === 'UpdateExpression' && mp.argument === matchesMember)
+        (mp?.type === 'UpdateExpression' && mp.argument === matchesMember) ||
+        (!(reader && matchesMember.object === matchCall) &&
+          !direct(matchesMember.object, queryPos))
       )
         return
-      if (matchesMember.object !== matchCall) {
-        const queryPos = constQueryDecl(matchCall, fn)
-        if (
-          queryPos === undefined ||
-          matchesMember.object?.type !== 'Identifier' ||
-          declaration(matchesMember.object) !== queryPos
-        )
-          return
-      }
+    }
+    if (reader) {
+      if (!matchesMember || enclosingFn(matchesMember, parent) !== fn) return
       readers.push({
         win: matchMember.object,
         nodes: [matchMember, matchesMember],
       })
       return
     }
-
-    if (adds.length !== 1 || removes.length !== 1 || matchesAccesses.length > 1)
+    if (adds.length !== 1 || removes.length !== 1 || queryPos === undefined)
       return
-    const queryPos = constQueryDecl(matchCall, fn)
-    if (queryPos === undefined) return
-    if (matchesAccesses.length === 1) {
-      const [matchesMember] = matchesAccesses
-      const mp = parent(matchesMember)
-      if (
-        mp?.type === 'ChainExpression' ||
-        (mp?.type === 'AssignmentExpression' && mp.left === matchesMember) ||
-        (mp?.type === 'UpdateExpression' && mp.argument === matchesMember) ||
-        matchesMember.object?.type !== 'Identifier' ||
-        declaration(matchesMember.object) !== queryPos
-      )
-        return
-    }
     const [addMember] = adds
     const [removeMember] = removes
     const addCall = parent(addMember)
@@ -850,9 +807,8 @@ function collectReducedMotion(file, program, { declaration, global, parent }) {
       addCall.optional ||
       parent(addCall)?.type === 'ChainExpression' ||
       addCall.arguments.length !== 2 ||
-      enclosingFn(addCall) !== fn ||
-      addMember.object?.type !== 'Identifier' ||
-      declaration(addMember.object) !== queryPos
+      enclosingFn(addCall, parent) !== fn ||
+      !direct(addMember.object, queryPos)
     )
       return
     const [addEvent, addHandler] = addCall.arguments
@@ -866,15 +822,13 @@ function collectReducedMotion(file, program, { declaration, global, parent }) {
       parent(removeCall)?.type === 'ChainExpression' ||
       removeCall.arguments.length !== 2 ||
       (handler.fnDecl && isWithin(removeCall, handler.fnDecl)) ||
-      removeMember.object?.type !== 'Identifier' ||
-      declaration(removeMember.object) !== queryPos
+      !direct(removeMember.object, queryPos)
     )
       return
     const [removeEvent, removeHandler] = removeCall.arguments
     if (
       !isStringLiteral(removeEvent, 'change') ||
-      removeHandler?.type !== 'Identifier' ||
-      declaration(removeHandler) !== handler.pos
+      !direct(removeHandler, handler.pos)
     )
       return
     subscribers.push({
@@ -972,26 +926,15 @@ export function writes(file, { global, local, parent }) {
 }
 const linkTags = new Set(['defs', 'marker', 'polygon', 'circle'])
 
-export function isDependencyPath(value, { declaration, parent }) {
-  if (
-    value?.type !== 'MemberExpression' ||
-    value.computed ||
-    value.property.name !== 'd' ||
-    value.object.type !== 'Identifier'
+export function isDependencyPath(value, { direct, parent }) {
+  const owner = component(value, parent, 'DependencyPath', 'Program')
+  return (
+    !!owner &&
+    value?.type === 'MemberExpression' &&
+    !value.computed &&
+    value.property.name === 'd' &&
+    direct(value.object, propertyBinding(owner.params[0], 'line'))
   )
-    return false
-  let owner = parent(value)
-  while (owner && !isFn(owner)) owner = parent(owner)
-  if (
-    owner?.type !== 'FunctionDeclaration' ||
-    owner.id?.name !== 'DependencyPath' ||
-    parent(owner)?.type !== 'Program'
-  )
-    return false
-  const line = owner.params[0]?.properties?.find(
-    (p) => p.type === 'Property' && !p.computed && p.key.name === 'line',
-  )?.value
-  return line?.type === 'Identifier' && declaration(value.object) === line.start
 }
 
 function linkAttribute(tag, attr, bindings, markerUrl) {
@@ -1024,10 +967,8 @@ function linkAttribute(tag, attr, bindings, markerUrl) {
     )
   return (
     (name === 'markerStart' || name === 'markerEnd') &&
-    markerUrl !== undefined &&
     value?.type === 'CallExpression' &&
-    value.callee.type === 'Identifier' &&
-    bindings.declaration(value.callee) === markerUrl
+    bindings.direct(value.callee, markerUrl)
   )
 }
 
@@ -1151,7 +1092,19 @@ export function capabilities(source, owner, receivers) {
         )
           return deny(n)
       }
+      const board =
+        ui &&
+        file === 'packages/ui/src/board-parts.tsx' &&
+        tag === 'div' &&
+        n.name.name === tag
+      const listPart =
+        board && component(n, bindings.parent, 'WindowPart', 'Program')
       for (const attr of n.attributes) {
+        if (listPart && listProps.has(attr.name?.name)) {
+          if (!listAttribute(n, attr, listPart.params[0], bindings))
+            return deny(n)
+          continue
+        }
         if (brand.has(attr)) continue
         if (navigation && ['href', 'onClick'].includes(attr.name.name)) continue
         if (
@@ -1178,9 +1131,7 @@ export function capabilities(source, owner, receivers) {
             (file === 'packages/ui/src/scope.tsx' &&
               tag === 'div' &&
               scopeInput(n, attr, bindings)) ||
-            (file === 'packages/ui/src/board-parts.tsx' &&
-              tag === 'div' &&
-              boardListAttribute(n, attr, bindings)) ||
+            (board && boardAttribute(n, attr, bindings)) ||
             (file === 'packages/ui/src/page-header.tsx' &&
               tag === 'div' &&
               headerTabFocus(n, attr, bindings)) ||
@@ -1197,7 +1148,10 @@ export function capabilities(source, owner, receivers) {
             : [[attr.name.name, attr.value?.expression]]
         if (
           !entries ||
-          ![...entries].every(([name, value]) => permits(tag, name, value))
+          ![...entries].every(
+            ([name, value]) =>
+              !(listPart && listProps.has(name)) && permits(tag, name, value),
+          )
         )
           return deny(n)
       }

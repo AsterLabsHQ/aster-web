@@ -36,7 +36,7 @@
     ]
   },
   "packages/ui/src/app-shell.tsx": {
-    "prefix": "import {Drawer as D} from '@base-ui/react/drawer';import {PaneHandle} from './resize-handle'\n",
+    "prefix": "import {Drawer as D} from '@base-ui/react/drawer';import {PaneHandle} from './resize-handle'\nimport {useId} from 'react'\n",
     "I18N-LITERAL <D.Root swipeDirection='left'/>": [
       "<D.Root swipeDirection=^'right'/>",
       "<D.Content swipeDirection=^'left'/>",
@@ -46,10 +46,12 @@
       "<PaneHandle side=^'start'/>",
       "function f(PaneHandle){return <PaneHandle side=^'end'/>}"
     ],
-    "I18N-LITERAL <a href={`#${page}`}/>": [
-      "<a href={^`/${page}`}/>",
-      "<a aria-label={^`#${page}`}/>"
-    ]
+    "I18N-LITERAL export function AppShell(){const page=useId(),other=useId();return <div><a href={`#${page}`}/><main id={page}/></div>}": [
+      "export function AppShell(){const page=useId(),other=useId();return <div><a href={^`#${other}`}/><main id={page}/></div>}",
+      "export function AppShell(){const page=useId();return <div><a href={^`/${page}`}/><main id={page}/></div>}",
+      "export function AppShell(){const page=useId();return <div><a aria-label={^`#${page}`}/><main id={page}/></div>}"
+    ],
+    "I18N-LITERAL const props={id:'safe'}; <div {...props}/>": "function f(act){const props={id:'safe'}; return <div ^{...props.id ? {style:{opacity:0}, onClick:act} : {}}/>}"
   },
   "packages/ui/src/app-rail.tsx": {
     "prefix": "import {CountBadge} from './badge';import {TooltipPortal} from './tooltip'\n",

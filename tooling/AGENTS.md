@@ -20,9 +20,11 @@ element.style.setProperty('--column-width', px(value, 8, 4096))
 
 JSX union branch pruning matches literal discriminant values rather than excess-property absence; use an explicit literal discriminant when mixing custom and DOM-typed union branches.
 
+Match handlers, receivers and link targets by direct reference to the same binding. Resolve a spread through a constant only for a plain identifier. Keep the board list tab stop tied to the active list and the picker outline exception tied to the popup branch. Wheel cleanup must remove the listener directly. Log cleanup must delete the callback and unobserve the same element.
+
 Check the union of source-required utilities and recognized linked CSS utilities against computed style references. Exclude the approved inline preview templates and Storybook's own `sb-*` classes in the preview.
 
-Linked CSS discovery covers top-level, `@layer`, `@media (hover: hover)`, and `@supports (color: color-mix(...))` utility selectors for single classes, `data-*` / `aria-*` state attributes, `before:` / `after:` / `placeholder:` pseudo-elements, `has-*` / `peer-*` / `group-*` relational variants, `peer`/`group` markers, and child-combinator `space-*` utilities; the computed probes exercise the registered `md` and `lg` media rules one pixel below and at each boundary. Review other media and selector forms separately.
+Linked CSS discovery covers top-level, `@layer`, `@media (hover: hover)`, and `@supports (color: color-mix(...))` utility selectors for single classes, `data-*` / `aria-*` state attributes, `before:` / `after:` / `placeholder:` pseudo-elements, `has-*` / `peer-*` / `group-*` relational variants, `peer`/`group` markers, and child-combinator `space-*` utilities; the computed probes exercise the registered `md` and `lg` media rules one pixel below and at each boundary. Pair conditional `block` utilities with `hidden` so a missing declaration cannot inherit the default display of a div. Review other media and selector forms separately.
 
 The round-action check recognizes direct action imports and the subject of each CSS selector. Static aliases assigned from an imported Button and nested `&` states remain manual review cases. The Lucide import restriction covers product source, including Storybook stories and preview. Tests, build scripts and configs are outside its intended coverage. Only `packages/ui/src/icons.tsx` imports Lucide. Only `packages/ui/src/foundations.tsx` imports the generated token reference.
 
