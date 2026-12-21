@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ArrowUp,
   ArrowUpDown,
   Bookmark,
@@ -90,6 +91,7 @@ const glyphs = {
   FoldHorizontal,
   ChevronsUpDown,
   Paperclip,
+  ArrowRight,
   ArrowUp,
   Calendar,
   ListTodo,

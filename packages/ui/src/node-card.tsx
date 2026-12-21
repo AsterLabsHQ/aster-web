@@ -45,12 +45,12 @@ export type NodeOwnersProps = {
 
 export function CardAction({
   action,
-  secondary = false,
+  variant = 'primary',
   disabled: inactive = false,
 }: {
   action: CardActionProps
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost'
   disabled?: boolean
-  secondary?: boolean
 }) {
   const { label, onSelect, pending, unavailable } = action
   const reason = useId()
@@ -72,11 +72,7 @@ export function CardAction({
         data-disabled={disabled ? '' : undefined}
         closeOnClick={false}
         onClick={disabled ? undefined : select}
-        className={
-          secondary
-            ? button({ size: 'sm', variant: 'secondary' })
-            : button({ size: 'sm', variant: 'primary' })
-        }
+        className={button({ size: 'sm', variant })}
       >
         <span className={busy ? 'invisible truncate' : 'truncate'}>
           {label}
@@ -137,9 +133,12 @@ export function CardHeader({
           <Tag hue={state.hue}>{state.text}</Tag>
         </span>
       </div>
-      {action !== undefined && (
-        <CardAction action={action} secondary={secondaryAction} />
-      )}
+      {action !== undefined &&
+        (secondaryAction ? (
+          <CardAction action={action} variant="secondary" />
+        ) : (
+          <CardAction action={action} />
+        ))}
       {menu}
     </div>
   )

@@ -83,7 +83,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `NodeFlow` (`@aster/node-flow`)          | [Workflow graph and selection](node-flow.md)                                              | done    |
 | `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done    |
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
-| `CommentComposer`, `ActivityItem`        | Comments and activity                                                                     | batch 4 |
+| `ActivityFeed`                           | [Activity of a work item](activity.md) with comments, changes and groups                  | done    |
+| `CommentComposer`                        | Comment composer                                                                          | batch 4 |
 | `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done    |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
 
@@ -166,6 +167,17 @@ Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` u
 For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`.
 
 See [the run contract](agent-run.md) for props and keys. UI/Agent run shows all eight states and a live example.
+
+### Activity feed
+
+Place `ActivityFeed` at the end of `DetailDrawer`, or render it as a plain ordered list outside a pane. Pass comments, changes and groups oldest first with stable ids. `ActivityFeed` reads the viewport from `PaneScroll` through context and shares its reading-position and focus-recovery helpers with `AgentLog` and `AgentRunPanel`.
+
+- Each comment is an `article` named by its author. Long names truncate before the timestamp and menu. Comment bodies wrap long words and addresses without widening the frame; wide blocks such as code scroll on their own while the surrounding text stays in place. Sending replaces the timestamp with a small `Spinner` and hides the menu. Failed comments announce the reason once and keep their text with small ghost actions.
+- Each change shows a 16 px mark (`Bot` for agents, `Zap` for automation, or its `icon`), keeps the timestamp with the last part when wrapping, and shows `time.full` in a hover tooltip and for screen readers. Values with a `hue` render as `Tag`; values longer than 200 px truncate and reveal their full text on hover and focus, while uncut values carry no `tabIndex`.
+- Groups follow the APG disclosure pattern, start closed, open single changes indented to the text edge, keep their open state when more changes arrive under the same id, and hold the pressed trigger in place even at the end of the pane.
+- Reading position follows four rules shared with `AgentLog`: feed growth (new entries, growing text, failure rows) follows only when at the end and otherwise holds the first visible entry; toggling a disclosure inside the feed holds the pressed control; height changes outside the feed leave scroll alone while the feed start is visible and hold the first visible entry once the start is above the viewport; prepending older entries holds the first visible entry even when at the end. Entries after the last known id count as new even if another entry was removed in the same update; pass a new `key` when switching filters so the feed starts fresh without a count. Each new `reveal` object scrolls its entry into view once present and highlights comments when `marked`. When an update removes a focused control inside the feed, focus moves to the list without scrolling.
+
+See [the activity contract](activity.md) for props and states. UI/Activity shows the drawer feed, all states, empty state and render memoization.
 
 ### Board
 

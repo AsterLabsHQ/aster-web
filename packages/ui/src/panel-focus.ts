@@ -19,8 +19,10 @@ function watchPanel(
   }
 }
 
-export function usePanelFocus() {
-  const heading = useRef<HTMLHeadingElement>(null)
+export function usePanelFocus<T extends HTMLElement = HTMLHeadingElement>(
+  preventScroll = false,
+) {
+  const target = useRef<T>(null)
   const [focus, setFocus] = useState<{
     panel: HTMLElement
     control: HTMLElement
@@ -29,7 +31,7 @@ export function usePanelFocus() {
     // React also delivers focus events from portaled menus.
     if (!event.currentTarget.contains(event.target)) return
     setFocus(
-      event.target === heading.current
+      event.target === target.current
         ? undefined
         : { panel: event.currentTarget, control: event.target },
     )
@@ -40,8 +42,10 @@ export function usePanelFocus() {
   useLayoutEffect(() => {
     if (focus)
       return watchPanel(focus.panel, focus.control, () =>
-        heading.current?.focus(),
+        target.current?.focus(
+          preventScroll ? { preventScroll: true } : undefined,
+        ),
       )
-  }, [focus])
-  return { heading, enter, leave }
+  }, [focus, preventScroll])
+  return { target, enter, leave }
 }

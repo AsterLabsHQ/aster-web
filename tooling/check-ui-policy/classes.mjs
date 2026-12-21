@@ -468,6 +468,7 @@ export function classes(
         !value.openingElement.selfClosing
       )
     if (
+      file === 'packages/ui/src/activity-feed.tsx' ||
       file === 'packages/ui/src/board-parts.tsx' ||
       file === 'packages/ui/src/breadcrumb.tsx' ||
       file === 'packages/ui/src/field.tsx' ||

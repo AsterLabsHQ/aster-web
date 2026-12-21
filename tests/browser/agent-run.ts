@@ -452,9 +452,36 @@ async function observer(page: Page, book: string) {
     .toEqual({ attached: true, joined: true, wrapped: true })
 }
 
+async function growLast(page: Page, book: string) {
+  await start(page, book, 'updates-from-children')
+  const view = log(page)
+  await expect(view).toBeVisible()
+  const atEnd = () =>
+    expect
+      .poll(() =>
+        view.evaluate((el) =>
+          Math.abs(el.scrollHeight - el.scrollTop - el.clientHeight),
+        ),
+      )
+      .toBeLessThan(1)
+  await atEnd()
+  const grow = button(page, 'Grow last entry')
+  await grow.click()
+  const expanded = page.getByText(
+    /Verified formula columns and CSV quoting across 100k rows\./,
+  )
+  await expect(expanded).toBeInViewport({ ratio: 1 })
+  await atEnd()
+  await grow.click()
+  await expect(expanded).toBeInViewport({ ratio: 1 })
+  await atEnd()
+  await expect(button(page, 'Latest')).toHaveCount(0)
+}
+
 export const agentFlows = {
   childQuestion,
   delayedEarlier,
+  growLast,
   complete,
   outside,
   observer,

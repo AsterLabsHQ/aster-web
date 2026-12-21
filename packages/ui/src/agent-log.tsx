@@ -1,18 +1,10 @@
 import { ChevronRight, CircleAlert } from '@aster/ui/icons'
 import { Button } from '@base-ui/react/button'
 import { Collapsible } from '@base-ui/react/collapsible'
-import {
-  memo,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type Ref,
-} from 'react'
-import { watchMessages } from './agent-log-size'
-import { position } from './edge-scroll'
+import { memo, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { CardAction, type CardActionProps } from './node-card'
-import { rowHeight, scrollList } from './reorder-list/geometry'
+import { createReadingPosition, type ReadingPosition } from './reading-position'
+import { rowHeight } from './reorder-list/geometry'
 
 export type AgentLogProps = {
   readonly label: string
@@ -38,19 +30,18 @@ function focusTrigger(event: MouseEvent<HTMLButtonElement>) {
 }
 
 type EntryProps = Pick<AgentLogProps, 'expandLabel' | 'collapseLabel'> & {
-  row: Ref<HTMLDivElement> | undefined
   entry: AgentLogProps['entries'][number]
-  reader: ReturnType<typeof createReader>
+  reader: ReadingPosition
 }
 
 function sameEntry(a: EntryProps, b: EntryProps) {
   return (
-    a.row === b.row &&
     a.reader === b.reader &&
     a.expandLabel === b.expandLabel &&
     a.collapseLabel === b.collapseLabel &&
     (a.entry === b.entry ||
-      (a.entry.time === b.entry.time &&
+      (a.entry.id === b.entry.id &&
+        a.entry.time === b.entry.time &&
         a.entry.kind === b.entry.kind &&
         a.entry.kindText === b.entry.kindText &&
         a.entry.text === b.entry.text))
@@ -58,17 +49,21 @@ function sameEntry(a: EntryProps, b: EntryProps) {
 }
 
 const Entry = memo(function Entry({
-  row,
   entry,
   expandLabel,
   collapseLabel,
   reader,
 }: EntryProps) {
-  const { kindText, kind, time, text } = entry
+  const { id, kindText, kind, time, text } = entry
   const [expanded, setExpanded] = useState(false)
   const [clipped, setClipped] = useState(false)
+  const row = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const message = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = row.current
+    if (node) return reader.track(id, node)
+  }, [reader, id])
   useLayoutEffect(() => {
     const box = frame.current
     const body = message.current
@@ -79,7 +74,7 @@ const Entry = memo(function Entry({
   }, [expanded, text, kind, reader])
   function toggle(event: MouseEvent<HTMLButtonElement>) {
     focusTrigger(event)
-    reader.read()
+    reader.holdControl(event.currentTarget)
     setExpanded(!expanded)
   }
   return (
@@ -125,69 +120,8 @@ const Entry = memo(function Entry({
   )
 }, sameEntry)
 
-function offset(content: HTMLElement, entry: HTMLElement) {
-  return position(content, 0, 0).y - position(entry, 0, 0).y
-}
-
-function createReader() {
-  let observeSize: ReturnType<typeof watchMessages> | undefined
-  let first: { id: string; row: HTMLElement; offset: number } | undefined
-  let anchor: typeof first
-  let following = true
-  function watch(element: HTMLElement, measure: () => void) {
-    observeSize ??= watchMessages()
-    return observeSize(element, measure)
-  }
-  return {
-    watch,
-    read: () => {
-      anchor = undefined
-      following = false
-    },
-    scroll(view: HTMLElement, content: HTMLElement) {
-      const { top, height } = scrollList(view, 0)
-      following = Math.ceil(top) + height >= rowHeight(content)
-      return following
-    },
-    latest(view: HTMLElement, content: HTMLElement) {
-      following = true
-      scrollList(view, rowHeight(content))
-    },
-    observe(
-      view: HTMLElement,
-      content: HTMLElement,
-      row: HTMLElement | null,
-      entries: AgentLogProps['entries'],
-      onResize: () => void,
-    ) {
-      const previous = first
-      anchor =
-        previous && entries.some((entry) => entry.id === previous.id)
-          ? previous
-          : undefined
-      first =
-        row && entries[0]
-          ? { id: entries[0].id, row, offset: offset(content, row) }
-          : undefined
-      // New rows can grow again when their disclosure buttons appear.
-      return watch(content, () => {
-        if (following) {
-          scrollList(view, rowHeight(content))
-          anchor = undefined
-        } else if (anchor) {
-          const next = offset(content, anchor.row)
-          scrollList(view, Math.round(next - anchor.offset))
-          anchor = { ...anchor, offset: next }
-        }
-        if (first)
-          first =
-            first.row === anchor?.row
-              ? anchor
-              : { ...first, offset: offset(content, first.row) }
-        onResize()
-      })
-    },
-  }
+function createLogReader() {
+  return createReadingPosition({ startAtEnd: true })
 }
 
 function LogBody({ log }: { log: AgentLogProps }) {
@@ -200,23 +134,27 @@ function LogBody({ log }: { log: AgentLogProps }) {
     collapseLabel,
     emptyText,
   } = log
-  const [reader] = useState(createReader)
+  const [reader] = useState(createLogReader)
   const [following, setFollowing] = useState(true)
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const first = useRef<HTMLDivElement>(null)
   const hasEarlier = earlier !== undefined
   useLayoutEffect(() => {
     const view = viewport.current
     const body = content.current
-    if (view && body)
-      return reader.observe(view, body, first.current, entries, () => {
-        setFollowing(reader.scroll(view, body))
-      })
+    if (!view || !body) return
+    return reader.observe(
+      view,
+      body,
+      entries.map((entry) => entry.id),
+      (next) => {
+        setFollowing(next.following)
+      },
+    )
   }, [reader, entries, hasEarlier])
   function scroll() {
     if (viewport.current && content.current)
-      setFollowing(reader.scroll(viewport.current, content.current))
+      setFollowing(reader.scroll(viewport.current, content.current).following)
   }
   function loadAction(action: CardActionProps): CardActionProps {
     return {
@@ -234,8 +172,7 @@ function LogBody({ log }: { log: AgentLogProps }) {
         const view = viewport.current
         if (!view || !content.current) return
         view.focus({ preventScroll: true })
-        reader.latest(view, content.current)
-        setFollowing(true)
+        setFollowing(reader.latest(view, content.current).following)
       },
     }
   }
@@ -254,16 +191,15 @@ function LogBody({ log }: { log: AgentLogProps }) {
         <div ref={content} className="flex min-w-0 flex-col gap-2 p-3">
           {earlier && (
             <div>
-              <CardAction secondary action={loadAction(earlier)} />
+              <CardAction variant="secondary" action={loadAction(earlier)} />
             </div>
           )}
           {entries.length === 0 && (
             <p className="wrap-anywhere text-muted-foreground">{emptyText}</p>
           )}
-          {entries.map((entry, index) => (
+          {entries.map((entry) => (
             <Entry
               key={entry.id}
-              row={index === 0 ? first : undefined}
               entry={entry}
               expandLabel={expandLabel}
               collapseLabel={collapseLabel}
@@ -274,7 +210,7 @@ function LogBody({ log }: { log: AgentLogProps }) {
       </Collapsible.Panel>
       {!following && (
         <div className="absolute right-3 bottom-2">
-          <CardAction secondary action={latestAction()} />
+          <CardAction variant="secondary" action={latestAction()} />
         </div>
       )}
     </div>

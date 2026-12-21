@@ -67,7 +67,7 @@ export function AgentRunPanel({
 }: AgentRunPanelProps) {
   const hasProgress = progress !== undefined && progress.trim() !== ''
   const id = useId()
-  const { heading, enter, leave } = usePanelFocus()
+  const { target, enter, leave } = usePanelFocus()
   return (
     <section
       data-agent-run=""
@@ -83,7 +83,7 @@ export function AgentRunPanel({
           agentHeader
           name={agent}
           level={level}
-          target={heading}
+          target={target}
           id={id}
           avatar={<AgentAvatar decorative name={agent} size="md" />}
           state={runTag(state, stateText)}

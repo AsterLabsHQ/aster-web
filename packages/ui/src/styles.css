@@ -32,6 +32,60 @@
     max-height: 3lh;
     overflow: hidden;
   }
+  [data-activity-feed] {
+    overflow-anchor: none;
+  }
+  [data-activity-body] {
+    contain: inline-size;
+  }
+  [data-activity-item] {
+    --activity-gap: 0px;
+    contain: layout style;
+  }
+  [data-activity-item] + [data-activity-item] {
+    --activity-gap: var(--spacing);
+    padding-top: var(--activity-gap);
+  }
+  [data-activity-item='comment'] + [data-activity-item],
+  [data-activity-item] + [data-activity-item='comment'] {
+    --activity-gap: calc(4 * var(--spacing));
+    padding-top: var(--activity-gap);
+  }
+  [data-activity-rail-top],
+  [data-activity-rail-bottom] {
+    position: absolute;
+    inset-inline: 0;
+    margin-inline: auto;
+    width: 1px;
+    background-color: var(--border-subtle);
+    pointer-events: none;
+  }
+  [data-activity-rail-top] {
+    top: calc(-1 * var(--activity-gap));
+    height: calc(var(--activity-gap) + var(--spacing));
+  }
+  [data-activity-rail-bottom] {
+    top: calc(6 * var(--spacing));
+    bottom: 0;
+  }
+  [data-activity-item='comment'] [data-activity-rail-bottom] {
+    top: calc(8 * var(--spacing));
+  }
+  [data-activity-item]:first-child [data-activity-rail-top],
+  [data-activity-has-unread] [data-activity-rail-top] {
+    display: none;
+  }
+  [data-activity-item]:last-child [data-activity-rail-bottom],
+  [data-activity-before-unread] [data-activity-rail-bottom] {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-activity-comment]:not(:hover, :focus-within, :has([data-popup-open]))
+      [data-activity-menu] {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
   [data-drawer-probe='min'] {
     width: var(--shell-drawer-min);
   }

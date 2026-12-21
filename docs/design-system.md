@@ -264,7 +264,7 @@ Panels on `shell` use a `border`, not a shadow.
 
 Initial set: `Inbox`, `SquareCheck`, `LayoutGrid`, `Bot`, `Zap`, `CircleHelp`, `Settings`, `House`, `CircleCheck`, `Bug`, `ListTodo`, `RefreshCw`, `Bookmark`, `Flag`, `ChartColumn`, `FileText`, `Pin`, `Pencil`, `Check`, `Funnel`, `ArrowUpDown`, `Rows3`, `Search`, `Table`, `SquareKanban`, `ChartGantt`, `Ellipsis`, `X`, `Plus`, `Link`, `Star`, `Maximize2`, `ChevronDown`, `ChevronRight`, `ChevronsUpDown`, `Paperclip`, `ArrowUp`, `Calendar`, `Minus`, `CircleAlert`.
 
-Use `Clock` for waiting nodes and blockers. Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering and `FoldHorizontal` to collapse a board column.
+Use `Clock` for waiting nodes and blockers. Use `User` for a person field, `Hash` for a number field, `GripVertical` for reordering, `FoldHorizontal` to collapse a board column and `ArrowRight` between old and new activity values.
 
 Type glyphs:
 
@@ -445,6 +445,7 @@ Join the selected dates into a continuous band, rounding the ends of each week a
 ### Comments and activity
 
 - The composer is pinned to the bottom of the drawer. It shows the current user's avatar and an input with the placeholder "写评论，@ 提及成员或智能体".
+- Comments and changes stand in one feed, oldest first. A comment has a frame, a change is one quiet line. See [the activity contract](activity.md).
 - Comment bodies are `text-body-lg`.
 - Activity lines are `text-caption` in `muted-foreground`, with actor names in `foreground`.
 

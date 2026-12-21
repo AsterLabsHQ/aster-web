@@ -202,14 +202,85 @@ function cardList(opening, bindings, file) {
       )
 }
 
-function panelFocus(opening, attr, { parent, binding, direct }) {
+function activityElements(opening, bindings, file) {
+  if (file !== 'packages/ui/src/activity-feed.tsx') return false
+  const { parent, binding, direct } = bindings
+  const tag = opening.name.name
+  if (tag === 'article') {
+    const owner = component(opening, parent, 'ActivityCommentRow', 'Program')
+    return (
+      !!owner &&
+      opening.attributes.some(
+        (a) =>
+          a.name?.name === 'data-activity-comment' && a.value?.value === '',
+      ) &&
+      unique(opening, 'aria-labelledby', bindings)?.value?.expression !==
+        undefined
+    )
+  }
+  if (tag === 'ol') {
+    const feed = component(opening, parent, 'ActivityFeed')
+    if (feed)
+      return direct(
+        unique(opening, 'aria-label', bindings)?.value?.expression,
+        propertyBinding(feed.params[0], 'label'),
+      )
+    const group = component(opening, parent, 'ActivityGroupRow', 'Program')
+    return (
+      !!group &&
+      opening.attributes.some(
+        (a) =>
+          a.name?.name === 'data-activity-group-list' && a.value?.value === '',
+      )
+    )
+  }
+  if (tag === 'li') {
+    const fn = enclosingFn(opening, parent)
+    if (
+      fn?.type === 'FunctionExpression' &&
+      fn.id?.name === 'ActivityRow' &&
+      parent(fn)?.type === 'CallExpression' &&
+      binding(parent(fn).callee)?.from === 'react' &&
+      binding(parent(fn).callee)?.name === 'memo'
+    )
+      return opening.attributes.some(
+        (a) => a.name?.name === 'data-activity-item',
+      )
+    let list
+    for (let n = parent(parent(opening)); n; n = parent(n)) {
+      if (n.type !== 'JSXElement') continue
+      const part = n.openingElement
+      const ref = binding(part.name)
+      if (ref?.from === 'react' && ref.name === 'Fragment') continue
+      list = part
+      break
+    }
+    return (
+      list?.name.name === 'ol' &&
+      !!component(list, parent, 'ActivityGroupRow', 'Program') &&
+      list.attributes.some(
+        (a) =>
+          a.name?.name === 'data-activity-group-list' && a.value?.value === '',
+      )
+    )
+  }
+  return false
+}
+
+function panelFocus(opening, attr, { parent, binding, direct }, file) {
   const name = attr.name.name
   if (name !== 'onFocusCapture' && name !== 'onBlurCapture') return false
-  const owner = component(opening, parent, 'AgentRunPanel')
+  const feed = file === 'packages/ui/src/activity-feed.tsx'
+  const owner = component(
+    opening,
+    parent,
+    feed ? 'ActivityFeed' : 'AgentRunPanel',
+  )
+  const marker = feed ? 'data-activity-feed' : 'data-agent-run'
   if (
     !owner ||
     !opening.attributes.some(
-      (a) => a.name?.name === 'data-agent-run' && a.value?.value === '',
+      (a) => a.name?.name === marker && a.value?.value === '',
     )
   )
     return false
@@ -1091,6 +1162,7 @@ export function capabilities(source, owner, receivers) {
           !navigation &&
           !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
           !(ui && tag === n.name.name && cardList(n, bindings, file)) &&
+          !(ui && tag === n.name.name && activityElements(n, bindings, file)) &&
           !list &&
           grant !== '*' &&
           !(ui && grant === owner) &&
@@ -1131,9 +1203,10 @@ export function capabilities(source, owner, receivers) {
           ui &&
           tag === n.name.name &&
           attr.type === 'JSXAttribute' &&
-          ((file === 'packages/ui/src/agent-run-panel.tsx' &&
-            tag === 'section' &&
-            panelFocus(n, attr, bindings)) ||
+          ((((file === 'packages/ui/src/agent-run-panel.tsx' &&
+            tag === 'section') ||
+            (file === 'packages/ui/src/activity-feed.tsx' && tag === 'div')) &&
+            panelFocus(n, attr, bindings, file)) ||
             (file === 'packages/ui/src/scope.tsx' &&
               tag === 'div' &&
               scopeInput(n, attr, bindings)) ||

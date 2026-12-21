@@ -1,4 +1,12 @@
 {
+  "packages/ui/src/activity-feed.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
+      "<Tooltip.Trigger ^render={<div/>}/>",
+      "<Tooltip.Popup ^render={<span/>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<span/>}/>}"
+    ]
+  },
   "packages/ui/src/agent-log.tsx": {
     "prefix": "import {Collapsible} from '@base-ui/react/collapsible'\n",
     "UI-STYLE <Collapsible.Panel render={<section/>}/>": [

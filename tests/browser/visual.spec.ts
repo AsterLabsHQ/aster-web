@@ -8,6 +8,7 @@ import {
   keepReading,
   chartFocus,
 } from './opened'
+import { activityFlows, activityPictures, activityPicture } from './activity'
 import { confirmFlows, confirmPictures, confirmPicture } from './confirm-dialog'
 import { agentFlows, agentPictures, agentPicture } from './agent-run'
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
@@ -433,6 +434,11 @@ for (const [name, run] of Object.entries(confirmFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(activityFlows)) {
+  storyTest('activity ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(agentFlows)) {
   storyTest('agent ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -558,6 +564,7 @@ for (const [theme, density, locale] of [
   }
   registerPictures('board', boardPictures, boardPicture)
   registerPictures('confirm', confirmPictures, confirmPicture)
+  registerPictures('activity', activityPictures, activityPicture)
   registerPictures('agent', agentPictures, agentPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('app-shell', appPictures, appPicture)

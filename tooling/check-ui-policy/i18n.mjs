@@ -298,6 +298,42 @@ function literals(file, text) {
     )
       return
     if (
+      file === 'packages/ui/src/activity-feed.tsx' &&
+      ((control?.from === './avatar' &&
+        (control.name === 'Avatar' || control.name === 'AgentAvatar') &&
+        name === 'size' &&
+        n?.value === 'md') ||
+        (control?.from === './node-card' &&
+          control.name === 'CardAction' &&
+          name === 'variant' &&
+          ['secondary', 'outline', 'ghost'].includes(n?.value)))
+    )
+      return
+    if (
+      file === 'packages/ui/src/agent-log.tsx' &&
+      control?.from === './node-card' &&
+      control.name === 'CardAction' &&
+      name === 'variant' &&
+      n?.value === 'secondary'
+    )
+      return
+    if (
+      file === 'packages/ui/src/node-card.tsx' &&
+      name === 'variant' &&
+      n?.value === 'secondary' &&
+      exportedFunction(tag, 'CardAction')
+    )
+      return
+    if (
+      file === 'packages/ui/src/foundations.tsx' &&
+      binding(tag.object)?.from === '@base-ui/react/scroll-area' &&
+      binding(tag.object)?.name === 'ScrollArea' &&
+      tag.property?.name === 'Scrollbar' &&
+      name === 'orientation' &&
+      n?.value === 'horizontal'
+    )
+      return
+    if (
       control?.from === './resize-handle' &&
       control.name === 'PaneHandle' &&
       name === 'side' &&
@@ -604,7 +640,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 151, literals)
+checkPairs('messages', 162, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
