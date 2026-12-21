@@ -225,10 +225,9 @@ export function GridFrame({
         {bulkProbe && <BulkSpace ref={bulkProbe} />}
         <div
           ref={sampleRef}
-          className="flex h-(--row-h) min-w-max items-center gap-1 px-1 text-body tabular-nums"
+          className="flex h-(--row-h) min-w-max items-center px-1 text-body tabular-nums"
         >
-          <span className="size-6" />
-          {number}
+          <span className="min-w-6">{number}</span>
         </div>
       </div>
       <hints.Provider value={handle}>
@@ -597,14 +596,17 @@ const headerCell = cva(
   'group flex w-(--column-width) min-w-0 shrink-0 items-center gap-1 overflow-hidden border-r border-border-subtle bg-sunken font-medium tabular-nums',
   {
     variants: {
-      leading: { true: 'px-1', false: 'px-2' },
       position: {
         sticky: 'sticky start-(--pinned-start) z-sticky',
         fixed: 'relative z-sticky',
         flow: 'relative',
         panned: 'relative translate-x-(--grid-x)',
       },
-      align: { start: 'text-left', end: 'justify-end text-end' },
+      alignment: {
+        leading: 'justify-center px-1',
+        start: 'px-2 text-left',
+        end: 'justify-end px-2 text-end',
+      },
     },
   },
 )
@@ -628,7 +630,8 @@ const bodyCell = cva(
         editingPanned: 'relative translate-x-(--grid-x) bg-card font-normal',
       },
       layout: {
-        leading: 'w-(--column-width) cursor-default border-r px-1',
+        leading:
+          'w-(--column-width) cursor-default justify-center border-r px-1',
         start: 'w-(--column-width) cursor-default border-r px-2 text-left',
         end: 'w-(--column-width) cursor-default justify-end border-r px-2 text-end',
         startPicker:
@@ -746,6 +749,7 @@ export function GridCell({
   const leading = colIndex === 1 && !full
   const header = headerLabel !== undefined
   if (header) {
+    const alignment = leading ? 'leading' : align
     const position = pinned
       ? embedded
         ? 'fixed'
@@ -761,7 +765,7 @@ export function GridCell({
         aria-colindex={colIndex}
         aria-sort={sort}
         data-active={active ? '' : undefined}
-        className={headerCell({ leading, position, align })}
+        className={headerCell({ position, alignment })}
         onPointerDown={activate}
       >
         {children}
@@ -959,7 +963,10 @@ export function GridCheckbox({
     }
   }
   return (
-    <span className="relative inline-flex size-6 shrink-0 items-center justify-center">
+    <span
+      data-grid-checkbox={busy ? 'busy' : 'ready'}
+      className="relative inline-flex size-6 shrink-0 items-center justify-center"
+    >
       <span className={busy ? 'inline-flex opacity-0' : 'inline-flex'}>
         <CheckboxControl
           options={options()}

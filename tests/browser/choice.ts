@@ -111,6 +111,42 @@ async function reason(page: Page, book: string) {
   await anchoredHint()
 }
 
+async function checkbox(page: Page, book: string) {
+  await page.goto(
+    book +
+      '/iframe.html?viewMode=story&embed=true&autoplay=false&id=ui-checkbox--all',
+  )
+  const box = page.getByRole('checkbox', { name: 'Include archived items' })
+  await expect(box).toBeVisible()
+  const mixed = page.getByRole('checkbox', { name: 'Select all visible rows' })
+  const disabled = page.getByRole('checkbox', {
+    name: 'Locked by workflow rule',
+  })
+  const paint = (control: Locator) =>
+    control.locator(':scope > span').evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [style.borderTopColor, style.backgroundColor]
+    })
+  const resting = await paint(box)
+  const solid = await paint(mixed)
+  expect(solid[0]).toBe(solid[1])
+  await expect(mixed.locator('svg')).toHaveCSS('stroke-width', '3px')
+  await box.hover()
+  const hover = await paint(box)
+  expect(hover[0]).toBe(solid[0])
+  expect(hover[1]).not.toBe(resting[1])
+  expect(hover[1]).not.toBe(solid[1])
+  await box.click()
+  await expect(box).toBeChecked()
+  expect(await paint(box)).toEqual(solid)
+  await expect(box.locator('svg')).toHaveCSS('stroke-width', '3px')
+  await disabled.hover()
+  expect(await paint(disabled)).toEqual(resting)
+  await disabled.click({ force: true })
+  await expect(disabled).not.toBeChecked()
+  await expect(mixed).toHaveAttribute('aria-checked', 'mixed')
+}
+
 async function radio(page: Page, book: string) {
   await openForm(page, book, 'radio-group--all')
   const email = page.getByRole('radio', { name: 'Email' })
@@ -254,6 +290,7 @@ async function breadcrumb(page: Page, book: string) {
 }
 
 export const choiceFlows = {
+  checkbox,
   pending,
   refusal,
   reason,

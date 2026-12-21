@@ -6,14 +6,20 @@ const choiceBox = cva(
   {
     variants: {
       kind: {
-        grid: 'rounded-xs group-data-indeterminate:bg-primary',
-        checkbox:
-          'rounded-xs group-data-indeterminate:bg-primary motion-safe:transition-colors motion-safe:duration-fast',
-        list: 'mt-0.5 shrink-0 rounded-full group-data-disabled:opacity-60',
+        grid: '',
+        checkbox: 'motion-safe:transition-colors motion-safe:duration-fast',
+        list: 'mt-0.5 shrink-0 rounded-full group-data-checked:border-primary group-data-disabled:opacity-60',
         cards:
           'mt-0.5 shrink-0 rounded-full group-data-checked:border-selected-foreground group-data-disabled:opacity-60',
       },
     },
+    compoundVariants: [
+      {
+        kind: ['grid', 'checkbox'],
+        class:
+          'rounded-xs group-data-checked:border-primary group-data-indeterminate:border-primary group-data-indeterminate:bg-primary',
+      },
+    ],
   },
 )
 

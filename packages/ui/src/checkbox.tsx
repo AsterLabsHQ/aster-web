@@ -81,7 +81,10 @@ export function CheckboxControl({
       className={checkboxTarget({ leading })}
     >
       <ChoiceBox inGrid={inGrid}>
-        <BaseCheckbox.Indicator className="inline-flex items-center justify-center">
+        <BaseCheckbox.Indicator
+          data-checkbox-glyph=""
+          className="inline-flex items-center justify-center"
+        >
           {indeterminate ? <Minus size="xs" /> : <Check size="xs" />}
         </BaseCheckbox.Indicator>
       </ChoiceBox>

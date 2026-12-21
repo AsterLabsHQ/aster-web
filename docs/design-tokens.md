@@ -35,16 +35,16 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | gray.dark.10       | #858c97   |
 | gray.dark.11       | #9aa1ac   |
 | gray.dark.12       | #e8eaee   |
-| indigo.light.2     | #f3f5fe   |
-| indigo.light.3     | #eef0fd   |
-| indigo.light.9     | #4b5bdc   |
-| indigo.light.10    | #3846b8   |
-| indigo.light.11    | #3846b8   |
-| indigo.dark.2      | #1d2140   |
-| indigo.dark.3      | #23284a   |
-| indigo.dark.9      | #4b5bdc   |
-| indigo.dark.10     | #4251cf   |
-| indigo.dark.11     | #9aa5ff   |
+| violet.light.2     | #f7f5ff   |
+| violet.light.3     | #efebff   |
+| violet.light.9     | #684aff   |
+| violet.light.10    | #5636e8   |
+| violet.light.11    | #5535dc   |
+| violet.dark.2      | #221e3d   |
+| violet.dark.3      | #2c2552   |
+| violet.dark.9      | #6f57ff   |
+| violet.dark.10     | #5636e8   |
+| violet.dark.11     | #a899ff   |
 | red.light.3        | #fde7e7   |
 | red.light.9        | #c4282d   |
 | red.light.10       | #ab2328   |
@@ -95,6 +95,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | category.tangerine | #e0661a   |
 | category.jade      | #2fa362   |
 | category.sky       | #3b82f6   |
+| category.indigo    | #4b5bdc   |
 
 ## Semantic colors
 
@@ -126,18 +127,18 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | border-subtle          | #eceef1   | {primitive.gray.light.5}    | #23262d   | {primitive.gray.dark.6}    |
 | border-strong          | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
 | input                  | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
-| ring                   | #4b5bdc   | {primitive.indigo.light.9}  | #9aa5ff   | {primitive.indigo.dark.11} |
+| ring                   | #684aff   | {primitive.violet.light.9}  | #a899ff   | {primitive.violet.dark.11} |
 | invalid                | #c4282d   | {primitive.red.light.9}     | #ff9f9f   | {primitive.red.dark.11}    |
 | scrollbar-thumb        | #868d98   | {primitive.gray.light.9}    | #6b7280   | {primitive.gray.dark.9}    |
 | scrollbar-thumb-hover  | #6b727d   | {primitive.gray.light.10}   | #858c97   | {primitive.gray.dark.10}   |
 | scrim                  | #14182066 | {primitive.scrim.light}     | #000000a3 | {primitive.scrim.dark}     |
-| primary                | #4b5bdc   | {primitive.indigo.light.9}  | #4b5bdc   | {primitive.indigo.dark.9}  |
-| primary-hover          | #3846b8   | {primitive.indigo.light.10} | #4251cf   | {primitive.indigo.dark.10} |
+| primary                | #684aff   | {primitive.violet.light.9}  | #6f57ff   | {primitive.violet.dark.9}  |
+| primary-hover          | #5636e8   | {primitive.violet.light.10} | #5636e8   | {primitive.violet.dark.10} |
 | primary-foreground     | #ffffff   | {primitive.white}           | #ffffff   | {primitive.white}          |
-| link                   | #3846b8   | {primitive.indigo.light.11} | #9aa5ff   | {primitive.indigo.dark.11} |
-| selected               | #eef0fd   | {primitive.indigo.light.3}  | #23284a   | {primitive.indigo.dark.3}  |
-| selected-hover         | #f3f5fe   | {primitive.indigo.light.2}  | #1d2140   | {primitive.indigo.dark.2}  |
-| selected-foreground    | #3846b8   | {primitive.indigo.light.11} | #9aa5ff   | {primitive.indigo.dark.11} |
+| link                   | #5535dc   | {primitive.violet.light.11} | #a899ff   | {primitive.violet.dark.11} |
+| selected               | #efebff   | {primitive.violet.light.3}  | #2c2552   | {primitive.violet.dark.3}  |
+| selected-hover         | #f7f5ff   | {primitive.violet.light.2}  | #221e3d   | {primitive.violet.dark.2}  |
+| selected-foreground    | #5535dc   | {primitive.violet.light.11} | #a899ff   | {primitive.violet.dark.11} |
 | destructive            | #c4282d   | {primitive.red.light.9}     | #c4282d   | {primitive.red.dark.9}     |
 | destructive-hover      | #ab2328   | {primitive.red.light.10}    | #ab2328   | {primitive.red.dark.10}    |
 | destructive-foreground | #ffffff   | {primitive.white}           | #ffffff   | {primitive.white}          |
@@ -211,7 +212,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | type-requirement | #6e5ce6 | {primitive.category.violet}    | #6e5ce6 | {primitive.category.violet}    |
 | type-defect      | #e5484d | {primitive.category.crimson}   | #e5484d | {primitive.category.crimson}   |
 | type-task        | #2a5bc7 | {primitive.blue.light.9}       | #2a5bc7 | {primitive.blue.dark.9}        |
-| type-iteration   | #4b5bdc | {primitive.indigo.light.9}     | #4b5bdc | {primitive.indigo.dark.9}      |
+| type-iteration   | #4b5bdc | {primitive.category.indigo}    | #4b5bdc | {primitive.category.indigo}    |
 | type-version     | #c27c00 | {primitive.category.amber}     | #c27c00 | {primitive.category.amber}     |
 | type-topic       | #e0661a | {primitive.category.tangerine} | #e0661a | {primitive.category.tangerine} |
 | type-chart       | #2fa362 | {primitive.category.jade}      | #2fa362 | {primitive.category.jade}      |
@@ -222,9 +223,9 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | Role                | Light   | Light alias                | Dark    | Dark alias                 |
 | ------------------- | ------- | -------------------------- | ------- | -------------------------- |
 | table-row-hover     | #f4f5f7 | {primitive.gray.light.3}   | #1c1f25 | {primitive.gray.dark.4}    |
-| table-row-selected  | #f3f5fe | {primitive.indigo.light.2} | #1d2140 | {primitive.indigo.dark.2}  |
+| table-row-selected  | #f7f5ff | {primitive.violet.light.2} | #221e3d | {primitive.violet.dark.2}  |
 | timeline-nonworking | #f4f5f7 | {primitive.gray.light.3}   | #131519 | {primitive.gray.dark.2}    |
-| timeline-today      | #4b5bdc | {primitive.indigo.light.9} | #9aa5ff | {primitive.indigo.dark.11} |
+| timeline-today      | #684aff | {primitive.violet.light.9} | #a899ff | {primitive.violet.dark.11} |
 | timeline-link       | #868d98 | {primitive.gray.light.9}   | #6b7280 | {primitive.gray.dark.9}    |
 | timeline-critical   | #c4282d | {primitive.red.light.9}    | #ff9f9f | {primitive.red.dark.11}    |
 | timeline-bar        | #f7f8fa | {primitive.gray.light.2}   | #1e2127 | {primitive.gray.dark.5}    |
@@ -365,7 +366,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on popover                        | light | 16.3555 | 4.5       | Pass   |
 | foreground on sunken                         | light | 15.7865 | 4.5       | Pass   |
 | foreground on table-row-hover                | light | 14.9931 | 4.5       | Pass   |
-| foreground on table-row-selected             | light | 15.0339 | 4.5       | Pass   |
+| foreground on table-row-selected             | light | 15.1560 | 4.5       | Pass   |
 | foreground on shell                          | light | 14.9931 | 4.5       | Pass   |
 | foreground on shell-hover                    | light | 14.0709 | 4.5       | Pass   |
 | foreground on sidebar                        | light | 16.3555 | 4.5       | Pass   |
@@ -375,34 +376,34 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on muted                          | light | 14.4813 | 4.5       | Pass   |
 | foreground on muted-hover                    | light | 14.0709 | 4.5       | Pass   |
 | foreground on option-yellow-subtle           | light | 14.6677 | 4.5       | Pass   |
-| foreground on selected                       | light | 14.4223 | 4.5       | Pass   |
+| foreground on selected                       | light | 14.0171 | 4.5       | Pass   |
 | muted-foreground on background               | light | 5.7035  | 4.5       | Pass   |
 | muted-foreground on card                     | light | 6.0607  | 4.5       | Pass   |
 | muted-foreground on popover                  | light | 6.0607  | 4.5       | Pass   |
 | muted-foreground on sunken                   | light | 5.8498  | 4.5       | Pass   |
 | muted-foreground on table-row-hover          | light | 5.5558  | 4.5       | Pass   |
-| muted-foreground on table-row-selected       | light | 5.5709  | 4.5       | Pass   |
+| muted-foreground on table-row-selected       | light | 5.6162  | 4.5       | Pass   |
 | muted-foreground on shell                    | light | 5.5558  | 4.5       | Pass   |
 | muted-foreground on shell-hover              | light | 5.2141  | 4.5       | Pass   |
 | muted-foreground on sidebar                  | light | 6.0607  | 4.5       | Pass   |
 | muted-foreground on timeline-nonworking      | light | 5.5558  | 4.5       | Pass   |
 | muted-foreground on timeline-bar             | light | 5.7035  | 4.5       | Pass   |
 | muted-foreground on accent                   | light | 5.3662  | 4.5       | Pass   |
-| muted-foreground on selected                 | light | 5.3443  | 4.5       | Pass   |
-| muted-foreground on selected-hover           | light | 5.5709  | 4.5       | Pass   |
-| link on background                           | light | 7.2221  | 4.5       | Pass   |
-| link on card                                 | light | 7.6744  | 4.5       | Pass   |
-| link on popover                              | light | 7.6744  | 4.5       | Pass   |
-| link on sunken                               | light | 7.4074  | 4.5       | Pass   |
-| link on table-row-hover                      | light | 7.0352  | 4.5       | Pass   |
-| link on table-row-selected                   | light | 7.0543  | 4.5       | Pass   |
-| link on selected                             | light | 6.7673  | 4.5       | Pass   |
-| selected-foreground on background            | light | 7.2221  | 4.5       | Pass   |
-| selected-foreground on card                  | light | 7.6744  | 4.5       | Pass   |
-| selected-foreground on popover               | light | 7.6744  | 4.5       | Pass   |
-| selected-foreground on sunken                | light | 7.4074  | 4.5       | Pass   |
-| selected-foreground on table-row-hover       | light | 7.0352  | 4.5       | Pass   |
-| selected-foreground on table-row-selected    | light | 7.0543  | 4.5       | Pass   |
+| muted-foreground on selected                 | light | 5.1941  | 4.5       | Pass   |
+| muted-foreground on selected-hover           | light | 5.6162  | 4.5       | Pass   |
+| link on background                           | light | 6.7472  | 4.5       | Pass   |
+| link on card                                 | light | 7.1698  | 4.5       | Pass   |
+| link on popover                              | light | 7.1698  | 4.5       | Pass   |
+| link on sunken                               | light | 6.9203  | 4.5       | Pass   |
+| link on table-row-hover                      | light | 6.5725  | 4.5       | Pass   |
+| link on table-row-selected                   | light | 6.6439  | 4.5       | Pass   |
+| link on selected                             | light | 6.1447  | 4.5       | Pass   |
+| selected-foreground on background            | light | 6.7472  | 4.5       | Pass   |
+| selected-foreground on card                  | light | 7.1698  | 4.5       | Pass   |
+| selected-foreground on popover               | light | 7.1698  | 4.5       | Pass   |
+| selected-foreground on sunken                | light | 6.9203  | 4.5       | Pass   |
+| selected-foreground on table-row-hover       | light | 6.5725  | 4.5       | Pass   |
+| selected-foreground on table-row-selected    | light | 6.6439  | 4.5       | Pass   |
 | placeholder on background                    | light | 4.5659  | 4.5       | Pass   |
 | placeholder on card                          | light | 4.8519  | 4.5       | Pass   |
 | placeholder on popover                       | light | 4.8519  | 4.5       | Pass   |
@@ -412,8 +413,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on muted                    | light | 6.3183  | 4.5       | Pass   |
 | destructive-text on muted-hover              | light | 6.1393  | 4.5       | Pass   |
 | destructive-text on option-yellow-subtle     | light | 6.3997  | 4.5       | Pass   |
-| card-foreground on selected                  | light | 14.4223 | 4.5       | Pass   |
-| card-foreground on selected-hover            | light | 15.0339 | 4.5       | Pass   |
+| card-foreground on selected                  | light | 14.0171 | 4.5       | Pass   |
+| card-foreground on selected-hover            | light | 15.1560 | 4.5       | Pass   |
 | card on foreground                           | light | 16.3555 | 4.5       | Pass   |
 | option-foreground on option-gray             | light | 6.0607  | 4.5       | Pass   |
 | option-foreground on option-blue             | light | 6.1411  | 4.5       | Pass   |
@@ -428,42 +429,42 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | input on popover                             | light | 3.3455  | 3         | Pass   |
 | input on sunken                              | light | 3.2291  | 3         | Pass   |
 | input on table-row-hover                     | light | 3.0668  | 3         | Pass   |
-| input on table-row-selected                  | light | 3.0752  | 3         | Pass   |
+| input on table-row-selected                  | light | 3.1002  | 3         | Pass   |
 | option-yellow-text on card                   | light | 7.1442  | 3         | Pass   |
-| selected-foreground on border                | light | 6.0849  | 3         | Pass   |
-| selected-foreground on muted                 | light | 6.7950  | 3         | Pass   |
-| selected-foreground on muted-hover           | light | 6.6024  | 3         | Pass   |
-| selected-foreground on accent                | light | 6.7950  | 3         | Pass   |
+| selected-foreground on border                | light | 5.6848  | 3         | Pass   |
+| selected-foreground on muted                 | light | 6.3482  | 3         | Pass   |
+| selected-foreground on muted-hover           | light | 6.1682  | 3         | Pass   |
+| selected-foreground on accent                | light | 6.3482  | 3         | Pass   |
 | faint-foreground on background               | light | 4.5659  | 3         | Pass   |
 | faint-foreground on card                     | light | 4.8519  | 3         | Pass   |
 | faint-foreground on popover                  | light | 4.8519  | 3         | Pass   |
 | faint-foreground on sunken                   | light | 4.6831  | 3         | Pass   |
 | faint-foreground on table-row-hover          | light | 4.4477  | 3         | Pass   |
-| faint-foreground on table-row-selected       | light | 4.4598  | 3         | Pass   |
+| faint-foreground on table-row-selected       | light | 4.4960  | 3         | Pass   |
 | faint-foreground on sidebar                  | light | 4.8519  | 3         | Pass   |
 | faint-foreground on accent                   | light | 4.2959  | 3         | Pass   |
-| ring on background                           | light | 5.1611  | 3         | Pass   |
-| ring on card                                 | light | 5.4844  | 3         | Pass   |
-| ring on popover                              | light | 5.4844  | 3         | Pass   |
-| ring on sunken                               | light | 5.2935  | 3         | Pass   |
-| ring on table-row-hover                      | light | 5.0275  | 3         | Pass   |
-| ring on table-row-selected                   | light | 5.0412  | 3         | Pass   |
-| ring on shell                                | light | 5.0275  | 3         | Pass   |
-| ring on shell-hover                          | light | 4.7183  | 3         | Pass   |
-| ring on sidebar                              | light | 5.4844  | 3         | Pass   |
-| ring on timeline-nonworking                  | light | 5.0275  | 3         | Pass   |
-| ring on timeline-bar                         | light | 5.1611  | 3         | Pass   |
-| ring on accent                               | light | 4.8559  | 3         | Pass   |
-| ring on muted                                | light | 4.8559  | 3         | Pass   |
-| ring on option-yellow-subtle                 | light | 4.9184  | 3         | Pass   |
-| ring on selected                             | light | 4.8361  | 3         | Pass   |
-| ring on selected-hover                       | light | 5.0412  | 3         | Pass   |
+| ring on background                           | light | 4.9256  | 3         | Pass   |
+| ring on card                                 | light | 5.2341  | 3         | Pass   |
+| ring on popover                              | light | 5.2341  | 3         | Pass   |
+| ring on sunken                               | light | 5.0520  | 3         | Pass   |
+| ring on table-row-hover                      | light | 4.7981  | 3         | Pass   |
+| ring on table-row-selected                   | light | 4.8502  | 3         | Pass   |
+| ring on shell                                | light | 4.7981  | 3         | Pass   |
+| ring on shell-hover                          | light | 4.5030  | 3         | Pass   |
+| ring on sidebar                              | light | 5.2341  | 3         | Pass   |
+| ring on timeline-nonworking                  | light | 4.7981  | 3         | Pass   |
+| ring on timeline-bar                         | light | 4.9256  | 3         | Pass   |
+| ring on accent                               | light | 4.6343  | 3         | Pass   |
+| ring on muted                                | light | 4.6343  | 3         | Pass   |
+| ring on option-yellow-subtle                 | light | 4.6940  | 3         | Pass   |
+| ring on selected                             | light | 4.4858  | 3         | Pass   |
+| ring on selected-hover                       | light | 4.8502  | 3         | Pass   |
 | border-strong on background                  | light | 3.1483  | 3         | Pass   |
 | border-strong on card                        | light | 3.3455  | 3         | Pass   |
 | border-strong on popover                     | light | 3.3455  | 3         | Pass   |
 | border-strong on sunken                      | light | 3.2291  | 3         | Pass   |
 | border-strong on table-row-hover             | light | 3.0668  | 3         | Pass   |
-| border-strong on table-row-selected          | light | 3.0752  | 3         | Pass   |
+| border-strong on table-row-selected          | light | 3.1002  | 3         | Pass   |
 | border-strong on timeline-nonworking         | light | 3.0668  | 3         | Pass   |
 | border-strong on timeline-bar                | light | 3.1483  | 3         | Pass   |
 | scrollbar-thumb on background                | light | 3.1483  | 3         | Pass   |
@@ -471,7 +472,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb on popover                   | light | 3.3455  | 3         | Pass   |
 | scrollbar-thumb on sunken                    | light | 3.2291  | 3         | Pass   |
 | scrollbar-thumb on table-row-hover           | light | 3.0668  | 3         | Pass   |
-| scrollbar-thumb on table-row-selected        | light | 3.0752  | 3         | Pass   |
+| scrollbar-thumb on table-row-selected        | light | 3.1002  | 3         | Pass   |
 | scrollbar-thumb on timeline-nonworking       | light | 3.0668  | 3         | Pass   |
 | scrollbar-thumb on timeline-bar              | light | 3.1483  | 3         | Pass   |
 | scrollbar-thumb-hover on background          | light | 4.5659  | 3         | Pass   |
@@ -479,37 +480,42 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on popover             | light | 4.8519  | 3         | Pass   |
 | scrollbar-thumb-hover on sunken              | light | 4.6831  | 3         | Pass   |
 | scrollbar-thumb-hover on table-row-hover     | light | 4.4477  | 3         | Pass   |
-| scrollbar-thumb-hover on table-row-selected  | light | 4.4598  | 3         | Pass   |
+| scrollbar-thumb-hover on table-row-selected  | light | 4.4960  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | light | 4.4477  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | light | 4.5659  | 3         | Pass   |
-| primary on card                              | light | 5.4844  | 3         | Pass   |
-| primary on background                        | light | 5.1611  | 3         | Pass   |
-| primary on sunken                            | light | 5.2935  | 3         | Pass   |
+| primary on background                        | light | 4.9256  | 3         | Pass   |
+| primary on card                              | light | 5.2341  | 3         | Pass   |
+| primary on popover                           | light | 5.2341  | 3         | Pass   |
+| primary on sunken                            | light | 5.0520  | 3         | Pass   |
+| primary on table-row-hover                   | light | 4.7981  | 3         | Pass   |
+| primary on table-row-selected                | light | 4.8502  | 3         | Pass   |
+| primary on selected                          | light | 4.4858  | 3         | Pass   |
+| primary on selected-hover                    | light | 4.8502  | 3         | Pass   |
 | timeline-link on card                        | light | 3.3455  | 3         | Pass   |
 | timeline-link on sunken                      | light | 3.2291  | 3         | Pass   |
 | timeline-link on table-row-hover             | light | 3.0668  | 3         | Pass   |
-| timeline-link on table-row-selected          | light | 3.0752  | 3         | Pass   |
+| timeline-link on table-row-selected          | light | 3.1002  | 3         | Pass   |
 | timeline-link on timeline-nonworking         | light | 3.0668  | 3         | Pass   |
 | timeline-link on timeline-bar                | light | 3.1483  | 3         | Pass   |
 | timeline-critical on card                    | light | 5.6933  | 3         | Pass   |
 | timeline-critical on sunken                  | light | 5.4952  | 3         | Pass   |
 | timeline-critical on table-row-hover         | light | 5.2190  | 3         | Pass   |
-| timeline-critical on table-row-selected      | light | 5.2332  | 3         | Pass   |
+| timeline-critical on table-row-selected      | light | 5.2757  | 3         | Pass   |
 | timeline-critical on timeline-nonworking     | light | 5.2190  | 3         | Pass   |
 | timeline-critical on timeline-bar            | light | 5.3577  | 3         | Pass   |
-| timeline-today on card                       | light | 5.4844  | 3         | Pass   |
-| timeline-today on sunken                     | light | 5.2935  | 3         | Pass   |
-| timeline-today on table-row-hover            | light | 5.0275  | 3         | Pass   |
-| timeline-today on table-row-selected         | light | 5.0412  | 3         | Pass   |
-| timeline-today on timeline-nonworking        | light | 5.0275  | 3         | Pass   |
-| timeline-today on timeline-bar               | light | 5.1611  | 3         | Pass   |
+| timeline-today on card                       | light | 5.2341  | 3         | Pass   |
+| timeline-today on sunken                     | light | 5.0520  | 3         | Pass   |
+| timeline-today on table-row-hover            | light | 4.7981  | 3         | Pass   |
+| timeline-today on table-row-selected         | light | 4.8502  | 3         | Pass   |
+| timeline-today on timeline-nonworking        | light | 4.7981  | 3         | Pass   |
+| timeline-today on timeline-bar               | light | 4.9256  | 3         | Pass   |
 | invalid on background                        | light | 5.3577  | 3         | Pass   |
 | invalid on card                              | light | 5.6933  | 3         | Pass   |
 | invalid on popover                           | light | 5.6933  | 3         | Pass   |
 | invalid on sunken                            | light | 5.4952  | 3         | Pass   |
 | invalid on table-row-hover                   | light | 5.2190  | 3         | Pass   |
-| invalid on table-row-selected                | light | 5.2332  | 3         | Pass   |
-| invalid on selected                          | light | 5.0203  | 3         | Pass   |
+| invalid on table-row-selected                | light | 5.2757  | 3         | Pass   |
+| invalid on selected                          | light | 4.8793  | 3         | Pass   |
 | invalid on option-yellow-subtle              | light | 5.1058  | 3         | Pass   |
 | type-foreground on type-requirement          | light | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | light | 3.9137  | 3         | Pass   |
@@ -527,10 +533,10 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | accent-foreground on accent                  | light | 14.4813 | 4.5       | Pass   |
 | secondary-foreground on secondary            | light | 14.4813 | 4.5       | Pass   |
 | secondary-foreground on secondary-hover      | light | 14.0709 | 4.5       | Pass   |
-| primary-foreground on primary                | light | 5.4844  | 4.5       | Pass   |
-| primary-foreground on primary-hover          | light | 7.6744  | 4.5       | Pass   |
-| selected-foreground on selected              | light | 6.7673  | 4.5       | Pass   |
-| selected-foreground on selected-hover        | light | 7.0543  | 4.5       | Pass   |
+| primary-foreground on primary                | light | 5.2341  | 4.5       | Pass   |
+| primary-foreground on primary-hover          | light | 6.7992  | 4.5       | Pass   |
+| selected-foreground on selected              | light | 6.1447  | 4.5       | Pass   |
+| selected-foreground on selected-hover        | light | 6.6439  | 4.5       | Pass   |
 | destructive-foreground on destructive        | light | 5.6933  | 4.5       | Pass   |
 | destructive-foreground on destructive-hover  | light | 6.9938  | 4.5       | Pass   |
 | destructive-text on destructive-subtle       | light | 6.0354  | 4.5       | Pass   |
@@ -539,9 +545,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on popover                  | light | 7.1361  | 4.5       | Pass   |
 | destructive-text on sunken                   | light | 6.8878  | 4.5       | Pass   |
 | destructive-text on table-row-hover          | light | 6.5416  | 4.5       | Pass   |
-| destructive-text on table-row-selected       | light | 6.5594  | 4.5       | Pass   |
-| destructive-text on selected                 | light | 6.2926  | 4.5       | Pass   |
-| destructive-text on selected-hover           | light | 6.5594  | 4.5       | Pass   |
+| destructive-text on table-row-selected       | light | 6.6127  | 4.5       | Pass   |
+| destructive-text on selected                 | light | 6.1158  | 4.5       | Pass   |
+| destructive-text on selected-hover           | light | 6.6127  | 4.5       | Pass   |
 | warning-foreground on warning                | light | 4.7954  | 4.5       | Pass   |
 | warning-text on warning-subtle               | light | 5.3336  | 4.5       | Pass   |
 | warning-text on background                   | light | 5.7128  | 4.5       | Pass   |
@@ -549,9 +555,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | warning-text on popover                      | light | 6.0707  | 4.5       | Pass   |
 | warning-text on sunken                       | light | 5.8594  | 4.5       | Pass   |
 | warning-text on table-row-hover              | light | 5.5650  | 4.5       | Pass   |
-| warning-text on table-row-selected           | light | 5.5801  | 4.5       | Pass   |
-| warning-text on selected                     | light | 5.3531  | 4.5       | Pass   |
-| warning-text on selected-hover               | light | 5.5801  | 4.5       | Pass   |
+| warning-text on table-row-selected           | light | 5.6254  | 4.5       | Pass   |
+| warning-text on selected                     | light | 5.2027  | 4.5       | Pass   |
+| warning-text on selected-hover               | light | 5.6254  | 4.5       | Pass   |
 | success-foreground on success                | light | 5.3758  | 4.5       | Pass   |
 | success-text on success-subtle               | light | 5.7578  | 4.5       | Pass   |
 | success-text on background                   | light | 6.1385  | 4.5       | Pass   |
@@ -559,9 +565,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | success-text on popover                      | light | 6.5230  | 4.5       | Pass   |
 | success-text on sunken                       | light | 6.2960  | 4.5       | Pass   |
 | success-text on table-row-hover              | light | 5.9796  | 4.5       | Pass   |
-| success-text on table-row-selected           | light | 5.9959  | 4.5       | Pass   |
-| success-text on selected                     | light | 5.7520  | 4.5       | Pass   |
-| success-text on selected-hover               | light | 5.9959  | 4.5       | Pass   |
+| success-text on table-row-selected           | light | 6.0446  | 4.5       | Pass   |
+| success-text on selected                     | light | 5.5904  | 4.5       | Pass   |
+| success-text on selected-hover               | light | 6.0446  | 4.5       | Pass   |
 | info-foreground on info                      | light | 6.1411  | 4.5       | Pass   |
 | info-text on info-subtle                     | light | 6.5004  | 4.5       | Pass   |
 | info-text on background                      | light | 7.0887  | 4.5       | Pass   |
@@ -569,9 +575,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | info-text on popover                         | light | 7.5327  | 4.5       | Pass   |
 | info-text on sunken                          | light | 7.2706  | 4.5       | Pass   |
 | info-text on table-row-hover                 | light | 6.9052  | 4.5       | Pass   |
-| info-text on table-row-selected              | light | 6.9240  | 4.5       | Pass   |
-| info-text on selected                        | light | 6.6423  | 4.5       | Pass   |
-| info-text on selected-hover                  | light | 6.9240  | 4.5       | Pass   |
+| info-text on table-row-selected              | light | 6.9802  | 4.5       | Pass   |
+| info-text on selected                        | light | 6.4557  | 4.5       | Pass   |
+| info-text on selected-hover                  | light | 6.9802  | 4.5       | Pass   |
 | option-gray-text on option-gray-subtle       | light | 5.3662  | 4.5       | Pass   |
 | option-blue-text on option-blue-subtle       | light | 6.5004  | 4.5       | Pass   |
 | option-green-text on option-green-subtle     | light | 5.7578  | 4.5       | Pass   |
@@ -591,7 +597,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on popover                        | dark  | 13.3904 | 4.5       | Pass   |
 | foreground on sunken                         | dark  | 13.7058 | 4.5       | Pass   |
 | foreground on table-row-hover                | dark  | 13.7058 | 4.5       | Pass   |
-| foreground on table-row-selected             | dark  | 12.9742 | 4.5       | Pass   |
+| foreground on table-row-selected             | dark  | 13.1972 | 4.5       | Pass   |
 | foreground on shell                          | dark  | 15.6885 | 4.5       | Pass   |
 | foreground on shell-hover                    | dark  | 13.7058 | 4.5       | Pass   |
 | foreground on sidebar                        | dark  | 14.5993 | 4.5       | Pass   |
@@ -601,34 +607,34 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on muted                          | dark  | 12.5738 | 4.5       | Pass   |
 | foreground on muted-hover                    | dark  | 11.3166 | 4.5       | Pass   |
 | foreground on option-yellow-subtle           | dark  | 11.9023 | 4.5       | Pass   |
-| foreground on selected                       | dark  | 11.8294 | 4.5       | Pass   |
+| foreground on selected                       | dark  | 11.6734 | 4.5       | Pass   |
 | muted-foreground on background               | dark  | 7.0215  | 4.5       | Pass   |
 | muted-foreground on card                     | dark  | 6.7555  | 4.5       | Pass   |
 | muted-foreground on popover                  | dark  | 6.1962  | 4.5       | Pass   |
 | muted-foreground on sunken                   | dark  | 6.3421  | 4.5       | Pass   |
 | muted-foreground on table-row-hover          | dark  | 6.3421  | 4.5       | Pass   |
-| muted-foreground on table-row-selected       | dark  | 6.0035  | 4.5       | Pass   |
+| muted-foreground on table-row-selected       | dark  | 6.1067  | 4.5       | Pass   |
 | muted-foreground on shell                    | dark  | 7.2595  | 4.5       | Pass   |
 | muted-foreground on shell-hover              | dark  | 6.3421  | 4.5       | Pass   |
 | muted-foreground on sidebar                  | dark  | 6.7555  | 4.5       | Pass   |
 | muted-foreground on timeline-nonworking      | dark  | 7.0215  | 4.5       | Pass   |
 | muted-foreground on timeline-bar             | dark  | 6.1962  | 4.5       | Pass   |
 | muted-foreground on accent                   | dark  | 5.8183  | 4.5       | Pass   |
-| muted-foreground on selected                 | dark  | 5.4738  | 4.5       | Pass   |
-| muted-foreground on selected-hover           | dark  | 6.0035  | 4.5       | Pass   |
-| link on background                           | dark  | 8.0071  | 4.5       | Pass   |
-| link on card                                 | dark  | 7.7037  | 4.5       | Pass   |
-| link on popover                              | dark  | 7.0659  | 4.5       | Pass   |
-| link on sunken                               | dark  | 7.2323  | 4.5       | Pass   |
-| link on table-row-hover                      | dark  | 7.2323  | 4.5       | Pass   |
-| link on table-row-selected                   | dark  | 6.8462  | 4.5       | Pass   |
-| link on selected                             | dark  | 6.2421  | 4.5       | Pass   |
-| selected-foreground on background            | dark  | 8.0071  | 4.5       | Pass   |
-| selected-foreground on card                  | dark  | 7.7037  | 4.5       | Pass   |
-| selected-foreground on popover               | dark  | 7.0659  | 4.5       | Pass   |
-| selected-foreground on sunken                | dark  | 7.2323  | 4.5       | Pass   |
-| selected-foreground on table-row-hover       | dark  | 7.2323  | 4.5       | Pass   |
-| selected-foreground on table-row-selected    | dark  | 6.8462  | 4.5       | Pass   |
+| muted-foreground on selected                 | dark  | 5.4016  | 4.5       | Pass   |
+| muted-foreground on selected-hover           | dark  | 6.1067  | 4.5       | Pass   |
+| link on background                           | dark  | 7.5418  | 4.5       | Pass   |
+| link on card                                 | dark  | 7.2561  | 4.5       | Pass   |
+| link on popover                              | dark  | 6.6553  | 4.5       | Pass   |
+| link on sunken                               | dark  | 6.8120  | 4.5       | Pass   |
+| link on table-row-hover                      | dark  | 6.8120  | 4.5       | Pass   |
+| link on table-row-selected                   | dark  | 6.5592  | 4.5       | Pass   |
+| link on selected                             | dark  | 5.8019  | 4.5       | Pass   |
+| selected-foreground on background            | dark  | 7.5418  | 4.5       | Pass   |
+| selected-foreground on card                  | dark  | 7.2561  | 4.5       | Pass   |
+| selected-foreground on popover               | dark  | 6.6553  | 4.5       | Pass   |
+| selected-foreground on sunken                | dark  | 6.8120  | 4.5       | Pass   |
+| selected-foreground on table-row-hover       | dark  | 6.8120  | 4.5       | Pass   |
+| selected-foreground on table-row-selected    | dark  | 6.5592  | 4.5       | Pass   |
 | placeholder on background                    | dark  | 5.3920  | 4.5       | Pass   |
 | placeholder on card                          | dark  | 5.1878  | 4.5       | Pass   |
 | placeholder on popover                       | dark  | 4.7582  | 4.5       | Pass   |
@@ -638,8 +644,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on muted                    | dark  | 7.7253  | 4.5       | Pass   |
 | destructive-text on muted-hover              | dark  | 6.9528  | 4.5       | Pass   |
 | destructive-text on option-yellow-subtle     | dark  | 7.3127  | 4.5       | Pass   |
-| card-foreground on selected                  | dark  | 11.8294 | 4.5       | Pass   |
-| card-foreground on selected-hover            | dark  | 12.9742 | 4.5       | Pass   |
+| card-foreground on selected                  | dark  | 11.6734 | 4.5       | Pass   |
+| card-foreground on selected-hover            | dark  | 13.1972 | 4.5       | Pass   |
 | card on foreground                           | dark  | 14.5993 | 4.5       | Pass   |
 | option-foreground on option-gray             | dark  | 4.8345  | 4.5       | Pass   |
 | option-foreground on option-blue             | dark  | 6.1411  | 4.5       | Pass   |
@@ -654,42 +660,42 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | input on popover                             | dark  | 3.3361  | 3         | Pass   |
 | input on sunken                              | dark  | 3.4147  | 3         | Pass   |
 | input on table-row-hover                     | dark  | 3.4147  | 3         | Pass   |
-| input on table-row-selected                  | dark  | 3.2324  | 3         | Pass   |
+| input on table-row-selected                  | dark  | 3.2880  | 3         | Pass   |
 | option-yellow-text on card                   | dark  | 10.8885 | 3         | Pass   |
-| selected-foreground on border                | dark  | 5.9715  | 3         | Pass   |
-| selected-foreground on muted                 | dark  | 6.6350  | 3         | Pass   |
-| selected-foreground on muted-hover           | dark  | 5.9715  | 3         | Pass   |
-| selected-foreground on accent                | dark  | 6.6350  | 3         | Pass   |
+| selected-foreground on border                | dark  | 5.6245  | 3         | Pass   |
+| selected-foreground on muted                 | dark  | 6.2494  | 3         | Pass   |
+| selected-foreground on muted-hover           | dark  | 5.6245  | 3         | Pass   |
+| selected-foreground on accent                | dark  | 6.2494  | 3         | Pass   |
 | faint-foreground on background               | dark  | 3.7805  | 3         | Pass   |
 | faint-foreground on card                     | dark  | 3.6373  | 3         | Pass   |
 | faint-foreground on popover                  | dark  | 3.3361  | 3         | Pass   |
 | faint-foreground on sunken                   | dark  | 3.4147  | 3         | Pass   |
 | faint-foreground on table-row-hover          | dark  | 3.4147  | 3         | Pass   |
-| faint-foreground on table-row-selected       | dark  | 3.2324  | 3         | Pass   |
+| faint-foreground on table-row-selected       | dark  | 3.2880  | 3         | Pass   |
 | faint-foreground on sidebar                  | dark  | 3.6373  | 3         | Pass   |
 | faint-foreground on accent                   | dark  | 3.1327  | 3         | Pass   |
-| ring on background                           | dark  | 8.0071  | 3         | Pass   |
-| ring on card                                 | dark  | 7.7037  | 3         | Pass   |
-| ring on popover                              | dark  | 7.0659  | 3         | Pass   |
-| ring on sunken                               | dark  | 7.2323  | 3         | Pass   |
-| ring on table-row-hover                      | dark  | 7.2323  | 3         | Pass   |
-| ring on table-row-selected                   | dark  | 6.8462  | 3         | Pass   |
-| ring on shell                                | dark  | 8.2785  | 3         | Pass   |
-| ring on shell-hover                          | dark  | 7.2323  | 3         | Pass   |
-| ring on sidebar                              | dark  | 7.7037  | 3         | Pass   |
-| ring on timeline-nonworking                  | dark  | 8.0071  | 3         | Pass   |
-| ring on timeline-bar                         | dark  | 7.0659  | 3         | Pass   |
-| ring on accent                               | dark  | 6.6350  | 3         | Pass   |
-| ring on muted                                | dark  | 6.6350  | 3         | Pass   |
-| ring on option-yellow-subtle                 | dark  | 6.2806  | 3         | Pass   |
-| ring on selected                             | dark  | 6.2421  | 3         | Pass   |
-| ring on selected-hover                       | dark  | 6.8462  | 3         | Pass   |
+| ring on background                           | dark  | 7.5418  | 3         | Pass   |
+| ring on card                                 | dark  | 7.2561  | 3         | Pass   |
+| ring on popover                              | dark  | 6.6553  | 3         | Pass   |
+| ring on sunken                               | dark  | 6.8120  | 3         | Pass   |
+| ring on table-row-hover                      | dark  | 6.8120  | 3         | Pass   |
+| ring on table-row-selected                   | dark  | 6.5592  | 3         | Pass   |
+| ring on shell                                | dark  | 7.7974  | 3         | Pass   |
+| ring on shell-hover                          | dark  | 6.8120  | 3         | Pass   |
+| ring on sidebar                              | dark  | 7.2561  | 3         | Pass   |
+| ring on timeline-nonworking                  | dark  | 7.5418  | 3         | Pass   |
+| ring on timeline-bar                         | dark  | 6.6553  | 3         | Pass   |
+| ring on accent                               | dark  | 6.2494  | 3         | Pass   |
+| ring on muted                                | dark  | 6.2494  | 3         | Pass   |
+| ring on option-yellow-subtle                 | dark  | 5.9157  | 3         | Pass   |
+| ring on selected                             | dark  | 5.8019  | 3         | Pass   |
+| ring on selected-hover                       | dark  | 6.5592  | 3         | Pass   |
 | border-strong on background                  | dark  | 3.7805  | 3         | Pass   |
 | border-strong on card                        | dark  | 3.6373  | 3         | Pass   |
 | border-strong on popover                     | dark  | 3.3361  | 3         | Pass   |
 | border-strong on sunken                      | dark  | 3.4147  | 3         | Pass   |
 | border-strong on table-row-hover             | dark  | 3.4147  | 3         | Pass   |
-| border-strong on table-row-selected          | dark  | 3.2324  | 3         | Pass   |
+| border-strong on table-row-selected          | dark  | 3.2880  | 3         | Pass   |
 | border-strong on timeline-nonworking         | dark  | 3.7805  | 3         | Pass   |
 | border-strong on timeline-bar                | dark  | 3.3361  | 3         | Pass   |
 | scrollbar-thumb on background                | dark  | 3.7805  | 3         | Pass   |
@@ -697,7 +703,7 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb on popover                   | dark  | 3.3361  | 3         | Pass   |
 | scrollbar-thumb on sunken                    | dark  | 3.4147  | 3         | Pass   |
 | scrollbar-thumb on table-row-hover           | dark  | 3.4147  | 3         | Pass   |
-| scrollbar-thumb on table-row-selected        | dark  | 3.2324  | 3         | Pass   |
+| scrollbar-thumb on table-row-selected        | dark  | 3.2880  | 3         | Pass   |
 | scrollbar-thumb on timeline-nonworking       | dark  | 3.7805  | 3         | Pass   |
 | scrollbar-thumb on timeline-bar              | dark  | 3.3361  | 3         | Pass   |
 | scrollbar-thumb-hover on background          | dark  | 5.3920  | 3         | Pass   |
@@ -705,37 +711,42 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | scrollbar-thumb-hover on popover             | dark  | 4.7582  | 3         | Pass   |
 | scrollbar-thumb-hover on sunken              | dark  | 4.8703  | 3         | Pass   |
 | scrollbar-thumb-hover on table-row-hover     | dark  | 4.8703  | 3         | Pass   |
-| scrollbar-thumb-hover on table-row-selected  | dark  | 4.6103  | 3         | Pass   |
+| scrollbar-thumb-hover on table-row-selected  | dark  | 4.6896  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-nonworking | dark  | 5.3920  | 3         | Pass   |
 | scrollbar-thumb-hover on timeline-bar        | dark  | 4.7582  | 3         | Pass   |
-| primary on card                              | dark  | 3.2063  | 3         | Pass   |
-| primary on background                        | dark  | 3.3325  | 3         | Pass   |
-| primary on sunken                            | dark  | 3.0101  | 3         | Pass   |
+| primary on background                        | dark  | 3.9018  | 3         | Pass   |
+| primary on card                              | dark  | 3.7540  | 3         | Pass   |
+| primary on popover                           | dark  | 3.4432  | 3         | Pass   |
+| primary on sunken                            | dark  | 3.5243  | 3         | Pass   |
+| primary on table-row-hover                   | dark  | 3.5243  | 3         | Pass   |
+| primary on table-row-selected                | dark  | 3.3935  | 3         | Pass   |
+| primary on selected                          | dark  | 3.0017  | 3         | Pass   |
+| primary on selected-hover                    | dark  | 3.3935  | 3         | Pass   |
 | timeline-link on card                        | dark  | 3.6373  | 3         | Pass   |
 | timeline-link on sunken                      | dark  | 3.4147  | 3         | Pass   |
 | timeline-link on table-row-hover             | dark  | 3.4147  | 3         | Pass   |
-| timeline-link on table-row-selected          | dark  | 3.2324  | 3         | Pass   |
+| timeline-link on table-row-selected          | dark  | 3.2880  | 3         | Pass   |
 | timeline-link on timeline-nonworking         | dark  | 3.7805  | 3         | Pass   |
 | timeline-link on timeline-bar                | dark  | 3.3361  | 3         | Pass   |
 | timeline-critical on card                    | dark  | 8.9697  | 3         | Pass   |
 | timeline-critical on sunken                  | dark  | 8.4207  | 3         | Pass   |
 | timeline-critical on table-row-hover         | dark  | 8.4207  | 3         | Pass   |
-| timeline-critical on table-row-selected      | dark  | 7.9712  | 3         | Pass   |
+| timeline-critical on table-row-selected      | dark  | 8.1083  | 3         | Pass   |
 | timeline-critical on timeline-nonworking     | dark  | 9.3229  | 3         | Pass   |
 | timeline-critical on timeline-bar            | dark  | 8.2270  | 3         | Pass   |
-| timeline-today on card                       | dark  | 7.7037  | 3         | Pass   |
-| timeline-today on sunken                     | dark  | 7.2323  | 3         | Pass   |
-| timeline-today on table-row-hover            | dark  | 7.2323  | 3         | Pass   |
-| timeline-today on table-row-selected         | dark  | 6.8462  | 3         | Pass   |
-| timeline-today on timeline-nonworking        | dark  | 8.0071  | 3         | Pass   |
-| timeline-today on timeline-bar               | dark  | 7.0659  | 3         | Pass   |
+| timeline-today on card                       | dark  | 7.2561  | 3         | Pass   |
+| timeline-today on sunken                     | dark  | 6.8120  | 3         | Pass   |
+| timeline-today on table-row-hover            | dark  | 6.8120  | 3         | Pass   |
+| timeline-today on table-row-selected         | dark  | 6.5592  | 3         | Pass   |
+| timeline-today on timeline-nonworking        | dark  | 7.5418  | 3         | Pass   |
+| timeline-today on timeline-bar               | dark  | 6.6553  | 3         | Pass   |
 | invalid on background                        | dark  | 9.3229  | 3         | Pass   |
 | invalid on card                              | dark  | 8.9697  | 3         | Pass   |
 | invalid on popover                           | dark  | 8.2270  | 3         | Pass   |
 | invalid on sunken                            | dark  | 8.4207  | 3         | Pass   |
 | invalid on table-row-hover                   | dark  | 8.4207  | 3         | Pass   |
-| invalid on table-row-selected                | dark  | 7.9712  | 3         | Pass   |
-| invalid on selected                          | dark  | 7.2679  | 3         | Pass   |
+| invalid on table-row-selected                | dark  | 8.1083  | 3         | Pass   |
+| invalid on selected                          | dark  | 7.1721  | 3         | Pass   |
 | invalid on option-yellow-subtle              | dark  | 7.3127  | 3         | Pass   |
 | type-foreground on type-requirement          | dark  | 4.8426  | 3         | Pass   |
 | type-foreground on type-defect               | dark  | 3.9137  | 3         | Pass   |
@@ -753,10 +764,10 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | accent-foreground on accent                  | dark  | 12.5738 | 4.5       | Pass   |
 | secondary-foreground on secondary            | dark  | 12.5738 | 4.5       | Pass   |
 | secondary-foreground on secondary-hover      | dark  | 11.3166 | 4.5       | Pass   |
-| primary-foreground on primary                | dark  | 5.4844  | 4.5       | Pass   |
-| primary-foreground on primary-hover          | dark  | 6.3451  | 4.5       | Pass   |
-| selected-foreground on selected              | dark  | 6.2421  | 4.5       | Pass   |
-| selected-foreground on selected-hover        | dark  | 6.8462  | 4.5       | Pass   |
+| primary-foreground on primary                | dark  | 4.6842  | 4.5       | Pass   |
+| primary-foreground on primary-hover          | dark  | 6.7992  | 4.5       | Pass   |
+| selected-foreground on selected              | dark  | 5.8019  | 4.5       | Pass   |
+| selected-foreground on selected-hover        | dark  | 6.5592  | 4.5       | Pass   |
 | destructive-foreground on destructive        | dark  | 5.6933  | 4.5       | Pass   |
 | destructive-foreground on destructive-hover  | dark  | 6.9938  | 4.5       | Pass   |
 | destructive-text on destructive-subtle       | dark  | 7.8381  | 4.5       | Pass   |
@@ -765,9 +776,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | destructive-text on popover                  | dark  | 8.2270  | 4.5       | Pass   |
 | destructive-text on sunken                   | dark  | 8.4207  | 4.5       | Pass   |
 | destructive-text on table-row-hover          | dark  | 8.4207  | 4.5       | Pass   |
-| destructive-text on table-row-selected       | dark  | 7.9712  | 4.5       | Pass   |
-| destructive-text on selected                 | dark  | 7.2679  | 4.5       | Pass   |
-| destructive-text on selected-hover           | dark  | 7.9712  | 4.5       | Pass   |
+| destructive-text on table-row-selected       | dark  | 8.1083  | 4.5       | Pass   |
+| destructive-text on selected                 | dark  | 7.1721  | 4.5       | Pass   |
+| destructive-text on selected-hover           | dark  | 8.1083  | 4.5       | Pass   |
 | warning-foreground on warning                | dark  | 4.7954  | 4.5       | Pass   |
 | warning-text on warning-subtle               | dark  | 7.8337  | 4.5       | Pass   |
 | warning-text on background                   | dark  | 9.9988  | 4.5       | Pass   |
@@ -775,9 +786,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | warning-text on popover                      | dark  | 8.8235  | 4.5       | Pass   |
 | warning-text on sunken                       | dark  | 9.0313  | 4.5       | Pass   |
 | warning-text on table-row-hover              | dark  | 9.0313  | 4.5       | Pass   |
-| warning-text on table-row-selected           | dark  | 8.5492  | 4.5       | Pass   |
-| warning-text on selected                     | dark  | 7.7948  | 4.5       | Pass   |
-| warning-text on selected-hover               | dark  | 8.5492  | 4.5       | Pass   |
+| warning-text on table-row-selected           | dark  | 8.6961  | 4.5       | Pass   |
+| warning-text on selected                     | dark  | 7.6920  | 4.5       | Pass   |
+| warning-text on selected-hover               | dark  | 8.6961  | 4.5       | Pass   |
 | success-foreground on success                | dark  | 5.3758  | 4.5       | Pass   |
 | success-text on success-subtle               | dark  | 8.2479  | 4.5       | Pass   |
 | success-text on background                   | dark  | 10.5842 | 4.5       | Pass   |
@@ -785,9 +796,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | success-text on popover                      | dark  | 9.3401  | 4.5       | Pass   |
 | success-text on sunken                       | dark  | 9.5600  | 4.5       | Pass   |
 | success-text on table-row-hover              | dark  | 9.5600  | 4.5       | Pass   |
-| success-text on table-row-selected           | dark  | 9.0497  | 4.5       | Pass   |
-| success-text on selected                     | dark  | 8.2512  | 4.5       | Pass   |
-| success-text on selected-hover               | dark  | 9.0497  | 4.5       | Pass   |
+| success-text on table-row-selected           | dark  | 9.2053  | 4.5       | Pass   |
+| success-text on selected                     | dark  | 8.1424  | 4.5       | Pass   |
+| success-text on selected-hover               | dark  | 9.2053  | 4.5       | Pass   |
 | info-foreground on info                      | dark  | 6.1411  | 4.5       | Pass   |
 | info-text on info-subtle                     | dark  | 7.3972  | 4.5       | Pass   |
 | info-text on background                      | dark  | 9.6353  | 4.5       | Pass   |
@@ -795,9 +806,9 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | info-text on popover                         | dark  | 8.5027  | 4.5       | Pass   |
 | info-text on sunken                          | dark  | 8.7030  | 4.5       | Pass   |
 | info-text on table-row-hover                 | dark  | 8.7030  | 4.5       | Pass   |
-| info-text on table-row-selected              | dark  | 8.2384  | 4.5       | Pass   |
-| info-text on selected                        | dark  | 7.5115  | 4.5       | Pass   |
-| info-text on selected-hover                  | dark  | 8.2384  | 4.5       | Pass   |
+| info-text on table-row-selected              | dark  | 8.3800  | 4.5       | Pass   |
+| info-text on selected                        | dark  | 7.4124  | 4.5       | Pass   |
+| info-text on selected-hover                  | dark  | 8.3800  | 4.5       | Pass   |
 | option-gray-text on option-gray-subtle       | dark  | 6.3421  | 4.5       | Pass   |
 | option-blue-text on option-blue-subtle       | dark  | 7.3972  | 4.5       | Pass   |
 | option-green-text on option-green-subtle     | dark  | 8.2479  | 4.5       | Pass   |

@@ -150,7 +150,7 @@ The caller owns everything else through these props.
 
 Provide `tree` for hierarchical windows so semantics persist when the rendered rows contain only top-level leaves. The leading column combines selection and the optional one-based display number. The caller supplies the header, number and badge formatters, separate count labels with plural forms, and all resize menu labels. The title stays pinned after the leading column, followed by any other explicitly pinned columns.
 
-The leading column uses compact padding and a select-all checkbox named by `selectAllLabel`. It is at least 40 px wide. A measured sample includes the checkbox slot, gap, padding and the largest row number formatted by the caller. This width also accounts for the divider and pixel rounding. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
+The leading column uses compact padding and a select-all checkbox named by `selectAllLabel`. It is at least 40 px wide. The row number and the checkbox share one slot, so nothing moves when one replaces the other. The slot is as wide as the checkbox or the largest row number formatted by the caller, whichever is wider. A measured sample includes this slot and the padding. This width also accounts for the divider and pixel rounding. `GridFrame` also shows the caller's `emptyText` when there are no rows. Option slots reserve up to 80 px each with 4 px gaps and reserve 40 px for a localized overflow count when necessary.
 
 ### Layout and visuals
 
@@ -777,7 +777,7 @@ Data surfaces stay instant: **zero transitions and zero animations** on `GridRow
 
 #### Token and contrast additions
 
-Existing `destructive` (`{primitive.red.dark.9}` = `#c4282d`) reaches only `2.90:1` on `table-row-hover`, `2.74:1` on `table-row-selected`, and `2.83:1` on `popover` in dark mode, below WCAG 1.4.11 (3:1) for control boundaries. Add one semantic line role under `docs/design-system.md` §2 **Lines** (mirroring `ring` = `indigo.light.9` / `indigo.dark.11`, and migrating `Input`'s `aria-invalid` border to it):
+Existing `destructive` (`{primitive.red.dark.9}` = `#c4282d`) reaches only `2.90:1` on `table-row-hover`, `2.79:1` on `table-row-selected`, and `2.83:1` on `popover` in dark mode, below WCAG 1.4.11 (3:1) for control boundaries. Add one semantic line role under `docs/design-system.md` §2 **Lines** (mirroring `ring` = `violet.light.9` / `violet.dark.11`, and migrating `Input`'s `aria-invalid` border to it):
 
 - **`semantic.color.invalid`**:
   - Light: `{primitive.red.light.9}` (`#c4282d`) — contrast `5.36:1` on `background`, `5.69:1` on `card` and `popover`, `5.50:1` on `sunken`, `5.22:1` on `table-row-hover`, `5.23:1` on `table-row-selected`.
@@ -1080,7 +1080,7 @@ The grid only selects. Every bulk action belongs to the caller: it asks the serv
   - `type-task`: `blue.light.9` / `blue.dark.9` (`ListTodo` glyph in `TypeIcon`);
   - `scrollbar-thumb` and `scrollbar-thumb-hover`: `gray.light.9` / `gray.dark.9` and `gray.light.10` / `gray.dark.10` (≥ 3:1 against `fields`, `rows` and `timeline` surfaces in both themes);
   - `timeline-nonworking`: `gray.light.3` / `gray.dark.2`;
-  - `timeline-today`: `indigo.light.9` / `indigo.dark.11`;
+  - `timeline-today`: `violet.light.9` / `violet.dark.11`;
   - `timeline-bar`: `gray.light.2` / `gray.dark.5`.
 - **Component, density and motion tokens (`packages/tokens/src/component.tokens.json`, `semantic.tokens.json`):** `timeline-header` (56 px), `timeline-group` (44 px), `timeline-pane-min` (96 px / `6rem`), `timeline-strip-min` (8 px / `0.5rem`), `timeline-bar` (28 / 24 px), `timeline-bar-gap` (4 px), `timeline-lane-pad` (6 / 4 px), `delay-intent` (250 ms) and `animation-pulse` (`aster-pulse`, 1600 ms). The token generator enforces exact density membership (`comfortable`, `compact`) and strictly positive dimension values (`> 0`) with failing mutations in `packages/tokens/fixtures.mjs`, and `tooling/check-ui-policy/css.mjs` probes the timeline metric, strip-floor, scrollbar, pulse and delay rules in `packages/ui/src/styles.css` across both densities with wrong-value mutations in `tests/css/mutations.mjs`.
 - **Contrast pairs (`packages/tokens/src/contrast.json`):** `type-foreground` on `type-task` ≥ 3; `foreground` and `muted-foreground` on `timeline` ≥ 4.5; `ring` on `timeline-bar`, `sunken`, `accent`, `card`, `rows` and `timeline-nonworking` ≥ 3 (`timelineFocusIndicator` and `timelineMarkFocus`); `border-strong` on `card`, `sunken`, `rows`, `timeline` and `timelineMarkOutline` (`card`, `sunken`, `accent`, `timeline-nonworking`) ≥ 3; `timeline-today` on `card`, `sunken`, `rows` and `timeline` ≥ 3, all with failing mutations in `packages/tokens/fixtures.mjs`.

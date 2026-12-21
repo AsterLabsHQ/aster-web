@@ -256,6 +256,7 @@ function Results({
       narrowLabel={t('gridNarrow')}
       widenLabel={t('gridWiden')}
       formatCount={useCountFormat()}
+      rowNumbers
       formatRowNumber={(value) => t('metricNumber', { value })}
       emptyText={t(rows.length === 0 ? 'gridEmpty' : 'gridBlank')}
       rangeLabels={useRangeLabels()}
