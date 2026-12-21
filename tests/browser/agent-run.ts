@@ -159,12 +159,36 @@ async function composition(page: Page, book: string) {
 
 async function cancel(page: Page, book: string) {
   await freeze(page, book, 0)
+  const watching = await page
+    .locator('[data-agent-run]')
+    .evaluateHandle((panel) => {
+      const active = new Set<MutationObserver>()
+      window.MutationObserver = class extends MutationObserver {
+        override observe(target: Node, options?: MutationObserverInit) {
+          if (
+            target === panel &&
+            options?.childList === true &&
+            options.subtree === true
+          )
+            active.add(this)
+          super.observe(target, options)
+        }
+        override disconnect() {
+          active.delete(this)
+          super.disconnect()
+        }
+      }
+      return active
+    })
+  const count = () => watching.evaluate((active) => active.size)
   const trigger = button(page, 'More actions')
   await trigger.focus()
   await focused(trigger)
+  await expect.poll(count).toBe(1)
   await trigger.press('Enter')
   const item = page.getByRole('menuitem', { name: 'Cancel run' })
   await focused(item)
+  await expect.poll(count).toBe(0)
   await item.press('Enter')
   const dialog = page.getByRole('alertdialog', { name: 'Cancel this run?' })
   await expect(dialog).toBeVisible()
@@ -299,6 +323,33 @@ async function earlier(page: Page, book: string) {
   await check()
 }
 
+async function childQuestion(page: Page, book: string) {
+  await start(page, book, 'updates-from-children')
+  const input = page.getByRole('textbox', { name: 'Your answer' })
+  await input.fill('Include the beta')
+  await input.press('Control+Enter')
+  await expect(input).toHaveCount(0)
+  await focused(page.getByRole('heading', { name: 'Release agent' }))
+}
+
+async function delayedEarlier(page: Page, book: string) {
+  await start(page, book, 'updates-from-children')
+  await home(log(page))
+  const first = page.getByText(/WEB-20/)
+  await expect(first).toBeInViewport({ ratio: 1 })
+  const check = await fixed(first)
+  const earlier = button(page, 'Load earlier')
+  await earlier.click()
+  await expect(page.getByText(/WEB-10/)).toHaveCount(1)
+  await check()
+  await advance(page)
+  await expect(earlier).toHaveCount(0)
+  await check()
+  await advance(page)
+  await expect(page.getByText(/WEB-50/)).toHaveCount(1)
+  await check()
+}
+
 async function expand(page: Page, book: string) {
   await page.setViewportSize({ width: 320, height: 640 })
   await start(page, book, 'log')
@@ -402,6 +453,8 @@ async function observer(page: Page, book: string) {
 }
 
 export const agentFlows = {
+  childQuestion,
+  delayedEarlier,
   complete,
   outside,
   observer,

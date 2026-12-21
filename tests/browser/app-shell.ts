@@ -455,7 +455,29 @@ async function pressure(page: Page, book: string) {
   await stay()
 }
 
+async function title(page: Page, book: string) {
+  await open(page, book, 'long', 800)
+  const linkToView = link(page, /^\S{80,}$/)
+  const name = await linkToView.innerText()
+  await linkToView.click()
+  const text = heading(page, name)
+    .getByText(name, { exact: true })
+    .filter({ visible: true })
+  const table = page.getByRole('tab', { name: 'Table', exact: true })
+  await table.press('Shift+Tab')
+  await focus(text)
+  await expect(page.getByRole('tooltip')).toHaveText(name)
+  await page.setViewportSize({ width: 2600, height: 650 })
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await focus(text)
+  await page.keyboard.press('Tab')
+  await focus(table)
+  await page.keyboard.press('Shift+Tab')
+  await expect(text).not.toBeFocused()
+}
+
 export const appFlows = {
+  title,
   pressure,
   hints,
   links,

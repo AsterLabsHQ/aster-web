@@ -296,12 +296,6 @@ function useGrid<Row>(props: SurfaceProps<Row>) {
     activeRow,
   )
   const current = mounted.get(activeRow)
-  const activeColumn =
-    editSession.status === 'editing'
-      ? editSession.columnIndex
-      : current?.kind === 'group'
-        ? 0
-        : Math.min(cursor.column, columns.length)
   const { start, end } =
     view.range === null
       ? { start: 0, end: 0 }
@@ -375,6 +369,20 @@ function useGrid<Row>(props: SurfaceProps<Row>) {
     offset: undefined,
   }))
   const tracks = [...pinned, ...scrolling]
+  const [menuColumn, setMenuColumn] = useState<string>()
+  const menuIndex =
+    menuColumn === undefined
+      ? -1
+      : tracks.findIndex((track) => track.definition.id === menuColumn)
+  if (menuColumn !== undefined && menuIndex < 0) setMenuColumn(undefined)
+  const activeColumn =
+    editSession.status === 'editing'
+      ? editSession.columnIndex
+      : current?.kind === 'group'
+        ? 0
+        : menuIndex >= 0
+          ? menuIndex + 1
+          : Math.min(cursor.column, columns.length)
   const firstScrolling = pinned.length + 1
   const pinnedWidth = pinned.reduce((sum, c) => sum + c.width, selectionWidth)
   const scrollingWidth = scrolling.reduce((sum, c) => sum + c.width, 0)
@@ -418,6 +426,8 @@ function useGrid<Row>(props: SurfaceProps<Row>) {
 
   return {
     cursor,
+    menuColumn,
+    setMenuColumn,
     activeColumn,
     activeRow,
     columnCount,
@@ -492,6 +502,8 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     props
   const {
     cursor,
+    menuColumn,
+    setMenuColumn,
     activeColumn,
     activeRow,
     columnCount,
@@ -952,7 +964,6 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     revealCell(row, column)
   }
 
-  const [menuColumn, setMenuColumn] = useState<number>()
   const [resizing, setResizing] = useState(false)
   const activeWidth = tracks.at(activeColumn - 1)?.width
   useLayoutEffect(() => {
@@ -1085,7 +1096,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
         if (activeRow < 0 && activeColumn > 0) {
           move(activeRow, activeColumn)
           if (column?.onSort && !event.shiftKey) column.onSort()
-          else setMenuColumn(activeColumn)
+          else setMenuColumn(column?.id)
         } else if (current?.kind === 'group') onGroupToggle(current.id)
         else if (current?.kind === 'item') {
           if (
@@ -1195,10 +1206,12 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
         <Menu
           inGrid
           gridRef={root.ref}
-          open={menuColumn === column}
+          open={menuColumn === c.id}
           onOpenChange={(open) => {
-            if (open) updateCursor(-1, column)
-            setMenuColumn(open ? column : undefined)
+            if (open || menuColumn === c.id) {
+              updateCursor(-1, column)
+              setMenuColumn(open ? c.id : undefined)
+            }
           }}
           label={menu}
           trigger={menu}

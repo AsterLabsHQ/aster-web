@@ -1,5 +1,10 @@
 import { useMessages } from '@aster/i18n'
-import type { ViewField, ViewQueryLabels } from '@aster/view-query'
+import type {
+  PeopleSource,
+  ViewField,
+  ViewQueryLabels,
+} from '@aster/view-query'
+import { useState } from 'react'
 import { useFormChoices } from './form-examples'
 import { usePanelLabels } from './panel-labels'
 import { useReorderLabels } from './reorder-labels'
@@ -68,6 +73,10 @@ export function useLabels(): ViewQueryLabels {
 export function useFields(longName = false) {
   const t = useMessages()
   const { people, statuses } = useFormChoices(longName)
+  const [search] = useState(
+    (): PeopleSource['search'] => (query, signal) =>
+      requestPeople(people, query, signal),
+  )
   const labels = [
     { kind: 'option', id: 'web', hue: 'blue', label: t('gridWeb') },
     { kind: 'option', id: 'mobile', hue: 'orange', label: t('gridMobile') },
@@ -99,7 +108,7 @@ export function useFields(longName = false) {
         kind: 'people',
         multiple: false,
         people: {
-          search: (query, signal) => requestPeople(people, query, signal),
+          search,
           find: (id) => people.find((person) => person.id === id),
         },
       },

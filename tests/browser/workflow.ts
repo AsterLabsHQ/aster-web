@@ -294,7 +294,42 @@ async function motion(page: Page, book: string, reduce = false) {
     .toEqual([...marks, 'panel opacity', 'panel opacity'])
 }
 
+async function dense(page: Page, book: string) {
+  await open(page, book, 'dense')
+  const list = page.getByRole('tablist')
+  await expect(list.getByRole('tab')).toHaveCount(50)
+  expect(await list.locator('*').count()).toBeLessThan(1500)
+  await expect(tab(page, 'Stage 31 Pending')).toHaveAccessibleDescription(
+    /Stage 1, Stage 2, .*Stage 10, Stage 30$/,
+  )
+  const layer = list.locator('svg[data-flow-links][aria-hidden="true"]')
+  await expect(layer).toHaveCount(1)
+  await expect(layer.locator('path')).toHaveCount(249)
+  const spans = await list.evaluate((el) => {
+    const tabs = Array.from(el.querySelectorAll('[role=tab]'), (tab) =>
+      tab.getBoundingClientRect(),
+    )
+    const layer = el.querySelector('[data-flow-links]')
+    if (!layer) throw new Error('No layer with lines')
+    const origin = layer.getBoundingClientRect().left
+    const paths = layer.querySelectorAll<SVGPathElement>('path')
+    return Array.from(paths, (path) => {
+      // Unlike the client rectangle, this box leaves the stroke out.
+      const { x, width } = path.getBBox()
+      const left = origin + x
+      const from = tabs.findIndex((tab) => Math.abs(tab.right - left) < 1)
+      const to = tabs.findIndex((tab) => Math.abs(tab.left - left - width) < 1)
+      return [from, to]
+    })
+  })
+  const expected = Array.from({ length: 49 }, (_, i) => [i, i + 1])
+  for (let from = 0; from < 10; from++)
+    for (let to = 30; to < 50; to++) expected.push([from, to])
+  expect(spans).toEqual(expect.arrayContaining(expected))
+}
+
 export const workflowFlows = {
+  dense,
   scrolling,
   isolatedScroll,
   selection,

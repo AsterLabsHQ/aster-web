@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 export type SearchSignal = {
   readonly aborted: boolean
   addEventListener: (
@@ -9,10 +9,16 @@ export type SearchSignal = {
   removeEventListener: (type: 'abort', listener: () => void) => void
 }
 
-type Results<Item> = {
+type Search<Item> = (
+  query: string,
+  signal: SearchSignal,
+) => Promise<readonly Item[]>
+
+type Results<Item, Result> = {
   query: string
+  search: Search<Item> | undefined
   phase: 'searching' | 'failed' | 'ready'
-  items: readonly Item[]
+  items: readonly Result[]
 }
 
 export function createSearch() {
@@ -28,36 +34,39 @@ export function createSearch() {
 
 export function useChoiceSearch<Item, Result>(
   query: string,
-  search:
-    | ((query: string, signal: SearchSignal) => Promise<readonly Item[]>)
-    | undefined,
+  search: Search<Item> | undefined,
   project: (matches: readonly Item[]) => readonly Result[],
 ) {
-  const [results, setResults] = useState<Results<Result>>({
+  const [results, setResults] = useState<Results<Item, Result>>({
     query,
+    search,
     phase: 'searching',
     items: [],
   })
-  if (results.query !== query)
-    setResults({ query, phase: 'searching', items: results.items })
-  const enabled = search !== undefined
-  const request = useEffectEvent(async (text: string, signal: SearchSignal) => {
-    if (!search) throw new Error('CHOICE_SEARCH_REQUIRED')
-    return search(text, signal)
-  })
+  if (results.query !== query || results.search !== search)
+    setResults({
+      query,
+      search,
+      phase: 'searching',
+      items: results.search === search ? results.items : [],
+    })
   useLayoutEffect(() => {
-    if (!enabled) return
+    if (!search) return
     const { signal, abort } = createSearch()
-    void request(query, signal).then(
-      (matches) => {
-        if (signal.aborted) return
-        setResults({ query, phase: 'ready', items: project(matches) })
-      },
-      () => {
-        if (!signal.aborted) setResults({ query, phase: 'failed', items: [] })
-      },
-    )
+    async function request(source: Search<Item>) {
+      let matches: readonly Item[]
+      try {
+        matches = await source(query, signal)
+      } catch {
+        if (!signal.aborted)
+          setResults({ query, search, phase: 'failed', items: [] })
+        return
+      }
+      if (!signal.aborted)
+        setResults({ query, search, phase: 'ready', items: project(matches) })
+    }
+    void request(search)
     return abort
-  }, [query, enabled, project])
-  return results
+  }, [query, search, project])
+  return { query, phase: results.phase, items: results.items }
 }

@@ -125,6 +125,7 @@ type PageHeaderProps = {
 
 - 52 px, `card`, with a `border-subtle` line below. The mark in a 20 px slot, the title in `text-title`, the tabs, then the actions at the end.
 - The title takes the width of its text. The tabs follow after 12 px. A long title shrinks to 6 rem before the tabs scroll sideways. A shorter title keeps its own width. The actions never shrink.
+- A clipped title takes Tab focus to show its full text. When it fits again, it keeps focus but leaves the tab order.
 
 ## Motion
 

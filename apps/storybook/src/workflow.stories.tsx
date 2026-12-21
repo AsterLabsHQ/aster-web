@@ -20,7 +20,9 @@ import { expect, waitFor } from 'storybook/test'
 import { formArgs, type FormArgs } from './form-examples'
 import { StoryLocale } from './story-locale'
 
-type Args = FormArgs & { example: 'flow' | 'branches' | 'cards' | 'large' }
+type Args = FormArgs & {
+  example: 'flow' | 'branches' | 'cards' | 'large' | 'dense'
+}
 
 function Owners({
   empty = false,
@@ -63,7 +65,8 @@ function Owners({
 function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
   const t = useMessages()
   const toast = useToast()
-  const [value, select] = useState(example === 'large' ? '25' : 'visual')
+  const large = example === 'large' || example === 'dense'
+  const [value, select] = useState(large ? '25' : 'visual')
   const [pending, submit] = useState<string>()
   const [done, complete] = useState(false)
   const [requests, count] = useState(0)
@@ -110,47 +113,46 @@ function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
     milestone: true,
   }
   const design = node('design', t('flowDesign'), 'completed')
-  const nodes: FlowNode[] =
-    example === 'large'
-      ? Array.from({ length: 50 }, (_, i) =>
-          node(
-            String(i + 1),
-            t('flowStage', { number: i + 1 }),
-            i === 24 ? 'active' : i < 24 ? 'completed' : 'pending',
-          ),
-        )
-      : [
-          ...(branches ? [] : [node('draft', t('flowDraft'), 'completed')]),
-          branches
-            ? { ...design, late: true, stateText: t('flowLate', { count: 2 }) }
-            : design,
-          product,
-          visual,
-          security,
-          development,
-          ...(branches ? [] : [node('testing', t('flowTesting'), 'pending')]),
-          release,
-        ]
+  const nodes: FlowNode[] = large
+    ? Array.from({ length: 50 }, (_, i) =>
+        node(
+          String(i + 1),
+          t('flowStage', { number: i + 1 }),
+          i === 24 ? 'active' : i < 24 ? 'completed' : 'pending',
+        ),
+      )
+    : [
+        ...(branches ? [] : [node('draft', t('flowDraft'), 'completed')]),
+        branches
+          ? { ...design, late: true, stateText: t('flowLate', { count: 2 }) }
+          : design,
+        product,
+        visual,
+        security,
+        development,
+        ...(branches ? [] : [node('testing', t('flowTesting'), 'pending')]),
+        release,
+      ]
   const reviews = [product, visual, security]
-  const edges =
-    example === 'large'
-      ? nodes
-          .slice(1)
-          .map(({ id }) => ({ from: String(Number(id) - 1), to: id }))
-      : [
-          ...(branches ? [] : [{ from: 'draft', to: 'design' }]),
-          ...reviews.map(({ id }) => ({ from: 'design', to: id })),
-          ...reviews.map(({ id }) => ({ from: id, to: 'development' })),
-          ...(branches
-            ? [
-                { from: 'development', to: 'release' },
-                { from: 'design', to: 'release' },
-              ]
-            : [
-                { from: 'development', to: 'testing' },
-                { from: 'testing', to: 'release' },
-              ]),
-        ]
+  const edges = large
+    ? nodes.slice(1).map(({ id }) => ({ from: String(Number(id) - 1), to: id }))
+    : [
+        ...(branches ? [] : [{ from: 'draft', to: 'design' }]),
+        ...reviews.map(({ id }) => ({ from: 'design', to: id })),
+        ...reviews.map(({ id }) => ({ from: id, to: 'development' })),
+        ...(branches
+          ? [
+              { from: 'development', to: 'release' },
+              { from: 'design', to: 'release' },
+            ]
+          : [
+              { from: 'development', to: 'testing' },
+              { from: 'testing', to: 'release' },
+            ]),
+      ]
+  if (example === 'dense')
+    for (const from of nodes.slice(0, 10))
+      for (const to of nodes.slice(30)) edges.push({ from: from.id, to: to.id })
   function card(item: FlowNode, busy = false) {
     const { id, name, state, stateText } = item
     const action: NonNullable<NodeCardProps['action']> = {
@@ -166,7 +168,6 @@ function Examples({ example, locale }: Pick<Args, 'example' | 'locale'>) {
           ? { unavailable: t('flowInFlight') }
           : {}),
     }
-    const large = example === 'large'
     const info: NodeCardProps = {
       name,
       state: {
@@ -338,6 +339,9 @@ export const Large: Story = {
       '50',
     )
   },
+}
+export const Dense: Story = {
+  args: { example: 'dense' },
 }
 export const Cards: Story = {
   args: { example: 'cards' },

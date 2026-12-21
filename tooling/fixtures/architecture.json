@@ -119,6 +119,13 @@
       "function WindowPart(part,other){return [other].map(part=>^<div role={part.role} data-board-list='' onFocus={part.onFocus}/>)}"
     ]
   },
+  "packages/ui/src/node-flow-parts.tsx": {
+    "ARCH-NETWORK function DependencyPath({line}){return <path d={line.d}/>}": [
+      "function Other({line}){return ^<path d={line.d}/>}",
+      "function DependencyPath({line}){return line.map(line=>^<path d={line.d}/>)}",
+      "function DependencyPath({line}){return ^<path markerEnd={line.d}/>}"
+    ]
+  },
   "packages/ui/src/timeline-links.tsx": {
     "ARCH-NETWORK <marker refY={4}/>": "^<marker refY={5}/>",
     "ARCH-NETWORK <defs><marker markerUnits='userSpaceOnUse' markerHeight={7} markerWidth={7} refX={1} refY={3.5} orient='auto'><polygon points='0,0 7,3.5 0,7'/></marker><marker markerUnits='userSpaceOnUse' markerHeight={6} markerWidth={6} refX={3} refY={3}><circle cx={3} cy={3} r={2}/></marker></defs>": [
@@ -426,6 +433,13 @@
   },
   "packages/ui/src/foundations.tsx": {
     "ARCH-DEEP import {colorReference} from \"@aster/tokens/reference\"": "^import \"@aster/tokens/internal\""
+  },
+  "packages/ui/src/panel-focus.ts": {
+    "ARCH-NETWORK function watchPanel(panel){const doc=panel.ownerDocument;function recover(){}const observer=new MutationObserver(recover)}": [
+      "function watchPanel(panel,other){const doc=panel.ownerDocument;function recover(){}const observer=new ^MutationObserver(other)}",
+      "function other(panel){const doc=panel.ownerDocument;function recover(){}const observer=new ^MutationObserver(recover)}",
+      "function watchPanel(panel){const doc=panel.ownerDocument;function recover(){}const observer=new MutationObserver(recover);const copy=new ^MutationObserver(recover)}"
+    ]
   },
   "packages/ui/src/agent-log-size.ts": {
     "ARCH-NETWORK export function watchMessages(){const listeners=new Map();function measure(){}const o=new ResizeObserver(measure)}": [

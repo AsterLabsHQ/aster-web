@@ -46,20 +46,16 @@ export function PageHeader({
       >
         <h1 ref={room} className="relative min-w-0 text-title font-semibold">
           {probe}
-          {clipped ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                render={<span />}
-                tabIndex={0}
-                className="block truncate"
-              >
-                {title}
-              </Tooltip.Trigger>
-              <TooltipPortal content={title} />
-            </Tooltip.Root>
-          ) : (
-            <span className="block truncate">{title}</span>
-          )}
+          <Tooltip.Root disabled={!clipped}>
+            <Tooltip.Trigger
+              render={<span />}
+              tabIndex={clipped ? 0 : -1}
+              className="block truncate"
+            >
+              {title}
+            </Tooltip.Trigger>
+            {clipped && <TooltipPortal content={title} />}
+          </Tooltip.Root>
         </h1>
         {tabs != null && tabs !== false && (
           <div

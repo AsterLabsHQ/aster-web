@@ -41,7 +41,7 @@ Up to 50 nodes and 250 edges. The server guarantees one start, that every node c
 
 ## Layout
 
-The layout is one pure function from nodes and edges to columns, rows and lines.
+The layout is one pure function from nodes and edges to columns, rows and lines. Node order breaks ties and orders predecessor names, so reordering edges changes neither the graph nor its reading order.
 
 - **Columns.** A node stands one column after the last of its predecessors. Every edge therefore leads to the right.
 - **Rows.** Nodes of one column stand below each other. The order within a column avoids crossings, and equal choices keep the order of the definition. A workflow without branches is one straight line. Branches spread evenly above and below that line.
@@ -49,7 +49,7 @@ The layout is one pure function from nodes and edges to columns, rows and lines.
 - **Lines** leave a node in the middle of its right side and enter in the middle of the left side. They run horizontally and turn only in the space between two columns, with a corner radius of 6 px. Lines from one node share their first piece, lines to one node their last.
 - **Sizes.** A node is 26 px high, the space between rows is 8 px, the space between columns 28 px. All nodes of a column are as wide as the widest, up to 160 px. A longer name ends in an ellipsis with the full name as a hint.
 
-Row and column spacing are constants, so the lines follow from the layout. Nothing is measured, and nothing jumps after the first paint.
+One hidden SVG layer draws a path per edge from the layout, the column widths and the spacing measured in the graph.
 
 ## Appearance
 
@@ -124,7 +124,7 @@ type NodeOwnersProps = {
 
 ## Stories and tests
 
-- **Stories `UI/Workflow`:** `Flow` with the workflow of a requirement (a line, three parallel reviews, development, test, release), where "Complete node" goes to a delayed answer and the next node opens. One node asks for a reviewer first (`unavailable`), one refuses after the press and shows a toast. `Branches` with a skipped branch, an edge that passes two columns, a late node, a milestone and two active nodes. `Large` with 50 nodes. `Cards` with every state of the card.
+- **Stories `UI/Workflow`:** `Flow` with the workflow of a requirement (a line, three parallel reviews, development, test, release), where "Complete node" goes to a delayed answer and the next node opens. One node asks for a reviewer first (`unavailable`), one refuses after the press and shows a toast. `Branches` with a skipped branch, an edge that passes two columns, a late node, a milestone and two active nodes. `Large` with 50 nodes. `Dense` with 50 nodes and 249 edges. `Cards` with every state of the card.
 - **Unit tests of the layout:** many generated workflows of up to 50 nodes, each checked for the rules above: every edge leads to the right, no two nodes and no line and node share a place, the same input gives the same output, and never more crossings than the order of the definition has. A few written cases pin exact results.
 - **Browser flows:** the opening position, selection inside a scrolled drawer, motion on changes only, keys and their scrolling, selecting by pointer and keys, the focus after completing, a double press on "Complete node" sends one request, `unavailable` by pointer and keyboard, a vertical wheel over the graph, reduced motion.
 - **Pictures** in both themes: `Flow` at 580 px, `Branches`, `Cards`, `Flow` at 320 px.

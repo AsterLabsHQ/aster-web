@@ -362,6 +362,10 @@
     "UI-VARIANT <Tooltip.Trigger className={button({size:'sm',variant:'primary'})}/>": "<Tooltip.Trigger ^className={button({size:'sm',variant:'unknown'})}/>"
   },
   "packages/ui/src/node-flow-parts.tsx": {
+    "UI-GEOMETRY function DependencyPath({line}){return <path d={line.d}/>}": [
+      "function Other({line}){return <path ^d={line.d}/>}",
+      "function DependencyPath({line}){return line.map(line=><path ^d={line.d}/>)}"
+    ],
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {Tabs as T} from '@base-ui/react/tabs'\n",
     "UI-STYLE <Tooltip.Trigger render={<T.Tab/>}/>": [
       "<Tooltip.Trigger ^render={<T.Panel/>}/>",
@@ -538,6 +542,11 @@
     ]
   },
   "packages/ui/src/field.tsx": {
+    "prefix": "import {Tooltip as BaseTooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <BaseTooltip.Trigger render={<span/>}/>": [
+      "<BaseTooltip.Trigger ^render={<button/>}/>",
+      "function f(BaseTooltip){return <BaseTooltip.Trigger ^render={<span/>}/>}"
+    ],
     "UI-ARBITRARY el.querySelector('input:not([type=\"hidden\"]):enabled, textarea:enabled, button:enabled')": [
       "el.querySelector(^'input:not([type=\"text\"]):enabled, textarea:enabled, button:enabled')"
     ]

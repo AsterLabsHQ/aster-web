@@ -218,18 +218,32 @@ export function Field({
                   {edit.editor}
                 </FieldStatusContext.Provider>
               </div>
-            ) : interactive || clipped ? (
+            ) : interactive ? (
               <BaseTooltip.Root disabled={!clipped}>
                 <BaseTooltip.Trigger
-                  ref={interactive ? action : undefined}
+                  ref={action}
                   type="button"
                   aria-describedby={description}
                   aria-invalid={invalid}
-                  closeOnClick={interactive}
-                  onClick={interactive ? begin : undefined}
+                  closeOnClick
+                  onClick={begin}
                   className={valueBox({ interactive, multiline })}
                 >
-                  {interactive && <span className="sr-only">{edit.label}</span>}
+                  <span className="sr-only">{edit.label}</span>
+                  {value}
+                </BaseTooltip.Trigger>
+                {clipped && <TooltipPortal content={text} />}
+              </BaseTooltip.Root>
+            ) : text !== undefined ? (
+              <BaseTooltip.Root disabled={!clipped}>
+                <BaseTooltip.Trigger
+                  render={<span />}
+                  tabIndex={clipped ? 0 : -1}
+                  aria-describedby={clipped ? description : undefined}
+                  aria-invalid={clipped ? invalid : undefined}
+                  closeOnClick={false}
+                  className={valueBox({ multiline })}
+                >
                   {value}
                 </BaseTooltip.Trigger>
                 {clipped && <TooltipPortal content={text} />}

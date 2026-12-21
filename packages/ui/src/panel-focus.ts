@@ -1,16 +1,47 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react'
 
+function watchPanel(
+  panel: HTMLElement,
+  focused: HTMLElement,
+  restore: () => void,
+) {
+  const doc = panel.ownerDocument
+  function recover() {
+    if (!focused.isConnected && doc.activeElement === doc.body) restore()
+  }
+  const observer = new MutationObserver(recover)
+  observer.observe(panel, { childList: true, subtree: true })
+  recover()
+  return () => {
+    observer.disconnect()
+    // A removal blur can end the watch before the mutation is delivered.
+    recover()
+  }
+}
+
 export function usePanelFocus() {
   const heading = useRef<HTMLHeadingElement>(null)
-  const [focused, setFocused] = useState<HTMLElement | null>(null)
+  const [focus, setFocus] = useState<{
+    panel: HTMLElement
+    control: HTMLElement
+  }>()
   function enter(event: FocusEvent<HTMLElement>) {
-    setFocused(event.target)
+    // React also delivers focus events from portaled menus.
+    if (!event.currentTarget.contains(event.target)) return
+    setFocus(
+      event.target === heading.current
+        ? undefined
+        : { panel: event.currentTarget, control: event.target },
+    )
   }
   function leave() {
-    setFocused(null)
+    setFocus(undefined)
   }
   useLayoutEffect(() => {
-    if (focused && !focused.isConnected) heading.current?.focus()
-  })
+    if (focus)
+      return watchPanel(focus.panel, focus.control, () =>
+        heading.current?.focus(),
+      )
+  }, [focus])
   return { heading, enter, leave }
 }

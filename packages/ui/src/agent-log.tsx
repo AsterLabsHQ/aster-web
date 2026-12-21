@@ -179,6 +179,11 @@ function createReader() {
           scrollList(view, Math.round(next - anchor.offset))
           anchor = { ...anchor, offset: next }
         }
+        if (first)
+          first =
+            first.row === anchor?.row
+              ? anchor
+              : { ...first, offset: offset(content, first.row) }
         onResize()
       })
     },
@@ -200,6 +205,7 @@ function LogBody({ log }: { log: AgentLogProps }) {
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const first = useRef<HTMLDivElement>(null)
+  const hasEarlier = earlier !== undefined
   useLayoutEffect(() => {
     const view = viewport.current
     const body = content.current
@@ -207,7 +213,7 @@ function LogBody({ log }: { log: AgentLogProps }) {
       return reader.observe(view, body, first.current, entries, () => {
         setFollowing(reader.scroll(view, body))
       })
-  }, [reader, entries])
+  }, [reader, entries, hasEarlier])
   function scroll() {
     if (viewport.current && content.current)
       setFollowing(reader.scroll(viewport.current, content.current))

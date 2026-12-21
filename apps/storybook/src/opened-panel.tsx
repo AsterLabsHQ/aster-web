@@ -16,10 +16,10 @@ export function OpenedPanel({
   return (
     <Inline className="items-center gap-2">
       <output>{t('gridOpened', { title })}</output>
-      <Button disabled={!previous} focusableWhenDisabled onClick={previous}>
+      <Button disabled={!previous} onClick={previous}>
         {t('openedPrevious')}
       </Button>
-      <Button disabled={!next} focusableWhenDisabled onClick={next}>
+      <Button disabled={!next} onClick={next}>
         {t('openedNext')}
       </Button>
       <Button onClick={close}>{t('close')}</Button>

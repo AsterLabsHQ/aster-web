@@ -113,6 +113,7 @@ type ViewQuery = {
 ```
 
 Member ids never start with `@`. The people picker reserves `@me` for "Me".
+Keep `people.search` stable for one source because replacing the function cancels the request, clears its matches and searches the new source with the same query.
 
 A `ViewQuery` is plain JSON, so a saved view stores it as it is.
 
@@ -161,6 +162,7 @@ type ViewToolbarProps = {
 ### Chips
 
 One chip for each item of the top level, in its order.
+Chips, counts and new editors use the latest submitted query even while the parent is still returning an earlier one.
 
 - A condition reads "Status is In progress, In review": the field in `muted-foreground`, the operator and the values in `foreground`. With more than two values, or while a name is not loaded, it reads "Status is any of 4". A group reads "Any of 3 conditions".
 - `sm` height on `muted`, at most 240 px wide. A cut text shows in full in a tooltip.

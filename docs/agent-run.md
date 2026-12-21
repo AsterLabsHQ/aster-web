@@ -139,14 +139,14 @@ type AgentLogProps = {
 - Closed at first: a row with a chevron and the label. Open: at most 320 px high with its own scrolling, on `sunken`.
 - **An entry:** the time in `tabular-nums` and `muted-foreground`, then the text. A `tool` entry is in the mono stack. An `error` is in `destructive-text` with its glyph. The name of the kind is there for screen readers.
 - A text of more than 3 lines is cut and gets "Show all". Texts are plain: no Markdown, no links, no HTML. They come from a machine, and some of them from foreign pages.
-- **Following.** When the log is at its end, new entries keep it there. When a person has scrolled up, nothing moves, and a small "Latest" button appears at the lower edge. Loading earlier entries keeps the visible ones in place.
+- **Following.** When the log is at its end, new entries keep it there. When a person has scrolled up, nothing moves, and a small "Latest" button appears at the lower edge. Loading earlier entries keeps the visible ones in place, even if the load button disappears later.
 - Opening the log goes to its end. Entries share one resize observer. Appending an entry renders only the new row.
 
 ## Keyboard and accessibility
 
 - The panel is a `section` named by its heading. The steps are list items, and each says its state in words.
 - A change of `stateText` is announced politely, once. The log is not announced, because an agent writes faster than anyone can listen.
-- When a run update removes the focused control, focus moves to the panel heading. Leave focus alone if the person moved it or it was outside the panel.
+- When an update to the panel or any of its children removes the focused control, focus moves to the panel heading. Leave focus alone if the person moved it or it was outside the panel.
 - The action keeps its element when it turns from pause to resume, so the focus stays.
 - The scroll area of the log can be reached with `Tab` and scrolled with the keys.
 

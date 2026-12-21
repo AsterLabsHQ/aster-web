@@ -142,20 +142,16 @@ export function Breadcrumb({ label, more, items }: BreadcrumbProps) {
             aria-current="page"
             className="min-w-0 font-medium text-foreground"
           >
-            {fit.clipped ? (
-              <Tooltip.Root>
-                <Tooltip.Trigger
-                  render={<span />}
-                  tabIndex={0}
-                  className="block truncate rounded-xs"
-                >
-                  {current.text}
-                </Tooltip.Trigger>
-                <TooltipPortal content={current.text} />
-              </Tooltip.Root>
-            ) : (
-              current.text
-            )}
+            <Tooltip.Root disabled={!fit.clipped}>
+              <Tooltip.Trigger
+                render={<span />}
+                tabIndex={fit.clipped ? 0 : -1}
+                className="block truncate rounded-xs"
+              >
+                {current.text}
+              </Tooltip.Trigger>
+              {fit.clipped && <TooltipPortal content={current.text} />}
+            </Tooltip.Root>
           </li>
         </ol>
       )}

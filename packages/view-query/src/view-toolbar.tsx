@@ -152,8 +152,7 @@ export function ViewToolbar({
   trailing,
 }: ViewToolbarProps) {
   const [session, setSession] = useState<Session | null>(null)
-  const { filter } = query
-  const submitted = usePendingValue(filter, filterKey)
+  const submitted = usePendingValue(query.filter, filterKey)
   const sorts = usePendingValue(query.sort, (rows) =>
     JSON.stringify(rows.map(({ fieldId, direction }) => [fieldId, direction])),
   )
@@ -168,6 +167,7 @@ export function ViewToolbar({
     }
   }
   const current = currentQuery()
+  const { filter } = current
   const mode = session?.target.kind
   const outside =
     mode === 'sort'
@@ -229,8 +229,8 @@ export function ViewToolbar({
     }
   }
   const order = labels.order
-  const sort = query.sort.length
-  const group = query.group.length
+  const sort = current.sort.length
+  const group = current.group.length
   function changeOrder(next: ViewQuery) {
     if (mode === 'sort') sorts.send(next.sort)
     else groups.send(next.group)

@@ -470,6 +470,7 @@ export function classes(
     if (
       file === 'packages/ui/src/board-parts.tsx' ||
       file === 'packages/ui/src/breadcrumb.tsx' ||
+      file === 'packages/ui/src/field.tsx' ||
       file === 'packages/ui/src/page-header.tsx'
     )
       return (

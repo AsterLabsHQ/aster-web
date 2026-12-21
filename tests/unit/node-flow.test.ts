@@ -111,6 +111,12 @@ it('untangles parallel branches and keeps ties in definition order', () => {
   ])
 })
 
+it('keeps equivalent tabs in definition order when long edges swap', () => {
+  const first = diagram('SABC', ['SA', 'AB', 'AC', 'SB', 'SC'])
+  expect(first.at(-1)?.slots).toEqual([{ id: 'B' }, { id: 'C' }])
+  expect(diagram('SABC', ['SA', 'AB', 'AC', 'SC', 'SB'])).toEqual(first)
+})
+
 it('gives each long edge its own place in each intervening column', () => {
   const edge = { from: 'a', to: 'd' }
   expect(

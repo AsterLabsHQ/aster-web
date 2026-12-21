@@ -295,9 +295,8 @@ export { Toaster, useToast, type ToastMessage } from './toast'
 
 export {
   FlowFrame,
-  FlowColumn,
   FlowTab,
-  FlowLine,
+  type FlowSegment,
   type FlowNodeData,
 } from './node-flow-parts'
 export {
