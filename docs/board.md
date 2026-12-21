@@ -168,7 +168,7 @@ type BoardMovingLabels = {
   readonly sortedBy: string
   readonly pending: string
   readonly moved: (
-    key: string,
+    cards: { readonly key: string; readonly count: number },
     destination: { column: string; lane?: string } | { lane: string; column?: never },
   ) => string
 }
@@ -196,7 +196,7 @@ readonly moving?: {
 - **Edges.** The shared edge-scroll helper scrolls a column vertically and the board sideways. A collapsed column opens after 600 ms under the pointer.
 - **Keyboard and context menu.** `M` opens the APG "Move to" menu from the active option. The first enabled item has focus. Columns show marks and any reasons. A check marks the disabled column containing all moved cards. A manual menu move goes to the start. "Move up" and "Move down" or `Alt+ArrowUp` and `Alt+ArrowDown` change manual order. The context menu offers the same commands. Focus follows the moved card. The board avoids `Ctrl+Shift` and `Alt+Shift` because Windows uses them to switch input languages.
 - **Pending moves.** Only pending cards cannot move again. The board applies waiting moves in submission order to each new result. Until the reply, keep the moved cards available at their source positions through `getCard` and `locateCard`, even when the source window closes. A later move can name an earlier card as its neighbor. If one neighbor leaves the column, the other still locates the gap. If all known neighbors are pending and leave, the later card stays in the gap between the surrounding cards.
-- **Replies.** Each call to `onMove` gets its own `settle` callback. Call it once with the matching data update and supply the moved positions through `locateCard`. The board announces each accepted move. It names the changed column, lane or both. A reorder names the column. On refusal only that move is removed. The data changes immediately and the picture returns over `duration-base` unless motion is reduced. The caller explains a refusal in a toast. If a step needs more input the caller opens a dialog and settles the move as refused on cancellation.
+- **Replies.** Each call to `onMove` gets its own `settle` callback. Call it once with the matching data update and supply the moved positions through `locateCard`. The board announces each accepted move. `moved` gets the key of the active card and the number of moved cards, so the text can say how many cards moved. It names the changed column, lane or both. A reorder names the column. On refusal only that move is removed. The data changes immediately and the picture returns over `duration-base` unless motion is reduced. The caller explains a refusal in a toast. If a step needs more input the caller opens a dialog and settles the move as refused on cancellation.
 
 ## B3: swimlanes
 

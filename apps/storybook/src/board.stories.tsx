@@ -551,7 +551,8 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
                 })
               : '',
             pending: t('boardMoving'),
-            moved(record, { column, lane }) {
+            moved({ key, count }, { column, lane }) {
+              const record = count > 1 ? t('gridItems', { count }) : key
               if (column === undefined)
                 return t('boardMovedLane', { record, lane })
               if (lane === undefined) return t('boardMoved', { record, column })
