@@ -32,6 +32,9 @@
     max-height: 3lh;
     overflow: hidden;
   }
+  [data-text-list] > li::marker {
+    color: var(--muted-foreground);
+  }
   [data-activity-feed] {
     overflow-anchor: none;
   }

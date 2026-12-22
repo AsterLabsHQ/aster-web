@@ -45,6 +45,12 @@
           "Cascadia Mono",
           "Consolas",
           "Liberation Mono",
+          "PingFang SC",
+          "Microsoft YaHei UI",
+          "Microsoft YaHei",
+          "Noto Sans CJK SC",
+          "Source Han Sans SC",
+          "Hiragino Sans GB",
           "monospace"
         ]
       }

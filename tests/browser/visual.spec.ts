@@ -8,6 +8,7 @@ import {
   keepReading,
   chartFocus,
 } from './opened'
+import { markdownFlows, markdownPictures, markdownPicture } from './markdown'
 import { activityFlows, activityPictures, activityPicture } from './activity'
 import { confirmFlows, confirmPictures, confirmPicture } from './confirm-dialog'
 import { agentFlows, agentPictures, agentPicture } from './agent-run'
@@ -102,7 +103,7 @@ const styles =
       ),
     )
     .join('\n') +
-  '\n:root{--aster-sans:"Inter Variable","Noto Sans SC",sans-serif!important}'
+  '\n:root{--aster-sans:"Inter Variable","Noto Sans SC",sans-serif!important;--aster-mono:"Cascadia Mono",Consolas,"Noto Sans SC",monospace!important}'
 
 async function pinFonts(page: Page) {
   await page.route('**/fonts/*', (r) =>
@@ -439,6 +440,11 @@ for (const [name, run] of Object.entries(activityFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(markdownFlows)) {
+  storyTest('markdown ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(agentFlows)) {
   storyTest('agent ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -565,6 +571,7 @@ for (const [theme, density, locale] of [
   registerPictures('board', boardPictures, boardPicture)
   registerPictures('confirm', confirmPictures, confirmPicture)
   registerPictures('activity', activityPictures, activityPicture)
+  registerPictures('markdown', markdownPictures, markdownPicture)
   registerPictures('agent', agentPictures, agentPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('app-shell', appPictures, appPicture)

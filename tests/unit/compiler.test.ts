@@ -17,6 +17,7 @@ const modules = [
   'packages/ui/src/filter-toolbar.tsx',
   'packages/ui/src/timeline-parts.tsx',
   'packages/ui/src/timeline-links.tsx',
+  'packages/markdown/src/markdown-text.tsx',
 ]
 
 async function compile(missing?: string) {

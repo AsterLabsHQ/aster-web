@@ -253,11 +253,13 @@ const dependencies = {
     'board',
     'node-flow',
     'view-query',
+    'markdown',
   ],
   'node-flow': ['tokens', 'ui'],
   board: ['grid', 'tokens', 'ui'],
   grid: ['tokens', 'ui'],
   'view-query': ['ui'],
+  markdown: ['ui'],
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['platform'],
   ui: ['tokens'],
@@ -269,9 +271,14 @@ function graph(tasks, root, paths = projects) {
     const deps = (dependencies[id] ?? []).filter(
       (dep) =>
         id !== 'storybook' ||
-        !['grid', 'timeline', 'board', 'node-flow', 'view-query'].includes(
-          dep,
-        ) ||
+        ![
+          'grid',
+          'timeline',
+          'board',
+          'node-flow',
+          'view-query',
+          'markdown',
+        ].includes(dep) ||
         paths.includes('packages/' + dep),
     )
     for (const dep of deps) expected.add(dep)
@@ -314,6 +321,7 @@ if (mode === 'test') {
     'board',
     'node-flow',
     'view-query',
+    'markdown',
   ]) {
     if (owner === 'timeline' || owner === 'board') {
       paths.push('packages/' + owner)
@@ -323,9 +331,9 @@ if (mode === 'test') {
       paths.push('packages/node-flow')
       render.push(task(owner, 'ui', 'tokens'))
     }
-    if (owner === 'view-query') {
-      paths.push('packages/view-query')
-      render.push(task('view-query', 'ui'))
+    if (owner === 'view-query' || owner === 'markdown') {
+      paths.push('packages/' + owner)
+      render.push(task(owner, 'ui'))
     }
     const storybook = task(
       'storybook',

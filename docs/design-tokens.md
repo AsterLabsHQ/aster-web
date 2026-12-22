@@ -232,10 +232,10 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 ## Font families
 
-| Role | Stack                                                                                                                                                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sans | "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", system-ui, sans-serif |
-| mono | ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace                                                                       |
+| Role | Stack                                                                                                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sans | "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", system-ui, sans-serif                                                 |
+| mono | ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", monospace |
 
 ## Font weights
 

@@ -60,6 +60,12 @@ const activity = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     ['feed', 'states', 'narrow'].map((name) => 'activity-' + name + '-' + cell),
 )
+const markdown = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['comment', 'states', 'narrow'].map(
+      (name) => 'markdown-' + name + '-' + cell,
+    ),
+)
 const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
     (name) => 'agent-' + name + '-' + cell,
@@ -141,6 +147,9 @@ const smokeProbes = [
     'retryFailed',
     'deleteFocus',
   ].map((name) => 'activity ' + name + ' @smoke'),
+  ...['sideways', 'links', 'tasks', 'hostile'].map(
+    (name) => 'markdown ' + name + ' @smoke',
+  ),
   ...[
     'complete',
     'outside',
@@ -488,6 +497,7 @@ const baselines = engines.flatMap((engine) => [
     ...board,
     ...confirmPictures,
     ...activity,
+    ...markdown,
     ...agent,
     ...workflow,
     ...toast,
@@ -543,6 +553,7 @@ function plan(matrix) {
           ...board,
           ...confirmPictures,
           ...activity,
+          ...markdown,
           ...agent,
           ...workflow,
           ...toast,
@@ -600,6 +611,7 @@ function comparisons(matrix, engine, spec) {
     board.includes(spec.title) ||
     confirmPictures.includes(spec.title) ||
     activity.includes(spec.title) ||
+    markdown.includes(spec.title) ||
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
@@ -828,6 +840,7 @@ export function fixtures() {
                 board.length +
                 confirmPictures.length +
                 activity.length +
+                markdown.length +
                 agent.length +
                 workflow.length +
                 viewQuery.length)
@@ -842,6 +855,7 @@ export function fixtures() {
             board.length +
             confirmPictures.length +
             activity.length +
+            markdown.length +
             agent.length +
             workflow.length +
             viewQuery.length,

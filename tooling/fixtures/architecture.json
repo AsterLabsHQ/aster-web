@@ -261,7 +261,14 @@
     "ARCH-ALIAS import \"./local\"": "^import \"./local?worker\"",
     "ARCH-DEEP import \"@aster/platform\"": "^import \"@aster/platform/browser\"",
     "ARCH-CSS import \"./local\"": "^import \"./local.css\"",
-    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\""
+    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\"",
+    "ARCH-EDGE import \"@aster/markdown\"": [
+      "^import \"mdast-util-from-markdown\"",
+      "^import \"mdast-util-to-markdown\"",
+      "^import \"mdast-util-gfm\"",
+      "^import \"micromark-extension-gfm\"",
+      "^import \"micromark-extension-cjk-friendly\""
+    ]
   },
   "domains/alpha/src/data/load.ts": {
     "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
@@ -283,6 +290,13 @@
     "ARCH-TEST import \"./local\"": "^import \"./local.test.ts\"",
     "ARCH-HEAVY import(\"./home\")": "^import \"./home\"",
     "ARCH-HEAVY import {x} from \"@aster/ui\"": "^import \"echarts\"",
+    "ARCH-EDGE import \"@aster/ui\"": [
+      "^import \"mdast-util-from-markdown\"",
+      "^import \"mdast-util-to-markdown\"",
+      "^import \"mdast-util-gfm\"",
+      "^import \"micromark-extension-gfm\"",
+      "^import \"micromark-extension-cjk-friendly\""
+    ],
     "ARCH-WORKER const client={read(){}};client.read()": "new ^Worker(\"./task.js\")"
   },
   "packages/platform/src/browser.ts": {
@@ -294,7 +308,14 @@
       "^export * from \"@aster/ui/date\"",
       "^export * from \"./tree\""
     ],
-    "ARCH-EDGE import \"@base-ui/react\"": "^import \"react-aria-components\""
+    "ARCH-EDGE import \"@base-ui/react\"": [
+      "^import \"react-aria-components\"",
+      "^import \"mdast-util-from-markdown\"",
+      "^import \"mdast-util-to-markdown\"",
+      "^import \"mdast-util-gfm\"",
+      "^import \"micromark-extension-gfm\"",
+      "^import \"micromark-extension-cjk-friendly\""
+    ]
   },
   "apps/storybook/src/render-counts.ts": {
     "ARCH-NETWORK const calls=(globalThis as Counts).rowCalls": [
@@ -319,7 +340,8 @@
     "ARCH-LUCIDE import \"@aster/ui/foundations\"; import {Bot} from \"@aster/ui/icons\"": "^import \"lucide-react\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/transport\"",
     "ARCH-NETWORK <div lang=\"en\"/>": "^<div onClick={()=>{}}/>",
-    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\""
+    "ARCH-EDGE import \"@aster/view-query\"": "^import \"@aster/transport\"",
+    "ARCH-EDGE import \"@aster/markdown\"": "^import \"mdast-util-from-markdown\""
   },
   "packages/ui/src/icons.tsx": {
     "ARCH-EDGE import {Bug} from \"lucide-react\"": "^import \"lucide-react/dynamic\""
@@ -604,6 +626,15 @@
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/platform\"",
     "ARCH-EDGE import \"@aster/ui/icons\"": "^import \"@aster/platform\""
   },
+  "packages/markdown/src/index.ts": {
+    "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
+    "ARCH-EDGE import \"@aster/ui\"": [
+      "^import \"@aster/platform\"",
+      "^import \"@aster/i18n\""
+    ],
+    "ARCH-DEEP import \"@aster/ui\"": "^import \"@aster/ui/icons\"",
+    "ARCH-EDGE import \"mdast-util-from-markdown\";import \"mdast-util-to-markdown\";import \"mdast-util-gfm\";import \"micromark-extension-gfm\";import \"micromark-extension-cjk-friendly\"": "^import \"@aster/transport\""
+  },
   "packages/ui/src/use-delayed-value.ts": {
     "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
       "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
@@ -618,6 +649,20 @@
       "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,400);return ()=>{^clearTimeout(0)}}",
       "function afterPause(deliver:()=>void){^setTimeout(deliver,400)}",
       "^requestAnimationFrame(()=>{})"
+    ]
+  },
+  "packages/ui/src/text-parts.tsx": {
+    "ARCH-NETWORK export function TextLink({href}){return <a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}": [
+      "export function TextLink({href}){return ^<a href={href} target='_self' rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
+      "export function TextLink({href}){return ^<a href={href} target='_blank' rel='noopener noreferrer' className='rounded-xs'/>}",
+      "export function TextLink({href}){return ^<a href='https://example.com' target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
+      "export function TextLink({href}){return ^<a href={href} target='_blank' onClick={()=>{}} rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
+      "export function Other({href}){return ^<a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}"
+    ],
+    "ARCH-NETWORK <><blockquote/><ol start={3}><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre></>": [
+      "^<img/>",
+      "^<iframe/>",
+      "^<ul start={3}/>"
     ]
   }
 }

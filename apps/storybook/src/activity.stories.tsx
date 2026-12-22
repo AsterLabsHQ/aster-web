@@ -10,7 +10,6 @@ import {
   Menu,
   MenuItem,
   Scope,
-  Stack,
   Tab,
   TabList,
   Tabs,
@@ -22,16 +21,12 @@ import {
   type ActivityGroup,
   type DetailDrawerProps,
 } from '@aster/ui'
-import {
-  CodeSample,
-  DrawerFooterBar,
-  ItemBody,
-  ViewFrame,
-} from '@aster/ui/foundations'
+import { DrawerFooterBar, ItemBody, ViewFrame } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { expect, waitFor, within } from 'storybook/test'
 import { formArgs, type FormArgs } from './form-examples'
+import { MarkdownBody } from './markdown-body'
 import { StoryLocale } from './story-locale'
 
 type Filter = 'all' | 'comments' | 'changes'
@@ -143,7 +138,7 @@ function FeedDemo() {
           text: t('activityDaysAgo', { count: 3 }),
           full: t('activityFull2'),
         },
-        body: <p>{t('activityEarlierScope')}</p>,
+        body: <MarkdownBody text={t('activityEarlierScope')} />,
         menu: commentMenu('c-earlier-2'),
       },
       {
@@ -193,7 +188,7 @@ function FeedDemo() {
           text: t('activityDaysAgo', { count: 3 }),
           full: t('activityFull6'),
         },
-        body: <p>{t('activityEarlierWorker')}</p>,
+        body: <MarkdownBody text={t('activityEarlierWorker')} />,
         menu: commentMenu('c-earlier-6'),
       },
     ]
@@ -272,7 +267,7 @@ function FeedDemo() {
       actor: leo,
       time: { text: t('activityYesterday'), full: t('activityFull9') },
       edited: t('activityEdited'),
-      body: <p>{t('activityComment1')}</p>,
+      body: <MarkdownBody text={t('activityComment1')} />,
       menu: commentMenu('c-1'),
     },
     {
@@ -295,7 +290,7 @@ function FeedDemo() {
         text: t('activityHoursAgo', { count: 3 }),
         full: t('activityFull10'),
       },
-      body: <p>{t('activityComment2')}</p>,
+      body: <MarkdownBody text={t('activityComment2')} />,
     },
     {
       kind: 'change',
@@ -320,7 +315,7 @@ function FeedDemo() {
         text: t('activityHoursAgo', { count: 2 }),
         full: t('activityFull11'),
       },
-      body: <p>{t('activityComment3')}</p>,
+      body: <MarkdownBody text={t('activityComment3')} />,
       menu: commentMenu('c-3'),
     },
     {
@@ -382,7 +377,7 @@ function FeedDemo() {
         text: t('activityMinutesAgo', { count: 18 }),
         full: t('activityFull12'),
       },
-      body: <p>{t('activityComment4')}</p>,
+      body: <MarkdownBody text={t('activityComment4')} />,
       menu: commentMenu('c-4'),
     },
     {
@@ -408,7 +403,7 @@ function FeedDemo() {
         text: t('activityMinutesAgo', { count: 5 }),
         full: t('activityFull12'),
       },
-      body: <p>{t('activityComment5')}</p>,
+      body: <MarkdownBody text={t('activityComment5')} />,
     },
     {
       kind: 'change',
@@ -521,7 +516,7 @@ function FeedDemo() {
       id,
       actor: replyCount % 2 === 0 ? amelia : maya,
       time: { text: t('activityJustNow'), full: t('activityFull12') },
-      body: <p>{body}</p>,
+      body: <MarkdownBody text={body} />,
       menu: commentMenu(id),
     }
     setEntries((current) => [...current, comment])
@@ -541,7 +536,7 @@ function FeedDemo() {
       id,
       actor: replyCount % 2 === 0 ? amelia : maya,
       time: { text: t('activityJustNow'), full: t('activityFull12') },
-      body: <p>{body}</p>,
+      body: <MarkdownBody text={body} />,
       menu: commentMenu(id),
     }
     setEntries((current) => [
@@ -559,7 +554,9 @@ function FeedDemo() {
       actor: leo,
       time: { text: t('activityJustNow'), full: t('activityFull12') },
       body: (
-        <p>{refuse ? t('activityRefusedComment') : t('activityOwnComment')}</p>
+        <MarkdownBody
+          text={refuse ? t('activityRefusedComment') : t('activityOwnComment')}
+        />
       ),
       delivery: { state: 'sending', text: t('activitySending') },
     }
@@ -794,7 +791,7 @@ function StatesDemo() {
         full: t('activityFull10'),
       },
       edited: t('activityEdited'),
-      body: <p>{t('activityComment1')}</p>,
+      body: <MarkdownBody text={t('activityComment1')} />,
       menu: (
         <Menu
           label={t('activityCommentActions')}
@@ -867,7 +864,7 @@ function StatesDemo() {
         text: t('activityMinutesAgo', { count: 8 }),
         full: t('activityFull12'),
       },
-      body: <p>{t('activityComment2')}</p>,
+      body: <MarkdownBody text={t('activityComment2')} />,
     },
     {
       kind: 'comment',
@@ -877,7 +874,7 @@ function StatesDemo() {
         text: t('activityMinutesAgo', { count: 5 }),
         full: t('activityFull12'),
       },
-      body: <p>{t('activityAutoComment')}</p>,
+      body: <MarkdownBody text={t('activityAutoComment')} />,
     },
     {
       kind: 'comment',
@@ -891,19 +888,14 @@ function StatesDemo() {
         text: t('activityMinutesAgo', { count: 3 }),
         full: t('activityFull12'),
       },
-      body: (
-        <Stack className="gap-2">
-          <p>{t('activityLongUrl')}</p>
-          <CodeSample>{t('activityWideCode')}</CodeSample>
-        </Stack>
-      ),
+      body: <MarkdownBody text={t('activityLongUrl')} />,
     },
     {
       kind: 'comment',
       id: 'state-sending',
       actor: leo,
       time: { text: t('activityJustNow'), full: t('activityFull12') },
-      body: <p>{t('activityStateSendingBody')}</p>,
+      body: <MarkdownBody text={t('activityStateSendingBody')} />,
       delivery: { state: 'sending', text: t('activitySending') },
     },
     {
@@ -911,7 +903,7 @@ function StatesDemo() {
       id: 'state-failed',
       actor: leo,
       time: { text: t('activityJustNow'), full: t('activityFull12') },
-      body: <p>{t('activityStateFailedBody')}</p>,
+      body: <MarkdownBody text={t('activityStateFailedBody')} />,
       delivery: retried
         ? undefined
         : {
@@ -1130,7 +1122,8 @@ export const Feed: Story = {
     const commentsList = within(drawer).getByRole('list', {
       name: /Activity|动态/,
     })
-    await expect(within(commentsList).getAllByRole('listitem')).toHaveLength(5)
+    // Five comments, and the list with two items in one of them.
+    await expect(within(commentsList).getAllByRole('listitem')).toHaveLength(7)
     await userEvent.click(
       within(drawer).getByRole('tab', { name: /Changes|变更/ }),
     )
@@ -1148,8 +1141,8 @@ export const States: Story = {
   render: () => <StatesDemo />,
   play: async ({ canvas, userEvent }) => {
     const list = canvas.getByRole('list', { name: /Activity|动态/ })
-    const items = within(list).getAllByRole('listitem')
-    await expect(items).toHaveLength(11)
+    // Eleven entries, and the list with two items in one of them.
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(13)
 
     // Screen readers hear the full timestamp and the separator word between values.
     await expect(
