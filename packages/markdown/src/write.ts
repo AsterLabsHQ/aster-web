@@ -75,21 +75,22 @@ function oneLine(inlines: readonly Inline[]) {
 }
 
 // Without a blank line, a paragraph can swallow the start of what follows.
-function tight(blocks: readonly Block[]) {
-  return blocks.every(
-    (block) =>
-      block.kind === 'paragraph' ||
-      (block.kind === 'list' &&
-        block.items.every(({ children }) => children[0]?.kind === 'paragraph')),
+function tight(children: readonly Node[]) {
+  return children.every(
+    (child) =>
+      child.type === 'paragraph' ||
+      (child.type === 'list' &&
+        child.children.every((one) => one.children[0]?.type === 'paragraph')),
   )
 }
 
-function item({ checked, children }: ListItem): Item {
+function item(one: ListItem): Item {
+  const children = nodes(one.children)
   return {
     type: 'listItem',
-    checked: checked ?? null,
+    checked: one.checked ?? null,
     spread: !tight(children),
-    children: nodes(children) as Quoted[],
+    children: children as Quoted[],
   }
 }
 

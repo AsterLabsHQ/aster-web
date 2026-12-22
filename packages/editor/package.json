@@ -1,0 +1,23 @@
+{
+  "name": "@aster/editor",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/markdown": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@tiptap/core": "catalog:",
+    "@tiptap/extension-code": "catalog:",
+    "@tiptap/extension-list": "catalog:",
+    "@tiptap/extensions": "catalog:",
+    "@tiptap/pm": "catalog:",
+    "@tiptap/react": "catalog:",
+    "@tiptap/starter-kit": "catalog:",
+    "@tiptap/suggestion": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

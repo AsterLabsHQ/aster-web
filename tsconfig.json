@@ -26,6 +26,9 @@
       "path": "packages/markdown"
     },
     {
+      "path": "packages/editor"
+    },
+    {
       "path": "packages/i18n"
     },
     {
