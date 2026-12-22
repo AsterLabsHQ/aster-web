@@ -77,11 +77,13 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 
 ## Loading
 
-`CommentComposer` in `@aster/editor` is small and draws the state at rest. It loads the editor itself with `import()` once the browser is idle, or at once when it gets the focus. Until then it is a real text field with the same look. Text that was typed in the meantime, also with an input method, moves into the editor with the caret in its place. When loading fails, the text field stays and sends as well.
+`CommentComposer` in `@aster/editor` is small and draws the state at rest: a button that looks like the empty frame. It loads the editor with `import()` once the browser is idle, and at once when it is pressed or when there is a draft. A press during loading is remembered: the send button shows a spinner, and the editor takes the focus when it is there. There is only one place to write, and it is the editor.
+
+When loading fails, the note says so and offers to try again. The draft is with the caller, so nothing is lost.
 
 ## Stories and tests
 
 - **Story `UI/Comment composer`:** `Rest`, `Written` with every format, `Mentions` with the open list, `Selection` with the bar, `Correction`, `Limit`, and `Feed`, where a person can send, correct and lose nothing. The drawer story uses it in place of its placeholder.
 - **Unit tests:** each random tree of the Markdown tests goes through the document of the editor and comes back unchanged. A table of pasted HTML. The position rules of `@`.
-- **Browser flows** in three engines: typing Markdown, every key above, the list and the bar by keyboard, sending while composing, typing before the editor has loaded, a failed load, and a table of an agent that survives a correction.
+- **Browser flows** in three engines: typing Markdown, every key above, the list and the bar by keyboard, sending while composing, a press before the editor has loaded, a failed load and another try, and a table of an agent that survives a correction.
 - **Pictures** in both themes: each story at 480 px, `Written` and `Mentions` at 320 px.
