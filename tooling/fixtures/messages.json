@@ -52,15 +52,27 @@
     ]
   },
   "packages/ui/src/foundations.tsx": {
-    "prefix": "import {ScrollArea} from '@base-ui/react/scroll-area';import {Skeleton} from './skeleton'\n",
+    "prefix": "import {Skeleton} from './skeleton'\n",
     "I18N-LITERAL <><Skeleton shape='text' size='xs'/><Skeleton shape='block' size='sm'/></>": [
       "<Skeleton shape=^'Save'/>",
       "<Skeleton size=^'Save'/>",
       "function f(Skeleton){return <Skeleton shape=^'block'/>}"
-    ],
+    ]
+  },
+  "packages/ui/src/text-parts.tsx": {
+    "prefix": "import {ScrollArea} from '@base-ui/react/scroll-area'\n",
     "I18N-LITERAL <ScrollArea.Scrollbar orientation='horizontal'/>": [
       "<ScrollArea.Scrollbar orientation=^'vertical'/>",
+      "<ScrollArea.Viewport orientation=^'horizontal'/>",
       "function f(ScrollArea){return <ScrollArea.Scrollbar orientation=^'horizontal'/>}"
+    ],
+    "I18N-LITERAL export function TextLink({href}){return <a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}": [
+      "export function TextLink({href}){return <a href={href} target=^'_self' rel=^'noopener noreferrer nofollow' className='rounded-xs'/>}"
+    ],
+    "I18N-LITERAL export function Mention(){return <b>@</b>}": [
+      "export function Mention(){return <b>^at</b>}",
+      "export function Mention(){return <b title=^'@'/>}",
+      "export function Other(){return <b>^@</b>}"
     ]
   },
   "packages/ui/src/app-shell.tsx": {

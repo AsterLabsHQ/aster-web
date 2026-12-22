@@ -230,7 +230,7 @@
   --aster-line-display: 1.875rem;
   --aster-weight-display: 600;
   --aster-sans: "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
-  --aster-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --aster-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", monospace;
   --aster-font-weight-normal: 400;
   --aster-font-weight-medium: 500;
   --aster-font-weight-semibold: 600;

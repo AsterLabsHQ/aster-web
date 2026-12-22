@@ -84,6 +84,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done    |
 | `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
 | `ActivityFeed`                           | [Activity of a work item](activity.md) with comments, changes and groups                  | done    |
+| `MarkdownText`                           | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done    |
 | `CommentComposer`                        | Comment composer                                                                          | batch 4 |
 | `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done    |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
@@ -178,6 +179,12 @@ Place `ActivityFeed` at the end of `DetailDrawer`, or render it as a plain order
 - Reading position follows four rules shared with `AgentLog`: feed growth (new entries, growing text, failure rows) follows only when at the end and otherwise holds the first visible entry; toggling a disclosure inside the feed holds the pressed control; height changes outside the feed leave scroll alone while the feed start is visible and hold the first visible entry once the start is above the viewport; prepending older entries holds the first visible entry even when at the end. Entries after the last known id count as new even if another entry was removed in the same update; pass a new `key` when switching filters so the feed starts fresh without a count. Each new `reveal` object scrolls its entry into view once present and highlights comments when `marked`. When an update removes a focused control inside the feed, focus moves to the list without scrolling.
 
 See [the activity contract](activity.md) for props and states. UI/Activity shows the drawer feed, all states, empty state and render memoization.
+
+### Markdown text
+
+Show the text of a comment with `MarkdownText` from `@aster/markdown`, for example as the `body` of an `ActivityComment`. Pass the text as it is stored, `mention` to look up a member by id, and the localized `labels`. The text can come from anybody: it never becomes HTML and loads nothing. `parse` and `write` give the editor the same tree and turn it back into Markdown.
+
+The parts with colors, such as `CodeBlock`, `TextTable` and `Mention`, live in `packages/ui/src/text-parts.tsx`. See [the contract](markdown.md) for the dialect and the limits. UI/Markdown text shows a report of an agent, all blocks, and hostile text.
 
 ### Board
 

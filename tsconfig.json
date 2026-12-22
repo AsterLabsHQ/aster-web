@@ -23,6 +23,9 @@
       "path": "packages/view-query"
     },
     {
+      "path": "packages/markdown"
+    },
+    {
       "path": "packages/i18n"
     },
     {

@@ -1,7 +1,9 @@
 import {
+  component as inComponent,
   brandAttributes,
   formHandler,
   skipHref,
+  textLink,
   timelineHandler,
   uiHandlers,
 } from '../deps/capabilities.mjs'
@@ -325,7 +327,7 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/foundations.tsx' &&
+      file === 'packages/ui/src/text-parts.tsx' &&
       binding(tag.object)?.from === '@base-ui/react/scroll-area' &&
       binding(tag.object)?.name === 'ScrollArea' &&
       tag.property?.name === 'Scrollbar' &&
@@ -522,6 +524,12 @@ function literals(file, text) {
       if (name === 'search') return inspectSlot(n, ['onValueChange'])
     }
     if (
+      tag.name === 'a' &&
+      ['target', 'rel'].includes(name) &&
+      textLink(file, opening, bindings)
+    )
+      return
+    if (
       file === 'packages/ui/src/block.tsx' &&
       control?.from === './type-icon' &&
       control.name === 'TypeIcon' &&
@@ -614,7 +622,13 @@ function literals(file, text) {
     inspectSlot(n, slots.get(receiver + '.' + name))
   }
   visit(program, (n, parent) => {
-    if (n.type === 'JSXText') inspect(n)
+    // The mark of a mention is the same in every language.
+    const mark =
+      file === 'packages/ui/src/text-parts.tsx' &&
+      n.type === 'JSXText' &&
+      n.value === '@' &&
+      inComponent(n, bindings.parent, 'Mention')
+    if (n.type === 'JSXText' && !mark) inspect(n)
     if (n.type === 'JSXSpreadAttribute') {
       const props = fields(spread(n.argument))
       if (!props) return reject(n)
@@ -640,7 +654,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 162, literals)
+checkPairs('messages', 167, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

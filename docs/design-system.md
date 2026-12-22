@@ -127,7 +127,7 @@ The mapping from type to glyph and color lives in the `TypeIcon` component in `@
 ## 5. Typography
 
 - **Sans:** Inter Variable, self-hosted, for Latin letters and numerals. After it come the system CJK fonts: PingFang SC, Microsoft YaHei UI, Noto Sans CJK SC and Source Han Sans SC. Do not ship a CJK web font or load fonts from third-party hosts.
-- **Mono:** the system monospace stack, for code, logs and agent run output only.
+- **Mono:** the system monospace stack, for code, logs and agent run output only. The same CJK fonts come after it, because the default monospace font for Chinese on Windows is a bitmap font.
 
 Type steps are named for the role the text plays. Each step carries its own line height. Tailwind's default sizes do not exist in this project.
 

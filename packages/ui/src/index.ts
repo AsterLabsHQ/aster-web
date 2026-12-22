@@ -316,3 +316,21 @@ export {
   type NodeCardProps,
   type NodeOwnersProps,
 } from './node-card'
+export {
+  CodeBlock,
+  InlineCode,
+  Mention,
+  SourceBlock,
+  TextBody,
+  TextBreak,
+  TextHeading,
+  TextItem,
+  TextLink,
+  TextList,
+  TextMark,
+  TextQuote,
+  TextRule,
+  TextTable,
+  type MentionProps,
+  type TextTableProps,
+} from './text-parts'

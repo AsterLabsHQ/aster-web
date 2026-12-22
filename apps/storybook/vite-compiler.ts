@@ -23,6 +23,7 @@ function compilerEvidence(): Plugin {
     'packages/ui/src/filter-toolbar.tsx',
     'packages/ui/src/timeline-parts.tsx',
     'packages/ui/src/timeline-links.tsx',
+    'packages/markdown/src/markdown-text.tsx',
   ]
   const verified = new Set<string>()
   return {

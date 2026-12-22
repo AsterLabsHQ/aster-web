@@ -1,5 +1,4 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { ScrollArea } from '@base-ui/react/scroll-area'
 import { MenuParts } from './menu'
 import type { ComponentProps, ReactNode } from 'react'
 import { cva } from 'class-variance-authority'
@@ -49,24 +48,6 @@ export function AccountExample({
     >
       {children}
     </MenuParts>
-  )
-}
-
-export function CodeSample({ children }: { children: string }) {
-  return (
-    <ScrollArea.Root className="min-w-0 rounded-sm bg-sunken">
-      <ScrollArea.Viewport className="rounded-sm px-3 py-2 font-mono text-caption focus-visible:-outline-offset-2">
-        <ScrollArea.Content className="w-max whitespace-nowrap">
-          {children}
-        </ScrollArea.Content>
-      </ScrollArea.Viewport>
-      <ScrollArea.Scrollbar
-        orientation="horizontal"
-        className="flex h-2 items-center px-3"
-      >
-        <ScrollArea.Thumb className="h-1 rounded-xs bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover" />
-      </ScrollArea.Scrollbar>
-    </ScrollArea.Root>
   )
 }
 

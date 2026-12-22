@@ -66,6 +66,10 @@ const formTags = new Map([
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
   ['packages/ui/src/block.tsx', ['h3']],
+  [
+    'packages/ui/src/text-parts.tsx',
+    'blockquote ol ul li strong em del br hr pre code'.split(' '),
+  ],
   ['apps/storybook/src/field.stories.tsx', ['a']],
 ])
 
@@ -73,7 +77,12 @@ function enclosingFn(node, parent) {
   for (let cur = parent(node); cur; cur = parent(cur)) if (isFn(cur)) return cur
 }
 
-function component(node, parent, name, container = 'ExportNamedDeclaration') {
+export function component(
+  node,
+  parent,
+  name,
+  container = 'ExportNamedDeclaration',
+) {
   const fn = enclosingFn(node, parent)
   if (
     fn?.type === 'FunctionDeclaration' &&
@@ -122,6 +131,40 @@ export function skipHref(file, value, bindings) {
     direct(
       value.expressions[0],
       declaration(unique(mains[0], 'id', bindings)?.value?.expression),
+    )
+  )
+}
+
+// The only link that leads out of the app. The reader of the text has already
+// refused every address that is not http, https or mailto.
+export function textLink(file, opening, bindings) {
+  const owner = component(opening, bindings.parent, 'TextLink')
+  const value = (name) => unique(opening, name, bindings)?.value
+  return (
+    file === 'packages/ui/src/text-parts.tsx' &&
+    !!owner &&
+    opening.attributes.length === 4 &&
+    bindings.direct(
+      value('href')?.expression,
+      propertyBinding(owner.params[0], 'href'),
+    ) &&
+    value('target')?.value === '_blank' &&
+    value('rel')?.value === 'noopener noreferrer nofollow' &&
+    value('className')?.type === 'Literal'
+  )
+}
+
+// A numbered list of a comment starts where its text says.
+function listStart(file, opening, attr, bindings) {
+  const owner = component(opening, bindings.parent, 'TextList')
+  return (
+    file === 'packages/ui/src/text-parts.tsx' &&
+    !!owner &&
+    opening.name.name === 'ol' &&
+    attr.name?.name === 'start' &&
+    bindings.direct(
+      attr.value?.expression,
+      propertyBinding(owner.params[0], 'start'),
     )
   )
 }
@@ -1151,6 +1194,8 @@ export function capabilities(source, owner, receivers) {
         (/^[a-z]/.test(n.name.name) ? n.name.name : constant(n.name)?.value)
       const navigation =
         tag === 'a' && n.name.name === 'a' && shellLink(file, n, bindings)
+      const external =
+        tag === 'a' && n.name.name === 'a' && textLink(file, n, bindings)
       if (tag !== undefined) {
         const grant = tags.get(tag)
         const list =
@@ -1160,6 +1205,7 @@ export function capabilities(source, owner, receivers) {
           (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
         if (
           !navigation &&
+          !external &&
           !(tag === n.name.name && formTags.get(file)?.includes(tag)) &&
           !(ui && tag === n.name.name && cardList(n, bindings, file)) &&
           !(ui && tag === n.name.name && activityElements(n, bindings, file)) &&
@@ -1177,6 +1223,7 @@ export function capabilities(source, owner, receivers) {
         n.name.name === tag
       const listPart =
         board && component(n, bindings.parent, 'WindowPart', 'Program')
+      if (external) return
       for (const attr of n.attributes) {
         if (listPart && listProps.has(attr.name?.name)) {
           if (!listAttribute(n, attr, listPart.params[0], bindings))
@@ -1185,6 +1232,7 @@ export function capabilities(source, owner, receivers) {
         }
         if (brand.has(attr)) continue
         if (navigation && ['href', 'onClick'].includes(attr.name.name)) continue
+        if (listStart(file, n, attr, bindings)) continue
         if (
           file === 'apps/storybook/src/field.stories.tsx' &&
           tag === 'a' &&

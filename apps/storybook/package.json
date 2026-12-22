@@ -9,6 +9,7 @@
     "@aster/board": "workspace:*",
     "@aster/grid": "workspace:*",
     "@aster/i18n": "workspace:*",
+    "@aster/markdown": "workspace:*",
     "@aster/node-flow": "workspace:*",
     "@aster/timeline": "workspace:*",
     "@aster/ui": "workspace:*",
