@@ -1,0 +1,18 @@
+{
+  "name": "@aster/markdown",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/ui": "workspace:*",
+    "mdast-util-from-markdown": "catalog:",
+    "mdast-util-gfm": "catalog:",
+    "mdast-util-to-markdown": "catalog:",
+    "micromark-extension-cjk-friendly": "catalog:",
+    "micromark-extension-gfm": "catalog:",
+    "react": "catalog:"
+  }
+}
