@@ -372,6 +372,19 @@ describe('parse samples', () => {
       ],
     ],
     [
+      'strikethrough beside Chinese signs',
+      '中文~~删除。~~后面~~（旧）~~新',
+      [
+        para(
+          text('中文'),
+          strike(text('删除。')),
+          text('后面'),
+          strike(text('（旧）')),
+          text('新'),
+        ),
+      ],
+    ],
+    [
       'ranges with a tilde are no strikethrough',
       '约 3~5 天，或 5~10 天',
       [para(text('约 3~5 天，或 5~10 天'))],
@@ -671,6 +684,7 @@ describe('texts that a review found', () => {
   })
   it.each([
     '中文**已完成。**v2.4',
+    '中文~~删除。~~后面',
     '中文**（第二版）**API 文档',
     'v2.4**（第二版）**中文',
   ])('writes %s without codes', (body) => {

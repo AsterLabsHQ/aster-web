@@ -6,7 +6,7 @@ People and agents write comments in Markdown. `@aster/markdown` reads that text,
 
 - **One model.** `parse` turns Markdown into a small closed tree. The view draws this tree, and the comment editor will turn it into its own document and back. Nothing else interprets Markdown.
 - **No text is lost.** Plain text that goes through `write` comes back as it was: `1 * 2 * 3`, a line of `---`, `# not a heading` and `C:\temp\*.log` stay plain text. Reading follows CommonMark, where a backslash before a sign hides, so a program that sends a Windows path puts it into code. What the model does not know is shown as its source.
-- **Chinese text works.** `中文**加粗。**后面` is bold, although plain CommonMark says otherwise. Agents write this all the time.
+- **Chinese text works.** `中文**加粗。**后面` is bold and `中文~~删除。~~后面` is struck out, although plain CommonMark says otherwise. Agents write this all the time.
 - **The text is foreign.** It comes from people, agents and other programs. It never becomes HTML, loads nothing and cannot break the page.
 - **The library stays inside.** Only this package imports `mdast` and `micromark`, and none of their types appear in its interface.
 

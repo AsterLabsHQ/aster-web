@@ -56,6 +56,7 @@ const matrix = {
     'mdast-util-gfm',
     'micromark-extension-gfm',
     'micromark-extension-cjk-friendly',
+    'micromark-extension-cjk-friendly-gfm-strikethrough',
   ],
   data: ['@aster/platform', '@tanstack/react-query'],
   platform: ['@tanstack/react-query', 'zod', 'react'],

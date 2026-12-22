@@ -195,7 +195,7 @@ function same(one: string, other: string) {
 // The library does not know the rule for Chinese text and writes the character
 // after `**加粗。**` as a code. Most of these codes are not needed.
 function readable(markdown: string) {
-  const codes = /(?<!~~|\\)&#x([\dA-F]{2,5});(?!~~)/g
+  const codes = /(?<!\\)&#x([\dA-F]{2,5});/g
   function plain(code: string, hex: string) {
     const character = String.fromCodePoint(Number.parseInt(hex, 16))
     return /[\p{L}\p{N}]/u.test(character) ? character : code

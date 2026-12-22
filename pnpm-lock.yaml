@@ -142,6 +142,9 @@ catalogs:
     micromark-extension-cjk-friendly:
       specifier: 2.0.3
       version: 2.0.3
+    micromark-extension-cjk-friendly-gfm-strikethrough:
+      specifier: 2.0.2
+      version: 2.0.2
     micromark-extension-gfm:
       specifier: 3.0.0
       version: 3.0.0
@@ -503,6 +506,9 @@ importers:
       micromark-extension-cjk-friendly:
         specifier: 'catalog:'
         version: 2.0.3(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))
+      micromark-extension-cjk-friendly-gfm-strikethrough:
+        specifier: 'catalog:'
+        version: 2.0.2(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))
       micromark-extension-gfm:
         specifier: 'catalog:'
         version: 3.0.0
@@ -3273,6 +3279,16 @@ packages:
 
   micromark-core-commonmark@2.0.4:
     resolution: {integrity: sha512-wxEeE8v8XVvOrxn1TZj74qYhAtTQsSqufHVS3uNVyT1MupXxhyaHk8/9xDNPh9BmL77QNDgWTkZ3RsYHB2ry7w==}
+
+  micromark-extension-cjk-friendly-gfm-strikethrough@2.0.2:
+    resolution: {integrity: sha512-F4uNQ1c4JIiDRGB7vm9UYPHq7+UOBk7lkPn/LY3iuDXpSWduJ7ipp41CSLNHB7k/BXLifrYPLv132P+vN7H6dA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      micromark: ^4.0.0
+      micromark-util-types: ^2.0.0
+    peerDependenciesMeta:
+      micromark-util-types:
+        optional: true
 
   micromark-extension-cjk-friendly-util@3.0.2:
     resolution: {integrity: sha512-GF0JkMC+C4xptOjA9Gat+Aoik7tfPU6uUnqWEnXzyrEJh8jg9meo+hcerMe7Q10zIU29YHzopIs4Q0MgpeUgPg==}
@@ -6333,6 +6349,19 @@ snapshots:
       micromark-util-resolve-all: 2.0.1
       micromark-util-subtokenize: 2.1.0
       micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-extension-cjk-friendly-gfm-strikethrough@2.0.2(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0)):
+    dependencies:
+      devlop: 1.1.0
+      get-east-asian-width: 1.7.0
+      micromark: 4.0.3(supports-color@7.2.0)
+      micromark-extension-cjk-friendly-util: 3.0.2(micromark-util-types@2.0.3)
+      micromark-util-character: 2.1.1
+      micromark-util-chunked: 2.0.1
+      micromark-util-resolve-all: 2.0.1
+      micromark-util-symbol: 2.0.1
+    optionalDependencies:
       micromark-util-types: 2.0.3
 
   micromark-extension-cjk-friendly-util@3.0.2(micromark-util-types@2.0.3):

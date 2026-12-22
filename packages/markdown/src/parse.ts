@@ -1,4 +1,5 @@
 import { cjkFriendlyExtension } from 'micromark-extension-cjk-friendly'
+import { gfmStrikethroughCjkFriendly } from 'micromark-extension-cjk-friendly-gfm-strikethrough'
 import { gfm } from 'micromark-extension-gfm'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
@@ -28,7 +29,11 @@ const deepLine = /^(?: {2}| ?(?:>|(?:[-+*]|\d{1,9}[.)]) )){200}/m
 const mdastExtensions = [gfmFromMarkdown()]
 const syntax = gfm({ singleTilde: false })
 const options = {
-  extensions: [syntax, cjkFriendlyExtension()],
+  extensions: [
+    syntax,
+    cjkFriendlyExtension(),
+    gfmStrikethroughCjkFriendly({ singleTilde: false }),
+  ],
   mdastExtensions,
 }
 const slow = [
