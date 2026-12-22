@@ -659,10 +659,14 @@
       "export function TextLink({href}){return ^<a href={href} target='_blank' onClick={()=>{}} rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
       "export function Other({href}){return ^<a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}"
     ],
-    "ARCH-NETWORK <><blockquote/><ol start={3}><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre></>": [
+    "ARCH-NETWORK <><blockquote/><ol><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre></>": [
       "^<img/>",
       "^<iframe/>",
       "^<ul start={3}/>"
+    ],
+    "ARCH-NETWORK export function TextList({start}){return <ol start={start}/>}": [
+      "export function TextList({start}){return ^<ol start={99}/>}",
+      "export function Other({start}){return ^<ol start={start}/>}"
     ]
   }
 }

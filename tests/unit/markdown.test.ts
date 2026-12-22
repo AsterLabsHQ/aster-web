@@ -103,7 +103,7 @@ function runs(inlines: readonly Inline[]) {
     const look = [...new Set(marks)].sort().join(' ')
     for (const inline of list) {
       if (inline.kind === 'text') add(inline.text, look)
-      else if (inline.kind === 'break') add('\n', look)
+      else if (inline.kind === 'break') add('\n', '')
       else if (inline.kind === 'code') add(inline.text, `\`${look}`)
       else if (inline.kind === 'mention')
         add(inline.name, `@${inline.memberId} ${look}`)
@@ -132,14 +132,15 @@ function runs(inlines: readonly Inline[]) {
 function seen(blocks: readonly Block[]): unknown[] {
   return blocks.flatMap((block): unknown[] => {
     switch (block.kind) {
-      case 'paragraph': {
+      case 'paragraph':
+      case 'heading': {
         const children = runs(block.children)
         return children.length > 0 ? [{ ...block, children }] : []
       }
-      case 'heading':
-        return [{ ...block, children: runs(block.children) }]
-      case 'quote':
-        return [{ ...block, children: seen(block.children) }]
+      case 'quote': {
+        const children = seen(block.children)
+        return children.length > 0 ? [{ ...block, children }] : []
+      }
       case 'list':
         return [
           {
@@ -161,6 +162,50 @@ function seen(blocks: readonly Block[]): unknown[] {
       case 'source':
         return [block]
     }
+  })
+}
+
+// `seen` cannot tell two trees with one look apart. These are the rules that
+// leave one tree for one look.
+function faults(blocks: readonly Block[]): string[] {
+  function inside(list: readonly Inline[], outer: readonly string[]): string[] {
+    return list.flatMap((inline, index) => {
+      const { kind } = inline
+      const found =
+        'children' in inline ? inside(inline.children, [...outer, kind]) : []
+      if (
+        list.at(index + 1)?.kind === kind &&
+        !['break', 'link', 'mention'].includes(kind)
+      )
+        found.push('two neighbors of ' + kind)
+      if (outer.includes(kind) && kind !== 'text')
+        found.push(kind + ' in itself')
+      if (outer.includes('link') && kind === 'mention')
+        found.push('mention in link')
+      if ('children' in inline && inline.children.length === 0)
+        found.push('empty ' + kind)
+      if (
+        'text' in inline &&
+        (inline.text === '' || /[\r\n]/.test(inline.text))
+      )
+        found.push('empty or broken ' + kind)
+      return found
+    })
+  }
+  return blocks.flatMap((block) => {
+    if (block.kind === 'paragraph' || block.kind === 'heading')
+      return block.children.length > 0
+        ? inside(block.children, [])
+        : ['empty ' + block.kind]
+    if (block.kind === 'quote')
+      return block.children.length > 0
+        ? faults(block.children)
+        : ['empty quote']
+    if (block.kind === 'list')
+      return block.items.flatMap((item) => faults(item.children))
+    if (block.kind === 'table')
+      return block.rows.flat().flatMap((cell) => inside(cell, []))
+    return []
   })
 }
 
@@ -375,8 +420,9 @@ describe('parse samples', () => {
           link('https://example.com/spec', text('Spec')),
           text(' and '),
           link('https://example.com/d.png', text('Diagram')),
-          text(' and Evil (javascript:alert(1))'),
+          text(' and [Evil][e]'),
         ),
+        { kind: 'source', text: '[e]: javascript:alert(1)' },
       ],
     ],
     [
@@ -396,6 +442,58 @@ describe('parse samples', () => {
       'crossing marks',
       '**a ~~b** c~~ and ~~x **y~~ z**',
       [para(bold(text('a ~~b')), text(' c~~ and ~~x '), bold(text('y~~ z')))],
+    ],
+    [
+      'a bare address ends where Chinese text begins',
+      '见 https://a.com/docs，谢谢。还有（https://a.com/b）和https://a.com查看',
+      [
+        para(
+          text('见 '),
+          link('https://a.com/docs', text('https://a.com/docs')),
+          text('，谢谢。还有（'),
+          link('https://a.com/b', text('https://a.com/b')),
+          text('）和'),
+          link('https://a.com', text('https://a.com')),
+          text('查看'),
+        ),
+      ],
+    ],
+    [
+      'marks around a bare address and after a link',
+      '**见 https://a.com**，好。[a](https://www.a.com)**加粗。**后面 [b](https://a.com/中文)',
+      [
+        para(
+          bold(text('见 '), link('https://a.com', text('https://a.com'))),
+          text('，好。'),
+          link('https://www.a.com', text('a')),
+          bold(text('加粗。')),
+          text('后面 '),
+          link('https://a.com/中文', text('b')),
+        ),
+      ],
+    ],
+    [
+      'an address in code keeps its text',
+      '`https://a.com，好`\n\n```\nhttps://a.com，好\n```',
+      [
+        para(codeInline('https://a.com，好')),
+        { kind: 'code', text: 'https://a.com，好' },
+      ],
+    ],
+    [
+      'rows of a table get the same number of cells',
+      '| a | b |\n| - | - |\n| 1 |\n| 1 | 2 | 3 |',
+      [
+        {
+          kind: 'table',
+          align: ['start', 'start', 'start'],
+          rows: [
+            [[text('a')], [text('b')], []],
+            [[text('1')], [], []],
+            [[text('1')], [text('2')], [text('3')]],
+          ],
+        },
+      ],
     ],
     [
       'ranges with a tilde are no strikethrough',
@@ -722,26 +820,16 @@ describe('random tree generator round-trip', () => {
         } else if (roll === 5 && opts.allowBreak) {
           list.push(br)
         } else if (roll === 6) {
-          list.push(
-            bold(...genInlines(depth + 1, { ...opts, allowBreak: false }, 1)),
-          )
+          list.push(bold(...genInlines(depth + 1, { ...opts }, 1)))
         } else if (roll === 7) {
-          list.push(
-            italic(...genInlines(depth + 1, { ...opts, allowBreak: false }, 1)),
-          )
+          list.push(italic(...genInlines(depth + 1, { ...opts }, 1)))
         } else if (roll === 8) {
-          list.push(
-            strike(...genInlines(depth + 1, { ...opts, allowBreak: false }, 1)),
-          )
+          list.push(strike(...genInlines(depth + 1, { ...opts }, 1)))
         } else if (roll === 9 && !opts.inLink) {
           list.push(
             link(
               pick(urls),
-              ...genInlines(
-                depth + 1,
-                { ...opts, inLink: true, allowBreak: false },
-                1,
-              ),
+              ...genInlines(depth + 1, { ...opts, inLink: true }, 1),
             ),
           )
         } else if (roll === 10 && !opts.inLink) {
@@ -847,20 +935,139 @@ describe('random tree generator round-trip', () => {
     }
   }
 
-  it.each([1, 42, 1337, 2026, 99999])(
+  it.each([1, 7, 8, 12, 15, 17, 42, 1337, 2026, 99999])(
     'gives the same text (seed %i)',
     (seed) => {
       const genDoc = makeGenerator(seed)
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 150; i++) {
         const tree = genDoc()
         const written = write(tree)
         expect(written.endsWith('\n'), `case ${String(i)}`).toBe(false)
-        expect(seen(parse(written)), `case ${String(i)}\n${written}`).toEqual(
-          seen(tree),
-        )
+        const back = parse(written)
+        expect(seen(back), `case ${String(i)}\n${written}`).toEqual(seen(tree))
+        expect(faults(back), `case ${String(i)}\n${written}`).toEqual([])
+        expect(parse(write(back)), `case ${String(i)}`).toEqual(back)
       }
     },
   )
+})
+
+describe('texts that a review found', () => {
+  it('reads the line ends of Windows', () => {
+    expect(parse('一\r\n二\r\n\r\n三')).toEqual(parse('一\n二\n\n三'))
+  })
+  it('writes a line break without a mark', () => {
+    for (const lines of [
+      '一\n二\n三',
+      'Error: x\nat a (b.ts:1)',
+      '一\n**二**\n`三`',
+    ])
+      expect(write(parse(lines))).toBe(lines)
+  })
+  it('keeps what looks like a block after a line break', () => {
+    const lines = [
+      'a',
+      '- b',
+      '# c',
+      '> d',
+      '1. e',
+      '---',
+      '===',
+      '```',
+      '    f',
+    ]
+    const tree = [para(...lines.flatMap((one) => [text(one), br]), text('z'))]
+    expect(seen(parse(write(tree)))).toEqual(seen(tree))
+  })
+  it('keeps codes in code and writes Chinese text beside them', () => {
+    const body = '中文**加粗。**后面和 `&#x4E2D;`\n\n```\n&#x4E2D;\n```'
+    expect(write(parse(body))).toBe(body)
+  })
+  it.each([
+    '<pre>a',
+    '<!-- a',
+    '<script>a',
+    '<?a',
+    '<style>a',
+    '<!A',
+    '<![CDATA[a',
+  ])('does not let %s swallow the next block', (source) => {
+    const next = para(text('后面'))
+    expect(parse(write([{ kind: 'source', text: source }, next]))).toEqual([
+      { kind: 'code', text: source },
+      next,
+    ])
+    expect(write([{ kind: 'source', text: source }])).toBe(source)
+  })
+  it('puts a heading, a cell and code on one line', () => {
+    const tree: Block[] = [
+      { kind: 'heading', level: 1, children: [bold(text('a'), br, text('b'))] },
+      {
+        kind: 'table',
+        align: ['start'],
+        rows: [[[text('h')]], [[codeInline('a\nb')]]],
+      },
+    ]
+    expect(parse(write(tree))).toEqual([
+      { kind: 'heading', level: 1, children: [bold(text('a b'))] },
+      {
+        kind: 'table',
+        align: ['start'],
+        rows: [[[text('h')]], [[codeInline('a b')]]],
+      },
+    ])
+  })
+  it('leaves out what is empty', () => {
+    for (const body of ['[]()', '#', '>', '> []()'])
+      expect(parse(body)).toEqual([])
+  })
+  it('does not take a line of a log for an address', () => {
+    expect(parse('[INFO] start\n\n[INFO]: ready')).toEqual([
+      para(text('[INFO] start')),
+      { kind: 'source', text: '[INFO]: ready' },
+    ])
+  })
+  it('makes a mention only from a link in the text', () => {
+    const id = `aster:member/${UUID_A}`
+    for (const body of [
+      `![周明远](${id})`,
+      `[![周明远](${id})](https://a.b)`,
+      `[ ](${id})`,
+    ])
+      expect(JSON.stringify(parse(body))).not.toContain('mention')
+  })
+  it.each([
+    'mailto:a@b.co?bcc=c@d.co',
+    'mailto:?to=a@b.co',
+    'mailto:javascript:alert(1)',
+    'https:///',
+    'https://a.b/&#x09;c',
+    'https://a.b/\u202Efdp',
+  ])('makes no link to %s', (href) => {
+    expect(JSON.stringify(parse(`[x](${href})`))).not.toContain('"link"')
+  })
+})
+
+describe('long texts of real work are not hostile', () => {
+  it('reads bars and rulers in code', () => {
+    const lines = '>'.repeat(60) + ' 100%\n' + '- '.repeat(40)
+    expect(parse('```\n' + lines + '\n```')).toEqual([
+      { kind: 'code', text: lines },
+    ])
+  })
+  it('reads a long report', () => {
+    const part = '## 步骤\r\n\r\n**完成。**后面 [a](https://a.b)\r\n\r\n'
+    expect(parse(part.repeat(200))).toHaveLength(400)
+  })
+  const log = '[10:03:11] INFO [worker-3] export *id=42* ok\n'
+  it('reads a long log in code', () => {
+    expect(parse('```\n' + log.repeat(330) + '```').at(0)?.kind).toBe('code')
+  })
+  it('reads a long table', () => {
+    const row = '| **a** | `x[1]` | [b](https://a.com) | ~~c~~ |\n'
+    const table = parse(row + '| - | - | - | - |\n' + row.repeat(300))
+    expect(table.at(0)?.kind).toBe('table')
+  })
 })
 
 describe('hostile bodies stay within depth and time bounds', () => {
@@ -905,12 +1112,33 @@ describe('hostile bodies stay within depth and time bounds', () => {
     ['16000 asterisks in text', 'a ' + '*'.repeat(16000), '*'],
     ['16000 backticks in text', 'a ' + '`'.repeat(16000), '`'],
     ['16000 backslashes', '\\'.repeat(16000), '\\'],
+    [
+      'one run of 5000 asterisks',
+      '*'.repeat(2500) + 'a' + '*'.repeat(2500),
+      'a',
+    ],
+    [
+      'one run of 16000 underscores',
+      '_'.repeat(8000) + 'a' + '_'.repeat(8000),
+      'a',
+    ],
+    [
+      'pictures at the limit in every paragraph',
+      ('!['.repeat(599) + 'x' + '](a)'.repeat(599) + '\n\n').repeat(4),
+      'x',
+    ],
+    ['a link below all quotes', '> '.repeat(32) + '[a](https://a.b)', 'a'],
+    [
+      'a list that goes one level deeper in each line',
+      Array.from({ length: 125 }, (_, i) => '  '.repeat(i) + '- a').join('\n'),
+      'a',
+    ],
     ['emphasis that opens and never closes', '*a'.repeat(8000), '*'],
     ['emphasis that closes and never opens', 'a* '.repeat(5333), '*'],
     ['mixed emphasis', '*a_ '.repeat(4000), '_'],
     [
       'pictures below the limit in every paragraph',
-      `${'!['.repeat(290)}x${'](https://a.b)'.repeat(290)}\n\n`.repeat(3),
+      `${'!['.repeat(230)}x${'](https://a.b)'.repeat(230)}\n\n`.repeat(3),
       'x',
     ],
     [

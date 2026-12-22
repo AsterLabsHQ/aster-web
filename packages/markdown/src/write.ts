@@ -1,4 +1,4 @@
-import { toMarkdown } from 'mdast-util-to-markdown'
+import { toMarkdown, type Options } from 'mdast-util-to-markdown'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import { parse } from './parse'
 import { tidy } from './tidy'
@@ -13,6 +13,14 @@ type Quoted = Extract<Node, { type: 'blockquote' }>['children'][number]
 const marks = { bold: 'strong', italic: 'emphasis', strike: 'delete' } as const
 const sides = { start: null, center: 'center', end: 'right' } as const
 
+// Marks a code such as `&#x4E2D;` that somebody typed into code or HTML, so
+// `readable` leaves it alone.
+const typed = '&\uE000#x'
+
+function guarded(text: string) {
+  return text.replaceAll('&#x', typed)
+}
+
 function phrasing(inlines: readonly Inline[]): Phrasing[] {
   return inlines.map((inline): Phrasing => {
     switch (inline.kind) {
@@ -21,7 +29,7 @@ function phrasing(inlines: readonly Inline[]): Phrasing[] {
       case 'break':
         return { type: 'break' }
       case 'code':
-        return { type: 'inlineCode', value: inline.text }
+        return { type: 'inlineCode', value: guarded(inline.text) }
       case 'link':
         return {
           type: 'link',
@@ -64,9 +72,15 @@ function line(inlines: readonly Inline[]) {
 
 // A heading and a cell of a table have only one line.
 function oneLine(inlines: readonly Inline[]) {
-  return line(inlines).map((node) =>
-    node.type === 'break' ? ({ type: 'text', value: ' ' } as const) : node,
-  )
+  function flat(list: readonly Inline[]): readonly Inline[] {
+    return list.map((inline) => {
+      if (inline.kind === 'break') return { kind: 'text', text: ' ' }
+      return 'children' in inline
+        ? { ...inline, children: flat(inline.children) }
+        : inline
+    })
+  }
+  return line(flat(tidy(inlines)))
 }
 
 // Without a blank line, a paragraph can swallow the start of what follows.
@@ -104,7 +118,11 @@ function node(block: Block): Node {
         children: nodes(block.children) as Quoted[],
       }
     case 'code':
-      return { type: 'code', lang: block.language ?? null, value: block.text }
+      return {
+        type: 'code',
+        lang: block.language ?? null,
+        value: guarded(block.text),
+      }
     case 'list':
       return {
         type: 'list',
@@ -128,30 +146,65 @@ function node(block: Block): Node {
     case 'rule':
       return { type: 'thematicBreak' }
     case 'source':
-      return { type: 'html', value: block.text }
+      return { type: 'html', value: guarded(block.text) }
   }
+}
+
+// HTML such as `<!--` without its end would swallow the blocks after it.
+function open(text: string) {
+  const [first, next, ...more] = parse(text + '\n\nx')
+  return !(
+    first?.kind === 'source' &&
+    next?.kind === 'paragraph' &&
+    more.length === 0
+  )
 }
 
 function nodes(blocks: readonly Block[]) {
   return blocks
-    .map(node)
-    .filter(({ type, ...rest }) =>
-      type === 'paragraph' && 'children' in rest
-        ? rest.children.length > 0
-        : true,
+    .map((block, index) =>
+      block.kind === 'source' && index < blocks.length - 1 && open(block.text)
+        ? node({ kind: 'code', text: block.text })
+        : node(block),
     )
+    .filter(
+      (one) =>
+        (one.type !== 'paragraph' &&
+          one.type !== 'heading' &&
+          one.type !== 'blockquote') ||
+        one.children.length > 0,
+    )
+}
+
+const handlers: Options['handlers'] = {
+  // A line break is written as one. Only after another break or a space, where
+  // it would mean something else, it needs the backslash.
+  break: (_node, _parent, _state, { before }) =>
+    /\s$/.test(before) ? '\\\n' : '\n',
+  // The library may write the letter next to a mark as a code, and then the `_`
+  // of `a_b` would be a mark too.
+  text: (node: { readonly value: string }, _parent, state, info) => {
+    let text = state.safe(node.value, info)
+    if (/[*_~]$/.test(info.before))
+      text = text.replace(/^([\p{L}\p{N}])_/u, '$1\\_')
+    if (/^[*_~]/.test(info.after))
+      text = text.replace(/(?<=[\p{L}\p{N}])_([\p{L}\p{N}])$/u, '\\_$1')
+    return text
+  },
+  // The sign of a list must not be the sign of a rule in it.
+  thematicBreak: (_node, parent) =>
+    parent?.type === 'listItem' ? '***' : '---',
 }
 
 // The library does not know the rule for Chinese text and writes the character
 // after `**加粗。**` as a code. Most of these codes are not needed.
 function readable(markdown: string) {
-  const result = markdown.replace(
-    /(?<!~~|\\)&#x([\dA-F]{4,5});(?!~~)/g,
-    (code, hex: string) => {
+  const result = markdown
+    .replaceAll('&#x20;\n', ' \\\n')
+    .replace(/(?<!~~|\\)&#x([\dA-F]{4,5});(?!~~)/g, (code, hex: string) => {
       const point = Number.parseInt(hex, 16)
       return point < 0x2e80 ? code : String.fromCodePoint(point)
-    },
-  )
+    })
   if (result === markdown) return markdown
   const same = JSON.stringify(parse(result)) === JSON.stringify(parse(markdown))
   return same ? result : markdown
@@ -160,7 +213,12 @@ function readable(markdown: string) {
 export function write(blocks: readonly Block[]): string {
   const root: Root = { type: 'root', children: nodes(blocks) }
   const extensions = [gfmToMarkdown({ tablePipeAlign: false })]
-  return readable(
-    toMarkdown(root, { extensions, bullet: '-', rule: '-' }).replace(/\n$/, ''),
-  )
+  const markdown = toMarkdown(root, {
+    extensions,
+    bullet: '-',
+    bulletOther: '+',
+    rule: '*',
+    handlers,
+  })
+  return readable(markdown.replace(/\n$/, '')).replaceAll(typed, '&#x')
 }

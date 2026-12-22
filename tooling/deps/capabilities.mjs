@@ -77,7 +77,12 @@ function enclosingFn(node, parent) {
   for (let cur = parent(node); cur; cur = parent(cur)) if (isFn(cur)) return cur
 }
 
-function component(node, parent, name, container = 'ExportNamedDeclaration') {
+export function component(
+  node,
+  parent,
+  name,
+  container = 'ExportNamedDeclaration',
+) {
   const fn = enclosingFn(node, parent)
   if (
     fn?.type === 'FunctionDeclaration' &&
@@ -145,7 +150,22 @@ export function textLink(file, opening, bindings) {
     ) &&
     value('target')?.value === '_blank' &&
     value('rel')?.value === 'noopener noreferrer nofollow' &&
-    value('className') !== undefined
+    value('className')?.type === 'Literal'
+  )
+}
+
+// A numbered list of a comment starts where its text says.
+function listStart(file, opening, attr, bindings) {
+  const owner = component(opening, bindings.parent, 'TextList')
+  return (
+    file === 'packages/ui/src/text-parts.tsx' &&
+    !!owner &&
+    opening.name.name === 'ol' &&
+    attr.name?.name === 'start' &&
+    bindings.direct(
+      attr.value?.expression,
+      propertyBinding(owner.params[0], 'start'),
+    )
   )
 }
 
@@ -1078,12 +1098,6 @@ export function capabilities(source, owner, receivers) {
   function permits(tag, name, value) {
     if (tag === undefined) return name !== 'as' && name !== 'asChild'
     if (name === 'lang' && owner === 'storybook') return true
-    if (
-      file === 'packages/ui/src/text-parts.tsx' &&
-      tag === 'ol' &&
-      name === 'start'
-    )
-      return true
     if (ui && (name === 'translate' || uiHandlers.has(name))) return true
     if (ui && tag === 'table' && name === 'onFocus') return true
     if (ui && tag === 'div' && name === 'onScrollCapture') return true
@@ -1218,6 +1232,7 @@ export function capabilities(source, owner, receivers) {
         }
         if (brand.has(attr)) continue
         if (navigation && ['href', 'onClick'].includes(attr.name.name)) continue
+        if (listStart(file, n, attr, bindings)) continue
         if (
           file === 'apps/storybook/src/field.stories.tsx' &&
           tag === 'a' &&

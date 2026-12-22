@@ -76,8 +76,17 @@ async function links(page: Page, book: string) {
 
 async function tasks(page: Page, book: string) {
   await open(page, book, 'comment')
-  await expect(page.getByText('Done', { exact: true })).toHaveCount(2)
-  await expect(page.getByText('Not done', { exact: true })).toHaveCount(1)
+  const items = page
+    .getByRole('listitem')
+    .filter({ hasText: /^(Done|Not done)/ })
+  await expect(items).toHaveText([/^Done/, /^Done/, /^Not done/])
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  const copied = await items.first().evaluate((item) => {
+    const all = getSelection()
+    all?.selectAllChildren(item)
+    return all?.toString()
+  })
+  expect(copied).not.toContain('Done')
 }
 
 async function hostile(page: Page, book: string) {
@@ -89,7 +98,9 @@ async function hostile(page: Page, book: string) {
   const root = await open(page, book, 'hostile')
   await expect(root.getByText('onerror', { exact: false })).toBeVisible()
   await expect(root.locator('img, script, svg, b')).toHaveCount(0)
-  await expect(root.getByRole('link')).toHaveCount(1)
+  const link = root.getByRole('link')
+  await expect(link).toHaveCount(1)
+  await expect(link).toHaveAttribute('href', 'https://tracker.example/b.png')
   await expect(page).not.toHaveTitle('hacked')
   expect(foreign).toEqual([])
 }

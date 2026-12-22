@@ -46,9 +46,9 @@ function inlines(list: readonly Inline[], mention: Resolve): ReactNode {
         )
       case 'mention': {
         const member = mention(inline.memberId)
-        return (
-          <Mention name={member?.name ?? inline.name} agent={member?.agent} />
-        )
+        // Anybody can type a link with a made-up id and name.
+        if (!member) return '@' + inline.name
+        return <Mention name={member.name} agent={member.agent} />
       }
     }
   }
@@ -57,11 +57,15 @@ function inlines(list: readonly Inline[], mention: Resolve): ReactNode {
   ))
 }
 
-function blocks(
-  list: readonly Block[],
-  mention: Resolve,
-  labels: Labels,
-): ReactNode {
+function Blocks({
+  list,
+  mention,
+  labels,
+}: {
+  readonly list: readonly Block[]
+  readonly mention: Resolve
+  readonly labels: Labels
+}) {
   function show(block: Block) {
     switch (block.kind) {
       case 'paragraph':
@@ -69,7 +73,11 @@ function blocks(
       case 'heading':
         return <TextHeading>{inlines(block.children, mention)}</TextHeading>
       case 'quote':
-        return <TextQuote>{blocks(block.children, mention, labels)}</TextQuote>
+        return (
+          <TextQuote>
+            <Blocks list={block.children} mention={mention} labels={labels} />
+          </TextQuote>
+        )
       case 'code':
         return <CodeBlock label={labels.code} text={block.text} />
       case 'list':
@@ -84,7 +92,7 @@ function blocks(
                 done={checked}
                 label={checked === true ? labels.done : labels.open}
               >
-                {blocks(children, mention, labels)}
+                <Blocks list={children} mention={mention} labels={labels} />
               </TextItem>
             ))}
           </TextList>
@@ -111,5 +119,11 @@ function blocks(
 }
 
 export function MarkdownText({ text, mention, labels }: MarkdownTextProps) {
-  return <TextBody>{blocks(parse(text), mention, labels)}</TextBody>
+  // The tree goes to a component of its own, so the compiler keeps it while
+  // only `mention` or `labels` change.
+  return (
+    <TextBody>
+      <Blocks list={parse(text)} mention={mention} labels={labels} />
+    </TextBody>
+  )
 }

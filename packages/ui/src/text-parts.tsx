@@ -72,7 +72,7 @@ export function TextList({
 }
 
 const box = cva(
-  'mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-xs border',
+  'mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-xs border select-none',
   {
     variants: {
       done: {
@@ -99,12 +99,14 @@ export function TextItem({
       </li>
     )
   return (
-    <li className="flex min-w-0 gap-2">
-      <span className={box({ done })}>
-        {done && <Check size="xs" />}
-        <span className="sr-only">{label}</span>
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
+    <li>
+      <div className="flex min-w-0 gap-2">
+        <span data-checkbox-glyph="" className={box({ done })}>
+          {done && <Check size="xs" />}
+          <span className="sr-only">{label}</span>
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
+      </div>
     </li>
   )
 }
@@ -250,6 +252,7 @@ export function TextLink({
   href,
   children,
 }: Children & { readonly href: string }) {
+  if (!/^(?:https?|mailto):/i.test(href)) return children
   return (
     <a
       href={href}
@@ -262,34 +265,20 @@ export function TextLink({
   )
 }
 
-const mention = cva(
-  'inline-block max-w-full truncate rounded-xs px-1 align-bottom font-medium',
-  {
-    variants: {
-      kind: {
-        member: 'bg-selected text-selected-foreground',
-        unknown: 'bg-muted text-muted-foreground',
-      },
-    },
-  },
-)
+// An agent shows its glyph instead, but the sign is still read and copied.
+const at = cva('', { variants: { agent: { true: 'sr-only', false: '' } } })
 
-export type MentionProps = {
-  readonly name: string
-  // Undefined for somebody who is not a member any more.
-  readonly agent: boolean | undefined
-}
+export type MentionProps = { readonly name: string; readonly agent: boolean }
 
 export function Mention({ name, agent }: MentionProps) {
-  const kind = agent === undefined ? 'unknown' : 'member'
   return (
-    <span className={mention({ kind })}>
-      {agent === true && (
+    <span className="inline-block max-w-full rounded-xs bg-selected px-1 font-medium text-selected-foreground">
+      {agent && (
         <span className="mr-0.5 inline-block align-text-bottom">
           <Bot size="sm" />
         </span>
       )}
-      {agent !== true && <>@</>}
+      <span className={at({ agent })}>@</span>
       {name}
     </span>
   )

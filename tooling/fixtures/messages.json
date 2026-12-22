@@ -63,12 +63,17 @@
     "prefix": "import {ScrollArea} from '@base-ui/react/scroll-area'\n",
     "I18N-LITERAL <ScrollArea.Scrollbar orientation='horizontal'/>": [
       "<ScrollArea.Scrollbar orientation=^'vertical'/>",
+      "<ScrollArea.Viewport orientation=^'horizontal'/>",
       "function f(ScrollArea){return <ScrollArea.Scrollbar orientation=^'horizontal'/>}"
     ],
     "I18N-LITERAL export function TextLink({href}){return <a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}": [
       "export function TextLink({href}){return <a href={href} target=^'_self' rel=^'noopener noreferrer nofollow' className='rounded-xs'/>}"
     ],
-    "I18N-LITERAL <b>@</b>": ["<b>^at</b>", "<b title=^'@'/>"]
+    "I18N-LITERAL export function Mention(){return <b>@</b>}": [
+      "export function Mention(){return <b>^at</b>}",
+      "export function Mention(){return <b title=^'@'/>}",
+      "export function Other(){return <b>^@</b>}"
+    ]
   },
   "packages/ui/src/app-shell.tsx": {
     "prefix": "import {Drawer as D} from '@base-ui/react/drawer';import {PaneHandle} from './resize-handle'\nimport {useId} from 'react'\n",

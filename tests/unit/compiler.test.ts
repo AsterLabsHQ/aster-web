@@ -51,6 +51,30 @@ async function compile(missing?: string) {
   })
 }
 
+// The feed renders again with each new comment and must not read all texts.
+it('reads a Markdown text again only when it changes', async () => {
+  const { compiler } = await vi.importActual<{
+    compiler: () => PluginOption[]
+  }>('../../apps/storybook/vite-compiler')
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: 'packages/markdown/src/markdown-text.tsx',
+        formats: ['es'],
+      },
+      rolldownOptions: { external: (id) => !id.endsWith('markdown-text.tsx') },
+    },
+    plugins: compiler().slice(0, 1),
+  })
+  expect(JSON.stringify(result)).toMatch(
+    /if \(\$\[\d+\] !== text\) \{[^}]*parse\(text\)/,
+  )
+})
+
 it('accepts all compiled modules', async () => {
   await expect(compile()).resolves.toBeDefined()
 })

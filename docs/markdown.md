@@ -5,7 +5,7 @@ People and agents write comments in Markdown. `@aster/markdown` reads that text,
 ## Decisions
 
 - **One model.** `parse` turns Markdown into a small closed tree. The view draws this tree, and the comment editor will turn it into its own document and back. Nothing else interprets Markdown.
-- **No text is lost.** What a person typed comes back as they typed it: `1 * 2 * 3`, a line of `---`, `# not a heading` and `C:\temp\*.log` stay plain text. What the model does not know is shown as its source.
+- **No text is lost.** Plain text that goes through `write` comes back as it was: `1 * 2 * 3`, a line of `---`, `# not a heading` and `C:\temp\*.log` stay plain text. Reading follows CommonMark, where a backslash before a sign hides, so a program that sends a Windows path puts it into code. What the model does not know is shown as its source.
 - **Chinese text works.** `中文**加粗。**后面` is bold, although plain CommonMark says otherwise. Agents write this all the time.
 - **The text is foreign.** It comes from people, agents and other programs. It never becomes HTML, loads nothing and cannot break the page.
 - **The library stays inside.** Only this package imports `mdast` and `micromark`, and none of their types appear in its interface.
@@ -78,29 +78,29 @@ type MarkdownTextProps = {
 
 ## Reading and writing
 
-- **Dialect:** CommonMark with tables, task lists, strikethrough and bare web addresses of GitHub, and the friendly rule for Chinese, Japanese and Korean emphasis. Two things differ from GitHub files. A single `~` is plain text, because Chinese writes ranges as `3~5 天`. A line break in the text is a line break, as in GitHub comments.
-- **One shape for one look:** a mark never stands inside itself or next to its twin, neighboring texts join, and nothing is empty. `**a __b__**` and `**a b**` give the same tree.
-- **Mentions** are links to `aster:member/<id>` whose text is the name, such as `[周明远](aster:member/…)`. The id has the canonical lowercase UUID form. Any other `aster:` address is plain text.
-- **Links** go only to `http:`, `https:` and `mailto:`. With any other address, only the text of the link remains, and the address follows it in brackets. A picture becomes a link to its address with its description as the text. A reference link becomes an ordinary link.
+- **Dialect:** CommonMark with tables, task lists, strikethrough and bare web addresses of GitHub, and the friendly rule for Chinese, Japanese and Korean emphasis. Two things differ from GitHub files. A single `~` is plain text, because Chinese writes ranges as `3~5 天`. A line break in the text is a line break, as in GitHub comments. A bare web address ends where Chinese, Japanese or Korean text begins, so `见 https://a.com，谢谢` links only the address.
+- **One shape for one look:** a mark never stands inside itself or next to its twin, neighboring texts join, a line break never stands at the edge of a mark, and nothing is empty. `**a __b__**` and `**a b**` give the same tree.
+- **Mentions** are links to `aster:member/<id>` whose text is the name, such as `[周明远](aster:member/…)`. The id has the canonical lowercase UUID form. Any other `aster:` address is plain text, and so is a mention inside a link or made with the picture syntax.
+- **Links** go only to `http:` and `https:` with a host, and to `mailto:` with one address and at most a subject. An address with control characters or characters that turn the direction of the text around is none of these. With any other address, only the text of the link remains, and the address follows it in brackets. A picture becomes a link to its address with its description as the text. A reference link becomes an ordinary link. When its address is not allowed, both lines stay as they are, because `[INFO]: ready` in a log looks the same.
 - **HTML,** footnotes and everything else outside the model become `source`, or plain text inside a line.
-- **Writing:** `parse(write(blocks))` shows the same text with the same marks, apart from these: empty paragraphs go away, spaces and line breaks at the ends of a paragraph go away, a task without text loses its box, a line break in a heading or a cell becomes a space, and a bare web address in a text becomes a link. The result has no line break at its end, and it stays readable: a Chinese character is never written as a code where the text works without it.
-- **Limits:** at most 32 levels of quotes, lists and marks, and 600 marks in one paragraph. The time of the library grows with the square of the marks, and deep quotes overflow its stack. A text beyond the limits is shown whole as `source`. No real comment comes near them. A body of 16,000 bytes parses in less than 100 ms, and in less than 500 ms if it is hostile.
+- **Writing:** `parse(write(blocks))` shows the same text with the same marks, apart from these: empty paragraphs, headings and quotes go away, line breaks move out of the edges of marks, spaces and line breaks at the ends of a paragraph go away, a task without text loses its box, a line break in a heading, a cell or code in a line becomes a space, `\|` in code in a cell becomes `|`, HTML without its end becomes a code block when something follows it, the title of a link and the words after the language of a code block go away, and a bare web address in a text becomes a link. The result has no line break at its end, and it stays readable: a line break has no backslash, and a Chinese character is not written as a code where the text works without it.
+- **Limits:** below 32 levels of quotes and lists, the rest is shown as `source`. The time of the library grows with the square of the marks in a paragraph or cell, and deep marks overflow its stack. So a text is shown whole as `source` when the squares add up to more than 400², or when one line opens 200 levels. Marks in code do not count. No real comment comes near the limits. A body of 16,000 bytes parses in less than 100 ms, and in less than 500 ms if it is hostile.
 
 ## The view
 
 - `MarkdownText` stands in the body of a comment, in `text-body-lg`. It brings no frame and no outer space: the first and last block have no margin.
 - 8 px stand between blocks, 4 px between the items of a list.
 - **Headings** have the size of the text at weight 600, because a comment has no outline of its own. They are paragraphs for screen readers, not headings, so they do not disturb the outline of the page.
-- **Lists:** the marks stand in `muted-foreground`, 20 px of indent per level. A task list shows a small box in place of the mark, which cannot be pressed: `Check` on `primary` when done. Screen readers hear `done` or `open`.
+- **Lists:** the marks stand in `muted-foreground`, 20 px of indent per level. A task list shows a small box in place of the mark, which cannot be pressed: `Check` on `primary` when done. A numbered list keeps its numbers beside the boxes. Screen readers hear `done` or `open`, and a copy of the text leaves the words out.
 - **Quote:** a 2 px line in `border` at the start, text in `muted-foreground`.
 - **Code in a line:** `font-mono` on `sunken` with `rounded-xs`. It wraps.
 - **Code block and table** scroll sideways by themselves, with the scroll area of Base UI, and are in the tab order only when they have something to scroll. The scroll bar has its own space below. The text around them stays. A code block stands on `sunken`. A table has lines in `border-subtle` and a header at weight 500 on `sunken`.
 - **Source** looks like a code block but wraps.
 - **Bold** is weight 600, the heaviest that the project has.
 - **Links** stand in `link` with an underline, because color alone does not tell them from the text. They open in a new tab with `rel="noopener noreferrer nofollow"`, and wrap anywhere.
-- **A mention** is the name with `@` in `selected-foreground` on `selected`, `rounded-xs`, at weight 500. An agent has the `Bot` glyph in place of the `@`. The name comes from `mention`. For a member that it does not know, the name from the text is shown on `muted` in `muted-foreground`. A mention is one unit and cannot be pressed.
+- **A mention** is the name with `@` in `selected-foreground` on `selected`, `rounded-xs`, at weight 500. An agent has the `Bot` glyph in place of the `@`, which screen readers and a copy of the text still get. The name comes from `mention`. For an id that it does not know, the name stays plain text with `@`, because anybody can type a link with a made-up id and name. So the caller also names members who have left. A mention cannot be pressed, and a name that is too long for the line wraps.
 - All parts with colors live in `packages/ui`, in one file. `CodeSample` of the stories goes away: the story of the feed uses `MarkdownText`.
-- The text is parsed once and again only when it changes. A new comment in the feed does not parse the others.
+- The text is parsed once and again only when it changes, not when `mention` or `labels` do. A new comment in the feed does not parse the others.
 
 ## Stories and tests
 
