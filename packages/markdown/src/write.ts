@@ -1,7 +1,7 @@
 import { toMarkdown, type Options } from 'mdast-util-to-markdown'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import { parse } from './parse'
-import { tidy } from './tidy'
+import { peel, tidy } from './tidy'
 import type { Block, Inline, ListItem } from './types'
 
 type Root = Extract<Parameters<typeof toMarkdown>[0], { type: 'root' }>
@@ -56,17 +56,8 @@ function phrasing(inlines: readonly Inline[]): Phrasing[] {
 // Markdown has no spaces and no line breaks at the ends of a paragraph.
 function line(inlines: readonly Inline[]) {
   const result = [...tidy(inlines)]
-  for (const [at, space] of [
-    [0, /^\s+/],
-    [-1, /\s+$/],
-  ] as const) {
-    for (let end = result.at(at); end; end = result.at(at)) {
-      if (end.kind !== 'text' && end.kind !== 'break') break
-      const text = end.kind === 'text' ? end.text.replace(space, '') : ''
-      result.splice(at, 1, ...(text === '' ? [] : [{ ...end, text } as Inline]))
-      if (text !== '') break
-    }
-  }
+  peel(result, 0, true)
+  peel(result, -1, true)
   return phrasing(result)
 }
 
@@ -196,18 +187,27 @@ const handlers: Options['handlers'] = {
     parent?.type === 'listItem' ? '***' : '---',
 }
 
+function same(one: string, other: string) {
+  return JSON.stringify(parse(one)) === JSON.stringify(parse(other))
+}
+
 // The library does not know the rule for Chinese text and writes the character
 // after `**加粗。**` as a code. Most of these codes are not needed.
 function readable(markdown: string) {
+  const codes = /(?<!~~|\\)&#x([\dA-F]{2,5});(?!~~)/g
+  function plain(code: string, hex: string) {
+    const character = String.fromCodePoint(Number.parseInt(hex, 16))
+    return /[\p{L}\p{N}]/u.test(character) ? character : code
+  }
   const result = markdown
-    .replaceAll('&#x20;\n', ' \\\n')
-    .replace(/(?<!~~|\\)&#x([\dA-F]{4,5});(?!~~)/g, (code, hex: string) => {
-      const point = Number.parseInt(hex, 16)
-      return point < 0x2e80 ? code : String.fromCodePoint(point)
+    .split('\n')
+    .map((line) => {
+      const all = line.replace(codes, plain)
+      return all === line || same(all, line) ? all : line
     })
-  if (result === markdown) return markdown
-  const same = JSON.stringify(parse(result)) === JSON.stringify(parse(markdown))
-  return same ? result : markdown
+    .join('\n')
+    .replace(/(?<!\\)&#x20;\n/g, ' \\\n')
+  return result === markdown || same(result, markdown) ? result : markdown
 }
 
 export function write(blocks: readonly Block[]): string {

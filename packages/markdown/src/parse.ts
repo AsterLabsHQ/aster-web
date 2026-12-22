@@ -15,13 +15,16 @@ const maxDepth = 32
 const maxMarks = 400
 const member =
   /^aster:member\/([\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})$/
+// No name before the host: `https://bank.com@evil.com` would look like the bank.
+const page = /^https?:\/\/[^\s/?#\\:@[\]]+(?::\d+)?(?:[/?#]|$)/i
 // A mail address takes no header but the subject: `?bcc=` would hide there.
-const address =
-  /^(?:https?:\/\/[^\s/?#\\]|mailto:[^\s?#@]+@[^\s?#@]+(?:\?subject=[^\s&]*)?$)/i
+const mail =
+  /^mailto:[^\s?#@,;%]+@[^\s?#@,;%]+(?:\?subject=(?:[^\s&#?;%]|%(?!0[ad]))*)?$/i
 // Characters that nobody sees, or that turn the order of the text around.
 const unseen = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u
-// The library overflows its stack somewhere above 1,000 levels.
-const deepLine = /^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])[ \t])){200}/m
+// The library overflows its stack somewhere above 1,000 levels. Two spaces of
+// indent can stand for a level that an earlier line has opened.
+const deepLine = /^(?: {2}| ?(?:>|(?:[-+*]|\d{1,9}[.)]) )){200}/m
 const mdastExtensions = [gfmFromMarkdown()]
 const syntax = gfm({ singleTilde: false })
 const options = {
@@ -46,54 +49,46 @@ const withoutMarks = {
 
 // The time of the library grows with the square of the marks in a text, and
 // deep marks overflow the stack. No real comment comes near the limit.
-function weight(text: string | undefined) {
-  const marks = /[*~\]]|(?<![\da-z])_|_(?![\da-z])/gi
-  return (text?.match(marks)?.length ?? 0) ** 2
+function count(text: string) {
+  const marks = /[*~\]]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu
+  return text.match(marks)?.length ?? 0
 }
 
-function sum(weights: readonly number[]) {
-  return weights.reduce((all, one) => all + one, 0)
+function sum(numbers: readonly number[]) {
+  return numbers.reduce((all, one) => all + one, 0)
 }
 
 function hostile(markdown: string) {
+  function marks({ position }: Node) {
+    return count(markdown.slice(position?.start.offset, position?.end.offset))
+  }
   // Code and tables have many marks too, but no single text with many.
-  function heavy(node: Node): number {
+  function weight(node: Node): number {
     if (
       node.type === 'paragraph' ||
       node.type === 'heading' ||
       node.type === 'tableCell'
     ) {
-      const { start, end } = node.position ?? {}
-      return weight(markdown.slice(start?.offset, end?.offset))
+      const code = node.children.filter(({ type }) => type === 'inlineCode')
+      return (marks(node) - sum(code.map(marks))) ** 2
     }
-    return 'children' in node ? sum(node.children.map(heavy)) : 0
+    return 'children' in node ? sum(node.children.map(weight)) : 0
   }
   const most = maxMarks ** 2
+  const parts = markdown.split(/\n[ \t]*\n/)
   return (
-    deepLine.test(markdown) ||
-    (sum(markdown.split(/\n[ \t]*\n/).map(weight)) > most &&
-      sum(fromMarkdown(markdown, withoutMarks).children.map(heavy)) > most)
+    deepLine.test(markdown.replaceAll('\t', '    ')) ||
+    (sum(parts.map((part) => count(part) ** 2)) > most &&
+      sum(fromMarkdown(markdown, withoutMarks).children.map(weight)) > most)
   )
 }
 
-// The library ends a bare web address only at a space, so Chinese text right
-// after it would become a part of the address. A character without width that
-// counts as a space marks the end, and `clean` takes it away again.
+// The library ends a bare web address only at a space, so Chinese text or signs
+// right after it would become a part of the address. A character without width
+// that counts as a space marks the end, and `reader` takes it away again.
 const seam = '\uFEFF'
 const bareAddress =
-  /(?<![\w/]|\]\(<?|\]: ?)((?:https?:\/\/|www\.)[^\s<>\]\u2018-\u201D\u2026\u2E80-\uFFEF]+)([\u2018-\u201D\u2026\u2E80-\uFFEF])?/gi
-
-function seamed(markdown: string) {
-  return markdown.replace(
-    bareAddress,
-    (all, url: string, next: string | undefined) =>
-      next === undefined ? all : url + seam + next,
-  )
-}
-
-function clean(text: string) {
-  return text.replaceAll(seam, '')
-}
+  /(?<![\w/<]|\]\(<?|\]: ?)((?:https?:\/\/|www\.)(?:(?!(?![\x21-\x7E])[\p{P}\p{S}]|[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}])[^\s<>\]\x60])+)(?=(?![\x21-\x7E])[\p{P}\p{S}]|[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]|\x60|\](?:(?![\x21-\x7E])[\p{P}\p{S}]|[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]))/giu
 
 function plain(inlines: readonly Inline[]): string {
   return inlines
@@ -106,10 +101,16 @@ function plain(inlines: readonly Inline[]): string {
 }
 
 function linked(url: string) {
-  return address.test(url) && !unseen.test(url)
+  return !unseen.test(url) && (page.test(url) || mail.test(url))
 }
 
-function reader(markdown: string, root: Root) {
+function reader(lines: string) {
+  const seams = !lines.includes(seam)
+  const markdown = seams ? lines.replace(bareAddress, '$1' + seam) : lines
+  const root = fromMarkdown(markdown, options)
+  function clean(text: string) {
+    return seams ? text.replaceAll(seam, '') : text
+  }
   const addresses = new Map<string, string>()
   const used = new Set<string>()
   function collect(nodes: readonly Node[]) {
@@ -144,14 +145,20 @@ function reader(markdown: string, root: Root) {
     const url = clean(target)
     const memberId = member.exec(url)?.[1]
     const name = plain(label)
-    if (place === 'text' && memberId !== undefined && name.trim() !== '')
+    const empty = tidy(label).every(({ kind }) => kind === 'break')
+    if (
+      place === 'text' &&
+      memberId !== undefined &&
+      name.trim() !== '' &&
+      !unseen.test(name)
+    )
       return [{ kind: 'mention', memberId, name }]
     if (linked(url) && place !== 'link' && depth < maxDepth)
       return [
         {
           kind: 'link',
           href: url,
-          children: name === '' ? [{ kind: 'text', text: url }] : label,
+          children: empty ? [{ kind: 'text', text: url }] : label,
         },
       ]
     if (name === '' || name === url) return [{ kind: 'text', text: url }]
@@ -192,8 +199,21 @@ function reader(markdown: string, root: Root) {
         return marked('italic', node.children)
       case 'delete':
         return marked('strike', node.children)
-      case 'link':
-        return linkTo(node.url, node.children)
+      case 'link': {
+        const [url = '', ...rest] = seams ? node.url.split(seam) : [node.url]
+        if (rest.length === 0) return linkTo(url, node.children)
+        // Beside some signs the library does not see the end of the address.
+        const [, target = '', signs = ''] =
+          /^(.*?)([!"&'),.:;?*_~\]}]*)$/.exec(url) ?? []
+        const shown = plain(inlines(node.children, depth))
+        const text = /^www/i.test(shown)
+          ? target.slice('http://'.length)
+          : target
+        return [
+          ...link(target, [{ kind: 'text', text }], place, depth),
+          { kind: 'text', text: signs + rest.join('') },
+        ]
+      }
       case 'image':
         return image(node.url, node.alt)
       case 'linkReference':
@@ -296,6 +316,5 @@ function reader(markdown: string, root: Root) {
 export function parse(markdown: string): readonly Block[] {
   const lines = markdown.replace(/\r\n?/g, '\n')
   if (hostile(lines)) return [{ kind: 'source', text: lines }]
-  const text = seamed(lines)
-  return reader(text, fromMarkdown(text, options))
+  return reader(lines)
 }

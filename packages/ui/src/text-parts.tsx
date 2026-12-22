@@ -72,7 +72,7 @@ export function TextList({
 }
 
 const box = cva(
-  'mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-xs border select-none',
+  'relative mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-xs border select-none',
   {
     variants: {
       done: {
@@ -99,7 +99,7 @@ export function TextItem({
       </li>
     )
   return (
-    <li>
+    <li data-text-task="">
       <div className="flex min-w-0 gap-2">
         <span data-checkbox-glyph="" className={box({ done })}>
           {done && <Check size="xs" />}
@@ -265,20 +265,17 @@ export function TextLink({
   )
 }
 
-// An agent shows its glyph instead, but the sign is still read and copied.
-const at = cva('', { variants: { agent: { true: 'sr-only', false: '' } } })
-
 export type MentionProps = { readonly name: string; readonly agent: boolean }
 
 export function Mention({ name, agent }: MentionProps) {
   return (
-    <span className="inline-block max-w-full rounded-xs bg-selected px-1 font-medium text-selected-foreground">
+    <span className="rounded-xs bg-selected box-decoration-clone px-1 font-medium text-selected-foreground">
       {agent && (
         <span className="mr-0.5 inline-block align-text-bottom">
           <Bot size="sm" />
         </span>
       )}
-      <span className={at({ agent })}>@</span>
+      <>@</>
       {name}
     </span>
   )

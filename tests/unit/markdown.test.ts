@@ -101,8 +101,15 @@ function runs(inlines: readonly Inline[]) {
   }
   function walk(list: readonly Inline[], marks: readonly string[]) {
     const look = [...new Set(marks)].sort().join(' ')
+    // Nobody sees whether a space is bold.
+    const space = look
+      .replace(/\b(bold|italic)\b/g, '')
+      .trim()
+      .replace(/ +/g, ' ')
     for (const inline of list) {
-      if (inline.kind === 'text') add(inline.text, look)
+      if (inline.kind === 'text')
+        for (const piece of inline.text.split(/(\s+)/))
+          add(piece, /^\s/.test(piece) ? space : look)
       else if (inline.kind === 'break') add('\n', '')
       else if (inline.kind === 'code') add(inline.text, `\`${look}`)
       else if (inline.kind === 'mention')
@@ -1027,6 +1034,67 @@ describe('texts that a review found', () => {
       { kind: 'source', text: '[INFO]: ready' },
     ])
   })
+  it.each([
+    ['见（www.a.com）说明', 'http://www.a.com', 'www.a.com', '）说明'],
+    [
+      '[待处理 https://a.com/b，请看',
+      'https://a.com/b',
+      'https://a.com/b',
+      '，请看',
+    ],
+    [
+      '见 [https://a.com/b]，请看',
+      'https://a.com/b',
+      'https://a.com/b',
+      ']，请看',
+    ],
+    [
+      '见 https://a.com/b——说明',
+      'https://a.com/b',
+      'https://a.com/b',
+      '——说明',
+    ],
+    [
+      '见 https://a.com/b✅完成',
+      'https://a.com/b',
+      'https://a.com/b',
+      '✅完成',
+    ],
+  ])('ends the address in %s', (body, href, shown, rest) => {
+    const [first] = parse(body)
+    const children = first?.kind === 'paragraph' ? first.children : []
+    expect(children.slice(1)).toEqual([link(href, text(shown)), text(rest)])
+  })
+  it('keeps letters of other scripts in an address', () => {
+    const href = 'https://ru.wikipedia.org/wiki/Москва'
+    expect(parse(href)).toEqual([para(link(href, text(href)))])
+  })
+  it('keeps code after an address and a mark of byte order', () => {
+    expect(parse('见 https://a.com`代码`')).toEqual([
+      para(
+        text('见 '),
+        link('https://a.com', text('https://a.com')),
+        codeInline('代码'),
+      ),
+    ])
+    const csv = '```csv\n\uFEFFa,b\n```'
+    expect(write(parse(csv))).toBe(csv)
+  })
+  it.each([
+    '中文**已完成。**v2.4',
+    '中文**（第二版）**API 文档',
+    'v2.4**（第二版）**中文',
+  ])('writes %s without codes', (body) => {
+    expect(write(parse(body))).toBe(body)
+  })
+  it('puts the space of a marked word outside', () => {
+    expect(write([para(text('a '), bold(text('b ')), text('c'))])).toBe(
+      'a **b** c',
+    )
+  })
+  it('keeps the address of a link without a name', () => {
+    expect(JSON.stringify(parse('a [\\\n](https://a.b) c'))).toContain('"link"')
+  })
   it('makes a mention only from a link in the text', () => {
     const id = `aster:member/${UUID_A}`
     for (const body of [
@@ -1041,6 +1109,9 @@ describe('texts that a review found', () => {
     'mailto:?to=a@b.co',
     'mailto:javascript:alert(1)',
     'https:///',
+    'https://:80',
+    'https://bank.com@evil.com',
+    'mailto:a@b?subject=x%0ABcc:c@d',
     'https://a.b/&#x09;c',
     'https://a.b/\u202Efdp',
   ])('makes no link to %s', (href) => {
@@ -1062,6 +1133,10 @@ describe('long texts of real work are not hostile', () => {
   const log = '[10:03:11] INFO [worker-3] export *id=42* ok\n'
   it('reads a long log in code', () => {
     expect(parse('```\n' + log.repeat(330) + '```').at(0)?.kind).toBe('code')
+  })
+  it('reads many values in code', () => {
+    const values = Array.from({ length: 500 }, (_, i) => `\`a[${String(i)}]\``)
+    expect(parse(values.join(' ')).at(0)?.kind).toBe('paragraph')
   })
   it('reads a long table', () => {
     const row = '| **a** | `x[1]` | [b](https://a.com) | ~~c~~ |\n'
@@ -1125,6 +1200,14 @@ describe('hostile bodies stay within depth and time bounds', () => {
     [
       'pictures at the limit in every paragraph',
       ('!['.repeat(599) + 'x' + '](a)'.repeat(599) + '\n\n').repeat(4),
+      'x',
+    ],
+    [
+      'lists that go deeper with each line',
+      Array.from(
+        { length: 14 },
+        (_, k) => '\t'.repeat(k * 99) + '- '.repeat(199) + 'x',
+      ).join('\n'),
       'x',
     ],
     ['a link below all quotes', '> '.repeat(32) + '[a](https://a.b)', 'a'],

@@ -720,6 +720,7 @@ const defaults = {
   'overflow-hidden': 'overflow:hidden',
   'object-cover': 'object-fit:cover',
   'text-left': 'text-align:left',
+  'box-decoration-clone': 'box-decoration-break:clone',
   'select-none': 'user-select:none',
   truncate: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap',
   'line-clamp-2':

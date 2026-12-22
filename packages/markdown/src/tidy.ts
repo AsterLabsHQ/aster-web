@@ -21,9 +21,24 @@ function merged(last: Inline, next: Inline, outer: readonly Kind[]) {
   return undefined
 }
 
+// Takes line breaks, and spaces if asked, off one end and gives them back.
+export function peel(list: Inline[], at: 0 | -1, spaces: boolean) {
+  const space = at === 0 ? /^\s+/ : /\s+$/
+  const peeled: Inline[] = []
+  for (let end = list.at(at); end; end = list.at(at)) {
+    if (end.kind === 'break') peeled.push(...list.splice(at, 1))
+    else if (spaces && end.kind === 'text' && space.test(end.text)) {
+      const text = end.text.replace(space, '')
+      list.splice(at, 1, ...(text === '' ? [] : [{ ...end, text }]))
+      peeled.push({ ...end, text: space.exec(end.text)?.[0] ?? '' })
+    } else break
+  }
+  return at === 0 ? peeled : peeled.reverse()
+}
+
 // One shape for one look: a mark never stands inside itself or next to its
-// twin, a line break is never part of a text or code and never at the edge of
-// a mark, and nothing is empty.
+// twin, a line break is never part of a text or code, what nobody sees at the
+// edge of a mark stands outside, and nothing is empty.
 export function tidy(
   inlines: readonly Inline[],
   outer: readonly Kind[] = [],
@@ -35,13 +50,15 @@ export function tidy(
     if (both) result.splice(-1, 1, both)
     else result.push(inline)
   }
-  // A line break looks the same inside and outside, so it leaves the edges.
-  function wrap(inline: Parent, children: readonly Inline[]) {
-    const start = children.findIndex(({ kind }) => kind !== 'break')
-    const end = children.findLastIndex(({ kind }) => kind !== 'break') + 1
-    children.slice(0, Math.max(start, 0)).forEach(add)
-    if (end > 0) add({ ...inline, children: children.slice(start, end) })
-    children.slice(end).forEach(add)
+  function wrap(inline: Parent, inner: readonly Inline[]) {
+    const children = [...inner]
+    // A line through a space or below it can be seen.
+    const spaces = inline.kind === 'bold' || inline.kind === 'italic'
+    const before = peel(children, 0, spaces)
+    const after = peel(children, -1, spaces)
+    before.forEach(add)
+    if (children.length > 0) add({ ...inline, children })
+    after.forEach(add)
   }
   for (const inline of inlines) {
     if (inline.kind === 'text') {

@@ -35,6 +35,10 @@
   [data-text-list] > li::marker {
     color: var(--muted-foreground);
   }
+  /* The box stands in place of the mark. Safari still counts it as a list. */
+  ul[data-text-list] > li[data-text-task] {
+    list-style-type: '';
+  }
   [data-activity-feed] {
     overflow-anchor: none;
   }
