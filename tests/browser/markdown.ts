@@ -29,6 +29,12 @@ export async function markdownPicture(
   await page.setViewportSize({ width, height: 900 })
   const story = state === 'comment' ? 'comment' : 'states'
   const root = await open(page, book, story, theme, density, locale)
+  // The scroll bars add their space after the first measurement.
+  if (story === 'states')
+    for (const index of [0, 1])
+      await expect(page.getByRole('group').nth(index)).toHaveAttribute(
+        'data-has-overflow-x',
+      )
   const height = await root.evaluate((el) =>
     Math.ceil(el.getBoundingClientRect().bottom),
   )

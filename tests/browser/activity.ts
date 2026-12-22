@@ -128,6 +128,9 @@ export async function activityPicture(
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   })
+  const code = page.getByRole('group').filter({ hasText: 'curl' })
+  // The scroll bar adds its space after the first measurement.
+  await expect(code).toHaveAttribute('data-has-overflow-x')
   const height = await root.evaluate((el) =>
     Math.ceil(el.getBoundingClientRect().bottom),
   )
@@ -136,7 +139,6 @@ export async function activityPicture(
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     width,
   )
-  const code = page.getByRole('group').filter({ hasText: 'curl' })
   await expect(code).toBeVisible()
   await expect
     .poll(() =>
