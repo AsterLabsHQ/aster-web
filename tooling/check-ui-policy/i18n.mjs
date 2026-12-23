@@ -197,6 +197,7 @@ const codeNames = new Map([
     ],
   ],
   ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor', '/']],
+  ['domains/work-items/src/page.tsx', ['table']],
   ['domains/work-items/src/drawer-fields.tsx', ['status', 'button', 'value']],
   [
     'domains/work-items/src/drawer.tsx',
