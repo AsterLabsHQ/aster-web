@@ -11,7 +11,7 @@ import {
   TextLink,
   type FieldProps,
 } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { PersonAvatar } from './comments'
 import { useDateTexts } from './dates'
 import {
@@ -103,6 +103,7 @@ export function WorkItemFields({
     status: WorkItemStatus
     form: WorkItemStepForm
   }>()
+  const statusField: FieldProps['target'] = useRef(null)
   const { save, ask, state } = page.saves
   const empty = t('formEmpty')
   const status = statuses.find(({ id }) => id === item.status)
@@ -113,6 +114,19 @@ export function WorkItemFields({
     const next = statuses.find((one) => one.id === id)
     if (next?.form) setStep({ status: next, form: next.form })
     else if (next) send('status', { status: next.id })
+  }
+  // The item can change while the form is open. The person then sees its present values,
+  // and a step from another status is no longer the same step.
+  const now = step && statuses.find(({ id }) => id === step.status.id)?.form
+  const moved = now?.from !== step?.form.from
+  function present({ fields: asked, values }: WorkItemStepForm) {
+    return new Map(
+      asked.flatMap(({ id }) => {
+        const known = fields.some((field) => field.id === id)
+        const value = (known ? item.values : values).get(id)
+        return value ? [[id, value] as const] : []
+      }),
+    )
   }
   function close(open: boolean) {
     if (!open) setActive(undefined)
@@ -347,6 +361,7 @@ export function WorkItemFields({
         <Field
           label={t('gridStatus')}
           emptyText={empty}
+          target={statusField}
           status={progress('status')}
           edit={
             page.locked?.status === true
@@ -378,15 +393,20 @@ export function WorkItemFields({
       {step && (
         <StepDialog
           status={step.status}
-          form={step.form}
+          form={now && !moved ? now : step.form}
+          before={present(now && !moved ? now : step.form)}
+          moved={moved}
+          returnFocus={statusField}
           page={page}
           people={people}
-          onSubmit={(values) =>
-            ask(
+          onSubmit={(values) => {
+            const { status, form } = step
+            const patch = { status: status.id, from: form.from, values }
+            return ask(
               [{ id: item.id, field: 'status' }],
-              [{ id: item.id, patch: { status: step.status.id, values } }],
+              [{ id: item.id, patch }],
             )
-          }
+          }}
           onClose={() => {
             setStep(undefined)
           }}

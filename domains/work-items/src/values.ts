@@ -1,4 +1,5 @@
-import type { WorkItemValue } from './types'
+import { compareDates, type CalendarDate } from '@aster/ui'
+import type { WorkItemField, WorkItemValue } from './types'
 
 export function textValue(text: string): WorkItemValue | undefined {
   return text === '' ? undefined : { kind: 'text', text }
@@ -42,4 +43,55 @@ export function datesOf(item: Values, field: string | undefined): Dates {
 export function flagOf(item: Values, field: string) {
   const value = valueOf(item, field)
   return value?.kind === 'flag' ? value.on : undefined
+}
+
+function sameDay(a: CalendarDate | undefined, b: CalendarDate | undefined) {
+  return a && b ? compareDates(a, b) === 0 : a === b
+}
+
+function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
+  if (!a || !b) return a === b
+  switch (a.kind) {
+    case 'text':
+      return b.kind === 'text' && a.text === b.text
+    case 'ids':
+      return (
+        b.kind === 'ids' &&
+        a.ids.length === b.ids.length &&
+        a.ids.every((id) => b.ids.includes(id))
+      )
+    case 'flag':
+      return b.kind === 'flag' && a.on === b.on
+    case 'dates':
+      return (
+        b.kind === 'dates' && sameDay(a.start, b.start) && sameDay(a.end, b.end)
+      )
+  }
+}
+
+// Only a long text may begin with a space. Nothing but spaces is no text.
+export function tidy(
+  { type }: WorkItemField,
+  value: WorkItemValue | undefined,
+) {
+  if (value?.kind !== 'text') return value
+  const text = value.text.trim()
+  const long = type.kind === 'text' && type.format === 'paragraphs'
+  return textValue(text !== '' && long ? value.text : text)
+}
+
+// What a person really changed. The rest may have changed on the server meanwhile.
+export function changedValues(
+  fields: readonly WorkItemField[],
+  before: Values['values'],
+  edits: Values['values'],
+) {
+  return new Map(
+    fields.flatMap((field) => {
+      const { id } = field
+      if (!edits.has(id)) return []
+      const value = tidy(field, edits.get(id))
+      return sameValue(value, before.get(id)) ? [] : [[id, value] as const]
+    }),
+  )
 }

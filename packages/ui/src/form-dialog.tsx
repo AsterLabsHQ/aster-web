@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { useRef, type ReactNode, type SubmitEvent } from 'react'
+import { useRef, type ReactNode, type RefObject, type SubmitEvent } from 'react'
 import { ErrorMessage } from './controls'
 import { DialogAction, DialogFrame } from './dialog'
 
@@ -16,6 +16,8 @@ export type FormDialogProps = {
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
   readonly error?: string | undefined
+  // Holds the opener, or takes the focus itself when the opener is gone.
+  readonly returnFocus?: RefObject<HTMLElement | null> | undefined
 }
 
 // A few fields that a step needs before it goes on.
@@ -30,6 +32,7 @@ export function FormDialog({
   onSubmit,
   pending,
   error,
+  returnFocus,
 }: FormDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
@@ -47,7 +50,12 @@ export function FormDialog({
   }
   return (
     <BaseDialog.Root open={open} onOpenChange={change}>
-      <DialogFrame title={title} description={description} size="form">
+      <DialogFrame
+        title={title}
+        description={description}
+        size="form"
+        finalFocus={returnFocus}
+      >
         <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
           <div
             data-aster-scroll=""

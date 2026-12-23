@@ -12,7 +12,11 @@ import type {
   RecordType,
 } from '../../domains/work-items/src/record/api'
 import { isAmount } from '../../domains/work-items/src/numbers'
-import type { WorkItemValue } from '../../domains/work-items/src/types'
+import type {
+  WorkItemField,
+  WorkItemValue,
+} from '../../domains/work-items/src/types'
+import { changedValues } from '../../domains/work-items/src/values'
 import {
   mergeByTime,
   stepsOf,
@@ -198,7 +202,10 @@ it('asks for what a step to another status needs', () => {
     ['field/reason', text('Shipped')],
     ['field/effort', undefined],
   ])
-  expect(toRecordChange(doing, story, { status: 'closed', values })).toEqual({
+  expect(form?.from).toBe('doing')
+  expect(
+    toRecordChange(doing, story, { status: 'closed', from: 'doing', values }),
+  ).toEqual({
     status: 'closed',
     transitionValues: { reason: 'Shipped', effort: null },
   })
@@ -206,6 +213,82 @@ it('asks for what a step to another status needs', () => {
   expect(toRecordChange(doing, story, one('field/effort', undefined))).toEqual({
     values: { effort: null },
   })
+})
+
+it('leaves out what the form of a step cannot show', () => {
+  const flow = (...kinds: string[]) => ({
+    ...detail,
+    record: {
+      ...detail.record,
+      status: 'doing',
+      values: { flag: false },
+      flowTransitions: [
+        {
+          from: 'doing',
+          to: 'closed',
+          form: {
+            name: 'Close',
+            fields: kinds.map((kind) => ({ id: kind, name: kind, kind })),
+          },
+        },
+      ],
+    },
+  })
+  const formOf = (...kinds: string[]) =>
+    describeRecord(
+      flow(...kinds) as unknown as RecordDetail,
+      story,
+      names,
+      false,
+    ).statuses[1]?.form
+  expect(
+    formOf('rich_text', 'text', 'attachment', 'formula')?.fields.map(
+      ({ id }) => id,
+    ),
+  ).toEqual(['field/text'])
+  // Then there is nothing to ask for.
+  expect(formOf('tags', 'compound')).toBeUndefined()
+})
+
+it('sends only what a person really changed', () => {
+  const fields: WorkItemField[] = [
+    { id: 'line', name: 'Line', type: { kind: 'text', format: 'line' } },
+    { id: 'long', name: 'Long', type: { kind: 'text', format: 'paragraphs' } },
+    { id: 'flag', name: 'Flag', type: { kind: 'flag' } },
+    { id: 'due', name: 'Due', type: { kind: 'date' } },
+  ]
+  const day = { year: 2027, month: 3, day: 5 }
+  const before = new Map<string, WorkItemValue>([
+    ['long', text('First\nSecond')],
+    ['flag', { kind: 'flag', on: true }],
+    ['due', { kind: 'dates', start: day }],
+  ])
+  const changed = (...edits: [string, WorkItemValue | undefined][]) =>
+    Object.fromEntries(changedValues(fields, before, new Map(edits)))
+  expect(changed()).toEqual({})
+  expect(
+    changed(
+      ['line', text(' ')],
+      ['long', text('First\nSecond')],
+      ['flag', { kind: 'flag', on: true }],
+      ['due', { kind: 'dates', start: { ...day } }],
+    ),
+  ).toEqual({})
+  expect(
+    changed(
+      ['line', text(' Done ')],
+      ['long', text(' \n')],
+      ['flag', { kind: 'flag', on: false }],
+      ['due', undefined],
+    ),
+  ).toEqual({
+    line: text('Done'),
+    long: undefined,
+    flag: { kind: 'flag', on: false },
+    due: undefined,
+  })
+  // Only a long text keeps the spaces before it.
+  expect(changed(['long', text('  First')])).toEqual({ long: text('  First') })
 })
 
 it('keeps every minute of an estimate in hours', () => {

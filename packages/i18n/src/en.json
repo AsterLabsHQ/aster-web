@@ -481,6 +481,7 @@
   "recordCommentStale": "This comment was changed in the meantime. Check it and try again.",
   "stepDetail": "Needed to move this item to “{{status}}”.",
   "stepOptional": "{{field}} (optional)",
+  "stepMoved": "This item has another status now. Close this and choose the status again.",
   "stepSubmit": "Move",
   "stepCancel": "Cancel"
 }

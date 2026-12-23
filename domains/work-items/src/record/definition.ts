@@ -275,7 +275,7 @@ function stepForm(
     return [shown]
   })
   return form && fields.length > 0
-    ? { name: form.name, fields, values }
+    ? { from: record.status, name: form.name, fields, values }
     : undefined
 }
 
@@ -409,12 +409,15 @@ function rawValue(
 export function toRecordChange(
   { record, fields }: RecordDetail,
   type: RecordType,
-  { title, status, values = new Map() }: WorkItemChange['patch'],
+  { title, status, from, values = new Map() }: WorkItemChange['patch'],
 ): RecordChange | undefined {
   const change: RecordChange = {}
   if (title !== undefined) change.title = title
   if (status !== undefined) change.status = status
-  const form = status === undefined ? undefined : formTo(status, record)
+  const form =
+    status === undefined || from !== record.status
+      ? undefined
+      : formTo(status, record)
   const known: readonly StepField[] = form?.fields ?? fields
   const raw: NonNullable<RecordChange['values']> = {}
   for (const [id, value] of values) {

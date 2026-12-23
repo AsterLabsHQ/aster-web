@@ -50,7 +50,13 @@ export const record = {
         id: 'close',
         name: 'Close the story',
         fields: [
-          { id: 'reason', key: 'reason', name: 'Reason', kind: 'text', required: true },
+          {
+            id: 'reason',
+            key: 'reason',
+            name: 'Reason',
+            kind: 'text',
+            required: true,
+          },
           { id: 'due', key: 'due', name: 'Due', kind: 'date' },
           { id: 'effort', key: 'effort', name: 'Effort', kind: 'number' },
         ],
@@ -233,7 +239,10 @@ export async function serveRecord(page: Page) {
     const { revision: _, values, transitionValues, ...rest } = body
     change()
     Object.assign(state.record, rest)
-    for (const [id, value] of Object.entries({ ...values, ...transitionValues }))
+    for (const [id, value] of Object.entries({
+      ...values,
+      ...transitionValues,
+    }))
       if (value === null) Reflect.deleteProperty(state.record.values, id)
       else Reflect.set(state.record.values, id, value)
     await route.fulfill({ json: state.record })
@@ -310,9 +319,9 @@ export async function serveRecord(page: Page) {
       }
     },
     // Somebody else changes the item.
-    changeBehind: (title: string) => {
+    changeBehind: (more: object) => {
       change()
-      state.record.title = title
+      Object.assign(state.record, more)
     },
   }
 }

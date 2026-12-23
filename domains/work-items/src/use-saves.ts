@@ -38,6 +38,8 @@ export function useSaves(onChange: WorkItemsSource['onChange']) {
   async function run(
     fields: readonly SavedField[],
     request: () => Promise<string | undefined>,
+    // Without it only the caller shows the reason of a refusal.
+    remember: boolean,
   ) {
     const pending: Saved = { status: 'pending' }
     const keys = fields.map(({ id, field }) => keyOf(id, field))
@@ -52,7 +54,7 @@ export function useSaves(onChange: WorkItemsSource['onChange']) {
       for (const key of keys) {
         // A later save of the same field has its own answer.
         if (next.get(key) !== pending) continue
-        if (error === undefined) next.delete(key)
+        if (error === undefined || !remember) next.delete(key)
         else next.set(key, { status: { error } })
       }
       return next
@@ -67,12 +69,12 @@ export function useSaves(onChange: WorkItemsSource['onChange']) {
       fields: readonly SavedField[],
       changes: readonly WorkItemChange[],
     ) => {
-      const error = await run(fields, () => answer(onChange(changes)))
+      const error = await run(fields, () => answer(onChange(changes)), true)
       return error === undefined
     },
     // Resolves to the reason of a refusal, for a form that shows it itself.
     ask: (fields: readonly SavedField[], changes: readonly WorkItemChange[]) =>
-      run(fields, () => onChange(changes).catch(() => title)),
+      run(fields, () => onChange(changes).catch(() => title), false),
     state,
     refusal: (id: string, field: string) => {
       const status = state(id, field)

@@ -11,6 +11,7 @@ const shell = [
   'a comment is sent once',
   'the activity shows changes and comments in order',
   'a step asks for what it needs',
+  'a step keeps the changes of somebody else',
   'a viewer reads a work item',
   'the focus follows to the next page',
   'a page that fails leaves the frame around it',

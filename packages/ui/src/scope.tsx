@@ -32,6 +32,17 @@ export function useScope(): ScopeContextValue {
   return { host, theme }
 }
 
+// What opens inside an overlay belongs to it, and stands above it.
+export function OverlayHost({
+  host,
+  children,
+}: {
+  host: RefObject<HTMLDivElement | null>
+  children: ReactNode
+}) {
+  return <PortalHost.Provider value={host}>{children}</PortalHost.Provider>
+}
+
 export function Scope({
   density,
   theme,

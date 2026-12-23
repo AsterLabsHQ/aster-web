@@ -6,6 +6,7 @@ import {
   SearchSelect,
   Textarea,
   type Choice,
+  type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from './dates'
@@ -21,6 +22,7 @@ import type {
   WorkItemValue,
 } from './types'
 import {
+  changedValues,
   datesOf,
   datesValue,
   flagOf,
@@ -30,7 +32,7 @@ import {
   textValue,
 } from './values'
 
-type Values = ReadonlyMap<string, WorkItemValue>
+type Values = ReadonlyMap<string, WorkItemValue | undefined>
 
 type StepFieldProps = {
   readonly field: WorkItemField
@@ -205,6 +207,7 @@ function StepField({
       return (
         <DateField
           label={label}
+          allowClear={allowClear}
           form={{ error }}
           focusRequest={focusRequest}
           single={type.kind === 'date'}
@@ -236,25 +239,14 @@ function StepField({
   }
 }
 
-// What the server needs to hear: every value, and which ones were emptied.
-function changesOf({ fields, values: before }: WorkItemStepForm, now: Values) {
-  return new Map(
-    fields.flatMap(({ id, type }) => {
-      const value = now.get(id)
-      if (!value) return before.has(id) ? [[id, undefined] as const] : []
-      const plain =
-        value.kind === 'text' &&
-        !(type.kind === 'text' && type.format === 'paragraphs')
-      return [[id, plain ? textValue(value.text.trim()) : value] as const]
-    }),
-  )
-}
-
 // Asks for what the workflow needs before the item gets the status. It stays open until
 // the server has accepted, so nothing that a person wrote is lost.
 export function StepDialog({
   status,
   form,
+  before,
+  moved,
+  returnFocus,
   page,
   people,
   onSubmit,
@@ -262,6 +254,11 @@ export function StepDialog({
 }: {
   status: WorkItemStatus
   form: WorkItemStepForm
+  // What the item has at the moment.
+  before: Values
+  // The item got another status meanwhile, so this step no longer exists.
+  moved: boolean
+  returnFocus: FormDialogProps['returnFocus']
   page: EditorPage
   people: WorkItemPeople
   // Resolves to the reason when the server refuses.
@@ -272,18 +269,18 @@ export function StepDialog({
 }) {
   const t = useMessages()
   const { validate } = useFieldTexts()
-  const [values, setValues] = useState<Values>(form.values)
+  const [edits, setEdits] = useState<
+    ReadonlyMap<string, WorkItemValue | undefined>
+  >(new Map())
   // The fields show what is wrong only after the first attempt.
   const [tried, setTried] = useState(false)
   // The first field that is wrong. The dialog itself starts at the first field.
   const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
+  const values = new Map([...before, ...edits])
   function change(id: string, value: WorkItemValue | undefined) {
-    const next = new Map(values)
-    if (value) next.set(id, value)
-    else next.delete(id)
-    setValues(next)
+    setEdits(new Map([...edits, [id, value]]))
   }
   function check(field: WorkItemField) {
     const value = values.get(field.id)
@@ -299,6 +296,7 @@ export function StepDialog({
       : undefined
   }
   async function submit() {
+    if (moved) return
     setTried(true)
     const wrong = form.fields.find((field) => check(field) !== undefined)
     if (wrong) {
@@ -307,21 +305,23 @@ export function StepDialog({
     }
     setPending(true)
     setRefusal(undefined)
-    const reason = await onSubmit(changesOf(form, values))
+    const reason = await onSubmit(changedValues(form.fields, before, edits))
     setPending(false)
     if (reason === undefined) onClose()
     else setRefusal(reason)
   }
+  const problem = moved ? t('stepMoved') : refusal
   return (
     <FormDialog
       open
+      returnFocus={returnFocus}
       onOpenChange={onClose}
       title={form.name}
       description={t('stepDetail', { status: status.label })}
       submitLabel={t('stepSubmit')}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('gridSaving') : undefined}
-      error={refusal}
+      error={pending ? undefined : problem}
       onSubmit={() => {
         void submit()
       }}

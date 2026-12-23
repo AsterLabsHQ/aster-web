@@ -240,7 +240,7 @@ Panels on `shell` use a `border`, not a shadow.
 - **Anything tied to scroll position:** scroll-driven animations and sticky-shadow-on-scroll effects compete with native async panning.
 - **Values while someone is typing:** typed characters and inline validation feedback must update without latency.
 
-**Layers**, from bottom to top: `z-sticky` (sticky headers and frozen columns), `z-drawer`, `z-popover`, `z-dialog`, `z-toast`. No other z-index values exist.
+**Layers**, from bottom to top: `z-sticky` (sticky headers and frozen columns), `z-drawer`, `z-popover`, `z-dialog`, `z-toast`. No other z-index values exist. What opens inside a dialog stays in the layer of the dialog.
 
 ## 7. Icons
 

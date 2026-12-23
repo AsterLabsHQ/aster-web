@@ -1,11 +1,23 @@
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import type { ReactNode, RefObject } from 'react'
-import { cn } from './cn'
+import { cva } from 'class-variance-authority'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { Brand, button } from './controls'
-import { useScope } from './scope'
+import { OverlayHost, useScope } from './scope'
 import { DialogScrim } from './scrim'
 import { Spinner } from './spinner'
+
+const popup = cva(
+  'fixed top-1/2 left-1/2 w-11/12 -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
+  {
+    variants: {
+      size: {
+        question: 'grid max-w-sm',
+        form: 'flex max-h-11/12 max-w-md flex-col',
+      },
+    },
+  },
+)
 
 export function DialogFrame({
   leading,
@@ -25,25 +37,27 @@ export function DialogFrame({
   finalFocus?: RefObject<HTMLElement | null> | undefined
 }) {
   const { host } = useScope()
+  const layer = useRef<HTMLDivElement>(null)
   return (
-    <BaseDialog.Portal container={host}>
+    <BaseDialog.Portal
+      ref={layer}
+      container={host}
+      className="relative z-dialog"
+    >
       <DialogScrim />
       <BaseDialog.Popup
         initialFocus={initialFocus}
         finalFocus={finalFocus}
-        className={cn(
-          'fixed top-1/2 left-1/2 z-dialog w-11/12 -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
-          size === 'question'
-            ? 'grid max-w-sm'
-            : 'flex max-h-11/12 max-w-md flex-col',
-        )}
+        className={popup({ size })}
       >
-        {leading}
-        <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
-        <BaseDialog.Description className="text-body-lg text-muted-foreground">
-          {description}
-        </BaseDialog.Description>
-        {children}
+        <OverlayHost host={layer}>
+          {leading}
+          <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
+          <BaseDialog.Description className="text-body-lg text-muted-foreground">
+            {description}
+          </BaseDialog.Description>
+          {children}
+        </OverlayHost>
       </BaseDialog.Popup>
     </BaseDialog.Portal>
   )

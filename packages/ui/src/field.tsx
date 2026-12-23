@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { ErrorMessage, FieldStatusContext } from './form-control'
 import { imeConfirmation, isNativeComposing } from './grid-editor'
@@ -35,6 +36,8 @@ export type FieldProps = {
         readonly via?: 'value' | 'button'
       }
     | undefined
+  // Gets the focus when the field can no longer be edited.
+  target?: RefObject<HTMLElement | null> | undefined
 } & (
   | { multiline: true; children: string }
   | { multiline?: never; children?: ReactNode }
@@ -73,6 +76,7 @@ export function Field({
   multiline: multipleLines,
   status,
   edit,
+  target,
 }: FieldProps) {
   const action = useRef<HTMLButtonElement>(null)
   const editor = useRef<HTMLDivElement>(null)
@@ -82,6 +86,7 @@ export function Field({
   const requiredId = useId()
   const statusId = useId()
   const editing = edit?.editing === true
+  const locked = edit === undefined
   const error = status?.kind === 'error' ? status.text : undefined
   const invalid = error !== undefined
   const separate = edit?.via === 'button'
@@ -125,6 +130,14 @@ export function Field({
         ?.focus({ preventScroll: true })
     }
   }, [editing])
+
+  const retreat = useEffectEvent(() => {
+    if (focused)
+      target?.current?.focus({ preventScroll: true, focusVisible: byKeyboard })
+  })
+  useLayoutEffect(() => {
+    if (locked) retreat()
+  }, [locked])
 
   // A field that is still saving waits for its answer.
   function begin() {
@@ -174,6 +187,82 @@ export function Field({
       )}
     </span>
   )
+  const content = (
+    <>
+      <div className="flex min-h-control-md items-start gap-2">
+        <div className="grid min-w-0 grow">
+          {editing ? (
+            <div
+              ref={editor}
+              role="presentation"
+              onKeyDown={key}
+              className="min-w-0"
+            >
+              <FieldStatusContext.Provider value={{ invalid, description }}>
+                {edit.editor}
+              </FieldStatusContext.Provider>
+            </div>
+          ) : interactive ? (
+            <BaseTooltip.Root disabled={!clipped}>
+              <BaseTooltip.Trigger
+                ref={action}
+                type="button"
+                aria-describedby={description}
+                aria-invalid={invalid}
+                closeOnClick
+                onClick={begin}
+                className={valueBox({ interactive, multiline })}
+              >
+                <span className="sr-only">{edit.label}</span>
+                {value}
+              </BaseTooltip.Trigger>
+              {clipped && <TooltipPortal content={text} />}
+            </BaseTooltip.Root>
+          ) : text !== undefined ? (
+            <BaseTooltip.Root disabled={!clipped}>
+              <BaseTooltip.Trigger
+                render={<span />}
+                tabIndex={clipped ? 0 : -1}
+                aria-describedby={clipped ? description : undefined}
+                aria-invalid={clipped ? invalid : undefined}
+                closeOnClick={false}
+                className={valueBox({ multiline })}
+              >
+                {value}
+              </BaseTooltip.Trigger>
+              {clipped && <TooltipPortal content={text} />}
+            </BaseTooltip.Root>
+          ) : (
+            <div className={valueBox({ multiline })}>{value}</div>
+          )}
+        </div>
+        {separate && (
+          <div className="flex size-control-md shrink-0 items-center justify-center group-hover:opacity-100 group-data-active:opacity-100 motion-safe:transition-opacity motion-safe:duration-fast can-hover:opacity-0">
+            {!editing && (
+              <IconButtonControl
+                attach={action}
+                action={{ icon: 'Pencil', label: edit.label, onClick: begin }}
+                invalid={invalid}
+                description={actionDescription}
+              />
+            )}
+          </div>
+        )}
+        <div className="flex h-control-md w-4 shrink-0 items-center text-muted-foreground">
+          {status?.kind === 'saving' && (
+            <span id={statusId} className="inline-flex">
+              <Spinner label={status.label} />
+            </span>
+          )}
+        </div>
+      </div>
+      {invalid && (
+        <div className="border-x border-transparent px-3">
+          <ErrorMessage id={statusId}>{error}</ErrorMessage>
+        </div>
+      )}
+    </>
+  )
   return (
     <div
       className="group flex min-w-0 items-start"
@@ -204,84 +293,21 @@ export function Field({
           </>
         )}
       </dt>
-      <dd
-        className="min-w-0 grow"
-        aria-describedby={edit || clipped ? undefined : description}
-        aria-invalid={edit || clipped ? undefined : invalid}
-      >
-        <div className="flex min-h-control-md items-start gap-2">
-          <div className="grid min-w-0 grow">
-            {editing ? (
-              <div
-                ref={editor}
-                role="presentation"
-                onKeyDown={key}
-                className="min-w-0"
-              >
-                <FieldStatusContext.Provider value={{ invalid, description }}>
-                  {edit.editor}
-                </FieldStatusContext.Provider>
-              </div>
-            ) : interactive ? (
-              <BaseTooltip.Root disabled={!clipped}>
-                <BaseTooltip.Trigger
-                  ref={action}
-                  type="button"
-                  aria-describedby={description}
-                  aria-invalid={invalid}
-                  closeOnClick
-                  onClick={begin}
-                  className={valueBox({ interactive, multiline })}
-                >
-                  <span className="sr-only">{edit.label}</span>
-                  {value}
-                </BaseTooltip.Trigger>
-                {clipped && <TooltipPortal content={text} />}
-              </BaseTooltip.Root>
-            ) : text !== undefined ? (
-              <BaseTooltip.Root disabled={!clipped}>
-                <BaseTooltip.Trigger
-                  render={<span />}
-                  tabIndex={clipped ? 0 : -1}
-                  aria-describedby={clipped ? description : undefined}
-                  aria-invalid={clipped ? invalid : undefined}
-                  closeOnClick={false}
-                  className={valueBox({ multiline })}
-                >
-                  {value}
-                </BaseTooltip.Trigger>
-                {clipped && <TooltipPortal content={text} />}
-              </BaseTooltip.Root>
-            ) : (
-              <div className={valueBox({ multiline })}>{value}</div>
-            )}
-          </div>
-          {separate && (
-            <div className="flex size-control-md shrink-0 items-center justify-center group-hover:opacity-100 group-data-active:opacity-100 motion-safe:transition-opacity motion-safe:duration-fast can-hover:opacity-0">
-              {!editing && (
-                <IconButtonControl
-                  attach={action}
-                  action={{ icon: 'Pencil', label: edit.label, onClick: begin }}
-                  invalid={invalid}
-                  description={actionDescription}
-                />
-              )}
-            </div>
-          )}
-          <div className="flex h-control-md w-4 shrink-0 items-center text-muted-foreground">
-            {status?.kind === 'saving' && (
-              <span id={statusId} className="inline-flex">
-                <Spinner label={status.label} />
-              </span>
-            )}
-          </div>
-        </div>
-        {invalid && (
-          <div className="border-x border-transparent px-3">
-            <ErrorMessage id={statusId}>{error}</ErrorMessage>
-          </div>
-        )}
-      </dd>
+      {locked ? (
+        <dd
+          ref={target}
+          tabIndex={-1}
+          className="min-w-0 grow"
+          aria-describedby={clipped ? undefined : description}
+          aria-invalid={clipped ? undefined : invalid}
+        >
+          {content}
+        </dd>
+      ) : (
+        <dd ref={target} className="min-w-0 grow">
+          {content}
+        </dd>
+      )}
     </div>
   )
 }

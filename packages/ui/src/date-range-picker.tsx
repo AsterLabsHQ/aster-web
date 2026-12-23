@@ -218,6 +218,7 @@ type DateFieldProps = {
   dates: DateFieldDates
   start: CalendarDate | undefined
   end: CalendarDate | undefined
+  allowClear?: boolean
   onChange: (
     start: CalendarDate | undefined,
     end: CalendarDate | undefined,
@@ -232,6 +233,7 @@ export function useDateField({
   dates,
   start,
   end,
+  allowClear,
   onChange,
   single = false,
   presets,
@@ -294,6 +296,7 @@ export function useDateField({
         label={label}
         single={single}
         presets={presets}
+        allowClear={allowClear}
         whole={whole}
         returnFocus
         commitOnPick

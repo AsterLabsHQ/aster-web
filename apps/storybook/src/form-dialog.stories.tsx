@@ -4,6 +4,7 @@ import {
   Button,
   DateField,
   FormDialog,
+  Input,
   SearchSelect,
   Textarea,
   type CalendarDate,
@@ -27,6 +28,7 @@ function Handover({ locale }: Pick<FormArgs, 'locale'>) {
   const dates = useDateConfig(locale)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
+  const [link, setLink] = useState('')
   const [person, setPerson] = useState<Choice | null>(null)
   const [due, setDue] = useState<CalendarDate>()
   const [tried, setTried] = useState(false)
@@ -41,6 +43,7 @@ function Handover({ locale }: Pick<FormArgs, 'locale'>) {
   }, [request])
   function show() {
     setNote('')
+    setLink('')
     setPerson(null)
     setDue(undefined)
     setTried(false)
@@ -74,6 +77,12 @@ function Handover({ locale }: Pick<FormArgs, 'locale'>) {
           onValueChange={setNote}
           error={tried && note.trim() === '' ? t('formNoteMissing') : undefined}
           focusRequest={focus}
+        />
+        <Input
+          size="md"
+          label={t('formLink')}
+          value={link}
+          onChange={setLink}
         />
         <SearchSelect
           label={t('gridOwner')}
@@ -129,14 +138,26 @@ export const Fields: StoryObj<typeof meta> = {
     await expect(note).toHaveFocus()
     await expect(note).toBeInvalid()
     await userEvent.type(note, 'Texts are done')
-    // The picker of a date opens above the dialog, and Escape closes only the picker.
+    const owner = dialog.getByRole('combobox', { name: 'Assignee' })
+    await userEvent.click(owner)
+    await userEvent.click(
+      await canvas.findByRole('option', { name: 'Maya Patel' }),
+    )
+    await expect(owner).toHaveTextContent('Maya Patel')
     const date = dialog.getByRole('button', { name: /^Schedule/ })
     await userEvent.click(date)
     await canvas.findByRole('dialog', { name: 'Schedule' })
+    // Escape closes only the picker.
     await userEvent.keyboard('{Escape}')
     await expect(date).toHaveFocus()
     await expect(note).toHaveValue('Texts are done')
-    await userEvent.click(send)
+    // Enter in a field of one line sends the form. Nothing closes it meanwhile.
+    await userEvent.type(
+      dialog.getByRole('textbox', { name: 'Link' }),
+      '#{Enter}',
+    )
+    await expect(send).toHaveAttribute('aria-busy', 'true')
+    await userEvent.keyboard('{Escape}')
     // A refusal keeps the text.
     await expect(await dialog.findByRole('alert')).toBeVisible()
     await expect(note).toHaveValue('Texts are done')
