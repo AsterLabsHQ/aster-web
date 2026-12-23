@@ -36,6 +36,7 @@ export function CommentForm({
   onTextChange,
   onSend,
   onCancel,
+  focusRequest,
 }: Pick<WorkItemDetail, 'mentions'> & {
   people: WorkItemPeople
   text: string
@@ -44,6 +45,7 @@ export function CommentForm({
   onTextChange: (text: string) => void
   onSend: (message: ComposerMessage) => void
   onCancel?: () => void
+  focusRequest?: object
 }) {
   const me = people.find(people.me)
   return (
@@ -53,6 +55,7 @@ export function CommentForm({
       onTextChange={onTextChange}
       onSend={onSend}
       onCancel={onCancel}
+      focusRequest={focusRequest}
       candidates={mentions}
       avatar={me && <PersonAvatar person={me} />}
       labels={useComposerLabels(onCancel !== undefined)}
@@ -61,7 +64,12 @@ export function CommentForm({
 }
 
 type Correction =
-  | { readonly state: 'open'; readonly draft: string }
+  | {
+      readonly state: 'open'
+      readonly text: string
+      // The caret goes into the editor when a person opens it.
+      readonly focusRequest: object
+    }
   | { readonly state: 'sending'; readonly message: ComposerMessage }
   | {
       readonly state: 'refused'
@@ -88,8 +96,8 @@ export function useCorrections(
       return rest
     })
   }
-  function open(id: string, draft: string) {
-    put(id, { state: 'open', draft })
+  function open(id: string, text: string) {
+    put(id, { state: 'open', text, focusRequest: {} })
   }
   async function send(id: string, message: ComposerMessage) {
     put(id, { state: 'sending', message })
@@ -138,7 +146,7 @@ export function useCorrections(
     // The draft of a text that somebody writes at the moment.
     draftOf: (id: string) => {
       const correction = all.get(id)
-      return correction?.state === 'open' ? correction.draft : undefined
+      return correction?.state === 'open' ? correction : undefined
     },
     // The text that the server does not have yet.
     sentOf: (id: string) => {
@@ -151,12 +159,13 @@ export function useCorrections(
     end,
     open,
     // An editor that goes away reports its last text, also after the text was sent.
-    write: (id: string, draft: string) => {
-      setAll((current) =>
-        current.get(id)?.state === 'open'
-          ? new Map(current).set(id, { state: 'open', draft })
-          : current,
-      )
+    write: (id: string, text: string) => {
+      setAll((current) => {
+        const correction = current.get(id)
+        return correction?.state === 'open'
+          ? new Map(current).set(id, { ...correction, text })
+          : current
+      })
     },
     send,
   }
@@ -210,7 +219,8 @@ export function Feed({
           <CommentForm
             mentions={mentions}
             people={people}
-            text={draft}
+            text={draft.text}
+            focusRequest={draft.focusRequest}
             sent={text}
             onTextChange={(next) => {
               corrections.write(id, next)

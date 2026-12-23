@@ -29,6 +29,7 @@ import { usePickerLabels } from './picker-labels'
 import type {
   WorkItem,
   WorkItemChange,
+  WorkItemDetail,
   WorkItemField,
   WorkItemsSource,
   WorkItemStatus,
@@ -89,9 +90,12 @@ function Tags({ options }: { options: readonly GridOptionChoice[] }) {
 export function WorkItemFields({
   item,
   page,
+  mentions,
 }: {
   item: Pick<WorkItem, 'id' | 'status' | 'values'>
   page: FieldsPage
+  // The people that a formatted text can name.
+  mentions: WorkItemDetail['mentions']
 }) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
@@ -419,6 +423,7 @@ export function WorkItemFields({
           returnFocus={statusField}
           page={page}
           people={people}
+          mentions={mentions}
           onSubmit={(values) => {
             const { status, form } = step
             const patch = { status: status.id, from: form.from, values }

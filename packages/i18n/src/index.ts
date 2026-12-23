@@ -53,6 +53,7 @@ export type Variables = {
   viewNoneOf: { count: number }
   viewAllOf: { count: number }
   formEdit: { field: string }
+  textOvertaken: { field: string }
   bulkSelected: { count: number }
   bulkAll: { count: number }
   gridRangeSelected: { rows: number; columns: number }

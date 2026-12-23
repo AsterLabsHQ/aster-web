@@ -70,16 +70,13 @@ export type TextRules = {
 // One editor for both.
 export type ComposerSettings = CommentComposerProps & {
   readonly rules?: TextRules | undefined
-  // Another object asks for the focus again.
-  readonly focusRequest?: object | undefined
 }
 
 export type TextEditorProps = Pick<
   CommentComposerProps,
-  'text' | 'onTextChange' | 'labels'
+  'text' | 'onTextChange' | 'labels' | 'focusRequest'
 > &
-  Omit<TextRules, 'form'> &
-  Pick<ComposerSettings, 'focusRequest'> & {
+  Omit<TextRules, 'form'> & {
     // The people that a text can name already.
     readonly people: readonly MentionCandidate[]
     readonly actions:
@@ -104,6 +101,8 @@ export type CommentComposerProps = {
   readonly onCancel?: (() => void) | undefined
   // The comment as it was sent, when `text` is a draft of its correction.
   readonly sent?: string | undefined
+  // Moves the focus to the end of the text, once. Another object asks again.
+  readonly focusRequest?: object | undefined
   readonly candidates: readonly MentionCandidate[]
   readonly avatar?: ReactNode
   readonly labels: ComposerLabels

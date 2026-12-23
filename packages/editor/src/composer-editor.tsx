@@ -55,6 +55,7 @@ import {
   readKey,
   type KeyPress,
 } from './dom'
+import { answer, isOpen } from './focus-request'
 import { applyFormat, canBeCode, formatGroups, formatIds } from './formats'
 import { findPeople, mentionQuery } from './mention-query'
 import type {
@@ -69,6 +70,8 @@ import { createShown, extensions, ShownContext } from './views'
 export type ComposerEditorProps = {
   readonly composer: ComposerSettings
   readonly focusRequest: object | undefined
+  // Brings the buttons of a correction into view.
+  readonly reveal: boolean
 }
 
 const nearLimit = 1_000
@@ -180,6 +183,7 @@ function Surface({
   sent,
   composer,
   focusRequest,
+  reveal,
 }: ComposerEditorProps & {
   readonly editor: Editor
   // The text at the start, as the editor writes it.
@@ -203,10 +207,13 @@ function Surface({
   const [dirty, setDirty] = useState(false)
   const [draft] = useState(() => createDraft(start))
   function publish() {
-    const text = textOf(editor.state.doc, names)
+    const { doc } = editor.state
+    // The button of a form sends what it has, and an empty list is nothing.
+    const text = rules?.form && !sendable(doc) ? '' : textOf(doc, names)
     setDirty(false)
-    if (!draft.differs(text)) return
+    // An undo can take back a text that was too long.
     setSize(bytes(text))
+    if (!draft.differs(text)) return
     onTextChange(text)
   }
   const publishLater = useEffectEvent(publish)
@@ -565,7 +572,8 @@ function Surface({
     }
   }, [editor])
   useLayoutEffect(() => {
-    if (!focusRequest) return
+    if (!isOpen(focusRequest)) return
+    answer(focusRequest)
     editor.commands.command(({ tr }) => {
       tr.setSelection(Selection.atEnd(tr.doc))
       return true
@@ -575,6 +583,7 @@ function Surface({
 
   return (
     <ComposerLayout
+      reveal={reveal}
       avatar={onCancel ? undefined : avatar}
       status={status}
       note={
@@ -674,6 +683,7 @@ function useComposer(
 export function ComposerEditor({
   composer,
   focusRequest,
+  reveal,
 }: ComposerEditorProps) {
   const { text, candidates, labels, rules } = composer
   const [content] = useState(() => toDocument(parse(text)))
@@ -692,6 +702,7 @@ export function ComposerEditor({
         sent={sent}
         composer={composer}
         focusRequest={focusRequest}
+        reveal={reveal}
       />
     </ShownContext.Provider>
   )

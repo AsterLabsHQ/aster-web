@@ -22,8 +22,8 @@ import { useDateTexts } from './dates'
 import { WorkItemFields, type FieldsPage } from './drawer-fields'
 import { toPerson, useOwnerOf } from './people'
 import type { WorkItemDetail } from './types'
-import { WorkItemTexts } from './texts'
-import { datesOf, textValue } from './values'
+import { useItemTexts, WorkItemTexts } from './texts'
+import { datesOf } from './values'
 import { useViewLabels } from './view-labels'
 
 type ItemDetail = Pick<
@@ -162,19 +162,7 @@ export function WorkItemContent({
     detail.onCorrect,
     t('recordCommentSending'),
   )
-  const texts = useCorrections(
-    (field, { text }) =>
-      page.saves.ask(
-        [{ id: item.id, field }],
-        [
-          {
-            id: item.id,
-            patch: { values: new Map([[field, textValue(text)]]) },
-          },
-        ],
-      ),
-    t('gridSaving'),
-  )
+  const texts = useItemTexts(item, page.schema, page.saves)
   const status = page.schema.statuses.find(({ id }) => id === item.status)
   return (
     <ItemBody>
@@ -200,7 +188,11 @@ export function WorkItemContent({
         </TabList>
         <TabPanel value="details" focusable={false}>
           <ItemPanel>
-            <WorkItemFields item={item} page={page} />
+            <WorkItemFields
+              item={item}
+              page={page}
+              mentions={detail.mentions}
+            />
             <WorkItemTexts
               item={item}
               schema={page.schema}

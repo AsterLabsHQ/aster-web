@@ -10,6 +10,7 @@ import {
 import { useEffect, useState, type ComponentType } from 'react'
 import type { ComposerEditorProps } from './composer-editor'
 import { CorrectionActions } from './correction-actions'
+import { answer, isOpen } from './focus-request'
 import { shownPerson } from './shown-person'
 import type { ComposerSettings } from './types'
 
@@ -41,9 +42,11 @@ export function Composer({
 }) {
   const { text, labels, avatar, candidates, onCancel, rules } = composer
   const [state, setState] = useState(begin)
-  // A correction starts with the caret in the text.
-  const [wanted, setWanted] = useState(onCancel && {})
-  const { focusRequest = wanted } = composer
+  // A press on the frame before the editor is there.
+  const [pressed, setPressed] = useState<object>()
+  const { focusRequest = pressed } = composer
+  // The page moves to a new correction, but not to one that comes back with its tab.
+  const [reveal] = useState(() => isOpen(focusRequest))
   const { kind } = state
   useEffect(() => {
     if (kind !== 'loading') return
@@ -62,16 +65,19 @@ export function Composer({
   }, [kind])
   if (state.kind === 'ready') {
     const { Editor } = state
-    return <Editor composer={composer} focusRequest={focusRequest} />
+    return (
+      <Editor composer={composer} focusRequest={focusRequest} reveal={reveal} />
+    )
   }
   function start() {
-    setWanted({})
+    setPressed({})
   }
   function leave() {
-    setWanted(undefined)
+    answer(focusRequest)
+    setPressed(undefined)
   }
   function retry() {
-    setWanted({})
+    setPressed({})
     setState({ kind: 'loading' })
   }
   function mention(id: string) {
@@ -82,6 +88,7 @@ export function Composer({
   return (
     <ComposerLayout
       avatar={onCancel ? undefined : avatar}
+      reveal={reveal}
       status={failed ? labels.failed : busy ? labels.loading : undefined}
       note={
         failed && (

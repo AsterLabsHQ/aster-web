@@ -128,13 +128,7 @@ export function useTags(
     items: value.filter(({ label }) =>
       label.toLocaleLowerCase().includes(part),
     ),
-    labels: {
-      ...labels,
-      search: t('tagsSearch'),
-      empty: t(
-        typed && 'problem' in typed ? tagNotes[typed.problem] : 'tagsHint',
-      ),
-    },
+    labels: { ...labels, search: t('tagsSearch'), empty: t('tagsHint') },
     search: {
       local:
         typed && 'word' in typed
@@ -143,6 +137,8 @@ export function useTags(
       query,
       onQueryChange: setQuery,
       phase: 'ready' as const,
+      note:
+        typed && 'problem' in typed ? t(tagNotes[typed.problem]) : undefined,
     },
     onValueChange: (next: readonly Choice[]) => {
       if (next.length > value.length) setQuery('')

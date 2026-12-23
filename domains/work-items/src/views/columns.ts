@@ -73,18 +73,23 @@ export function useColumns({
     id: string,
     header: string,
     width: number,
-    sorted: string,
+    // Without it nobody can sort by the column.
+    sorted: string | undefined,
     rest: Content,
   ): Column {
-    const direction =
-      primary?.fieldId === sorted ? primary.direction : undefined
-    return {
+    const shape = {
       ...rest,
       id,
       header,
       width: widths.get(id) ?? width,
       minWidth: 96,
       maxWidth: 560,
+    }
+    if (sorted === undefined) return shape
+    const direction =
+      primary?.fieldId === sorted ? primary.direction : undefined
+    return {
+      ...shape,
       ...(direction && { sort: direction }),
       onSort: () => {
         onQueryChange({
@@ -288,12 +293,13 @@ export function useColumns({
     if (type.kind === 'text' && type.format === 'paragraphs') return []
     if (isFormatted(type)) return []
     const { edit, ...shown } = content(field)
+    const sorted = type.kind === 'dateRange' ? rangeFields(id).start : id
     return [
       column(
         id,
         name,
         widthOf(field),
-        type.kind === 'dateRange' ? rangeFields(id).start : id,
+        type.kind === 'tags' ? undefined : sorted,
         readOnly === true || !edit ? shown : { ...shown, edit },
       ),
     ]

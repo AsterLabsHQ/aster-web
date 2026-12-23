@@ -18,7 +18,7 @@ function Description({
   const t = useMessages()
   const labels = useComposerLabels(true)
   const [text, setText] = useState(initial)
-  const [draft, setDraft] = useState<string>()
+  const [draft, setDraft] = useState<{ text: string; focusRequest: object }>()
   return (
     <TextSection
       title={title}
@@ -26,13 +26,14 @@ function Description({
       edit={{
         label: t('formEdit', { field: title }),
         onEdit: () => {
-          setDraft(text)
+          setDraft({ text, focusRequest: {} })
         },
       }}
       editor={
         draft === undefined ? undefined : (
           <TextEditor
-            text={draft}
+            text={draft.text}
+            focusRequest={draft.focusRequest}
             maxBytes={2000}
             required={false}
             people={[]}
@@ -41,7 +42,9 @@ function Description({
               text: title,
               placeholder: t('textPlaceholder'),
             }}
-            onTextChange={setDraft}
+            onTextChange={(next) => {
+              setDraft({ ...draft, text: next })
+            }}
             actions={{
               saved: text,
               onSave: (next) => {

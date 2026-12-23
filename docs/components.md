@@ -99,7 +99,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 The APG toolbar has one tab stop. The chip face follows the button pattern. Its adjacent pointer action has a keyboard equivalent on the face (Delete or Backspace). The searchbox keeps editing keys except ArrowLeft at the start. Trailing actions stay outside the toolbar. The panel is a non-modal dialog. Nested comboboxes and the date picker close first.
 
-Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invalid` for an unavailable choice. `SearchField` takes a label, `clearLabel`, placeholder, value and `onValueChange`. Its optional `onExit` handles Escape when empty. `Popover` defaults to `size="popover"`. Use `size="panel"` for filters or `size="order"` for a shorter row of controls. Both keep actions outside the scrolling list. `createSearch`, `SearchSignal` and `useChoiceSearch` share cancellable searches between the grid and the panel. A `SearchSelect` may supply `search.local` for an immediately available choice above the remote matches.
+Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invalid` for an unavailable choice. `SearchField` takes a label, `clearLabel`, placeholder, value and `onValueChange`. Its optional `onExit` handles Escape when empty. `Popover` defaults to `size="popover"`. Use `size="panel"` for filters or `size="order"` for a shorter row of controls. Both keep actions outside the scrolling list. `createSearch`, `SearchSignal` and `useChoiceSearch` share cancellable searches between the grid and the panel. A `SearchSelect` may supply `search.local` for an immediately available choice above the remote matches, and `search.note` to say above the list why no choice can be added.
 
 ### ReorderList
 

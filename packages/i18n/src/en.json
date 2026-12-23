@@ -484,6 +484,7 @@
   "recordActivityFailed": "Couldn’t load the activity",
   "recordEarlierOnly": "Nothing recent. Earlier entries are not loaded yet.",
   "recordEarlierFailed": "Couldn’t load more. Try again",
+  "textOvertaken": "Somebody else changed “{{field}}” in the meantime. If you try again, your text replaces theirs.",
   "recordCommentStale": "This comment was changed in the meantime. Check it and try again.",
   "stepDetail": "Needed to move this item to “{{status}}”.",
   "stepOptional": "{{field}} (optional)",

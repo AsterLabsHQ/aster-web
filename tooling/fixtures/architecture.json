@@ -678,6 +678,18 @@
       "^<dd onKeyDownCapture={()=>{}}/>"
     ]
   },
+  "packages/ui/src/text-section.tsx": {
+    "ARCH-NETWORK <div onFocus={()=>{}} onBlur={()=>{}} onKeyDownCapture={()=>{}} onPointerDownCapture={()=>{}}/>": [
+      "^<div onKeyUpCapture={()=>{}}/>",
+      "^<dl/>"
+    ]
+  },
+  "packages/editor/src/text-editor.tsx": {
+    "ARCH-HEAVY import {Composer} from \"./composer\"": "^import {A} from \"@tiptap/react\""
+  },
+  "packages/editor/src/bytes.ts": {
+    "ARCH-HEAVY import {A} from \"./types\"": "^import {A} from \"@tiptap/core\""
+  },
   "packages/ui/src/block.tsx": {
     "ARCH-NETWORK <h3/>": ["^<dl/>"]
   },

@@ -31,8 +31,10 @@ export function TextSection({
 }: TextSectionProps) {
   const id = useId()
   const editing = editor !== undefined
-  const { action, focused, enter, leave, pressKey, press } =
-    useEditFocus(editing)
+  const { action, focused, enter, leave, pressKey, press } = useEditFocus(
+    editing,
+    delivery?.state === 'failed',
+  )
   const sending = delivery?.state === 'sending' ? delivery.text : undefined
   const empty = children === undefined
   const open = editing ? undefined : edit

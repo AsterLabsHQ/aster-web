@@ -28,12 +28,15 @@ function revealActions(actions: HTMLElement | null) {
 
 export function ComposerLayout({
   avatar,
+  reveal,
   status,
   note,
   actions,
   children,
 }: {
   readonly avatar?: ReactNode
+  // Scrolls to the actions when they appear.
+  readonly reveal: boolean
   // Read aloud when it changes.
   readonly status?: string | undefined
   readonly note?: ReactNode
@@ -51,7 +54,10 @@ export function ComposerLayout({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="min-w-0 flex-1">{note}</div>
           {actions !== undefined && (
-            <div ref={revealActions} className="flex gap-2 pt-2">
+            <div
+              ref={reveal ? revealActions : undefined}
+              className="flex gap-2 pt-2"
+            >
               {actions}
             </div>
           )}
@@ -100,6 +106,9 @@ const scroll = cva(
   'relative min-w-0 flex-1 overflow-y-auto overscroll-contain',
   { variants: { tall: { true: 'max-h-120', false: 'max-h-60' } } },
 )
+const start = cva('flex min-w-0 flex-1', {
+  variants: { tall: { true: 'items-start', false: 'items-end' } },
+})
 const preview = cva('min-w-0 flex-1 overflow-hidden px-3 py-1.5', {
   variants: { tall: { true: 'max-h-120', false: 'max-h-60' } },
 })
@@ -169,7 +178,7 @@ export function ComposerStart({
   }
   return (
     <div data-composer-start="" className={frame({ tall })}>
-      <div inert className="flex min-w-0 flex-1 items-end">
+      <div inert className={start({ tall })}>
         {children !== undefined ? (
           <div className={preview({ tall })}>{children}</div>
         ) : (

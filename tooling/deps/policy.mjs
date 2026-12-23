@@ -235,7 +235,7 @@ export function edge(file, spec, dynamic = false, types = false) {
   // The page loads these with the first composer, not before.
   if (
     !types &&
-    /^packages\/editor\/src\/(?:index|composer|comment-composer|text-editor)\./.test(
+    /^packages\/editor\/src\/(?:index|composer|comment-composer|text-editor|bytes)\./.test(
       file,
     ) &&
     spec.startsWith('@tiptap/')

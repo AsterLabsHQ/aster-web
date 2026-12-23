@@ -45,6 +45,8 @@ export type SearchSelectProps = {
     readonly query: string
     readonly onQueryChange: (query: string) => void
     readonly phase: 'searching' | 'failed' | 'ready'
+    // Why no other choice can be added.
+    readonly note?: string | undefined
   }
   allowClear?: boolean
 } & (
@@ -216,9 +218,14 @@ function SearchPicker({
               {labels.failed}
             </span>
           )}
+          {search?.note !== undefined && (
+            <span className="block px-2 py-1 text-caption text-muted-foreground">
+              {search.note}
+            </span>
+          )}
         </output>
         <Combobox.Empty>
-          {phase === 'ready' && (
+          {phase === 'ready' && search?.note === undefined && (
             <div className="px-2 py-1 text-caption text-muted-foreground">
               {labels.empty}
             </div>

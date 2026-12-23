@@ -333,6 +333,11 @@
       "import {FieldStatusContext} from './form-control';<FieldStatusContext.Provider value={{invalid,description:^'Save'}}/>"
     ]
   },
+  "packages/ui/src/text-section.tsx": {
+    "I18N-LITERAL import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label}}/>": [
+      "import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label:^'Save'}}/>"
+    ]
+  },
   "packages/ui/src/textarea.tsx": {
     "I18N-LITERAL <textarea onChange={()=>{move()}}/>": [
       "<input onChange={()=>^\"Save\"}/>"

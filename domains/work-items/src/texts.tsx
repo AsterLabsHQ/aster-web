@@ -2,18 +2,58 @@ import { TextEditor } from '@aster/editor'
 import { useMessages } from '@aster/i18n'
 import { MarkdownText } from '@aster/markdown'
 import { TextSection } from '@aster/ui'
-import type { useCorrections } from './comments'
+import { useState } from 'react'
+import { useCorrections } from './comments'
 import { useComposerLabels } from './composer-labels'
 import { isFormatted, maxTextBytes } from './field-kinds'
 import type { WorkItemDetail, WorkItemField, WorkItemSchema } from './types'
-import { textOf } from './values'
+import type { Saves } from './use-saves'
+import { textOf, textValue } from './values'
+
+type Item = Pick<WorkItemDetail['item'], 'id' | 'values'>
 
 type TextsProps = {
-  readonly item: Pick<WorkItemDetail['item'], 'values'>
+  readonly item: Item
   readonly schema: WorkItemSchema
   readonly mentions: WorkItemDetail['mentions']
   // What this person writes, by the id of the field.
-  readonly corrections: ReturnType<typeof useCorrections>
+  readonly corrections: ReturnType<typeof useItemTexts>
+}
+
+// What this person writes in the longer texts of an item. It takes a while, so somebody
+// else can change the same text meanwhile. Nobody replaces that without knowing.
+export function useItemTexts(
+  item: Item,
+  { fields }: WorkItemSchema,
+  saves: Saves,
+) {
+  const t = useMessages()
+  // The text that this person has seen, by the id of the field.
+  const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map())
+  function see(field: string) {
+    setSeen((current) => new Map(current).set(field, textOf(item, field)))
+  }
+  const corrections = useCorrections((id, { text }) => {
+    const now = textOf(item, id)
+    if (now !== seen.get(id) && now !== text) {
+      see(id)
+      const name = fields.find((field) => field.id === id)?.name ?? ''
+      return Promise.resolve(t('textOvertaken', { field: name }))
+    }
+    return saves.ask(
+      [{ id: item.id, field: id }],
+      [{ id: item.id, patch: { values: new Map([[id, textValue(text)]]) } }],
+    )
+  }, t('gridSaving'))
+  return {
+    ...corrections,
+    // A refused text is what the editor opens again.
+    edit: (id: string) => {
+      const refused = corrections.sentOf(id)
+      if (refused === undefined) see(id)
+      corrections.open(id, refused ?? textOf(item, id))
+    },
+  }
 }
 
 function FormattedText({
@@ -41,7 +81,7 @@ function FormattedText({
           : {
               label: t('formEdit', { field: name }),
               onEdit: () => {
-                corrections.open(id, text)
+                corrections.edit(id)
               },
             }
       }
@@ -49,7 +89,8 @@ function FormattedText({
       editor={
         draft === undefined ? undefined : (
           <TextEditor
-            text={draft}
+            text={draft.text}
+            focusRequest={draft.focusRequest}
             maxBytes={maxTextBytes}
             required={required === true}
             people={mentions}

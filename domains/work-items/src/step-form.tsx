@@ -17,6 +17,7 @@ import { isFormatted, maxTextBytes, toTag, useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
+  WorkItemDetail,
   WorkItemField,
   WorkItemPeople,
   WorkItemStatus,
@@ -146,34 +147,36 @@ function FormattedField({
   label,
   error,
   focusRequest,
+  mentions,
   onChange,
 }: {
   value: string
   label: string
   error: string | undefined
   focusRequest: object | undefined
+  mentions: WorkItemDetail['mentions']
   onChange: (text: string) => void
 }) {
   const t = useMessages()
   const labels = useComposerLabels(false)
   // The editor reads its text once. Another text comes from the server.
-  const [own, setOwn] = useState(value)
-  const [round, setRound] = useState(0)
-  if (value !== own) {
-    setOwn(value)
-    setRound(round + 1)
-  }
+  const [shown, setShown] = useState({ text: value, round: 0 })
+  const { round } = shown
+  if (value !== shown.text) setShown({ text: value, round: round + 1 })
   return (
     <TextEditor
       key={round}
       text={value}
       maxBytes={maxTextBytes}
       required={false}
-      people={[]}
+      people={mentions}
       focusRequest={focusRequest}
       labels={{ ...labels, text: label, placeholder: t('textPlaceholder') }}
       onTextChange={(next) => {
-        setOwn(next)
+        // An editor that goes away reports its last text, which the next one has to show.
+        setShown((current) =>
+          current.round === round ? { text: next, round } : current,
+        )
         onChange(next)
       }}
       actions={{ error }}
@@ -189,7 +192,12 @@ function StepField({
   onChange,
   page,
   people,
-}: StepFieldProps & { page: EditorPage; people: WorkItemPeople }) {
+  mentions,
+}: StepFieldProps & {
+  page: EditorPage
+  people: WorkItemPeople
+  mentions: WorkItemDetail['mentions']
+}) {
   const t = useMessages()
   const { flags } = useFieldTexts()
   const { labels } = usePickerLabels()
@@ -230,6 +238,7 @@ function StepField({
           <FormattedField
             {...shared}
             value={textOf(item, id)}
+            mentions={mentions}
             onChange={changeText}
           />
         )
@@ -353,6 +362,7 @@ export function StepDialog({
   returnFocus,
   page,
   people,
+  mentions,
   onSubmit,
   onClose,
 }: {
@@ -365,6 +375,7 @@ export function StepDialog({
   returnFocus: FormDialogProps['returnFocus']
   page: EditorPage
   people: WorkItemPeople
+  mentions: WorkItemDetail['mentions']
   // Resolves to the reason when the server refuses.
   onSubmit: (
     values: ReadonlyMap<string, WorkItemValue | undefined>,
@@ -382,6 +393,8 @@ export function StepDialog({
   const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
+  // The texts that this person has seen. Nobody replaces a newer one without knowing.
+  const [seen, setSeen] = useState(before)
   const values = editedValues(before, edits)
   function change(id: string, value: WorkItemValue | undefined) {
     setEdits(withEdit(before, edits, id, value))
@@ -405,6 +418,17 @@ export function StepDialog({
     const wrong = form.fields.find((field) => check(field) !== undefined)
     if (wrong) {
       setFocus({ id: wrong.id })
+      return
+    }
+    const overtaken = form.fields.find(({ id }) => {
+      const now = textOf({ values: before }, id)
+      return (
+        now !== textOf({ values: seen }, id) && now !== textOf({ values }, id)
+      )
+    })
+    if (overtaken) {
+      setSeen(before)
+      setRefusal(t('textOvertaken', { field: overtaken.name }))
       return
     }
     setPending(true)
@@ -439,6 +463,7 @@ export function StepDialog({
           focusRequest={focus?.id === field.id ? focus : undefined}
           page={page}
           people={people}
+          mentions={mentions}
           onChange={(value) => {
             change(field.id, value)
           }}
