@@ -56,6 +56,7 @@ const names = new Set(projects.map((path) => json(path + '/package.json').name))
 assert.equal(names.size, projects.length)
 const isolated = {
   'tooling/conflicts': 'conflicts',
+  'tooling/contracts': 'contracts',
 }
 assert.deepEqual(
   Object.keys(workspace.catalogs).sort(),

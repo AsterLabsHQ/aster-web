@@ -1,18 +1,28 @@
 import './validation'
-import { Component, type ReactNode } from 'react'
+import { Component, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
 import { LocaleProvider, type Message } from '@aster/i18n'
 import {
   address,
   clearParameters,
+  onFragment,
   onPageHide,
+  onPageRestore,
+  reload,
   mount,
   setLanguage,
 } from '@aster/platform/browser'
+import { Scope } from '@aster/ui'
 import '@aster/ui/styles.css'
 import { bootstrap } from './composition'
-import { errorMessage, reportError, validAddress } from './policy'
+import { InvitationEntry } from './entry'
+import {
+  errorMessage,
+  invitationToken,
+  reportError,
+  validAddress,
+} from './policy'
 import { createShell, Failure, Loading } from './router'
 
 class GlobalBoundary extends Component<
@@ -42,14 +52,47 @@ function render(locale: 'en' | 'zh-CN', page: ReactNode) {
   setLanguage(locale)
   root.render(
     <LocaleProvider locale={locale}>
-      <GlobalBoundary>{page}</GlobalBoundary>
+      <Scope theme="light" density="comfortable">
+        <GlobalBoundary>{page}</GlobalBoundary>
+      </Scope>
     </LocaleProvider>,
   )
 }
 
+function App({
+  app: { session, access },
+  invitation,
+}: {
+  app: Awaited<ReturnType<typeof bootstrap>>
+  invitation: string | undefined
+}) {
+  const [router] = useState(() => createShell({ session, access }))
+  const [token, setToken] = useState(invitation)
+  function leave() {
+    setToken(undefined)
+  }
+  if (token === undefined) return <RouterProvider router={router} />
+  return (
+    <InvitationEntry
+      token={token}
+      access={access}
+      onLeave={leave}
+      onOpenSignIn={() => {
+        session.verify().catch(reportError)
+        leave()
+      }}
+    />
+  )
+}
+
 async function start() {
-  const rejected = !validAddress(address())
-  if (rejected) clearParameters()
+  const invitation = invitationToken(address())
+  const rejected = invitation === undefined && !validAddress(address())
+  // The token of an invitation leaves the address before anything else happens.
+  if (rejected || invitation !== undefined) clearParameters()
+  onFragment(() => {
+    if (invitationToken(address()) !== undefined) reload()
+  })
   render('en', <Loading />)
   let app
   try {
@@ -65,10 +108,11 @@ async function start() {
   onPageHide(() => {
     app.session.lock()
   })
-  render(
-    app.config.locale,
-    <RouterProvider router={createShell(app.session)} />,
-  )
+  onPageRestore(() => {
+    app.session.verify().catch(reportError)
+  })
+  render(app.config.locale, <App app={app} invitation={invitation} />)
+  if (invitation === undefined) await app.session.verify()
 }
 
 void start().catch((error: unknown) => {

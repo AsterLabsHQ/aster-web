@@ -3,7 +3,9 @@ import { existsSync, globSync, readFileSync } from 'node:fs'
 import { pnpm } from './run.mjs'
 const engines = ['chromium', 'firefox', 'webkit']
 const shell = [
-  'deep link /s/a/p/b/v/c?record=001',
+  'sign-in opens the requested address and sign-out leaves it',
+  'a session without an answer can be checked again',
+  'an invitation sets the password and signs in',
   'deep link /s/a/p/b/v/c?ticket=private',
   'deep link /s/a/p/b/v/c?record=1&record=2',
   'deep link /missing',

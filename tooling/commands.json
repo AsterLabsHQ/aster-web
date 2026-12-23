@@ -8,6 +8,7 @@
   "check:arch": "node tooling/deps/index.mjs",
   "test:guards": "node tooling/deps/test.mjs",
   "tokens:check": "node packages/tokens/generate.mjs --check",
+  "check:contract": "node tooling/contracts/generate.mjs --check",
   "check:ui-policy": "node tooling/check-ui-policy/index.mjs",
   "test:ui-policy": "node tooling/check-ui-policy/test.mjs",
   "check:i18n": "node tooling/check-ui-policy/i18n.mjs && node tests/i18n/pseudo.mjs",

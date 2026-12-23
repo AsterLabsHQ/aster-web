@@ -11,6 +11,16 @@ export default async function serve() {
   const server = await preview({
     root: 'apps/web',
     configFile: false,
+    plugins: [
+      {
+        name: 'aster:no-content',
+        configurePreviewServer({ middlewares }) {
+          middlewares.use('/no-content', (_, response) => {
+            response.writeHead(204).end()
+          })
+        },
+      },
+    ],
     preview: { headers, host: '127.0.0.1', port: 4173, strictPort: true },
   })
   return () => server.close()

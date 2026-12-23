@@ -30,6 +30,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm run check:workspace
       - run: pnpm run tokens:check
+      - run: pnpm run check:contract
       - run: pnpm run test:guards
       - run: pnpm run test:ui-policy
       - run: pnpm run check:arch

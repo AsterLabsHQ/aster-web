@@ -32,6 +32,7 @@ export function reconcile(paths, importers) {
     'packages/transport',
     'packages/ui',
     'tooling/conflicts',
+    'tooling/contracts',
   ])
     assert(paths.includes(path), 'WORKSPACE_REQUIRED ' + path)
   assert.deepEqual(

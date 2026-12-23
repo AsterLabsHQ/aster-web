@@ -60,6 +60,22 @@ function client(operation = write, csrf = () => 'csrf') {
   return createTransport(new Map([['submit', operation]]), csrf)
 }
 
+it('sends to a path with an action and takes only a real signal', async () => {
+  const send = vi.fn(() => Promise.resolve(Response.json({ result: 'ok' })))
+  vi.stubGlobal('fetch', send)
+  const request = client({ ...write, path: '/open/items/a:mark-all' })
+  await request('submit', options)
+  expect(send).toHaveBeenCalledWith('/open/items/a:mark-all', expect.anything())
+  await expect(
+    request('submit', { ...options, signal: { aborted: false } }),
+  ).rejects.toThrow('TRANSPORT_SIGNAL')
+  for (const path of ['/open/items:', '/open/items:a:b', '/open/items:a/b'])
+    await expect(client({ ...write, path })('submit', options)).rejects.toThrow(
+      'TRANSPORT_PATH',
+    )
+  expect(send).toHaveBeenCalledOnce()
+})
+
 it('denies unregistered operations, invalid paths and missing write guards before dispatch', async () => {
   const send = vi.fn()
   vi.stubGlobal('fetch', send)

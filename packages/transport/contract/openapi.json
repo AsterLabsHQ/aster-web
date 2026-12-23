@@ -1,0 +1,265 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Ones Project API", "version": "0.2.0" },
+  "paths": {
+    "/open/v1/auth/session": {
+      "get": {
+        "operationId": "getMemberSession",
+        "tags": ["Member Identity"],
+        "summary": "Read the session tenant, member, expiry and mutation CSRF token",
+        "security": [{ "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Information about the current browser session.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberSession" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createPasswordSession",
+        "tags": ["Member Identity"],
+        "summary": "Sign in with a local account password",
+        "description": "The canonical organization host determines the tenant for both personal and managed accounts.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["login", "password"],
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "The account's current password, at most 256 bytes in UTF-8.",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Browser session established. Read the current session for its identity and CSRF token.",
+            "headers": { "Set-Cookie": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": {
+            "description": "The credentials were not accepted.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "429": {
+            "description": "The authentication request exceeded a rate limit or hashing capacity.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "logoutMemberSession",
+        "tags": ["Member Identity"],
+        "summary": "Revoke and clear the current member session",
+        "security": [{ "memberSessionCookie": [] }, {}],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": { "type": "string" },
+            "description": "Required when the cookie identifies an active session."
+          }
+        ],
+        "responses": {
+          "204": { "description": "Browser session cleared." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/auth/password-setup:inspect": {
+      "post": {
+        "operationId": "inspectPasswordSetup",
+        "tags": ["Member Identity"],
+        "summary": "Read the invitation details before setting a password",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["token"],
+                "properties": {
+                  "token": {
+                    "$ref": "#/components/schemas/PasswordSetupToken",
+                    "writeOnly": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The intended tenant, member and login of this invitation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordSetupInvitation"
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/auth/password-setup:complete": {
+      "post": {
+        "operationId": "completePasswordSetup",
+        "tags": ["Member Identity"],
+        "summary": "Use an invitation to set the password and sign in",
+        "description": "A successful request consumes the invitation and revokes earlier browser sessions for the account.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["token", "password"],
+                "properties": {
+                  "token": {
+                    "$ref": "#/components/schemas/PasswordSetupToken",
+                    "writeOnly": true
+                  },
+                  "password": {
+                    "$ref": "#/components/schemas/NewMemberPassword"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was set and the browser session established.",
+            "headers": { "Set-Cookie": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MemberSession": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "memberId",
+          "name",
+          "tenantAdmin",
+          "expiresAt",
+          "csrfToken"
+        ],
+        "properties": {
+          "tenantId": { "$ref": "#/components/schemas/Id" },
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "tenantAdmin": { "type": "boolean" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "csrfToken": { "type": "string" }
+        }
+      },
+      "Id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,128}$" },
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "requestId": { "type": "string" },
+          "details": { "type": "object" }
+        }
+      },
+      "PasswordSetupToken": {
+        "type": "string",
+        "description": "Opaque one-time password setup token. Treat it as a secret."
+      },
+      "PasswordSetupInvitation": {
+        "type": "object",
+        "required": ["tenantName", "memberName", "login", "expiresAt"],
+        "properties": {
+          "tenantName": { "type": "string" },
+          "memberName": { "type": "string" },
+          "login": { "$ref": "#/components/schemas/MemberLoginName" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "MemberLoginName": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 254,
+        "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
+      },
+      "NewMemberPassword": {
+        "type": "string",
+        "format": "password",
+        "writeOnly": true,
+        "minLength": 10,
+        "maxLength": 256,
+        "description": "At least ten characters and at most 256 bytes in UTF-8."
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Request failed. The response body contains a machine-readable code.",
+        "headers": {
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "Server-issued identifier for request correlation.",
+        "schema": { "type": "string", "pattern": "^[0-9a-f]{32}$" }
+      }
+    }
+  }
+}

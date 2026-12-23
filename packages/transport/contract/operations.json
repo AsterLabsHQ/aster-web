@@ -1,0 +1,7 @@
+[
+  "getMemberSession",
+  "createPasswordSession",
+  "logoutMemberSession",
+  "inspectPasswordSetup",
+  "completePasswordSetup"
+]

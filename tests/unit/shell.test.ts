@@ -4,6 +4,7 @@ import { bootstrap } from '../../apps/web/src/composition'
 import {
   AssetLoadFailure,
   errorMessage,
+  invitationToken,
   reportError,
   validateDrawer,
   validateEmpty,
@@ -22,6 +23,21 @@ it('limits the initial URL to the route-specific allowlist', () => {
   expect(validAddress({ ...valid, pathname: '/' })).toBe(false)
   expect(validAddress({ ...valid, hash: '#draft' })).toBe(false)
   expect(validAddress({ ...valid, search: '?ticket=x' })).toBe(false)
+})
+
+it('reads the token only from an exact invitation link', () => {
+  const link = { pathname: '/', search: '', hash: '#password-setup=a%2Fb%2B1' }
+  expect(invitationToken(link)).toBe('a/b+1')
+  for (const other of [
+    { pathname: '/s/a/p/b/v/c' },
+    { search: '?record=1' },
+    { hash: '' },
+    { hash: '#password-setup=' },
+    { hash: '#other=a' },
+    { hash: '#password-setup=a&password-setup=b' },
+    { hash: '#password-setup=a&next=b' },
+  ])
+    expect(invitationToken({ ...link, ...other })).toBeUndefined()
 })
 
 it('accepts only opaque drawer keys and valid route identifiers', () => {

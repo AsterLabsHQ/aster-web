@@ -1,5 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page, type Request } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Page,
+  type Request,
+  type Route,
+} from '@playwright/test'
 
 function assetPaths() {
   const { initial, deferred } = JSON.parse(
@@ -15,6 +21,19 @@ function assetPaths() {
   return { entry: script(initial), home: script(deferred) }
 }
 const configPath = '/runtime-config.json'
+const sessionPath = '/open/v1/auth/session'
+const member = {
+  tenantId: 'north',
+  memberId: 'maya',
+  name: 'Maya Patel',
+  tenantAdmin: false,
+  expiresAt: '2027-01-01T00:00:00Z',
+  csrfToken: 'token-of-maya',
+}
+// WebKit adds a content type to an empty answer that a test writes itself.
+const noContent = (route: Route) =>
+  route.continue({ url: new URL('/no-content', route.request().url()).href })
+const refusal = (code: string) => ({ json: { code, message: code } })
 
 async function response(page: Page, path: string, status: number) {
   const result = await page.waitForResponse(path)
@@ -52,6 +71,7 @@ async function prepare(
     missing?: boolean
     locale?: 'zh-CN'
     hold?: Promise<void>
+    signedOut?: boolean
   } = {},
 ) {
   const { home } = assetPaths()
@@ -59,6 +79,29 @@ async function prepare(
   page.on('request', (request) => {
     if (request.isNavigationRequest()) requests.documents++
     if (new URL(request.url()).pathname === home) requests.home++
+  })
+  let open = options.signedOut !== true
+  await page.route(sessionPath, async (route) => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      const { login, password } = request.postDataJSON() as Record<
+        string,
+        string
+      >
+      open = login === 'maya.patel' && password === 'correct horse'
+      if (open) await noContent(route)
+      else
+        await route.fulfill({
+          status: 401,
+          ...refusal('invalid_login_credentials'),
+        })
+    } else if (!open)
+      await route.fulfill({ status: 401, ...refusal('unauthenticated') })
+    else if (request.method() === 'DELETE') {
+      expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
+      open = false
+      await noContent(route)
+    } else await route.fulfill({ json: member })
   })
   await page.route(configPath, async (route) => {
     requests.configs++
@@ -82,7 +125,6 @@ async function open(page: Page, path = '/', configStatus = 200) {
 }
 
 for (const [path, status] of [
-  ['/s/a/p/b/v/c?record=001', '403'],
   ['/s/a/p/b/v/c?ticket=private', '400'],
   ['/s/a/p/b/v/c?record=1&record=2', '400'],
   ['/missing', '404'],
@@ -104,6 +146,113 @@ for (const [path, status] of [
     expect(logs.join(' ')).not.toContain('ticket=private')
   })
 }
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+async function fillSignIn(page: Page, password: string) {
+  await page.getByRole('textbox', { name: 'Account' }).fill('maya.patel')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.keyboard.press('Enter')
+}
+
+test('sign-in opens the requested address and sign-out leaves it', async ({
+  page,
+}) => {
+  await prepare(page, { signedOut: true })
+  const address = '/s/a/p/b/v/c?record=001'
+  await open(page, address)
+  await expect(heading(page)).toHaveText('Sign in to Aster')
+  await expect(page).toHaveTitle('Sign in to Aster')
+
+  await fillSignIn(page, 'wrong')
+  await expect(page.getByRole('alert')).toHaveText(
+    'The account or password is not correct.',
+  )
+  await fillSignIn(page, 'correct horse')
+  await expect(heading(page)).toHaveText('Workspace')
+  const { pathname, search } = new URL(page.url())
+  expect(pathname + search).toBe(address)
+
+  await page.goto('/')
+  await expect(heading(page)).toHaveText('Aster')
+  await page.route(
+    sessionPath,
+    (route) => route.abort('internetdisconnected'),
+    {
+      times: 1,
+    },
+  )
+  const leave = page.getByRole('button', { name: 'Sign out' })
+  await leave.click()
+  await expect(page.getByRole('alert')).toContainText('Couldn’t sign out')
+  await expect(heading(page)).toHaveText('Aster')
+  await leave.click()
+  await expect(heading(page)).toHaveText('Sign in to Aster')
+})
+
+test('a session without an answer can be checked again', async ({ page }) => {
+  await prepare(page)
+  await page.route(
+    sessionPath,
+    (route) => route.fulfill({ status: 503, ...refusal('unavailable') }),
+    { times: 1 },
+  )
+  await open(page)
+  await expect(page.getByRole('alert')).toContainText(
+    'Couldn’t check your sign-in',
+  )
+  const retry = page.getByRole('button', { name: 'Try again' })
+  await expect(retry).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Aster')
+})
+
+test('an invitation sets the password and signs in', async ({ page }) => {
+  const logs: string[] = []
+  page.on('console', (entry) => logs.push(entry.text()))
+  await prepare(page)
+  const setup = '/open/v1/auth/password-setup:'
+  const used = new Set<string>()
+  const token = (request: Request) =>
+    (request.postDataJSON() as { token: string }).token
+  await page.route(setup + 'inspect', (route) =>
+    used.has(token(route.request()))
+      ? route.fulfill({ status: 404, ...refusal('invalid_password_setup') })
+      : route.fulfill({
+          json: {
+            tenantName: 'Orbit Labs',
+            memberName: 'Maya Patel',
+            login: 'maya.patel',
+            expiresAt: '2027-01-01T00:00:00Z',
+          },
+        }),
+  )
+  await page.route(setup + 'complete', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      token: 'secret/one+1',
+      password: 'correct horse',
+    })
+    used.add('secret/one+1')
+    return noContent(route)
+  })
+  const link = '/#password-setup=secret%2Fone%2B1'
+  await page.goto(link)
+  await expect(heading(page)).toHaveText('Welcome, Maya Patel')
+  await expect(page).toHaveTitle('Invitation')
+  expect(new URL(page.url()).hash).toBe('')
+  await page.getByLabel('New password', { exact: true }).fill('correct horse')
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Aster')
+
+  // The same link in the open tab changes only the fragment.
+  await page.evaluate((next) => {
+    location.href = next
+  }, link)
+  await expect(heading(page)).toHaveText('This invitation no longer works')
+  expect(new URL(page.url()).hash).toBe('')
+  await page.getByRole('button', { name: 'Go to sign-in' }).click()
+  await expect(heading(page)).toHaveText('Aster')
+  expect(logs.join(' ')).not.toContain('secret')
+})
 
 async function offline(page: Page) {
   const { home } = assetPaths()

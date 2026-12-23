@@ -673,7 +673,6 @@
   "compact": "紧凑",
   "comfortable": "舒适",
   "loading": "正在加载工作区…",
-  "forbidden": "403 · 请先验证会话，再打开工作区。",
   "notFound": "404 · 找不到此页面。",
   "badLink": "400 · 工作区链接无效。",
   "config": "无法读取运行配置。",
@@ -1082,5 +1081,9 @@
   "invitationFailedDetail": "请检查网络后重试。",
   "entryOrganization": "星轨科技",
   "entryLogin": "mingyuan.zhou",
-  "signInNotMember": "此账号不是该组织的有效成员，请联系管理员。"
+  "signInNotMember": "此账号不是该组织的有效成员，请联系管理员。",
+  "signOut": "退出登录",
+  "signOutFailed": "退出失败，请检查网络后重试。",
+  "sessionUnverified": "无法确认登录状态",
+  "invitationPage": "邀请"
 }

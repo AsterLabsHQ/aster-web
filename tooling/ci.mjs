@@ -27,7 +27,7 @@ const common = 'checkout setup corepack install '
 const sequences = {
   foundation:
     common +
-    'chromium check:workspace tokens:check test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:ci-policy check:css check:i18n check:chunks test:components',
+    'chromium check:workspace tokens:check check:contract test:guards test:ui-policy check:arch check:ui-policy typecheck test:build-graph lint format:check check:unused test:unit test:ci-policy check:css check:i18n check:chunks test:components',
   browser:
     common + 'baselines browsers build build:storybook shard upload failures',
   gate: 'status ' + common + 'download ci:required',

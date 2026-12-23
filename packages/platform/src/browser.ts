@@ -39,6 +39,22 @@ export function onPageHide(lock: () => void) {
   window.addEventListener('pagehide', lock)
 }
 
+// The browser can bring back a page that was hidden, without loading it again.
+export function onPageRestore(verify: () => void) {
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) verify()
+  })
+}
+
+// A link that differs only in its fragment does not load the page again.
+export function onFragment(change: () => void) {
+  window.addEventListener('hashchange', change)
+}
+
+export function fragmentValues(hash: string) {
+  return [...new URLSearchParams(hash.slice(1))]
+}
+
 export function logFailure(code: 'badLink' | 'loadFailure' | 'failure') {
   console.error({ code })
 }

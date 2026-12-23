@@ -1,14 +1,16 @@
-import { Suspense, lazy, useSyncExternalStore } from 'react'
+import { Fragment, Suspense, lazy, useState, useSyncExternalStore } from 'react'
 import {
   createRootRouteWithContext,
   createRouter,
   createRoute,
   Outlet,
 } from '@tanstack/react-router'
-import type { Session } from '@aster/identity'
+import type { Credentials, Session } from '@aster/identity'
 import { useMessages, type Message } from '@aster/i18n'
 import { reload, parseSearch } from '@aster/platform/browser'
 import { Button, ErrorMessage, Heading, Page } from '@aster/ui'
+import type { Access } from './composition'
+import { SignIn, Unverified } from './entry'
 import { usePageTitle } from './title'
 import {
   AssetLoadFailure,
@@ -50,34 +52,73 @@ export function Failure({ messageKey: message }: { messageKey: Message }) {
   )
 }
 
-const root = createRootRouteWithContext<{ session: Session }>()({
+const root = createRootRouteWithContext<{
+  session: Session
+  access: Access
+}>()({
   component: Outlet,
   notFoundComponent: () => <Failure messageKey="notFound" />,
   errorComponent: ({ error }) => <Failure messageKey={errorMessage(error)} />,
 })
-const index = createRoute({
+// The routes below need a member. Everyone else signs in at the same address.
+const member = createRoute({
   getParentRoute: () => root,
+  id: 'member',
+  component: MemberGate,
+})
+function MemberGate() {
+  const { session, access } = member.useRouteContext()
+  const { state, epoch } = useSyncExternalStore(session.subscribe, session.read)
+  const [entering, setEntering] = useState(false)
+  async function signIn(credentials: Credentials) {
+    setEntering(true)
+    try {
+      return await access.signIn(credentials)
+    } finally {
+      setEntering(false)
+    }
+  }
+  if (state === 'authenticated')
+    // Nothing on the screen outlives the session that it belongs to.
+    return (
+      <Fragment key={epoch}>
+        <Outlet />
+      </Fragment>
+    )
+  // The form stays while the session that it opened is read.
+  if (entering || state === 'anonymous') return <SignIn onSignIn={signIn} />
+  if (state === 'locked')
+    return (
+      <Unverified
+        onRetry={() => {
+          session.verify().catch(reportError)
+        }}
+      />
+    )
+  return <Loading />
+}
+const index = createRoute({
+  getParentRoute: () => member,
   path: '/',
   validateSearch: validateEmpty,
-  component: () => (
-    <Suspense fallback={<Loading />}>
-      <Home />
-    </Suspense>
-  ),
+  component: () => {
+    const { access } = index.useRouteContext()
+    return (
+      <Suspense fallback={<Loading />}>
+        <Home onSignOut={access.signOut} />
+      </Suspense>
+    )
+  },
 })
 const view = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => member,
   path: '/s/$spaceId/p/$projectId/v/$viewId',
   validateSearch: validateDrawer,
   component: ProtectedView,
 })
 function ProtectedView() {
-  const { session } = view.useRouteContext()
-  const snapshot = useSyncExternalStore(session.subscribe, session.read)
   const params = view.useParams()
   if (!validView(params)) return <Failure messageKey="badLink" />
-  if (snapshot.state !== 'authenticated')
-    return <Failure messageKey="forbidden" />
   return <Workspace />
 }
 
@@ -90,10 +131,10 @@ function Workspace() {
   )
 }
 
-export function createShell(session: Session) {
+export function createShell(context: { session: Session; access: Access }) {
   return createRouter({
-    routeTree: root.addChildren([index, view]),
-    context: { session },
+    routeTree: root.addChildren([member.addChildren([index, view])]),
+    context,
     parseSearch,
     defaultPreload: false,
     defaultPendingComponent: Loading,

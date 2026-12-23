@@ -146,7 +146,7 @@ const MOTION_MEMBERS = new Set([
 const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
-    'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Console.error',
+    'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener PageTransitionEvent.persisted Console.error',
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
   'packages/grid/src/worker/entry.ts': 'MessageEvent.data',

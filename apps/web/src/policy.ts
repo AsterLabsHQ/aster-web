@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { type address, logFailure, parseSearch } from '@aster/platform/browser'
+import {
+  type address,
+  fragmentValues,
+  logFailure,
+  parseSearch,
+} from '@aster/platform/browser'
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
 const drawer = z.strictObject({ record: id.optional() })
@@ -19,6 +24,18 @@ export function validAddress({
   return /^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/.test(pathname)
     ? drawer.safeParse(query).success
     : Object.keys(query).length === 0
+}
+
+// An invitation is the address of the organization with its token in the fragment.
+export function invitationToken({
+  pathname,
+  search,
+  hash,
+}: ReturnType<typeof address>) {
+  const [entry, ...rest] = fragmentValues(hash)
+  if (pathname !== '/' || search || !entry || rest.length) return
+  const [name, token] = entry
+  return name === 'password-setup' && token.trim() ? token : undefined
 }
 
 export class AssetLoadFailure extends Error {}
