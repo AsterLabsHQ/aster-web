@@ -70,15 +70,18 @@ function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
 }
 
 // Only a long text may begin with a space. Nothing but spaces is no text.
-export function tidy(
-  { type }: WorkItemField,
-  value: WorkItemValue | undefined,
-) {
+function tidy({ type }: WorkItemField, value: WorkItemValue | undefined) {
   if (value?.kind !== 'text') return value
   const text = value.text.trim()
   const long = type.kind === 'text' && type.format === 'paragraphs'
   return textValue(text !== '' && long ? value.text : text)
 }
+
+// The values with the edits of a person over them.
+export const editedValues = (
+  before: Values['values'],
+  edits: Values['values'],
+) => new Map([...before, ...edits])
 
 // What a person really changed. The rest may have changed on the server meanwhile.
 export function changedValues(

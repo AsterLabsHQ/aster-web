@@ -23,6 +23,7 @@ import type {
 } from './types'
 import {
   changedValues,
+  editedValues,
   datesOf,
   datesValue,
   flagOf,
@@ -278,7 +279,7 @@ export function StepDialog({
   const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
-  const values = new Map([...before, ...edits])
+  const values = editedValues(before, edits)
   function change(id: string, value: WorkItemValue | undefined) {
     setEdits(new Map([...edits, [id, value]]))
   }
