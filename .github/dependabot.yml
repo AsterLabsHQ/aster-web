@@ -20,6 +20,8 @@ updates:
       # The React Compiler plugin still builds on Babel 7.
       - dependency-name: '@babel/core'
         update-types: ['version-update:semver-major']
+      # It has a version in each of three catalogs, which Dependabot cannot write.
+      - dependency-name: 'typescript'
   - package-ecosystem: github-actions
     directory: /
     schedule:

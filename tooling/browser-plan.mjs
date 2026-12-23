@@ -613,7 +613,7 @@ export function preflight() {
 }
 const touchProbe = 'board touch @smoke'
 function plan(matrix) {
-  assert(['full', 'pr'].includes(matrix), 'CI_MATRIX mode')
+  assert(['full', 'smoke'].includes(matrix), 'CI_MATRIX mode')
   const expected = [
     'chromium/network.spec.ts/production shell requests only its closure',
     'chromium/visual.spec.ts/' + touchProbe,
@@ -663,9 +663,8 @@ export function eventMatrix(event, ref) {
     'CI_EVENT name',
   )
   if (event === 'push') assert(['branch', 'tag'].includes(ref), 'CI_EVENT ref')
-  return ['schedule', 'workflow_dispatch'].includes(event) || ref === 'tag'
-    ? 'full'
-    : 'pr'
+  // A pull request runs everything once. The merged branch only confirms it.
+  return event === 'push' && ref === 'branch' ? 'smoke' : 'full'
 }
 function checkIds(expected, actual) {
   assert(actual.length > 0, 'CI_EMPTY report')
@@ -741,7 +740,7 @@ function flattenSpecs(suites) {
   for (const suite of suites) visit(suite, '')
   return list
 }
-export const shards = [1, 2, 3, 4]
+export const shards = [1, 2, 3, 4, 5, 6, 7, 8]
 function ids(report, shard, matrix) {
   assert.deepEqual(report.errors, [], 'CI_REPORT errors')
   assert.equal(report.config?.updateSnapshots, 'none', 'CI_REPORT snapshots')
@@ -831,14 +830,14 @@ export function fixtures() {
     /CI_BASELINE chromium\/shell-dark-compact-en.png/,
   )
   for (const [event, ref, mode] of [
-    ['push', 'branch', 'pr'],
-    ['pull_request', 'branch', 'pr'],
+    ['push', 'branch', 'smoke'],
+    ['pull_request', 'branch', 'full'],
     ['push', 'tag', 'full'],
     ['schedule', 'branch', 'full'],
     ['workflow_dispatch', 'branch', 'full'],
   ])
     assert.equal(eventMatrix(event, ref), mode)
-  for (const mode of ['pr', 'full']) {
+  for (const mode of ['smoke', 'full']) {
     const r = listing(mode)
     assert.throws(
       () => checkIds(plan(mode), ids({ ...r, suites: r.suites.slice(1) })),
