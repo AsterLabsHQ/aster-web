@@ -2,17 +2,18 @@ import type { BoardList, BoardMove } from '@aster/board'
 import type { DisplayRow, GridSelection } from '@aster/grid'
 import { useMessages } from '@aster/i18n/stories'
 import type { FlowNode } from '@aster/node-flow'
-import { addDays, type ActivityEntry } from '@aster/ui'
+import type { ActivityEntry, CalendarDate } from '@aster/ui'
 import type { ViewQuery } from '@aster/view-query'
 import type {
   WorkItem,
   WorkItemChange,
   WorkItemComment,
+  WorkItemField,
   WorkItemSchema,
   WorkItemsSource,
   WorkItemType,
   WorkItemView,
-  WorkItemGroup,
+  WorkItemValue,
 } from '@aster/work-items'
 import { useEffect, useMemo, useState } from 'react'
 import { useDateConfig } from './date-examples'
@@ -20,12 +21,13 @@ import type { FormArgs } from './form-examples'
 import { people as team } from './people'
 import {
   boardResult,
+  cell,
   orderRows,
   evaluate,
-  requestPeople,
   requestSetting,
   type WorkItem as Row,
 } from './view-query-server'
+import { useItems, useSchema } from './work-item-schema'
 
 type Discussion = {
   readonly stage?: number
@@ -37,27 +39,6 @@ const untouched: Discussion = {
   following: false,
   comments: [],
   draft: '',
-}
-
-// A new item gets the value of the column and the lane that it starts in.
-function valueOf(
-  field: string | undefined,
-  groups: readonly WorkItemGroup[] | undefined,
-  id: string | undefined,
-): Partial<WorkItem> {
-  const blank = groups?.find((group) => group.id === id)?.blank
-  if (id === undefined || blank !== false) return {}
-  switch (field) {
-    case 'status':
-      return { status: id }
-    case 'priority':
-      return { priority: id }
-    case 'owner':
-      return { owner: id }
-    case undefined:
-    default:
-      return {}
-  }
 }
 
 function stageOf(status: string) {
@@ -73,152 +54,106 @@ function stageOf(status: string) {
   }
 }
 
+// The server names each end of a range on its own.
 function toRow(item: WorkItem): Row {
+  const other = new Map<string, string | readonly string[] | CalendarDate>()
+  for (const [id, value] of item.values) {
+    switch (value.kind) {
+      case 'text':
+        other.set(id, value.text)
+        break
+      case 'ids':
+        other.set(id, value.ids)
+        break
+      case 'flag':
+        other.set(id, [value.on ? 'on' : 'off'])
+        break
+      case 'dates':
+        // A field with one date goes by its own name.
+        if (value.start) {
+          other.set(id, value.start)
+          other.set(id + '.start', value.start)
+        }
+        if (value.end) other.set(id + '.end', value.end)
+    }
+  }
   return {
     id: item.id,
     key: item.key,
     title: item.title,
     status: [item.status],
-    priority: item.priority === undefined ? [] : [item.priority],
-    owner: item.owner === undefined ? [] : [item.owner],
-    labels: item.labels,
-    start: item.start,
-    due: item.due,
-    estimate: item.estimate,
+    owner: idsIn(item, 'owner'),
+    priority: idsIn(item, 'priority'),
+    labels: idsIn(item, 'labels'),
+    estimate: textIn(item, 'estimate'),
+    other,
   }
 }
 
-function fromRow(item: WorkItem, row: Row): WorkItem {
-  return {
-    ...item,
-    status: row.status[0] ?? item.status,
-    priority: row.priority?.[0],
-    owner: row.owner[0],
-    labels: row.labels,
-    due: row.due,
-    estimate: row.estimate,
-  }
-}
-
-function useSchema() {
-  const t = useMessages()
-  const [schema] = useState(() => {
-    const people = team.map(({ id, name, kind }) => ({
-      kind: 'person' as const,
-      id,
-      label: t(name),
-      agent: kind === 'agent',
-    }))
-    return {
-      people,
-      schema: {
-        statuses: [
-          { id: 'planned', label: t('gridPlanned'), hue: 'gray', done: false },
-          {
-            id: 'active',
-            label: t('gridInProgress'),
-            hue: 'blue',
-            done: false,
-          },
-          { id: 'review', label: t('gridReview'), hue: 'purple', done: false },
-          {
-            id: 'blocked',
-            label: t('gridBlocked'),
-            hue: 'orange',
-            done: false,
-          },
-          {
-            id: 'done',
-            label: t('gridDone'),
-            hue: 'green',
-            variant: 'solid',
-            done: true,
-          },
-        ],
-        priorities: [
-          { id: 'high', label: t('gridHigh'), hue: 'red' },
-          { id: 'medium', label: t('gridMedium'), hue: 'orange' },
-          { id: 'low', label: t('gridLow'), hue: 'gray' },
-        ],
-        labels: [
-          { id: 'web', label: t('gridWeb'), hue: 'blue' },
-          { id: 'mobile', label: t('gridMobile'), hue: 'orange' },
-          { id: 'ux', label: t('gridUX'), hue: 'purple' },
-          { id: 'platform', label: t('gridPlatform'), hue: 'teal' },
-        ],
-        people: {
-          me: people[0]?.id ?? '',
-          find: (id) => people.find((person) => person.id === id),
-          search: (query, signal) => requestPeople(people, query, signal),
-          resolve: (names) =>
-            Promise.resolve(
-              new Map(
-                names.flatMap((name) =>
-                  people
-                    .filter(({ label }) => label === name)
-                    .map((person) => [name, person] as const),
-                ),
-              ),
-            ),
-        },
-      } satisfies WorkItemSchema,
-    }
-  })
-  return schema
-}
-
-function useItems(
-  type: WorkItemType,
-  schema: WorkItemSchema,
-  people: readonly { readonly id: string }[],
-  today: ReturnType<typeof useDateConfig>['today'],
-) {
-  const t = useMessages()
-  return useState(() => {
-    const titles = [
-      t('gridReports'),
-      t('gridDashboard'),
-      t('gridExport'),
-      t('boardSync'),
-      t('gridSearch'),
-      t('gridFilters'),
-      t('gridAccess'),
-      t('gridShortcuts'),
-      t('gridPlan'),
-      t('gridDigest'),
-      t('gridLocales'),
-      t('gridInvite'),
-      t('boardTitle'),
-      t('gridCharts'),
-      t('gridRoles'),
-      t('gridDefaults'),
-      t('boardLongTitle'),
-    ]
-    return Array.from({ length: 68 }, (_, i): WorkItem => {
-      const id = String(1001 + i)
-      const status = schema.statuses.at((i * 7) % 5)?.id ?? 'planned'
-      const start = addDays(today, ((i * 11) % 29) - 20)
-      return {
-        id,
-        key: t('gridRecord', { id }),
-        type,
-        title: titles.at(i % titles.length) ?? t('gridPlan'),
-        description: i % 5 === 4 ? '' : t('drawerDescription'),
-        status,
-        priority: schema.priorities.at((i * 5) % 4)?.id,
-        owner: i % 6 === 5 ? undefined : people.at((i * 3) % 5)?.id,
-        labels: schema.labels
-          .filter((_, bit) => ((i * 3) & (1 << bit)) !== 0)
-          .slice(0, 2)
-          .map((label) => label.id),
-        start: i % 9 === 8 ? undefined : start,
-        due: i % 9 === 8 ? undefined : addDays(start, 2 + ((i * 5) % 11)),
-        estimate: i % 7 === 6 ? undefined : String(((i * 5) % 32) + 4),
-      }
+// Takes over the value of a group that an item moved to.
+function moved(
+  item: WorkItem,
+  row: Row,
+  fields: readonly WorkItemField[],
+  group: string | undefined,
+): WorkItem {
+  if (group === undefined) return item
+  const status = row.status[0] ?? item.status
+  if (group === 'status') return { ...item, status }
+  const [id = group, part] = group.split('.')
+  const kind = fields.find((field) => field.id === id)?.type.kind
+  const value = cell(row, group)
+  const values = new Map(item.values)
+  if (value === undefined || (Array.isArray(value) && value.length === 0))
+    values.delete(id)
+  else if (typeof value === 'string')
+    values.set(id, { kind: 'text', text: value })
+  else if ('year' in value) {
+    const old = values.get(id)
+    values.set(id, {
+      ...(old?.kind === 'dates' && old),
+      kind: 'dates',
+      [part ?? 'start']: value,
     })
-  })
+  } else if (kind === 'flag')
+    values.set(id, { kind: 'flag', on: value[0] === 'on' })
+  else values.set(id, { kind: 'ids', ids: value })
+  return { ...item, values }
 }
 
+function kindsOf(
+  { fields }: WorkItemSchema,
+  { on, off }: { on: string; off: string },
+) {
+  const kinds = new Map<
+    string,
+    'number' | readonly { readonly id: string; readonly label: string }[]
+  >()
+  for (const { id, type } of fields) {
+    if (type.kind === 'number') kinds.set(id, 'number')
+    if (type.kind === 'flag')
+      kinds.set(id, [
+        { id: 'on', label: on },
+        { id: 'off', label: off },
+      ])
+  }
+  return kinds
+}
+
+function optionsOf({ fields }: WorkItemSchema, id: string) {
+  const type = fields.find((field) => field.id === id)?.type
+  return type?.kind === 'options' ? type.options : []
+}
+
+function idsIn(item: WorkItem, field: string) {
+  const value = item.values.get(field)
+  return value?.kind === 'ids' ? value.ids : []
+}
+
+function textIn(item: WorkItem, field: string) {
+  const value = item.values.get(field)
+  return value?.kind === 'text' ? value.text : undefined
+}
 // A small server: it answers after a pause and refuses the title “fail”.
 export function useWorkItemSource(
   locale: FormArgs['locale'],
@@ -228,9 +163,13 @@ export function useWorkItemSource(
   const t = useMessages()
   const dates = useDateConfig(locale)
   const { today, weekStartsOn, calendar } = dates
-  const { schema, people } = useSchema()
+  const { schema, people } = useSchema(type)
   const [items, setItems] = useItems(type, schema, people, today)
-  const [view, setView] = useState(initial.view)
+  const [view, setView] = useState(
+    schema.roles.schedule === undefined && initial.view === 'gantt'
+      ? 'table'
+      : initial.view,
+  )
   const [query, setQuery] = useState<ViewQuery>({
     text: '',
     filter: { match: 'all', items: [] },
@@ -244,8 +183,12 @@ export function useWorkItemSource(
     me: schema.people.me,
     people,
     statuses: schema.statuses,
-    priorities: schema.priorities,
-    labels: schema.labels,
+    priorities: optionsOf(schema, 'priority'),
+    labels: optionsOf(schema, 'labels'),
+    other: kindsOf(schema, {
+      on: t('itemsYes'),
+      off: t('itemsNo'),
+    }),
     blank: t('gridBlank'),
     countLabel: (count: number) => t('gridItems', { count }),
     joinLabels: (first: string, second: string) =>
@@ -311,7 +254,16 @@ export function useWorkItemSource(
     changes: readonly WorkItemChange[],
   ) {
     const patches = new Map(changes.map(({ id, patch }) => [id, patch]))
-    return current.map((item) => ({ ...item, ...patches.get(item.id) }))
+    return current.map((item) => {
+      const patch = patches.get(item.id)
+      if (!patch) return item
+      const values = new Map(item.values)
+      for (const [id, value] of patch.values ?? []) {
+        if (value) values.set(id, value)
+        else values.delete(id)
+      }
+      return { ...item, ...patch, values }
+    })
   }
   function onChange(changes: readonly WorkItemChange[]) {
     const before = items.filter(({ id }) =>
@@ -365,7 +317,14 @@ export function useWorkItemSource(
       }
       const next = rows.flatMap((row) => {
         const item = byId.get(row.id)
-        return item ? [fromRow(item, row)] : []
+        if (!item) return []
+        if (!move.cardIds.includes(item.id)) return [item]
+        return [
+          [result.board.field, result.board.laneField].reduce(
+            (one, group) => moved(one, row, schema.fields, group),
+            item,
+          ),
+        ]
       })
       setItems(next)
       setAnswer((current) => ({
@@ -378,16 +337,37 @@ export function useWorkItemSource(
   }
   function onCreate({ columnId, laneId }: Partial<BoardList>) {
     const id = String(1001 + items.length)
+    // It gets the value of the column and the lane that it starts in.
+    const { field, laneField, columns, lanes } = result.board
+    const places = new Map([
+      [field, columns.find((group) => group.id === columnId)],
+      [laneField, lanes?.find((group) => group.id === laneId)],
+    ])
+    const values = new Map<string, WorkItemValue>()
+    for (const { id, type, required } of schema.fields) {
+      const place = places.get(id)
+      const choice =
+        place?.blank === false
+          ? place.id
+          : required === true && type.kind === 'options'
+            ? type.options.at(-1)?.id
+            : undefined
+      if (choice === undefined) continue
+      if (type.kind === 'flag')
+        values.set(id, { kind: 'flag', on: choice === 'on' })
+      else if (
+        (type.kind === 'options' || type.kind === 'person') &&
+        !type.multiple
+      )
+        values.set(id, { kind: 'ids', ids: [choice] })
+    }
     const item: WorkItem = {
       id,
       key: t('gridRecord', { id }),
       type,
       title: t('itemsUntitled'),
-      description: '',
-      status: 'planned',
-      labels: [],
-      ...valueOf(result.board.field, result.board.columns, columnId),
-      ...valueOf(result.board.laneField, result.board.lanes, laneId),
+      status: places.get('status')?.id ?? 'planned',
+      values,
     }
     const next = [item, ...items]
     setItems(next)

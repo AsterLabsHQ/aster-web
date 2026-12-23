@@ -14,24 +14,62 @@ import type { ComponentProps, ReactNode } from 'react'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
+// What a field holds. An empty field has no value at all.
+export type WorkItemValue =
+  // Also numbers, as exact decimals.
+  | { readonly kind: 'text'; readonly text: string }
+  // The ids of options or people, in their order.
+  | { readonly kind: 'ids'; readonly ids: readonly string[] }
+  // A field with one date has only a start.
+  | {
+      readonly kind: 'dates'
+      readonly start?: CalendarDate | undefined
+      readonly end?: CalendarDate | undefined
+    }
+  | { readonly kind: 'flag'; readonly on: boolean }
+
+export type WorkItemFieldType =
+  | {
+      readonly kind: 'text'
+      readonly format: 'line' | 'paragraphs' | 'link'
+    }
+  | { readonly kind: 'number'; readonly unit?: 'hours' | 'percent' | undefined }
+  | {
+      readonly kind: 'options'
+      readonly multiple: boolean
+      readonly options: readonly GridOptionChoice[]
+    }
+  | { readonly kind: 'person'; readonly multiple: boolean }
+  | { readonly kind: 'date' }
+  | { readonly kind: 'dateRange' }
+  | { readonly kind: 'flag' }
+
+export type WorkItemField = {
+  readonly id: string
+  readonly name: string
+  readonly type: WorkItemFieldType
+  readonly required?: boolean | undefined
+  // The server computes it, or this person may not change it.
+  readonly readOnly?: boolean | undefined
+}
+
 export type WorkItem = {
   readonly id: string
   readonly key: string
   readonly type: WorkItemType
   readonly title: string
-  readonly description: string
   readonly status: string
-  readonly priority?: string | undefined
-  readonly owner?: string | undefined
-  readonly labels: readonly string[]
-  readonly start?: CalendarDate | undefined
-  readonly due?: CalendarDate | undefined
-  readonly estimate?: string | undefined
+  readonly values: ReadonlyMap<string, WorkItemValue>
 }
 
 export type WorkItemChange = {
   readonly id: string
-  readonly patch: Partial<Omit<WorkItem, 'id' | 'key' | 'type'>>
+  readonly patch: {
+    readonly title?: string
+    readonly status?: string
+    // Only the fields that change. `undefined` clears one.
+    readonly values?: ReadonlyMap<string, WorkItemValue | undefined>
+  }
 }
 
 export type WorkItemStatus = GridOptionChoice & { readonly done: boolean }
@@ -52,8 +90,17 @@ export type WorkItemPeople = {
 
 export type WorkItemSchema = {
   readonly statuses: readonly WorkItemStatus[]
-  readonly priorities: readonly GridOptionChoice[]
-  readonly labels: readonly GridOptionChoice[]
+  // The fields of the type, in its order.
+  readonly fields: readonly WorkItemField[]
+  // The fields that the views know by their part. A type can do without each of them.
+  readonly roles: {
+    readonly owner?: string | undefined
+    readonly schedule?: string | undefined
+    readonly estimate?: string | undefined
+    readonly priority?: string | undefined
+  }
+  // The other fields that a card on the board shows.
+  readonly card: readonly string[]
   readonly people: WorkItemPeople
 }
 

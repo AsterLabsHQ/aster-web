@@ -269,3 +269,15 @@ describe('grid writes', () => {
     ])
   })
 })
+
+it('takes only a start in a column with one date', () => {
+  const single: WriteSnapshot<string> = {
+    ...source,
+    columns: [
+      column('day', { kind: 'dateRange', single: true, value: () => ({}) }),
+    ],
+  }
+  expect(write(single, [proposal(1, { start })]).cells).toHaveLength(1)
+  expect(write(single, [proposal(1, { start, end })]).cells).toHaveLength(0)
+  expect(write(single, [proposal(1, { end })]).cells).toHaveLength(0)
+})

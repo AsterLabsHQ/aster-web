@@ -1,12 +1,40 @@
-import type { CellContent, GridColumn, GridOptionChoice } from '@aster/grid'
+import type {
+  CellContent,
+  GridColumn,
+  GridColumnEdit,
+  GridOptionChoice,
+} from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import { formatCalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
-import { isEstimate } from '../estimate'
+import { useFieldTexts } from '../field-kinds'
+import { rangeFields } from '../fields'
 import { toPerson, usePersonOf } from '../people'
-import type { WorkItem } from '../types'
+import type { WorkItem, WorkItemField } from '../types'
+import { datesOf, flagOf, idsOf, textOf } from '../values'
 import type { ViewContext } from '../view-props'
+
+type Column = GridColumn<WorkItem>
+type Content = Pick<Column, 'cell' | 'edit' | 'copyText' | 'align'>
+
+function widthOf({ type }: WorkItemField) {
+  switch (type.kind) {
+    case 'text':
+      return 220
+    case 'number':
+    case 'date':
+      return 124
+    case 'options':
+      return type.multiple ? 220 : 108
+    case 'person':
+      return type.multiple ? 200 : 148
+    case 'dateRange':
+      return 240
+    case 'flag':
+      return 96
+  }
+}
 
 export function useColumns({
   schema,
@@ -20,10 +48,15 @@ export function useColumns({
 >) {
   const t = useMessages()
   const texts = useDateTexts(today)
-  const { statuses, priorities, labels, people } = schema
+  const { flags, amount, validate } = useFieldTexts()
+  const { statuses, fields, roles, people } = schema
   const personOf = usePersonOf(people)
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
   const [primary] = query.sort
+  const more = {
+    overflowText: (count: number) => t('gridMore', { count }),
+    overflowLabel: (count: number) => t('gridMoreLabel', { count }),
+  }
 
   function options(
     choices: readonly GridOptionChoice[],
@@ -31,25 +64,17 @@ export function useColumns({
   ): CellContent {
     const chosen = choices.filter((choice) => ids.includes(choice.id))
     if (chosen.length === 0) return { kind: 'empty' }
-    return {
-      kind: 'options',
-      options: chosen,
-      overflowText: (count) => t('gridMore', { count }),
-      overflowLabel: (count) => t('gridMoreLabel', { count }),
-    }
-  }
-  function owner({ owner: id }: WorkItem) {
-    const person = personOf(id)
-    return person ? toPerson(person) : null
+    return { kind: 'options', options: chosen, ...more }
   }
   function column(
     id: string,
     header: string,
     width: number,
-    field: string,
-    rest: Pick<GridColumn<WorkItem>, 'cell' | 'edit' | 'copyText'>,
-  ): GridColumn<WorkItem> {
-    const direction = primary?.fieldId === field ? primary.direction : undefined
+    sorted: string,
+    rest: Content,
+  ): Column {
+    const direction =
+      primary?.fieldId === sorted ? primary.direction : undefined
     return {
       ...rest,
       id,
@@ -63,7 +88,7 @@ export function useColumns({
           ...query,
           sort: [
             {
-              fieldId: field,
+              fieldId: sorted,
               direction: direction === 'ascending' ? 'descending' : 'ascending',
             },
           ],
@@ -71,7 +96,159 @@ export function useColumns({
       },
     }
   }
-  const title: GridColumn<WorkItem> = {
+  function choices(
+    field: WorkItemField,
+    choices: readonly GridOptionChoice[],
+    multiple: boolean,
+  ): GridColumnEdit<WorkItem> {
+    const allowClear = field.required !== true
+    return multiple
+      ? {
+          kind: 'options',
+          choices,
+          allowClear,
+          multiple,
+          value: (row) => idsOf(row, field.id),
+        }
+      : {
+          kind: 'options',
+          choices,
+          allowClear,
+          value: (row) => idsOf(row, field.id)[0] ?? null,
+        }
+  }
+  function person(
+    field: WorkItemField,
+    multiple: boolean,
+  ): GridColumnEdit<WorkItem> {
+    const find = (row: WorkItem) =>
+      idsOf(row, field.id).flatMap((id) => {
+        const found = personOf(id)
+        return found ? [toPerson(found)] : []
+      })
+    const shared = {
+      kind: 'person' as const,
+      allowClear: field.required !== true,
+      search: async (
+        text: string,
+        signal: Parameters<typeof people.search>[1],
+      ) => (await people.search(text, signal)).map(toPerson),
+      resolve: async (
+        names: readonly string[],
+        signal: Parameters<typeof people.resolve>[1],
+      ) => {
+        const found = await people.resolve(names, signal)
+        return new Map(
+          Array.from(found, ([name, choice]) => [name, toPerson(choice)]),
+        )
+      },
+    }
+    return multiple
+      ? { ...shared, multiple, value: find }
+      : { ...shared, value: (row) => find(row)[0] ?? null }
+  }
+  function content(field: WorkItemField): Content {
+    const { id, type } = field
+    switch (type.kind) {
+      case 'text':
+      case 'number':
+        return {
+          ...(type.kind === 'number' && {
+            align: 'end',
+            copyText: (row: WorkItem) => textOf(row, id),
+          }),
+          cell: (row) => {
+            const value = textOf(row, id)
+            return value === ''
+              ? { kind: 'empty' }
+              : { kind: 'text', text: amount(field, value) }
+          },
+          edit: {
+            kind: 'text',
+            value: (row) => textOf(row, id),
+            validate: validate(field),
+          },
+        }
+      case 'options':
+        return {
+          cell: (row) => options(type.options, idsOf(row, id)),
+          edit: choices(field, type.options, type.multiple),
+        }
+      case 'person':
+        return {
+          cell: (row) => {
+            const found = idsOf(row, id).flatMap((one) => {
+              const known = personOf(one)
+              return known ? [toPerson(known)] : []
+            })
+            const [first] = found
+            if (!first) return { kind: 'empty' }
+            return type.multiple
+              ? { kind: 'people', people: found, label: field.name, ...more }
+              : { kind: 'person', ...first }
+          },
+          edit: person(field, type.multiple),
+        }
+      case 'date':
+        return {
+          cell: (row) => {
+            const { start } = datesOf(row, id)
+            return start
+              ? { kind: 'date', text: texts.date(start) }
+              : { kind: 'empty' }
+          },
+          copyText: (row) => {
+            const { start } = datesOf(row, id)
+            return start ? formatCalendarDate(start) : ''
+          },
+          edit: {
+            kind: 'dateRange',
+            single: true,
+            allowClear: field.required !== true,
+            value: (row) => datesOf(row, id),
+          },
+        }
+      case 'dateRange':
+        return {
+          cell: (row) => {
+            const { start, end } = datesOf(row, id)
+            return start || end
+              ? { kind: 'date', text: texts.range(start, end) }
+              : { kind: 'empty' }
+          },
+          copyText: (row) => {
+            const { start, end } = datesOf(row, id)
+            return start || end
+              ? texts.range(start, end, formatCalendarDate)
+              : ''
+          },
+          edit: {
+            kind: 'dateRange',
+            allowClear: field.required !== true,
+            value: (row) => datesOf(row, id),
+          },
+        }
+      case 'flag':
+        return {
+          cell: (row) => {
+            const on = flagOf(row, id)
+            return on === undefined
+              ? { kind: 'empty' }
+              : { kind: 'text', text: (on ? flags.on : flags.off).label }
+          },
+          edit: {
+            kind: 'options',
+            choices: [flags.on, flags.off],
+            allowClear: field.required !== true,
+            value: (row) => {
+              const on = flagOf(row, id)
+              return on === undefined ? null : (on ? flags.on : flags.off).id
+            },
+          },
+        }
+    }
+  }
+  const title: Column = {
     ...column('title', t('gridTitle'), 340, 'title', {
       cell: (row) => ({
         kind: 'link',
@@ -91,93 +268,36 @@ export function useColumns({
     rowHeader: true,
     pinned: 'start',
   }
-  const schedule = column('schedule', t('gridSchedule'), 240, 'start', {
-    cell: ({ start, due }) =>
-      start || due
-        ? { kind: 'date', text: texts.range(start, due) }
-        : { kind: 'empty' },
-    copyText: ({ start, due }) =>
-      start || due ? texts.range(start, due, formatCalendarDate) : '',
-    edit: {
-      kind: 'dateRange',
-      value: ({ start, due }) => ({ start, end: due }),
-    },
-  })
-  const person = column('owner', t('gridOwner'), 148, 'owner', {
-    cell: (row) => {
-      const value = owner(row)
-      return value ? { kind: 'person', ...value } : { kind: 'empty' }
-    },
-    edit: {
-      kind: 'person',
-      allowClear: true,
-      value: owner,
-      search: async (text, signal) =>
-        (await people.search(text, signal)).map(toPerson),
-      resolve: async (names, signal) => {
-        const found = await people.resolve(names, signal)
-        return new Map(
-          Array.from(found, ([name, choice]) => [name, toPerson(choice)]),
-        )
-      },
-    },
-  })
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => options(statuses, [row.status]),
     edit: { kind: 'options', choices: statuses, value: (row) => row.status },
   })
-  const rest = [
-    column('priority', t('gridPriority'), 108, 'priority', {
-      cell: (row) =>
-        options(priorities, row.priority === undefined ? [] : [row.priority]),
-      edit: {
-        kind: 'options',
-        choices: priorities,
-        allowClear: true,
-        value: (row) => row.priority ?? null,
-      },
-    }),
-    person,
-    schedule,
-    {
-      ...column('estimate', t('gridEstimate'), 124, 'estimate', {
-        cell: ({ estimate }) =>
-          estimate === undefined
-            ? { kind: 'empty' }
-            : { kind: 'text', text: t('itemsHours', { hours: estimate }) },
-        copyText: (row) => row.estimate ?? '',
-        edit: {
-          kind: 'text',
-          value: (row) => row.estimate ?? '',
-          validate: (value) =>
-            isEstimate(value) ? undefined : t('itemsEstimateInvalid'),
-        },
-      }),
-      align: 'end' as const,
-    },
-    column('labels', t('gridTags'), 220, 'labels', {
-      cell: (row) => options(labels, row.labels),
-      edit: {
-        kind: 'options',
-        choices: labels,
-        multiple: true,
-        allowClear: true,
-        value: (row) => row.labels,
-      },
-    }),
-    {
-      ...column('key', t('gridId'), 112, 'key', {
-        cell: (row) => ({ kind: 'text', text: row.key }),
-      }),
-    },
-  ]
+  const rest = fields.flatMap((field) => {
+    const { id, name, type, readOnly } = field
+    // A long text has its place in the drawer.
+    if (type.kind === 'text' && type.format === 'paragraphs') return []
+    const { edit, ...shown } = content(field)
+    return [
+      column(
+        id,
+        name,
+        widthOf(field),
+        type.kind === 'dateRange' ? rangeFields(id).start : id,
+        readOnly === true ? shown : { ...shown, edit },
+      ),
+    ]
+  })
+  const key = column('key', t('gridId'), 112, 'key', {
+    cell: (row) => ({ kind: 'text', text: row.key }),
+  })
   return {
-    table: [title, status, ...rest],
+    table: [title, status, ...rest, key],
     plan: [
       { ...title, width: widths.get('title') ?? 248 },
       status,
-      person,
-      schedule,
+      ...[roles.owner, roles.schedule].flatMap((id) =>
+        rest.filter((one) => one.id === id),
+      ),
     ],
     resize: (id: string, width: number) => {
       setWidths((current) => new Map(current).set(id, width))

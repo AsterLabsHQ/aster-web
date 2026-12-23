@@ -7,6 +7,10 @@ const texts = { en, 'zh-CN': zh }
 export type Variables = {
   itemsChanged: { count: number }
   itemsHours: { hours: string }
+  itemsPercent: { percent: string }
+  itemsRequired: { field: string }
+  itemsRangeStart: { field: string }
+  itemsRangeEnd: { field: string }
   activityLatest: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }

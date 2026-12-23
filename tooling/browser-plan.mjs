@@ -91,7 +91,7 @@ const composer = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['table', 'gantt', 'board', 'drawer', 'narrow'].map(
+    ['table', 'gantt', 'board', 'drawer', 'bugs', 'narrow'].map(
       (name) => 'work-items-' + name + '-' + cell,
     ),
 )
@@ -208,6 +208,7 @@ const smokeProbes = [
     'renaming',
     'refusing',
     'fields',
+    'types',
     'heading',
     'leaving',
     'closing',

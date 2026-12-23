@@ -9,9 +9,11 @@ import { useMessages } from '@aster/i18n'
 import { diffDays } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
+import { fieldIcon, fieldOf, useFieldTexts } from '../field-kinds'
 import { useViewFields } from '../fields'
-import { toPerson, usePersonOf } from '../people'
-import type { WorkItem, WorkItemGroup } from '../types'
+import { toPerson, useOwnerOf, usePersonOf } from '../people'
+import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
+import { datesOf, flagOf, idsOf, textOf } from '../values'
 import { useViewLabels } from '../view-labels'
 import type { ViewContext, ViewProps } from '../view-props'
 import { useSelection } from './selection'
@@ -19,46 +21,96 @@ import { useSelection } from './selection'
 function useCard({ schema, today }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
+  const { amount } = useFieldTexts()
   const personOf = usePersonOf(schema.people)
-  function note({ due, status }: WorkItem): BoardCard['note'] {
-    if (!due) return undefined
-    const late = diffDays(due, today)
-    const done = schema.statuses.some(({ id, done }) => done && id === status)
+  const ownerOf = useOwnerOf(schema)
+  const { fields, roles, statuses } = schema
+  const priority = fieldOf(schema, roles.priority)
+  const more = {
+    overflowText: (count: number) => t('gridMore', { count }),
+    overflowLabel: (count: number) => t('gridMoreLabel', { count }),
+  }
+  function note(item: WorkItem): BoardCard['note'] {
+    const { end } = datesOf(item, roles.schedule)
+    if (!end) return undefined
+    const late = diffDays(end, today)
+    const done = statuses.some(({ id, done }) => done && id === item.status)
     return late > 0 && !done
       ? { tone: 'destructive', text: t('gridLate', { count: late }) }
-      : { text: texts.date(due) }
+      : { text: texts.date(end) }
+  }
+  function content(
+    item: WorkItem,
+    field: WorkItemField,
+  ): BoardFact['content'] | undefined {
+    const { id, type } = field
+    switch (type.kind) {
+      case 'options': {
+        const ids = idsOf(item, id)
+        const options = type.options.filter((choice) => ids.includes(choice.id))
+        return options.length === 0
+          ? undefined
+          : { kind: 'options', options, ...more }
+      }
+      case 'number':
+      case 'text': {
+        const value = textOf(item, id)
+        return value === ''
+          ? undefined
+          : { kind: type.kind, text: amount(field, value) }
+      }
+      case 'person': {
+        const people = idsOf(item, id).flatMap((one) => {
+          const known = personOf(one)
+          return known ? [toPerson(known)] : []
+        })
+        return people.length === 0
+          ? undefined
+          : { kind: 'people', people, label: field.name, ...more }
+      }
+      case 'date':
+      case 'dateRange': {
+        const { start, end } = datesOf(item, id)
+        if (!start && !end) return undefined
+        return {
+          kind: 'date',
+          text:
+            type.kind === 'date' && start
+              ? texts.date(start)
+              : texts.range(start, end),
+        }
+      }
+      case 'flag':
+        return flagOf(item, id) === true
+          ? { kind: 'text', text: field.name }
+          : undefined
+    }
   }
   return (item: WorkItem): BoardCard => {
-    const person = personOf(item.owner)
-    const options = schema.labels.filter(({ id }) => item.labels.includes(id))
-    const facts: BoardFact[] = []
-    if (options.length > 0)
-      facts.push({
-        field: t('gridTags'),
-        icon: 'Bookmark',
-        content: {
-          kind: 'options',
-          options,
-          overflowText: (count) => t('gridMore', { count }),
-          overflowLabel: (count) => t('gridMoreLabel', { count }),
-        },
-      })
-    if (item.estimate !== undefined)
-      facts.push({
-        field: t('gridEstimate'),
-        icon: 'Hash',
-        content: {
-          kind: 'number',
-          text: t('itemsHours', { hours: item.estimate }),
-        },
-      })
+    const person = ownerOf(item)
+    const [chosen] = idsOf(item, priority?.id)
     return {
       id: item.id,
       key: item.key,
       title: item.title,
       type: item.type,
-      priority: schema.priorities.find(({ id }) => id === item.priority),
-      facts,
+      priority:
+        priority?.type.kind === 'options'
+          ? priority.type.options.find(({ id }) => id === chosen)
+          : undefined,
+      facts: schema.card.flatMap((id): BoardFact[] => {
+        const field = fields.find((one) => one.id === id)
+        const shown = field && content(item, field)
+        return shown
+          ? [
+              {
+                field: field.name,
+                icon: fieldIcon(field, roles),
+                content: shown,
+              },
+            ]
+          : []
+      }),
       person: person ? toPerson(person) : null,
       note: note(item),
     }
@@ -84,23 +136,20 @@ export default function BoardView({ context: props }: ViewProps) {
   )
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [closedLanes, setClosedLanes] = useState<ReadonlySet<string>>(new Set())
-  const choices = new Map([
-    ['status', schema.statuses],
-    ['priority', schema.priorities],
-    ['labels', schema.labels],
-  ])
   function mark(
     field: string,
     { id, blank }: WorkItemGroup,
   ): BoardColumn['mark'] {
-    if (field === 'owner') {
+    const source = fields.find((one) => one.id === field)
+    if (source?.type.kind === 'people') {
       if (blank) return { kind: 'unassigned' }
       const person = schema.people.find(id)
       return person && { kind: 'person', ...toPerson(person) }
     }
-    const choice = choices.get(field)?.find((one) => one.id === id)
-    if (choice) return { kind: 'option', hue: choice.hue }
-    const source = fields.find((one) => one.id === field)
+    if (source?.type.kind === 'options') {
+      const choice = source.type.options.find((one) => one.id === id)
+      if (choice?.hue) return { kind: 'option', hue: choice.hue }
+    }
     return source && { kind: 'icon', icon: source.icon }
   }
   function head<Group extends WorkItemGroup>(

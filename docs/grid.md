@@ -428,6 +428,8 @@ type GridPersonEdit<Row> =
 
 type GridDateRangeEdit<Row> = {
   readonly kind: 'dateRange'
+  // One date, held as the start.
+  readonly single?: boolean | undefined
   readonly value: (row: Row) => GridDateRangeValue
   readonly placeholder?: string | undefined
   readonly allowClear?: boolean | undefined

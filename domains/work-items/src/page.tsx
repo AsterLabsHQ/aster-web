@@ -88,7 +88,9 @@ export function WorkItemsPage({
           tabs={
             <TabList label={t('tabsViewList')}>
               <Tab value="table">{t('tabTable')}</Tab>
-              <Tab value="gantt">{t('itemsGantt')}</Tab>
+              {schema.roles.schedule !== undefined && (
+                <Tab value="gantt">{t('itemsGantt')}</Tab>
+              )}
               <Tab value="board">{t('tabBoard')}</Tab>
             </TabList>
           }

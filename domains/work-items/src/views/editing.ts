@@ -10,49 +10,86 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import { usePickerLabels } from '../picker-labels'
-import type { WorkItem, WorkItemChange } from '../types'
+import { fieldOf } from '../field-kinds'
+import type {
+  WorkItem,
+  WorkItemChange,
+  WorkItemField,
+  WorkItemSchema,
+  WorkItemValue,
+} from '../types'
+import { datesValue, idsValue, textValue } from '../values'
 import type { ViewContext } from '../view-props'
 
-function patchOf(cell: GridCellCommit): WorkItemChange['patch'] {
+function valueOf(
+  cell: GridCellCommit,
+  field: WorkItemField | undefined,
+): WorkItemValue | undefined {
   switch (cell.kind) {
     case 'text':
-      return cell.columnId === 'estimate'
-        ? { estimate: cell.value === '' ? undefined : cell.value }
-        : { title: cell.value.trim() }
+      return textValue(cell.value.trim())
     case 'options-single':
-      if (cell.columnId === 'priority')
-        return { priority: cell.value ?? undefined }
-      if (cell.value === null) throw Error('WORK_ITEM_STATUS_REQUIRED')
-      return { status: cell.value }
+      if (cell.value === null) return undefined
+      return field?.type.kind === 'flag'
+        ? { kind: 'flag', on: cell.value === 'on' }
+        : idsValue([cell.value])
     case 'options-multiple':
-      return { labels: cell.value }
+      return idsValue(cell.value)
     case 'person-single':
-      return { owner: cell.value?.memberId }
-    case 'dateRange':
-      return { start: cell.value.start, due: cell.value.end }
+      return idsValue(cell.value ? [cell.value.memberId] : [])
     case 'person-multiple':
-      throw Error('WORK_ITEM_COLUMN_UNKNOWN')
+      return idsValue(cell.value.map(({ memberId }) => memberId))
+    case 'dateRange':
+      return datesValue(cell.value)
   }
 }
 
-function changesOf(cells: readonly GridCellCommit[]): WorkItemChange[] {
+function patchOf(
+  schema: WorkItemSchema,
+  cell: GridCellCommit,
+  before: WorkItemChange['patch'] = {},
+): WorkItemChange['patch'] {
+  const { columnId } = cell
+  if (columnId === 'title' && cell.kind === 'text')
+    return { ...before, title: cell.value.trim() }
+  if (columnId === 'status') {
+    if (cell.kind !== 'options-single' || cell.value === null)
+      throw Error('WORK_ITEM_STATUS_REQUIRED')
+    return { ...before, status: cell.value }
+  }
+  return {
+    ...before,
+    values: new Map(before.values).set(
+      columnId,
+      valueOf(cell, fieldOf(schema, columnId)),
+    ),
+  }
+}
+
+function changesOf(
+  schema: WorkItemSchema,
+  cells: readonly GridCellCommit[],
+): WorkItemChange[] {
   const patches = new Map<string, WorkItemChange['patch']>()
   for (const cell of cells)
-    patches.set(cell.rowId, { ...patches.get(cell.rowId), ...patchOf(cell) })
+    patches.set(cell.rowId, patchOf(schema, cell, patches.get(cell.rowId)))
   return Array.from(patches, ([id, patch]) => ({ id, patch }))
 }
 
-function fieldOf({ rowId, columnId }: GridCellCommit) {
+function savedField({ rowId, columnId }: GridCellCommit) {
   return { id: rowId, field: columnId }
 }
 
-export function useEditing({ save, state }: ViewContext['saves']) {
+export function useEditing({
+  schema,
+  saves: { save, state },
+}: Pick<ViewContext, 'schema' | 'saves'>) {
   const t = useMessages()
   const { show } = useToast()
   const { labels, directory } = usePickerLabels()
   const [history] = useState(() => createHistory<GridCommit['cells']>())
   function send(cells: GridCommit['cells']) {
-    return save(cells.map(fieldOf), changesOf(cells))
+    return save(cells.map(savedField), changesOf(schema, cells))
   }
   function replay(direction: 'undo' | 'redo') {
     return history.replay(

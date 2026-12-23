@@ -26,13 +26,15 @@ export type FieldProps = {
     | { readonly kind: 'saving'; readonly label: string }
     | { readonly kind: 'error'; readonly text: string }
     | undefined
-  edit?: {
-    readonly label: string
-    readonly editing: boolean
-    readonly onEditingChange: (editing: boolean) => void
-    readonly editor: ReactNode
-    readonly via?: 'value' | 'button'
-  }
+  edit?:
+    | {
+        readonly label: string
+        readonly editing: boolean
+        readonly onEditingChange: (editing: boolean) => void
+        readonly editor: ReactNode
+        readonly via?: 'value' | 'button'
+      }
+    | undefined
 } & (
   | { multiline: true; children: string }
   | { multiline?: never; children?: ReactNode }
