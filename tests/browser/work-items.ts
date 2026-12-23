@@ -618,6 +618,16 @@ async function charting(page: Page, book: string) {
   await expect(button(page, 'Dates Nov 1 → Dec 31')).toBeVisible()
   await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
   await expect(bar).toBeInViewport()
+  // Another scale leaves the days in view, here today.
+  const now = page.locator('[data-timeline-today]').first()
+  const { x } = await box(now)
+  await button(page, 'Zoom in').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Day')
+  await expect
+    .poll(async () => Math.abs((await box(now)).x - x))
+    .toBeLessThan(30)
+  await button(page, 'Zoom out').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
   await button(page, 'Later dates').click()
   await expect(button(page, 'Dates 2027-01-01 → 2027-02-28')).toBeVisible()
   await expect(bar).toHaveCount(0)

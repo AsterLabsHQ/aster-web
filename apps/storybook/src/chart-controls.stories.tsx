@@ -108,9 +108,11 @@ export const Dated: Story = {
     const dialog = await canvas.findByRole('dialog', { name: 'Dates' })
     const start = within(dialog).getByRole('textbox', { name: 'Start' })
     const end = within(dialog).getByRole('textbox', { name: 'End' })
-    // Too long: the reason stays until the dates fit.
-    await userEvent.type(start, '2020-01-01')
+    // One date is not enough: the picker asks for the other one.
     await userEvent.type(end, '2026-12-31{Enter}')
+    await expect(start).toHaveFocus()
+    // Too long: the reason stays until the dates fit.
+    await userEvent.keyboard('2020-01-01{Enter}')
     await expect(
       within(dialog).getByText('Choose at most 1 year'),
     ).toBeVisible()

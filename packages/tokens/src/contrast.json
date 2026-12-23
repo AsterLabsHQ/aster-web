@@ -3,7 +3,17 @@
     "fields": ["background", "card", "popover", "sunken"],
     "rows": ["table-row-hover", "table-row-selected"],
     "navigation": ["shell", "shell-hover", "sidebar"],
-    "timeline": ["timeline-nonworking", "timeline-bar"]
+    "timeline": ["timeline-nonworking", "timeline-bar"],
+    "timelineFills": [
+      "option-gray-subtle",
+      "option-blue-subtle",
+      "option-green-subtle",
+      "option-orange-subtle",
+      "option-purple-subtle",
+      "option-teal-subtle",
+      "option-red-subtle",
+      "option-yellow-subtle"
+    ]
   },
   "text": {
     "minimum": 4.5,
@@ -18,7 +28,7 @@
         "accent",
         "muted",
         "muted-hover",
-        "option-yellow-subtle",
+        "timelineFills",
         "selected"
       ],
       "muted-foreground": [
@@ -98,7 +108,8 @@
         "card",
         "sunken",
         "rows",
-        "timeline"
+        "timeline",
+        "timelineFills"
       ],
       "timelineFocusIndicator": [
         "ring",
@@ -107,7 +118,8 @@
         "accent",
         "card",
         "rows",
-        "timeline-nonworking"
+        "timeline-nonworking",
+        "timelineFills"
       ],
       "timelineDiamondOutline": [
         "border-strong",
@@ -161,7 +173,7 @@
         "timeline",
         "accent",
         "muted",
-        "option-yellow-subtle",
+        "timelineFills",
         "selected",
         "selected-hover"
       ],
@@ -170,7 +182,13 @@
       "scrollbar-thumb-hover": ["fields", "rows", "timeline"],
       "primary": ["fields", "rows", "selected", "selected-hover"],
       "timeline-link": ["card", "sunken", "rows", "timeline"],
-      "timeline-critical": ["card", "sunken", "rows", "timeline"],
+      "timeline-critical": [
+        "card",
+        "sunken",
+        "rows",
+        "timeline",
+        "timelineFills"
+      ],
       "timeline-today": ["card", "sunken", "rows", "timeline"],
       "invalid": ["fields", "rows", "selected", "option-yellow-subtle"]
     }

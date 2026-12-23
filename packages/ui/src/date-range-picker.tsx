@@ -88,6 +88,8 @@ export type DateRangePickerProps = {
   single?: boolean | undefined
   placeholder?: string | undefined
   allowClear?: boolean | undefined
+  // Takes both dates or none, and asks for the missing one.
+  whole?: boolean
   commitOnPick?: boolean | undefined
   error?: string | undefined
   conflictHint?: string | undefined
@@ -261,6 +263,7 @@ export function useDateField({
     setAnchor(null)
     const { start, end, error, refused } = read(x, y)
     if (error !== undefined || refused !== undefined) return
+    // The focus left before the second date.
     if (whole && !start !== !end) return
     if (x !== opened.from || y !== opened.to) onChange(start, end)
   }
@@ -279,6 +282,7 @@ export function useDateField({
         label={label}
         single={single}
         presets={presets}
+        whole={whole}
         returnFocus
         commitOnPick
         locale={dates.locale}
@@ -531,12 +535,15 @@ export function DateRangePicker(props: DateRangePickerProps) {
     }
     const a = editingStart ? text : startText
     const b = editingStart ? endText : text
-    setEditingStart(false)
+    // Both dates are needed, so an end without a start asks for the start.
+    const incomplete = props.whole === true && a === ''
+    setEditingStart(incomplete)
     onChange(
       a,
       b,
       (enter || props.commitOnPick === true) &&
         !editingStart &&
+        !incomplete &&
         parseDateRange(a, b, labels).error === undefined,
     )
   }
@@ -567,6 +574,11 @@ export function DateRangePicker(props: DateRangePickerProps) {
     if (invalid) {
       const field = invalidEnd && !invalidStart ? endRef : startRef
       field.current?.focus({ preventScroll: true })
+      return
+    }
+    if (reason === 'enter' && props.whole === true && !startText !== !endText) {
+      const missing = startText === '' ? startRef : endRef
+      missing.current?.focus({ preventScroll: true })
       return
     }
     onExit(reason)

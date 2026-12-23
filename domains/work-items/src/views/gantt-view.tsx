@@ -171,6 +171,7 @@ export default function GanttView({ context: props }: ViewProps) {
       }
       barColor={barColor}
       scale={scale}
+      rangeId={period ? undefined : 'all'}
       rangeStart={period?.start ?? monthsLater(first, before)}
       rangeEnd={period?.end ?? monthsLater(first, after)}
       today={today}

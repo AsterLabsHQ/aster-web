@@ -52,7 +52,6 @@ import {
   todayLineX,
   totalTimelineWidth,
   visibleUpperTickRect,
-  xToDate,
 } from '../../packages/timeline/src/scale'
 
 const d = (year: number, month: number, day: number): CalendarDate => ({
@@ -153,9 +152,9 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       expect(width).toBeLessThan(previousWidth)
       previousWidth = width
       for (const date of samples) {
-        const x = dateToX(date, rangeStart, width)
-        expect(xToDate(x, rangeStart, width)).toEqual(date)
-        expect(xToDate(x + width - 0.01, rangeStart, width)).toEqual(date)
+        expect(dateToX(date, rangeStart, width)).toBe(
+          diffDays(rangeStart, date) * width,
+        )
       }
     }
   })

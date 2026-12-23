@@ -56,6 +56,7 @@ it('moves whole months by months and other periods by their days', () => {
   // The calendar ends.
   expect(movePeriod(period('9999-12-01', '9999-12-31'), 1)).toBeUndefined()
   expect(movePeriod(period('0001-01-01', '0001-01-07'), -1)).toBeUndefined()
+  expect(movePeriod(period('0001-01-01', '0002-06-30'), -1)).toBeUndefined()
 })
 
 it('comes back to today in steps of its own length', () => {

@@ -19,7 +19,8 @@ export function monthsLater(
   months: number,
 ): CalendarDate {
   const index = year * 12 + month - 1 + months
-  const [y, m] = [Math.floor(index / 12), (index % 12) + 1]
+  const y = Math.floor(index / 12)
+  const m = index - y * 12 + 1
   return { year: y, month: m, day: Math.min(day, daysInMonth(y, m)) }
 }
 

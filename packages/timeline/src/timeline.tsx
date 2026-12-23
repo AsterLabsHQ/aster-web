@@ -92,6 +92,7 @@ import {
   totalTimelineWidth,
 } from './scale'
 import { createRevealTracker } from './reveal'
+import { createViewpoint } from './viewpoint'
 import {
   indexDependencies,
   selectDependencies,
@@ -1344,6 +1345,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   // Reveal active bar on target change or once a newly shown timeline viewport finishes measuring.
   const [revealTracker] = useState(createRevealTracker)
+  const [viewpoint] = useState(createViewpoint)
   const revealReady =
     showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
   // Loading a bar into an item row is not a navigation.
@@ -1491,36 +1493,62 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       vertical.axis.scrollToIndex(activeRow, 'auto')
     }
   }
-  function showToday(place: number, behavior: 'auto' | 'smooth') {
-    if (todayX === null || horizontalViewportWidth <= 0) return
+  function scrollToDays(offset: number, behavior: 'auto' | 'smooth') {
     const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
-    const target = Math.round(todayX - horizontalViewportWidth * place)
     horizontal.axis.scrollToOffset(
-      Math.max(0, Math.min(maxOffset, target)),
+      Math.max(0, Math.min(maxOffset, Math.round(offset))),
       behavior,
     )
   }
   function scrollToToday() {
     if (todayX === null) {
+      viewpoint.wantToday()
       props.onShowToday?.()
       return
     }
-    showToday(1 / 2, reducedMotion ? 'auto' : 'smooth')
+    scrollToDays(
+      todayX - horizontalViewportWidth / 2,
+      reducedMotion ? 'auto' : 'smooth',
+    )
   }
-  // Most of the first view shows what comes next.
-  const startAtToday = useEffectEvent(() => {
-    if (props.startAtToday !== true || todayX === null) {
+  const shown = {
+    range: props.rangeId ?? rangeKey,
+    start: rangeStart,
+    dayWidth,
+  }
+  // Another scale goes on around the same days, another range starts over.
+  const place = useEffectEvent(() => {
+    const kept = viewpoint.follow(
+      shown,
+      horizontal.offsets.getSnapshot(),
+      horizontalViewportWidth,
+      props.today,
+    )
+    const asked = viewpoint.takeToday()
+    if (kept !== undefined) {
+      scrollToDays(kept, 'auto')
+      return
+    }
+    if (props.startAtToday !== true && !asked) {
       revealTracker.follow()
       return
     }
-    showToday(1 / 3, 'auto')
+    // Most of the first view shows what comes next.
+    scrollToDays(
+      todayX === null ? 0 : todayX - horizontalViewportWidth / 3,
+      'auto',
+    )
     // The first active bar would scroll the view away again.
     revealTracker.stay(revealTarget())
   })
   const measured = horizontalViewportWidth > 0 && timelineStrip.node !== null
   useLayoutEffect(() => {
-    if (measured) startAtToday()
-  }, [measured, scale, rangeKey])
+    if (measured) place()
+    else viewpoint.forget()
+  }, [measured, scale, shown.range, viewpoint])
+  useLayoutEffect(() => {
+    if (measured) viewpoint.keep(shown)
+  })
   const openItem = props.rowKind === 'item' ? props.onOpen : undefined
   const barColor = props.rowKind === 'item' ? props.barColor : undefined
   function openRow(id: string) {
@@ -1599,6 +1627,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       return
     }
     if (action === 'open' && openItem) {
+      if (activeRow >= 0 && activeBar !== undefined)
+        revealBar(activeRow, activeBar)
       const id = getRowIdentity(props, activeRow)?.id
       if (id !== undefined) openRow(id)
       return

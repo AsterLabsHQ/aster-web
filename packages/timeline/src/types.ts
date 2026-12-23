@@ -290,10 +290,13 @@ export type TimelineGridConfig<Row> = Omit<
 type TimelineBaseProps = {
   // Takes the height of its parent, not a fixed one.
   readonly fill?: boolean | undefined
-  // Shows today first, and again when the scale changes. Else the range starts at its first day.
+  // Shows today first, and again in another range. Else the range starts at its first day.
   readonly startAtToday?: boolean | undefined
   readonly label: string
   readonly scale: TimelineScale
+  // Names a range whose ends follow the scale. While the name stays, the chart goes on
+  // around the same days. Without it, other dates are another range.
+  readonly rangeId?: string | undefined
   readonly rangeStart: CalendarDate
   readonly rangeEnd: CalendarDate
   readonly today: CalendarDate

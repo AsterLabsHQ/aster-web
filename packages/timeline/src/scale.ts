@@ -119,14 +119,6 @@ export function dateToX(
   return position(diffDays(origin, date), dayWidth)
 }
 
-export function xToDate(
-  x: number,
-  origin: CalendarDate,
-  dayWidth: number,
-): CalendarDate {
-  return addDays(origin, Math.floor(x / dayWidth))
-}
-
 export function totalTimelineWidth(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,

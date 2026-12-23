@@ -1668,24 +1668,6 @@ const markFill = cva('', {
   },
 })
 
-const milestoneDiamond = cva(
-  'block size-3 shrink-0 border border-border-strong group-hover:border-foreground',
-  {
-    variants: {
-      type: {
-        home: 'bg-type-home',
-        requirement: 'bg-type-requirement',
-        defect: 'bg-type-defect',
-        task: 'bg-type-task',
-        iteration: 'bg-type-iteration',
-        version: 'bg-type-version',
-        topic: 'bg-type-topic',
-        chart: 'bg-type-chart',
-      },
-    },
-  },
-)
-
 const barCell = cva(
   'absolute top-0 left-0 w-(--bar-width) translate-x-(--bar-x) translate-y-(--lane-y)',
   {
@@ -2195,7 +2177,13 @@ export function TimelineBarPart({
                   )}
                 />
               ) : (
-                <span className={cn(milestoneDiamond({ type }), outline)} />
+                <span
+                  className={cn(
+                    'block size-3 shrink-0 border border-border-strong group-hover:border-foreground',
+                    fill ? markHue({ fill }) : markFill({ type }),
+                    outline,
+                  )}
+                />
               )}
             </span>
           </span>
