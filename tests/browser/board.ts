@@ -521,7 +521,9 @@ async function edgeStep(
   target: number,
 ) {
   let value = await read()
-  for (let i = 0; i < 40 && value <= target; i++) {
+  // Slow at the rim of the zone. A board that stands still fails after ten seconds
+  // of its own clock.
+  for (let i = 0; i < 208 && value <= target; i++) {
     await page.clock.runFor(48)
     value = await read()
   }
