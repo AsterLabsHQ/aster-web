@@ -5,7 +5,7 @@ import {
   type CalendarDate,
 } from '@aster/ui'
 import { useState } from 'react'
-import { barCellRect, barDomId, tickRect } from './bar-parts'
+import { barCellRect, barDomId, draftLabel } from './bar-parts'
 import { itemBarY } from './packing'
 import { barRect, hitRegion } from './scale'
 import { ScheduleItem, type ScheduleSession } from './schedule-session'
@@ -122,12 +122,9 @@ export function EmptyRow({
     const dates = draft ?? (day ? { start: day, end: day } : undefined)
     const rect =
       dates && barRect(dates.start, dates.end, rangeStart, rangeEnd, dayWidth)
-    const ghost = rect && hitRegion(rect, canvasWidth)
+    // A drawn bar is as wide as its days. The place of one has room for its sign.
+    const ghost = rect && (draft ? rect : hitRegion(rect, canvasWidth))
     const left = pointer?.offset ?? 0
-    const right = left + viewportWidth
-    const toRight = ghost
-      ? ghost.x + ghost.width / 2 > (left + right) / 2
-      : false
     return (
       <TimelineEmptyPart
         id={barDomId(prefix, row, id)}
@@ -146,18 +143,12 @@ export function EmptyRow({
                 draft:
                   drag?.draft && pointer
                     ? {
+                        ...draftLabel(ghost, left, left + viewportWidth),
                         label: scheduling.formatDraft(
                           drag.draft.start,
                           drag.draft.end,
                         ),
                         above: pointer.y > drag.y,
-                        right: toRight,
-                        ref: tickRect(
-                          toRight
-                            ? Math.min(0, right - ghost.x - ghost.width)
-                            : Math.max(0, left - ghost.x),
-                          ghost.width,
-                        ),
                       }
                     : undefined,
               }

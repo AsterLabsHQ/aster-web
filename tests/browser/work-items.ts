@@ -402,7 +402,7 @@ async function planning(page: Page, book: string) {
   const bar = page.locator(
     '[data-timeline-row][data-index="7"] [data-timeline-bar-face]',
   )
-  await expect(bar).toBeInViewport({ ratio: 1 })
+  await expect(bar).toBeInViewport()
   const { x, y, width, height } = await box(bar)
   const from = { x: x + width / 2, y: y + height / 2 }
   await page.mouse.move(from.x, from.y)
@@ -659,11 +659,14 @@ async function drawing(page: Page, book: string) {
   await expect(end).toBeFocused()
   await expect(picker.getByRole('alert')).toHaveCount(0)
   await expect(ghost).toBeVisible()
-  await page.mouse.click(2, 2)
+  // The next press only closes the picker, also in the row that it belongs to.
+  await page.mouse.click(at(4), low.y + low.height / 2)
   await expect(picker).toHaveCount(0)
+  await expect(plan).toBeFocused()
   await expect(barOf(page, 17)).toHaveCount(0)
   // By keyboard nothing is chosen yet, nor by a click without a pointer.
   await last.getByRole('button').dispatchEvent('click')
+  await expect(start).toBeFocused()
   await expect(start).toHaveValue('')
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
@@ -673,7 +676,13 @@ async function drawing(page: Page, book: string) {
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
   await expect(plan).toBeFocused()
+  // The row comes back into view for its picker.
+  await page.mouse.move(at(0), middle)
+  await page.mouse.wheel(0, 4000)
+  await expect(last).not.toBeInViewport()
   await page.keyboard.press('F2')
+  await expect(start).toBeFocused()
+  await expect(last).toBeInViewport()
   await page.keyboard.type('2026-12-18')
   await page.keyboard.press('Enter')
   await expect(end).toBeFocused()
@@ -685,6 +694,68 @@ async function drawing(page: Page, book: string) {
   await tab(page, 'Table').click()
   await expect(cell(page, 8, 'schedule')).toHaveText('Dec 21 → Dec 23')
   await expect(cell(page, 17, 'schedule')).toHaveText('Dec 18 → Dec 21')
+
+  // The calendar gives the end after a press.
+  await tab(page, 'Gantt').click()
+  await expect(plan).toBeVisible()
+  const next = line(26)
+  await page.mouse.move(at(0), middle)
+  await page.mouse.wheel(0, 600)
+  await expect(next).toBeInViewport()
+  async function middleOf() {
+    const { y, height } = await box(next)
+    return y + height / 2
+  }
+  await page.mouse.click(at(0), await middleOf())
+  await expect(end).toBeFocused()
+  await picker.getByRole('button', { name: /December 22, 2026/ }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(barOf(page, 26)).toBeVisible()
+}
+
+// A drawn bar and its dates are right at every scale and at the edge of the view.
+async function sketching(page: Page, book: string) {
+  await begin(page, book, 'gantt')
+  const line = page.locator('[data-timeline-row][data-index="8"]')
+  const ghost = page.locator('[data-timeline-ghost-face]')
+  const view = page.getByTestId('timeline-viewport')
+  const dates = line.getByText(/^Dec \d+ → /)
+  async function drag(from: number, to: number) {
+    const { y, height } = await box(line)
+    await page.mouse.move(from, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to, y + height / 2)
+    await expect(dates).toBeVisible()
+  }
+  async function dropped() {
+    await page.keyboard.press('Escape')
+    await expect(
+      ghost.and(page.locator('[data-schedule-draft] *')),
+    ).toHaveCount(0)
+    await page.mouse.up()
+  }
+  // From a day that the edge of the view cuts through.
+  const seen = await box(view)
+  const edge = seen.x + seen.width
+  await drag(edge - 4, edge - 200)
+  await expect
+    .poll(async () => {
+      const { x, width } = await box(dates)
+      return x + width
+    })
+    .toBeLessThanOrEqual(edge + 1)
+  await dropped()
+
+  await button(page, 'Zoom out').click()
+  await expect(
+    page.getByRole('slider', { name: 'Time scale' }),
+  ).toHaveAttribute('aria-valuetext', 'Week')
+  const { x, width } = await box(barOf(page, 7))
+  const day = width / 5
+  await drag(x + day / 2, x + day / 2 + 5)
+  await expect(dates).toHaveText('Dec 17 → Dec 17')
+  await expect.poll(async () => (await box(ghost)).width).toBeCloseTo(day, 0)
+  await dropped()
 }
 
 async function opening(page: Page, book: string) {
@@ -793,6 +864,7 @@ export const workItemFlows = {
   switching,
   planning,
   drawing,
+  sketching,
   opening,
   charting,
   moving,

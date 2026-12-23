@@ -8,7 +8,13 @@ import {
   type TimelineItemCardPayload,
 } from '@aster/ui'
 import { memo, useLayoutEffect, useState, type ReactNode } from 'react'
-import { setBarX, setBarWidth, setLaneY, setLaneHeight } from './geometry'
+import {
+  setBarX,
+  setBarWidth,
+  setLabelX,
+  setLaneY,
+  setLaneHeight,
+} from './geometry'
 import { barContentTier } from './packing'
 import type { HitGeometry } from './scale'
 import type { TimelineBar } from './types'
@@ -86,6 +92,24 @@ export function tickRect(x: number, width: number) {
     if (!element) return
     setBarX(element, x)
     setBarWidth(element, width)
+  }
+}
+
+// Keeps the dates of a draft inside what is visible of the row.
+export function draftLabel(
+  { x, width }: { readonly x: number; readonly width: number },
+  left: number,
+  right: number,
+) {
+  const toRight = x + width / 2 > (left + right) / 2
+  const offset = toRight
+    ? Math.min(0, right - x - width)
+    : Math.max(0, left - x)
+  return {
+    right: toRight,
+    ref: (element: HTMLElement | null) => {
+      if (element) setLabelX(element, offset)
+    },
   }
 }
 

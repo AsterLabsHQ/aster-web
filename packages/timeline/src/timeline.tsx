@@ -1095,6 +1095,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   const anchor = useObservedRef()
   // The active item without dates, while a person can give it some.
   const emptyId =
+    scheduling &&
     activeSource?.kind === 'item' &&
     !activeSource.bar &&
     activeSource.unscheduled
@@ -1151,6 +1152,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     const pressed = day !== undefined
     card.closeWithoutRestore()
     handleGridRowChange(row)
+    // A pressed row is in view. The active one can have left it.
+    if (!pressed) vertical.axis.scrollToIndex(row, 'auto')
     setRestoreFocus(undefined)
     setPicker({
       id,

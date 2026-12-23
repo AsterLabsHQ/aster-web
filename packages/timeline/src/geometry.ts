@@ -27,6 +27,11 @@ export function setBarX(element: HTMLElement, value: number) {
   element.style.setProperty('--bar-x', px(value, 0, 16777216))
 }
 
+// The dates beside a bar stay in view, on either side of where they stand.
+export function setLabelX(element: HTMLElement, value: number) {
+  element.style.setProperty('--label-x', px(value, -16777216, 16777216))
+}
+
 export function setBarWidth(element: HTMLElement, value: number) {
   element.style.setProperty('--bar-width', px(value, 1, 16777216))
 }

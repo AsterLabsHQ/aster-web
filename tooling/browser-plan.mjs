@@ -240,6 +240,7 @@ const smokeProbes = [
     'switching',
     'planning',
     'drawing',
+    'sketching',
     'opening',
     'charting',
     'moving',

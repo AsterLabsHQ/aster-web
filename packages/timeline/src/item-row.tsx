@@ -15,6 +15,7 @@ import {
   itemCardPayload,
   resolveBarTier,
   RowCells,
+  draftLabel,
   tickRect,
   todayPositionRef,
   triggerDomId,
@@ -244,11 +245,13 @@ export const ItemRow = memo(function ItemRow({
     if (paint === null || !barVisible)
       return outline ?? <TimelineRowPlaceholder />
     const left = snapshot?.pointer?.offset ?? 0
-    const right = left + horizontalViewportWidth
-    const draftRight = cellX + cellWidth / 2 > (left + right) / 2
-    const labelOffset = draftRight
-      ? Math.min(0, right - cellX - cellWidth)
-      : Math.max(0, left - cellX)
+    const label = draft
+      ? draftLabel(
+          { x: cellX, width: cellWidth },
+          left,
+          left + horizontalViewportWidth,
+        )
+      : undefined
     function startLink(pointerId: number, x: number, y: number) {
       press({ bar, row: index }, pointerId, x, y)
     }
@@ -318,8 +321,8 @@ export const ItemRow = memo(function ItemRow({
           )}
           schedule={interactions(paint.width)}
           proposalPosition={proposalPosition()}
-          draftRight={draftRight}
-          labelRef={draft ? tickRect(labelOffset, cellWidth) : undefined}
+          draftRight={label?.right === true}
+          labelRef={label?.ref}
           draftAbove={
             snapshot?.pointer && snapshot.drag
               ? snapshot.pointer.y > snapshot.drag.y

@@ -1844,7 +1844,7 @@ export function TimelineOldBar({
 }
 
 const draftText = cva(
-  'pointer-events-none absolute translate-x-(--bar-x) rounded-xs bg-tooltip px-2 py-1 text-caption whitespace-nowrap text-tooltip-foreground',
+  'pointer-events-none absolute translate-x-(--label-x) rounded-xs bg-tooltip px-2 py-1 text-caption whitespace-nowrap text-tooltip-foreground',
   {
     variants: {
       above: { true: 'bottom-full mb-1', false: 'top-full mt-1' },
@@ -1920,10 +1920,13 @@ export function TimelineEmptyPart({
   const [drawn, setDrawn] = useState(false)
   function press(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return
+    // This press ends what is open. Its click must not start something new, and the
+    // chart takes the focus as from any other place.
+    setDrawn(!enabled)
+    if (!enabled) return
     event.stopPropagation()
-    setDrawn(false)
     // A finger scrolls. Its tap still opens the picker.
-    if (!enabled || !event.isPrimary || event.pointerType === 'touch') return
+    if (!event.isPrimary || event.pointerType === 'touch') return
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true, focusVisible: false })
     event.currentTarget.setPointerCapture(event.pointerId)
