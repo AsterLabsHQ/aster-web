@@ -157,6 +157,11 @@ it('bounds selection, pages and endpoints by the shown cards', () => {
   expect(step(at(a, 0), 'ArrowUp', false, true)).toEqual(at(a, 0))
   expect(step(at(a, 0), 'PageDown')).toEqual({ page: 1 })
   expect(step(at(a, 9), 'PageUp')).toEqual({ page: -1 })
+  // Nothing of the list comes after its button.
+  expect(step(moreButton(a), 'PageDown')).toEqual(
+    step(moreButton(a), 'ArrowDown'),
+  )
+  expect(step(moreButton(a), 'PageDown')).toEqual(laneHeader(b))
   expect(cardInterval(at(a, 9), at(c, 1), getCard)).toEqual({
     start: 1,
     end: 2,

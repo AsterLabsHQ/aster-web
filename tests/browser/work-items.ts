@@ -332,7 +332,7 @@ async function bulk(page: Page, book: string) {
   }, other)
   await expect(
     page.locator('[data-toast]').filter({ hasText: '1 item changed' }),
-  ).toBeVisible()
+  ).toHaveCount(1)
   await expect(bar).toBeVisible()
 }
 

@@ -1018,7 +1018,7 @@ readonly bulkBar?: GridBulkBar | undefined
 - **Keyboard.** It is a `toolbar` directly after the table in tab order, with one tab stop. Arrow keys, `Home` and `End` move inside it. `Escape` returns to the table. When the bar closes with the focus inside, the focus goes to the table.
 - **Screen readers.** `countText` is announced when the bar opens, and again once it has stopped changing for 400 ms. Closing is silent.
 - **Busy.** With `busyText` the bar shows a spinner and this text in place of the count, and every action and the clear button are disabled but stay focusable. Row checkboxes keep working.
-- **A disabled action** stays focusable and shows its reason as a hint, in the bar and in the menu.
+- **A disabled action** in the bar stays focusable and shows its reason as a hint. In the menu the reason stands below its name.
 
 The grid only selects. Every bulk action belongs to the caller: it asks the server what would change, shows that, and applies it after the person has agreed.
 
@@ -1035,7 +1035,7 @@ The grid only selects. Every bulk action belongs to the caller: it asks the serv
 
 ### Public API
 
-`@aster/timeline` exports `Timeline` along with its discriminated-union types (`TimelineScale`, `TimelineMode`, `TimelineTick`, `TimelineBarDetail`, `TimelineBar`, `TimelineLaneHeader`, `TimelineItemRow`, `TimelineLaneRow`, `TimelineRow`, `TimelineSplitConfig`, `TimelineGridConfig`, `TimelineItemProps`, `TimelineLaneProps`, `TimelineProps`) and pure helpers (`scale.ts`, `packing.ts`, `navigation.ts`). `CalendarDate`, `Weekday`, `WorkCalendar` (renamed from T1's `TimelineCalendar` in G2 so timeline and grid share one type), and `calendar.ts` live in `@aster/ui` with no re-export from `@aster/timeline`.
+`@aster/timeline` exports `Timeline` along with its discriminated-union types (`TimelineScale`, `TimelineMode`, `TimelineTick`, `TimelineBarDetail`, `TimelineBar`, `TimelineLaneHeader`, `TimelineItemRow`, `TimelineLaneRow`, `TimelineRow`, `TimelineSplitConfig`, `TimelineGridConfig`, `TimelineItemProps`, `TimelineLaneProps`, `TimelineProps`) `timelineScales` and `needsReview`. `CalendarDate`, `Weekday`, `WorkCalendar` (renamed from T1's `TimelineCalendar` in G2 so timeline and grid share one type), and `calendar.ts` live in `@aster/ui` with no re-export from `@aster/timeline`.
 
 - **Discriminated row configuration (`types.ts`).** `TimelineProps<Row>` is a union of `TimelineItemProps<Row>` (`rowKind: 'item'`, where `mode: 'table' | 'split'` requires `grid`, scheduled items require a `bar`, and groups are modelled separately as `{ kind: 'group', id, label }`) and `TimelineLaneProps` (`rowKind: 'lane'`, `mode: 'split' | 'timeline'`, required `laneHeaderLabel`, `laneDetailsLabel`, `laneDetailsCloseLabel`, `laneStatSeparator`, and `grid?: never`). Both projections share one `rowCount`, a required `resultKey: string` identifying the logical query result, and a required `layoutRevision: string | number` invalidating cached offscreen measurements and re-resolving pending keyboard moves. `TimelineBar` requires a caller-formatted `accessibleDescription`, and `TimelineBarDetail` requires localized labels/text (`nodeFieldLabel`, `countFieldLabel` + exact uncapped `countText`, `filterFieldLabel` + `filterStateText`) whenever the corresponding field is present.
 - **Shared window adapter (`@aster/grid`).** `@aster/grid`'s main entry exports the immutable window adapter and range helpers (`useObservedRef`, `useRect`, `useWindow`, `windowRange`, `mountedIndices`, `overscan`, `WindowAxis`, `WindowItem`, `WindowSnapshot`, `GridEmbeddedConfig`) used by both `Grid` and `Timeline`. `WindowAxis.scrollToOffset(offset, behavior?)` accepts an optional `'auto' | 'smooth'` scroll behavior (default `'auto'`) for explicit horizontal navigation actions ("Today" and cluster chooser picks, chosen through `usePrefersReducedMotion()`), while `WindowAxis.revealRange` intentionally takes **no** `behavior` parameter because APG keyboard and focus-entry reveal must always jump instantly. `createWindowStore` and the mutable `Virtualizer` instance stay private; `useRect` updates directly from `ResizeObserver` without rAF deferral and clears its retained DOM element reference on detach/unmount; `packages/timeline/src/window.ts` is retired.
@@ -1194,7 +1194,7 @@ readonly dependencies?: readonly TimelineDependency[] | undefined
 - **Same row.** Both endpoints in one row use the boundary below that row.
 - Coordinates are whole pixels for horizontal and vertical segments, offset by half a pixel for odd stroke widths, so that lines stay sharp.
 
-There is no Worker. The window limits the work to the mounted rows: routing 500 lines must take less than 4 ms in the unit benchmark, and a Worker would add a frame of delay and stale lines while scrolling.
+There is no Worker. The window limits the work to the mounted rows, and each line costs the same: 500 lines take about 2 ms. A Worker would add a frame of delay and stale lines while scrolling.
 
 ### Drawing
 

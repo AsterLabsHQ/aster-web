@@ -70,7 +70,7 @@ type SidebarSectionProps = {
     readonly label: string
     readonly onClick: () => void
   } // "Try again"
-  readonly children?: ReactNode // SidebarItems
+  readonly children?: ReactNode // SidebarItems; without any, `emptyText` shows. A Fragment counts as an item
 } & (
   | { readonly open?: never; readonly onOpenChange?: never }
   | { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }

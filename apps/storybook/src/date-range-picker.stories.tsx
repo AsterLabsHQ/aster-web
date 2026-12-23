@@ -1,4 +1,10 @@
-import { DateRangePicker, DateRangeTrigger, Inline, Scope } from '@aster/ui'
+import {
+  DateRangePicker,
+  parseDateRange,
+  DateRangeTrigger,
+  Inline,
+  Scope,
+} from '@aster/ui'
 import { useMessages } from '@aster/i18n/stories'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
@@ -63,7 +69,12 @@ function Example({ locale, single }: Pick<Args, 'locale' | 'single'>) {
             if (commit) save({ start, end })
           }}
           onExit={(reason) => {
-            if (reason === 'escape') {
+            const { error } = parseDateRange(
+              draft.start,
+              draft.end,
+              config.labels,
+            )
+            if (reason === 'escape' || error !== undefined) {
               setDraft(saved)
               setAnchor(null)
             } else save(draft)

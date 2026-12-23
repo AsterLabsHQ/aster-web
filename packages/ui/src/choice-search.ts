@@ -44,12 +44,12 @@ export function useChoiceSearch<Item, Result>(
     items: [],
   })
   const shown = useEffectEvent(project)
-  // Without a search the last matches stay, for a popup that is closing.
+  // Without a search the last answer stays, for a popup that is closing.
   if (results.query !== query || results.search !== search)
     setResults({
       query,
       search,
-      phase: search ? 'searching' : 'ready',
+      phase: search ? 'searching' : results.phase,
       items: !search || results.search === search ? results.items : [],
     })
   useLayoutEffect(() => {
