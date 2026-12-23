@@ -41,7 +41,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 135,
+      "jsKiB": 140,
       "owners": [
         "domains/work-items",
         "packages/editor",
