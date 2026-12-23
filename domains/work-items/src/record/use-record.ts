@@ -54,6 +54,7 @@ export function useRecordChanges(
   api: RecordsApi,
   place: RecordPlace,
   type: RecordType,
+  onSaved: () => void,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
@@ -74,6 +75,7 @@ export function useRecordChanges(
     kept.set({ ...detail, record: result })
     // The rights and the computed fields can depend on the new value.
     void kept.refresh()
+    onSaved()
     return
   }
   function onChange(patch: Patch) {
@@ -92,6 +94,15 @@ export function useRecordChanges(
     return
   }
   return { waiting, save }
+}
+
+export function useRecordHistory(api: RecordsApi, place: RecordPlace) {
+  return usePages({
+    kind: 'detail',
+    name: ['history', place.projectId, place.recordId],
+    staleTime: 0,
+    read: (cursor, signal) => api.listHistory(place, cursor, signal),
+  })
 }
 
 export type UnsentComment = {

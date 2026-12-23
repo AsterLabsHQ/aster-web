@@ -37,9 +37,9 @@ export function useFieldTexts() {
     on: { id: 'on', label: t('itemsYes'), hue: 'green' },
     off: { id: 'off', label: t('itemsNo'), hue: 'gray' },
   } as const satisfies Record<string, GridOptionChoice>
-  function amount(field: WorkItemField, value: string) {
-    if (field.type.kind !== 'number') return value
-    switch (field.type.unit) {
+  function amount(type: WorkItemField['type'], value: string) {
+    if (type.kind !== 'number') return value
+    switch (type.unit) {
       case 'hours':
         return t('itemsHours', { hours: value })
       case 'percent':

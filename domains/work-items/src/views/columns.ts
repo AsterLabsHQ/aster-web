@@ -162,7 +162,7 @@ export function useColumns({
             const value = textOf(row, id)
             return value === ''
               ? { kind: 'empty' }
-              : { kind: 'text', text: amount(field, value) }
+              : { kind: 'text', text: amount(field.type, value) }
           },
           edit: {
             kind: 'text',

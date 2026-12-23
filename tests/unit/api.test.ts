@@ -11,6 +11,7 @@ import {
 } from '../browser/session'
 import {
   comments,
+  history,
   members,
   record,
   recordForm,
@@ -72,6 +73,7 @@ const answers = new Map<string, unknown>([
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
+  ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: comments, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
   ['updateRecordComment', comments[0]],
@@ -111,7 +113,9 @@ function serve() {
       operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
     )
     expect([...searchParams], id).toEqual(
-      id === 'listRecordComments' ? [['cursor', 'a+b']] : [],
+      id === 'listRecordComments' || id === 'listRecordHistory'
+        ? [['cursor', 'a+b']]
+        : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -160,6 +164,10 @@ it('sends every listed operation as the contract describes it', async () => {
   )
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
+  expect(await api.listHistory(place, 'a+b', signal)).toMatchObject({
+    items: history.map(({ id }) => ({ id })),
+    nextCursor: 'next',
+  })
   expect(await api.listComments(place, 'a+b', signal)).toEqual({
     items: comments,
     nextCursor: 'next',

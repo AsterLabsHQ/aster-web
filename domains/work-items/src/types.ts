@@ -4,7 +4,8 @@ import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
 import type {
   ActivityComment,
-  ActivityEntry,
+  ActivityChange,
+  ActivityGroup,
   ActivityFeed,
   CalendarDate,
   SearchSignal,
@@ -184,8 +185,18 @@ export type WorkItemDetail = {
   }
   readonly following: boolean
   readonly onFollowingChange: (following: boolean) => void
-  // The changes beside the comments.
-  readonly activity?: readonly ActivityEntry[]
+  // What happened, with the comments among it, in the order of time.
+  readonly activity?: {
+    readonly entries: readonly (
+      | ActivityChange
+      | ActivityGroup
+      | { readonly kind: 'comment'; readonly comment: WorkItemComment }
+    )[]
+    // Loads what is before the first one.
+    readonly earlier?: ComponentProps<typeof ActivityFeed>['earlier']
+    // In place of the entries while there are none.
+    readonly emptyText?: string
+  }
   readonly comments: readonly WorkItemComment[]
   // Loads the comments before the first one.
   readonly earlier?: ComponentProps<typeof ActivityFeed>['earlier']

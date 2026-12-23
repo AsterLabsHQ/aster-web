@@ -58,7 +58,7 @@ function useCard({ schema, today }: ViewContext) {
         const value = textOf(item, id)
         return value === ''
           ? undefined
-          : { kind: type.kind, text: amount(field, value) }
+          : { kind: type.kind, text: amount(field.type, value) }
       }
       case 'person': {
         const people = idsOf(item, id).flatMap((one) => {

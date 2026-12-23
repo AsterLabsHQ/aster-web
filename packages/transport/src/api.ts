@@ -199,6 +199,34 @@ const commentPage = z.object({
   nextCursor: z.string().min(1).exactOptional(),
 })
 
+const historyPage = z.object({
+  items: z.array(
+    z.object({
+      id,
+      type: z.string().min(1),
+      occurredAt: z.iso.datetime({ offset: true }),
+      actor: z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: z.enum(['member', 'application', 'system']).exactOptional(),
+      }),
+      data: z.record(z.string(), z.unknown()),
+      changes: z
+        .array(
+          z.object({
+            field: z.string().min(1),
+            fieldId: id.exactOptional(),
+            // The opinion of a review is an object of its own.
+            before: z.unknown(),
+            after: z.unknown(),
+          }),
+        )
+        .exactOptional(),
+    }),
+  ),
+  nextCursor: z.string().min(1).exactOptional(),
+})
+
 const recordChange: z.ZodType<
   Pick<
     Body<'updateRecord'>,
@@ -346,6 +374,10 @@ const registry = new Map<keyof operations, Operation>([
     },
   ],
   [
+    'listRecordHistory',
+    { ...read(recordPath + '/history'), query: ['cursor'] },
+  ],
+  [
     'listRecordComments',
     { ...read(recordPath + '/comments'), query: ['cursor'] },
   ],
@@ -442,6 +474,18 @@ export function createApi() {
     ) => {
       const { value } = await request('updateRecord', { params, body })
       return record.parse(value)
+    },
+    listHistory: async (
+      params: RecordParams,
+      cursor: string | undefined,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('listRecordHistory', {
+        params,
+        query: cursor === undefined ? {} : { cursor },
+        signal,
+      })
+      return historyPage.parse(value)
     },
     listComments: async (
       params: RecordParams,

@@ -325,6 +325,7 @@ try {
       })),
     },
     [recordPath + '/comments']: { items: [] },
+    [recordPath + '/history']: { items: [] },
   }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())

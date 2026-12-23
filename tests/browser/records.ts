@@ -89,6 +89,60 @@ const comment = {
 }
 export const comments = [comment]
 
+const maya = { id: member.memberId, name: member.name, kind: 'member' }
+// The newest first.
+export const history = [
+  {
+    id: 'e5',
+    type: 'work_item.status_changed',
+    occurredAt: '2026-12-02T08:00:00Z',
+    actor: maya,
+    data: { previousStatus: 'doing', status: 'open' },
+  },
+  {
+    id: 'e4',
+    type: 'work_item.updated',
+    occurredAt: '2026-12-01T10:00:00Z',
+    actor: { id: 'liam', name: 'Liam Chen', kind: 'member' },
+    data: { titleChanged: true, fieldIds: ['effort', 'reviewers', 'notes'] },
+    changes: [
+      { field: 'title', before: 'Export', after: record.title },
+      { field: 'value', fieldId: 'effort', before: null, after: 90 },
+      { field: 'value', fieldId: 'reviewers', before: null, after: ['liam'] },
+      {
+        field: 'value',
+        fieldId: 'notes',
+        before: null,
+        after: 'Not shown yet',
+      },
+    ],
+  },
+  {
+    id: 'e3',
+    type: 'work_item.comment_created',
+    occurredAt: '2026-12-01T09:30:00Z',
+    actor: { id: 'liam', name: 'Liam Chen', kind: 'member' },
+    data: {},
+  },
+  {
+    id: 'e2',
+    type: 'work_item.updated',
+    occurredAt: '2026-12-01T09:00:00Z',
+    actor: { id: 'rule', name: 'Due date rule', kind: 'system' },
+    data: { titleChanged: false, fieldIds: ['due'] },
+    changes: [
+      { field: 'value', fieldId: 'due', before: null, after: '2027-03-05' },
+    ],
+  },
+]
+const created = {
+  id: 'e1',
+  type: 'work_item.created',
+  occurredAt: '2026-11-30T09:00:00Z',
+  actor: maya,
+  data: {},
+}
+
 type Body = Record<string, unknown> & { revision?: unknown }
 
 // A server with one work item. It remembers what the page sends.
@@ -148,6 +202,14 @@ export async function serveRecord(page: Page) {
       else Reflect.set(state.record.values, id, value)
     await route.fulfill({ json: state.record })
   })
+  // Two pages. The glob covers the cursor of the second one.
+  await page.route(base + '/history*', (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).searchParams.has('cursor')
+        ? { items: [created] }
+        : { items: history, nextCursor: 'older' },
+    }),
+  )
   await page.route(base + '/comments', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill(
@@ -163,6 +225,8 @@ export async function serveRecord(page: Page) {
       id: '7a2d3b45-1c6e-4d9f-8b82-3e4f5a6b7c8d',
       body,
       authorMemberId: member.memberId,
+      createdAt: '2026-12-03T09:00:00Z',
+      updatedAt: '2026-12-03T09:00:00Z',
     }
     state.comments.unshift(added)
     await route.fulfill({ status: 201, json: added })

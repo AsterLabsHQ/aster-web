@@ -458,7 +458,15 @@ export function useWorkItemSource(
       onFollowingChange: (next) => {
         discuss(id, () => ({ following: next }))
       },
-      activity: [started],
+      activity: {
+        entries: [
+          started,
+          ...comments.map((comment) => ({
+            kind: 'comment' as const,
+            comment,
+          })),
+        ],
+      },
       comments,
       mentions: team.map(({ id, name, kind, team }) => ({
         id,

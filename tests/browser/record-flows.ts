@@ -108,6 +108,29 @@ async function comments(page: Page) {
   await expect(button(page, 'Comment actions')).toHaveCount(1)
 }
 
+async function activity(page: Page) {
+  const { state } = await open(page)
+  await tab(page, 'Activity').click()
+  const lines = page.getByRole('tabpanel').getByRole('listitem')
+  await expect(lines).toHaveCount(4)
+  await expect(lines.nth(0)).toContainText('changed Due2027-03-05')
+  await expect(lines.nth(1)).toContainText('Finance needs every column.')
+  await expect(lines.nth(2)).toContainText('made 4 changes')
+  await expect(lines.nth(3)).toContainText('changed Status')
+  await button(page, 'Show earlier activity').click()
+  await expect(lines).toHaveCount(5)
+  await expect(lines.nth(0)).toContainText('created the item')
+  await expect(button(page, 'Show earlier activity')).toHaveCount(0)
+  // A comment appears here as well.
+  const field = page.getByRole('textbox', { name: 'Comment' })
+  await field.click()
+  await field.pressSequentially('Done')
+  await button(page, 'Post comment').click()
+  await expect(lines).toHaveCount(6)
+  await expect(lines.nth(5)).toContainText('Done')
+  await expect.poll(() => state.keys.length).toBe(1)
+}
+
 async function reads(page: Page) {
   await open(page)
   await expect(
@@ -128,5 +151,6 @@ export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
+  ['the activity shows changes and comments in order', 'editor', activity],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const

@@ -50,7 +50,7 @@ export type RecordType = {
 }
 
 // Days as `YYYY-MM-DD`.
-type RecordSchedule = {
+export type RecordSchedule = {
   readonly startDate?: string
   readonly dueDate?: string
   readonly estimateMinutes?: number
@@ -114,6 +114,30 @@ type RecordComments = {
   readonly nextCursor?: string
 }
 
+// Something that happened to the item.
+export type RecordEvent = {
+  readonly id: string
+  readonly type: string
+  readonly occurredAt: string
+  readonly actor: {
+    readonly id: string
+    readonly name: string
+    readonly kind?: 'member' | 'application' | 'system'
+  }
+  readonly data: Readonly<Record<string, unknown>>
+  readonly changes?: readonly {
+    readonly field: string
+    readonly fieldId?: string
+    readonly before?: unknown
+    readonly after?: unknown
+  }[]
+}
+type RecordHistory = {
+  // The newest first.
+  readonly items: readonly RecordEvent[]
+  readonly nextCursor?: string
+}
+
 export type RecordRefusal =
   // Somebody else changed it since it was read.
   | 'stale'
@@ -135,6 +159,11 @@ export type RecordsApi = {
     revision: string,
     change: RecordChange,
   ) => Promise<RecordSnapshot | RecordRefusal>
+  readonly listHistory: (
+    place: RecordPlace,
+    cursor: string | undefined,
+    signal: CancellationSignal,
+  ) => Promise<RecordHistory>
   readonly listComments: (
     place: RecordPlace,
     cursor: string | undefined,

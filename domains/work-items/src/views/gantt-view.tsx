@@ -78,7 +78,7 @@ function useBar({ schema, today, saves }: ViewContext) {
       estimate:
         estimated === undefined || estimate === ''
           ? t('gridBlank')
-          : amount(estimated, estimate),
+          : amount(estimated.type, estimate),
       scheduleLabel: t('timelineCardSchedule'),
       schedule: texts.range(start, due),
       predecessorsLabel: t('timelinePredecessors'),

@@ -1,4 +1,3 @@
-import type { ComposerMessage } from '@aster/editor'
 import { useLocale, useMessages } from '@aster/i18n'
 import { useAnswer, type Answer } from '@aster/platform'
 import {
@@ -13,11 +12,10 @@ import type { PersonChoice } from '@aster/view-query'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent } from '../content'
-import { currentDay, useMomentTexts } from '../moments'
-import type { WorkItemComment, WorkItemPeople } from '../types'
+import { currentDay } from '../moments'
+import type { WorkItemPeople } from '../types'
 import { useSaves } from '../use-saves'
 import type {
-  RecordComment,
   RecordDetail,
   RecordMember,
   RecordPlace,
@@ -25,12 +23,8 @@ import type {
   RecordType,
 } from './api'
 import { applyPatch, describeRecord } from './definition'
-import {
-  recordReading,
-  type UnsentComment,
-  useRecordChanges,
-  useRecordComments,
-} from './use-record'
+import { useRecordFeed } from './feed'
+import { recordReading, useRecordChanges } from './use-record'
 
 export type RecordPageProps = {
   readonly api: RecordsApi
@@ -98,10 +92,20 @@ function Content({
   const t = useMessages()
   const locale = useLocale()
   const [today] = useState(currentDay)
-  const moment = useMomentTexts(today)
-  const changes = useRecordChanges(api, place, type)
+  const people = peopleOf(detail.members, me)
+  const feed = useRecordFeed({
+    api,
+    place,
+    detail,
+    type,
+    people,
+    today,
+    readOnly,
+  })
+  const changes = useRecordChanges(api, place, type, () => {
+    void feed.refreshHistory()
+  })
   const saves = useSaves(changes.save)
-  const comments = useRecordComments(api, place)
   const described = describeRecord(
     detail,
     type,
@@ -116,98 +120,12 @@ function Content({
     (current, { patch }) => applyPatch(current, patch),
     described.item,
   )
-  const people = peopleOf(detail.members, me)
   const heading = item.key === '' ? type.name : item.key
   const title = [item.key, item.title].filter(Boolean).join(' ')
   useLayoutEffect(() => {
     onTitle(title)
   }, [onTitle, title])
-  function toComment(comment: RecordComment): WorkItemComment {
-    const { id, body, authorMemberId, createdAt, updatedAt } = comment
-    const author =
-      authorMemberId === undefined ? undefined : people.find(authorMemberId)
-    return {
-      id,
-      author: author ?? {
-        kind: 'person',
-        id: authorMemberId ?? id,
-        label: t('panelUnknownValue'),
-      },
-      text: body,
-      edited: createdAt !== updatedAt,
-      time: moment(new Date(createdAt)),
-    }
-  }
-  const { answer, more } = comments.pages
-  const loaded =
-    answer.state === 'ready' ? answer.value.flatMap(({ items }) => items) : []
-  const known = new Set(loaded.map(({ id }) => id))
-  const mine = people.find(me) ?? {
-    kind: 'person',
-    id: me,
-    label: t('panelUnknownValue'),
-  }
-  function toUnsent(one: UnsentComment): WorkItemComment {
-    const text =
-      one.reason === undefined
-        ? t('recordCommentSending')
-        : t('recordCommentUnsent')
-    return {
-      id: one.key,
-      author: mine,
-      text: one.message.text,
-      edited: false,
-      time: { text, full: text },
-      delivery:
-        one.reason === undefined
-          ? { state: 'sending', text }
-          : {
-              state: 'failed',
-              text: one.reason,
-              actions: [
-                {
-                  label: t('recordCommentDiscard'),
-                  onSelect: () => {
-                    comments.discard(one.key)
-                  },
-                },
-                {
-                  label: t('drawerRetry'),
-                  onSelect: () => {
-                    comments.retry(one)
-                  },
-                },
-              ],
-            },
-    }
-  }
-  // The newest last. A sent comment can be here before the list has it.
-  const all = [
-    ...loaded.toReversed(),
-    ...comments.unsent.flatMap(({ sent }) =>
-      sent && !known.has(sent.id) ? [sent] : [],
-    ),
-  ]
-  const unsent = comments.unsent.filter(({ sent }) => !sent).map(toUnsent)
-  async function correct(id: string, message: ComposerMessage) {
-    const comment = all.find((one) => one.id === id)
-    return comment && comments.correct(comment, message)
-  }
   const mentions = detail.members.map(toMention)
-  const earlier =
-    answer.state === 'failed'
-      ? { label: t('drawerRetry'), onSelect: answer.onRetry }
-      : more && {
-          label: t('recordEarlier'),
-          onSelect: more.onLoad,
-          pending: more.busy ? t('placesLoading') : undefined,
-        }
-  const emptyText =
-    answer.state === 'ready'
-      ? t('recordCommentsNone')
-      : answer.state === 'failed'
-        ? t('recordCommentsFailed')
-        : t('placesLoading')
   return (
     <>
       <PageHeader
@@ -222,11 +140,9 @@ function Content({
               <CommentForm
                 mentions={mentions}
                 people={people}
-                text={comments.draft}
-                onTextChange={comments.setDraft}
-                onSend={(message) => {
-                  comments.add(message)
-                }}
+                text={feed.draft}
+                onTextChange={feed.setDraft}
+                onSend={feed.add}
               />
             </DrawerFooterBar>
           )
@@ -236,11 +152,8 @@ function Content({
           kind={type.name}
           detail={{
             item,
-            comments: [...all.map(toComment), ...unsent],
-            earlier,
-            emptyText,
             mentions,
-            onCorrect: readOnly ? undefined : correct,
+            ...feed.detail,
           }}
           page={{
             locale,

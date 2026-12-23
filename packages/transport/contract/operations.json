@@ -10,6 +10,7 @@
   "getRecord",
   "getRecordDetailForm",
   "updateRecord",
+  "listRecordHistory",
   "listRecordComments",
   "createRecordComment",
   "updateRecordComment",

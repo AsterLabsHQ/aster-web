@@ -177,7 +177,7 @@ export function WorkItemFields({
             value === '' ? undefined : isLink(field) ? (
               <TextLink href={value}>{value}</TextLink>
             ) : (
-              amount(field, value)
+              amount(field.type, value)
             ),
           editor: (
             <TextEdit

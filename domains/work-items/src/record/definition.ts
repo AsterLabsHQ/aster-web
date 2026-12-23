@@ -12,6 +12,7 @@ import type {
   RecordChange,
   RecordDetail,
   RecordField,
+  RecordSchedule,
   RecordSnapshot,
   RecordType,
 } from './api'
@@ -192,41 +193,50 @@ function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
     },
   ]
 }
-function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
-  const { startDate, dueDate, estimateMinutes } = schedule
-  return [
-    [task.owner, idsValue(assigneeIds)],
-    [
-      task.schedule,
-      datesValue({
-        start: startDate === undefined ? undefined : day(startDate),
-        end: dueDate === undefined ? undefined : day(dueDate),
-      }),
-    ],
-    [
-      task.estimate,
+export function scheduleValues({
+  startDate,
+  dueDate,
+  estimateMinutes,
+}: RecordSchedule) {
+  return {
+    dates: datesValue({
+      start: startDate === undefined ? undefined : day(startDate),
+      end: dueDate === undefined ? undefined : day(dueDate),
+    }),
+    estimate:
       estimateMinutes === undefined
         ? undefined
         : textValue(hoursText(estimateMinutes)),
-    ],
+  }
+}
+function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
+  const { dates, estimate } = scheduleValues(schedule)
+  return [
+    [task.owner, idsValue(assigneeIds)],
+    [task.schedule, dates],
+    [task.estimate, estimate],
   ] as const
 }
 
+export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
+  return (workflow?.statuses ?? []).map(({ id, name, category }) => ({
+    id,
+    label: name,
+    hue: hues[category],
+    done: category === 'done',
+  }))
+}
+
 // The present status, and the ones that the workflow allows after it.
-function statusesOf({ status, workflow }: RecordSnapshot): WorkItemStatus[] {
+function statusesOf(record: RecordSnapshot): WorkItemStatus[] {
   const next = new Set(
-    workflow?.transitions.flatMap(({ from, to }) =>
-      from === status ? [to] : [],
+    record.workflow?.transitions.flatMap(({ from, to }) =>
+      from === record.status ? [to] : [],
     ),
   )
-  return (workflow?.statuses ?? [])
-    .filter(({ id }) => id === status || next.has(id))
-    .map(({ id, name, category }) => ({
-      id,
-      label: name,
-      hue: hues[category],
-      done: category === 'done',
-    }))
+  return statusOptions(record).filter(
+    ({ id }) => id === record.status || next.has(id),
+  )
 }
 
 // How the page shows a record: its fields, its values and its statuses.
@@ -275,6 +285,25 @@ export function describeRecord(
       title: readOnly,
       status: readOnly || record.hasNodeFlow === true || statuses.length < 2,
     },
+  }
+}
+
+// Reads two values of a field that the history kept. `undefined`: the page cannot show
+// them, or the field had another kind then.
+export function fieldReader(field: RecordField, type: RecordType) {
+  return (before: unknown, after: unknown) => {
+    const kind = kindOf(
+      field,
+      type.overallSchedule?.estimateFieldId === field.id,
+      after,
+    )
+    if (!kind) return
+    const value = (raw: unknown) => (raw === null ? undefined : kind.read(raw))
+    try {
+      return { type: kind.type, before: value(before), after: value(after) }
+    } catch {
+      return
+    }
   }
 }
 

@@ -187,6 +187,8 @@ function createRecordsApi(
       ),
     change: (place, revision, change) =>
       settled(api.changeRecord(place, { ...change, revision })),
+    listHistory: (place, cursor, signal) =>
+      guard(api.listHistory(place, cursor, signal)),
     listComments: (place, cursor, signal) =>
       guard(api.listComments(place, cursor, signal)),
     newKey,

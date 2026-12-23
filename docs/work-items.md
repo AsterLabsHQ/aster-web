@@ -101,6 +101,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
 - **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
+- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries.
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
@@ -109,7 +110,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
 - Formatted text, tags, attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
-- The page of one item has no history of changes, and its calendar knows no holidays. It cannot fill in the form that some steps of a workflow ask for, and says so.
+- The calendar of the page of one item knows no holidays. It cannot fill in the form that some steps of a workflow ask for, and says so.
 - Undo does not cover the drawer, moved bars, moved cards or bulk changes.
 
 ## Stories and tests

@@ -1482,6 +1482,46 @@ export interface components {
       relationId: components['schemas']['Id']
       title: string
     }
+    RecordHistoryActor: {
+      applicationId?: components['schemas']['Id']
+      automationRunId?: components['schemas']['Id']
+      /** @description Member ID, application installation ID or internal system actor ID. */
+      id: components['schemas']['Id']
+      installationId?: components['schemas']['Id']
+      /** @enum {string} */
+      kind?: 'member' | 'application' | 'system'
+      name: string
+    }
+    RecordHistoryChange: {
+      /** @enum {string} */
+      field:
+        | 'title'
+        | 'value'
+        | 'node_return_reason'
+        | 'node_confirmation_override_reason'
+        | 'node_review_opinion'
+      fieldId?: components['schemas']['Id']
+    }
+    RecordHistoryEntry: {
+      actor: components['schemas']['RecordHistoryActor']
+      /** @description Exact changes recorded with this event. An accepted review vote records one personal opinion change on work_item.node_confirmed, including the vote that completes the node. Opinion history and override reasons are only visible to the author and administrators with access to this work item. Older audit entries may omit this property. */
+      changes?: components['schemas']['RecordHistoryChange'][]
+      /** @description Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
+      data: Record<string, unknown>
+      id: components['schemas']['Id']
+      /** Format: date-time */
+      occurredAt: string
+      /** @description Event type, such as work_item.updated or work_item.linked. Future event types may be added. */
+      type: string
+    }
+    RecordHistoryPage: {
+      items: components['schemas']['RecordHistoryEntry'][]
+      nextCursor?: string
+    }
+    RecordHistoryReviewOpinion: {
+      comment?: string
+      conclusionId: components['schemas']['Id']
+    }
     /**
      * @description One leaf or one nonempty logical group. At most four levels and 32 nodes.
      *     Field predicates require exactly one effective type. Record queries and
@@ -2343,6 +2383,35 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordHistory: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of work item history */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordHistoryPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
       404: components['responses']['Error']
       default: components['responses']['Error']
     }

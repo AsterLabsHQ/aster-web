@@ -513,6 +513,34 @@
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/history": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        { "$ref": "#/components/parameters/RecordPageLimit" },
+        { "$ref": "#/components/parameters/RecordPageCursor" }
+      ],
+      "get": {
+        "operationId": "listRecordHistory",
+        "tags": ["Records"],
+        "summary": "Read change history for an active or archived work item",
+        "description": "Project members can read visible work item and link changes. The history omits changes\nto unreadable fields and links with inaccessible endpoints. Fixed-version form answers\nretained in the audit also use the pinned form policy. Following and unfollowing are recorded\nin internal audit and omitted from work item history. Entries are ordered newest first.\nOlder entries may carry change metadata only.\n",
+        "responses": {
+          "200": {
+            "description": "A page of work item history",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordHistoryPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
     }
   },
   "components": {
@@ -5427,6 +5455,117 @@
             }
           }
         ]
+      },
+      "RecordHistoryPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordHistoryEntry" }
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "RecordHistoryEntry": {
+        "type": "object",
+        "required": ["id", "type", "occurredAt", "actor", "data"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "type": {
+            "type": "string",
+            "description": "Event type, such as work_item.updated or work_item.linked. Future event types may be added."
+          },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "actor": { "$ref": "#/components/schemas/RecordHistoryActor" },
+          "data": {
+            "type": "object",
+            "description": "Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access.",
+            "additionalProperties": true
+          },
+          "changes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordHistoryChange" },
+            "description": "Exact changes recorded with this event. An accepted review vote records one personal opinion change on work_item.node_confirmed, including the vote that completes the node. Opinion history and override reasons are only visible to the author and administrators with access to this work item. Older audit entries may omit this property."
+          }
+        }
+      },
+      "RecordHistoryActor": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Member ID, application installation ID or internal system actor ID."
+          },
+          "name": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["member", "application", "system"]
+          },
+          "applicationId": { "$ref": "#/components/schemas/Id" },
+          "installationId": { "$ref": "#/components/schemas/Id" },
+          "automationRunId": { "$ref": "#/components/schemas/Id" }
+        }
+      },
+      "RecordHistoryChange": {
+        "type": "object",
+        "required": ["field", "before", "after"],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "title",
+              "value",
+              "node_return_reason",
+              "node_confirmation_override_reason",
+              "node_review_opinion"
+            ]
+          },
+          "fieldId": { "$ref": "#/components/schemas/Id" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "field": { "const": "value" } } },
+            "then": { "required": ["fieldId"] }
+          },
+          {
+            "if": {
+              "properties": { "field": { "const": "node_review_opinion" } }
+            },
+            "then": {
+              "properties": {
+                "before": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RecordHistoryReviewOpinion"
+                    },
+                    { "type": "null" }
+                  ],
+                  "description": "The voter's previous opinion in this attempt, or null for their first vote."
+                },
+                "after": {
+                  "$ref": "#/components/schemas/RecordHistoryReviewOpinion"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "before": { "$ref": "#/components/schemas/NullableFieldValue" },
+                "after": { "$ref": "#/components/schemas/NullableFieldValue" }
+              }
+            }
+          }
+        ]
+      },
+      "RecordHistoryReviewOpinion": {
+        "type": "object",
+        "required": ["conclusionId"],
+        "properties": {
+          "conclusionId": { "$ref": "#/components/schemas/Id" },
+          "comment": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "additionalProperties": false
       }
     },
     "responses": {

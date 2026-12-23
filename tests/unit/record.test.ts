@@ -7,12 +7,17 @@ import {
 } from '../../domains/work-items/src/record/definition'
 import type {
   RecordDetail,
+  RecordEvent,
   RecordField,
   RecordType,
 } from '../../domains/work-items/src/record/api'
 import { isAmount } from '../../domains/work-items/src/numbers'
 import type { WorkItemValue } from '../../domains/work-items/src/types'
-import { members, record, recordForm } from '../browser/records'
+import {
+  mergeByTime,
+  stepsOf,
+} from '../../domains/work-items/src/record/history'
+import { history, members, record, recordForm } from '../browser/records'
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
 const story: RecordType = { id: 'story', name: 'Story', isTask: false }
@@ -231,4 +236,92 @@ it('shows a change before the server answers', () => {
   expect(next.values.has('field/effort')).toBe(false)
   expect(next.values.get('field/goal')).toEqual(text('Ship it'))
   expect(item.values.get('field/effort')).toEqual(text('90'))
+})
+
+it('reads the history with the present fields of the type', () => {
+  const steps = history.map((event) =>
+    stepsOf(event as RecordEvent, detail, story),
+  )
+  expect(steps.map((list) => list.length)).toEqual([1, 4, 0, 1])
+  expect(steps[0]?.[0]).toMatchObject({
+    name: { part: 'gridStatus' },
+    value: {
+      before: { kind: 'ids', ids: ['doing'] },
+      after: { kind: 'ids', ids: ['open'] },
+    },
+  })
+  expect(steps[1]).toMatchObject([
+    { name: { part: 'gridTitle' }, value: { before: text('Export') } },
+    {
+      name: { field: 'Effort' },
+      value: { before: undefined, after: text('90') },
+    },
+    { name: { field: 'Reviewers' } },
+    // A kind that the page does not know has no values, only its name.
+    { name: { field: 'Notes' }, icon: 'Pencil' },
+  ])
+  expect(steps[1]?.[3]).not.toHaveProperty('value')
+})
+
+it('says something about every event', () => {
+  const event = {
+    id: 'e',
+    occurredAt: '2026-12-01T09:00:00Z',
+    actor: { id: 'maya', name: 'Maya Patel' },
+    data: {},
+  }
+  const texts = (more: Partial<RecordEvent>) =>
+    stepsOf({ ...event, type: 'work_item.updated', ...more }, detail, story)
+  const other = [{ text: 'historyOther', icon: 'Pencil' }]
+  expect(texts({ type: 'work_item.something_new' })).toEqual(other)
+  // The field is gone, or hidden from this person.
+  expect(
+    texts({ changes: [{ field: 'value', fieldId: 'gone', after: 1 }] }),
+  ).toEqual(other)
+  // The field had another kind then.
+  expect(
+    texts({
+      changes: [{ field: 'value', fieldId: 'effort', before: 'x', after: 1 }],
+    }),
+  ).toEqual([{ name: { field: 'Effort' }, icon: 'Pencil' }])
+  // Only the part of the schedule that changed.
+  expect(
+    texts({
+      type: 'work_item.schedule_changed',
+      data: {
+        previousSchedule: { startDate: '2027-03-01', estimateMinutes: 60 },
+        schedule: { startDate: '2027-03-01', estimateMinutes: 90 },
+      },
+    }),
+  ).toMatchObject([
+    {
+      name: { part: 'gridEstimate' },
+      value: { before: text('1'), after: text('1.5') },
+    },
+  ])
+})
+
+it('merges two lists only as far as both were read', () => {
+  const list = (times: readonly number[], from?: number) => ({
+    items: times.map((at) => ({ at, item: at })),
+    from,
+  })
+  expect(mergeByTime([list([1, 4]), list([2, 3])])).toEqual({
+    items: [1, 2, 3, 4],
+    behind: undefined,
+  })
+  // The second list can have something between 1 and 3.
+  expect(mergeByTime([list([1, 4]), list([3, 5], 3)])).toEqual({
+    items: [3, 4, 5],
+    behind: 1,
+  })
+  expect(mergeByTime([list([4], 4), list([1, 3], 1)])).toEqual({
+    items: [4],
+    behind: 0,
+  })
+  // A page that shows nothing was read all the same.
+  expect(mergeByTime([list([1, 6]), list([], 5)])).toEqual({
+    items: [6],
+    behind: 1,
+  })
 })

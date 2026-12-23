@@ -9,6 +9,7 @@ const shell = [
   'a work item saves its fields one after the other',
   'a work item keeps the change of somebody else',
   'a comment is sent once',
+  'the activity shows changes and comments in order',
   'a viewer reads a work item',
   'the focus follows to the next page',
   'a page that fails leaves the frame around it',

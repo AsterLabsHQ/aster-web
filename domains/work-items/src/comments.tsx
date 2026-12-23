@@ -56,7 +56,7 @@ export function CommentForm({
 }
 
 export function Feed({
-  detail: { activity = [], comments, earlier, emptyText, mentions, onCorrect },
+  detail: { activity, comments, earlier, emptyText, mentions, onCorrect },
   people,
   part,
 }: {
@@ -135,15 +135,23 @@ export function Feed({
         ),
     }
   }
-  const entries = comments.map(entry)
+  const shown =
+    part === 'all' && activity
+      ? {
+          ...activity,
+          entries: activity.entries.map((one) =>
+            one.kind === 'comment' ? entry(one.comment) : one,
+          ),
+        }
+      : { entries: comments.map(entry), earlier, emptyText }
   return (
     <ActivityFeed
       label={part === 'all' ? t('tabActivity') : t('tabComments')}
-      entries={part === 'all' ? [...activity, ...entries] : entries}
-      earlier={earlier}
+      entries={shown.entries}
+      earlier={shown.earlier}
       latestText={(count) => t('activityLatest', { count })}
       toText={t('activityTo')}
-      emptyText={emptyText ?? t('activityEmpty')}
+      emptyText={shown.emptyText ?? t('activityEmpty')}
     />
   )
 }

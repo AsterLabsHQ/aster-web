@@ -20,7 +20,7 @@ export function usePersonOf({ find }: WorkItemPeople) {
 // The names of several people, as a screen reader and a tooltip give them.
 export function useNames() {
   const t = useMessages()
-  return (people: readonly GridPerson[]) =>
+  return (people: readonly Pick<GridPerson, 'name'>[]) =>
     people
       .map(({ name }) => name)
       .reduce((first, second) => t('viewValues', { first, second }))
