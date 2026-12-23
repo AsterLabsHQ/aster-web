@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { openForm } from './form-parts'
+import { settled } from './settled'
 import { holdReply, reply } from './story-reply'
 
 export const confirmPictures = ['primary', 'destructive', 'failing'] as const
@@ -30,6 +31,7 @@ async function start(
   await trigger.press('Enter')
   const dialog = scope.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
+  await settled(dialog)
   const cancel = dialog.getByRole('button').first()
   const confirm = dialog.getByRole('button').last()
   await focused(state === 'destructive' ? cancel : confirm)

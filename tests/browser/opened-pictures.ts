@@ -7,6 +7,8 @@ export async function openedSheet(page: Page, subject: 'grid' | 'board') {
   await expect(list.locator('[aria-current="true"]')).toBeVisible()
   const item = list.locator('[data-index="1"]')
   await expect(item).toBeVisible()
+  const lastColumn = grid ? await list.getAttribute('aria-colcount') : null
+  if (grid && lastColumn === null) throw Error('Missing grid column count')
   await list.focus()
   const key = (name: string) => page.keyboard.press(name)
   await key('ArrowDown')
@@ -33,6 +35,9 @@ export async function openedSheet(page: Page, subject: 'grid' | 'board') {
           await expect
             .poll(() => list.evaluate((el) => el.scrollLeft))
             .toBeGreaterThan(0)
+          await expect(
+            item.locator('[aria-colindex="' + String(lastColumn) + '"]'),
+          ).toBeVisible()
         }
         const clip = await item.evaluate((el) => {
           const owner = el.closest('[aria-activedescendant]')

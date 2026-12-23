@@ -68,6 +68,7 @@ export async function boardPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   if (
     state === 'swimlanes' ||
@@ -147,7 +148,10 @@ export async function boardPicture(
         .getByRole('option', { name: /^WEB-/ })
         .first(),
     ).toBeVisible()
-  if (state === 'board') await alignment(card(page, 1))
+  if (state === 'board') {
+    await ready?.(scope)
+    await alignment(card(page, 1))
+  }
   if (state === 'selection') {
     await card(page, 1).click({ modifiers: ['Control'] })
     await page.keyboard.press('Shift+ArrowDown')
@@ -323,10 +327,18 @@ async function selection(page: Page, book: string) {
   await page.keyboard.press('End')
   const last = card(page, 4000)
   await expect(last).toBeVisible()
-  const barBox = await bar.boundingBox()
-  const lastBox = await last.boundingBox()
-  if (!barBox || !lastBox) throw Error('Missing selection')
-  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y)
+  await active(column, /^WEB-4000\b/)
+  await expect
+    .poll(async () => {
+      const barBox = await bar.boundingBox()
+      const lastBox = await last.boundingBox()
+      return (
+        barBox !== null &&
+        lastBox !== null &&
+        lastBox.y + lastBox.height <= barBox.y
+      )
+    })
+    .toBe(true)
   await page.keyboard.press('Tab')
   await expect(bar.locator(':focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -503,6 +515,21 @@ async function pauseBoard(page: Page) {
   await page.clock.pauseAt(new Date('2026-12-10T01:00:00Z'))
 }
 
+async function edgeStep(
+  page: Page,
+  read: () => Promise<number>,
+  target: number,
+) {
+  let value = await read()
+  // Slow at the rim of the zone. A board that stands still fails after ten seconds
+  // of its own clock.
+  for (let i = 0; i < 208 && value <= target; i++) {
+    await page.clock.runFor(48)
+    value = await read()
+  }
+  expect(value).toBeGreaterThan(target)
+}
+
 async function paused(page: Page, book: string, story: string) {
   await page.setViewportSize(
     story === 'moving'
@@ -602,13 +629,38 @@ async function scroll(
   await active(list, /^WEB-9\b/)
 }
 
-async function mounts(page: Page, book: string) {
+async function mounts(
+  page: Page,
+  book: string,
+  settleScroll: (list: Locator) => Promise<void>,
+) {
   const list = await open(page, book)
   const board = page.getByRole('group', { name: 'Work item board' })
+  await expect(card(page, 4001)).toBeVisible()
   await expect(card(page, 4008)).toBeVisible()
   await page.evaluate(async () => {
     await document.fonts.ready
   })
+  await settleScroll(list)
+  await expect
+    .poll(() =>
+      board.evaluate(async (el) => {
+        const ids = () =>
+          Array.from(
+            el.querySelectorAll('[role=option]'),
+            (node) => node.id,
+          ).join(',')
+        const before = ids()
+        await new Promise<number>((resolve) => {
+          requestAnimationFrame(resolve)
+        })
+        await new Promise<number>((resolve) => {
+          requestAnimationFrame(resolve)
+        })
+        return ids() === before
+      }),
+    )
+    .toBe(true)
   const observer = await board.evaluateHandle((el) => {
     const selector = '[role=option]'
     const before = new Set(el.querySelectorAll(selector))
@@ -816,8 +868,10 @@ async function manual(page: Page, book: string) {
   const final = await moveTo(page, 4002)
   await follows(final.x, final.y)
   await checkLine(page, 4001, 4002)
+  await pauseBoard(page)
   await page.mouse.up()
   await expect(card(page, 1).locator('[data-moving]')).toBeVisible()
+  await page.clock.fastForward(420)
   await placed(page, 1, /^Planned /, 2)
 }
 
@@ -826,10 +880,12 @@ async function refused(page: Page, book: string) {
   await beginDrag(page, 3)
   await moveTo(page, 4009)
   await checkLine(page, 4008, 4009)
+  await pauseBoard(page)
   await page.mouse.up()
   await expect(
     list(page, /^In review /).locator('[data-moving]'),
   ).toContainText('WEB-3')
+  await page.clock.fastForward(420)
   await expect(refusal(page)).toHaveText(
     /^WEB-3 was not movedAdd a reviewer first\./,
   )
@@ -1127,6 +1183,8 @@ export async function boardTouch(page: Page, book: string) {
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true })
   const source = await open(page, book, 'moving')
+  await expect(card(page, 4002)).toBeVisible()
+  await expect(card(page, 4009)).toBeVisible()
   async function touch(
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     point?: { x: number; y: number },
@@ -1155,6 +1213,7 @@ export async function boardTouch(page: Page, book: string) {
     )
     return () => received
   })
+  await pauseBoard(page)
   await touch('touchStart', swipe)
   for (const distance of [30, 60, 90])
     await touch('touchMove', { x: swipe.x, y: swipe.y - distance })
@@ -1171,7 +1230,9 @@ export async function boardTouch(page: Page, book: string) {
   await touch('touchStart', start)
   // A resting finger is never quite still.
   await touch('touchMove', { x: start.x + 3, y: start.y + 3 })
+  await page.clock.fastForward(420)
   await expect(picture(page)).toBeVisible()
+  await page.clock.resume()
   await touch('touchMove', { x: start.x, y: start.y - 75 })
   await touch('touchMove', await point(4009))
   await checkLine(page, 4008, 4009)
@@ -1188,23 +1249,28 @@ async function edge(
   settleScroll: (list: Locator) => Promise<void>,
 ) {
   await open(page, book, 'moving')
+  await expect(card(page, 4001)).toBeVisible()
   await page.setViewportSize({ width: 580, height: 520 })
   const scroller = page
     .getByRole('group', { name: 'Work item board' })
     .locator(':scope > [data-aster-scroll]')
   const board = await bounds(scroller)
   const planned = list(page, /^Planned /)
+  await pauseBoard(page)
   const grab = await beginDrag(page, 1)
   await page.mouse.move(board.x + board.width - 4, board.y + board.height / 2)
-  await expect
-    .poll(() => scroller.evaluate((el) => el.scrollLeft))
-    .toBeGreaterThan(110)
-  const x = Math.round(board.x + board.width * 0.45)
+  await edgeStep(page, () => scroller.evaluate((el) => el.scrollLeft), 110)
+  const plannedBox = await bounds(planned)
+  const x = Math.round(
+    Math.max(
+      board.x + 60,
+      Math.min(board.x + board.width - 60, plannedBox.x + plannedBox.width / 2),
+    ),
+  )
   await page.mouse.move(x, board.y + board.height - 20)
-  await expect
-    .poll(() => planned.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(100)
+  await edgeStep(page, () => planned.evaluate((el) => el.scrollTop), 100)
   await page.mouse.move(x, board.y + board.height / 2)
+  await page.clock.resume()
   await settleScroll(planned)
   const at = await moveTo(page, 4003)
   await checkLine(page, 4002, 4003)
@@ -1522,11 +1588,19 @@ async function laneKeys(page: Page, book: string) {
 }
 
 async function atStart(page: Page, id: number) {
-  const target = await bounds(surface(page, id))
-  const line = await bounds(page.locator('[data-board-drop=line]'))
-  expect(line.x).toBeCloseTo(target.x, 0)
-  expect(line.y).toBeCloseTo(target.y, 0)
-  expect(line.width).toBeCloseTo(target.width, 0)
+  // The board may still scroll a little under the held card.
+  await expect
+    .poll(async () => {
+      const target = await bounds(surface(page, id))
+      const line = await page.locator('[data-board-drop=line]').boundingBox()
+      return (
+        line !== null &&
+        Math.abs(line.x - target.x) < 0.5 &&
+        Math.abs(line.y - target.y) < 0.5 &&
+        Math.abs(line.width - target.width) < 0.5
+      )
+    })
+    .toBe(true)
 }
 
 async function laneMove(page: Page, book: string) {
@@ -1747,13 +1821,21 @@ async function laneEdge(
 ) {
   const scroll = await openLanes(page, book, 660)
   const { x, y, width, height } = await bounds(scroll)
+  await pauseBoard(page)
   await beginDrag(page, 1)
   await page.mouse.move(x + width - 8, y + height - 8)
-  await page.waitForFunction(() => {
-    const el = document.querySelector('[data-board-swimlanes]')
-    return el && Math.min(el.scrollTop, el.scrollLeft) > 85
-  })
+  await edgeStep(
+    page,
+    () => scroll.evaluate((el) => Math.min(el.scrollTop, el.scrollLeft)),
+    85,
+  )
   await page.mouse.move(x + width / 2, y + height / 2)
+  await page.clock.resume()
+  await settle(scroll)
+  // Away from the edges, where the board would scroll on under the card.
+  await surface(page, 6).evaluate((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center' })
+  })
   await settle(scroll)
   await moveTo(page, 6)
   await expect(page.locator('[data-board-drop=line]')).toBeVisible()
@@ -1777,10 +1859,17 @@ async function laneTail(
   await settle(scroll)
   const more = await bounds(showMore(page))
   await page.mouse.move(more.x + more.width / 2, more.y + more.height / 2)
-  const last = await bounds(surface(page, 26))
-  const line = await bounds(page.locator('[data-board-drop=line]'))
-  expect(line.y).toBeCloseTo(last.y + last.height, 0)
-  expect(line.x).toBeCloseTo(last.x, 0)
+  await expect
+    .poll(async () => {
+      const last = await bounds(surface(page, 26))
+      const line = await page.locator('[data-board-drop=line]').boundingBox()
+      return (
+        line !== null &&
+        Math.abs(line.y - (last.y + last.height)) < 0.5 &&
+        Math.abs(line.x - last.x) < 0.5
+      )
+    })
+    .toBe(true)
   await page.mouse.up()
   const destination = list(page, /^In progress Eve 401$/)
   await expect(destination).toBeVisible()

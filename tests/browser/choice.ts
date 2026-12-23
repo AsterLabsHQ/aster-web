@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { checkFonts, pinFonts } from './fonts'
 import { openForm } from './form-parts'
 
 const pictures = {
@@ -123,25 +124,28 @@ async function checkbox(page: Page, book: string) {
     name: 'Locked by workflow rule',
   })
   const paint = (control: Locator) =>
-    control.locator(':scope > span').evaluate((el) => {
+    control.locator(':scope > span').evaluate((el): [string, string] => {
       const style = getComputedStyle(el)
       return [style.borderTopColor, style.backgroundColor]
     })
-  const resting = await paint(box)
-  const solid = await paint(mixed)
-  expect(solid[0]).toBe(solid[1])
+  const [restingBorder, restingFill] = await paint(box)
+  const [solidBorder, solidFill] = await paint(mixed)
+  expect(solidBorder).toBe(solidFill)
   await expect(mixed.locator('svg')).toHaveCSS('stroke-width', '3px')
+  const boxFace = box.locator(':scope > span')
   await box.hover()
-  const hover = await paint(box)
-  expect(hover[0]).toBe(solid[0])
-  expect(hover[1]).not.toBe(resting[1])
-  expect(hover[1]).not.toBe(solid[1])
+  await expect(boxFace).toHaveCSS('border-top-color', solidBorder)
+  await expect(boxFace).not.toHaveCSS('background-color', restingFill)
+  await expect(boxFace).not.toHaveCSS('background-color', solidFill)
   await box.click()
   await expect(box).toBeChecked()
-  expect(await paint(box)).toEqual(solid)
+  await expect(boxFace).toHaveCSS('border-top-color', solidBorder)
+  await expect(boxFace).toHaveCSS('background-color', solidFill)
   await expect(box.locator('svg')).toHaveCSS('stroke-width', '3px')
+  const disabledFace = disabled.locator(':scope > span')
   await disabled.hover()
-  expect(await paint(disabled)).toEqual(resting)
+  await expect(disabledFace).toHaveCSS('border-top-color', restingBorder)
+  await expect(disabledFace).toHaveCSS('background-color', restingFill)
   await disabled.click({ force: true })
   await expect(disabled).not.toBeChecked()
   await expect(mixed).toHaveAttribute('aria-checked', 'mixed')
@@ -185,13 +189,21 @@ async function alignment(page: Page, book: string) {
     ['compact', 'en'],
   ] as const) {
     await page.setViewportSize({ width: 152, height: 900 })
-    await openForm(page, book, 'switch--sheet', 'light', density, locale)
+    const scope = await openForm(
+      page,
+      book,
+      'switch--sheet',
+      'light',
+      density,
+      locale,
+    )
     const rows = page.locator(
       '[role="switch"][aria-labelledby], [role="radio"]',
     )
     await expect(rows.last()).toBeVisible()
-    const wrapped = await rows.evaluateAll(async (controls) => {
-      await document.fonts.ready
+    await pinFonts(page)
+    await checkFonts(scope, scope)
+    const wrapped = await rows.evaluateAll((controls) => {
       const roles = new Set<string>()
       for (const row of controls) {
         const label = document.getElementById(
@@ -215,35 +227,41 @@ async function alignment(page: Page, book: string) {
 }
 
 async function checkSpacing(path: Locator) {
-  const gaps = await path.evaluate((nav) => {
-    const range = document.createRange()
-    let edge = nav.getBoundingClientRect().left
-    const distances = []
-    for (const item of nav.querySelectorAll('li')) {
-      const button = item.querySelector('button')
-      range.selectNodeContents(button ?? item)
-      const label =
-        button?.querySelector('svg')?.getBoundingClientRect() ??
-        range.getBoundingClientRect()
-      distances.push(label.left - edge)
-      const slash = item
-        .querySelector('[data-path-divider]')
-        ?.getBoundingClientRect()
-      if (slash) {
-        distances.push(slash.left - label.right)
-        edge = slash.right
-      }
-    }
-    return distances
-  })
-  expect(gaps[0]).toBeCloseTo(0, 2)
-  for (const gap of gaps.slice(1)) expect(gap).toBeCloseTo(12, 0)
+  await expect
+    .poll(() =>
+      path.evaluate((nav) => {
+        const range = document.createRange()
+        let edge = nav.getBoundingClientRect().left
+        const distances: number[] = []
+        for (const item of nav.querySelectorAll('li')) {
+          const button = item.querySelector('button')
+          range.selectNodeContents(button ?? item)
+          const label =
+            button?.querySelector('svg')?.getBoundingClientRect() ??
+            range.getBoundingClientRect()
+          distances.push(label.left - edge)
+          const slash = item
+            .querySelector('[data-path-divider]')
+            ?.getBoundingClientRect()
+          if (slash !== undefined) {
+            distances.push(slash.left - label.right)
+            edge = slash.right
+          }
+        }
+        return (
+          distances.length > 0 &&
+          Math.abs(distances[0] ?? 1) < 0.005 &&
+          distances.slice(1).every((gap) => Math.abs(gap - 12) < 0.5)
+        )
+      }),
+    )
+    .toBe(true)
 }
 
 async function breadcrumb(page: Page, book: string) {
   const resize = (width: number) => page.setViewportSize({ width, height: 480 })
   await resize(640)
-  await openForm(page, book, 'breadcrumb--fluid')
+  const scope = await openForm(page, book, 'breadcrumb--fluid')
   const path = page.getByRole('navigation', { name: 'Location' })
   const more = path.getByRole('button', { name: 'More locations' })
   const current = path.locator('[aria-current="page"]')
@@ -256,6 +274,8 @@ async function breadcrumb(page: Page, book: string) {
   const ancestors = ['Product design', 'All projects', 'Mobile workspace']
   const title = 'Project settings'
   await expect(current).toBeVisible()
+  await pinFonts(page)
+  await checkFonts(scope, scope)
   await expect(items).toHaveText([...ancestors, title])
   await checkSpacing(path)
   await resize(304)
@@ -273,6 +293,7 @@ async function breadcrumb(page: Page, book: string) {
   const hintTrigger = current.locator('span')
   await expect(hintTrigger).toBeVisible()
   await expect.poll(clipped).toBe(true)
+  await expect(hintTrigger).toHaveAttribute('tabindex', '0')
   await focused(more)
   await page.keyboard.press('Tab')
   await focused(hintTrigger)

@@ -35,10 +35,9 @@ import {
   type FormState,
 } from './form-parts'
 import { member, setLook, signedIn } from './session'
+import { checkFonts, pinFonts } from './fonts'
 import { preview } from 'vite'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { basename } from 'node:path'
 import axe from 'axe-core'
 import {
   checkDependencies,
@@ -96,159 +95,6 @@ import {
   preparePickerState,
 } from './grid-pickers'
 import { prepareGridState } from './grid-states'
-const fontRoot = 'node_modules/@fontsource/noto-sans-sc/'
-const styles =
-  [400, 500, 600]
-    .map((weight) =>
-      readFileSync(fontRoot + String(weight) + '.css', 'utf8').replaceAll(
-        './files/',
-        '/fonts/',
-      ),
-    )
-    .join('\n') +
-  '\n:root{--aster-sans:"Inter Variable","Noto Sans SC",sans-serif!important;--aster-mono:"Cascadia Mono",Consolas,"Noto Sans SC",monospace!important}'
-
-async function pinFonts(page: Page) {
-  await page.route('**/fonts/*', (r) =>
-    r.fulfill({ path: fontRoot + 'files/' + basename(r.request().url()) }),
-  )
-  await page.route('**/test-fonts.css', (route) =>
-    route.fulfill({ contentType: 'text/css', body: styles }),
-  )
-  await page.addStyleTag({ url: '/test-fonts.css' })
-}
-
-const pinned = [
-  readFileSync('packages/ui/src/styles.css', 'utf8'),
-  styles,
-].flatMap((css) =>
-  Array.from(css.matchAll(/@font-face\s*\{([^}]+)\}/g), ([, rule]) => {
-    const property = (key: string) => {
-      const value = new RegExp(key + '\\s*:\\s*([^;]+)').exec(rule ?? '')?.[1]
-      if (value === undefined) throw Error('Missing pinned font ' + key)
-      return value.replaceAll(/['"]/g, '').trim()
-    }
-    return {
-      family: property('font-family'),
-      weight: property('font-weight'),
-      range: property('unicode-range'),
-      src: property('src'),
-    }
-  }),
-)
-
-async function checkFonts(root: Locator, sample: Locator) {
-  await expect(sample).toHaveCSS(
-    'font-family',
-    /^["']?Inter Variable["']?,\s*["']?Noto Sans SC["']?,\s*sans-serif$/,
-  )
-  const failed = new Set<string>()
-  const record = (request: import('@playwright/test').Request) => {
-    if (request.resourceType() === 'font') failed.add(request.url())
-  }
-  const page = root.page()
-  page.on('requestfailed', record)
-  try {
-    await root.evaluate(async (element, pins) => {
-      element.getBoundingClientRect()
-      await document.fonts.ready
-      const weights = new Map<string, Set<string>>()
-      const add = (owner: Element, text: string) => {
-        if (!text.trim() || owner.getClientRects().length === 0) return
-        const weight = getComputedStyle(owner).fontWeight
-        const chars = weights.get(weight) ?? new Set<string>()
-        for (const char of text.trim())
-          if (!/[\n\r\t]/.test(char)) chars.add(char)
-        weights.set(weight, chars)
-      }
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode())
-        if (node.parentElement) add(node.parentElement, node.textContent ?? '')
-      for (const control of element.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement
-      >('textarea, input:not([type="checkbox"], [type="hidden"])'))
-        add(control, control.value || control.placeholder)
-      if (!weights.size) throw Error('No rendered font samples')
-      const ranges = (range: string) =>
-        range.split(',').map((part) => {
-          const [lo, hi = lo] = part.trim().slice(2).split('-')
-          return [parseInt(lo ?? '', 16), parseInt(hi ?? '', 16)] as const
-        })
-      const faces = Array.from(document.fonts)
-      const required = new Map<(typeof pins)[number], Set<string>>()
-      for (const [weight, chars] of weights) {
-        const candidates = pins
-          .filter((p) => p.weight === weight || p.weight === '100 900')
-          .map((p) => ({ p, spans: ranges(p.range) }))
-        const requireChar = (char: string, family?: string) => {
-          const point = char.codePointAt(0) ?? NaN
-          const matches = candidates.filter(
-            ({ p, spans }) =>
-              (family === undefined || family === p.family) &&
-              spans.some(([lo, hi]) => point >= lo && point <= hi),
-          )
-          const first = matches[0]?.p.family
-          if (first === undefined)
-            throw Error(
-              'Uncovered ' +
-                (family ?? 'Inter Variable / Noto Sans SC') +
-                ' ' +
-                weight +
-                ' U+' +
-                point.toString(16),
-            )
-          for (const { p } of matches)
-            if (p.family === first) {
-              const sample = required.get(p) ?? new Set<string>()
-              sample.add('U+' + point.toString(16))
-              required.set(p, sample)
-            }
-        }
-        for (const char of chars) requireChar(char)
-        requireChar('A', 'Inter Variable')
-        requireChar('中', 'Noto Sans SC')
-      }
-      const loads = Array.from(required, ([pin, points]) => {
-        const range = JSON.stringify(ranges(pin.range))
-        const face = faces.find(
-          (f) =>
-            f.family.replaceAll(/['"]/g, '') === pin.family &&
-            f.weight === pin.weight &&
-            JSON.stringify(ranges(f.unicodeRange)) === range,
-        )
-        const detail = () =>
-          [
-            pin.family,
-            pin.weight,
-            pin.range,
-            Array.from(points).join(','),
-            face?.status ?? 'missing',
-            pin.src,
-          ].join(' ')
-        if (!face) throw Error(detail())
-        return { face, detail }
-      })
-      // WebKit can mark a face unloaded again right after its load resolves, so load until every face stays loaded.
-      // Only the faces that the visible text needs count: WebKit can also ask for another weight and drop it at once.
-      do {
-        await Promise.all(
-          loads.map(async ({ face, detail }) => {
-            try {
-              await Promise.all([face.load(), face.loaded])
-            } catch {
-              throw Error(detail())
-            }
-          }),
-        )
-        await document.fonts.ready
-      } while (loads.some(({ face }) => face.status !== 'loaded'))
-    }, pinned)
-  } catch (error) {
-    throw Error(String(error) + ' ' + [...failed].join(', '), { cause: error })
-  } finally {
-    page.off('requestfailed', record)
-  }
-}
 test('missing font subset', async ({ page }) => {
   await page.route('**/runtime-config.json', (r) =>
     r.fulfill({ json: { locale: 'en', deployment: 'cloud' } }),
@@ -523,12 +369,17 @@ for (const [theme, density, locale] of [
       theme: string,
       density: string,
       locale: string,
+      ready: (scope: Locator) => Promise<void>,
     ) => Promise<Locator>,
     afterFonts?: (page: Page, state: State) => Promise<void>,
   ) {
     for (const state of states) {
       const name = [subject, state, theme, density, locale].join('-')
       storyTest(name, async ({ page, storybook, browserName }, info) => {
+        const ready = async (scope: Locator) => {
+          await pinFonts(page)
+          await checkFonts(scope, scope)
+        }
         const scope = await prepare(
           page,
           storybook,
@@ -536,9 +387,9 @@ for (const [theme, density, locale] of [
           theme,
           density,
           locale,
+          ready,
         )
-        await pinFonts(page)
-        await checkFonts(scope, scope)
+        await ready(scope)
         await afterFonts?.(page, state)
         const file = name + '.png'
         const target =
@@ -574,9 +425,15 @@ for (const [theme, density, locale] of [
       await checkFonts(scope, scope)
       if (view === 'timeline') {
         const strip = page.getByTestId('grid-horizontal-strip')
+        await expect
+          .poll(() => strip.evaluate((el) => el.scrollWidth > el.clientWidth))
+          .toBe(true)
         await strip.evaluate((el) => {
           el.scrollLeft = el.scrollWidth
         })
+        await expect
+          .poll(() => strip.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0)
         await settleScroll(strip)
         await expect(scope.locator('tr[aria-current=true]')).toHaveCount(2)
       }
@@ -1107,20 +964,24 @@ async function checkGrid(page: Page, grid: Locator, name: string) {
   if (name === 'grid-work-items-light-comfortable-en') {
     await page.addStyleTag({ content: 'html {font-size:20px}' })
     await expect(title).toHaveCSS('height', '44px')
+    await expect.poll(() => grid.evaluate((e) => e.scrollHeight)).toBe(500045)
     await grid.focus()
     await key('Control+End')
     const last = grid.locator('[aria-rowindex="10001"]')
     await expect(last).toBeInViewport({ ratio: 0.1 })
     await expect
       .poll(() =>
-        last.evaluate(
-          (e) =>
-            e.getBoundingClientRect().bottom -
-            Number(e.closest('table')?.getBoundingClientRect().bottom),
-        ),
+        last.evaluate((e) => {
+          const table = e.closest('table')
+          if (!table) throw Error('Missing table')
+          const bottom =
+            table.getBoundingClientRect().top +
+            table.clientTop +
+            table.clientHeight
+          return e.getBoundingClientRect().bottom - bottom
+        }),
       )
-      .toBe(-1)
-    await expect.poll(() => grid.evaluate((e) => e.scrollHeight)).toBe(500045)
+      .toBe(0)
     await key('Control+Home')
     await expect(grid).toHaveAttribute(
       'aria-activedescendant',
@@ -1403,15 +1264,14 @@ for (const [theme, density, locale] of [
           '&args=' +
           args,
       )
-      const scope = page.locator('#storybook-root [data-theme]')
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
       await expect(scope).toHaveAttribute('data-theme', theme)
       await expect(scope).toHaveAttribute('data-density', density)
-      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
-        'lang',
-        locale,
-      )
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
       await pinFonts(page)
       const target = await prepareDateRange(page, state, locale, reach)
+      await checkFonts(root, target)
       const file = name + '.png'
       await expect(target).toHaveScreenshot(file, {
         maxDiffPixels: 0,
@@ -1439,16 +1299,15 @@ for (const [theme, density, locale] of [
           '/iframe.html?viewMode=story&embed=true&id=ui-grid--pickers&args=' +
           args,
       )
-      const scope = page.locator('#storybook-root [data-theme]')
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
       await expect(scope).toHaveAttribute('data-theme', theme)
       await expect(scope).toHaveAttribute('data-density', density)
-      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
-        'lang',
-        locale,
-      )
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
       const grid = scope.getByRole('grid')
       await pinFonts(page)
       await preparePickerState(page, grid, locale, state)
+      await checkFonts(root, grid)
       const file = name + '.png'
       await expect(grid).toHaveScreenshot(file, {
         maxDiffPixels: 0,
@@ -1470,16 +1329,15 @@ for (const [theme, density, locale] of [
           '/iframe.html?viewMode=story&embed=true&id=ui-grid--editable&args=' +
           args,
       )
-      const scope = page.locator('#storybook-root [data-theme]')
+      const root = page.locator('#storybook-root')
+      const scope = root.locator('[data-theme]')
       await expect(scope).toHaveAttribute('data-theme', theme)
       await expect(scope).toHaveAttribute('data-density', density)
-      await expect(page.locator('#storybook-root [lang]')).toHaveAttribute(
-        'lang',
-        locale,
-      )
+      await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
       const grid = scope.getByRole('grid')
       await pinFonts(page)
       await prepareGridState(page, grid, locale, state)
+      await checkFonts(root, grid)
       const file = name + '.png'
       await expect(grid).toHaveScreenshot(file, {
         maxDiffPixels: 0,
@@ -1518,10 +1376,6 @@ for (const story of [
           await assertUnzoomedViewport(page)
           const root = page.locator('#storybook-root')
           const grid = root.getByRole(story === 'tree' ? 'treegrid' : 'grid')
-          if (name === 'grid-editable-light-comfortable-en') {
-            await checkEditing(page, grid, browserName)
-            await page.reload()
-          }
           await expect(root.locator('[data-theme]')).toHaveAttribute(
             'data-theme',
             theme,
@@ -1602,6 +1456,7 @@ for (const story of [
           await grid.hover()
           await page.mouse.wheel(-5000, -2000)
           await expect(last).not.toBeInViewport()
+          await settleScroll(grid)
           await expect(last).toBeAttached()
           await expect(grid).toHaveAttribute(
             'aria-activedescendant',
@@ -1609,12 +1464,23 @@ for (const story of [
           )
           await page.mouse.wheel(5000, 2000)
           await expect(last).toBeInViewport()
+          await settleScroll(grid)
           await page.keyboard.press('Control+Home')
           await page.keyboard.press('ArrowDown')
           await expect.poll(() => grid.evaluate((e) => e.scrollLeft)).toBe(0)
           await checkGrid(page, grid, name)
         })
       }
+
+storyTest('grid editing', async ({ page, browserName, storybook }) => {
+  await page.goto(
+    storybook +
+      '/iframe.html?viewMode=story&embed=true&id=ui-grid--editable&args=theme:light;density:comfortable;locale:en',
+  )
+  await assertUnzoomedViewport(page)
+  const grid = page.locator('#storybook-root').getByRole('grid')
+  await checkEditing(page, grid, browserName)
+})
 
 const ZOOM_WHEEL_EVENTS = [
   { ctrlKey: true, deltaX: 80 },
@@ -2495,196 +2361,6 @@ async function checkTimeline(
       if (originalViewport) await page.setViewportSize(originalViewport)
     }
     await expect(split).toHaveAttribute('aria-valuenow', '450')
-
-    // 7. Embedded Grid group row height uses --timeline-group-h (44 px) matching Timeline group row.
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en;grouped:true',
-    )
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const gGroup = document.querySelector(
-            'table[aria-label="Work items"] tbody tr[data-timeline-group]',
-          )
-          const tGroup = document.querySelector(
-            'table[aria-label="Plan Gantt"] tbody tr[data-timeline-group]',
-          )
-          if (!gGroup || !tGroup) return null
-          return {
-            gH: Math.round(gGroup.getBoundingClientRect().height),
-            tH: Math.round(tGroup.getBoundingClientRect().height),
-          }
-        }),
-      )
-      .toEqual({ gH: 44, tH: 44 })
-
-    // 8. Mode remount from initialMode:table -> Timeline reveals offscreen bar (X=560) & works with focus entry + wheel.
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en;initialMode:table',
-    )
-    await expect(root.getByRole('grid', { name: 'Work items' })).toBeVisible()
-    await expect(root.getByRole('grid', { name: 'Plan Gantt' })).toHaveCount(0)
-    const tableHeaderH = await page.evaluate(
-      () =>
-        document
-          .querySelector('table[aria-label="Work items"] thead')
-          ?.getBoundingClientRect().height ?? 0,
-    )
-    expect(tableHeaderH).toBe(36)
-
-    // Select row 6 (bar starts at day 14 = X 560) while in table mode, then switch to narrow Timeline.
-    const tableGrid = root.getByRole('grid', { name: 'Work items' })
-    await tableGrid.focus()
-    for (let step = 0; step < 6; step += 1)
-      await page.keyboard.press('ArrowDown')
-    await page.setViewportSize({ width: 420, height: 720 })
-    try {
-      await root.getByRole('tab', { name: 'Timeline', exact: true }).click()
-      await expect(
-        root.getByRole('tab', { name: 'Timeline', exact: true }),
-      ).toHaveAttribute('aria-selected', 'true')
-      await expect(root.getByRole('tabpanel')).toBeVisible()
-      await expect(root.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
-      const remountStrip = root.getByTestId('timeline-horizontal-strip')
-      // Active bar on row 6 (X=560) must be revealed inside the 420 px viewport automatically!
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const vp = document
-              .querySelector('[data-testid="timeline-viewport"]')
-              ?.getBoundingClientRect()
-            const table = document.querySelector(
-              'table[aria-label="Plan Gantt"]',
-            )
-            const activeId = table?.getAttribute('aria-activedescendant') ?? ''
-            const cell = activeId ? document.getElementById(activeId) : null
-            if (!vp || !cell) return false
-            const cRect = cell.getBoundingClientRect()
-            return cRect.left >= vp.left - 1 && cRect.left < vp.right - 20
-          }),
-        )
-        .toBe(true)
-      // Pan away manually, then Tab into Timeline -> onFocus reveals the active bar back into view.
-      await remountStrip.evaluate(
-        (el) =>
-          new Promise<void>((resolve) => {
-            if (el.scrollLeft === 0) {
-              resolve()
-              return
-            }
-            el.addEventListener(
-              'scroll',
-              () => {
-                resolve()
-              },
-              { once: true },
-            )
-            el.scrollLeft = 0
-          }),
-      )
-      await expect
-        .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
-        .toBe(0)
-      await root.getByRole('grid', { name: 'Plan Gantt' }).focus()
-      await expect
-        .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
-        .toBeGreaterThan(200)
-      // Wheel bridge continues working after remount.
-      await settleScroll(remountStrip)
-      const beforeWheel = await remountStrip.evaluate((el) => el.scrollLeft)
-      const vpBox = await root.getByTestId('timeline-viewport').boundingBox()
-      if (!vpBox) throw Error('Missing remounted viewport box')
-      await page.mouse.move(vpBox.x + 120, vpBox.y + 120)
-      await page.mouse.wheel(60, 0)
-      await expect
-        .poll(() => remountStrip.evaluate((el) => Math.round(el.scrollLeft)))
-        .toBe(Math.round(beforeWheel + 60))
-    } finally {
-      if (originalViewport) await page.setViewportSize(originalViewport)
-    }
-
-    await root.getByRole('tab', { name: 'Table + Timeline' }).click()
-    await expect(
-      root.getByRole('tab', { name: 'Table + Timeline' }),
-    ).toHaveAttribute('aria-selected', 'true')
-    await expect(root.getByText('18 F')).toBeVisible()
-    const splitHeaderH = await page.evaluate(
-      () =>
-        document
-          .querySelector('table[aria-label="Work items"] thead')
-          ?.getBoundingClientRect().height ?? 0,
-    )
-    expect(splitHeaderH).toBe(56)
-    const stripStyle = await page.evaluate(() => {
-      const stripRow = document.querySelector('[data-timeline-strip-row]')
-      const tStrip = document.querySelector(
-        '[data-testid="timeline-horizontal-strip"]',
-      )
-      const gStrip = document.querySelector(
-        '[data-testid="grid-horizontal-strip"]',
-      )
-      const scroll = document.querySelector('[data-testid="timeline-scroll"]')
-      if (!stripRow || !tStrip || !gStrip || !scroll) return null
-      const probe = document.createElement('div')
-      probe.style.minHeight = 'var(--timeline-strip-min)'
-      document.body.append(probe)
-      const stripMin = parseFloat(getComputedStyle(probe).minHeight)
-      probe.remove()
-      const hasThinScrollbarRule = (rules: CSSRuleList): boolean => {
-        for (const rule of Array.from(rules)) {
-          if (
-            rule instanceof CSSStyleRule &&
-            rule.selectorText
-              .split(',')
-              .some((sel) => sel.trim() === '[data-aster-scroll]') &&
-            rule.style.getPropertyValue('scrollbar-width').trim() === 'thin'
-          ) {
-            return true
-          }
-          if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) {
-            if (hasThinScrollbarRule(rule.cssRules)) return true
-          }
-        }
-        return false
-      }
-      let declaresThinScrollbar = false
-      for (const sheet of Array.from(document.styleSheets)) {
-        let rules: CSSRuleList | null = null
-        try {
-          rules = sheet.cssRules
-        } catch {
-          rules = null
-        }
-        if (rules && hasThinScrollbarRule(rules)) {
-          declaresThinScrollbar = true
-          break
-        }
-      }
-      const rowStyle = getComputedStyle(stripRow)
-      return {
-        height: stripRow.getBoundingClientRect().height,
-        stripMin,
-        borderTop: rowStyle.borderTopWidth,
-        borderBottom: rowStyle.borderBottomWidth,
-        tMatches: tStrip.matches('[data-aster-scroll]'),
-        gMatches: gStrip.matches('[data-aster-scroll]'),
-        vMatches: scroll.matches('[data-aster-scroll]'),
-        declaresThinScrollbar,
-      }
-    })
-    expect(stripStyle).not.toBeNull()
-    expect(stripStyle?.stripMin ?? 0).toBeGreaterThan(0)
-    expect(stripStyle?.height ?? 0).toBeGreaterThanOrEqual(
-      stripStyle?.stripMin ?? 1,
-    )
-    expect(stripStyle?.borderTop).toBe('1px')
-    expect(stripStyle?.borderBottom).toBe('0px')
-    expect(stripStyle?.tMatches).toBe(true)
-    expect(stripStyle?.gMatches).toBe(true)
-    expect(stripStyle?.vMatches).toBe(true)
-    expect(stripStyle?.declaresThinScrollbar).toBe(true)
   }
 
   if (name === 'timeline-people-schedule-dark-compact-en') {
@@ -2973,6 +2649,7 @@ async function checkTimeline(
     await expect
       .poll(() => strip.evaluate((el) => Math.round(el.scrollLeft)))
       .toBe(250)
+    await settleScroll(scroller)
     // (e) Dispatched Ctrl/Meta+wheel zoom gestures on timeline surface leave both strips unchanged and scrollTop matching native probe.
     await assertZoomWheelIgnored(page, viewport)
     // (f) Strip-origin wheel never reaches the pane bridge (sibling DOM isolation).
@@ -3012,97 +2689,6 @@ async function checkTimeline(
       return rect.left >= vp.left - 1 && rect.right > vp.left + 32
     })
     expect(upperVisible).toBe(true)
-
-    // 5. Tall 15-sub-lane row vertical sub-lane reveal on End and Enter.
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;tallLane:true',
-    )
-    const tallTable = root.getByRole('grid', { name: '人员排期' })
-    const tallScroller = root.getByTestId('timeline-scroll')
-    await expect(
-      tallTable.locator('[data-timeline-bar]').nth(14),
-    ).toBeAttached()
-    await tallTable.focus()
-    await page.keyboard.press('End')
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const scroll = document.querySelector(
-            '[data-testid="timeline-scroll"]',
-          )
-          const head = document.querySelector(
-            '[data-timeline-viewport] [data-timeline-header]',
-          )
-          const table = document.querySelector('table[role="grid"]')
-          const activeId = table?.getAttribute('aria-activedescendant') ?? ''
-          const cell = activeId ? document.getElementById(activeId) : null
-          if (!scroll || !head || !cell) return false
-          const sRect = scroll.getBoundingClientRect()
-          const hRect = head.getBoundingClientRect()
-          const cRect = cell.getBoundingClientRect()
-          return (
-            scroll.scrollTop > 0 &&
-            cRect.top >= hRect.bottom - 1 &&
-            cRect.bottom <= sRect.bottom + 1
-          )
-        }),
-      )
-      .toBe(true)
-    // Scroll back to top manually, then press Enter -> sub-lane 14 reveals vertically before opening card!
-    await tallScroller.evaluate(
-      (el) =>
-        new Promise<void>((resolve) => {
-          if (el.scrollTop === 0) {
-            resolve()
-            return
-          }
-          el.addEventListener(
-            'scroll',
-            () => {
-              resolve()
-            },
-            { once: true },
-          )
-          el.scrollTop = 0
-        }),
-    )
-    await expect.poll(() => tallScroller.evaluate((el) => el.scrollTop)).toBe(0)
-    await page.keyboard.press('Enter')
-    await expect(root.getByRole('dialog')).toBeVisible()
-    await expect
-      .poll(() => tallScroller.evaluate((el) => el.scrollTop))
-      .toBeGreaterThan(0)
-    await page.keyboard.press('Escape')
-
-    // 6. Middle Today centering (2027-01-15, x = 1820).
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;todayPreset:middle',
-    )
-    const middleStrip = root.getByTestId('timeline-horizontal-strip')
-    const middleViewport = root.getByTestId('timeline-viewport')
-    await expect(middleStrip).toBeVisible()
-    await root.getByRole('button', { name: '今天' }).click()
-    await expect
-      .poll(async () => {
-        const vpWidth = await middleViewport.evaluate((el) => el.clientWidth)
-        const scrollLeft = await middleStrip.evaluate((el) => el.scrollLeft)
-        const expected = Math.round(45 * 40 + 20 - vpWidth / 2)
-        return Math.abs(scrollLeft - expected) <= 2 && scrollLeft > 500
-      })
-      .toBe(true)
-
-    // 7. Out-of-range Today disables Today button and omits Today line.
-    for (const preset of ['before-range', 'after-range'] as const) {
-      await page.goto(
-        storybook +
-          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;todayPreset:' +
-          preset,
-      )
-      await expect(root.getByRole('button', { name: '今天' })).toBeDisabled()
-      await expect(root.locator('[data-timeline-today]')).toHaveCount(0)
-    }
   }
 
   if (name === 'timeline-scales-year-light-compact-en') {
@@ -3202,6 +2788,7 @@ async function checkTimeline(
     ).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(timeline).toBeFocused()
+    await expect(root.getByRole('dialog')).toHaveCount(0)
 
     await page.mouse.click(cBox.x + cBox.width / 2, cBox.y + cBox.height / 2)
     await root
@@ -3213,6 +2800,7 @@ async function checkTimeline(
     ).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(timeline).toBeFocused()
+    await expect(root.getByRole('dialog')).toHaveCount(0)
 
     // Direct Enter on clustered item s0-d11 MUST open its detail card, not the chooser.
     await page.keyboard.press('Enter')
@@ -3334,6 +2922,297 @@ for (const story of [
           await checkTimeline(page, root, name, storybook)
         })
       }
+
+storyTest('timeline plan gantt modes', async ({ page, storybook }) => {
+  const root = page.locator('#storybook-root')
+  const originalViewport = page.viewportSize()
+
+  // Embedded Grid group row height uses --timeline-group-h (44 px) matching Timeline group row.
+  await page.goto(
+    storybook +
+      '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en;grouped:true',
+  )
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const gGroup = document.querySelector(
+          'table[aria-label="Work items"] tbody tr[data-timeline-group]',
+        )
+        const tGroup = document.querySelector(
+          'table[aria-label="Plan Gantt"] tbody tr[data-timeline-group]',
+        )
+        if (!gGroup || !tGroup) return null
+        return {
+          gH: Math.round(gGroup.getBoundingClientRect().height),
+          tH: Math.round(tGroup.getBoundingClientRect().height),
+        }
+      }),
+    )
+    .toEqual({ gH: 44, tH: 44 })
+
+  // Mode remount from initialMode:table -> Timeline reveals offscreen bar (X=560) & works with focus entry + wheel.
+  await page.goto(
+    storybook +
+      '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en;initialMode:table',
+  )
+  await expect(root.getByRole('grid', { name: 'Work items' })).toBeVisible()
+  await expect(root.getByRole('grid', { name: 'Plan Gantt' })).toHaveCount(0)
+  const tableHeaderH = await page.evaluate(
+    () =>
+      document
+        .querySelector('table[aria-label="Work items"] thead')
+        ?.getBoundingClientRect().height ?? 0,
+  )
+  expect(tableHeaderH).toBe(36)
+
+  // Select row 6 (bar starts at day 14 = X 560) while in table mode, then switch to narrow Timeline.
+  const tableGrid = root.getByRole('grid', { name: 'Work items' })
+  await tableGrid.focus()
+  for (let step = 0; step < 6; step += 1) await page.keyboard.press('ArrowDown')
+  await page.setViewportSize({ width: 420, height: 720 })
+  try {
+    await root.getByRole('tab', { name: 'Timeline', exact: true }).click()
+    await expect(
+      root.getByRole('tab', { name: 'Timeline', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await expect(root.getByRole('tabpanel')).toBeVisible()
+    await expect(root.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
+    const remountStrip = root.getByTestId('timeline-horizontal-strip')
+    // Active bar on row 6 (X=560) must be revealed inside the 420 px viewport automatically!
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const vp = document
+            .querySelector('[data-testid="timeline-viewport"]')
+            ?.getBoundingClientRect()
+          const table = document.querySelector('table[aria-label="Plan Gantt"]')
+          const activeId = table?.getAttribute('aria-activedescendant') ?? ''
+          const cell = activeId ? document.getElementById(activeId) : null
+          if (!vp || !cell) return false
+          const cRect = cell.getBoundingClientRect()
+          return cRect.left >= vp.left - 1 && cRect.left < vp.right - 20
+        }),
+      )
+      .toBe(true)
+    // Pan away manually, then Tab into Timeline -> onFocus reveals the active bar back into view.
+    await remountStrip.evaluate(
+      (el) =>
+        new Promise<void>((resolve) => {
+          if (el.scrollLeft === 0) {
+            resolve()
+            return
+          }
+          el.addEventListener(
+            'scroll',
+            () => {
+              resolve()
+            },
+            { once: true },
+          )
+          el.scrollLeft = 0
+        }),
+    )
+    await expect
+      .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
+      .toBe(0)
+    await root.getByRole('grid', { name: 'Plan Gantt' }).focus()
+    await expect
+      .poll(() => remountStrip.evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(200)
+    // Wheel bridge continues working after remount.
+    await settleScroll(remountStrip)
+    const beforeWheel = await remountStrip.evaluate((el) => el.scrollLeft)
+    const vpBox = await root.getByTestId('timeline-viewport').boundingBox()
+    if (!vpBox) throw Error('Missing remounted viewport box')
+    await page.mouse.move(vpBox.x + 120, vpBox.y + 120)
+    await page.mouse.wheel(60, 0)
+    await expect
+      .poll(() => remountStrip.evaluate((el) => Math.round(el.scrollLeft)))
+      .toBe(Math.round(beforeWheel + 60))
+  } finally {
+    if (originalViewport) await page.setViewportSize(originalViewport)
+  }
+
+  await root.getByRole('tab', { name: 'Table + Timeline' }).click()
+  await expect(
+    root.getByRole('tab', { name: 'Table + Timeline' }),
+  ).toHaveAttribute('aria-selected', 'true')
+  await expect(root.getByText('18 F')).toBeVisible()
+  const splitHeaderH = await page.evaluate(
+    () =>
+      document
+        .querySelector('table[aria-label="Work items"] thead')
+        ?.getBoundingClientRect().height ?? 0,
+  )
+  expect(splitHeaderH).toBe(56)
+  const stripStyle = await page.evaluate(() => {
+    const stripRow = document.querySelector('[data-timeline-strip-row]')
+    const tStrip = document.querySelector(
+      '[data-testid="timeline-horizontal-strip"]',
+    )
+    const gStrip = document.querySelector(
+      '[data-testid="grid-horizontal-strip"]',
+    )
+    const scroll = document.querySelector('[data-testid="timeline-scroll"]')
+    if (!stripRow || !tStrip || !gStrip || !scroll) return null
+    const probe = document.createElement('div')
+    probe.style.minHeight = 'var(--timeline-strip-min)'
+    document.body.append(probe)
+    const stripMin = parseFloat(getComputedStyle(probe).minHeight)
+    probe.remove()
+    const hasThinScrollbarRule = (rules: CSSRuleList): boolean => {
+      for (const rule of Array.from(rules)) {
+        if (
+          rule instanceof CSSStyleRule &&
+          rule.selectorText
+            .split(',')
+            .some((sel) => sel.trim() === '[data-aster-scroll]') &&
+          rule.style.getPropertyValue('scrollbar-width').trim() === 'thin'
+        ) {
+          return true
+        }
+        if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) {
+          if (hasThinScrollbarRule(rule.cssRules)) return true
+        }
+      }
+      return false
+    }
+    let declaresThinScrollbar = false
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList | null = null
+      try {
+        rules = sheet.cssRules
+      } catch {
+        rules = null
+      }
+      if (rules && hasThinScrollbarRule(rules)) {
+        declaresThinScrollbar = true
+        break
+      }
+    }
+    const rowStyle = getComputedStyle(stripRow)
+    return {
+      height: stripRow.getBoundingClientRect().height,
+      stripMin,
+      borderTop: rowStyle.borderTopWidth,
+      borderBottom: rowStyle.borderBottomWidth,
+      tMatches: tStrip.matches('[data-aster-scroll]'),
+      gMatches: gStrip.matches('[data-aster-scroll]'),
+      vMatches: scroll.matches('[data-aster-scroll]'),
+      declaresThinScrollbar,
+    }
+  })
+  expect(stripStyle).not.toBeNull()
+  expect(stripStyle?.stripMin ?? 0).toBeGreaterThan(0)
+  expect(stripStyle?.height ?? 0).toBeGreaterThanOrEqual(
+    stripStyle?.stripMin ?? 1,
+  )
+  expect(stripStyle?.borderTop).toBe('1px')
+  expect(stripStyle?.borderBottom).toBe('0px')
+  expect(stripStyle?.tMatches).toBe(true)
+  expect(stripStyle?.gMatches).toBe(true)
+  expect(stripStyle?.vMatches).toBe(true)
+  expect(stripStyle?.declaresThinScrollbar).toBe(true)
+  await assertUnzoomedViewport(page)
+})
+
+storyTest('timeline people schedule tall lane', async ({ page, storybook }) => {
+  const root = page.locator('#storybook-root')
+  await page.goto(
+    storybook +
+      '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;tallLane:true',
+  )
+  const tallTable = root.getByRole('grid', { name: '人员排期' })
+  const tallScroller = root.getByTestId('timeline-scroll')
+  await expect(tallTable.locator('[data-timeline-bar]').nth(14)).toBeAttached()
+  await tallTable.focus()
+  await page.keyboard.press('End')
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scroll = document.querySelector('[data-testid="timeline-scroll"]')
+        const head = document.querySelector(
+          '[data-timeline-viewport] [data-timeline-header]',
+        )
+        const table = document.querySelector('table[role="grid"]')
+        const activeId = table?.getAttribute('aria-activedescendant') ?? ''
+        const cell = activeId ? document.getElementById(activeId) : null
+        if (!scroll || !head || !cell) return false
+        const sRect = scroll.getBoundingClientRect()
+        const hRect = head.getBoundingClientRect()
+        const cRect = cell.getBoundingClientRect()
+        return (
+          scroll.scrollTop > 0 &&
+          cRect.top >= hRect.bottom - 1 &&
+          cRect.bottom <= sRect.bottom + 1
+        )
+      }),
+    )
+    .toBe(true)
+  // Scroll back to top manually, then press Enter -> sub-lane 14 reveals vertically before opening card!
+  await tallScroller.evaluate(
+    (el) =>
+      new Promise<void>((resolve) => {
+        if (el.scrollTop === 0) {
+          resolve()
+          return
+        }
+        el.addEventListener(
+          'scroll',
+          () => {
+            resolve()
+          },
+          { once: true },
+        )
+        el.scrollTop = 0
+      }),
+  )
+  await expect.poll(() => tallScroller.evaluate((el) => el.scrollTop)).toBe(0)
+  await page.keyboard.press('Enter')
+  await expect(root.getByRole('dialog')).toBeVisible()
+  await expect
+    .poll(() => tallScroller.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await assertUnzoomedViewport(page)
+})
+
+storyTest(
+  'timeline people schedule today presets',
+  async ({ page, storybook }) => {
+    const root = page.locator('#storybook-root')
+
+    // Middle Today centering (2027-01-15, x = 1820).
+    await page.goto(
+      storybook +
+        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;todayPreset:middle',
+    )
+    const middleStrip = root.getByTestId('timeline-horizontal-strip')
+    const middleViewport = root.getByTestId('timeline-viewport')
+    await expect(middleStrip).toBeVisible()
+    await root.getByRole('button', { name: '今天' }).click()
+    await expect
+      .poll(async () => {
+        const vpWidth = await middleViewport.evaluate((el) => el.clientWidth)
+        const scrollLeft = await middleStrip.evaluate((el) => el.scrollLeft)
+        const expected = Math.round(45 * 40 + 20 - vpWidth / 2)
+        return Math.abs(scrollLeft - expected) <= 2 && scrollLeft > 500
+      })
+      .toBe(true)
+
+    // Out-of-range Today disables Today button and omits Today line.
+    for (const preset of ['before-range', 'after-range'] as const) {
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:zh-CN;todayPreset:' +
+          preset,
+      )
+      await expect(root.getByRole('button', { name: '今天' })).toBeDisabled()
+      await expect(root.locator('[data-timeline-today]')).toHaveCount(0)
+    }
+    await assertUnzoomedViewport(page)
+  },
+)
 
 function everyTimeToken(raw: string, expected: string): boolean {
   const parts = raw.split(/,(?![^(]*\))/).map((item) => item.trim())
@@ -3588,6 +3467,7 @@ storyTest.describe(() => {
           storybook,
           view,
         )
+        await page.evaluate(() => document.fonts.ready)
         await settleScroll(vertical)
         await takeRowCalls(page)
         await grid.focus()
@@ -3636,6 +3516,7 @@ storyTest.describe(() => {
           })
           const rows = grid.locator('tbody tr[data-index]')
           await expect(rows.nth(2)).toBeVisible()
+          await page.evaluate(() => document.fonts.ready)
           const vertical = timeline ? page.getByTestId('timeline-scroll') : grid
           const horizontal = timeline
             ? page.getByTestId('timeline-horizontal-strip')
@@ -3735,6 +3616,7 @@ storyTest.describe(() => {
       await expect(checkbox).toBeVisible()
       await expect(checkbox).toBeInViewport()
       await expect(selected).toHaveCount(0)
+      await page.evaluate(() => document.fonts.ready)
       await settleScroll(page.getByTestId('timeline-scroll'))
       await takeRowCalls(page)
       await checkbox.click()
@@ -3947,6 +3829,7 @@ storyTest.describe(() => {
               .toBeGreaterThan(0)
             await expect(hint).toBeHidden()
           }
+          await settleScroll(scroller)
         }
 
         await page.mouse.move(0, 0)
@@ -4213,28 +4096,62 @@ storyTest.describe(() => {
     },
   )
 
-  storyTest('motion @smoke', async ({ page, browserName, storybook }) => {
-    await installScrollRecorder(page)
+  storyTest(
+    'motion preference and touch @smoke',
+    async ({ page, browserName, storybook }) => {
+      // Live usePrefersReducedMotion subscription via matchMedia('change').
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
+      )
+      const motionStatus = page.getByRole('status')
+      await expect(motionStatus).toHaveText('Standard motion')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(motionStatus).toHaveText('Reduced motion')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await expect(motionStatus).toHaveText('Standard motion')
 
-    // 1. Live usePrefersReducedMotion subscription via matchMedia('change').
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
-    )
-    const motionStatus = page.getByRole('status')
-    await expect(motionStatus).toHaveText('Standard motion')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(motionStatus).toHaveText('Reduced motion')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await expect(motionStatus).toHaveText('Standard motion')
+      // Touch / coarse pointer device check: header menu trigger rests visible (opacity 1) without hover.
+      if (browserName !== 'firefox') {
+        const touchContext = await page
+          .context()
+          .browser()
+          ?.newContext({
+            hasTouch: true,
+            isMobile: true,
+            viewport: { width: 800, height: 600 },
+          })
+        if (!touchContext)
+          throw Error('Missing browser instance for touch probe')
+        try {
+          const touchPage = await touchContext.newPage()
+          await touchPage.goto(
+            storybook +
+              '/iframe.html?viewMode=story&embed=true&id=ui-grid--work-items&args=theme:light;density:comfortable;locale:en',
+          )
+          const touchTrigger = touchPage
+            .locator('[data-grid-menu-trigger]')
+            .first()
+          await expect(touchTrigger).toBeVisible()
+          await expect(touchTrigger).toHaveCSS('opacity', '1')
+        } finally {
+          await touchContext.close()
+        }
+      }
+    },
+  )
 
-    // 2. Grid chrome tokens (chevron, sort arrow, header trigger, resize handle) + data-surface scroll check.
+  storyTest('motion grid @smoke', async ({ page, storybook }) => {
+    // Grid chrome tokens (chevron, sort arrow, header trigger, resize handle) + data-surface scroll check.
     await page.goto(
       storybook +
         '/iframe.html?viewMode=story&embed=true&id=ui-grid--grouped&args=theme:light;density:comfortable;locale:en',
     )
     const groupedGrid = page.getByRole('grid')
     await expect(groupedGrid).toBeVisible()
+    await expect(
+      groupedGrid.locator('[data-grid-chevron]').first(),
+    ).toBeVisible()
     const tokens = await readMotionTokens(page)
     await page.mouse.move(0, 0)
     const gridMotion = await page.evaluate(() => {
@@ -4306,33 +4223,6 @@ storyTest.describe(() => {
       })
     expect(collapsedChevronRotate).toBe('none')
 
-    // Touch / coarse pointer device check: header menu trigger rests visible (opacity 1) without hover.
-    if (browserName !== 'firefox') {
-      const touchContext = await page
-        .context()
-        .browser()
-        ?.newContext({
-          hasTouch: true,
-          isMobile: true,
-          viewport: { width: 800, height: 600 },
-        })
-      if (!touchContext) throw Error('Missing browser instance for touch probe')
-      try {
-        const touchPage = await touchContext.newPage()
-        await touchPage.goto(
-          storybook +
-            '/iframe.html?viewMode=story&embed=true&id=ui-grid--work-items&args=theme:light;density:comfortable;locale:en',
-        )
-        const touchTrigger = touchPage
-          .locator('[data-grid-menu-trigger]')
-          .first()
-        await expect(touchTrigger).toBeVisible()
-        await expect(touchTrigger).toHaveCSS('opacity', '1')
-      } finally {
-        await touchContext.close()
-      }
-    }
-
     // Data-surface check on Grid (10k rows): 0s transition-duration and zero animations inside rows/cells during scroll.
     await page.goto(
       storybook +
@@ -4374,13 +4264,16 @@ storyTest.describe(() => {
       return { badDurations, badAnimations }
     })
     expect(gridDataSurface).toEqual({ badDurations: [], badAnimations: [] })
+  })
 
-    // 3. Timeline chrome tokens (split separator, segmented tabs indicator), hover-intent (< 250ms), and data-surface scroll check.
+  storyTest('motion timeline chrome @smoke', async ({ page, storybook }) => {
+    // Timeline chrome tokens (split separator, segmented tabs indicator), hover-intent (< 250ms), and indicator alignment.
     await page.goto(
       storybook +
         '/iframe.html?viewMode=story&embed=true&id=ui-timeline--plan-gantt&args=theme:light;density:comfortable;locale:en',
     )
     await expect(page.getByRole('grid', { name: 'Plan Gantt' })).toBeVisible()
+    const tokens = await readMotionTokens(page)
     await page.mouse.move(0, 0)
     const timelineChrome = await page.evaluate(() => {
       const sep = document.querySelector('[data-split-separator]')
@@ -4472,6 +4365,7 @@ storyTest.describe(() => {
           host.__hoverSample = sample
           el.removeEventListener('mouseenter', onPointer)
           el.removeEventListener('mousemove', onPointer)
+          el.removeEventListener('transitionrun', onPointer)
           return sample
         }
         const onPointer = () => {
@@ -4481,21 +4375,25 @@ storyTest.describe(() => {
         host.__captureHover = capture
         el.addEventListener('mouseenter', onPointer, { passive: true })
         el.addEventListener('mousemove', onPointer, { passive: true })
+        el.addEventListener('transitionrun', onPointer, { passive: true })
       },
       { delayMs: tokens.delayIntentMs, durationMs: tokens.durationFastMs },
     )
     await splitSep.hover()
-    const hoverIntent = await splitSep.evaluate((el) => {
-      const host = el as HTMLElement & {
-        __captureHover?: () => {
-          readonly delay: number
-          readonly duration: number
-          readonly beforeDelayAlpha: number
-          readonly finalAlpha: number
-        } | null
-      }
-      return host.__captureHover ? host.__captureHover() : null
-    })
+    const readHoverIntent = () =>
+      splitSep.evaluate((el) => {
+        const host = el as HTMLElement & {
+          __captureHover?: () => {
+            readonly delay: number
+            readonly duration: number
+            readonly beforeDelayAlpha: number
+            readonly finalAlpha: number
+          } | null
+        }
+        return host.__captureHover ? host.__captureHover() : null
+      })
+    await expect.poll(readHoverIntent).not.toBeNull()
+    const hoverIntent = await readHoverIntent()
     await page.mouse.move(0, 0)
     const restedAlpha = await splitSep.evaluate((el) => {
       for (const anim of el.getAnimations()) anim.cancel()
@@ -4546,178 +4444,199 @@ storyTest.describe(() => {
     const timelineTab = page.getByRole('tab', { name: 'Timeline', exact: true })
     await timelineTab.click()
     await expect(timelineTab).toHaveAttribute('aria-selected', 'true')
-    const indicatorAligned = await page.evaluate(() => {
-      const indEl = document.querySelector('[data-tabs-indicator]')
-      const activeEl = document.querySelector(
-        '[role="tab"][aria-selected="true"]',
-      )
-      if (!indEl || !activeEl) return false
-      for (const anim of indEl.getAnimations()) anim.finish()
-      const ind = indEl.getBoundingClientRect()
-      const active = activeEl.getBoundingClientRect()
-      return (
-        Math.abs(ind.left - active.left) <= 1 &&
-        Math.abs(ind.width - active.width) <= 1
-      )
-    })
-    expect(indicatorAligned).toBe(true)
-
-    // Data-surface check on Timeline lanes & bars while scrolling vertically and horizontally.
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
-    )
-    await expect(
-      page.getByRole('grid', { name: 'People schedule' }),
-    ).toBeVisible()
-    await page.mouse.move(0, 0)
-    const timelineDataSurface = await page.evaluate(async () => {
-      const scroller = document.querySelector('[data-testid="timeline-scroll"]')
-      const strip = document.querySelector(
-        '[data-testid="timeline-horizontal-strip"]',
-      )
-      if (!(scroller instanceof HTMLElement) || !(strip instanceof HTMLElement))
-        return null
-      const waitFrame = () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => {
-            resolve()
-          })
-        })
-      const badDurations: string[] = []
-      const badAnimations: string[] = []
-      const selector =
-        '[data-timeline-row], [data-lane-header], [data-timeline-bar], [data-timeline-bar-face]'
-      for (const [top, left] of [
-        [0, 0],
-        [240, 200],
-        [960, 640],
-        [0, 0],
-      ] as const) {
-        scroller.scrollTop = top
-        strip.scrollLeft = left
-        await waitFrame()
-        for (const el of document.querySelectorAll(selector)) {
-          const dur = getComputedStyle(el).transitionDuration
-          if (dur !== '0s') badDurations.push(el.localName + ':' + dur)
-        }
-        for (const anim of document.getAnimations()) {
-          const target =
-            anim.effect instanceof KeyframeEffect ? anim.effect.target : null
-          if (target instanceof Element && target.closest(selector))
-            badAnimations.push(target.localName)
-        }
-      }
-      return { badDurations, badAnimations }
-    })
-    expect(timelineDataSurface).toEqual({ badDurations: [], badAnimations: [] })
-
-    // 4. Smooth navigation contract in no-preference: Today button & cluster chooser call scrollTo with behavior: 'smooth' and exact left,
-    // while keyboard focus reveal never uses 'smooth'.
-    const middleStrip = page.getByTestId('timeline-horizontal-strip')
-    const vpWidth = await page
-      .getByTestId('timeline-viewport')
-      .evaluate((el) => el.clientWidth)
-    const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
-    await clearScrollCalls(page)
-    await page.getByRole('button', { name: 'Today' }).click()
     await expect
-      .poll(() => middleStrip.evaluate((el) => el.scrollLeft))
-      .toBe(expectedTodayLeft)
-    await flushScrollObservers(page)
-    const todayCalls = await readScrollCalls(page)
-    expect(
-      todayCalls.filter((call) => call.options.behavior === 'smooth'),
-    ).toEqual([
-      {
+      .poll(() =>
+        page.evaluate(() => {
+          const indEl = document.querySelector('[data-tabs-indicator]')
+          const activeEl = document.querySelector(
+            '[role="tab"][aria-selected="true"]',
+          )
+          if (!indEl || !activeEl) return false
+          for (const anim of indEl.getAnimations()) anim.finish()
+          const ind = indEl.getBoundingClientRect()
+          const active = activeEl.getBoundingClientRect()
+          return (
+            Math.abs(ind.left - active.left) <= 1 &&
+            Math.abs(ind.width - active.width) <= 1
+          )
+        }),
+      )
+      .toBe(true)
+  })
+
+  storyTest(
+    'motion timeline navigation @smoke',
+    async ({ page, storybook }) => {
+      await installScrollRecorder(page)
+
+      // Data-surface check on Timeline lanes & bars while scrolling vertically and horizontally.
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
+      )
+      await expect(
+        page.getByRole('grid', { name: 'People schedule' }),
+      ).toBeVisible()
+      await page.mouse.move(0, 0)
+      const timelineDataSurface = await page.evaluate(async () => {
+        const scroller = document.querySelector(
+          '[data-testid="timeline-scroll"]',
+        )
+        const strip = document.querySelector(
+          '[data-testid="timeline-horizontal-strip"]',
+        )
+        if (
+          !(scroller instanceof HTMLElement) ||
+          !(strip instanceof HTMLElement)
+        )
+          return null
+        const waitFrame = () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => {
+              resolve()
+            })
+          })
+        const badDurations: string[] = []
+        const badAnimations: string[] = []
+        const selector =
+          '[data-timeline-row], [data-lane-header], [data-timeline-bar], [data-timeline-bar-face]'
+        for (const [top, left] of [
+          [0, 0],
+          [240, 200],
+          [960, 640],
+          [0, 0],
+        ] as const) {
+          scroller.scrollTop = top
+          strip.scrollLeft = left
+          await waitFrame()
+          for (const el of document.querySelectorAll(selector)) {
+            const dur = getComputedStyle(el).transitionDuration
+            if (dur !== '0s') badDurations.push(el.localName + ':' + dur)
+          }
+          for (const anim of document.getAnimations()) {
+            const target =
+              anim.effect instanceof KeyframeEffect ? anim.effect.target : null
+            if (target instanceof Element && target.closest(selector))
+              badAnimations.push(target.localName)
+          }
+        }
+        return { badDurations, badAnimations }
+      })
+      expect(timelineDataSurface).toEqual({
+        badDurations: [],
+        badAnimations: [],
+      })
+
+      // Smooth navigation contract in no-preference: Today button & cluster chooser call scrollTo with behavior: 'smooth' and exact left,
+      // while keyboard focus reveal never uses 'smooth'.
+      const middleStrip = page.getByTestId('timeline-horizontal-strip')
+      const vpWidth = await page
+        .getByTestId('timeline-viewport')
+        .evaluate((el) => el.clientWidth)
+      const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
+      await clearScrollCalls(page)
+      await page.getByRole('button', { name: 'Today' }).click()
+      await expect
+        .poll(() => middleStrip.evaluate((el) => el.scrollLeft))
+        .toBe(expectedTodayLeft)
+      await flushScrollObservers(page)
+      const todayCalls = await readScrollCalls(page)
+      expect(
+        todayCalls.filter((call) => call.options.behavior === 'smooth'),
+      ).toEqual([
+        {
+          target: 'timeline-horizontal-strip',
+          options: { left: expectedTodayLeft, behavior: 'smooth' },
+        },
+      ])
+      expect(todayCalls[0]).toEqual({
         target: 'timeline-horizontal-strip',
         options: { left: expectedTodayLeft, behavior: 'smooth' },
-      },
-    ])
-    expect(todayCalls[0]).toEqual({
-      target: 'timeline-horizontal-strip',
-      options: { left: expectedTodayLeft, behavior: 'smooth' },
-    })
-    expect(
-      todayCalls.every(
-        (call) =>
-          call.target === 'timeline-horizontal-strip' &&
-          call.options.left === expectedTodayLeft,
-      ),
-    ).toBe(true)
+      })
+      expect(
+        todayCalls.every(
+          (call) =>
+            call.target === 'timeline-horizontal-strip' &&
+            call.options.left === expectedTodayLeft,
+        ),
+      ).toBe(true)
 
-    // Keyboard reveal in no-preference MUST stay instant (records no 'smooth' call): active bar is p0-a (x = 80..360), currently offscreen left.
-    const peopleTable = page.getByRole('grid', { name: 'People schedule' })
-    await clearScrollCalls(page)
-    await peopleTable.focus()
-    const keyboardCalls = await readScrollCalls(page)
-    expect(keyboardCalls.length).toBeGreaterThan(0)
-    expect(
-      keyboardCalls.some((call) => call.options.behavior === 'smooth'),
-    ).toBe(false)
-    expect(keyboardCalls).toEqual([
-      {
-        target: 'timeline-horizontal-strip',
-        options: { left: 80, behavior: 'auto' },
-      },
-    ])
-    expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
+      // Keyboard reveal in no-preference MUST stay instant (records no 'smooth' call): active bar is p0-a (x = 80..360), currently offscreen left.
+      const peopleTable = page.getByRole('grid', { name: 'People schedule' })
+      await clearScrollCalls(page)
+      await peopleTable.focus()
+      const keyboardCalls = await readScrollCalls(page)
+      expect(keyboardCalls.length).toBeGreaterThan(0)
+      expect(
+        keyboardCalls.some((call) => call.options.behavior === 'smooth'),
+      ).toBe(false)
+      expect(keyboardCalls).toEqual([
+        {
+          target: 'timeline-horizontal-strip',
+          options: { left: 80, behavior: 'auto' },
+        },
+      ])
+      expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
 
-    // Cluster chooser pick on scrollable Week scale (lane 1 milestones at center 430 -> smooth scroll from 0).
-    await page.setViewportSize({ width: 800, height: 600 })
-    await page.goto(
-      storybook +
-        '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
-    )
-    const scalesStrip = page.getByTestId('timeline-horizontal-strip')
-    await expect(scalesStrip).toBeVisible()
-    const scalesVpWidth = await page
-      .getByTestId('timeline-viewport')
-      .evaluate((el) => el.clientWidth)
-    const expectedClusterTarget = Math.max(
-      0,
-      Math.round(21 * 20 + 10 - scalesVpWidth / 2),
-    )
-    expect(expectedClusterTarget).toBeGreaterThan(80)
-    await page
-      .locator('[data-timeline-row][data-index="1"]')
-      .getByRole('button', { name: '2 overlapping items' })
-      .click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await clearScrollCalls(page)
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Review team permissions/ })
-      .click()
-    await expect
-      .poll(() => scalesStrip.evaluate((el) => el.scrollLeft))
-      .toBe(expectedClusterTarget)
-    await flushScrollObservers(page)
-    const clusterCalls = await readScrollCalls(page)
-    expect(
-      clusterCalls.filter((call) => call.options.behavior === 'smooth'),
-    ).toEqual([
-      {
+      // Cluster chooser pick on scrollable Week scale (lane 1 milestones at center 430 -> smooth scroll from 0).
+      await page.setViewportSize({ width: 800, height: 600 })
+      await page.goto(
+        storybook +
+          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
+      )
+      const scalesStrip = page.getByTestId('timeline-horizontal-strip')
+      await expect(scalesStrip).toBeVisible()
+      const scalesVpWidth = await page
+        .getByTestId('timeline-viewport')
+        .evaluate((el) => el.clientWidth)
+      const expectedClusterTarget = Math.max(
+        0,
+        Math.round(21 * 20 + 10 - scalesVpWidth / 2),
+      )
+      expect(expectedClusterTarget).toBeGreaterThan(80)
+      await page
+        .locator('[data-timeline-row][data-index="1"]')
+        .getByRole('button', { name: '2 overlapping items' })
+        .click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await clearScrollCalls(page)
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /Review team permissions/ })
+        .click()
+      await expect
+        .poll(() => scalesStrip.evaluate((el) => el.scrollLeft))
+        .toBe(expectedClusterTarget)
+      await flushScrollObservers(page)
+      const clusterCalls = await readScrollCalls(page)
+      expect(
+        clusterCalls.filter((call) => call.options.behavior === 'smooth'),
+      ).toEqual([
+        {
+          target: 'timeline-horizontal-strip',
+          options: { left: expectedClusterTarget, behavior: 'smooth' },
+        },
+      ])
+      expect(clusterCalls[0]).toEqual({
         target: 'timeline-horizontal-strip',
         options: { left: expectedClusterTarget, behavior: 'smooth' },
-      },
-    ])
-    expect(clusterCalls[0]).toEqual({
-      target: 'timeline-horizontal-strip',
-      options: { left: expectedClusterTarget, behavior: 'smooth' },
-    })
-    expect(
-      clusterCalls.every(
-        (call) =>
-          call.target === 'timeline-horizontal-strip' &&
-          call.options.left === expectedClusterTarget,
-      ),
-    ).toBe(true)
+      })
+      expect(
+        clusterCalls.every(
+          (call) =>
+            call.target === 'timeline-horizontal-strip' &&
+            call.options.left === expectedClusterTarget,
+        ),
+      ).toBe(true)
+    },
+  )
 
-    // 5. Skeleton pulse & overlay entry transitions in no-preference.
+  storyTest('motion overlays @smoke', async ({ page, storybook }) => {
+    // Skeleton pulse & overlay entry transitions in no-preference.
     await page.goto(
       storybook + '/iframe.html?viewMode=story&embed=true&id=ui-skeleton--all',
     )
+    const tokens = await readMotionTokens(page)
     const skeletonAnim = await page
       .locator('section[aria-busy="true"] [aria-hidden="true"]')
       .first()
@@ -4750,21 +4669,22 @@ storyTest.describe(() => {
   storyTest.describe(() => {
     storyTest.use({ reducedMotion: 'reduce' })
 
-    storyTest('motion-reduce @smoke', async ({ page, storybook }) => {
-      await installScrollRecorder(page)
-
+    storyTest('motion-reduce chrome @smoke', async ({ page, storybook }) => {
       await page.goto(
         storybook +
           '/iframe.html?viewMode=story&embed=true&id=ui-tabs--reduced-motion',
       )
       await expect(page.getByRole('status')).toHaveText('Reduced motion')
-      const reducedTokens = await readMotionTokens(page)
 
       await page.goto(
         storybook +
           '/iframe.html?viewMode=story&embed=true&id=ui-grid--grouped&args=theme:light;density:comfortable;locale:en',
       )
-      await expect(page.getByRole('grid')).toBeVisible()
+      const groupedGrid = page.getByRole('grid')
+      await expect(groupedGrid).toBeVisible()
+      await expect(
+        groupedGrid.locator('[data-grid-chevron]').first(),
+      ).toBeVisible()
       const gridReduced = await page.evaluate(() => {
         const chevron = document.querySelector('[data-grid-chevron]')
         const sort = document.querySelector('[data-grid-sort]')
@@ -4800,12 +4720,15 @@ storyTest.describe(() => {
         sepDelay: '0s',
         indDur: '0s',
       })
+    })
 
+    storyTest('motion-reduce overlays @smoke', async ({ page, storybook }) => {
       // Skeleton static under reduce.
       await page.goto(
         storybook +
           '/iframe.html?viewMode=story&embed=true&id=ui-skeleton--all',
       )
+      const reducedTokens = await readMotionTokens(page)
       const reducedSkeleton = await page
         .locator('section[aria-busy="true"] [aria-hidden="true"]')
         .first()
@@ -4829,84 +4752,93 @@ storyTest.describe(() => {
           everyTimeToken(overlayReduced.dur, reducedTokens.durationFast),
         ).toBe(true)
       }
-
-      // Today button, keyboard reveal & cluster chooser under reduce: record 'auto' or 'instant' (never 'smooth') and land in a single step.
-      await page.goto(
-        storybook +
-          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
-      )
-      const middleStrip = page.getByTestId('timeline-horizontal-strip')
-      await expect(middleStrip).toBeVisible()
-      const vpWidth = await page
-        .getByTestId('timeline-viewport')
-        .evaluate((el) => el.clientWidth)
-      const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
-      await clearScrollCalls(page)
-      await page.getByRole('button', { name: 'Today' }).click()
-      expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(
-        expectedTodayLeft,
-      )
-      const todayReducedCalls = await readScrollCalls(page)
-      expect(todayReducedCalls).toHaveLength(1)
-      expect(todayReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
-      expect(todayReducedCalls[0]?.options.left).toBe(expectedTodayLeft)
-      expect(['auto', 'instant']).toContain(
-        todayReducedCalls[0]?.options.behavior,
-      )
-      expect(todayReducedCalls[0]?.options.behavior).not.toBe('smooth')
-
-      await flushScrollObservers(page)
-      const peopleTable = page.getByRole('grid', { name: 'People schedule' })
-      await clearScrollCalls(page)
-      await peopleTable.focus()
-      expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
-      const keyboardReducedCalls = await readScrollCalls(page)
-      expect(keyboardReducedCalls).toHaveLength(1)
-      expect(
-        keyboardReducedCalls.some((call) => call.options.behavior === 'smooth'),
-      ).toBe(false)
-      expect(keyboardReducedCalls[0]).toEqual({
-        target: 'timeline-horizontal-strip',
-        options: { left: 80, behavior: 'auto' },
-      })
-
-      await page.setViewportSize({ width: 800, height: 600 })
-      await page.goto(
-        storybook +
-          '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
-      )
-      const scalesStrip = page.getByTestId('timeline-horizontal-strip')
-      await expect(scalesStrip).toBeVisible()
-      const scalesVpWidth = await page
-        .getByTestId('timeline-viewport')
-        .evaluate((el) => el.clientWidth)
-      const expectedClusterTarget = Math.max(
-        0,
-        Math.round(21 * 20 + 10 - scalesVpWidth / 2),
-      )
-      await page
-        .locator('[data-timeline-row][data-index="1"]')
-        .getByRole('button', { name: '2 overlapping items' })
-        .click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await clearScrollCalls(page)
-      await page
-        .getByRole('dialog')
-        .getByRole('button', {
-          name: /Review team permissions/,
-        })
-        .click()
-      const clusterReducedCalls = await readScrollCalls(page)
-      expect(clusterReducedCalls).toHaveLength(1)
-      expect(clusterReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
-      expect(clusterReducedCalls[0]?.options.left).toBe(expectedClusterTarget)
-      expect(['auto', 'instant']).toContain(
-        clusterReducedCalls[0]?.options.behavior,
-      )
-      expect(clusterReducedCalls[0]?.options.behavior).not.toBe('smooth')
-      expect(await scalesStrip.evaluate((el) => el.scrollLeft)).toBe(
-        expectedClusterTarget,
-      )
     })
+
+    storyTest(
+      'motion-reduce timeline navigation @smoke',
+      async ({ page, storybook }) => {
+        await installScrollRecorder(page)
+
+        // Today button, keyboard reveal & cluster chooser under reduce: record 'auto' or 'instant' (never 'smooth') and land in a single step.
+        await page.goto(
+          storybook +
+            '/iframe.html?viewMode=story&embed=true&id=ui-timeline--people-schedule&args=theme:light;density:comfortable;locale:en;todayPreset:middle',
+        )
+        const middleStrip = page.getByTestId('timeline-horizontal-strip')
+        await expect(middleStrip).toBeVisible()
+        const vpWidth = await page
+          .getByTestId('timeline-viewport')
+          .evaluate((el) => el.clientWidth)
+        const expectedTodayLeft = Math.round(45 * 40 + 20 - vpWidth / 2)
+        await clearScrollCalls(page)
+        await page.getByRole('button', { name: 'Today' }).click()
+        expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(
+          expectedTodayLeft,
+        )
+        const todayReducedCalls = await readScrollCalls(page)
+        expect(todayReducedCalls).toHaveLength(1)
+        expect(todayReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
+        expect(todayReducedCalls[0]?.options.left).toBe(expectedTodayLeft)
+        expect(['auto', 'instant']).toContain(
+          todayReducedCalls[0]?.options.behavior,
+        )
+        expect(todayReducedCalls[0]?.options.behavior).not.toBe('smooth')
+
+        await flushScrollObservers(page)
+        const peopleTable = page.getByRole('grid', { name: 'People schedule' })
+        await clearScrollCalls(page)
+        await peopleTable.focus()
+        expect(await middleStrip.evaluate((el) => el.scrollLeft)).toBe(80)
+        const keyboardReducedCalls = await readScrollCalls(page)
+        expect(keyboardReducedCalls).toHaveLength(1)
+        expect(
+          keyboardReducedCalls.some(
+            (call) => call.options.behavior === 'smooth',
+          ),
+        ).toBe(false)
+        expect(keyboardReducedCalls[0]).toEqual({
+          target: 'timeline-horizontal-strip',
+          options: { left: 80, behavior: 'auto' },
+        })
+
+        await page.setViewportSize({ width: 800, height: 600 })
+        await page.goto(
+          storybook +
+            '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales&args=theme:light;density:comfortable;locale:en',
+        )
+        const scalesStrip = page.getByTestId('timeline-horizontal-strip')
+        await expect(scalesStrip).toBeVisible()
+        const scalesVpWidth = await page
+          .getByTestId('timeline-viewport')
+          .evaluate((el) => el.clientWidth)
+        const expectedClusterTarget = Math.max(
+          0,
+          Math.round(21 * 20 + 10 - scalesVpWidth / 2),
+        )
+        await page
+          .locator('[data-timeline-row][data-index="1"]')
+          .getByRole('button', { name: '2 overlapping items' })
+          .click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await clearScrollCalls(page)
+        await page
+          .getByRole('dialog')
+          .getByRole('button', {
+            name: /Review team permissions/,
+          })
+          .click()
+        const clusterReducedCalls = await readScrollCalls(page)
+        expect(clusterReducedCalls).toHaveLength(1)
+        expect(clusterReducedCalls[0]?.target).toBe('timeline-horizontal-strip')
+        expect(clusterReducedCalls[0]?.options.left).toBe(expectedClusterTarget)
+        expect(['auto', 'instant']).toContain(
+          clusterReducedCalls[0]?.options.behavior,
+        )
+        expect(clusterReducedCalls[0]?.options.behavior).not.toBe('smooth')
+        expect(await scalesStrip.evaluate((el) => el.scrollLeft)).toBe(
+          expectedClusterTarget,
+        )
+      },
+    )
   })
 })

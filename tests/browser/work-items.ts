@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { expectActive } from './grid-editing'
+import { settled } from './settled'
 
 export const workItemPictures = [
   'table',
@@ -94,9 +95,7 @@ async function openItem(page: Page, index = 1) {
   await cell(page, index, 'title').getByRole('button').click()
   const drawer = page.getByRole('dialog')
   await expect(drawer).toBeVisible()
-  await expect
-    .poll(() => drawer.evaluate((el) => el.getAnimations().length))
-    .toBe(0)
+  await settled(drawer)
   return drawer
 }
 
@@ -120,6 +119,7 @@ export async function workItemPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const narrow = state === 'narrow'
   await page.setViewportSize({
@@ -132,10 +132,12 @@ export async function workItemPicture(
     await page.locator('tr[data-index="1"] th').getByRole('button').click()
     const drawer = page.getByRole('dialog')
     await expect(drawer).toBeVisible()
+    await settled(drawer)
     await expect(drawer.locator('[data-composer-text]')).toBeVisible()
   }
   await page.mouse.move(0, 0)
   await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await ready?.(scope)
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(narrow ? 700 : 1440)
@@ -289,6 +291,17 @@ async function creating(page: Page, book: string) {
 }
 
 async function bulk(page: Page, book: string) {
+  // Keep success toasts on screen so a busy machine cannot dismiss them early.
+  await page.addInitScript(() => {
+    window.setTimeout = new Proxy(window.setTimeout, {
+      apply: (start, scope, [run, delay, ...rest]: unknown[]): unknown =>
+        Reflect.apply(start, scope, [
+          run,
+          Number(delay) >= 6000 ? 600000 : delay,
+          ...rest,
+        ]),
+    })
+  })
   await begin(page, book)
   for (const index of [0, 1]) {
     const select = row(page, index).getByRole('checkbox')
@@ -299,7 +312,9 @@ async function bulk(page: Page, book: string) {
   await button(bar, 'Mark done').click()
   await expect(cell(page, 0, 'status')).toHaveText('Done')
   await expect(cell(page, 1, 'status')).toHaveText('Done')
-  await expect(page.locator('[data-toast]')).toContainText('2 items changed')
+  await expect(
+    page.locator('[data-toast]').filter({ hasText: '2 items changed' }),
+  ).toBeVisible()
   await expect(bar).toHaveCount(0)
 
   // A row that is checked during the change stays checked.
@@ -346,6 +361,9 @@ async function planning(page: Page, book: string) {
     .poll(async () => (await box(frame)).height)
     .toBeCloseTo(start.height - 200, 0)
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expect
+    .poll(async () => (await box(frame)).height)
+    .toBeCloseTo(start.height, 0)
   await expect(
     chart(page).locator('[data-timeline-today]').first(),
   ).toBeInViewport()
@@ -354,6 +372,7 @@ async function planning(page: Page, book: string) {
   const bar = page.locator(
     '[data-timeline-row][data-index="7"] [data-timeline-bar-face]',
   )
+  await expect(bar).toBeInViewport({ ratio: 1 })
   const { x, y, width, height } = await box(bar)
   const from = { x: x + width / 2, y: y + height / 2 }
   await page.mouse.move(from.x, from.y)

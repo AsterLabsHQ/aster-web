@@ -35,12 +35,45 @@ async function checkTail(
         const row = checkbox.closest('tr')
         const axis = checkbox.closest('[data-aster-scroll]')
         if (!row || !axis) throw Error('Missing selection row or scroller')
+        if (axis.scrollTop + axis.clientHeight < axis.scrollHeight - 1)
+          axis.scrollTop = axis.scrollHeight
         const bottom =
           axis.getBoundingClientRect().top + axis.clientTop + axis.clientHeight
         return bottom - row.getBoundingClientRect().bottom
       }),
     )
     .toBeCloseTo(height + 32, 2)
+}
+
+async function settleFonts(grid: Locator) {
+  await grid.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve()
+        })
+      })
+    })
+  })
+}
+
+async function settleGroup(grid: Locator) {
+  // The group above the first item is taller than the unloaded row.
+  await expect
+    .poll(() =>
+      grid.evaluate((table) => {
+        const group = table.querySelector('tbody tr[data-index="0"]')
+        const item = table.querySelector('tbody tr[data-index="1"]')
+        return (
+          !!group?.querySelector('button') &&
+          !!item?.querySelector('[role="checkbox"]') &&
+          group.getBoundingClientRect().bottom ===
+            item.getBoundingClientRect().top
+        )
+      }),
+    )
+    .toBe(true)
 }
 
 async function narrow(page: Page, grid: Locator) {
@@ -76,6 +109,7 @@ async function expectSlot(grid: Locator, index: number, showBox: boolean) {
 }
 
 async function watchSlot(grid: Locator, index: number, grouped = false) {
+  await settleFonts(grid)
   const slot = cell(grid, index, 1)
   const nodes = await slot.evaluateHandle((node, expectGroup) => {
     const table = node.closest('table')
@@ -117,6 +151,7 @@ export async function checkSlot(page: Page) {
   await header.hover()
   await expectPainted(header, true)
   await expectSlot(grid, 1, false)
+  await settleGroup(grid)
   const stable = await watchSlot(grid, 1, true)
   await cell(grid, 1, 2).hover()
   await expectSlot(grid, 1, true)
@@ -223,21 +258,7 @@ export async function prepareBulk(
 export async function checkHeader(page: Page) {
   const grid = page.getByRole('grid')
   const header = grid.getByRole('checkbox', { name: 'Select all rows' })
-  // The group above the first item is taller than the unloaded row.
-  await expect
-    .poll(() =>
-      grid.evaluate((table) => {
-        const group = table.querySelector('tbody tr[data-index="0"]')
-        const item = table.querySelector('tbody tr[data-index="1"]')
-        return (
-          !!group?.querySelector('button') &&
-          !!item?.querySelector('[role="checkbox"]') &&
-          group.getBoundingClientRect().bottom ===
-            item.getBoundingClientRect().top
-        )
-      }),
-    )
-    .toBe(true)
+  await settleGroup(grid)
   const first = await box(grid, 1).evaluateHandle((node) => node)
   const position = () =>
     first.evaluate((node) =>
@@ -274,6 +295,7 @@ export async function checkHeader(page: Page) {
   await button(page, 'Hide every fourth row').click()
   await expect(bar(page)).toBeHidden()
   await expect(box(grid, 1)).not.toBeChecked()
+  await settleGroup(grid)
   await checkTail(grid, grid, 932, height)
 }
 

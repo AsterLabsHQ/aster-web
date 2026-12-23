@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { expectActive } from './grid-editing'
 import { checkOcclusion } from './grid-pickers'
+import { settled } from './settled'
 
 type Reach = (page: Page, target: Locator) => Promise<void>
 
@@ -39,6 +40,7 @@ export async function prepareDateRange(
   await expect(inputs.first()).toHaveValue('2026-12-11')
   await expect(inputs.last()).toHaveValue('2026-12-22')
   await expect(dialog.getByRole('gridcell', { selected: true })).toHaveCount(2)
+  await settled(dialog)
   if (state === 'range')
     return page.getByRole('grid', { name: zh ? '工作项' : 'Work items' })
   if (state === 'open') {
@@ -115,9 +117,7 @@ export async function checkDateRange(
   await expect(month.locator('button[tabindex="0"]')).toHaveCount(1)
   await expect(day(18)).toHaveAccessibleName(/In range.*Today/)
   await expect(day(12)).toHaveAccessibleName(/Non-working day/)
-  await expect
-    .poll(() => dialog.evaluate((node) => node.getAnimations().length))
-    .toBe(0)
+  await settled(dialog)
   const popup = await dialog.elementHandle()
   const size = () =>
     popup.evaluate((node) => {

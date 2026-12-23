@@ -10,6 +10,7 @@ export async function workflowPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const width = state === 'narrow' ? 320 : 580
   await page.setViewportSize({ width, height: 720 })
@@ -22,6 +23,7 @@ export async function workflowPicture(
     locale,
   )
   await expect(scope.getByRole('heading').first()).toBeVisible()
+  await ready?.(scope)
   await page.evaluate(() => document.fonts.ready)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     width,
@@ -71,11 +73,7 @@ async function selected(page: Page, name: string) {
   ).toBe(true)
 }
 
-async function scrolling(page: Page, book: string) {
-  await open(page, book, 'large')
-  const tabs = page.getByRole('tab')
-  await expect(tabs).toHaveCount(50)
-  const active = tab(page, 'Stage 25 In progress')
+async function centered(active: Locator) {
   await expect(active).toBeVisible()
   await expect
     .poll(() =>
@@ -89,6 +87,14 @@ async function scrolling(page: Page, book: string) {
       }),
     )
     .toBeLessThan(2)
+}
+
+async function scrolling(page: Page, book: string) {
+  await open(page, book, 'large')
+  const tabs = page.getByRole('tab')
+  await expect(tabs).toHaveCount(50)
+  const active = tab(page, 'Stage 25 In progress')
+  await centered(active)
   await page.keyboard.press('Tab')
   await focused(active)
   await page.keyboard.press('End')
@@ -244,9 +250,11 @@ async function refusal(page: Page, book: string) {
 
 async function wheel(page: Page, book: string) {
   await open(page, book, 'large')
+  const active = tab(page, 'Stage 25 In progress')
+  await centered(active)
+  await active.hover()
   const frame = viewport(page)
   const left = await frame.evaluate((el) => el.scrollLeft)
-  await tab(page, 'Stage 25 In progress').hover()
   const top = await page.evaluate(() => scrollY)
   await page.mouse.wheel(0, 200)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(top)
@@ -305,27 +313,32 @@ async function dense(page: Page, book: string) {
   const layer = list.locator('svg[data-flow-links][aria-hidden="true"]')
   await expect(layer).toHaveCount(1)
   await expect(layer.locator('path')).toHaveCount(249)
-  const spans = await list.evaluate((el) => {
-    const tabs = Array.from(el.querySelectorAll('[role=tab]'), (tab) =>
-      tab.getBoundingClientRect(),
-    )
-    const layer = el.querySelector('[data-flow-links]')
-    if (!layer) throw new Error('No layer with lines')
-    const origin = layer.getBoundingClientRect().left
-    const paths = layer.querySelectorAll<SVGPathElement>('path')
-    return Array.from(paths, (path) => {
-      // Unlike the client rectangle, this box leaves the stroke out.
-      const { x, width } = path.getBBox()
-      const left = origin + x
-      const from = tabs.findIndex((tab) => Math.abs(tab.right - left) < 1)
-      const to = tabs.findIndex((tab) => Math.abs(tab.left - left - width) < 1)
-      return [from, to]
-    })
-  })
   const expected = Array.from({ length: 49 }, (_, i) => [i, i + 1])
   for (let from = 0; from < 10; from++)
     for (let to = 30; to < 50; to++) expected.push([from, to])
-  expect(spans).toEqual(expect.arrayContaining(expected))
+  await expect
+    .poll(() =>
+      list.evaluate((el) => {
+        const tabs = Array.from(el.querySelectorAll('[role=tab]'), (tab) =>
+          tab.getBoundingClientRect(),
+        )
+        const layer = el.querySelector('[data-flow-links]')
+        if (!layer) throw new Error('No layer with lines')
+        const origin = layer.getBoundingClientRect().left
+        const paths = layer.querySelectorAll<SVGPathElement>('path')
+        return Array.from(paths, (path) => {
+          // Unlike the client rectangle, this box leaves the stroke out.
+          const { x, width } = path.getBBox()
+          const left = origin + x
+          const from = tabs.findIndex((tab) => Math.abs(tab.right - left) < 1)
+          const to = tabs.findIndex(
+            (tab) => Math.abs(tab.left - left - width) < 1,
+          )
+          return [from, to]
+        })
+      }),
+    )
+    .toEqual(expect.arrayContaining(expected))
 }
 
 export const workflowFlows = {

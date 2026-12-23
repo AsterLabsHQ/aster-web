@@ -27,6 +27,14 @@ export async function prepareRange(
       await expect(checkbox).toBeChecked()
     }
   }
+  await expect(grid.locator('tbody tr[data-index="8"]')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  )
+  await expect(grid.locator('tbody tr[data-index="2"]')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  )
   const anchor = cell(grid, 8, 5)
   await anchor.click()
   await cell(grid, 2, 2).click({ modifiers: ['Shift'] })

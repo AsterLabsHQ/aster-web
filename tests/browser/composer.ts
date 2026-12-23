@@ -65,6 +65,7 @@ export async function composerPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const width = state === 'narrow' ? 320 : 480
   const height = state === 'people' || state === 'correction' ? 400 : 320
@@ -81,6 +82,7 @@ export async function composerPicture(
   } as const
   const story = stories[state]
   const { root, text } = await open(page, book, story, theme, density, locale)
+  await ready?.(root)
   if (state === 'people') {
     await text.click()
     await page.keyboard.type('@')
@@ -93,6 +95,7 @@ export async function composerPicture(
   }
   if (state === 'correction') await correct(page)
   await page.mouse.move(0, 0)
+  await ready?.(root)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     width,
   )
@@ -429,16 +432,19 @@ async function signs(page: Page, book: string) {
 }
 
 async function cancelling(page: Page, book: string) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
   await open(page, book, 'feed')
   const { card } = await correct(page)
   const save = button(page, 'Save')
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
   await page.keyboard.type(' oops')
   await button(page, 'Cancel').click()
   await expect(save).toBeHidden()
   // The text that was still on its way would open the correction again.
-  await page.waitForTimeout(400)
+  await page.clock.runFor(400)
   await expect(save).toBeHidden()
   await expect(card).not.toContainText('oops')
+  await page.clock.resume()
   await correct(page)
   await save.click()
   await expect(save).toBeHidden()
