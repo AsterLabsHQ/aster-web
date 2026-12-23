@@ -92,7 +92,7 @@ function StatesDemo() {
         <MarkdownBody text={t('composerSelected')} />
       </TextSection>
       <TextSection
-        title={t('textDescription')}
+        title={t('textPlan')}
         emptyText={t('formEmpty')}
         delivery={{
           state: 'failed',

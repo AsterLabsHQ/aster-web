@@ -204,6 +204,8 @@ it('asks for what a step to another status needs', () => {
   expect([...(form?.values.keys() ?? [])]).toEqual([
     'field/due',
     'field/effort',
+    'field/labels',
+    'field/notes',
   ])
   const values = new Map([
     ['field/reason', text('Shipped')],
