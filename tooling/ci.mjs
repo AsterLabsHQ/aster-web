@@ -8,9 +8,13 @@ import * as browserPlan from './browser-plan.mjs'
 
 const required = ['foundation', 'supply', 'browser']
 const permissions = { contents: 'read' }
+const concurrency = {
+  group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+  'cancel-in-progress': true,
+}
 const node = { NODE_OPTIONS: '--max-old-space-size=3072' }
 const matrix =
-  "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && 'full' || 'pr' }}"
+  "${{ github.event_name == 'push' && github.ref_type == 'branch' && 'smoke' || 'full' }}"
 const triggers = {
   pull_request: null,
   push: { branches: ['master'], tags: ['**'] },
@@ -146,7 +150,11 @@ function validate(input) {
     const { jobs: actual, name: title, on, env, ...top } = input[name]
     const file = name + '.yml#'
     assert(typeof title === 'string' && title.trim(), 'CI_NAME ' + file)
-    compare(top, { permissions }, file)
+    compare(
+      top,
+      name === 'ci' ? { permissions, concurrency } : { permissions },
+      file,
+    )
     compare(
       on,
       name === 'ci' ? triggers : { workflow_call: null },
