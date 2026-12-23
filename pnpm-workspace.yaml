@@ -11,6 +11,9 @@ storeDir: .work/store
 allowBuilds:
   esbuild: true
   msw: false
+overrides:
+  # Storybook's docgen plugin asks for a version with a security advisory.
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': '14.0.9'
 packageExtensions:
   dependency-cruiser@*:
     dependencies:

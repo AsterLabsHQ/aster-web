@@ -1,4 +1,11 @@
 import { defineConfig } from '@playwright/test'
+// Firefox takes the space for an underline from the last font of the list too.
+// Windows 11 has another Chinese system font than Windows Server, which moved
+// titles by one pixel.
+const systemFonts = {
+  'font.name-list.sans-serif.zh-CN': 'Microsoft YaHei',
+  'font.name-list.monospace.zh-CN': 'Microsoft YaHei',
+}
 const full = process.env.MATRIX === 'full'
 export default defineConfig({
   testDir: 'tests/browser',
@@ -23,7 +30,7 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   projects: (['chromium', 'firefox', 'webkit'] as const)
     .filter(
-      (name) => name === 'chromium' || full || process.env.MATRIX === 'pr',
+      (name) => name === 'chromium' || full || process.env.MATRIX === 'smoke',
     )
     .map((browserName) => ({
       name: browserName,
@@ -40,7 +47,9 @@ export default defineConfig({
         launchOptions:
           browserName === 'chromium'
             ? { args: ['--disable-partial-raster'] }
-            : {},
+            : browserName === 'firefox'
+              ? { firefoxUserPrefs: systemFonts }
+              : {},
       },
       ...(browserName === 'chromium'
         ? {}
