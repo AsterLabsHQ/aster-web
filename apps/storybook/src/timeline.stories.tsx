@@ -95,7 +95,9 @@ const RANGE_START: CalendarDate = { year: 2026, month: 12, day: 1 }
 const RANGE_END: CalendarDate = { year: 2027, month: 3, day: 1 }
 const SCALES_START: CalendarDate = { year: 2026, month: 12, day: 1 }
 const SCALES_END: CalendarDate = { year: 2027, month: 12, day: 31 }
-const SCALES_JAN1_END: CalendarDate = { year: 2027, month: 1, day: 1 }
+// A day stays one pixel wide at the scale of years.
+const SCALES_FAR_END: CalendarDate = { year: 2031, month: 12, day: 31 }
+const SCALES_JAN1_END: CalendarDate = { year: 2032, month: 1, day: 1 }
 const HOLIDAY: CalendarDate = { year: 2026, month: 12, day: 23 }
 
 const calendar: WorkCalendar = {
@@ -1147,7 +1149,9 @@ function Fixture({
   const rangeEnd = isScales
     ? endOnJan1 === true
       ? SCALES_JAN1_END
-      : SCALES_END
+      : scale === 'year'
+        ? SCALES_FAR_END
+        : SCALES_END
     : scale === 'quarter'
       ? SCALES_END
       : RANGE_END

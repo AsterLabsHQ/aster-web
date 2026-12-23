@@ -220,10 +220,7 @@ const codeNames = new Map([
   ['domains/work-items/src/content.tsx', 'green blue gray title'.split(' ')],
   ['domains/work-items/src/drawer.tsx', ['space', 'type', 'item']],
   ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
-  [
-    'domains/work-items/src/views/gantt-view.tsx',
-    'day week month quarter'.split(' '),
-  ],
+  ['domains/work-items/src/views/gantt-view.tsx', ['all']],
 ])
 function closed(file, tag, name, value) {
   const props = closedProps.get(file) ?? {}
