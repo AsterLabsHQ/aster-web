@@ -13,6 +13,7 @@ type Story =
   | 'invitation'
   | 'invitation-gone'
   | 'invitation-failed'
+  | 'invitation-limited'
   | 'invitation-loading'
 
 // Each story starts with the focus in its first field.
@@ -97,18 +98,25 @@ async function signing(page: Page, book: string) {
     'Enter your password',
   )
   await expect(account(page)).toBeFocused()
-  await page.keyboard.type('maya.patel')
+  await page.keyboard.type(' maya.patel ')
   await expect(account(page)).toHaveAttribute('aria-invalid', 'false')
   await page.keyboard.press('Enter')
   await expect(password(page)).toBeFocused()
+  await expect(account(page)).toHaveValue('maya.patel')
 
   await page.keyboard.type('correct horse')
-  await page.keyboard.press('Enter')
+  await button(page, 'Show password').click()
+  await password(page).press('Enter')
   await expect(button(page, 'Signing in…')).toHaveAttribute(
     'aria-disabled',
     'true',
   )
+  await expect(page.getByRole('status')).toHaveText('Signing in…')
   await expect(page.getByRole('alert')).toHaveCount(0)
+  // The form keeps what it sends, and the password is hidden again.
+  await expect(password(page)).toHaveAttribute('type', 'password')
+  await page.keyboard.type('more')
+  await expect(password(page)).toHaveValue('correct horse')
 }
 
 async function refusing(page: Page, book: string) {
@@ -116,6 +124,10 @@ async function refusing(page: Page, book: string) {
   const alert = page.getByRole('alert')
   for (const [word, reason] of [
     ['wrong', 'The account or password is not correct.'],
+    [
+      'stranger',
+      'This account has no active place in this organization. Ask an administrator.',
+    ],
     ['limit', 'Too many attempts. Wait a few minutes, then try again.'],
     ['offline', 'Couldn’t sign in. Check your connection, then try again.'],
   ] as const) {
@@ -127,6 +139,13 @@ async function refusing(page: Page, book: string) {
     await expect(account(page)).toHaveValue('maya.patel')
     await expect(password(page)).toHaveValue(word)
   }
+  // An old refusal does not stay beside a new message.
+  await password(page).fill('')
+  await page.keyboard.press('Enter')
+  await expect(password(page)).toHaveAccessibleDescription(
+    'Enter your password',
+  )
+  await expect(page.getByText(/^Couldn’t sign in/)).toHaveCount(0)
 }
 
 async function revealing(page: Page, book: string) {
@@ -165,10 +184,13 @@ async function inviting(page: Page, book: string) {
   await expect(password(page)).toBeFocused()
 
   // The invitation can stop working while the person writes.
-  await password(page).fill('wrong-password')
+  await password(page).fill('gone-password')
   await page.keyboard.press('Enter')
-  await expect(heading(page)).toHaveText('This invitation no longer works')
-  await button(page, 'Go to sign-in').click()
+  await expect(page.getByRole('alert')).toContainText(
+    'This invitation no longer works',
+  )
+  await expect(button(page, 'Go to sign-in')).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(heading(page)).toHaveText('Sign in to Orbit Labs')
   await expect(account(page)).toBeFocused()
 }
@@ -178,6 +200,8 @@ async function retrying(page: Page, book: string) {
   await expect(
     page.getByRole('status', { name: 'Opening the invitation' }),
   ).toBeVisible()
+  await open(page, book, 'invitation-limited')
+  await expect(page.getByRole('alert')).toContainText('Too many attempts')
   await open(page, book, 'invitation-failed')
   await expect(heading(page)).toHaveText('Couldn’t open the invitation')
   await button(page, 'Try again').click()

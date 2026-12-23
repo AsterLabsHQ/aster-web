@@ -8,7 +8,7 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import { passwordFault, type PasswordFault } from './password'
-import { useSubmit, type EntryFailure } from './use-submit'
+import { useSubmit } from './use-submit'
 
 export type Invitation = {
   readonly organization: string
@@ -16,15 +16,16 @@ export type Invitation = {
   readonly login: string
 }
 
+// `gone`: used, replaced or expired. `failed`: no usable answer.
+export type InvitationFailure = 'gone' | 'limited' | 'failed'
+
 export type InvitationPageProps = {
-  // `gone`: used, replaced or expired. `failed`: no usable answer.
-  readonly invitation: Invitation | 'loading' | 'gone' | 'failed'
+  readonly invitation: Invitation | 'loading' | InvitationFailure
   readonly onRetry: () => void
   readonly onOpenSignIn: () => void
-  // `rejected` means that the invitation stopped working in the meantime.
   readonly onSetPassword: (
     password: string,
-  ) => Promise<EntryFailure | undefined>
+  ) => Promise<InvitationFailure | undefined>
 }
 
 function PasswordForm({
@@ -39,17 +40,18 @@ function PasswordForm({
   const [password, setPassword] = useState('')
   const [checked, setChecked] = useState(false)
   const [focus, setFocus] = useState({})
-  const { busy, failure, submit } = useSubmit()
+  const { busy, failure, submit, clear } = useSubmit<InvitationFailure>()
   const fault = passwordFault(password)
 
   async function send() {
     setChecked(true)
     if (fault !== undefined) {
+      clear()
       setFocus({})
       return
     }
     const refused = await submit(() => onSetPassword(password))
-    if (refused === 'rejected') onGone()
+    if (refused === 'gone') onGone()
     else if (refused !== undefined) setFocus({})
   }
   function faultText(kind: PasswordFault) {
@@ -69,7 +71,7 @@ function PasswordForm({
         submitLabel={t('invitationSubmit')}
         busyLabel={busy ? t('invitationBusy') : undefined}
         error={
-          failure === undefined || failure === 'rejected'
+          failure === undefined || failure === 'gone'
             ? undefined
             : t(failure === 'limited' ? 'signInLimited' : 'invitationNotSaved')
         }
@@ -93,6 +95,28 @@ function PasswordForm({
   )
 }
 
+// The focus goes to the way on, because the form or button that had it is gone.
+function Stopped({
+  title,
+  detail,
+  action,
+  onAction,
+}: {
+  title: string
+  detail: string
+  action: string
+  onAction: () => void
+}) {
+  const [focus] = useState({})
+  return (
+    <EntryPage alert title={title} detail={detail}>
+      <Button size="lg" focusRequest={focus} onClick={onAction}>
+        {action}
+      </Button>
+    </EntryPage>
+  )
+}
+
 export function InvitationPage({
   invitation,
   onRetry,
@@ -100,25 +124,28 @@ export function InvitationPage({
   onSetPassword,
 }: InvitationPageProps) {
   const t = useMessages()
-  const [used, setUsed] = useState(false)
-  if (used || invitation === 'gone')
+  const [ended, setEnded] = useState(false)
+  if (ended || invitation === 'gone')
     return (
-      <EntryPage title={t('invitationGone')} detail={t('invitationGoneDetail')}>
-        <Button size="lg" onClick={onOpenSignIn}>
-          {t('invitationSignIn')}
-        </Button>
-      </EntryPage>
+      <Stopped
+        title={t('invitationGone')}
+        detail={t('invitationGoneDetail')}
+        action={t('invitationSignIn')}
+        onAction={onOpenSignIn}
+      />
     )
-  if (invitation === 'failed')
+  if (invitation === 'failed' || invitation === 'limited')
     return (
-      <EntryPage
+      <Stopped
         title={t('invitationFailed')}
-        detail={t('invitationFailedDetail')}
-      >
-        <Button size="lg" onClick={onRetry}>
-          {t('drawerRetry')}
-        </Button>
-      </EntryPage>
+        detail={
+          invitation === 'limited'
+            ? t('signInLimited')
+            : t('invitationFailedDetail')
+        }
+        action={t('drawerRetry')}
+        onAction={onRetry}
+      />
     )
   if (invitation === 'loading')
     return (
@@ -131,7 +158,7 @@ export function InvitationPage({
       invitation={invitation}
       onSetPassword={onSetPassword}
       onGone={() => {
-        setUsed(true)
+        setEnded(true)
       }}
     />
   )

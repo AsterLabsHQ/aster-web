@@ -228,7 +228,11 @@ function literals(file, text) {
     report(n, 'I18N-LITERAL', 'Use a translated message or static metadata')
   const children = {
     ConditionalExpression: (n) => [n.consequent, n.alternate],
-    BinaryExpression: (n) => [n.left, n.right],
+    // A word that code compares is not shown.
+    BinaryExpression: (n) =>
+      [n.left, n.right].filter(
+        ({ type }) => !/^[!=]==$/.test(n.operator) || type !== 'Literal',
+      ),
     LogicalExpression: (n) =>
       n.operator === '&&' ? [n.right] : [n.left, n.right],
     SpreadElement: (n) => [n.argument],
@@ -369,7 +373,10 @@ function literals(file, text) {
     }
     if (story || metadata.has(name) || /^data-/.test(name)) return
     const tag = opening.name
-    if (closed(file, tag, name, n)) return
+    if (closed(file, tag, name, n)) {
+      if (n?.type === 'ConditionalExpression') inspect(n.test)
+      return
+    }
     // Functions for a component, not events of the page. Only what they return could be shown.
     if (
       /^[A-Z]/.test(tag.name) &&
@@ -773,7 +780,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 181, literals)
+checkPairs('messages', 185, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

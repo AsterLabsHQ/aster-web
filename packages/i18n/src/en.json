@@ -1081,5 +1081,6 @@
   "invitationFailed": "Couldn’t open the invitation",
   "invitationFailedDetail": "Check your connection, then try again.",
   "entryOrganization": "Orbit Labs",
-  "entryLogin": "maya.patel"
+  "entryLogin": "maya.patel",
+  "signInNotMember": "This account has no active place in this organization. Ask an administrator."
 }

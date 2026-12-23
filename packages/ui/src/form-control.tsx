@@ -44,7 +44,7 @@ export const controlBox = cva(surface, {
 })
 // A secret has a button at the end of its box.
 export const credentialBox = cva(
-  [surface, 'h-control-lg pl-3 aria-readonly:bg-muted'],
+  [surface, 'h-control-lg pl-3 aria-readonly:bg-sunken'],
   {
     variants: { secret: { true: 'pr-10', false: 'pr-3' } },
   },

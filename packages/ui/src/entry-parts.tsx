@@ -1,5 +1,12 @@
 import { Input as BaseInput } from '@base-ui/react/input'
-import { useId, useState, type SubmitEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react'
 import { Brand, SubmitButton } from './controls'
 import { credentialBox, FormControl, useRequestedFocus } from './form-control'
 import { Glyph } from './glyph'
@@ -8,25 +15,37 @@ import { IconButton } from './icon-button'
 export type EntryPageProps = {
   title: string
   detail?: string | undefined
+  // Announces the title and the detail when the page appears.
+  alert?: boolean
   children: ReactNode
   note?: string | undefined
 }
 
 // The page in front of the product: sign-in and invitations.
-export function EntryPage({ title, detail, children, note }: EntryPageProps) {
+export function EntryPage({
+  title,
+  detail,
+  alert = false,
+  children,
+  note,
+}: EntryPageProps) {
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-4 text-foreground">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-raised">
         <Brand />
-        <h1 className="mt-5 text-title-lg wrap-anywhere">{title}</h1>
-        {detail !== undefined && (
-          <p className="mt-1 text-body-lg wrap-anywhere text-muted-foreground">
-            {detail}
-          </p>
-        )}
+        <div role={alert ? 'alert' : undefined}>
+          <h1 className="mt-5 text-title-lg wrap-anywhere">{title}</h1>
+          {detail !== undefined && (
+            <p className="mt-1 text-body-lg wrap-anywhere text-muted-foreground">
+              {detail}
+            </p>
+          )}
+        </div>
         <div className="mt-6">{children}</div>
         {note !== undefined && (
-          <p className="mt-5 text-body text-muted-foreground">{note}</p>
+          <p className="mt-5 text-body wrap-anywhere text-muted-foreground">
+            {note}
+          </p>
         )}
       </div>
     </main>
@@ -41,6 +60,9 @@ export type EntryFormProps = {
   onSubmit: () => void
 }
 
+// While the form is sent, its fields keep their values and hide the password.
+const BusyContext = createContext(false)
+
 export function EntryForm({
   children,
   error,
@@ -54,7 +76,7 @@ export function EntryForm({
     if (!busy) onSubmit()
   }
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form method="post" onSubmit={submit} className="flex flex-col gap-4">
       {error !== undefined && (
         <p
           role="alert"
@@ -66,7 +88,8 @@ export function EntryForm({
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       )}
-      {children}
+      <BusyContext.Provider value={busy}>{children}</BusyContext.Provider>
+      <output className="sr-only">{busyLabel}</output>
       <SubmitButton label={submitLabel} busyLabel={busyLabel} />
     </form>
   )
@@ -78,18 +101,30 @@ const kinds = {
   newPassword: { name: 'password', complete: 'new-password' },
 } as const
 
-export type CredentialFieldProps = {
-  // Tells password managers what the field holds.
-  kind: keyof typeof kinds
+type FieldBase = {
   label: string
   value: string
-  onChange?: (value: string) => void
   hint?: string | undefined
   error?: string | undefined
-  // A password has a button that shows its text.
-  reveal?: { readonly show: string; readonly hide: string }
   focusRequest?: object | undefined
 }
+
+// `kind` tells password managers what the field holds.
+export type CredentialFieldProps = FieldBase &
+  (
+    | {
+        kind: 'login'
+        // Without it the account is fixed.
+        onChange?: (value: string) => void
+        reveal?: never
+      }
+    | {
+        kind: 'password' | 'newPassword'
+        onChange: (value: string) => void
+        // The names of the button that shows the text.
+        reveal: { readonly show: string; readonly hide: string }
+      }
+  )
 
 export function CredentialField({
   kind,
@@ -103,6 +138,7 @@ export function CredentialField({
 }: CredentialFieldProps) {
   const target = useRequestedFocus<HTMLInputElement>(focusRequest)
   const hintId = useId()
+  const busy = useContext(BusyContext)
   const [shown, setShown] = useState(false)
   const { name, complete } = kinds[kind]
   const secret = reveal !== undefined
@@ -117,13 +153,13 @@ export function CredentialField({
               ref={target}
               id={id}
               name={name}
-              type={kind === 'login' || shown ? 'text' : 'password'}
+              type={!secret || (shown && !busy) ? 'text' : 'password'}
               autoComplete={complete}
               autoCapitalize="none"
               spellCheck={false}
               value={value}
-              readOnly={fixed}
-              aria-readonly={fixed}
+              readOnly={fixed || busy}
+              aria-readonly={fixed || undefined}
               onValueChange={onChange}
               aria-invalid={invalid}
               aria-describedby={

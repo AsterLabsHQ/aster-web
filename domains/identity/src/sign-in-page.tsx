@@ -1,9 +1,12 @@
 import { useMessages } from '@aster/i18n'
 import { CredentialField, EntryForm, EntryPage } from '@aster/ui'
 import { useState } from 'react'
-import { useSubmit, type EntryFailure } from './use-submit'
+import { useSubmit } from './use-submit'
 
 export type Credentials = { readonly login: string; readonly password: string }
+
+// `notMember`: the account has no active place in this organization. `failed`: no usable answer.
+export type SignInFailure = 'rejected' | 'notMember' | 'limited' | 'failed'
 
 export type SignInPageProps = {
   // The name of the organization, when the address belongs to one.
@@ -11,7 +14,7 @@ export type SignInPageProps = {
   // Resolves with the reason when the sign-in did not work.
   readonly onSignIn: (
     credentials: Credentials,
-  ) => Promise<EntryFailure | undefined>
+  ) => Promise<SignInFailure | undefined>
 }
 
 type Missing = { readonly login: boolean; readonly password: boolean }
@@ -24,12 +27,13 @@ export function SignInPage({ organization, onSignIn }: SignInPageProps) {
   const [focus, setFocus] = useState<{ field: keyof Credentials }>({
     field: 'login',
   })
-  const { busy, failure, submit } = useSubmit()
-  const account = login.trim()
-
+  const { busy, failure, submit, clear } = useSubmit<SignInFailure>()
   async function send() {
+    const account = login.trim()
+    setLogin(account)
     const next = { login: account === '', password: password === '' }
     if (next.login || next.password) {
+      clear()
       setMissing(next)
       setFocus({ field: next.login ? 'login' : 'password' })
       return
@@ -38,10 +42,12 @@ export function SignInPage({ organization, onSignIn }: SignInPageProps) {
     const refused = await submit(() => onSignIn({ login: account, password }))
     if (refused !== undefined) setFocus({ field: 'password' })
   }
-  function failureText(reason: EntryFailure) {
+  function failureText(reason: SignInFailure) {
     switch (reason) {
       case 'rejected':
         return t('signInRejected')
+      case 'notMember':
+        return t('signInNotMember')
       case 'limited':
         return t('signInLimited')
       case 'failed':
@@ -71,7 +77,7 @@ export function SignInPage({ organization, onSignIn }: SignInPageProps) {
           value={login}
           onChange={setLogin}
           error={
-            missing?.login === true && account === ''
+            missing?.login === true && login.trim() === ''
               ? t('signInLoginRequired')
               : undefined
           }

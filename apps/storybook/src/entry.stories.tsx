@@ -1,8 +1,9 @@
 import {
   InvitationPage,
   SignInPage,
-  type EntryFailure,
+  type InvitationFailure,
   type InvitationPageProps,
+  type SignInFailure,
 } from '@aster/identity'
 import { useMessages } from '@aster/i18n'
 import { afterPause, Scope } from '@aster/ui'
@@ -13,23 +14,26 @@ import { StoryLocale } from './story-locale'
 
 type Args = FormArgs & {
   page: 'signIn' | 'organization' | 'invitation'
-  state?: 'loading' | 'gone' | 'failed' | undefined
+  state?: 'loading' | InvitationFailure | undefined
 }
 
-// Words that make the simulated server refuse.
-const refusals: ReadonlyMap<string, EntryFailure> = new Map([
+// Passwords that make the simulated server refuse.
+const signInRefusals: ReadonlyMap<string, SignInFailure> = new Map([
   ['wrong', 'rejected'],
-  ['wrong-password', 'rejected'],
+  ['stranger', 'notMember'],
   ['limit', 'limited'],
-  ['limit-password', 'limited'],
   ['offline', 'failed'],
+])
+const invitationRefusals: ReadonlyMap<string, InvitationFailure> = new Map([
+  ['gone-password', 'gone'],
+  ['limit-password', 'limited'],
   ['offline-password', 'failed'],
 ])
 
-function answer(password: string) {
-  return new Promise<EntryFailure | undefined>((resolve) => {
+function answer<T>(result: T) {
+  return new Promise<T>((resolve) => {
     afterPause(() => {
-      resolve(refusals.get(password))
+      resolve(result)
     })
   })
 }
@@ -48,7 +52,7 @@ function Example({ page, state }: Pick<Args, 'page' | 'state'>) {
     return (
       <SignInPage
         organization={page === 'signIn' ? undefined : organization}
-        onSignIn={({ password }) => answer(password)}
+        onSignIn={({ password }) => answer(signInRefusals.get(password))}
       />
     )
   return (
@@ -60,7 +64,7 @@ function Example({ page, state }: Pick<Args, 'page' | 'state'>) {
       onOpenSignIn={() => {
         setInvited(false)
       }}
-      onSetPassword={answer}
+      onSetPassword={(password) => answer(invitationRefusals.get(password))}
     />
   )
 }
@@ -95,6 +99,9 @@ export const InvitationLoading: Story = {
 }
 export const InvitationGone: Story = {
   args: { page: 'invitation', state: 'gone' },
+}
+export const InvitationLimited: Story = {
+  args: { page: 'invitation', state: 'limited' },
 }
 export const InvitationFailed: Story = {
   args: { page: 'invitation', state: 'failed' },

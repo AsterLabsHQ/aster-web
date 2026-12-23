@@ -53,7 +53,7 @@ export function formHandler(file, tag, name) {
       name === 'onChange') ||
     (file === 'packages/ui/src/entry-parts.tsx' &&
       tag === 'form' &&
-      name === 'onSubmit') ||
+      ['onSubmit', 'method'].includes(name)) ||
     (file === 'packages/ui/src/text-edit.tsx' &&
       tag === 'div' &&
       name === 'onBlur') ||

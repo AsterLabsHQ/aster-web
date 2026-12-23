@@ -326,6 +326,7 @@
   "apps/storybook/src/controls.tsx": {
     "ARCH-NETWORK const calls=[]": "const calls=^globalThis.rowCalls",
     "ARCH-EDGE import \"@aster/grid\"": "^import \"echarts\"",
+    "ARCH-EDGE import \"@aster/identity\"": "^import \"@aster/transport\"",
     "ARCH-EDGE import \"@aster/timeline\"": "^import \"@tanstack/virtual-core\"",
     "ARCH-EDGE import \"@aster/board\"": "^import \"@tanstack/react-virtual\"",
     "ARCH-EDGE import \"@aster/node-flow\"": "^import \"@aster/platform\"",
@@ -611,6 +612,12 @@
   },
   "packages/tokens/src/index.ts": {
     "ARCH-DEEP export const colors = []": "^export * from \"./reference\""
+  },
+  "packages/ui/src/entry-parts.tsx": {
+    "ARCH-NETWORK <form method='post' onSubmit={()=>{}}/>": [
+      "^<form action='/x' onSubmit={()=>{}}/>",
+      "^<div onSubmit={()=>{}}/>"
+    ]
   },
   "packages/ui/src/text-edit.tsx": {
     "ARCH-NETWORK <div onBlur={()=>{}}/>": [

@@ -1081,5 +1081,6 @@
   "invitationFailed": "无法打开邀请",
   "invitationFailedDetail": "请检查网络后重试。",
   "entryOrganization": "星轨科技",
-  "entryLogin": "mingyuan.zhou"
+  "entryLogin": "mingyuan.zhou",
+  "signInNotMember": "此账号不是该组织的有效成员，请联系管理员。"
 }
