@@ -16,6 +16,7 @@ import {
   type TimelineLinking,
   timelineScales,
   type TimelineBar,
+  type TimelineBarLink,
   type TimelineDependency,
   type TimelineEndpoint,
   type TimelineBarNode,
@@ -322,6 +323,20 @@ function personInfo(t: Translate, index: number) {
   }
 }
 
+function barLinks(
+  t: Translate,
+  predecessors: readonly TimelineBarLink[],
+  successors: readonly TimelineBarLink[],
+) {
+  return {
+    predecessorsLabel: t('timelinePredecessors'),
+    predecessors,
+    successorsLabel: t('timelineSuccessors'),
+    successors,
+    emptyText: t('timelineNoDependencies'),
+  }
+}
+
 function barTitle(t: Translate, seed: number) {
   const baseTitle = t(pick(titleKeys, seed))
   const record = t('gridRecord', { id: String(2001 + seed) })
@@ -382,11 +397,7 @@ function makeBar(
     schedule: milestone
       ? startLabel
       : t('timelineDateRange', { start: startLabel, end: endLabel }),
-    predecessorsLabel: t('timelinePredecessors'),
-    successorsLabel: t('timelineSuccessors'),
-    predecessors,
-    successors: [],
-    noLinksText: t('timelineNoDependencies'),
+    links: barLinks(t, predecessors, []),
     closeLabel: t('close'),
   }
 
@@ -564,8 +575,7 @@ function releaseBar(
     count: predecessors.length + successors.length,
   })
   const extra = {
-    predecessors,
-    successors,
+    links: barLinks(t, predecessors, successors),
     criticalLabel: showCritical ? t('timelineCritical') : undefined,
     criticalText: showCritical ? criticalText : undefined,
   }

@@ -34,8 +34,35 @@ function months(date: CalendarDate, count: number): ChartPeriod {
   return { start, end: addDays(monthsLater(start, count), -1) }
 }
 
+function startOfWeek(date: CalendarDate, weekStartsOn: 0 | 1) {
+  return addDays(date, -((dayOfWeek(date) + 7 - weekStartsOn) % 7))
+}
+
+// What a plan shows before a person chooses dates: mostly what comes next, and more of it
+// from far away.
+export function aroundToday(
+  today: CalendarDate,
+  weekStartsOn: 0 | 1,
+  scale: TimelineScale,
+): ChartPeriod {
+  switch (scale) {
+    case 'day':
+    case 'week': {
+      const start = addDays(startOfWeek(today, weekStartsOn), -7)
+      return { start, end: addDays(start, 9 * 7 - 1) }
+    }
+    case 'month':
+    case 'two-months':
+      return months(monthsLater(firstOfMonth(today), -1), 7)
+    case 'quarter':
+    case 'half-year':
+    case 'year':
+      return months(monthsLater(firstOfMonth(today), -3), 12)
+  }
+}
+
 export function chartPeriods(today: CalendarDate, weekStartsOn: 0 | 1) {
-  const week = addDays(today, -((dayOfWeek(today) + 7 - weekStartsOn) % 7))
+  const week = startOfWeek(today, weekStartsOn)
   // January and February, March and April, and so on.
   const pair = monthsLater(firstOfMonth(today), -((today.month - 1) % 2))
   return [

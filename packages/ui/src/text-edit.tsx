@@ -1,6 +1,6 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Input } from './controls'
-import { imeConfirmation, isNativeComposing, stillFocused } from './grid-editor'
+import { imeConfirmation, isNativeComposing, stillFocused } from './input-focus'
 import { IconButton } from './icon-button'
 import { ErrorMessage } from './form-control'
 import { Spinner } from './spinner'

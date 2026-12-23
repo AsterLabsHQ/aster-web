@@ -129,6 +129,10 @@ export function usePages<Value extends Page>({
     readonly failed: boolean
     readonly onLoad: () => void
   }
+  // All pages are on their way again.
+  readonly refreshing: boolean
+  // That brought nothing. The pages from before stay.
+  readonly stale: boolean
   // The pages that the session keeps.
   readonly get: () => readonly Value[]
   readonly change: (update: (page: Value, index: number) => Value) => void
@@ -149,6 +153,7 @@ export function usePages<Value extends Page>({
     isFetching,
     isFetchingNextPage,
     isFetchNextPageError,
+    isRefetchError,
     hasNextPage,
   } = pages
   const kept = keptPages<Value>(client, queryKey)
@@ -182,6 +187,8 @@ export function usePages<Value extends Page>({
         },
       },
     }),
+    refreshing: data !== undefined && isFetching && !isFetchingNextPage,
+    stale: isRefetchError,
     get: kept.get,
     change: kept.change,
     refresh: () =>

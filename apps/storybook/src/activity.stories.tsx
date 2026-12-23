@@ -5,6 +5,7 @@ import {
   Breadcrumb,
   Button,
   DetailDrawer,
+  DrawerBody,
   IconButton,
   Inline,
   Menu,
@@ -604,83 +605,86 @@ function FeedDemo() {
             }}
           />
         }
-        footer={
-          <DrawerFooterBar>
-            <Button size="sm" onClick={addOtherComment}>
-              {t('activityOtherComment')}
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={pending !== undefined}
-              onClick={() => {
-                sendOwnComment(false)
-              }}
-            >
-              {t('activitySendComment')}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending !== undefined}
-              onClick={() => {
-                sendOwnComment(true)
-              }}
-            >
-              {t('activitySendRefused')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={deleteAndAdd}>
-              {t('activityDeleteAndAdd')}
-            </Button>
-          </DrawerFooterBar>
-        }
       >
-        <ItemBody>
-          <Textarea
-            fit="content"
-            label={t('activityDescriptionLabel')}
-            value={description}
-            onValueChange={setDescription}
-          />
-          <Tabs
-            variant="segmented"
-            value={filter}
-            onValueChange={(next) => {
-              if (next === 'all' || next === 'comments' || next === 'changes')
-                setFilter(next)
-            }}
-          >
-            <TabList label={t('activityFilterLabel')}>
-              <Tab value="all">{t('activityFilterAll')}</Tab>
-              <Tab value="comments">{t('activityFilterComments')}</Tab>
-              <Tab value="changes">{t('activityFilterChanges')}</Tab>
-            </TabList>
-          </Tabs>
-          <ActivityFeed
-            key={filter}
-            label={t('tabActivity')}
-            entries={visibleEntries}
-            earlier={
-              earlierLoaded
-                ? undefined
-                : {
-                    label: t('activityEarlier'),
-                    pending:
-                      pending?.kind === 'earlier'
-                        ? t('activityEarlierPending')
-                        : undefined,
-                    onSelect: () => {
-                      setPending({ kind: 'earlier' })
-                    },
-                  }
-            }
-            unread={{ from: 'c-5', text: t('activityNew') }}
-            reveal={reveal}
-            latestText={(count) => t('activityLatest', { count })}
-            toText={t('activityTo')}
-            emptyText={t('activityEmpty')}
-          />
-        </ItemBody>
+        <DrawerBody
+          footer={
+            <DrawerFooterBar>
+              <Button size="sm" onClick={addOtherComment}>
+                {t('activityOtherComment')}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={pending !== undefined}
+                onClick={() => {
+                  sendOwnComment(false)
+                }}
+              >
+                {t('activitySendComment')}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending !== undefined}
+                onClick={() => {
+                  sendOwnComment(true)
+                }}
+              >
+                {t('activitySendRefused')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={deleteAndAdd}>
+                {t('activityDeleteAndAdd')}
+              </Button>
+            </DrawerFooterBar>
+          }
+        >
+          <ItemBody>
+            <Textarea
+              fit="content"
+              label={t('activityDescriptionLabel')}
+              value={description}
+              onValueChange={setDescription}
+            />
+            <Tabs
+              variant="segmented"
+              value={filter}
+              onValueChange={(next) => {
+                if (next === 'all' || next === 'comments' || next === 'changes')
+                  setFilter(next)
+              }}
+            >
+              <TabList label={t('activityFilterLabel')}>
+                <Tab value="all">{t('activityFilterAll')}</Tab>
+                <Tab value="comments">{t('activityFilterComments')}</Tab>
+                <Tab value="changes">{t('activityFilterChanges')}</Tab>
+              </TabList>
+            </Tabs>
+            <ActivityFeed
+              key={filter}
+              label={t('tabActivity')}
+              entries={visibleEntries}
+              earlier={
+                earlierLoaded
+                  ? undefined
+                  : {
+                      label: t('activityEarlier'),
+                      pending:
+                        pending?.kind === 'earlier'
+                          ? t('activityEarlierPending')
+                          : undefined,
+                      onSelect: () => {
+                        setPending({ kind: 'earlier' })
+                      },
+                    }
+              }
+              unread={{ from: 'c-5', text: t('activityNew') }}
+              reveal={reveal}
+              latestText={(count) => t('activityLatest', { count })}
+              toText={t('activityTo')}
+              emptyText={t('activityEmpty')}
+            />
+          </ItemBody>
+        </DrawerBody>
       </DetailDrawer>
     </ViewFrame>
   )

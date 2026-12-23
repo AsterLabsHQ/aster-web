@@ -485,7 +485,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     false,
     [
       resultKey,
-      layoutRevision,
       density,
       rowKind,
       headerHeight,
@@ -501,6 +500,10 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     indices,
     bulkBar ? bulkHeight : 0,
   )
+  // Other rows keep the sizes that are known, so the page stays where it is.
+  useLayoutEffect(() => {
+    vertical.axis.measureMounted()
+  }, [vertical.axis, layoutRevision])
   const { start, end } =
     vertical.view.range === null
       ? { start: 0, end: 0 }
@@ -1061,9 +1064,11 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   } = state
   const opened = props.rowKind === 'item' ? props.opened : undefined
   const chartOnly = mode === 'timeline' || (mode === 'split' && splitCollapsed)
-  const focusNode = chartOnly ? pane.node : tableFocus.node
+  // Only items have a table beside the chart.
+  const focusNode =
+    chartOnly || props.rowKind !== 'item' ? pane.node : tableFocus.node
   useImperativeHandle<HTMLElement | null, HTMLElement | null>(
-    props.rowKind === 'item' ? props.focusRef : undefined,
+    props.focusRef,
     () => focusNode,
     [focusNode],
   )
@@ -1550,8 +1555,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   useLayoutEffect(() => {
     if (measured) viewpoint.keep(shown)
   })
-  const openItem = props.rowKind === 'item' ? props.onOpen : undefined
-  const barColor = props.rowKind === 'item' ? props.barColor : undefined
+  const { onOpen: openItem, barColor } = props
   function openRow(id: string) {
     card.closeWithoutRestore()
     openItem?.(id)
@@ -1630,7 +1634,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (action === 'open' && openItem) {
       if (activeRow >= 0 && activeBar !== undefined)
         revealBar(activeRow, activeBar)
-      const id = getRowIdentity(props, activeRow)?.id
+      const id =
+        rowKind === 'item'
+          ? getRowIdentity(props, activeRow)?.id
+          : activeBar?.id
       if (id !== undefined) openRow(id)
       return
     }
@@ -1761,6 +1768,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         visibleSpan,
         formatCount,
         selectBar: onSelect,
+        openItem: openItem && onOpenRow,
+        barColor,
       }
       return {
         marker:
@@ -1794,8 +1803,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               opened={current}
               {...common}
               row={row?.kind === 'lane' ? undefined : row}
-              openItem={openItem && onOpenRow}
-              barColor={barColor}
               measureElement={
                 mode === 'timeline' || splitCollapsed
                   ? vertical.axis.measureElement

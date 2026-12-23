@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 async function json(response: Response) {
   const media = response.headers.get('Content-Type')

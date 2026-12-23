@@ -25,7 +25,8 @@ import { Spinner } from './spinner'
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
-import { chartFrame, markPaneFocus, PaneFocusRing } from './pane-focus-ring'
+import { PaneFocusRing } from './pane-focus-ring'
+import { chartFrame, markPaneFocus } from './pane-focus'
 import { useScope } from './scope'
 import { TabPanel } from './tabs'
 import { Tag } from './tag'
@@ -78,11 +79,15 @@ export type TimelineItemCardPayload = {
         readonly menu: (id: string, kind: string) => ReactNode
       }
     | undefined
-  readonly predecessorsLabel: string
-  readonly predecessors: readonly CardLink[]
-  readonly successorsLabel: string
-  readonly successors: readonly CardLink[]
-  readonly noLinksText: string
+  readonly links:
+    | {
+        readonly predecessorsLabel: string
+        readonly predecessors: readonly CardLink[]
+        readonly successorsLabel: string
+        readonly successors: readonly CardLink[]
+        readonly emptyText: string
+      }
+    | undefined
   readonly criticalLabel?: string | undefined
   readonly criticalText?: string | undefined
   readonly closeLabel: string
@@ -92,8 +97,10 @@ export type TimelineClusterCardItem = {
   readonly id: string
   readonly title: string
   readonly schedule: string
-  readonly type: WorkItemType
-  readonly getDetail: () => TimelineItemCardPayload
+  readonly type: WorkItemType | undefined
+  readonly typeHue: OptionHue
+  // Shows this card in place of the list. Without it `onSelect` leaves the list.
+  readonly getDetail: (() => TimelineItemCardPayload) | undefined
   readonly onSelect: () => void
 }
 
@@ -177,6 +184,10 @@ export function useTimelineCard() {
   }
 
   function selectClusterItem(item: TimelineClusterCardItem) {
+    if (!item.getDetail) {
+      item.onSelect()
+      return
+    }
     setInteractive(true)
     setOverride(item.getDetail())
     item.onSelect()
@@ -311,7 +322,13 @@ function ClusterItem({
       onClick={selectEntry}
       className="flex w-full cursor-pointer items-start gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <TypeIcon type={entry.type} size={iconSmSize()} />
+      {entry.type ? (
+        <TypeIcon type={entry.type} size={iconSmSize()} />
+      ) : (
+        <span className="inline-flex size-4.5 shrink-0 items-center justify-center">
+          <StatusDot hue={entry.typeHue} />
+        </span>
+      )}
       <span className="flex min-w-0 grow flex-col gap-0.5">
         <span className="text-body font-medium wrap-anywhere text-foreground">
           {entry.title}
@@ -833,22 +850,26 @@ export function TimelineFrame({
                       {activePayload.editDatesLabel}
                     </Button>
                   )}
-                <DetailLinks
-                  add={activePayload.linkActions?.predecessor}
-                  menu={activePayload.linkActions?.menu}
-                  label={activePayload.predecessorsLabel}
-                  links={activePayload.predecessors}
-                  empty={activePayload.noLinksText}
-                  onFollowLink={onFollowLink}
-                />
-                <DetailLinks
-                  add={activePayload.linkActions?.successor}
-                  menu={activePayload.linkActions?.menu}
-                  label={activePayload.successorsLabel}
-                  links={activePayload.successors}
-                  empty={activePayload.noLinksText}
-                  onFollowLink={onFollowLink}
-                />
+                {activePayload.links && (
+                  <>
+                    <DetailLinks
+                      add={activePayload.linkActions?.predecessor}
+                      menu={activePayload.linkActions?.menu}
+                      label={activePayload.links.predecessorsLabel}
+                      links={activePayload.links.predecessors}
+                      empty={activePayload.links.emptyText}
+                      onFollowLink={onFollowLink}
+                    />
+                    <DetailLinks
+                      add={activePayload.linkActions?.successor}
+                      menu={activePayload.linkActions?.menu}
+                      label={activePayload.links.successorsLabel}
+                      links={activePayload.links.successors}
+                      empty={activePayload.links.emptyText}
+                      onFollowLink={onFollowLink}
+                    />
+                  </>
+                )}
               </div>
             )}
           </TimelineCardPopup>
@@ -1653,6 +1674,21 @@ const barEdge = cva('shrink-0 self-stretch border-l-3', {
   },
 })
 
+const edgeHue = cva('shrink-0 self-stretch border-l-3', {
+  variants: {
+    typeHue: {
+      gray: 'border-option-gray',
+      blue: 'border-option-blue',
+      green: 'border-option-green',
+      orange: 'border-option-orange',
+      purple: 'border-option-purple',
+      teal: 'border-option-teal',
+      red: 'border-option-red',
+      yellow: 'border-option-yellow',
+    },
+  },
+})
+
 const markFill = cva('', {
   variants: {
     type: {
@@ -1735,7 +1771,7 @@ const barFill = cva(
 )
 const markHue = cva('', {
   variants: {
-    fill: {
+    markColor: {
       gray: 'bg-option-gray',
       blue: 'bg-option-blue',
       green: 'bg-option-green',
@@ -1938,7 +1974,7 @@ export function TimelineBarPart({
   accessibleName: string
   describedById?: string | undefined
   title: string
-  type: WorkItemType
+  type: WorkItemType | undefined
   typeLabel: string
   typeHue: OptionHue
   nodeLabel?: string | undefined
@@ -1990,6 +2026,7 @@ export function TimelineBarPart({
     })
   }
   const animate = motion.animate
+  const markColor = fill ?? typeHue
   function click(
     event: Parameters<NonNullable<BasePopover.Trigger.Props['onClick']>>[0],
   ) {
@@ -2180,7 +2217,7 @@ export function TimelineBarPart({
                 <span
                   className={cn(
                     'block size-3 shrink-0 border border-border-strong group-hover:border-foreground',
-                    fill ? markHue({ fill }) : markFill({ type }),
+                    type && !fill ? markFill({ type }) : markHue({ markColor }),
                     outline,
                   )}
                 />
@@ -2215,7 +2252,7 @@ export function TimelineBarPart({
               data-timeline-mark=""
               className={cn(
                 'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong group-hover:ring-foreground',
-                fill ? markHue({ fill }) : markFill({ type }),
+                type && !fill ? markFill({ type }) : markHue({ markColor }),
                 outline,
               )}
             />
@@ -2233,7 +2270,9 @@ export function TimelineBarPart({
             ) : dimmed ? (
               <span className="shrink-0 self-stretch border-l-3 border-border-strong" />
             ) : (
-              <span className={barEdge({ type })} />
+              <span
+                className={type ? barEdge({ type }) : edgeHue({ typeHue })}
+              />
             )}
             {tier !== 'empty-bar' && (
               <span className="flex min-w-0 grow items-center gap-1.5 px-1.5">
@@ -2244,7 +2283,7 @@ export function TimelineBarPart({
                     <Tag hue={resolveBarHue(dimmed, typeHue)}>{typeLabel}</Tag>
                   </span>
                 )}
-                {tier === 'icon-title' && (
+                {tier === 'icon-title' && type && (
                   <span className="inline-flex shrink-0">
                     <TypeIcon type={type} size={iconSmSize()} />
                   </span>

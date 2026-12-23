@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/stories'
 import {
   Button,
   DetailDrawer,
+  DrawerBody,
   useListFocus,
   Dialog,
   Inline,
@@ -385,7 +386,9 @@ function ModalExamples() {
         }}
         returnFocus={focus.ref}
       >
-        <ItemBody>{t('gridPlan')}</ItemBody>
+        <DrawerBody>
+          <ItemBody>{t('gridPlan')}</ItemBody>
+        </DrawerBody>
       </DetailDrawer>
     </>
   )

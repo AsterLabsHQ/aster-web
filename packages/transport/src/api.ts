@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import type { components, operations } from './contract'
 import {
   createTransport,
@@ -14,34 +14,35 @@ type Body<Id extends keyof operations> = operations[Id] extends {
   ? Json
   : never
 
-const id = z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/)
-const memberSession: z.ZodType<Schemas['MemberSession']> = z.object({
+const id = z.string().check(z.regex(/^[a-zA-Z0-9_.-]{1,128}$/))
+const memberSession: z.ZodMiniType<Schemas['MemberSession']> = z.object({
   tenantId: id,
   memberId: id,
   name: z.string(),
   tenantAdmin: z.boolean(),
   expiresAt: z.string(),
   // It goes into a header.
-  csrfToken: z.string().regex(/^[\x21-\x7e]+$/),
+  csrfToken: z.string().check(z.regex(/^[\x21-\x7e]+$/)),
 })
-const invitation: z.ZodType<Schemas['PasswordSetupInvitation']> = z.object({
-  tenantName: z.string().min(1),
-  memberName: z.string().min(1),
-  login: z.string().min(1),
+const invitation: z.ZodMiniType<Schemas['PasswordSetupInvitation']> = z.object({
+  tenantName: z.string().check(z.minLength(1)),
+  memberName: z.string().check(z.minLength(1)),
+  login: z.string().check(z.minLength(1)),
   expiresAt: z.string(),
 })
 
 // The answers below hold more than the app reads.
-const space: z.ZodType<Pick<Schemas['Space'], 'id' | 'name' | 'iconKey'>> =
+const space: z.ZodMiniType<Pick<Schemas['Space'], 'id' | 'name' | 'iconKey'>> =
   z.object({
     id,
     name: z.string(),
-    iconKey: z
-      .enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes'])
-      .exactOptional(),
+    iconKey: z.exactOptional(
+      z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
+    ),
   })
-const project: z.ZodType<Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>> =
-  z.object({ id, name: z.string(), spaceId: id })
+const project: z.ZodMiniType<
+  Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
+> = z.object({ id, name: z.string(), spaceId: id })
 const spaces = z.object({ items: z.array(space) })
 const projects = z.object({ items: z.array(project) })
 // The server leaves out a default value, which the generated type does not say.
@@ -50,28 +51,28 @@ type Module = Pick<
   'id' | 'typeId' | 'name' | 'icon'
 > &
   Partial<Pick<Schemas['ProjectModule'], 'hidden'>>
-const module: z.ZodType<Module> = z.object({
+const module: z.ZodMiniType<Module> = z.object({
   id,
   typeId: id,
-  name: z.string().min(1),
-  icon: z
-    .enum(['layers', 'list', 'board', 'box', 'bookmark', 'clipboard'])
-    .exactOptional(),
-  hidden: z.boolean().exactOptional(),
+  name: z.string().check(z.minLength(1)),
+  icon: z.exactOptional(
+    z.enum(['layers', 'list', 'board', 'box', 'bookmark', 'clipboard']),
+  ),
+  hidden: z.exactOptional(z.boolean()),
 })
-const recordType: z.ZodType<
+const recordType: z.ZodMiniType<
   Pick<Schemas['RecordType'], 'id' | 'name' | 'isTask' | 'overallSchedule'>
 > = z.object({
   id,
-  name: z.string().min(1),
+  name: z.string().check(z.minLength(1)),
   isTask: z.boolean(),
-  overallSchedule: z
-    .object({
+  overallSchedule: z.exactOptional(
+    z.object({
       dateRangeFieldId: id,
       estimateFieldId: id,
       roleIds: z.array(id),
-    })
-    .exactOptional(),
+    }),
+  ),
 })
 const workspace = z.object({
   project,
@@ -79,8 +80,9 @@ const workspace = z.object({
   types: z.array(recordType),
   modules: z.array(module),
 })
-const projectMember: z.ZodType<Pick<Schemas['ProjectMember'], 'id' | 'name'>> =
-  z.object({ id, name: z.string() })
+const projectMember: z.ZodMiniType<
+  Pick<Schemas['ProjectMember'], 'id' | 'name'>
+> = z.object({ id, name: z.string() })
 const projectMembers = z.object({ items: z.array(projectMember) })
 
 const scalar = z.union([
@@ -90,12 +92,12 @@ const scalar = z.union([
   z.array(z.string()),
   z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date() }),
 ])
-const fieldValue: z.ZodType<Schemas['FieldValue']> = z.union([
+const fieldValue: z.ZodMiniType<Schemas['FieldValue']> = z.union([
   scalar,
   z.array(z.record(id, scalar)),
 ])
 const recordId = z.uuidv7()
-const recordRevision = z.string().regex(/^[0-9a-f]{64}$/)
+const recordRevision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 type FormField = Pick<
   Schemas['Field'],
   'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
@@ -104,8 +106,8 @@ type FormField = Pick<
 }
 const field = z.object({
   id,
-  name: z.string().min(1),
-  helpText: z.string().exactOptional(),
+  name: z.string().check(z.minLength(1)),
+  helpText: z.exactOptional(z.string()),
   kind: z.enum([
     'text',
     'rich_text',
@@ -124,18 +126,19 @@ const field = z.object({
     'compound',
     'formula',
   ]),
-  required: z.boolean().exactOptional(),
-  options: z.array(z.object({ id, label: z.string() })).exactOptional(),
-  formula: z
-    .object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) })
-    .exactOptional(),
+  required: z.exactOptional(z.boolean()),
+  options: z.exactOptional(z.array(z.object({ id, label: z.string() }))),
+  formula: z.exactOptional(
+    z.object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) }),
+  ),
 })
-const stepField: z.ZodType<FormField> = field
-const formField: z.ZodType<FormField & { readOnly: boolean }> = field.extend({
-  readOnly: z.boolean(),
-})
+const stepField: z.ZodMiniType<FormField> = field
+const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
+  field,
+  { readOnly: z.boolean() },
+)
 const transition = z.object({ from: id, to: id })
-const record: z.ZodType<
+const record: z.ZodMiniType<
   Pick<
     Schemas['WorkItemSnapshot'],
     | 'id'
@@ -159,88 +162,165 @@ const record: z.ZodType<
   }
 > = z.object({
   id: recordId,
-  displayCode: z.string().min(1).exactOptional(),
+  displayCode: z.exactOptional(z.string().check(z.minLength(1))),
   typeId: id,
-  title: z.string().min(1),
+  title: z.string().check(z.minLength(1)),
   status: id,
   values: z.record(id, fieldValue),
-  schedule: z
-    .object({
-      startDate: z.iso.date().exactOptional(),
-      dueDate: z.iso.date().exactOptional(),
-      estimateMinutes: z.int().nonnegative().exactOptional(),
-    })
-    .exactOptional(),
+  schedule: z.exactOptional(
+    z.object({
+      startDate: z.exactOptional(z.iso.date()),
+      dueDate: z.exactOptional(z.iso.date()),
+      estimateMinutes: z.exactOptional(z.int().check(z.nonnegative())),
+    }),
+  ),
   assigneeIds: z.array(id),
-  hasNodeFlow: z.boolean().exactOptional(),
-  workflow: z
-    .object({
+  hasNodeFlow: z.exactOptional(z.boolean()),
+  workflow: z.exactOptional(
+    z.object({
       statuses: z.array(
         z.object({
           id,
-          name: z.string().min(1),
+          name: z.string().check(z.minLength(1)),
           category: z.enum(['todo', 'in_progress', 'done']),
         }),
       ),
       transitions: z.array(transition),
-    })
-    .exactOptional(),
-  flowTransitions: z
-    .array(
-      transition.extend({
-        form: z
-          .object({ name: z.string(), fields: z.array(stepField) })
-          .exactOptional(),
+    }),
+  ),
+  flowTransitions: z.exactOptional(
+    z.array(
+      z.extend(transition, {
+        form: z.exactOptional(
+          z.object({ name: z.string(), fields: z.array(stepField) }),
+        ),
       }),
-    )
-    .exactOptional(),
+    ),
+  ),
   revision: recordRevision,
 })
 const recordForm = z.object({ typeId: id, fields: z.array(formField) })
-const comment: z.ZodType<Schemas['RecordComment']> = z.object({
+const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
   id: z.uuid(),
   recordId,
   body: z.string(),
-  authorMemberId: id.exactOptional(),
-  revision: z.int().positive(),
+  authorMemberId: z.exactOptional(id),
+  revision: z.int().check(z.positive()),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   mentionMemberIds: z.array(id),
 })
 const commentPage = z.object({
   items: z.array(comment),
-  nextCursor: z.string().min(1).exactOptional(),
+  nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 
 const historyPage = z.object({
   items: z.array(
     z.object({
       id,
-      type: z.string().min(1),
+      type: z.string().check(z.minLength(1)),
       occurredAt: z.iso.datetime({ offset: true }),
       actor: z.object({
         id: z.string(),
         name: z.string(),
-        kind: z.enum(['member', 'application', 'system']).exactOptional(),
+        kind: z.exactOptional(z.enum(['member', 'application', 'system'])),
       }),
       data: z.record(z.string(), z.unknown()),
-      changes: z
-        .array(
+      changes: z.exactOptional(
+        z.array(
           z.object({
-            field: z.string().min(1),
-            fieldId: id.exactOptional(),
+            field: z.string().check(z.minLength(1)),
+            fieldId: z.exactOptional(id),
             // The opinion of a review is an object of its own.
             before: z.unknown(),
             after: z.unknown(),
           }),
-        )
-        .exactOptional(),
+        ),
+      ),
     }),
   ),
-  nextCursor: z.string().min(1).exactOptional(),
+  nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 
-const recordChange: z.ZodType<
+const spaceMembers = z.object({ items: z.array(projectMember) })
+// Minutes as a decimal number.
+const minutes = z.string().check(z.regex(/^\d+(?:\.\d+)?$/))
+const count = z.int().check(z.nonnegative())
+const workloadPage = z.object({
+  days: z.array(z.object({ date: z.iso.date(), working: z.boolean() })),
+  members: z.array(
+    z.object({
+      memberId: id,
+      name: z.string(),
+      scheduledCount: count,
+      incompleteCount: count,
+      unscheduledCount: count,
+      allocatedMinutes: z.exactOptional(minutes),
+    }),
+  ),
+  items: z.array(
+    z.object({
+      memberId: id,
+      projectId: id,
+      projectName: z.string(),
+      recordId,
+      recordTitle: z.string(),
+      kind: z.enum(['node', 'work_item', 'subtask']),
+      nodeId: z.exactOptional(id),
+      name: z.string(),
+      scheduleStatus: z.enum(['scheduled', 'incomplete', 'unscheduled']),
+      plannedStartDate: z.exactOptional(z.iso.date()),
+      plannedDueDate: z.exactOptional(z.iso.date()),
+      estimatedMinutes: z.exactOptional(count),
+      allocatedMinutes: z.exactOptional(minutes),
+      segments: z.array(
+        z.object({
+          startDate: z.exactOptional(z.iso.date()),
+          dueDate: z.exactOptional(z.iso.date()),
+          estimatedMinutes: z.exactOptional(count),
+        }),
+      ),
+    }),
+  ),
+  nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+})
+const workloadQuery: z.ZodMiniType<
+  Pick<
+    Body<'querySpaceWorkloadTimeline'>,
+    | 'scope'
+    | 'memberIds'
+    | 'dateRange'
+    | 'search'
+    | 'includeUnscheduled'
+    | 'onlyScheduledMembers'
+    | 'memberSort'
+    | 'limit'
+    | 'cursor'
+  >
+> = z.strictObject({
+  scope: z.literal('team'),
+  memberIds: z.array(id).check(z.minLength(1), z.maxLength(100)),
+  dateRange: z.strictObject({
+    startDate: z.iso.date(),
+    endDate: z.iso.date(),
+  }),
+  search: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  includeUnscheduled: z.boolean(),
+  onlyScheduledMembers: z.boolean(),
+  memberSort: z.exactOptional(
+    z.enum([
+      'allocated_minutes_asc',
+      'allocated_minutes_desc',
+      'scheduled_work_items_asc',
+      'scheduled_work_items_desc',
+    ]),
+  ),
+  limit: z.int().check(z.gte(1), z.lte(200)),
+  cursor: z.exactOptional(z.string().check(z.minLength(1))),
+})
+
+const recordChange: z.ZodMiniType<
   Pick<
     Body<'updateRecord'>,
     | 'revision'
@@ -253,41 +333,42 @@ const recordChange: z.ZodType<
   >
 > = z.strictObject({
   revision: recordRevision,
-  title: z.string().min(1).max(200).exactOptional(),
-  status: id.exactOptional(),
-  values: z.record(id, fieldValue.nullable()).exactOptional(),
-  transitionValues: z.record(id, fieldValue.nullable()).exactOptional(),
-  schedule: z
-    .strictObject({
-      startDate: z.iso.date().exactOptional(),
-      dueDate: z.iso.date().exactOptional(),
-      estimateMinutes: z.int().min(0).max(525_600).exactOptional(),
-    })
-    .exactOptional(),
-  assigneeIds: z.array(id).max(50).exactOptional(),
+  title: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  status: z.exactOptional(id),
+  values: z.exactOptional(z.record(id, z.nullable(fieldValue))),
+  transitionValues: z.exactOptional(z.record(id, z.nullable(fieldValue))),
+  schedule: z.exactOptional(
+    z.strictObject({
+      startDate: z.exactOptional(z.iso.date()),
+      dueDate: z.exactOptional(z.iso.date()),
+      estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
+    }),
+  ),
+  assigneeIds: z.exactOptional(z.array(id).check(z.maxLength(50))),
 })
 const commentText = {
-  body: z.string().trim().min(1),
-  mentionMemberIds: z.array(id).max(20).exactOptional(),
+  body: z.string().check(z.trim(), z.minLength(1)),
+  mentionMemberIds: z.exactOptional(z.array(id).check(z.maxLength(20))),
 }
-const newComment: z.ZodType<Body<'createRecordComment'>> =
+const newComment: z.ZodMiniType<Body<'createRecordComment'>> =
   z.strictObject(commentText)
-const correctedComment: z.ZodType<Body<'updateRecordComment'>> = z.strictObject(
-  { ...commentText, revision: z.int().positive() },
-)
+const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
+  z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
 
-const secret = z.string().min(1)
-const credentials: z.ZodType<Body<'createPasswordSession'>> = z.strictObject({
-  login: z.string().min(1).max(254),
-  password: secret,
-})
-const setupToken: z.ZodType<Body<'inspectPasswordSetup'>> = z.strictObject({
+const secret = z.string().check(z.minLength(1))
+const credentials: z.ZodMiniType<Body<'createPasswordSession'>> =
+  z.strictObject({
+    login: z.string().check(z.minLength(1), z.maxLength(254)),
+    password: secret,
+  })
+const setupToken: z.ZodMiniType<Body<'inspectPasswordSetup'>> = z.strictObject({
   token: secret,
 })
-const newPassword: z.ZodType<Body<'completePasswordSetup'>> = z.strictObject({
-  token: secret,
-  password: secret,
-})
+const newPassword: z.ZodMiniType<Body<'completePasswordSetup'>> =
+  z.strictObject({
+    token: secret,
+    password: secret,
+  })
 
 const common = {
   browser: true,
@@ -298,7 +379,7 @@ const common = {
   conflicts: {},
 } as const
 const nothing = (body: unknown) => body === undefined
-const accepts = (schema: z.ZodType) => (body: unknown) =>
+const accepts = (schema: z.ZodMiniType) => (body: unknown) =>
   schema.safeParse(body).success
 // Each call below reads the value with the schema of its answer.
 const json = {
@@ -323,7 +404,7 @@ const read = (path: string): Operation => ({
 const send = (
   method: 'POST' | 'PATCH',
   path: string,
-  schema: z.ZodType,
+  schema: z.ZodMiniType,
 ): Operation => ({
   ...common,
   ...json,
@@ -380,6 +461,16 @@ const registry = new Map<keyof operations, Operation>([
     },
   ],
   ['listSpaces', read('/open/v1/spaces')],
+  ['listSpaceMembers', read('/open/v1/spaces/{spaceId}/members')],
+  [
+    'querySpaceWorkloadTimeline',
+    // It only reads, but the question is too long for an address.
+    send(
+      'POST',
+      '/open/v1/spaces/{spaceId}/workload-timeline:query',
+      workloadQuery,
+    ),
+  ],
   ['listProjects', read('/open/v1/projects')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
@@ -461,6 +552,25 @@ export function createApi() {
     listSpaces: async (signal: Cancellation) => {
       const { value } = await request('listSpaces', { signal })
       return spaces.parse(value).items
+    },
+    listSpaceMembers: async (spaceId: string, signal: Cancellation) => {
+      const { value } = await request('listSpaceMembers', {
+        params: { spaceId },
+        signal,
+      })
+      return spaceMembers.parse(value).items
+    },
+    queryWorkload: async (
+      spaceId: string,
+      body: z.input<typeof workloadQuery>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('querySpaceWorkloadTimeline', {
+        params: { spaceId },
+        body,
+        signal,
+      })
+      return workloadPage.parse(value)
     },
     listProjects: async (signal: Cancellation) => {
       const { value } = await request('listProjects', { signal })

@@ -26,7 +26,7 @@ const modules = [
   'domains/identity/src/invitation-page.tsx',
   'packages/ui/src/entry-parts.tsx',
   'domains/work-items/src/page.tsx',
-  'domains/work-items/src/view-loader.tsx',
+  'domains/work-items/src/part-loader.tsx',
   'domains/work-items/src/drawer.tsx',
   'domains/work-items/src/drawer-fields.tsx',
   'domains/work-items/src/comments.tsx',

@@ -2,7 +2,7 @@ import type { TimelineScale } from '@aster/timeline'
 import type { useListFocus } from '@aster/ui'
 import type { WorkItemsSource } from './types'
 import type { Saves } from './use-saves'
-import type { ChartPeriod } from './views/chart-period'
+import type { ChartPeriod } from './chart-period'
 
 // How a person looks at the Gantt chart. It stays when the view changes.
 export type ChartLook = {

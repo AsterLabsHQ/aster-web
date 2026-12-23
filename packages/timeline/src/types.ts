@@ -162,6 +162,14 @@ export type TimelineBarLink = {
   readonly target?: { readonly barId: string; readonly row: number } | undefined
 }
 
+type TimelineBarLinks = {
+  readonly predecessorsLabel: string
+  readonly predecessors: readonly TimelineBarLink[]
+  readonly successorsLabel: string
+  readonly successors: readonly TimelineBarLink[]
+  readonly emptyText: string
+}
+
 export type TimelineBarDetail = {
   readonly typeFieldLabel: string
   readonly nodeFieldLabel?: string | undefined
@@ -175,11 +183,8 @@ export type TimelineBarDetail = {
   readonly estimate: string
   readonly scheduleLabel: string
   readonly schedule: string
-  readonly predecessorsLabel: string
-  readonly predecessors: readonly TimelineBarLink[]
-  readonly successorsLabel: string
-  readonly successors: readonly TimelineBarLink[]
-  readonly noLinksText: string
+  // Left out when the caller does not know the dependencies.
+  readonly links?: TimelineBarLinks | undefined
   readonly criticalLabel?: string | undefined
   readonly criticalText?: string | undefined
   readonly closeLabel: string
@@ -217,7 +222,8 @@ export type TimelineBar = {
   readonly title: string
   readonly start: CalendarDate
   readonly end: CalendarDate
-  readonly type: WorkItemType
+  // One of the types with a symbol. Else the bar has the color of `typeHue`.
+  readonly type?: WorkItemType | undefined
   readonly typeLabel: string
   readonly typeHue: OptionHue
   readonly milestone?: boolean | undefined
@@ -316,15 +322,18 @@ type TimelineBaseProps = {
   readonly split: TimelineSplitConfig
   readonly toolbar?: ReactNode
   readonly tabPanelValue?: string | undefined
+  // `status` fills each bar with the color of its node, `type` only marks its start.
+  readonly barColor?: 'type' | 'status' | undefined
+  // Opens an item from its bar: the row of an item, or the bar of a lane.
+  // Without it a press shows the card.
+  readonly onOpen?: ((id: string) => void) | undefined
+  // The part that takes the focus back when the opened item closes.
+  readonly focusRef?: GridCommonProps<never>['focusRef']
 }
 
 export type TimelineItemProps<Row> = TimelineBaseProps &
-  Pick<GridCommonProps<Row>, 'opened' | 'focusRef'> & {
+  Pick<GridCommonProps<Row>, 'opened'> & {
     readonly rowKind: 'item'
-    // `status` fills each bar with the color of its node, `type` only marks its start.
-    readonly barColor?: 'type' | 'status' | undefined
-    // Opens the item of a row from its bar. Without it a press shows the card.
-    readonly onOpen?: ((id: string) => void) | undefined
     readonly dependencies?: readonly TimelineDependency[] | undefined
     readonly scheduling?: TimelineScheduling | undefined
     readonly getRow: (index: number) => TimelineItemRow | undefined

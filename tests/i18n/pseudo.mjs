@@ -293,9 +293,41 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const today = new Date().toISOString().slice(0, 10)
   const places = {
     '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
     '/open/v1/projects': { items: [project] },
+    '/open/v1/spaces/demo/members': {
+      items: [{ id: 'maya', name: mark('brand') }],
+    },
+    '/open/v1/spaces/demo/workload-timeline:query': {
+      members: [
+        {
+          memberId: 'maya',
+          name: mark('brand'),
+          scheduledCount: 1,
+          scheduledWorkItemCount: 1,
+          incompleteCount: 0,
+          unscheduledCount: 1,
+          allocatedMinutes: '90',
+        },
+      ],
+      items: [[{ startDate: today, dueDate: today }], []].map((segments) => ({
+        memberId: 'maya',
+        projectId: 'test',
+        projectName: mark('shellProjects'),
+        recordId,
+        recordTitle: mark('modules'),
+        recordTypeId: 'story',
+        parentRecordId: recordId,
+        kind: 'work_item',
+        name: mark('modules'),
+        status: 'open',
+        scheduleStatus: segments.length > 0 ? 'scheduled' : 'unscheduled',
+        segments,
+      })),
+      days: [{ date: today, working: true }],
+    },
     '/open/v1/projects/test/workspace': {
       project,
       role: 'editor',
@@ -448,6 +480,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
+    '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
@@ -495,6 +528,11 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('timelinePeopleTitle')) {
+        await page
+          .getByRole('grid')
+          .getByRole('button', { name: mark('timelineBarName') })
+          .waitFor()
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)

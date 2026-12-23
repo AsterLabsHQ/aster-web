@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import {
   type address,
   fragmentValues,
@@ -6,13 +6,13 @@ import {
   parseSearch,
 } from '@aster/platform/browser'
 
-const id = z.string().regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/)
-const drawer = z.strictObject({ record: id.optional() })
+const id = z.string().check(z.regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/))
+const drawer = z.strictObject({ record: z.optional(id) })
 const place = z.strictObject({
-  spaceId: id.optional(),
-  projectId: id.optional(),
-  viewId: id.optional(),
-  recordId: z.uuidv7().optional(),
+  spaceId: z.optional(id),
+  projectId: z.optional(id),
+  viewId: z.optional(id),
+  recordId: z.optional(z.uuidv7()),
 })
 const empty = z.strictObject({})
 export const validateDrawer = (value: unknown) => drawer.parse(value)
@@ -47,8 +47,8 @@ export class AssetLoadFailure extends Error {}
 export function errorMessage(error: unknown) {
   if (error instanceof AssetLoadFailure) return 'loadFailure'
   if (
-    error instanceof z.ZodError ||
-    (error instanceof Error && error.cause instanceof z.ZodError)
+    error instanceof z.core.$ZodError ||
+    (error instanceof Error && error.cause instanceof z.core.$ZodError)
   )
     return 'badLink'
   return 'failure'

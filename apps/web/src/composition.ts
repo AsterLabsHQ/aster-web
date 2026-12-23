@@ -8,7 +8,7 @@ import {
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { SpacesApi } from '@aster/spaces'
-import type { RecordRefusal, RecordsApi } from '@aster/work-items'
+import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
 
@@ -209,9 +209,43 @@ function createRecordsApi(
       ),
   }
 }
+function createWorkloadApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): WorkloadApi {
+  return {
+    listMembers: (spaceId, signal) =>
+      guard(api.listSpaceMembers(spaceId, signal)),
+    query: (
+      spaceId,
+      { memberIds, dateRange, search, onlyScheduled, order },
+      cursor,
+      signal,
+    ) =>
+      guard(
+        api.queryWorkload(
+          spaceId,
+          {
+            scope: 'team',
+            memberIds: [...memberIds],
+            dateRange,
+            ...(search !== '' && { search }),
+            includeUnscheduled: true,
+            onlyScheduledMembers: onlyScheduled,
+            memberSort: order,
+            limit: 200,
+            ...(cursor !== undefined && { cursor }),
+          },
+          signal,
+        ),
+      ),
+  }
+}
+
 export type Api = {
   readonly spaces: SpacesApi
   readonly records: RecordsApi
+  readonly workload: WorkloadApi
 }
 
 export async function bootstrap() {
@@ -231,6 +265,7 @@ export async function bootstrap() {
     api: {
       spaces: createSpacesApi(api, guard),
       records: createRecordsApi(api, guard),
+      workload: createWorkloadApi(api, guard),
     },
   }
 }

@@ -63,9 +63,6 @@ type StoryVariables = {
   buttonLastAction: { action: string }
   menuSelected: { item: string }
   timelinePersonIndexed: { name: string; index: number }
-  timelineStatScheduled: { count: number }
-  timelineStatEstimate: { hours: number }
-  timelineStatUnscheduled: { count: number }
   timelineBarDescription: { type: string; node: string; count: string }
   timelineBarDescriptionDimmed: { type: string; node: string; count: string }
   timelineLinkCount: { count: number }

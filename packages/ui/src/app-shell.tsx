@@ -1,7 +1,7 @@
 import { X } from '@aster/ui/icons'
 import { Drawer } from '@base-ui/react/drawer'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { holdsFocus } from './grid-editor'
+import { holdsFocus } from './input-focus'
 import { FollowContext } from './nav-target'
 import { PaneHandle, type ResizeHandleProps } from './resize-handle'
 import { DrawerScrim } from './scrim'

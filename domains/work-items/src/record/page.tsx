@@ -1,31 +1,10 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n'
 import { useAnswer, type Answer } from '@aster/platform'
-import {
-  DrawerFooterBar,
-  EmptyState,
-  ItemBody,
-  ItemPage,
-  ItemSkeleton,
-  PageHeader,
-  isWeekend,
-} from '@aster/ui'
-import type { PersonChoice } from '@aster/view-query'
-import { useLayoutEffect, useState, type ReactNode } from 'react'
-import { CommentForm } from '../comments'
-import { WorkItemContent } from '../content'
-import { currentDay } from '../moments'
-import type { WorkItemPeople } from '../types'
-import { useSaves } from '../use-saves'
-import type {
-  RecordDetail,
-  RecordMember,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-} from './api'
-import { applyPatch, describeRecord } from './definition'
-import { useRecordFeed } from './feed'
-import { recordReading, useRecordChanges } from './use-record'
+import { ItemBody, ItemPage, ItemSkeleton, PageHeader } from '@aster/ui'
+import { useLayoutEffect, type ReactNode } from 'react'
+import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import { RecordContent, RecordFailed, RecordGone } from './record-content'
+import { recordReading } from './use-record'
 
 export type RecordPageProps = {
   readonly api: RecordsApi
@@ -41,139 +20,28 @@ export type RecordPageProps = {
   readonly onLeave: () => void
 }
 
-function toMention({ id, name }: RecordDetail['members'][number]) {
-  return { id, name, kind: 'member' as const }
-}
-
-function same(first: string, second: string) {
-  return first.toLocaleLowerCase() === second.toLocaleLowerCase()
-}
-
-function peopleOf(
-  members: readonly RecordMember[],
-  me: string,
-): WorkItemPeople {
-  const people = members.map(({ id, name }): PersonChoice => ({
-    kind: 'person',
-    id,
-    label: name,
-  }))
-  return {
-    me,
-    find: (id) => people.find((person) => person.id === id),
-    search: (query) => {
-      const part = query.trim().toLocaleLowerCase()
-      return Promise.resolve(
-        people.filter(({ label }) => label.toLocaleLowerCase().includes(part)),
-      )
-    },
-    resolve: (names) =>
-      Promise.resolve(
-        new Map(
-          names.flatMap((name) => {
-            const [person, other] = people.filter(({ label }) =>
-              same(label, name),
-            )
-            return person && !other ? [[name, person] as const] : []
-          }),
-        ),
-      ),
-  }
-}
-
-function Content({
-  detail,
-  type,
-  page: { api, place, readOnly, me, mark, sidebarButton, onTitle },
+function RecordFrame({
+  heading,
+  title,
+  mark,
+  footer,
+  children,
+  page: { sidebarButton, onTitle },
 }: {
-  detail: RecordDetail
-  type: RecordType
+  heading: string
+  title: string
+  mark: ReactNode
+  footer: ReactNode
+  children: ReactNode
   page: RecordPageProps
 }) {
-  const t = useMessages()
-  const locale = useLocale()
-  const [today] = useState(currentDay)
-  const people = peopleOf(detail.members, me)
-  const feed = useRecordFeed({
-    api,
-    place,
-    detail,
-    type,
-    people,
-    today,
-    readOnly,
-  })
-  function refreshHistory() {
-    void feed.refreshHistory()
-  }
-  const changes = useRecordChanges(api, place, type, refreshHistory)
-  const saves = useSaves(changes.save)
-  const described = describeRecord(
-    detail,
-    type,
-    {
-      owner: t('gridOwner'),
-      schedule: t('gridSchedule'),
-      estimate: t('gridEstimate'),
-    },
-    readOnly,
-  )
-  const item = changes.waiting.reduce(
-    (current, { patch }) => applyPatch(current, patch),
-    described.item,
-  )
-  const heading = item.key === '' ? type.name : item.key
-  const title = [item.key, item.title].filter(Boolean).join(' ')
   useLayoutEffect(() => {
     onTitle(title)
   }, [onTitle, title])
-  const mentions = detail.members.map(toMention)
   return (
     <>
-      <PageHeader
-        title={heading}
-        mark={mark?.(type.id)}
-        sidebarButton={sidebarButton}
-      />
-      <ItemPage
-        footer={
-          !readOnly && (
-            <DrawerFooterBar>
-              <CommentForm
-                // Nobody calls themselves.
-                mentions={mentions.filter(({ id }) => id !== me)}
-                people={people}
-                text={feed.draft}
-                onTextChange={feed.setDraft}
-                onSend={feed.add}
-              />
-            </DrawerFooterBar>
-          )
-        }
-      >
-        <WorkItemContent
-          kind={type.name}
-          detail={{
-            item,
-            mentions,
-            ...feed.detail,
-          }}
-          page={{
-            locale,
-            today,
-            calendar: { isNonWorking: isWeekend },
-            schema: {
-              statuses: described.statuses,
-              fields: described.fields,
-              roles: {},
-              card: [],
-              people,
-            },
-            saves,
-            locked: described.readOnly,
-          }}
-        />
-      </ItemPage>
+      <PageHeader title={heading} mark={mark} sidebarButton={sidebarButton} />
+      <ItemPage footer={footer}>{children}</ItemPage>
     </>
   )
 }
@@ -200,12 +68,24 @@ export function RecordPage(props: RecordPageProps) {
   }, [onTitle, shown, title])
   if (shown)
     return (
-      <Content
+      <RecordContent
         key={detail.record.id}
         detail={detail}
         type={type}
-        page={props}
-      />
+        context={props}
+      >
+        {({ heading, title: name, content, footer }) => (
+          <RecordFrame
+            heading={heading}
+            title={name}
+            mark={props.mark?.(type.id)}
+            footer={footer}
+            page={props}
+          >
+            {content}
+          </RecordFrame>
+        )}
+      </RecordContent>
     )
   return (
     <>
@@ -217,21 +97,9 @@ export function RecordPage(props: RecordPageProps) {
           </ItemBody>
         </ItemPage>
       ) : answer.state === 'failed' ? (
-        <EmptyState
-          level={2}
-          icon="CircleAlert"
-          title={title}
-          description={t('invitationFailedDetail')}
-          action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
-        />
+        <RecordFailed onRetry={answer.onRetry} />
       ) : (
-        <EmptyState
-          level={2}
-          icon="CircleHelp"
-          title={t('placeGone')}
-          description={t('placeGoneDetail')}
-          action={{ label: t('recordProject'), onClick: onLeave }}
-        />
+        <RecordGone action={{ label: t('recordProject'), onClick: onLeave }} />
       )}
     </>
   )

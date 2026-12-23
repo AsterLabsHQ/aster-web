@@ -14,7 +14,7 @@ import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
 import { ActionTrigger } from './controls'
 import { popupSurface } from './popup-surface'
-import { markPaneFocus } from './pane-focus-ring'
+import { markPaneFocus } from './pane-focus'
 import { useScope } from './scope'
 
 export type MenuProps = {

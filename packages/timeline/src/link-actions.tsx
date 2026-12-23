@@ -112,7 +112,9 @@ export function linkActions(
   links: TimelineLinking,
   resultKey: string,
   submit: Submit,
-): NonNullable<TimelineItemCardPayload['linkActions']> {
+): TimelineItemCardPayload['linkActions'] {
+  const { links: listed } = bar.detail
+  if (!listed) return undefined
   function add(side: PickerProps['side'], title: string) {
     if (bar.editable !== true) return null
     return (
@@ -160,8 +162,8 @@ export function linkActions(
     )
   }
   return {
-    predecessor: add('predecessor', bar.detail.predecessorsLabel),
-    successor: add('successor', bar.detail.successorsLabel),
+    predecessor: add('predecessor', listed.predecessorsLabel),
+    successor: add('successor', listed.successorsLabel),
     menu,
   }
 }

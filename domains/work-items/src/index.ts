@@ -1,5 +1,16 @@
 export { WorkItemsPage } from './page'
+export {
+  RecordDrawer,
+  type RecordDrawerProps,
+  type RecordProject,
+} from './record/drawer'
 export { RecordPage, type RecordPageProps } from './record/page'
+export {
+  PeopleSchedulePage,
+  type OpenedWork,
+  type PeopleSchedulePageProps,
+} from './people/page'
+export type { WorkloadApi } from './people/api'
 export type {
   RecordComment,
   RecordDetail,

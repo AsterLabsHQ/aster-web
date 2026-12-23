@@ -474,6 +474,117 @@ export interface components {
       /** @description Omit for presence predicates. Dates use YYYY-MM-DD. Choice comparisons use the source option's displayed label. */
       value?: string | number | boolean
     }
+    /** @description Calendar date window of 1 to 366 days, with both endpoints included and the start no later than the end. */
+    PanoramaWorkloadTimelineDateRange: {
+      /** Format: date */
+      endDate: string
+      /** Format: date */
+      startDate: string
+    }
+    PanoramaWorkloadTimelineItem: {
+      /** @description Decimal planned minutes allocated to the requested window. Omitted when the allocation is undefined. */
+      allocatedMinutes?: string
+      estimatedMinutes?: number
+      /** @enum {string} */
+      kind: 'node' | 'work_item' | 'subtask'
+      memberId: components['schemas']['Id']
+      name: string
+      nodeId?: components['schemas']['Id']
+      /** @description Optional authorized task details for a node and its assigned result member. Ordered by task recordId. Omitted when expansion is disabled or no tasks qualify. */
+      nodeTasks?: components['schemas']['PanoramaWorkloadTimelineNodeTask'][]
+      /** @description Current parent for an expanded ordinary subtask, or the selected record ID for a directly selected record or its node. */
+      parentRecordId: components['schemas']['WorkItemId']
+      /** Format: date */
+      plannedDueDate?: string
+      /** Format: date */
+      plannedStartDate?: string
+      projectId: components['schemas']['Id']
+      projectName: string
+      recordId: components['schemas']['WorkItemId']
+      recordTitle: string
+      recordTypeId: components['schemas']['Id']
+      /** @enum {string} */
+      scheduleStatus: 'scheduled' | 'incomplete' | 'unscheduled'
+      /** @description Authorized components of the workload. A node may have multiple schedule components with different dates. */
+      segments: components['schemas']['PanoramaWorkloadTimelineSegment'][]
+      status: string
+    }
+    PanoramaWorkloadTimelineMember: {
+      /** @description Decimal total of known planned minutes in the filtered window. Omitted when no item has a known allocation. */
+      allocatedMinutes?: string
+      incompleteCount: number
+      memberId: components['schemas']['Id']
+      /** @description Current display name of this authorized workload participant. */
+      name: string
+      /** @description Count of scheduled rows for this member over the full filtered window. */
+      scheduledCount: number
+      /** @description Count of distinct projectId and recordId pairs among this member's scheduled rows in the full filtered window. */
+      scheduledWorkItemCount: number
+      /** @description Count of actionable items with blank plans in the filtered result for this member. */
+      unscheduledCount: number
+    }
+    /**
+     * @description Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order.
+     * @enum {string}
+     */
+    PanoramaWorkloadTimelineMemberSort:
+      | 'allocated_minutes_asc'
+      | 'allocated_minutes_desc'
+      | 'scheduled_work_items_asc'
+      | 'scheduled_work_items_desc'
+    /** @description Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected. */
+    PanoramaWorkloadTimelineNodeFilters: {
+      nodeIds: components['schemas']['Id'][]
+      projectId: components['schemas']['Id']
+      typeId: components['schemas']['Id']
+    }[]
+    PanoramaWorkloadTimelineNodeTask: {
+      /** @description Decimal planned minutes allocated to this member in the requested window when the task has a complete schedule. */
+      allocatedMinutes?: string
+      /**
+       * Format: date
+       * @description Due date clipped to the requested window.
+       */
+      displayDueDate?: string
+      /**
+       * Format: date
+       * @description Start date clipped to the requested window.
+       */
+      displayStartDate?: string
+      /** @description This member's share of the estimate over the full task schedule. */
+      memberEstimatedMinutes?: number
+      /** Format: date */
+      plannedDueDate?: string
+      /** Format: date */
+      plannedStartDate?: string
+      /** @description The task's own work item ID in the containing timeline item's project. */
+      recordId: components['schemas']['WorkItemId']
+      recordTypeId: components['schemas']['Id']
+      revision: components['schemas']['WorkItemRevision']
+      /** @enum {string} */
+      scheduleStatus: 'scheduled' | 'incomplete'
+      status: string
+      /** @description Full estimate stored on the task and used when editing its schedule. */
+      taskEstimatedMinutes?: number
+      title: string
+    }
+    PanoramaWorkloadTimelineSegment: {
+      /**
+       * Format: date
+       * @description Due date clipped to the requested window for a dated segment.
+       */
+      displayDueDate?: string
+      /**
+       * Format: date
+       * @description Start clipped to the requested window for a dated segment.
+       */
+      displayStartDate?: string
+      /** Format: date */
+      dueDate?: string
+      estimatedMinutes?: number
+      /** Format: date */
+      startDate?: string
+    }
     PasswordSetupInvitation: {
       /** Format: date-time */
       expiresAt: string
@@ -1745,8 +1856,28 @@ export interface components {
      */
     SpaceIconKey:
       '' | 'building' | 'code' | 'film' | 'layers' | 'rocket' | 'shapes'
+    SpaceMember: {
+      id: components['schemas']['Id']
+      name: string
+      role: components['schemas']['SpaceRole']
+    }
     /** @enum {string} */
     SpaceRole: 'admin' | 'member'
+    SpaceWorkloadTimelineInput: components['schemas']['WorkloadTimelineInput'] & {
+      /**
+       * @description Eligible native tasks are selected directly for a space workload query.
+       * @constant
+       */
+      includeDirectSubtasks?: false
+      /** @constant */
+      scope: 'team'
+      /**
+       * @description Space workload queries have no saved view defaults.
+       * @constant
+       */
+      useViewDefaults?: false
+    }
+    SpaceWorkloadTimelinePage: components['schemas']['WorkloadTimelinePage']
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
       assigneeIds?: components['schemas']['Id'][]
@@ -1938,6 +2069,57 @@ export interface components {
     }
     /** @description Current instance rules. Every matching rule adds requirements to the type's ordinary visibility and read groups. Project administrators bypass these requirements. Application installations can see records for which no additional requirement applies. Only configuration administrators receive rule expressions. */
     WorkItemVisibilityRules: components['schemas']['WorkItemVisibilityRule'][]
+    WorkloadTimelineInput: {
+      /** @description Opaque cursor from the previous page of the same view or space, date range and query mode or preferences. */
+      cursor?: string
+      dateRange: components['schemas']['PanoramaWorkloadTimelineDateRange']
+      /** @default false */
+      includeDirectSubtasks: boolean
+      /**
+       * @description Expand visible node items with task details for that item's member. Complete schedules must overlap the requested dates. Potentially overlapping incomplete tasks require includeUnscheduled, and tasks with a blank plan are excluded. Expansion is part of the cursor scope and has a maximum of 5,000 eligible task assignments.
+       * @default false
+       */
+      includeNodeTasks: boolean
+      /**
+       * @description Include eligible workload with incomplete scheduling details and actionable work with a blank schedule. Open status-flow work uses its configured overall schedule, ordinary tasks use their active assignees, and tracked active manual nodes use their current owners. Unscheduled entries have an empty segments array and contribute to unscheduledCount.
+       * @default false
+       */
+      includeUnscheduled: boolean
+      /** @default 100 */
+      limit: number
+      /** @description Further restrict team results to these member IDs. Unknown and unauthorized IDs do not add rows. */
+      memberIds?: components['schemas']['Id'][]
+      memberSort?: components['schemas']['PanoramaWorkloadTimelineMemberSort']
+      nodeFilters?: components['schemas']['PanoramaWorkloadTimelineNodeFilters']
+      /**
+       * @description Return members with at least one scheduled item in the full filtered window. Keep all their otherwise eligible items.
+       * @default false
+       */
+      onlyScheduledMembers: boolean
+      /** @enum {string} */
+      scope?: 'personal' | 'team'
+      /** @description Searches titles of source work items. */
+      search?: string
+      /** @description Filter team workload to current effective planning-team members per source project. An inaccessible selected team returns planning_team_unavailable. */
+      teamIds?: components['schemas']['PlanningTeamUUID'][]
+      /** @default false */
+      useViewDefaults: boolean
+    }
+    WorkloadTimelinePage: {
+      /** Format: int64 */
+      calendarRevision: number
+      dateRange: components['schemas']['PanoramaWorkloadTimelineDateRange']
+      /** @description All calendar dates in the requested range in ascending order. */
+      days: {
+        /** Format: date */
+        date: string
+        working: boolean
+      }[]
+      items: components['schemas']['PanoramaWorkloadTimelineItem'][]
+      /** @description Summaries across the full filtered window for the members represented on this item page. */
+      members: components['schemas']['PanoramaWorkloadTimelineMember'][]
+      nextCursor?: string
+    }
     Workspace: {
       configRevision?: components['schemas']['Revision']
       /** @description Authorized projection of the project's published definition. Role-restricted defaults are available to project administrators. */
@@ -2007,6 +2189,7 @@ export interface components {
     /** @description Opaque nextCursor returned by the previous page of this query. */
     RecordPageCursor: string
     RecordPageLimit: number
+    SpaceId: components['schemas']['Id']
   }
   requestBodies: never
   headers: {
@@ -2462,6 +2645,61 @@ export interface operations {
         }
       }
       401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceMembers: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Space memberships and roles */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['SpaceMember'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  querySpaceWorkloadTimeline: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceWorkloadTimelineInput']
+      }
+    }
+    responses: {
+      /** @description Authorized workload timeline for this ad hoc query. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceWorkloadTimelinePage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

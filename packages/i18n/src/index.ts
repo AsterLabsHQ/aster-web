@@ -82,6 +82,11 @@ export type Variables = {
   timelineSplitResize: { pane: string }
   timelineSplitCollapse: { pane: string }
   timelineSplitRestore: { pane: string }
+  timelineStatScheduled: { count: number }
+  timelineStatEstimate: { hours: number }
+  timelineStatUnscheduled: { count: number }
+  peopleSome: { count: number; total: number }
+  peopleWaitingCount: { count: number }
   timelineBarName: { title: string; start: string; end: string }
   timelineClusterTitle: { count: number }
   timelineLinkSummary: { value: string; summary: string }

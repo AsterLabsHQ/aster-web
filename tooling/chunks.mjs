@@ -64,6 +64,9 @@ async function productionFiles(entries) {
 const allowed = await productionFiles(shell.entries)
 const rules = {
   allowed,
+  // The packages and the workers that only some parts may bring.
+  heavy: [],
+  workers: [],
   owners: [
     'domains/identity',
     'domains/spaces',
@@ -75,10 +78,19 @@ const rules = {
 // A page that loads by itself may bring its own libraries.
 const partRules = {}
 for (const [key, part] of Object.entries(parts)) {
-  assert(strings(part.owners), 'CHUNK_CONFIG ' + key)
+  const { heavy = [], workers = [] } = part
+  assert(
+    strings(part.owners) &&
+      strings(heavy) &&
+      strings(workers) &&
+      heavy.every((owner) => part.owners.includes(owner)),
+    'CHUNK_CONFIG ' + key,
+  )
   partRules[key] = {
     allowed: allowed.union(await productionFiles(part.entries)),
     owners: [...rules.owners, ...part.owners],
+    heavy: heavy.map((owner) => '../../' + owner + '/src/'),
+    workers: workers.map((path) => '../../' + path),
   }
 }
 const fontSource = createRequire(resolve('packages/ui/package.json')).resolve(
@@ -87,14 +99,17 @@ const fontSource = createRequire(resolve('packages/ui/package.json')).resolve(
 const fontKey = normalizePath(relative('apps/web', fontSource))
 const fontBytes = readFileSync(fontSource)
 
-function checkModule(id, key, location, { allowed, owners }) {
+const testing =
+  /(?:^|[/.])(?:tests?|spec|__tests__|fixtures?|stories|storybook|tooling)(?:\/|\.|$)/i
+const large =
+  /(?:^|[/.])(?:grid|timeline|board|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i
+function checkModule(id, key, location, { allowed, owners, heavy }) {
   if (virtual.has(id)) return
   assert(
     id.includes('node_modules/')
       ? allowed.has(id) && !/\.development\.|test-utils/.test(id)
-      : !/(?:^|[/.])(?:tests?|spec|__tests__|fixtures?|stories|storybook|tooling|grid|timeline|board|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i.test(
-          id,
-        ),
+      : !testing.test(id) &&
+          (heavy.some((prefix) => id.startsWith(prefix)) || !large.test(id)),
     'HEAVY_OWNER ' + location + ' ' + id,
   )
   assert(
@@ -137,6 +152,24 @@ export function inspect(
     seen = new Set(),
     dynamic = new Set()
   let current = rules
+  function checkAssets(key) {
+    for (const file of manifest[key].assets ?? []) {
+      const name = '_worker_' + file
+      const worker = manifest[name]
+      if (
+        worker?.isWorkerEntry === true &&
+        worker.file === file &&
+        current.workers.includes(worker.src)
+      )
+        seen.add(name)
+      else
+        assert(
+          /^assets\/[\w.-]+\.(?:woff2?|png|webp|avif|jpe?g)$/.test(file),
+          'UNREGISTERED_ASSET ' + key + ' ' + file,
+        )
+      files.add(file)
+    }
+  }
   function visit(key) {
     if (seen.has(key)) return
     seen.add(key)
@@ -184,13 +217,7 @@ export function inspect(
       )
       files.add(file)
     }
-    for (const file of item.assets ?? []) {
-      assert(
-        /^assets\/[\w.-]+\.(?:woff2?|png|webp|avif|jpe?g)$/.test(file),
-        'UNREGISTERED_ASSET ' + key + ' ' + file,
-      )
-      files.add(file)
-    }
+    checkAssets(key)
     for (const dependency of item.imports ?? []) visit(dependency)
     for (const dependency of item.dynamicImports ?? []) dynamic.add(dependency)
   }
@@ -219,6 +246,7 @@ export function inspect(
       owners[file].forEach((id, index) =>
         checkModule(id, name, file + '[' + index + ']', current),
       )
+      checkAssets(name)
       imports.forEach(collect)
     }
     collect(key)
@@ -261,7 +289,8 @@ export function inspect(
     'CHUNK_GRAPH .vite/modules.json',
   )
   for (const [key, item] of Object.entries(manifest)) {
-    if (key === fontKey) continue
+    // Vite builds a worker by itself.
+    if (key === fontKey || item.isWorkerEntry) continue
     const file = item.file,
       chunk = graph[file]
     assert(strings(chunk?.modules), 'CHUNK_GRAPH ' + file)
@@ -300,11 +329,22 @@ export function inspect(
   }
 }
 
+// A worker brings only modules of its own package.
+export function checkWorker({ src, file }, owners) {
+  const own = src.slice(0, src.indexOf('/src/') + '/src/'.length)
+  const modules = owners[file]
+  assert(strings(modules) && modules.includes(src), 'OWNER_MISSING ' + file)
+  for (const id of modules)
+    assert(
+      id.startsWith(own) && posix.normalize(id) === id && !testing.test(id),
+      'WORKER_OWNER ' + file + ' ' + id,
+    )
+}
+
 export function production() {
-  const result = inspect(
-    load(dist + '.vite/manifest.json'),
-    load(dist + '.vite/owners.json'),
-  )
+  const manifest = load(dist + '.vite/manifest.json')
+  const result = inspect(manifest, load(dist + '.vite/owners.json'))
+  const workers = Object.values(manifest).filter((item) => item.isWorkerEntry)
   const expected = new Set([
     'index.html',
     '.vite/manifest.json',
@@ -312,6 +352,11 @@ export function production() {
     '.vite/modules.json',
     ...result.files,
   ])
+  for (const worker of workers) {
+    const owners = '.vite/worker-' + worker.name + '.json'
+    checkWorker(worker, load(dist + owners))
+    expected.add(owners)
+  }
   for (const path of readdirSync(dist, { recursive: true })) {
     if (statSync(dist + path).isFile())
       assert(
@@ -445,8 +490,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...complete,
       parts: { ...parts, [key]: { ...part, jsKiB: 0 } },
     })
+  const worker = Object.values(m).find((item) => item.isWorkerEntry)
+  const own = load(dist + '.vite/worker-' + worker.name + '.json')[worker.file]
+  for (const [id, ids] of [
+    ['OWNER_MISSING ' + worker.file, []],
+    ...['../../packages/ui/src/cn.ts', 'node_modules/react/index.js'].map(
+      (id) => ['WORKER_OWNER ' + worker.file + ' ' + id, [...own, id]],
+    ),
+  ])
+    assert.throws(() => checkWorker(worker, { [worker.file]: ids }), {
+      message: id,
+    })
+  // Only the part that lists the worker may bring it.
+  bad('UNREGISTERED_ASSET src/schedule.tsx ' + worker.file, {
+    ...m,
+    'src/schedule.tsx': { ...m['src/schedule.tsx'], assets: [worker.file] },
+  })
   // What one page may bring stays out of the shell and out of other pages.
-  const [page, editor] = Object.keys(parts)
+  const page = 'src/record.tsx'
+  const editor = '../../packages/editor/src/composer-editor.tsx'
   const other = o[m[page].file].find((id) => id.includes('domains/work-items/'))
   for (const [chunk, id] of [
     [entry.file, other],
@@ -456,14 +518,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...o,
       [chunk]: [...o[chunk], id],
     })
-  // Without its parent, the editor would bring the page that shares a chunk with it.
+  // Without its parent, the editor would bring what it shares with the page.
   assert.throws(
     () =>
       inspect(m, o, {
         ...complete,
         parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } },
       }),
-    (e) => e.message.includes('_OWNER ' + m[page].file + '['),
+    (e) =>
+      m[editor].imports.some((key) =>
+        e.message.includes('_OWNER ' + m[key].file + '['),
+      ),
   )
   bad('CHUNK_CONFIG ' + page + '.parent', m, o, {
     ...complete,

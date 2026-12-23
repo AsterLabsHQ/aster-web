@@ -4,13 +4,14 @@ import {
   parseCalendarDate,
 } from '../../packages/ui/src/calendar'
 import {
+  aroundToday,
   chartPeriods,
   fittingScale,
   movePeriod,
   periodAt,
   showsDay,
   type ChartPeriod,
-} from '../../domains/work-items/src/views/chart-period'
+} from '../../domains/work-items/src/chart-period'
 
 const day = parseCalendarDate
 const period = (start: string, end: string) => ({
@@ -44,6 +45,15 @@ it('offers periods around today', () => {
   expect(text(chartPeriods(day('2026-12-31'), 1)[5])).toBe(
     '2026-12-31 2027-02-27',
   )
+})
+
+it('shows a plan from a little before today', () => {
+  const today = day('2026-12-23')
+  expect(text(aroundToday(today, 1, 'week'))).toBe('2026-12-14 2027-02-14')
+  expect(text(aroundToday(today, 0, 'day'))).toBe('2026-12-13 2027-02-13')
+  expect(text(aroundToday(today, 1, 'month'))).toBe('2026-11-01 2027-05-31')
+  // At most a year, also with a leap day in it.
+  expect(text(aroundToday(today, 1, 'year'))).toBe('2026-09-01 2027-08-31')
 })
 
 it('moves whole months by months and other periods by their days', () => {

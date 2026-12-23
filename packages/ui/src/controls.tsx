@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from 'react'
 import { FormControl, controlBox, useRequestedFocus } from './form-control'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './input-focus'
 import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'

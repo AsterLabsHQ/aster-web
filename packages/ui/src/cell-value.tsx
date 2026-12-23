@@ -1,7 +1,8 @@
 import type { OptionHue } from '@aster/tokens'
-import { AgentAvatar, Avatar, AvatarGroup } from './avatar'
+import { AgentAvatar, Avatar } from './avatar'
+import { AvatarGroup } from './avatar-group'
 import { StatusDot } from './badge'
-import { GridValue, GridOptions } from './grid-parts'
+import { GridValue, GridOptions } from './grid-value'
 
 export type GridPerson = {
   readonly memberId: string

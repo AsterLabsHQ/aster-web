@@ -11,7 +11,7 @@ const ui = [
   'react',
 ]
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
-const model = ['@aster/fields', '@aster/view-model', 'zod']
+const model = ['@aster/fields', '@aster/view-model', 'zod/mini']
 const render = ['@aster/grid', '@aster/timeline', '@aster/board']
 const renderer = [
   'react',
@@ -38,7 +38,7 @@ const matrix = {
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
-    'zod',
+    'zod/mini',
   ],
   storybook: [
     ...ui.filter((name) => name !== '@aster/i18n'),
@@ -88,8 +88,8 @@ const matrix = {
     '@tiptap/starter-kit',
   ],
   data: ['@aster/platform', '@tanstack/react-query'],
-  platform: ['@tanstack/react-query', 'zod', 'react'],
-  transport: ['zod'],
+  platform: ['@tanstack/react-query', 'zod/mini', 'react'],
+  transport: ['zod/mini'],
   i18n: ['react', 'i18next', 'react-i18next'],
   ui: [
     'react',
@@ -111,7 +111,7 @@ const matrix = {
     '@aster/tokens',
     '@aster/grid',
   ],
-  'plugin-sdk': ['zod'],
+  'plugin-sdk': ['zod/mini'],
   model,
   worker: model,
   fields: model,
@@ -119,12 +119,14 @@ const matrix = {
 }
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
-  ['apps/web/src/frame.tsx', ['./record']],
+  ['apps/web/src/frame.tsx', ['./record', './schedule']],
+  ['apps/web/src/schedule.tsx', ['./work']],
   ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
   [
     'domains/work-items/src/lazy-views.ts',
     ['./views/table-view', './views/gantt-view', './views/board-view'],
   ],
+  ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
 ])
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
@@ -186,7 +188,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:frame|record)(?:\.|$)/.test(to) ||
+      (/^apps\/web\/src\/(?:frame|record|schedule|work)(?:\.|$)/.test(to) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
         (owner !== 'view' && layer(to) === 'view'))
     )
@@ -206,9 +208,9 @@ export function edge(file, spec, dynamic = false, types = false) {
     ['@aster/transport', '@aster/transport/api'].includes(spec)
   )
     return
-  // The page of a work item loads later. The rest of the app knows only its types.
+  // The pages with work items load later. The rest of the app knows only its types.
   if (owner === 'web' && spec === '@aster/work-items')
-    return file === 'apps/web/src/record.tsx' ||
+    return /^apps\/web\/src\/(?:record|schedule|work)\.tsx$/.test(file) ||
       (types && file === 'apps/web/src/composition.ts')
       ? undefined
       : 'ARCH-HEAVY'

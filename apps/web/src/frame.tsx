@@ -22,33 +22,41 @@ import {
   useToast,
   type NavTarget,
 } from '@aster/ui'
-import { Outlet, useParams, useRouter } from '@tanstack/react-router'
+import { Outlet, useMatch, useParams, useRouter } from '@tanstack/react-router'
 import {
   Suspense,
   createContext,
-  lazy,
   useContext,
   useState,
   type ReactNode,
 } from 'react'
 import type { Look } from './look'
-import { AssetLoadFailure, errorMessage } from './policy'
+import { part } from './part'
+import { errorMessage } from './policy'
 import { usePageTitle } from './title'
 import type { Access, Api } from './composition'
 
 // The page of a work item brings the reader of Markdown with it.
-// React keeps a failed import for ever, so the next visit gets a new one.
 function recordPart() {
-  return lazy(async () => {
-    try {
-      return { default: (await import('./record')).RecordRoute }
-    } catch {
+  return part(
+    async () => (await import('./record')).RecordRoute,
+    () => {
       RecordRoute = recordPart()
-      throw new AssetLoadFailure()
-    }
-  })
+    },
+  )
 }
 let RecordRoute = recordPart()
+function schedulePart() {
+  return part(
+    async () => (await import('./schedule')).ScheduleRoute,
+    () => {
+      ScheduleRoute = schedulePart()
+    },
+  )
+}
+let ScheduleRoute = schedulePart()
+
+const schedule = '/member/s/$spaceId/schedule'
 
 export type FrameProps = {
   api: Api
@@ -60,7 +68,7 @@ export type FrameProps = {
 
 type Surroundings = {
   readonly places: Places
-  readonly records: Api['records']
+  readonly api: Api
   readonly me: string
 }
 const FrameContext = createContext<Surroundings | undefined>(undefined)
@@ -90,6 +98,20 @@ function useLinks(onFollowed: () => void): Places['links'] {
         router.buildLocation({
           to: '/s/$spaceId/p/$projectId',
           params: { spaceId, projectId },
+        }),
+      ),
+    record: (spaceId, projectId, recordId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/r/$recordId',
+          params: { spaceId, projectId, recordId },
+        }),
+      ),
+    schedule: (spaceId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/schedule',
+          params: { spaceId },
         }),
       ),
   }
@@ -161,7 +183,9 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const page = [spaceId, projectId, recordId].join('/')
+  const planning =
+    useMatch({ from: schedule, shouldThrow: false }) !== undefined
+  const page = [spaceId, planning ? 'schedule' : projectId, recordId].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
   const [opener, setOpener] = useState<{ page: string; focus: object }>()
@@ -219,6 +243,7 @@ export function Frame({
               places={places}
               spaceId={spaceId}
               projectId={projectId}
+              planning={planning}
             />
           )
         }
@@ -233,9 +258,7 @@ export function Frame({
           close: t('close'),
         }}
       >
-        <FrameContext
-          value={{ places, records: api.records, me: person.memberId }}
-        >
+        <FrameContext value={{ places, api, me: person.memberId }}>
           <Outlet />
         </FrameContext>
       </AppShell>
@@ -258,7 +281,7 @@ function PlaceLoading() {
 
 // The page at the address, inside the frame.
 export function Page(): ReactNode {
-  const { places, records, me } = useFrame()
+  const { places, api, me } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
   if (spaceId === undefined) return <SpacesPage places={places} />
   if (projectId !== undefined && recordId !== undefined)
@@ -267,7 +290,7 @@ export function Page(): ReactNode {
         <RecordRoute
           key={recordId}
           places={places}
-          records={records}
+          records={api.records}
           me={me}
           spaceId={spaceId}
           projectId={projectId}
@@ -279,6 +302,22 @@ export function Page(): ReactNode {
     <SpacePage places={places} spaceId={spaceId} />
   ) : (
     <ProjectPage places={places} spaceId={spaceId} projectId={projectId} />
+  )
+}
+
+export function Schedule(): ReactNode {
+  const { places, api, me } = useFrame()
+  const { spaceId } = useParams({ from: schedule })
+  return (
+    <Suspense fallback={<PlaceLoading />}>
+      <ScheduleRoute
+        key={spaceId}
+        places={places}
+        api={api}
+        me={me}
+        spaceId={spaceId}
+      />
+    </Suspense>
   )
 }
 

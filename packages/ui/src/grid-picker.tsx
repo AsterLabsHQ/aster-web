@@ -7,7 +7,8 @@ import {
 } from 'react'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
-import { leftEditor, type GridTextEditorProps } from './grid-editor'
+import { type GridTextEditorProps } from './grid-editor'
+import { leftEditor } from './input-focus'
 import { usePickerFilter, keepOpen } from './picker-filter'
 import { useScope } from './scope'
 import {

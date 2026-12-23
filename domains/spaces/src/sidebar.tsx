@@ -12,7 +12,7 @@ import {
   SpaceSwitcher,
   type NavTarget,
 } from '@aster/ui'
-import { FolderKanban } from '@aster/ui/icons'
+import { Calendar, FolderKanban } from '@aster/ui/icons'
 import { useProjects, useSpaces } from './data/places'
 import { spaceIcon, type Places } from './places'
 
@@ -41,10 +41,13 @@ export function SpaceSidebar({
   places: { api, links },
   spaceId,
   projectId,
+  planning,
 }: {
   places: Places
   spaceId: string
   projectId?: string | undefined
+  // The schedule of the people is on the screen.
+  planning: boolean
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -92,6 +95,15 @@ export function SpaceSidebar({
         )
       }
     >
+      {space && (
+        <SidebarItem
+          href={links.schedule(spaceId).href}
+          onFollow={links.schedule(spaceId).onFollow}
+          current={planning}
+          mark={<Calendar size="sm" />}
+          text={t('timelinePeopleTitle')}
+        />
+      )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection
           title={t('shellProjects')}

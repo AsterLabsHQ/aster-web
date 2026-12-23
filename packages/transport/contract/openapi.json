@@ -180,6 +180,43 @@
         }
       }
     },
+    "/open/v1/spaces/{spaceId}/workload-timeline:query": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "post": {
+        "operationId": "querySpaceWorkloadTimeline",
+        "tags": ["Views"],
+        "summary": "Query team workload across eligible projects from a space",
+        "description": "Requires current membership in the named space. Supply scope team and at least one teamIds or memberIds selection. When both are supplied, their effective members intersect per project. The query derives eligible project and work item sources from the caller's current access and selected roster. Eligible projects may belong to other spaces. Selected planning teams resolve per-project rosters through their space links.\nSend an explicit date window. Search, node filters, member sorting, and timeline display options are available. Native ordinary tasks are considered directly. includeDirectSubtasks and useViewDefaults may be omitted or set to false.\nInvalid team scope, missing selectors or incompatible options return invalid_panorama_workload_timeline (400). A node filter for an unavailable source returns invalid_panorama_workload_node_filters (400). An unavailable selected team returns planning_team_unavailable (404).\nMore than 200 eligible sources returns panorama_workload_source_limit (400). Other workload limits still apply. The 512 KiB request limit applies to the full payload, including node selectors. An oversized request returns body_too_large (413). Cursors are scoped to this space query, and changes to authorized results can return stale_query_cursor (409).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceWorkloadTimelineInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized workload timeline for this ad hoc query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceWorkloadTimelinePage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects": {
       "get": {
         "operationId": "listProjects",
@@ -270,6 +307,36 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/members": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpaceMembers",
+        "tags": ["Spaces"],
+        "summary": "List members of an accessible space",
+        "responses": {
+          "200": {
+            "description": "Space memberships and roles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SpaceMember" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -603,6 +670,446 @@
         "maxLength": 256,
         "description": "At least ten characters and at most 256 bytes in UTF-8."
       },
+      "SpaceWorkloadTimelineInput": {
+        "allOf": [
+          { "$ref": "#/components/schemas/WorkloadTimelineInput" },
+          {
+            "required": ["scope"],
+            "anyOf": [
+              { "required": ["teamIds"] },
+              { "required": ["memberIds"] }
+            ],
+            "properties": {
+              "scope": { "const": "team" },
+              "useViewDefaults": {
+                "const": false,
+                "description": "Space workload queries have no saved view defaults."
+              },
+              "includeDirectSubtasks": {
+                "const": false,
+                "description": "Eligible native tasks are selected directly for a space workload query."
+              }
+            }
+          }
+        ]
+      },
+      "WorkloadTimelineInput": {
+        "type": "object",
+        "required": ["dateRange"],
+        "properties": {
+          "useViewDefaults": { "type": "boolean", "default": false },
+          "scope": { "type": "string", "enum": ["personal", "team"] },
+          "dateRange": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDateRange"
+          },
+          "teamIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+            "description": "Filter team workload to current effective planning-team members per source project. An inaccessible selected team returns planning_team_unavailable.",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Further restrict team results to these member IDs. Unknown and unauthorized IDs do not add rows.",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "search": {
+            "type": "string",
+            "description": "Searches titles of source work items.",
+            "maxLength": 200
+          },
+          "includeDirectSubtasks": { "type": "boolean", "default": false },
+          "includeNodeTasks": {
+            "type": "boolean",
+            "description": "Expand visible node items with task details for that item's member. Complete schedules must overlap the requested dates. Potentially overlapping incomplete tasks require includeUnscheduled, and tasks with a blank plan are excluded. Expansion is part of the cursor scope and has a maximum of 5,000 eligible task assignments.",
+            "default": false
+          },
+          "includeUnscheduled": {
+            "type": "boolean",
+            "description": "Include eligible workload with incomplete scheduling details and actionable work with a blank schedule. Open status-flow work uses its configured overall schedule, ordinary tasks use their active assignees, and tracked active manual nodes use their current owners. Unscheduled entries have an empty segments array and contribute to unscheduledCount.",
+            "default": false
+          },
+          "onlyScheduledMembers": {
+            "type": "boolean",
+            "description": "Return members with at least one scheduled item in the full filtered window. Keep all their otherwise eligible items.",
+            "default": false
+          },
+          "nodeFilters": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineNodeFilters"
+          },
+          "memberSort": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineMemberSort"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 100
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor from the previous page of the same view or space, date range and query mode or preferences.",
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "teamIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          },
+          "memberIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          }
+        }
+      },
+      "PanoramaWorkloadTimelineDateRange": {
+        "type": "object",
+        "required": ["startDate", "endDate"],
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        },
+        "description": "Calendar date window of 1 to 366 days, with both endpoints included and the start no later than the end.",
+        "additionalProperties": false
+      },
+      "PlanningTeamUUID": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+        "not": { "const": "00000000-0000-0000-0000-000000000000" }
+      },
+      "PanoramaWorkloadTimelineNodeFilters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["projectId", "typeId", "nodeIds"],
+          "properties": {
+            "projectId": { "$ref": "#/components/schemas/Id" },
+            "typeId": { "$ref": "#/components/schemas/Id" },
+            "nodeIds": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 200,
+        "uniqueItems": true,
+        "description": "Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected."
+      },
+      "PanoramaWorkloadTimelineMemberSort": {
+        "type": "string",
+        "enum": [
+          "allocated_minutes_asc",
+          "allocated_minutes_desc",
+          "scheduled_work_items_asc",
+          "scheduled_work_items_desc"
+        ],
+        "description": "Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order."
+      },
+      "SpaceWorkloadTimelinePage": {
+        "allOf": [{ "$ref": "#/components/schemas/WorkloadTimelinePage" }],
+        "unevaluatedProperties": false
+      },
+      "WorkloadTimelinePage": {
+        "type": "object",
+        "required": [
+          "calendarRevision",
+          "dateRange",
+          "days",
+          "members",
+          "items"
+        ],
+        "properties": {
+          "calendarRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dateRange": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDateRange"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "working"],
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "working": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "description": "All calendar dates in the requested range in ascending order.",
+            "minItems": 1,
+            "maxItems": 366
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanoramaWorkloadTimelineMember"
+            },
+            "description": "Summaries across the full filtered window for the members represented on this item page.",
+            "maxItems": 200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanoramaWorkloadTimelineItem"
+            },
+            "maxItems": 200
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "PanoramaWorkloadTimelineMember": {
+        "type": "object",
+        "required": [
+          "memberId",
+          "name",
+          "scheduledCount",
+          "scheduledWorkItemCount",
+          "incompleteCount",
+          "unscheduledCount"
+        ],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "name": {
+            "type": "string",
+            "description": "Current display name of this authorized workload participant."
+          },
+          "scheduledCount": {
+            "type": "integer",
+            "description": "Count of scheduled rows for this member over the full filtered window.",
+            "minimum": 0
+          },
+          "scheduledWorkItemCount": {
+            "type": "integer",
+            "description": "Count of distinct projectId and recordId pairs among this member's scheduled rows in the full filtered window.",
+            "minimum": 0
+          },
+          "incompleteCount": { "type": "integer", "minimum": 0 },
+          "unscheduledCount": {
+            "type": "integer",
+            "description": "Count of actionable items with blank plans in the filtered result for this member.",
+            "minimum": 0
+          },
+          "allocatedMinutes": {
+            "type": "string",
+            "description": "Decimal total of known planned minutes in the filtered window. Omitted when no item has a known allocation."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaWorkloadTimelineItem": {
+        "type": "object",
+        "required": [
+          "memberId",
+          "projectId",
+          "projectName",
+          "recordId",
+          "parentRecordId",
+          "recordTitle",
+          "recordTypeId",
+          "kind",
+          "name",
+          "status",
+          "scheduleStatus",
+          "segments"
+        ],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "projectName": { "type": "string" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "parentRecordId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Current parent for an expanded ordinary subtask, or the selected record ID for a directly selected record or its node."
+          },
+          "recordTitle": { "type": "string" },
+          "recordTypeId": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["node", "work_item", "subtask"]
+          },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "status": { "type": "string" },
+          "scheduleStatus": {
+            "type": "string",
+            "enum": ["scheduled", "incomplete", "unscheduled"]
+          },
+          "plannedStartDate": { "type": "string", "format": "date" },
+          "plannedDueDate": { "type": "string", "format": "date" },
+          "estimatedMinutes": { "type": "integer", "minimum": 0 },
+          "allocatedMinutes": {
+            "type": "string",
+            "description": "Decimal planned minutes allocated to the requested window. Omitted when the allocation is undefined."
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanoramaWorkloadTimelineSegment"
+            },
+            "description": "Authorized components of the workload. A node may have multiple schedule components with different dates."
+          },
+          "nodeTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanoramaWorkloadTimelineNodeTask"
+            },
+            "description": "Optional authorized task details for a node and its assigned result member. Ordered by task recordId. Omitted when expansion is disabled or no tasks qualify.",
+            "minItems": 1,
+            "maxItems": 5000
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "kind": { "const": "node" } } },
+        "then": { "required": ["nodeId"] },
+        "else": {
+          "not": {
+            "anyOf": [{ "required": ["nodeId"] }, { "required": ["nodeTasks"] }]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "scheduleStatus": { "const": "unscheduled" } }
+            },
+            "then": {
+              "properties": { "segments": { "maxItems": 0 } },
+              "not": {
+                "anyOf": [
+                  { "required": ["plannedStartDate"] },
+                  { "required": ["plannedDueDate"] },
+                  { "required": ["estimatedMinutes"] },
+                  { "required": ["allocatedMinutes"] }
+                ]
+              }
+            },
+            "else": { "properties": { "segments": { "minItems": 1 } } }
+          }
+        ]
+      },
+      "WorkItemId": {
+        "type": "string",
+        "format": "uuid",
+        "minLength": 36,
+        "maxLength": 36,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "description": "Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks."
+      },
+      "PanoramaWorkloadTimelineSegment": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "displayStartDate": {
+            "type": "string",
+            "description": "Start clipped to the requested window for a dated segment.",
+            "format": "date"
+          },
+          "displayDueDate": {
+            "type": "string",
+            "description": "Due date clipped to the requested window for a dated segment.",
+            "format": "date"
+          },
+          "estimatedMinutes": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "displayStartDate": ["displayDueDate", "startDate", "dueDate"],
+          "displayDueDate": ["displayStartDate", "startDate", "dueDate"]
+        }
+      },
+      "PanoramaWorkloadTimelineNodeTask": {
+        "type": "object",
+        "required": [
+          "recordId",
+          "recordTypeId",
+          "title",
+          "status",
+          "revision",
+          "scheduleStatus"
+        ],
+        "properties": {
+          "recordId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The task's own work item ID in the containing timeline item's project."
+          },
+          "recordTypeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string" },
+          "status": { "type": "string" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "scheduleStatus": {
+            "type": "string",
+            "enum": ["scheduled", "incomplete"]
+          },
+          "plannedStartDate": { "type": "string", "format": "date" },
+          "plannedDueDate": { "type": "string", "format": "date" },
+          "displayStartDate": {
+            "type": "string",
+            "description": "Start date clipped to the requested window.",
+            "format": "date"
+          },
+          "displayDueDate": {
+            "type": "string",
+            "description": "Due date clipped to the requested window.",
+            "format": "date"
+          },
+          "taskEstimatedMinutes": {
+            "type": "integer",
+            "description": "Full estimate stored on the task and used when editing its schedule.",
+            "minimum": 0
+          },
+          "memberEstimatedMinutes": {
+            "type": "integer",
+            "description": "This member's share of the estimate over the full task schedule.",
+            "minimum": 0
+          },
+          "allocatedMinutes": {
+            "type": "string",
+            "description": "Decimal planned minutes allocated to this member in the requested window when the task has a complete schedule."
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "displayStartDate": [
+            "displayDueDate",
+            "plannedStartDate",
+            "plannedDueDate"
+          ],
+          "displayDueDate": [
+            "displayStartDate",
+            "plannedStartDate",
+            "plannedDueDate"
+          ]
+        }
+      },
+      "WorkItemRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "An opaque update precondition scoped to the current caller and work item."
+      },
       "Project": {
         "type": "object",
         "required": ["id", "name", "spaceId"],
@@ -659,13 +1166,14 @@
         "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
         "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
       },
-      "WorkItemId": {
-        "type": "string",
-        "format": "uuid",
-        "minLength": 36,
-        "maxLength": 36,
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-        "description": "Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks."
+      "SpaceMember": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/SpaceRole" }
+        }
       },
       "RecordCommentPage": {
         "type": "object",
@@ -1880,12 +2388,6 @@
             }
           }
         }
-      },
-      "PlanningTeamUUID": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
-        "not": { "const": "00000000-0000-0000-0000-000000000000" }
       },
       "PanoramaMetricDateRange": {
         "type": "object",
@@ -4977,11 +5479,6 @@
           }
         }
       },
-      "WorkItemRevision": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{64}$",
-        "description": "An opaque update precondition scoped to the current caller and work item."
-      },
       "UpdateRecord": {
         "type": "object",
         "required": ["revision"],
@@ -5621,6 +6118,12 @@
       }
     },
     "parameters": {
+      "SpaceId": {
+        "name": "spaceId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
       "ProjectId": {
         "name": "projectId",
         "in": "path",

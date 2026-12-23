@@ -259,7 +259,7 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 | `SpaceIcon`                                                 | The symbol of a space on its tile                           | done   |
 | `PlaceList`, `Place`, `PlaceSkeleton`                       | Spaces or projects as links, and their loading state        | done   |
 | `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
-| `DetailDrawer`                                              | Floating detail panel with header actions and pinned footer | done   |
+| `DetailDrawer`, `DrawerBody`                                | Floating detail panel with header actions and pinned footer | done   |
 
 ### DetailDrawer (`detail-drawer.tsx`)
 

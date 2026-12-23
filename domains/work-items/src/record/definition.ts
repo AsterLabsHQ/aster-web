@@ -8,6 +8,7 @@ import type {
   WorkItemStepForm,
   WorkItemValue,
 } from '../types'
+import { hoursOf } from '../numbers'
 import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
 import type {
   RecordChange,
@@ -47,10 +48,6 @@ export function decimalText(value: number) {
   return (value < 0 ? '-' : '') + text
 }
 
-// Two decimals of an hour are finer than a minute, so no minute is lost.
-function hoursText(minutes: number) {
-  return String(Math.round((minutes * 100) / 60) / 100)
-}
 function minutesOf(hours: string) {
   return Math.round(Number(hours) * 60)
 }
@@ -87,7 +84,7 @@ const read = {
   number: (raw) =>
     typeof raw === 'number' ? textValue(decimalText(raw)) : wrong(),
   hours: (raw) =>
-    typeof raw === 'number' ? textValue(hoursText(raw)) : wrong(),
+    typeof raw === 'number' ? textValue(String(hoursOf(raw))) : wrong(),
   date: (raw) =>
     typeof raw === 'string' ? datesValue({ start: day(raw) }) : wrong(),
   dates: (raw) =>
@@ -211,7 +208,7 @@ export function scheduleValues({
     estimate:
       estimateMinutes === undefined
         ? undefined
-        : textValue(hoursText(estimateMinutes)),
+        : textValue(String(hoursOf(estimateMinutes))),
   }
 }
 function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
