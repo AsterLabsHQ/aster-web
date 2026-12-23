@@ -363,17 +363,18 @@ async function scrolling(page: Page, book: string) {
   }
   await lines(false, true)
   const geometry = await drawer.evaluateHandle((el) => {
-    const parts = [
-      el,
-      el.querySelector('[data-drawer-header]'),
-      el.querySelector('[data-drawer-footer]'),
-    ]
-    return () =>
-      parts.map((part) => {
-        if (!part || !part.isConnected) throw Error('Drawer frame was replaced')
+    const frame = [el, el.querySelector('[data-drawer-header]')]
+    return () => {
+      if (!frame.every((part) => part?.isConnected === true))
+        throw Error('Drawer frame was replaced')
+      // The footer belongs to the item, so another item brings its own.
+      const footer = el.querySelector('[data-drawer-footer]')
+      return [...frame, footer].map((part) => {
+        if (!part) throw Error('No footer')
         const { x, y, width, height } = part.getBoundingClientRect()
         return { x, y, width, height }
       })
+    }
   })
   const measure = () => geometry.evaluate((read) => read())
   const before = await measure()
