@@ -6,7 +6,7 @@ import type {
   CalendarDate,
 } from '@aster/ui'
 import { useDateTexts } from '../dates'
-import { useFieldTexts } from '../field-kinds'
+import { isFormatted, useFieldTexts } from '../field-kinds'
 import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItemFieldType, WorkItemPeople, WorkItemValue } from '../types'
 import type { useMomentTexts } from '../moments'
@@ -52,6 +52,8 @@ export function useHistoryLines({
         }
       }
       case 'ids': {
+        if (kind.kind === 'tags')
+          return { text: names(value.ids.map((name) => ({ name }))) }
         if (kind.kind !== 'options')
           return {
             text: names(
@@ -95,10 +97,14 @@ export function useHistoryLines({
       text: t('historyChanged', {
         field: 'field' in name ? name.field : t(name.part),
       }),
-      value: value && {
-        from: value.before && textFor(value.type, value.before),
-        to: textFor(value.type, value.after),
-      },
+      // A formatted text is too long for a line.
+      value:
+        value && !isFormatted(value.type)
+          ? {
+              from: value.before && textFor(value.type, value.before),
+              to: textFor(value.type, value.after),
+            }
+          : undefined,
     }
   }
   function actorOf({ id, name, kind }: RecordEvent['actor']) {

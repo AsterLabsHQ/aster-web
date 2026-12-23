@@ -535,7 +535,7 @@
       "^setTimeout(()=>{},400)"
     ]
   },
-  "packages/editor/src/comment-composer.tsx": {
+  "packages/editor/src/composer.tsx": {
     "ARCH-LOADER import(\"./composer-editor\")": "^import(\"./views\")",
     "ARCH-HEAVY import type {A} from \"./composer-editor\"": [
       "^import {A} from \"./composer-editor\"",
@@ -678,6 +678,18 @@
       "^<dd onKeyDownCapture={()=>{}}/>"
     ]
   },
+  "packages/ui/src/text-section.tsx": {
+    "ARCH-NETWORK <div onFocus={()=>{}} onBlur={()=>{}} onKeyDownCapture={()=>{}} onPointerDownCapture={()=>{}}/>": [
+      "^<div onKeyUpCapture={()=>{}}/>",
+      "^<dl/>"
+    ]
+  },
+  "packages/editor/src/text-editor.tsx": {
+    "ARCH-HEAVY import {Composer} from \"./composer\"": "^import {A} from \"@tiptap/react\""
+  },
+  "packages/editor/src/bytes.ts": {
+    "ARCH-HEAVY import {A} from \"./types\"": "^import {A} from \"@tiptap/core\""
+  },
   "packages/ui/src/block.tsx": {
     "ARCH-NETWORK <h3/>": ["^<dl/>"]
   },
@@ -734,8 +746,9 @@
       "export function TextLink({href}){return ^<a href={href} target='_blank' onClick={()=>{}} rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
       "export function Other({href}){return ^<a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}"
     ],
-    "ARCH-NETWORK <><blockquote/><ol><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre></>": [
+    "ARCH-NETWORK <><blockquote/><ol><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre><h4/><h5/><h6/></>": [
       "^<img/>",
+      "^<h3/>",
       "^<iframe/>",
       "^<ul start={3}/>"
     ],

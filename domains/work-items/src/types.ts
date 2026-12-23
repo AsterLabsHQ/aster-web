@@ -34,7 +34,8 @@ export type WorkItemValue =
 export type WorkItemFieldType =
   | {
       readonly kind: 'text'
-      readonly format: 'line' | 'paragraphs' | 'link'
+      // `formatted` holds Markdown.
+      readonly format: 'line' | 'paragraphs' | 'formatted' | 'link'
     }
   | { readonly kind: 'number'; readonly unit?: 'hours' | 'percent' | undefined }
   | {
@@ -42,6 +43,8 @@ export type WorkItemFieldType =
       readonly multiple: boolean
       readonly options: readonly GridOptionChoice[]
     }
+  // Free words. The ids of its value are the words.
+  | { readonly kind: 'tags' }
   | { readonly kind: 'person'; readonly multiple: boolean }
   | { readonly kind: 'date' }
   | { readonly kind: 'dateRange' }

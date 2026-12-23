@@ -50,6 +50,10 @@
     font-variant-ligatures: none;
     outline-style: none;
   }
+  /* A press below the text reaches it too. */
+  [data-composer-scroll='tall'] [data-composer-text] {
+    min-height: calc(30 * var(--spacing) - 2px);
+  }
   [data-composer-frame]:has([data-composer-text]:focus) {
     outline: 2px solid var(--ring);
     outline-offset: -1px;
@@ -67,7 +71,8 @@
     li > div > * + * {
       margin-top: var(--spacing);
     }
-    strong {
+    strong,
+    :is(h1, h2, h3, h4, h5, h6) {
       font-weight: 600;
     }
     a {

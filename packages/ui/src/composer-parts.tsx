@@ -21,14 +21,22 @@ import { popupSurface } from './popup-surface'
 import { useScope } from './scope'
 import { SpinnerArc } from './spinner'
 
+// The buttons below a text can start outside of what is visible.
+function revealActions(actions: HTMLElement | null) {
+  actions?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+}
+
 export function ComposerLayout({
   avatar,
+  reveal,
   status,
   note,
   actions,
   children,
 }: {
   readonly avatar?: ReactNode
+  // Scrolls to the actions when they appear.
+  readonly reveal: boolean
   // Read aloud when it changes.
   readonly status?: string | undefined
   readonly note?: ReactNode
@@ -46,7 +54,12 @@ export function ComposerLayout({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="min-w-0 flex-1">{note}</div>
           {actions !== undefined && (
-            <div className="flex gap-2 pt-2">{actions}</div>
+            <div
+              ref={reveal ? revealActions : undefined}
+              className="flex gap-2 pt-2"
+            >
+              {actions}
+            </div>
           )}
         </div>
       </div>
@@ -80,8 +93,25 @@ export function ComposerNote({
   )
 }
 
-const frame =
-  'relative flex min-h-control-lg w-full min-w-0 items-end rounded-md border border-input bg-card text-left text-body-lg text-card-foreground'
+// A comment starts with one line. The text of an item gets room to write.
+const frame = cva(
+  'relative flex w-full min-w-0 rounded-md border border-input bg-card text-left text-body-lg text-card-foreground',
+  {
+    variants: {
+      tall: { true: 'min-h-30', false: 'min-h-control-lg items-end' },
+    },
+  },
+)
+const scroll = cva(
+  'relative min-w-0 flex-1 overflow-y-auto overscroll-contain',
+  { variants: { tall: { true: 'max-h-120', false: 'max-h-60' } } },
+)
+const start = cva('flex min-w-0 flex-1', {
+  variants: { tall: { true: 'items-start', false: 'items-end' } },
+})
+const preview = cva('min-w-0 flex-1 overflow-hidden px-3 py-1.5', {
+  variants: { tall: { true: 'max-h-120', false: 'max-h-60' } },
+})
 
 function Placeholder({ children }: { readonly children: string }) {
   return (
@@ -96,20 +126,22 @@ function Placeholder({ children }: { readonly children: string }) {
 }
 
 export function ComposerFrame({
+  tall = false,
   placeholder,
   action,
   children,
 }: {
+  readonly tall?: boolean
   // Only while there is no text.
   readonly placeholder: string | undefined
   readonly action?: ReactNode
   readonly children: ReactNode
 }) {
   return (
-    <div data-composer-frame="" className={frame}>
+    <div data-composer-frame="" className={frame({ tall })}>
       <div
-        data-composer-scroll=""
-        className="relative max-h-60 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+        data-composer-scroll={tall ? 'tall' : ''}
+        className={scroll({ tall })}
       >
         {placeholder !== undefined && <Placeholder>{placeholder}</Placeholder>}
         {children}
@@ -124,6 +156,7 @@ export function ComposerFrame({
 // Looks like the frame until the editor is there. The button lies above, and
 // its name is what people see in an empty frame.
 export function ComposerStart({
+  tall = false,
   placeholder,
   busy,
   action,
@@ -131,6 +164,7 @@ export function ComposerStart({
   onStart,
   onLeave,
 }: {
+  readonly tall?: boolean
   readonly placeholder: string
   readonly busy: boolean
   readonly action?: ReactNode
@@ -143,12 +177,10 @@ export function ComposerStart({
     if (left(event)) onLeave()
   }
   return (
-    <div data-composer-start="" className={frame}>
-      <div inert className="flex min-w-0 flex-1 items-end">
+    <div data-composer-start="" className={frame({ tall })}>
+      <div inert className={start({ tall })}>
         {children !== undefined ? (
-          <div className="max-h-60 min-w-0 flex-1 overflow-hidden px-3 py-1.5">
-            {children}
-          </div>
+          <div className={preview({ tall })}>{children}</div>
         ) : (
           <Placeholder>{placeholder}</Placeholder>
         )}

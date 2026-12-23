@@ -18,6 +18,7 @@ export type ComposerMessage = {
 }
 
 export type ComposerFormatId =
+  | 'heading'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -54,6 +55,42 @@ export type ComposerLabels = {
   readonly markdown: MarkdownTextProps['labels']
 }
 
+// How the text of an item differs from a comment.
+type TextRules = {
+  // The server counts them.
+  readonly maxBytes: number
+  // Something has to stay.
+  readonly required: boolean
+  // In a form. The id belongs to the error of the field.
+  readonly form?:
+    | { readonly invalid: boolean; readonly description: string | undefined }
+    | undefined
+}
+
+// One editor for both.
+export type ComposerSettings = CommentComposerProps & {
+  readonly rules?: TextRules | undefined
+}
+
+export type TextEditorProps = Pick<
+  CommentComposerProps,
+  'text' | 'onTextChange' | 'labels' | 'focusRequest'
+> &
+  Omit<TextRules, 'form'> & {
+    // The people that a text can name already.
+    readonly people: readonly MentionCandidate[]
+    readonly actions:
+      | {
+          // The text that the server has, when `text` is a draft.
+          readonly saved: string
+          // `''`: nothing is left.
+          readonly onSave: (text: string) => void
+          readonly onCancel: () => void
+        }
+      // The button of a form sends the text.
+      | { readonly error: string | undefined }
+  }
+
 export type CommentComposerProps = {
   // Read once. Another text needs another `key`.
   readonly text: string
@@ -64,6 +101,8 @@ export type CommentComposerProps = {
   readonly onCancel?: (() => void) | undefined
   // The comment as it was sent, when `text` is a draft of its correction.
   readonly sent?: string | undefined
+  // Moves the focus to the end of the text, once. Another object asks again.
+  readonly focusRequest?: object | undefined
   readonly candidates: readonly MentionCandidate[]
   readonly avatar?: ReactNode
   readonly labels: ComposerLabels

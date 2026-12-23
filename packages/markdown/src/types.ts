@@ -55,4 +55,7 @@ export type MarkdownTextProps = {
     readonly code: string
     readonly table: string
   }
+  // The level of the title above, for a text with an outline. Without it a heading
+  // is only a bold line.
+  readonly title?: 3 | undefined
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addressAtEnd, toAddress } from '../../packages/editor/src/address'
 import {
-  bytes,
   pastedText,
   peopleIn,
   plainText,
@@ -9,6 +8,7 @@ import {
   textOf,
   untouched,
 } from '../../packages/editor/src/content'
+import { bytes } from '../../packages/editor/src/bytes'
 import { toDocument } from '../../packages/editor/src/document'
 import { findPeople, queryAt } from '../../packages/editor/src/mention-query'
 import { schema } from '../../packages/editor/src/schema'
@@ -145,6 +145,13 @@ it('counts bytes as the server does', () => {
 it('pastes a heading as a bold line and drops a rule', () => {
   expect(paste('# Plan\n\n---\n\n- one\n- two')).toBe(
     '**Plan**\n\n- one\n- two',
+  )
+})
+
+it('keeps a pasted heading where headings belong', () => {
+  const slice = pastedText('# Plan\n\n---\n\n> ## Later', schema, true)
+  expect(textOf(schema.node('doc', null, slice.content))).toBe(
+    '# Plan\n\n> ## Later',
   )
 })
 

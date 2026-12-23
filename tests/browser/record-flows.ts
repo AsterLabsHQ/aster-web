@@ -294,6 +294,98 @@ async function overtaken(page: Page) {
   expect(state.record.values).toMatchObject({ effort: 120 })
 }
 
+// A formatted text has a section of its own, and a tag is any word.
+async function texts(page: Page) {
+  const { state, holdChanges } = await open(page)
+  const notes = page.getByRole('region', { name: 'Notes' })
+  const edit = button(notes, 'Edit Notes')
+  const save = button(notes, 'Save')
+  const field = page.getByRole('textbox', { name: 'Notes' })
+  const text = 'Finance needs the file **every Friday**.'
+  await expect(notes).toContainText('Finance needs the file every Friday.')
+  await edit.click()
+  await expect(field).toBeFocused(firstPage)
+  // The buttons come into view with the editor.
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('## Who')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Maya')
+  // The text stays when another tab is open meanwhile.
+  await tab(page, 'Comments').click()
+  await tab(page, 'Details').click()
+  await expect(field).toContainText('Maya')
+  // It does not take the focus a second time.
+  await expect(field).not.toBeFocused()
+  const answer = holdChanges()
+  await save.click()
+  await expect(field).toHaveCount(0)
+  await expect(
+    notes.getByRole('heading', { name: 'Who', level: 4 }),
+  ).toBeVisible()
+  await expect(notes.getByRole('status', { name: 'Saving' })).toBeVisible()
+  await expect(edit).toBeFocused()
+  await edit.press('Enter')
+  await expect(field).toHaveCount(0)
+  answer()
+  await settled(page)
+  expect(state.record.values.notes).toBe(text + '\n\n## Who\n\nMaya')
+  // A refused text keeps its place, and the button goes on with it.
+  state.refuse = { status: 500, code: 'internal' }
+  await edit.press('Enter')
+  await expect(field).toBeFocused()
+  await page.keyboard.type(' and Liam')
+  await page.keyboard.press('Control+Enter')
+  await expect(notes.getByRole('alert')).toBeVisible()
+  await expect(notes).toContainText('Maya and Liam')
+  await edit.click()
+  await expect(field).toContainText('Maya and Liam')
+  await field.fill('')
+  await save.click()
+  await settled(page)
+  await expect(notes.getByRole('alert')).toHaveCount(0)
+  expect(state.record.values).not.toHaveProperty('notes')
+  await expect(button(notes, 'Edit Notes To fill in')).toBeFocused()
+
+  const labels = button(page, /^Edit Labels/)
+  const option = page.getByRole('option')
+  await labels.click()
+  await expect(
+    page.getByRole('combobox', { name: 'Add or find a tag' }),
+  ).toBeFocused()
+  await page.keyboard.type('Mobile')
+  await expect(option).toHaveText(['Add “Mobile”'])
+  await page.keyboard.press('Enter')
+  await expect(option).toHaveText(['Export', 'Mobile'])
+  // The field has this word already.
+  await page.keyboard.type('Mobile')
+  await expect(option).toHaveText(['Mobile'])
+  await page.keyboard.press('Escape')
+  await settled(page)
+  await expect(labels).toContainText('ExportMobile')
+  expect(state.record.values.labels).toEqual(['Export', 'Mobile'])
+
+  // The form of a step has the same editors.
+  const { dialog, reason, move } = await close(page)
+  await reason.fill('Shipped')
+  const box = dialog.getByRole('textbox', { name: 'Notes (optional)' })
+  await box.click()
+  await page.keyboard.type('- Done')
+  await dialog.getByRole('combobox', { name: 'Labels (optional)' }).click()
+  await option.filter({ hasText: 'Export' }).click()
+  await page.keyboard.press('Escape')
+  await move.click()
+  await expect(dialog).toHaveCount(0)
+  expect(state.seen.at(-1)).toMatchObject({
+    status: 'closed',
+    transitionValues: {
+      reason: 'Shipped',
+      labels: ['Mobile'],
+      notes: '- Done',
+    },
+  })
+}
+
 async function activity(page: Page) {
   const { state } = await open(page)
   await tab(page, 'Activity').click()
@@ -351,11 +443,124 @@ async function reads(page: Page) {
   await expect(heading(page)).toHaveAccessibleName('Apollo')
 }
 
+// Somebody else can change a longer text while a person writes it.
+async function crossed(page: Page) {
+  const { state, changeBehind } = await open(page)
+  const notes = page.getByRole('region', { name: 'Notes' })
+  const edit = button(notes, 'Edit Notes')
+  const field = page.getByRole('textbox', { name: 'Notes' })
+  const retry = button(notes, 'Try again')
+  const alert = notes.getByRole('alert')
+  state.refuse = { status: 500, code: 'internal' }
+  await edit.click()
+  await expect(field).toBeFocused(firstPage)
+  await field.fill('Lost')
+  await page.keyboard.press('Control+Enter')
+  await expect(alert).toBeVisible()
+  // The buttons of a refused text go away with it, but not the focus.
+  await button(notes, 'Discard').press('Enter')
+  await expect(alert).toHaveCount(0)
+  await expect(notes).not.toContainText('Lost')
+  await expect(edit).toBeFocused()
+  await edit.press('Enter')
+  await expect(field).toBeFocused()
+  await field.fill('Mine')
+  changeBehind({ values: { ...state.record.values, notes: 'Theirs' } })
+  await page.keyboard.press('Control+Enter')
+  await expect(alert).toContainText('Somebody else changed this item')
+  await retry.click()
+  await expect(alert).toContainText('Somebody else changed “Notes”')
+  expect(state.record.values.notes).toBe('Theirs')
+  // Now the person knows it.
+  await retry.press('Enter')
+  await settled(page)
+  await expect(alert).toHaveCount(0)
+  await expect(edit).toBeFocused()
+  await expect(notes).toContainText('Mine')
+  expect(state.record.values.notes).toBe('Mine')
+
+  // The form of a step asks in the same way.
+  const { dialog, reason, move } = await close(page)
+  const problem = dialog.getByRole('alert')
+  const box = dialog.getByRole('textbox', { name: 'Notes (optional)' })
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await reason.fill('Shipped')
+  changeBehind({ values: { ...state.record.values, notes: 'Newer' } })
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed this item')
+  // The person sees the newer text before the first letter, so nothing is lost.
+  await expect(box).toHaveText('Newer')
+  await effort.fill('70')
+  await box.click()
+  await expect(box).toBeFocused()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('Form')
+  changeBehind({
+    values: {
+      ...state.record.values,
+      effort: 60,
+      notes: 'Theirs',
+      reason: 'Other',
+    },
+  })
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed this item')
+  // Each text is named, and a number is not a text.
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed “Reason”')
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed “Notes”')
+  expect(state.record.values.notes).toBe('Theirs')
+  // A list without a word is no text.
+  await box.click()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('- ')
+  await expect(box.getByRole('listitem')).toHaveCount(1)
+  await move.click()
+  await expect(dialog).toHaveCount(0)
+  expect(state.seen.at(-1)).toMatchObject({
+    transitionValues: { effort: 70, notes: null, reason: 'Shipped' },
+  })
+}
+
+async function limits(page: Page) {
+  const { state } = await open(page)
+  const notes = page.getByRole('region', { name: 'Notes' })
+  const edit = button(notes, 'Edit Notes')
+  const save = button(notes, 'Save')
+  const field = page.getByRole('textbox', { name: 'Notes' })
+  await edit.click()
+  await expect(field).toBeFocused(firstPage)
+  await page.keyboard.insertText('x'.repeat(33_000))
+  await expect(save).toBeDisabled()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await page.keyboard.press('Control+Z')
+  await expect(save).toBeEnabled()
+  await expect(field).not.toHaveAttribute('aria-invalid')
+  await button(notes, 'Cancel').click()
+  await expect(edit).toBeFocused()
+
+  state.record.values.labels = Array.from(
+    { length: 50 },
+    (_, index) => 'Tag ' + String(index + 1),
+  )
+  await page.reload()
+  await button(page, /^Edit Labels/).click(firstPage)
+  const full = page.getByText('An item can have up to 50 tags')
+  await expect(full).toBeVisible()
+  await page.keyboard.type('tag 50')
+  await expect(page.getByRole('option')).toHaveText(['Tag 50'])
+  await expect(full).toBeVisible()
+}
+
 export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
   ['the activity shows changes and comments in order', 'editor', activity],
+  ['a longer text and tags change in place', 'editor', texts],
+  ['a text of somebody else is not replaced unseen', 'editor', crossed],
+  ['a longer text and tags have limits', 'editor', limits],
   ['a step asks for what it needs', 'editor', step],
   ['a step keeps the changes of somebody else', 'editor', overtaken],
   ['a viewer reads a work item', 'viewer', reads],

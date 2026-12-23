@@ -14,6 +14,7 @@ export function useComposerLabels(correcting: boolean): ComposerLabels {
     retry: t('composerRetry'),
     formats: t('composerFormats'),
     format: {
+      heading: t('composerHeading'),
       bold: t('composerBold'),
       italic: t('composerItalic'),
       strike: t('composerStrike'),

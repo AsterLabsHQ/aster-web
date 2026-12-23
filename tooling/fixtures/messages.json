@@ -1,10 +1,17 @@
 {
   "packages/ui/src/activity-feed.tsx": {
     "prefix": "import {AgentAvatar, Avatar} from './avatar';import {CardAction} from './node-card'\n",
-    "I18N-LITERAL <><Avatar size='md'/><AgentAvatar size='md'/><CardAction variant='secondary'/><CardAction variant='outline'/><CardAction variant='ghost'/></>": [
+    "I18N-LITERAL <><Avatar size='md'/><AgentAvatar size='md'/><CardAction variant='secondary'/><CardAction variant='outline'/></>": [
       "<Avatar size=^'sm'/>",
       "<AgentAvatar size=^'sm'/>",
       "function f(Avatar){return <Avatar size=^'md'/>}",
+      "<CardAction variant=^'ghost'/>",
+      "function f(CardAction){return <CardAction variant=^'outline'/>}"
+    ]
+  },
+  "packages/ui/src/delivery.tsx": {
+    "prefix": "import {CardAction} from './node-card'\n",
+    "I18N-LITERAL <CardAction variant='ghost'/>": [
       "<CardAction variant=^'primary'/>",
       "function f(CardAction){return <CardAction variant=^'ghost'/>}"
     ]
@@ -331,6 +338,11 @@
     ],
     "I18N-LITERAL import {FieldStatusContext} from './form-control';<FieldStatusContext.Provider value={{invalid,description}}/>": [
       "import {FieldStatusContext} from './form-control';<FieldStatusContext.Provider value={{invalid,description:^'Save'}}/>"
+    ]
+  },
+  "packages/ui/src/text-section.tsx": {
+    "I18N-LITERAL import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label}}/>": [
+      "import {IconButtonControl} from './icon-button';<IconButtonControl action={{icon:'Pencil',label:^'Save'}}/>"
     ]
   },
   "packages/ui/src/textarea.tsx": {

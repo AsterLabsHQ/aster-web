@@ -135,7 +135,7 @@ const closedProps = new Map([
     { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
   ],
   [
-    'packages/editor/src/comment-composer.tsx',
+    'packages/editor/src/composer.tsx',
     { 'ComposerNote.tone': ['problem'], 'IconButton.icon': ['ArrowUp'] },
   ],
   [
@@ -506,7 +506,15 @@ function literals(file, text) {
         (control?.from === './node-card' &&
           control.name === 'CardAction' &&
           name === 'variant' &&
-          ['secondary', 'outline', 'ghost'].includes(n?.value)))
+          ['secondary', 'outline'].includes(n?.value)))
+    )
+      return
+    if (
+      file === 'packages/ui/src/delivery.tsx' &&
+      control?.from === './node-card' &&
+      control.name === 'CardAction' &&
+      name === 'variant' &&
+      n?.value === 'ghost'
     )
       return
     if (
@@ -736,7 +744,10 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/field.tsx' &&
+      [
+        'packages/ui/src/field.tsx',
+        'packages/ui/src/text-section.tsx',
+      ].includes(file) &&
       control?.from === './icon-button' &&
       control.name === 'IconButtonControl' &&
       name === 'action' &&
@@ -852,7 +863,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 185, literals)
+checkPairs('messages', 188, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

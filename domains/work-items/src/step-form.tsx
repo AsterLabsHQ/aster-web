@@ -1,3 +1,4 @@
+import { TextEditor } from '@aster/editor'
 import { useMessages } from '@aster/i18n'
 import {
   DateField,
@@ -9,12 +10,20 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
+import { useComposerLabels } from './composer-labels'
 import { useDateLabels, useDateTexts } from './dates'
-import { toChoice, usePeople, type EditorPage } from './field-editors'
-import { useFieldTexts } from './field-kinds'
+import {
+  toChoice,
+  toTags,
+  usePeople,
+  useTags,
+  type EditorPage,
+} from './field-editors'
+import { isFormatted, maxTextBytes, useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
+  WorkItemDetail,
   WorkItemField,
   WorkItemPeople,
   WorkItemStatus,
@@ -99,6 +108,86 @@ function PeopleField({
   )
 }
 
+function TagsField({
+  value,
+  label,
+  placeholder,
+  error,
+  focusRequest,
+  allowClear,
+  onChange,
+}: {
+  value: readonly string[]
+  label: string
+  placeholder: string
+  error: string | undefined
+  focusRequest: object | undefined
+  allowClear: boolean
+  onChange: (words: readonly string[]) => void
+}) {
+  function change(next: readonly Choice[]) {
+    onChange(next.map(({ id }) => id))
+  }
+  const tags = useTags(toTags(value), change)
+  return (
+    <SearchSelect
+      value={tags.value}
+      items={tags.items}
+      labels={tags.labels}
+      search={tags.search}
+      onValueChange={tags.onValueChange}
+      multiple
+      label={label}
+      placeholder={placeholder}
+      error={error}
+      focusRequest={focusRequest}
+      allowClear={allowClear}
+    />
+  )
+}
+
+function FormattedField({
+  value,
+  label,
+  error,
+  focusRequest,
+  mentions,
+  onChange,
+}: {
+  value: string
+  label: string
+  error: string | undefined
+  focusRequest: object | undefined
+  mentions: WorkItemDetail['mentions']
+  onChange: (text: string) => void
+}) {
+  const t = useMessages()
+  const labels = useComposerLabels(false)
+  // The editor reads its text once. Another text comes from the server.
+  const [shown, setShown] = useState({ text: value, round: 0 })
+  const { round } = shown
+  if (value !== shown.text) setShown({ text: value, round: round + 1 })
+  return (
+    <TextEditor
+      key={round}
+      text={value}
+      maxBytes={maxTextBytes}
+      required={false}
+      people={mentions}
+      focusRequest={focusRequest}
+      labels={{ ...labels, text: label, placeholder: t('textPlaceholder') }}
+      onTextChange={(next) => {
+        // An editor that goes away reports its last text, which the next one has to show.
+        setShown((current) =>
+          current.round === round ? { text: next, round } : current,
+        )
+        onChange(next)
+      }}
+      actions={{ error }}
+    />
+  )
+}
+
 function StepField({
   field,
   values,
@@ -107,7 +196,12 @@ function StepField({
   onChange,
   page,
   people,
-}: StepFieldProps & { page: EditorPage; people: WorkItemPeople }) {
+  mentions,
+}: StepFieldProps & {
+  page: EditorPage
+  people: WorkItemPeople
+  mentions: WorkItemDetail['mentions']
+}) {
   const t = useMessages()
   const { flags } = useFieldTexts()
   const { labels } = usePickerLabels()
@@ -143,6 +237,15 @@ function StepField({
   }
   switch (type.kind) {
     case 'text':
+      if (isFormatted(type))
+        return (
+          <FormattedField
+            {...shared}
+            value={textOf(item, id)}
+            mentions={mentions}
+            onChange={changeText}
+          />
+        )
       // A person can write a longer reason here than in a field of one line.
       return type.format === 'link' ? (
         <Input
@@ -189,6 +292,18 @@ function StepField({
         })
       )
     }
+    case 'tags':
+      return (
+        <TagsField
+          {...shared}
+          placeholder={placeholder}
+          allowClear={allowClear}
+          value={idsOf(item, id)}
+          onChange={(words) => {
+            onChange(idsValue(words))
+          }}
+        />
+      )
     case 'person':
       return (
         <PeopleField
@@ -251,6 +366,7 @@ export function StepDialog({
   returnFocus,
   page,
   people,
+  mentions,
   onSubmit,
   onClose,
 }: {
@@ -263,6 +379,7 @@ export function StepDialog({
   returnFocus: FormDialogProps['returnFocus']
   page: EditorPage
   people: WorkItemPeople
+  mentions: WorkItemDetail['mentions']
   // Resolves to the reason when the server refuses.
   onSubmit: (
     values: ReadonlyMap<string, WorkItemValue | undefined>,
@@ -280,8 +397,15 @@ export function StepDialog({
   const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
+  // What a field had when this person began to change it. Nobody replaces a newer text
+  // without knowing.
+  const [seen, setSeen] = useState<Values>(new Map())
   const values = editedValues(before, edits)
+  function see(id: string) {
+    setSeen((known) => new Map(known).set(id, before.get(id)))
+  }
   function change(id: string, value: WorkItemValue | undefined) {
+    if (!edits.has(id)) see(id)
     setEdits(withEdit(before, edits, id, value))
   }
   function check(field: WorkItemField) {
@@ -305,9 +429,21 @@ export function StepDialog({
       setFocus({ id: wrong.id })
       return
     }
+    const changed = changedValues(form.fields, before, edits)
+    const overtaken = form.fields.find(
+      ({ id, type }) =>
+        type.kind === 'text' &&
+        changed.has(id) &&
+        textOf({ values: before }, id) !== textOf({ values: seen }, id),
+    )
+    if (overtaken) {
+      see(overtaken.id)
+      setRefusal(t('textOvertaken', { field: overtaken.name }))
+      return
+    }
     setPending(true)
     setRefusal(undefined)
-    const reason = await onSubmit(changedValues(form.fields, before, edits))
+    const reason = await onSubmit(changed)
     setPending(false)
     if (reason === undefined) onClose()
     else setRefusal(reason)
@@ -337,6 +473,7 @@ export function StepDialog({
           focusRequest={focus?.id === field.id ? focus : undefined}
           page={page}
           people={people}
+          mentions={mentions}
           onChange={(value) => {
             change(field.id, value)
           }}

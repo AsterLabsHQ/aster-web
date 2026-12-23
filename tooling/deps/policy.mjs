@@ -121,7 +121,7 @@ const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
   ['apps/web/src/frame.tsx', ['./record', './schedule']],
   ['apps/web/src/schedule.tsx', ['./work']],
-  ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
+  ['packages/editor/src/composer.tsx', ['./composer-editor']],
   [
     'domains/work-items/src/lazy-views.ts',
     ['./views/table-view', './views/gantt-view', './views/board-view'],
@@ -235,7 +235,9 @@ export function edge(file, spec, dynamic = false, types = false) {
   // The page loads these with the first composer, not before.
   if (
     !types &&
-    /^packages\/editor\/src\/(?:index|comment-composer)\./.test(file) &&
+    /^packages\/editor\/src\/(?:index|composer|comment-composer|text-editor|bytes)\./.test(
+      file,
+    ) &&
     spec.startsWith('@tiptap/')
   )
     return 'ARCH-HEAVY'

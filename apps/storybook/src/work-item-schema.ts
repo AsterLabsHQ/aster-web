@@ -212,6 +212,8 @@ function exampleValue(
           ...people.filter((_, at) => (i + at) % 3 === 0).map(({ id }) => id),
         )
       return ids(i % 6 === 5 ? undefined : people.at((i * 3) % 5)?.id)
+    case 'tags':
+      return ids(...['Launch', 'Mobile', 'Q1'].slice(i % 4))
     case 'date':
       return i % 9 === 8 ? undefined : { kind: 'dates', start }
     case 'dateRange':

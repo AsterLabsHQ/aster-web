@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bot,
   ChevronRight,
-  CircleAlert,
   Zap,
   type IconName,
 } from '@aster/ui/icons'
@@ -22,6 +21,7 @@ import {
 import type { AgentRunAction } from './agent-run-panel'
 import { AgentAvatar, Avatar } from './avatar'
 import { Glyph } from './glyph'
+import { DeliveryProblem, type Delivery } from './delivery'
 import { CardAction, type CardActionProps } from './node-card'
 import { usePaneScroll } from './pane-scroll'
 import { usePanelFocus } from './panel-focus'
@@ -84,14 +84,7 @@ export type ActivityComment = {
   readonly edited?: string | undefined
   readonly body: ReactNode
   readonly menu?: ReactNode
-  readonly delivery?:
-    | { readonly state: 'sending'; readonly text: string }
-    | {
-        readonly state: 'failed'
-        readonly text: string
-        readonly actions: readonly AgentRunAction[]
-      }
-    | undefined
+  readonly delivery?: Delivery | undefined
 }
 
 export type ActivityEntry = ActivityChange | ActivityGroup | ActivityComment
@@ -349,27 +342,8 @@ function ActivityCommentRow({
         {body}
       </div>
       {delivery?.state === 'failed' && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-caption">
-          <p
-            role="alert"
-            className="flex min-w-0 items-start gap-1.5 wrap-anywhere text-destructive-text"
-          >
-            <span className="mt-0.5 shrink-0">
-              <CircleAlert size="sm" />
-            </span>
-            <span>{delivery.text}</span>
-          </p>
-          {delivery.actions.length > 0 && (
-            <div className="ml-auto flex flex-wrap items-center gap-1">
-              {delivery.actions.map((action) => (
-                <CardAction
-                  key={action.label}
-                  variant="ghost"
-                  action={action}
-                />
-              ))}
-            </div>
-          )}
+        <div className="px-3 pb-2">
+          <DeliveryProblem delivery={delivery} />
         </div>
       )}
     </article>

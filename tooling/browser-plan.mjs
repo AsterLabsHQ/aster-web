@@ -10,6 +10,9 @@ const shell = [
   'a work item keeps the change of somebody else',
   'a comment is sent once',
   'the activity shows changes and comments in order',
+  'a longer text and tags change in place',
+  'a text of somebody else is not replaced unseen',
+  'a longer text and tags have limits',
   'a step asks for what it needs',
   'a step keeps the changes of somebody else',
   'a viewer reads a work item',
@@ -100,6 +103,12 @@ const composer = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
       'limit',
       'narrow',
     ].map((name) => 'composer-' + name + '-' + cell),
+)
+const textSections = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['rest', 'editing', 'states', 'narrow'].map(
+      (name) => 'text-section-' + name + '-' + cell,
+    ),
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
@@ -603,6 +612,7 @@ const baselines = engines.flatMap((engine) => [
     ...activity,
     ...markdown,
     ...composer,
+    ...textSections,
     ...workItems,
     ...entry,
     ...agent,
@@ -662,6 +672,7 @@ function plan(matrix) {
           ...activity,
           ...markdown,
           ...composer,
+          ...textSections,
           ...workItems,
           ...entry,
           ...agent,
@@ -722,6 +733,7 @@ function comparisons(matrix, engine, spec) {
     activity.includes(spec.title) ||
     markdown.includes(spec.title) ||
     composer.includes(spec.title) ||
+    textSections.includes(spec.title) ||
     workItems.includes(spec.title) ||
     entry.includes(spec.title) ||
     agent.includes(spec.title) ||
@@ -954,6 +966,7 @@ export function fixtures() {
                 activity.length +
                 markdown.length +
                 composer.length +
+                textSections.length +
                 workItems.length +
                 entry.length +
                 agent.length +
@@ -972,6 +985,7 @@ export function fixtures() {
             activity.length +
             markdown.length +
             composer.length +
+            textSections.length +
             workItems.length +
             entry.length +
             agent.length +

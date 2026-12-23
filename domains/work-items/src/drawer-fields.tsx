@@ -17,17 +17,19 @@ import { useDateTexts } from './dates'
 import {
   DatesEditor,
   OptionsEditor,
+  TagsEditor,
   PeopleEditor,
   PersonEditor,
   toChoice,
   type EditorPage,
 } from './field-editors'
-import { useFieldTexts } from './field-kinds'
+import { isFormatted, toTag, useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
   WorkItem,
   WorkItemChange,
+  WorkItemDetail,
   WorkItemField,
   WorkItemsSource,
   WorkItemStatus,
@@ -59,6 +61,7 @@ function isShort({ type }: WorkItemField) {
     case 'person':
       return !type.multiple
     case 'text':
+    case 'tags':
     case 'dateRange':
       return false
   }
@@ -87,9 +90,12 @@ function Tags({ options }: { options: readonly GridOptionChoice[] }) {
 export function WorkItemFields({
   item,
   page,
+  mentions,
 }: {
   item: Pick<WorkItem, 'id' | 'status' | 'values'>
   page: FieldsPage
+  // The people that a formatted text can name.
+  mentions: WorkItemDetail['mentions']
 }) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
@@ -243,6 +249,22 @@ export function WorkItemFields({
           ),
         }
       }
+      case 'tags': {
+        const words = idsOf(item, id)
+        return {
+          shown:
+            words.length > 0 ? <Tags options={words.map(toTag)} /> : undefined,
+          editor: (
+            <TagsEditor
+              label={name}
+              allowClear={allowClear}
+              value={words}
+              onChange={shared.onChange}
+              onOpenChange={close}
+            />
+          ),
+        }
+      }
       case 'person': {
         const found = idsOf(item, id).flatMap((one) => personOf(one) ?? [])
         return {
@@ -388,7 +410,9 @@ export function WorkItemFields({
         {fields.filter(isShort).map(show)}
       </FieldList>
       <FieldList>
-        {fields.filter((field) => !isShort(field)).map(show)}
+        {fields
+          .filter((field) => !isShort(field) && !isFormatted(field.type))
+          .map(show)}
       </FieldList>
       {step && (
         <StepDialog
@@ -399,6 +423,7 @@ export function WorkItemFields({
           returnFocus={statusField}
           page={page}
           people={people}
+          mentions={mentions}
           onSubmit={(values) => {
             const { status, form } = step
             const patch = { status: status.id, from: form.from, values }

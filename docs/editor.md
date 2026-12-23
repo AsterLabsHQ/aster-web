@@ -1,4 +1,4 @@
-# Comment composer
+# Comment composer and text editor
 
 People write comments in the composer at the end of the detail drawer, and correct them in the feed. `@aster/editor` holds the editor. It is the only package that imports Tiptap and ProseMirror, and it uses the tree of [`@aster/markdown`](markdown.md) for reading and writing.
 
@@ -52,7 +52,7 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 
 ## Writing
 
-- **Formats:** bold, italic, strike, code, link, list, numbered list, task list, quote and code block. There are no headings, tables or pictures to insert.
+- **Formats:** bold, italic, strike, code, link, list, numbered list, task list, quote and code block. There are no headings, tables or pictures to insert. The text of a field also has headings.
 - **The bar** appears above selected text, 10 px away, with a button for each format that fits there. The pressed ones are marked. It never covers the selection, stays inside the drawer, and goes away with the selection. `Alt+F10` moves the focus into it, the arrows move inside, and `Escape` goes back to the text. It follows the APG toolbar pattern.
 - **Links:** `Ctrl+K` or `⌘+K` opens one field in place of the bar. `Enter` sets the link, an empty field removes it. An address without `https://` gets it. An address that the feed would not link is refused with a reason. Pasting an address over selected text links the text.
 - **Pasting** keeps the formats above and drops everything else. Pasted Markdown is read as Markdown, except in code and with `Shift`. A pasted table with two or more columns stays a table that cannot be edited. A pasted link brings its address only, and a dropped file is ignored.
@@ -77,6 +77,19 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 - The server takes 16,000 bytes. The note shows how many are left once fewer than 1,000 are, and how many are too much. Near the limit it follows every key. Then the button is off and explains why.
 - `Escape` cancels a correction only when nothing has changed. Otherwise it does nothing, and Cancel has to be pressed.
 
+## Text of a field
+
+`TextEditor` writes a longer text of an item, such as a description. It is the same editor with other rules:
+
+- **Headings** are a format of their own: `## ` at the start of a line, or the button in the bar. A pasted heading stays one. In a comment it becomes a bold line.
+- **More room:** the frame is at least 120 px high and grows up to 480 px. The buttons come into view with it.
+- **Nobody is called:** `@` opens no list. A mention that is already in the text stays, and `people` gives its name.
+- **`maxBytes`** is the limit of the field. Without `required` the text may be empty.
+- **`focusRequest`** moves the caret to the end of the text, once. The caller makes a new object when a person opens the editor. The same object does nothing when the editor comes back with its tab. A correction of a comment works in the same way.
+- **`actions`** says what is around it. With `saved`, `onSave` and `onCancel` it has the buttons of a correction, and the caller shows it in the `editor` of a `TextSection`. With `error` it stands in a form: it has a label and the error of the field, and the button of the form sends it.
+
+`bytes` counts a text as the server does, without loading the editor.
+
 ## Loading
 
 `CommentComposer` in `@aster/editor` is small and draws the state at rest: a frame with the draft, or the placeholder, and a button over it. It loads the editor with `import()` as soon as it is shown. A press during loading is remembered: a spinner stands in place of the send button, and the editor takes the focus when it is there, unless the focus has moved on. Text typed before that is not kept. The next composer on the page starts with the editor at once. There is only one place to write, and it is the editor.
@@ -85,7 +98,9 @@ When loading fails, the note says so and offers to try again. A correction can s
 
 ## Stories and tests
 
+- **Story `UI/Text section`:** `Rest` with a text to change and an empty one, and `States` with a text that is saved and one that was refused.
 - **Story `UI/Comment composer`:** `Rest`, `Written` with every format, `Selected` with the bar, `Limit`, and `Feed`, where a person can send, correct and lose nothing. The drawer story keeps a draft for each item.
 - **Unit tests:** each random tree of the Markdown tests goes through the document of the editor and comes back unchanged. The rules of `@`, the order of the list, addresses, bytes and pasted text.
 - **Browser flows** in three engines: typing Markdown, every key above, the list and the bar by keyboard, sending while composing, a press before the editor has loaded, a failed load and another try, and a table of an agent that survives a correction, parts from spreadsheets, documents and IDEs, and Cancel right after a key.
+- **On the page of one item:** a text gets a heading, is saved, refused and emptied, and a step sends a text of its form.
 - **Pictures** in both themes: each story at 480 px, the open list, the bar, the link field and a correction, and one at 320 px.

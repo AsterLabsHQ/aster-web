@@ -166,7 +166,9 @@ function kindOf(
     case 'formula':
       return formulaKind(field)
     case 'rich_text':
+      return { type: { kind: 'text', format: 'formatted' }, read: read.text }
     case 'tags':
+      return { type: { kind }, read: read.ids }
     case 'attachment':
     case 'compound':
       return undefined

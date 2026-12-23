@@ -37,11 +37,13 @@ export function CommentForm({
   onTextChange,
   onSend,
   onCancel,
+  focusRequest,
 }: {
   readonly text: string
   readonly onTextChange: (text: string) => void
   readonly onSend: (message: ComposerMessage) => void
   readonly onCancel?: () => void
+  readonly focusRequest?: object
 }) {
   const t = useMessages()
   return (
@@ -50,6 +52,7 @@ export function CommentForm({
       onTextChange={onTextChange}
       onSend={onSend}
       onCancel={onCancel}
+      focusRequest={focusRequest}
       candidates={useCandidates()}
       avatar={<Avatar memberId="leo" name={t('gridPersonB')} />}
       labels={useComposerLabels(onCancel !== undefined)}
@@ -70,9 +73,10 @@ export function CommentFeed({
   const [editing, setEditing] = useState<{
     readonly id: string
     readonly draft: string
+    readonly focusRequest: object
   }>()
   function entry({ id, text, edited }: StoryComment): ActivityEntry {
-    const draft = editing?.id === id ? editing.draft : undefined
+    const open = editing?.id === id ? editing : undefined
     return {
       kind: 'comment',
       id,
@@ -80,13 +84,14 @@ export function CommentFeed({
       time: { text: t('activityJustNow'), full: t('activityFull12') },
       edited: edited ? t('activityEdited') : undefined,
       body:
-        draft === undefined ? (
+        open === undefined ? (
           <MarkdownBody text={text} />
         ) : (
           <CommentForm
-            text={draft}
+            text={open.draft}
+            focusRequest={open.focusRequest}
             onTextChange={(next) => {
-              setEditing({ id, draft: next })
+              setEditing({ ...open, draft: next })
             }}
             onSend={(message) => {
               onChange(id, message.text)
@@ -97,7 +102,7 @@ export function CommentFeed({
             }}
           />
         ),
-      menu: draft === undefined && (
+      menu: open === undefined && (
         <Menu
           label={t('activityCommentActions')}
           align="end"
@@ -110,7 +115,7 @@ export function CommentFeed({
           <MenuItem
             icon="Pencil"
             onSelect={() => {
-              setEditing({ id, draft: text })
+              setEditing({ id, draft: text, focusRequest: {} })
             }}
           >
             {t('activityEdit')}

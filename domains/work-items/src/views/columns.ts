@@ -8,7 +8,7 @@ import { useMessages } from '@aster/i18n'
 import { formatCalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
-import { useFieldTexts } from '../field-kinds'
+import { isFormatted, toTag, useFieldTexts } from '../field-kinds'
 import { rangeFields } from '../fields'
 import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField } from '../types'
@@ -27,6 +27,8 @@ function widthOf({ type }: WorkItemField) {
       return 124
     case 'options':
       return type.multiple ? 220 : 108
+    case 'tags':
+      return 220
     case 'person':
       return type.multiple ? 200 : 148
     case 'dateRange':
@@ -71,18 +73,23 @@ export function useColumns({
     id: string,
     header: string,
     width: number,
-    sorted: string,
+    // Without it nobody can sort by the column.
+    sorted: string | undefined,
     rest: Content,
   ): Column {
-    const direction =
-      primary?.fieldId === sorted ? primary.direction : undefined
-    return {
+    const shape = {
       ...rest,
       id,
       header,
       width: widths.get(id) ?? width,
       minWidth: 96,
       maxWidth: 560,
+    }
+    if (sorted === undefined) return shape
+    const direction =
+      primary?.fieldId === sorted ? primary.direction : undefined
+    return {
+      ...shape,
       ...(direction && { sort: direction }),
       onSort: () => {
         onQueryChange({
@@ -174,6 +181,13 @@ export function useColumns({
         return {
           cell: (row) => options(type.options, idsOf(row, id)),
           edit: choices(field, type.options, type.multiple),
+        }
+      case 'tags':
+        return {
+          cell: (row) => {
+            const words = idsOf(row, id)
+            return options(words.map(toTag), words)
+          },
         }
       case 'person':
         return {
@@ -277,14 +291,16 @@ export function useColumns({
     const { id, name, type, readOnly } = field
     // A long text has its place in the drawer.
     if (type.kind === 'text' && type.format === 'paragraphs') return []
+    if (isFormatted(type)) return []
     const { edit, ...shown } = content(field)
+    const sorted = type.kind === 'dateRange' ? rangeFields(id).start : id
     return [
       column(
         id,
         name,
         widthOf(field),
-        type.kind === 'dateRange' ? rangeFields(id).start : id,
-        readOnly === true ? shown : { ...shown, edit },
+        type.kind === 'tags' ? undefined : sorted,
+        readOnly === true || !edit ? shown : { ...shown, edit },
       ),
     ]
   })

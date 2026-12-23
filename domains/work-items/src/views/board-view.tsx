@@ -9,7 +9,7 @@ import { useMessages } from '@aster/i18n'
 import { diffDays } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
-import { fieldIcon, fieldOf, useFieldTexts } from '../field-kinds'
+import { fieldIcon, fieldOf, toTag, useFieldTexts } from '../field-kinds'
 import { useViewFields } from '../fields'
 import { toPerson, useNames, useOwnerOf, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
@@ -52,6 +52,12 @@ function useCard({ schema, today }: ViewContext) {
         return options.length === 0
           ? undefined
           : { kind: 'options', options, ...more }
+      }
+      case 'tags': {
+        const words = idsOf(item, id)
+        return words.length === 0
+          ? undefined
+          : { kind: 'options', options: words.map(toTag), ...more }
       }
       case 'number':
       case 'text': {

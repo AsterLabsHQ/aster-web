@@ -22,6 +22,7 @@ export type Variables = {
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }
   composerAgentNote: { names: string }
+  tagsAdd: { word: string }
   boardShowMore: { count: number }
   flowAfter: { names: string }
   boardMoved: { record: string; column: string }
@@ -52,6 +53,7 @@ export type Variables = {
   viewNoneOf: { count: number }
   viewAllOf: { count: number }
   formEdit: { field: string }
+  textOvertaken: { field: string }
   bulkSelected: { count: number }
   bulkAll: { count: number }
   gridRangeSelected: { rows: number; columns: number }

@@ -62,7 +62,9 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/text-edit.tsx' &&
       tag === 'div' &&
       name === 'onBlur') ||
-    (file === 'packages/ui/src/field.tsx' &&
+    (['packages/ui/src/field.tsx', 'packages/ui/src/text-section.tsx'].includes(
+      file,
+    ) &&
       tag === 'div' &&
       [
         'onFocus',
@@ -81,7 +83,7 @@ const formTags = new Map([
   ['packages/ui/src/block.tsx', ['h3']],
   [
     'packages/ui/src/text-parts.tsx',
-    'blockquote ol ul li strong em del br hr pre code'.split(' '),
+    'blockquote ol ul li strong em del br hr pre code h4 h5 h6'.split(' '),
   ],
   ['apps/storybook/src/field.stories.tsx', ['a']],
 ])
