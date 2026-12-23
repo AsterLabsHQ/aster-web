@@ -9,7 +9,7 @@ export default function TableView({ context }: ViewProps) {
   const { rows, opened, focusRef, locale, today, calendar } = context
   const columns = useColumns(context)
   const shared = useGridProps(context)
-  const editing = useEditing(context.onChange)
+  const editing = useEditing(context.saves)
   const dates = useDateLabels(locale)
   const index = opened === undefined ? undefined : rows.locate(opened)
   return (

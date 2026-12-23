@@ -1045,11 +1045,10 @@
   "itemsScale": "时间刻度",
   "itemsGantt": "甘特图",
   "itemsEditTitle": "编辑标题",
-  "itemsTypeIteration": "迭代",
-  "itemsTypeVersion": "版本",
-  "itemsTypeTopic": "专题",
-  "itemsTypeChart": "图表",
   "itemsUntitled": "未命名",
   "itemsLoading": "正在加载视图",
-  "itemsLoadFailed": "视图加载失败"
+  "itemsLoadFailed": "视图加载失败",
+  "itemsUpdating": "正在更新…",
+  "itemsRefused": "此标题已被保留",
+  "itemsConflict": "编辑期间，此字段已被更改。"
 }

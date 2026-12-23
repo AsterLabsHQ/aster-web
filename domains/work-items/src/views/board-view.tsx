@@ -10,7 +10,7 @@ import { diffDays } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
 import { useViewFields } from '../fields'
-import { toPerson } from '../people'
+import { toPerson, usePersonOf } from '../people'
 import type { WorkItem, WorkItemGroup } from '../types'
 import { useViewLabels } from '../view-labels'
 import type { ViewContext, ViewProps } from '../view-props'
@@ -19,6 +19,7 @@ import { useSelection } from './selection'
 function useCard({ schema, today }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
+  const personOf = usePersonOf(schema.people)
   function note({ due, status }: WorkItem): BoardCard['note'] {
     if (!due) return undefined
     const late = diffDays(due, today)
@@ -28,8 +29,7 @@ function useCard({ schema, today }: ViewContext) {
       : { text: texts.date(due) }
   }
   return (item: WorkItem): BoardCard => {
-    const person =
-      item.owner === undefined ? undefined : schema.people.find(item.owner)
+    const person = personOf(item.owner)
     const options = schema.labels.filter(({ id }) => item.labels.includes(id))
     const facts: BoardFact[] = []
     if (options.length > 0)
@@ -80,12 +80,14 @@ export default function BoardView({ context: props }: ViewProps) {
   const selected = useSelection(board.key, props.rows.itemCount, props)
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [closedLanes, setClosedLanes] = useState<ReadonlySet<string>>(new Set())
-  function mark(field: string, id: string): BoardColumn['mark'] {
+  function mark(
+    field: string,
+    { id, blank }: WorkItemGroup,
+  ): BoardColumn['mark'] {
     if (field === 'owner') {
+      if (blank) return { kind: 'unassigned' }
       const person = schema.people.find(id)
-      return person
-        ? { kind: 'person', ...toPerson(person) }
-        : { kind: 'unassigned' }
+      return person && { kind: 'person', ...toPerson(person) }
     }
     const choices =
       field === 'status'
@@ -103,7 +105,7 @@ export default function BoardView({ context: props }: ViewProps) {
     field: string,
     collapsed: ReadonlySet<string>,
   ) {
-    const shown = mark(field, group.id)
+    const shown = mark(field, group)
     return {
       ...group,
       title: shown?.kind === 'unassigned' ? t('boardUnassigned') : group.title,

@@ -12,6 +12,7 @@ import type {
   WorkItemsSource,
   WorkItemType,
   WorkItemView,
+  WorkItemGroup,
 } from '@aster/work-items'
 import { useEffect, useMemo, useState } from 'react'
 import { useDateConfig } from './date-examples'
@@ -36,6 +37,27 @@ const untouched: Discussion = {
   following: false,
   comments: [],
   draft: '',
+}
+
+// A new item gets the value of the column and the lane that it starts in.
+function valueOf(
+  field: string | undefined,
+  groups: readonly WorkItemGroup[] | undefined,
+  id: string | undefined,
+): Partial<WorkItem> {
+  const blank = groups?.find((group) => group.id === id)?.blank
+  if (id === undefined || blank !== false) return {}
+  switch (field) {
+    case 'status':
+      return { status: id }
+    case 'priority':
+      return { priority: id }
+    case 'owner':
+      return { owner: id }
+    case undefined:
+    default:
+      return {}
+  }
 }
 
 function stageOf(status: string) {
@@ -305,7 +327,7 @@ export function useWorkItemSource(
               (item) => before.find(({ id }) => id === item.id) ?? item,
             ),
           )
-          resolve(t('itemsNotChanged'))
+          resolve(t('itemsRefused'))
           return
         }
         setAnswer((current) => ({
@@ -354,9 +376,8 @@ export function useWorkItemSource(
       settle('accepted')
     })
   }
-  function onCreate({ columnId }: Partial<BoardList>) {
+  function onCreate({ columnId, laneId }: Partial<BoardList>) {
     const id = String(1001 + items.length)
-    const field = result.board.field
     const item: WorkItem = {
       id,
       key: t('gridRecord', { id }),
@@ -365,9 +386,8 @@ export function useWorkItemSource(
       description: '',
       status: 'planned',
       labels: [],
-      ...(field === 'status' && columnId !== undefined
-        ? { status: columnId }
-        : {}),
+      ...valueOf(result.board.field, result.board.columns, columnId),
+      ...valueOf(result.board.laneField, result.board.lanes, laneId),
     }
     const next = [item, ...items]
     setItems(next)

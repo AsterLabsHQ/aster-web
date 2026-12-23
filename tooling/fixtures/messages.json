@@ -65,6 +65,7 @@
     ],
     "I18N-LITERAL <Editor onCommit={next=>{move(next)}}/>": [
       "<Editor onCommit={()=>{return ^'Save'}}/>",
+      "<Editor onCommit={()=>{show({tone:'info',detail:^'Save'})}}/>",
       "<Editor onFocus={()=>^{move()}}/>"
     ]
   },

@@ -194,6 +194,7 @@ const smokeProbes = [
     'refusing',
     'fields',
     'heading',
+    'leaving',
     'closing',
     'creating',
     'bulk',

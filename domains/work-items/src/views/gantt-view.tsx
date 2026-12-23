@@ -6,9 +6,10 @@ import {
   type TimelineScale,
   type TimelineScheduleChange,
 } from '@aster/timeline'
-import { Select, useToast, type CalendarDate } from '@aster/ui'
+import { compareDates, Select, type CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
+import { usePersonOf } from '../people'
 import type { WorkItem } from '../types'
 import { useTypeLabel } from '../type-label'
 import type { ViewContext, ViewProps } from '../view-props'
@@ -45,14 +46,14 @@ function useBar({ schema, today }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
   const typeLabel = useTypeLabel()
+  const personOf = usePersonOf(schema.people)
   return (
     item: WorkItem,
     start: CalendarDate,
     due: CalendarDate,
   ): TimelineBar => {
     const { id, title, type, estimate } = item
-    const person =
-      item.owner === undefined ? undefined : schema.people.find(item.owner)
+    const person = personOf(item.owner)
     const status = schema.statuses.find(({ id }) => id === item.status)
     const [from, to] = [texts.date(start), texts.date(due)]
     const label = typeLabel(type)
@@ -102,10 +103,9 @@ function useBar({ schema, today }: ViewContext) {
 export default function GanttView({ context: props }: ViewProps) {
   const { rows, opened, focusRef, locale, today, calendar, scale } = props
   const t = useMessages()
-  const { show } = useToast()
   const columns = useColumns(props)
   const shared = useGridProps(props)
-  const editing = useEditing(props.onChange)
+  const editing = useEditing(props.saves)
   const dates = useDateLabels(locale)
   const texts = useDateTexts(today)
   const ticks = useTicks(texts)
@@ -132,15 +132,18 @@ export default function GanttView({ context: props }: ViewProps) {
       kind: 'item',
       id,
       label: title,
-      bar: from && to ? bar(found.row, from, to) : undefined,
+      // The renderer refuses an end before the start.
+      bar:
+        from && to && compareDates(from, to) <= 0
+          ? bar(found.row, from, to)
+          : undefined,
     }
   }
-  async function move({ barId, start, end }: TimelineScheduleChange) {
-    const error = await props.onChange([
-      { id: barId, patch: { start, due: end } },
-    ])
-    if (error !== undefined)
-      show({ tone: 'destructive', title: t('itemsNotChanged'), detail: error })
+  function move({ barId, start, end }: TimelineScheduleChange) {
+    void props.saves.save(
+      [{ id: barId, field: 'schedule' }],
+      [{ id: barId, patch: { start, due: end } }],
+    )
   }
   return (
     <Timeline
@@ -183,7 +186,7 @@ export default function GanttView({ context: props }: ViewProps) {
       formatCount={useCount()}
       formatClusterTitle={(count) => t('timelineClusterTitle', { count })}
       todayLabel={t('timelineToday')}
-      emptyText={t('timelineEmpty')}
+      emptyText={t(rows.rowCount === 0 ? 'itemsNone' : 'timelineEmpty')}
       grid={{
         ...shared,
         ...editing,
@@ -192,9 +195,7 @@ export default function GanttView({ context: props }: ViewProps) {
         dates,
       }}
       scheduling={{
-        onChange: (change) => {
-          void move(change)
-        },
+        onChange: move,
         onApply: () => undefined,
         onCancel: () => undefined,
         formatDraft: (start, end) => texts.range(start, end),

@@ -4,7 +4,7 @@ import { formatCalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
 import { isEstimate } from '../estimate'
-import { toPerson } from '../people'
+import { toPerson, usePersonOf } from '../people'
 import type { WorkItem } from '../types'
 import type { ViewContext } from '../view-props'
 
@@ -21,6 +21,7 @@ export function useColumns({
   const t = useMessages()
   const texts = useDateTexts(today)
   const { statuses, priorities, labels, people } = schema
+  const personOf = usePersonOf(people)
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
   const [primary] = query.sort
 
@@ -38,7 +39,7 @@ export function useColumns({
     }
   }
   function owner({ owner: id }: WorkItem) {
-    const person = id === undefined ? undefined : people.find(id)
+    const person = personOf(id)
     return person ? toPerson(person) : null
   }
   function column(

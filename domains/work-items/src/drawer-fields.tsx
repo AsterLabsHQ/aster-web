@@ -23,6 +23,7 @@ import { useState, type ReactNode } from 'react'
 import { PersonAvatar } from './comments'
 import { useDateLabels, useDateTexts } from './dates'
 import { isEstimate } from './estimate'
+import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
   WorkItem,
@@ -30,12 +31,12 @@ import type {
   WorkItemPeople,
   WorkItemsSource,
 } from './types'
-import { useSaves } from './use-saves'
+import type { Saves } from './use-saves'
 
 type Page = Pick<
   WorkItemsSource,
-  'schema' | 'today' | 'calendar' | 'locale' | 'onChange'
->
+  'schema' | 'today' | 'calendar' | 'locale'
+> & { readonly saves: Saves }
 
 function toChoice(choice: GridOptionChoice): Choice {
   return { kind: 'option', ...choice }
@@ -100,7 +101,10 @@ function ScheduleEditor({
   })
   function finish(from: string, to: string) {
     const range = parseDateRange(from, to, dates.labels)
-    if (range.error === undefined)
+    const changed =
+      from !== (start ? formatCalendarDate(start) : '') ||
+      to !== (due ? formatCalendarDate(due) : '')
+    if (changed && range.error === undefined)
       onChange({ start: range.start, due: range.end })
     onClose()
   }
@@ -151,11 +155,11 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
   const { labels: picker } = usePickerLabels()
   const { statuses, priorities, labels, people } = page.schema
   const [active, setActive] = useState<FieldId>()
-  const { save, state } = useSaves(page.onChange)
+  const { save, state } = page.saves
   const empty = t('formEmpty')
   const status = statuses.find(({ id }) => id === item.status)
   const priority = priorities.find(({ id }) => id === item.priority)
-  const owner = item.owner === undefined ? undefined : people.find(item.owner)
+  const owner = usePersonOf(people)(item.owner)
   const tags = labels.filter(({ id }) => item.labels.includes(id))
   function send(field: FieldId, patch: WorkItemChange['patch']) {
     void save([{ id: item.id, field }], [{ id: item.id, patch }])

@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n'
-import { EmptyState, Spinner } from '@aster/ui'
+import { EmptyState, Spinner, Stack } from '@aster/ui'
 import { useEffect, useState } from 'react'
 import { loadedView, loadView } from './lazy-views'
 import type { WorkItemView } from './types'
@@ -31,9 +31,15 @@ export function ViewLoader({
     }
   }, [view, waiting])
   if (View) return <View context={context} />
-  if (!failed) return <Spinner label={t('itemsLoading')} />
+  if (!failed)
+    return (
+      <Stack className="items-center">
+        <Spinner label={t('itemsLoading')} />
+      </Stack>
+    )
   return (
     <EmptyState
+      level={2}
       icon="CircleAlert"
       title={t('itemsLoadFailed')}
       action={{

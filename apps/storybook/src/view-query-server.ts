@@ -513,7 +513,7 @@ export function boardResult(
   const byRow = new Map<WorkItem, string>()
   const columns = Array.from(groups, ([id, { title, members }]) => {
     for (const row of members) byRow.set(row, id)
-    return { id, title, count: members.length }
+    return { id, title, blank: title === context.blank, count: members.length }
   })
   function add(members: WorkItem[], laneId?: string) {
     const counts = new Map<string, number>()
@@ -534,6 +534,7 @@ export function boardResult(
     Array.from(laneGroups, ([id, { title, members }]) => ({
       id,
       title,
+      blank: title === context.blank,
       count: members.length,
       counts: add(members, id),
     }))

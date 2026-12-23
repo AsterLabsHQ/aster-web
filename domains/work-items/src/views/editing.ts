@@ -11,7 +11,6 @@ import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import { usePickerLabels } from '../picker-labels'
 import type { WorkItem, WorkItemChange } from '../types'
-import { useSaves } from '../use-saves'
 import type { ViewContext } from '../view-props'
 
 function patchOf(cell: GridCellCommit): WorkItemChange['patch'] {
@@ -47,11 +46,10 @@ function fieldOf({ rowId, columnId }: GridCellCommit) {
   return { id: rowId, field: columnId }
 }
 
-export function useEditing(onChange: ViewContext['onChange']) {
+export function useEditing({ save, state }: ViewContext['saves']) {
   const t = useMessages()
   const { show } = useToast()
   const { labels, directory } = usePickerLabels()
-  const { save, state } = useSaves(onChange)
   const [history] = useState(() => createHistory<GridCommit['cells']>())
   function send(cells: GridCommit['cells']) {
     return save(cells.map(fieldOf), changesOf(cells))
@@ -99,7 +97,7 @@ export function useEditing(onChange: ViewContext['onChange']) {
     cellStatus: state,
     pasteLabels: { resolving: t('gridResolving'), cancel: t('gridCancel') },
     pendingLabel: t('gridSaving'),
-    conflictHintText: t('gridConflictHint'),
+    conflictHintText: t('itemsConflict'),
     editDiscardedText: (header: string) => t('gridDiscarded', { header }),
     formatCommitError: ({
       row,

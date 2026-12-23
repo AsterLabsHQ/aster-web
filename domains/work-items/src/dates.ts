@@ -73,7 +73,7 @@ export function useDateTexts(today: CalendarDate) {
   function date(value: CalendarDate) {
     return value.year === today.year
       ? t('timelineDateShort', { month: month(value.month), day: value.day })
-      : formatCalendarDate(value)
+      : t('viewDate', { date: formatCalendarDate(value) })
   }
   function range(
     start: CalendarDate | undefined,

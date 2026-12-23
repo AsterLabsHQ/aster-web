@@ -8,19 +8,19 @@ export function useTypeLabel() {
       case 'home':
         return t('home')
       case 'requirement':
-        return t('timelineTypeRequirement')
+        return t('requirement')
       case 'defect':
-        return t('timelineTypeDefect')
+        return t('defect')
       case 'task':
-        return t('timelineTypeTask')
+        return t('task')
       case 'iteration':
-        return t('itemsTypeIteration')
+        return t('iteration')
       case 'version':
-        return t('itemsTypeVersion')
+        return t('version')
       case 'topic':
-        return t('itemsTypeTopic')
+        return t('topic')
       case 'chart':
-        return t('itemsTypeChart')
+        return t('chart')
     }
   }
 }

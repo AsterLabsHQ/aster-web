@@ -127,7 +127,7 @@ export function Feed({
   const comments = detail.comments.map(entry)
   return (
     <ActivityFeed
-      label={t('tabActivity')}
+      label={part === 'all' ? t('tabActivity') : t('tabComments')}
       entries={part === 'all' ? [...detail.activity, ...comments] : comments}
       latestText={(count) => t('activityLatest', { count })}
       toText={t('activityTo')}

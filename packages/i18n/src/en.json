@@ -1045,11 +1045,10 @@
   "itemsScale": "Time scale",
   "itemsGantt": "Gantt",
   "itemsEditTitle": "Edit title",
-  "itemsTypeIteration": "Iteration",
-  "itemsTypeVersion": "Version",
-  "itemsTypeTopic": "Topic",
-  "itemsTypeChart": "Chart",
   "itemsUntitled": "Untitled",
   "itemsLoading": "Loading view",
-  "itemsLoadFailed": "Couldn’t load this view"
+  "itemsLoadFailed": "Couldn’t load this view",
+  "itemsUpdating": "Updating…",
+  "itemsRefused": "This title is reserved",
+  "itemsConflict": "This field changed while you were editing."
 }

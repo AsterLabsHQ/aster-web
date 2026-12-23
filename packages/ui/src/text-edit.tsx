@@ -1,6 +1,6 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Input } from './controls'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing, stillFocused } from './grid-editor'
 import { IconButton } from './icon-button'
 import { ErrorMessage } from './form-control'
 import { Textarea } from './textarea'
@@ -16,7 +16,7 @@ export type TextEditProps = {
   readonly onClose: (by: 'key' | 'leaving') => void
 }
 
-// Enter saves, or Ctrl+Enter with several lines. Leaving saves too. Escape keeps the old text.
+// Enter saves, or Ctrl+Enter with several lines. Leaving saves a valid text. Escape keeps the old one.
 export function TextEdit({
   label,
   value,
@@ -25,12 +25,13 @@ export function TextEdit({
   onCommit,
   onClose,
 }: TextEditProps) {
+  // A change by somebody else is no edit of this person.
+  const [start] = useState(value)
   const [draft, setDraft] = useState(value)
   const [focusRequest] = useState({})
   const error = validate?.(draft)
   function close(by: 'key' | 'leaving', save: boolean) {
-    if (save && error !== undefined) return
-    if (save && draft !== value) onCommit(draft)
+    if (save && draft !== start && error === undefined) onCommit(draft)
     onClose(by)
   }
   function key(event: KeyboardEvent<HTMLDivElement>) {
@@ -40,10 +41,12 @@ export function TextEdit({
     if (!save && event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
-    close('key', save)
+    // An invalid text stays open with its reason.
+    if (!save || error === undefined) close('key', save)
   }
-  function leave() {
-    close('leaving', true)
+  function leave(event: FocusEvent<HTMLDivElement>) {
+    // Switching windows blurs the field without moving the focus.
+    if (!stillFocused(event.target)) close('leaving', true)
   }
   return (
     <div
@@ -55,6 +58,7 @@ export function TextEdit({
       {multiline ? (
         <Textarea
           fit="content"
+          error={error}
           label={label}
           labelHidden
           value={draft}

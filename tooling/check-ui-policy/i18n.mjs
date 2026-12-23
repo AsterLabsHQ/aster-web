@@ -149,6 +149,7 @@ const closedProps = new Map([
     },
   ],
 ])
+const shownKeys = new Set('label text detail description'.split(' '))
 // Names of fields, colors and choices that code compares and nobody reads.
 const codeNames = new Map([
   [
@@ -157,7 +158,7 @@ const codeNames = new Map([
   ],
   [
     'domains/work-items/src/drawer.tsx',
-    'green blue gray space type item'.split(' '),
+    'green blue gray space type item title'.split(' '),
   ],
   ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
   [
@@ -237,6 +238,9 @@ function literals(file, text) {
     const returned = []
     visit(body, (n) => {
       if (n.type === 'ReturnStatement') returned.push(n.argument)
+      // A message can also be handed on, as in show({ title }).
+      if (n.type === 'Property' && shownKeys.has(n.key.name))
+        returned.push(n.value)
     })
     return returned
   }
@@ -250,7 +254,7 @@ function literals(file, text) {
       if (
         typeof n.value === 'string' &&
         n.value.trim() &&
-        !codeNames.get(file)?.includes(n.value)
+        (n.type === 'JSXText' || !codeNames.get(file)?.includes(n.value))
       )
         reject(n)
     } else if (n.type === 'TemplateLiteral') {
@@ -748,7 +752,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 180, literals)
+checkPairs('messages', 181, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

@@ -17,6 +17,7 @@ import { useDateLabels } from './dates'
 import { WorkItemDrawer } from './drawer'
 import { useViewFields } from './fields'
 import type { WorkItemsPageProps } from './types'
+import { useSaves } from './use-saves'
 import { useViewLabels } from './view-labels'
 import { ViewLoader } from './view-loader'
 
@@ -32,6 +33,7 @@ export function WorkItemsPage({
   const fields = useViewFields(schema)
   const dates = useDateLabels(source.locale)
   const focus = useListFocus()
+  const saves = useSaves(source.onChange)
   const [focusRequest, setFocusRequest] = useState<object>()
   const [scale, setScale] = useState<TimelineScale>('day')
   function open(id: string) {
@@ -60,6 +62,7 @@ export function WorkItemsPage({
         view={view}
         context={{
           ...source,
+          saves,
           opened: detail?.item.id,
           onOpen: open,
           focusRef: focus.attach,
@@ -108,7 +111,7 @@ export function WorkItemsPage({
       </Tabs>
       <WorkItemDrawer
         detail={detail}
-        page={{ ...source, title, space }}
+        page={{ ...source, saves, title, space }}
         focusRequest={focusRequest}
         returnFocus={focus.ref}
         onClose={() => {

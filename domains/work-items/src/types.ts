@@ -78,6 +78,8 @@ export type WorkItemRows = {
 
 export type WorkItemGroup = {
   readonly id: string
+  // The items in it have no value in the field.
+  readonly blank: boolean
   readonly title: string
   readonly count: number
 }

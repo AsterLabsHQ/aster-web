@@ -55,8 +55,11 @@ export function useViewLabels(): ViewQueryLabels {
     chipIsNot: t('panelIsNot'),
     rollingDays: (kind, count) =>
       kind === 'last' ? t('viewLast', { count }) : t('viewNext', { count }),
-    joinValues: ([first = '', second]) =>
-      second === undefined ? first : t('viewValues', { first, second }),
+    joinValues: ([first = '', ...rest]) =>
+      rest.reduce(
+        (all, next) => t('viewValues', { first: all, second: next }),
+        first,
+      ),
     formatNumber: (number) => t('viewNumber', { number }),
     countText: (count) => t('badgeCount', { count }),
     removeChip: (label) => t('tagRemove', { label }),

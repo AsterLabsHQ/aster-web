@@ -26,19 +26,17 @@ import { useState } from 'react'
 import { CommentForm, Feed } from './comments'
 import { useDateTexts } from './dates'
 import { WorkItemFields } from './drawer-fields'
-import { toPerson } from './people'
+import { toPerson, usePersonOf } from './people'
 import { useTypeLabel } from './type-label'
 import type {
   WorkItemDetail,
   WorkItemsPageProps,
   WorkItemsSource,
 } from './types'
+import type { Saves } from './use-saves'
 
-type Page = Pick<
-  WorkItemsSource,
-  'schema' | 'today' | 'calendar' | 'locale' | 'onChange'
-> &
-  Pick<WorkItemsPageProps, 'space' | 'title'>
+type Page = Pick<WorkItemsSource, 'schema' | 'today' | 'calendar' | 'locale'> &
+  Pick<WorkItemsPageProps, 'space' | 'title'> & { readonly saves: Saves }
 
 function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
   const t = useMessages()
@@ -51,10 +49,9 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
     setChosen(workflow.current)
   }
   const node = workflow.nodes.find(({ id }) => id === chosen)
+  const person = usePersonOf(page.schema.people)(item.owner)
   if (!node) return null
   const active = node.state === 'active'
-  const person =
-    item.owner === undefined ? undefined : page.schema.people.find(item.owner)
   return (
     <NodeFlow
       nodes={workflow.nodes}
@@ -103,10 +100,7 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
 function Title({ detail, page }: { detail: WorkItemDetail; page: Page }) {
   const t = useMessages()
   const { id, title } = detail.item
-  const [error, setError] = useState<string>()
-  async function save(next: string) {
-    setError(await page.onChange([{ id, patch: { title: next } }]))
-  }
+  const error = page.saves.refusal(id, 'title')
   return (
     <ItemTitle
       label={t('gridTitle')}
@@ -114,7 +108,10 @@ function Title({ detail, page }: { detail: WorkItemDetail; page: Page }) {
       requiredText={t('itemsTitleRequired')}
       error={error}
       onSave={(next) => {
-        void save(next)
+        void page.saves.save(
+          [{ id, field: 'title' }],
+          [{ id, patch: { title: next } }],
+        )
       }}
     >
       {title}

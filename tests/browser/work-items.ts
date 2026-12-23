@@ -156,7 +156,7 @@ async function refusing(page: Page, book: string) {
   await rename(page, 'fail')
   await expect(title).toHaveAttribute('aria-invalid', 'true')
   await expect(title).toHaveText(second)
-  await expect(page.getByRole('tooltip')).toHaveText('Couldn’t save the change')
+  await expect(page.getByRole('tooltip')).toHaveText('This title is reserved')
 }
 
 async function fields(page: Page, book: string) {
@@ -194,7 +194,12 @@ async function fields(page: Page, book: string) {
   await expect(estimate).toBeFocused()
   await expect(estimate).toHaveAttribute('aria-invalid', 'true')
 
-  await estimate.fill('6')
+  // Leaving with a text that is not valid keeps the old one.
+  await drawer.getByRole('tab', { name: 'Activity', exact: true }).click()
+  await drawer.getByRole('tab', { name: 'Details', exact: true }).click()
+  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+
+  await change('6')
   await drawer.getByRole('tab', { name: 'Activity', exact: true }).click()
   await drawer.getByRole('tab', { name: 'Details', exact: true }).click()
   await expect(face).toHaveAccessibleName('Edit estimate 6 h')
@@ -226,6 +231,24 @@ async function heading(page: Page, book: string) {
   await expect(pencil).toBeFocused()
   await expect(title).toHaveText('Refresh the start page')
   await expect(cell(page, 1, 'title')).toHaveText('Refresh the start page')
+}
+
+async function leaving(page: Page, book: string) {
+  await begin(page, book)
+  const drawer = await openItem(page)
+  await button(drawer, 'Edit title').click()
+  await drawer.getByRole('textbox', { name: 'Title', exact: true }).fill('fail')
+  await page.keyboard.press('Enter')
+  await button(drawer, 'Close').click()
+  await expect(page.locator('[data-toast]')).toContainText(
+    'This title is reserved',
+  )
+  await expect(cell(page, 1, 'title')).toHaveAttribute('aria-invalid', 'true')
+  await openItem(page)
+  await expect(
+    drawer.getByText('This title is reserved', { exact: true }),
+  ).toBeVisible()
+  await expect(drawer.getByRole('heading', { level: 2 })).toHaveText(second)
 }
 
 async function closing(page: Page, book: string) {
@@ -355,6 +378,7 @@ export const workItemFlows = {
   refusing,
   fields,
   heading,
+  leaving,
   closing,
   creating,
   bulk,

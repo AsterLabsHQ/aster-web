@@ -9,6 +9,7 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
+import { useAnswer } from '../use-saves'
 import type { ViewContext } from '../view-props'
 
 export function useSelection(
@@ -18,6 +19,7 @@ export function useSelection(
 ) {
   const t = useMessages()
   const { show } = useToast()
+  const answer = useAnswer()
   const [shown, setShown] = useState(key)
   const [selection, onSelectionChange] = useState<GridSelection>(clearSelection)
   const [busy, setBusy] = useState(false)
@@ -28,13 +30,12 @@ export function useSelection(
   const count = selectedCount(selection, itemCount)
   async function change(patch: WorkItemChange['patch']) {
     setBusy(true)
-    const error = await onBulkChange(selection, patch)
+    const error = await answer(onBulkChange(selection, patch))
     setBusy(false)
     if (error === undefined) {
       onSelectionChange(clearSelection())
       show({ tone: 'success', title: t('itemsChanged', { count }) })
-    } else
-      show({ tone: 'destructive', title: t('itemsNotChanged'), detail: error })
+    }
   }
   function action(
     id: string,
@@ -63,7 +64,7 @@ export function useSelection(
       selection.mode === 'all' && selection.except.size === 0
         ? t('bulkAll', { count })
         : t('bulkSelected', { count }),
-    busyText: busy ? t('bulkBusy') : undefined,
+    busyText: busy ? t('itemsUpdating') : undefined,
     actions: done
       ? [
           action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),

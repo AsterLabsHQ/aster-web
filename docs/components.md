@@ -939,7 +939,7 @@ type ItemTitleProps = {
 ```
 
 - **Use.** `TextEdit` is the editor of a text that people change where they read it, such as in a `Field`. It keeps its own draft. The caller shows it while editing and removes it on `onClose`.
-- **Saving.** `Enter` saves, or `Ctrl+Enter` and `⌘+Enter` with `multiline`. Leaving the editor saves too. `Escape` keeps the old text. `onCommit` comes only for a changed text without an error, before `onClose`. An invalid text keeps the editor open.
+- **Saving.** `Enter` saves, or `Ctrl+Enter` and `⌘+Enter` with `multiline`. Leaving the editor saves a valid text and drops an invalid one. Switching windows is not leaving. `Escape` keeps the old text. `onCommit` comes only for a changed text without an error, before `onClose`. `Enter` with an invalid text keeps the editor open and shows the reason.
 - **Input methods.** While one is composing, no key saves or closes.
 - **Focus.** After a key, `by` is `key` and the focus goes back to what opened the editor. After `leaving` the focus stays where the person put it.
 - **`ItemTitle`** shows the title of an item as a heading with a pencil button and edits it with `TextEdit`. It removes spaces at both ends and refuses an empty title with `requiredText`. `error` says why the last title was refused.
