@@ -201,13 +201,33 @@ export function inspect(
     visit(key)
   }
   const shellFiles = [...files]
+  // What is there already when a part starts to load.
+  const loaded = new Map([[undefined, new Set(seen)]])
   const sizes = {}
   for (const [key, part] of Object.entries(budget.parts)) {
     assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
-    const before = new Set(files)
+    const before = loaded.get(part.parent)
+    assert(before, 'CHUNK_CONFIG ' + key + '.parent')
     current = partRules[key]
     visit(key)
-    const added = [...files.difference(before)]
+    // Parts can share a chunk. Each of them has to load it, so it counts for each.
+    const own = new Set()
+    function collect(name) {
+      if (before.has(name) || own.has(name)) return
+      own.add(name)
+      const { file, imports = [] } = manifest[name]
+      owners[file].forEach((id, index) =>
+        checkModule(id, name, file + '[' + index + ']', current),
+      )
+      imports.forEach(collect)
+    }
+    collect(key)
+    loaded.set(key, before.union(own))
+    const added = [...own].flatMap((name) => [
+      manifest[name].file,
+      ...(manifest[name].css ?? []),
+      ...(manifest[name].assets ?? []),
+    ])
     assert(
       added.every((file) => /\.m?js$/.test(file)),
       'PART_ASSET ' + key,
@@ -436,6 +456,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...o,
       [chunk]: [...o[chunk], id],
     })
+  // Without its parent, the editor would bring the page that shares a chunk with it.
+  try { inspect(m, o, { ...complete, parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } } }); console.log('DBG none') } catch (e) { console.log('DBG', e.message) }
+  bad('UNRESOLVED_OWNER ' + m[page].file, m, o, {
+    ...complete,
+    parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } },
+  })
+  bad('CHUNK_CONFIG ' + page + '.parent', m, o, {
+    ...complete,
+    parts: { ...parts, [page]: { ...parts[page], parent: editor } },
+  })
   console.log(
     'Shell gzip bytes',
     result,

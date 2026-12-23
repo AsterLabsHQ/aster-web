@@ -46,8 +46,7 @@
         "domains/work-items",
         "packages/editor",
         "packages/markdown",
-        "packages/node-flow",
-        "packages/view-query"
+        "packages/node-flow"
       ],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"],
@@ -62,6 +61,7 @@
       }
     },
     "../../packages/editor/src/composer-editor.tsx": {
+      "parent": "src/record.tsx",
       "jsKiB": 150,
       "owners": ["packages/editor", "packages/markdown"],
       "entries": {

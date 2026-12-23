@@ -274,6 +274,20 @@
     "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
+  "apps/web/src/frame.tsx": {
+    "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
+    "ARCH-HEAVY import type {A} from \"./record\"": [
+      "^import {A} from \"./record\"",
+      "^import {A} from \"@aster/work-items\"",
+      "^import type {A} from \"@aster/work-items\""
+    ]
+  },
+  "apps/web/src/record.tsx": {
+    "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import \"@aster/board\""
+  },
+  "apps/web/src/composition.ts": {
+    "ARCH-HEAVY import type {A} from \"@aster/work-items\"": "^import {A} from \"@aster/work-items\""
+  },
   "apps/web/src/entry.tsx": {
     "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/api\""
   },
