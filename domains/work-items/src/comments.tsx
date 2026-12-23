@@ -31,12 +31,15 @@ export function CommentForm({
   mentions,
   people,
   text,
+  sent,
   onTextChange,
   onSend,
   onCancel,
 }: Pick<WorkItemDetail, 'mentions'> & {
   people: WorkItemPeople
   text: string
+  // The comment that `text` corrects.
+  sent?: string
   onTextChange: (text: string) => void
   onSend: (message: ComposerMessage) => void
   onCancel?: () => void
@@ -45,6 +48,7 @@ export function CommentForm({
   return (
     <CommentComposer
       text={text}
+      sent={sent}
       onTextChange={onTextChange}
       onSend={onSend}
       onCancel={onCancel}
@@ -55,8 +59,55 @@ export function CommentForm({
   )
 }
 
+type Correction =
+  | { readonly state: 'open'; readonly draft: string }
+  | { readonly state: 'sending'; readonly message: ComposerMessage }
+  | {
+      readonly state: 'refused'
+      readonly message: ComposerMessage
+      readonly reason: string
+    }
+
+// The comments that this person corrects. Like a new comment, a correction shows at once
+// and keeps its place and its text when the server refuses it.
+export function useCorrections(onCorrect: WorkItemDetail['onCorrect']) {
+  const [all, setAll] = useState<ReadonlyMap<string, Correction>>(new Map())
+  function put(id: string, next: Correction) {
+    setAll((current) => new Map(current).set(id, next))
+  }
+  function end(id: string) {
+    setAll((current) => {
+      const rest = new Map(current)
+      rest.delete(id)
+      return rest
+    })
+  }
+  return {
+    of: (id: string) => all.get(id),
+    end,
+    open: (id: string, draft: string) => {
+      put(id, { state: 'open', draft })
+    },
+    // An editor that goes away reports its last text, also after the text was sent.
+    write: (id: string, draft: string) => {
+      setAll((current) =>
+        current.get(id)?.state === 'open'
+          ? new Map(current).set(id, { state: 'open', draft })
+          : current,
+      )
+    },
+    send: async (id: string, message: ComposerMessage) => {
+      put(id, { state: 'sending', message })
+      const reason = await onCorrect?.(id, message)
+      if (reason === undefined) end(id)
+      else put(id, { state: 'refused', message, reason })
+    },
+  }
+}
+
 export function Feed({
   detail: { activity, comments, earlier, emptyText, mentions, onCorrect },
+  corrections,
   people,
   part,
 }: {
@@ -64,29 +115,59 @@ export function Feed({
     WorkItemDetail,
     'activity' | 'comments' | 'earlier' | 'emptyText' | 'mentions' | 'onCorrect'
   >
+  corrections: ReturnType<typeof useCorrections>
   people: WorkItemPeople
   part: 'all' | 'comments'
 }) {
   const t = useMessages()
-  const [editing, setEditing] = useState<{ id: string; draft: string }>()
   const { markdown } = useComposerLabels(false)
-  async function correct(id: string, message: ComposerMessage) {
-    // A refused text stays in its editor.
-    if ((await onCorrect?.(id, message)) === undefined)
-      setEditing((current) =>
-        // What the person wrote meanwhile stays.
-        current?.id === id && current.draft === message.text
-          ? undefined
-          : current,
-      )
-  }
   function mention(id: string) {
     const person = mentions.find((one) => one.id === id)
     return person && { name: person.name, agent: person.kind === 'agent' }
   }
+  function deliveryOf(
+    id: string,
+    correction: Correction,
+  ): WorkItemComment['delivery'] {
+    switch (correction.state) {
+      case 'open':
+        return
+      case 'sending':
+        return { state: 'sending', text: t('recordCommentSending') }
+      case 'refused': {
+        const { message, reason } = correction
+        return {
+          state: 'failed',
+          text: reason,
+          actions: [
+            {
+              label: t('recordCommentDiscard'),
+              onSelect: () => {
+                corrections.end(id)
+              },
+            },
+            {
+              label: t('activityEdit'),
+              onSelect: () => {
+                corrections.open(id, message.text)
+              },
+            },
+            {
+              label: t('drawerRetry'),
+              onSelect: () => {
+                void corrections.send(id, message)
+              },
+            },
+          ],
+        }
+      }
+    }
+  }
   function entry(comment: WorkItemComment): ActivityEntry {
-    const { id, author, text, delivery } = comment
-    const draft = editing?.id === id ? editing.draft : undefined
+    const { id, author, text } = comment
+    const correction = corrections.of(id)
+    const draft = correction?.state === 'open' ? correction.draft : undefined
+    const delivery = correction ? deliveryOf(id, correction) : comment.delivery
     const actions = t('activityCommentActions')
     return {
       kind: 'comment',
@@ -102,20 +183,29 @@ export function Feed({
       edited: comment.edited ? t('activityEdited') : undefined,
       body:
         draft === undefined ? (
-          <MarkdownText text={text} mention={mention} labels={markdown} />
+          <MarkdownText
+            text={
+              correction && correction.state !== 'open'
+                ? correction.message.text
+                : text
+            }
+            mention={mention}
+            labels={markdown}
+          />
         ) : (
           <CommentForm
             mentions={mentions}
             people={people}
             text={draft}
+            sent={text}
             onTextChange={(next) => {
-              setEditing({ id, draft: next })
+              corrections.write(id, next)
             }}
             onSend={(message) => {
-              void correct(id, message)
+              void corrections.send(id, message)
             }}
             onCancel={() => {
-              setEditing(undefined)
+              corrections.end(id)
             }}
           />
         ),
@@ -131,7 +221,7 @@ export function Feed({
             <MenuItem
               icon="Pencil"
               onSelect={() => {
-                setEditing({ id, draft: text })
+                corrections.open(id, text)
               }}
             >
               {t('activityEdit')}

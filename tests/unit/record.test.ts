@@ -284,6 +284,21 @@ it('says something about every event', () => {
       changes: [{ field: 'value', fieldId: 'effort', before: 'x', after: 1 }],
     }),
   ).toEqual([{ name: { field: 'Effort' }, icon: 'Pencil' }])
+  // An event of the past can come without its values.
+  expect(texts({ type: 'work_item.status_changed' })).toEqual([
+    { name: { part: 'gridStatus' }, icon: 'CircleCheck' },
+  ])
+  expect(
+    texts({ type: 'task.assignees_changed', data: { assigneeIds: null } }),
+  ).toEqual([{ name: { part: 'gridOwner' }, icon: 'User' }])
+  // The contract leaves open what is inside, so nothing of it may break the page.
+  for (const startDate of [null, '', '2027-03-01T00:00:00Z', 5])
+    expect(
+      texts({
+        type: 'work_item.schedule_changed',
+        data: { schedule: { startDate, estimateMinutes: null } },
+      }),
+    ).toEqual(other)
   // Only the part of the schedule that changed.
   expect(
     texts({
@@ -318,6 +333,11 @@ it('merges two lists only as far as both were read', () => {
   expect(mergeByTime([list([4], 4), list([1, 3], 1)])).toEqual({
     items: [4],
     behind: 0,
+  })
+  // Nothing is known of a list whose first page was empty.
+  expect(mergeByTime([list([1, 6]), list([], Infinity)])).toEqual({
+    items: [],
+    behind: 1,
   })
   // A page that shows nothing was read all the same.
   expect(mergeByTime([list([1, 6]), list([], 5)])).toEqual({

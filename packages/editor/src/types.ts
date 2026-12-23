@@ -62,6 +62,8 @@ export type CommentComposerProps = {
   readonly onSend: (message: ComposerMessage) => void
   // Only while correcting a comment.
   readonly onCancel?: (() => void) | undefined
+  // The comment as it was sent, when `text` is a draft of its correction.
+  readonly sent?: string | undefined
   readonly candidates: readonly MentionCandidate[]
   readonly avatar?: ReactNode
   readonly labels: ComposerLabels

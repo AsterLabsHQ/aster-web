@@ -452,6 +452,7 @@
   "historyReturned": "退回了一个节点",
   "recordEarlierActivity": "显示更早的动态",
   "recordActivityFailed": "动态没有加载出来",
+  "recordEarlierOnly": "最近没有内容，更早的还没有加载。",
   "recordEarlierFailed": "没有加载出来，点击重试",
   "recordCommentStale": "这条评论刚刚被修改过，请确认后重试。"
 }

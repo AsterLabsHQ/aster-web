@@ -90,7 +90,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - A link opens in a new tab, and a pencil beside it opens the editor. The editor takes only `http` and `https`.
 - Hours go up to 8760, a year, with at most two digits after the point, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
 - Opening the item that is already shown moves the focus into the drawer. Closing gives the focus back to the view.
-- A person can correct their own comments. The draft of a new comment stays with its item in the caller.
+- A person can correct their own comments. The new text shows at once. A refused one keeps its place with the reason, and offers "Discard", "Edit" and "Try again". The draft of a new comment stays with its item in the caller.
 
 ## The page of one item
 
@@ -101,7 +101,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
 - **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
-- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries.
+- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 

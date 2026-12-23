@@ -141,8 +141,14 @@ class SessionClient extends QueryClient {
       queryCache: queries,
       mutationCache: mutations,
       defaultOptions: {
-        // Without a network a reading fails at once, instead of waiting in silence.
-        queries: { retry: false, gcTime: 0, networkMode: 'always' },
+        queries: {
+          retry: false,
+          gcTime: 0,
+          // Without a network a reading fails at once, instead of waiting in silence.
+          networkMode: 'always',
+          // That mode alone would turn this off.
+          refetchOnReconnect: true,
+        },
       },
     })
   }

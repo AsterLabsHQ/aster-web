@@ -261,6 +261,7 @@ export async function serveRecord(page: Page) {
     }
     state.corrections += 1
     await state.hold
+    if (await refused(route)) return
     const found = state.comments.find(({ id }) =>
       route.request().url().endsWith(id),
     )

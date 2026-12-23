@@ -30,19 +30,21 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div
-      role={alert ? 'alert' : undefined}
-      className="flex min-h-full grow flex-col items-center justify-center gap-2 px-4 py-6 text-center wrap-anywhere"
-    >
+    <div className="flex min-h-full grow flex-col items-center justify-center gap-2 px-4 py-6 text-center wrap-anywhere">
       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <Glyph name={icon} size="lg" />
       </span>
-      <SectionTitle level={level}>{title}</SectionTitle>
-      {description !== undefined && (
-        <p className="max-w-80 text-body text-muted-foreground">
-          {description}
-        </p>
-      )}
+      <div
+        role={alert ? 'alert' : undefined}
+        className="flex flex-col items-center gap-2"
+      >
+        <SectionTitle level={level}>{title}</SectionTitle>
+        {description !== undefined && (
+          <p className="max-w-80 text-body text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
       {action && (
         <div className="mt-2">
           <Button

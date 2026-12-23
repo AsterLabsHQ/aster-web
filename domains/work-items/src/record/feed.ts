@@ -21,6 +21,12 @@ import {
 type Entry = NonNullable<WorkItemDetail['activity']>['entries'][number]
 type Pages = Pick<ReturnType<typeof usePages>, 'answer' | 'more'>
 
+// The time up to which a list with more pages was read.
+function readUpTo(more: Pages['more'], oldest: string | undefined) {
+  if (!more) return
+  return oldest === undefined ? Infinity : Date.parse(oldest)
+}
+
 // The comments and the history of an item, as the feed shows them.
 export function useRecordFeed({
   api,
@@ -119,21 +125,19 @@ export function useRecordFeed({
         at: Date.parse(comment.createdAt),
         item: { kind: 'comment', comment: toComment(comment) },
       })),
-      from: pages.more && Date.parse(loaded.at(-1)?.createdAt ?? ''),
+      from: readUpTo(pages.more, loaded.at(-1)?.createdAt),
     },
     {
       items: events.toReversed().flatMap((event) => {
         const item = lineOf(event)
         return item ? [{ at: Date.parse(event.occurredAt), item }] : []
       }),
-      from: history.more && Date.parse(events.at(-1)?.occurredAt ?? ''),
+      from: readUpTo(history.more, events.at(-1)?.occurredAt),
     },
   ])
 
-  // The button above the first entry: it loads more, or tries again.
-  function before({ answer, more }: Pages, label: string) {
-    if (answer.state === 'failed')
-      return { label: t('drawerRetry'), onSelect: answer.onRetry }
+  // The button above the first entry.
+  function before(more: Pages['more'], label: string) {
     return (
       more && {
         label: more.failed ? t('recordEarlierFailed') : label,
@@ -142,9 +146,26 @@ export function useRecordFeed({
       }
     )
   }
+  // One button for every list that did not load, once no other is on its way.
+  function again(lists: readonly Pages[]) {
+    const answers = lists.map(({ answer }) => answer)
+    if (answers.some(({ state }) => state === 'loading')) return
+    return {
+      label: t('drawerRetry'),
+      onSelect: () => {
+        for (const answer of answers)
+          if (answer.state === 'failed') answer.onRetry()
+      },
+    }
+  }
+  function note(lists: readonly Pages[], failed: string, none: string) {
+    if (lists.some(({ answer }) => answer.state === 'loading'))
+      return t('placesLoading')
+    if (lists.some(({ answer }) => answer.state === 'failed')) return failed
+    return lists.some(({ more }) => more) ? t('recordEarlierOnly') : none
+  }
   const lists = [pages, history]
-  const missing = lists.find(({ answer }) => answer.state !== 'ready')
-  const next = missing ?? lists[timeline.behind ?? -1]
+  const complete = lists.every(({ answer }) => answer.state === 'ready')
 
   return {
     draft: comments.draft,
@@ -153,31 +174,33 @@ export function useRecordFeed({
     refreshHistory: history.refresh,
     detail: {
       comments: [...loaded.toReversed().map(toComment), ...waiting],
-      earlier: before(pages, t('recordEarlier')),
-      emptyText:
+      earlier:
         pages.answer.state === 'ready'
-          ? t('recordCommentsNone')
-          : pages.answer.state === 'failed'
-            ? t('recordCommentsFailed')
-            : t('placesLoading'),
+          ? before(pages.more, t('recordEarlier'))
+          : again([pages]),
+      emptyText: note(
+        [pages],
+        t('recordCommentsFailed'),
+        t('recordCommentsNone'),
+      ),
       activity: {
         // Half of it would look like all of it.
-        entries: missing
-          ? []
-          : [
+        entries: complete
+          ? [
               ...timeline.items,
               ...waiting.map((comment) => ({
                 kind: 'comment' as const,
                 comment,
               })),
-            ],
-        earlier: next && before(next, t('recordEarlierActivity')),
-        emptyText:
-          missing?.answer.state === 'failed'
-            ? t('recordActivityFailed')
-            : missing
-              ? t('placesLoading')
-              : t('activityEmpty'),
+            ]
+          : [],
+        earlier: complete
+          ? before(
+              lists[timeline.behind ?? -1]?.more,
+              t('recordEarlierActivity'),
+            )
+          : again(lists),
+        emptyText: note(lists, t('recordActivityFailed'), t('activityEmpty')),
       },
       onCorrect: readOnly ? undefined : comments.correct,
     },

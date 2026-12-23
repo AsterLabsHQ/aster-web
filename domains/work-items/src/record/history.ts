@@ -60,8 +60,41 @@ function idsIn(value: unknown) {
 function textIn(value: unknown) {
   return typeof value === 'string' ? value : ''
 }
+function idIn(value: unknown) {
+  const id = textIn(value)
+  return id === '' ? undefined : idsValue([id])
+}
+// The contract leaves the parts of an event open.
 function scheduleIn(value: unknown): RecordSchedule {
-  return typeof value === 'object' && value !== null ? value : {}
+  const parts = new Map(
+    typeof value === 'object' && value !== null ? Object.entries(value) : [],
+  )
+  const [startDate, dueDate] = [
+    textIn(parts.get('startDate')),
+    textIn(parts.get('dueDate')),
+  ]
+  const estimateMinutes: unknown = parts.get('estimateMinutes')
+  return {
+    ...(startDate !== '' && { startDate }),
+    ...(dueDate !== '' && { dueDate }),
+    ...(typeof estimateMinutes === 'number' && { estimateMinutes }),
+  }
+}
+function scheduleOf(value: unknown) {
+  try {
+    return scheduleValues(scheduleIn(value))
+  } catch {
+    // No day of the calendar.
+    return { dates: undefined, estimate: undefined }
+  }
+}
+// The change of a part that every item has. Without both values only its name is left.
+function changed(
+  type: WorkItemFieldType,
+  before: WorkItemValue | undefined,
+  after: WorkItemValue | undefined,
+) {
+  return before || after ? { value: { type, before, after } } : {}
 }
 
 function same(first: unknown, second: unknown) {
@@ -69,8 +102,8 @@ function same(first: unknown, second: unknown) {
 }
 
 function scheduleSteps(data: RecordEvent['data']): RecordStep[] {
-  const before = scheduleValues(scheduleIn(data.previousSchedule))
-  const after = scheduleValues(scheduleIn(data.schedule))
+  const before = scheduleOf(data.previousSchedule)
+  const after = scheduleOf(data.schedule)
   const parts: RecordStep[] = [
     {
       name: { part: 'gridSchedule' },
@@ -109,25 +142,25 @@ export function stepsOf(
     steps.push({
       name: { part: 'gridStatus' },
       icon: 'CircleCheck',
-      value: {
-        type: {
+      ...changed(
+        {
           kind: 'options',
           multiple: false,
           options: statusOptions(detail.record),
         },
-        before: idsValue([textIn(data.previousStatus)]),
-        after: idsValue([textIn(data.status)]),
-      },
+        idIn(data.previousStatus),
+        idIn(data.status),
+      ),
     })
   else if (/^(?:work_item|task)\.assignees_changed$/.test(event))
     steps.push({
       name: { part: 'gridOwner' },
       icon: 'User',
-      value: {
-        type: { kind: 'person', multiple: true },
-        before: idsValue(idsIn(data.previousAssigneeIds)),
-        after: idsValue(idsIn(data.assigneeIds)),
-      },
+      ...changed(
+        { kind: 'person', multiple: true },
+        idsValue(idsIn(data.previousAssigneeIds)),
+        idsValue(idsIn(data.assigneeIds)),
+      ),
     })
   else if (event === 'work_item.schedule_changed')
     steps.push(...scheduleSteps(data))
@@ -161,7 +194,8 @@ export function stepsOf(
 // Puts lists that come in pages, the newest page first, into one order of time. Each list
 // has the oldest item first. `from` is the time up to which a list with more pages was read.
 // Nothing from before it is shown, because that list could have something there as well.
-// `behind` is the list to read next.
+// A list that was read without a single item could have one at any time, so its `from` is
+// `Infinity`. `behind` is the list to read next.
 export function mergeByTime<Item>(
   lists: readonly {
     readonly items: readonly { readonly at: number; readonly item: Item }[]

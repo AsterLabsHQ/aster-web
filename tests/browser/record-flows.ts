@@ -1,8 +1,8 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { recordId, recordPath, serveRecord } from './records'
 
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole('button', { name, exact: typeof name === 'string' })
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('button', { name, exact: typeof name === 'string' })
 const title = (page: Page) => page.getByRole('heading', { level: 2 })
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const toast = (page: Page) => page.locator('[data-toast]')
@@ -139,16 +139,31 @@ async function comments(page: Page) {
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   const editor = feed.getByRole('textbox')
   await editor.fill('Done on Monday')
-  await editor.press('Control+Enter')
-  await editor.press('Control+Enter')
-  answer()
+  await page.keyboard.press('Control+Enter')
+  await page.keyboard.press('Control+Enter')
+  // The new text stands there while it is on its way.
   await expect(editor).toHaveCount(0)
   await expect(feed).toContainText('Done on Monday')
+  await expect(feed.getByText('Sending…').first()).toBeVisible()
+  answer()
   await expect(feed).toContainText('Edited')
   expect(state.corrections).toBe(1)
-  await expect(
-    toast(page).filter({ hasText: 'was changed in the meantime' }),
-  ).toHaveCount(0)
+  // A refused text keeps its place, and saving it again needs no other change.
+  state.refuse = { status: 500, code: 'internal' }
+  await feed.getByText('Done on Monday').hover()
+  await button(page, 'Comment actions').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await editor.fill('Done on Sunday')
+  await page.keyboard.press('Control+Enter')
+  await expect(feed.getByRole('alert')).toBeVisible()
+  await expect(feed).toContainText('Done on Sunday')
+  await button(feed, 'Edit').click()
+  await expect(editor).toHaveText('Done on Sunday')
+  await page.keyboard.press('Control+Enter')
+  await expect(editor).toHaveCount(0)
+  await expect(feed.getByRole('alert')).toHaveCount(0)
+  await expect.poll(() => state.corrections).toBe(3)
+  expect(state.comments[0]?.body).toBe('Done on Sunday')
   // The next page fails once.
   await button(page, 'Show earlier comments').click()
   await button(page, 'Couldn’t load more. Try again').waitFor()

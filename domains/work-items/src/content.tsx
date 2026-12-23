@@ -17,7 +17,7 @@ import {
   Tag,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
-import { Feed } from './comments'
+import { Feed, useCorrections } from './comments'
 import { useDateTexts } from './dates'
 import { WorkItemFields, type FieldsPage } from './drawer-fields'
 import { toPerson, useOwnerOf } from './people'
@@ -156,6 +156,8 @@ export function WorkItemContent({
   const [section, setSection] = useState<string | null>('details')
   const { item } = detail
   const { people } = page.schema
+  // For both tabs that show comments.
+  const corrections = useCorrections(detail.onCorrect)
   const status = page.schema.statuses.find(({ id }) => id === item.status)
   return (
     <ItemBody>
@@ -187,13 +189,23 @@ export function WorkItemContent({
         {detail.activity && (
           <TabPanel value="activity" focusable={false}>
             <ItemPanel>
-              <Feed detail={detail} people={people} part="all" />
+              <Feed
+                detail={detail}
+                corrections={corrections}
+                people={people}
+                part="all"
+              />
             </ItemPanel>
           </TabPanel>
         )}
         <TabPanel value="comments" focusable={false}>
           <ItemPanel>
-            <Feed detail={detail} people={people} part="comments" />
+            <Feed
+              detail={detail}
+              corrections={corrections}
+              people={people}
+              part="comments"
+            />
           </ItemPanel>
         </TabPanel>
       </Tabs>

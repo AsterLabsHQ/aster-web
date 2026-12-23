@@ -452,6 +452,7 @@
   "historyReturned": "sent a step back",
   "recordEarlierActivity": "Show earlier activity",
   "recordActivityFailed": "Couldn’t load the activity",
+  "recordEarlierOnly": "Nothing recent. Earlier entries are not loaded yet.",
   "recordEarlierFailed": "Couldn’t load more. Try again",
   "recordCommentStale": "This comment was changed in the meantime. Check it and try again."
 }

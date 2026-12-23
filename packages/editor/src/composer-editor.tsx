@@ -173,12 +173,15 @@ function useSnapshot(editor: Editor) {
 function Surface({
   editor,
   start,
+  sent,
   composer,
   focused: wanted,
 }: ComposerEditorProps & {
   readonly editor: Editor
   // The text at the start, as the editor writes it.
   readonly start: string
+  // The comment that a correction changes, written the same way.
+  readonly sent: string
 }) {
   const { onTextChange, onSend, onCancel, candidates, avatar, labels } =
     composer
@@ -355,7 +358,7 @@ function Surface({
       return
     }
     if (onCancel) {
-      if (text === start) {
+      if (text === sent) {
         cancel()
         return
       }
@@ -403,7 +406,7 @@ function Surface({
           return true
         }
         if (!onCancel) return false
-        if (textOf(editor.state.doc, names) === start) cancel()
+        if (textOf(editor.state.doc, names) === sent) cancel()
         return true
       default:
         return false
@@ -643,12 +646,18 @@ export function ComposerEditor({ composer, focused }: ComposerEditorProps) {
   const { text, candidates, labels } = composer
   const [content] = useState(() => toDocument(parse(text)))
   const [start] = useState(() => written(content, namesOf(candidates)))
+  const [sent] = useState(() =>
+    composer.sent === undefined
+      ? start
+      : written(toDocument(parse(composer.sent)), namesOf(candidates)),
+  )
   const editor = useComposer(content, labels)
   return (
     <ShownContext.Provider value={createShown(candidates, labels)}>
       <Surface
         editor={editor}
         start={start}
+        sent={sent}
         composer={composer}
         focused={focused}
       />

@@ -109,18 +109,19 @@ export function useHistoryLines({
   }
   // `undefined`: nothing that a reader of the feed needs.
   return (event: RecordEvent): ActivityChange | ActivityGroup | undefined => {
-    const changes = stepsOf(event, detail, type).map((step, index) =>
-      line(event, step, index),
-    )
+    const steps = stepsOf(event, detail, type)
+    const changes = steps.map((step, index) => line(event, step, index))
     const [first] = changes
     if (!first || changes.length === 1) return first
+    // What happened stands above the values that came with it.
+    const named = steps[0] !== undefined && 'text' in steps[0]
     return {
       kind: 'group',
       id: event.id,
       actor: first.actor,
       time: first.time,
-      text: t('historyChanges', { count: changes.length }),
-      changes,
+      text: named ? first.text : t('historyChanges', { count: changes.length }),
+      changes: named ? changes.slice(1) : changes,
     }
   }
 }

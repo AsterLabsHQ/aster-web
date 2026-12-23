@@ -53,7 +53,8 @@ export function useRecordChanges(
   api: RecordsApi,
   place: RecordPlace,
   type: RecordType,
-  onSaved: () => void,
+  // The history has something new.
+  onHistory: () => void,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
@@ -72,6 +73,7 @@ export function useRecordChanges(
     if (typeof result === 'string') {
       if (result === 'stale' || result === 'gone') {
         row.move(undefined)
+        onHistory()
         await kept.refresh()
       }
       return refusalText(result)
@@ -80,7 +82,7 @@ export function useRecordChanges(
     kept.change((current) => current && { ...current, record: result })
     // The rights and the computed fields can depend on the new value.
     void kept.refresh()
-    onSaved()
+    onHistory()
     return
   }
   function onChange(patch: Patch) {

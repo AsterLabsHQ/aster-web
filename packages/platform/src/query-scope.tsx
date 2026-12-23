@@ -1,10 +1,10 @@
 import {
-  type InfiniteData,
   QueryClientProvider,
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query'
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { keptPages } from './pages'
 import type { queryScope } from './query-cache'
 import { createQueue } from './queue'
 import type { CancellationSignal } from './resource-owner'
@@ -151,12 +151,14 @@ export function usePages<Value extends Page>({
     isFetchNextPageError,
     hasNextPage,
   } = pages
-  type Kept = InfiniteData<Value, string | undefined>
-  // A new reading would stop the one on the way, and with it the page that a person
-  // asked for or the answer to a change.
-  async function settled() {
-    if (client.isFetching({ queryKey }) > 0)
-      await client.refetchQueries({ queryKey }, { cancelRefetch: false })
+  const kept = keptPages<Value>(client, queryKey)
+  // One reading after the other, because the later one would stop the one before it.
+  const enqueue = useQueue()
+  const [asked, setAsked] = useState(false)
+  const busy = asked || isFetchingNextPage
+  async function next() {
+    await kept.settled()
+    if (kept.shown()) await pages.fetchNextPage()
   }
   function retry() {
     void pages.refetch()
@@ -169,24 +171,23 @@ export function usePages<Value extends Page>({
         : { state: 'failed', onRetry: retry },
     ...(hasNextPage && {
       more: {
-        busy: isFetchingNextPage,
+        busy,
         failed: isFetchNextPageError,
         onLoad: () => {
-          if (!isFetchingNextPage)
-            void settled().then(() => pages.fetchNextPage())
+          if (busy) return
+          setAsked(true)
+          void enqueue(next).finally(() => {
+            setAsked(false)
+          })
         },
       },
     }),
-    get: () => client.getQueryData<Kept>(queryKey)?.pages ?? [],
-    change: (update) => {
-      client.setQueryData<Kept>(
-        queryKey,
-        (kept) => kept && { ...kept, pages: kept.pages.map(update) },
-      )
-    },
-    refresh: async () => {
-      await settled()
-      await client.invalidateQueries({ queryKey })
-    },
+    get: kept.get,
+    change: kept.change,
+    refresh: () =>
+      enqueue(async () => {
+        await kept.settled()
+        await client.invalidateQueries({ queryKey })
+      }),
   }
 }
