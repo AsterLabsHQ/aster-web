@@ -255,6 +255,18 @@ const dependencies = {
     'view-query',
     'markdown',
     'editor',
+    'work-items',
+  ],
+  'work-items': [
+    'i18n',
+    'ui',
+    'grid',
+    'timeline',
+    'board',
+    'node-flow',
+    'view-query',
+    'markdown',
+    'editor',
   ],
   'node-flow': ['tokens', 'ui'],
   board: ['grid', 'tokens', 'ui'],
@@ -281,8 +293,9 @@ function graph(tasks, root, paths = projects) {
           'view-query',
           'markdown',
           'editor',
+          'work-items',
         ].includes(dep) ||
-        paths.includes('packages/' + dep),
+        paths.some((path) => path.endsWith('/' + dep)),
     )
     for (const dep of deps) expected.add(dep)
     const task = tasks.find((t) => t.taskId === name(id))
@@ -326,7 +339,19 @@ if (mode === 'test') {
     'view-query',
     'markdown',
     'editor',
+    'work-items',
   ]) {
+    if (owner === 'work-items') {
+      paths.push('domains/work-items')
+      render.push(
+        task(
+          owner,
+          'i18n',
+          'ui',
+          ...paths.slice(0, -1).map((path) => path.split('/')[1]),
+        ),
+      )
+    }
     if (owner === 'timeline' || owner === 'board') {
       paths.push('packages/' + owner)
       render.push(task(owner, 'ui', 'tokens', 'grid'))

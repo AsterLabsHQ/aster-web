@@ -61,6 +61,16 @@ export {
 export { BoardReturn } from './board-return'
 export { DetailDrawer, type DetailDrawerProps } from './detail-drawer'
 export {
+  DateAnchor,
+  DrawerFooterBar,
+  ItemBody,
+  ItemHeading,
+  ItemPanel,
+  ItemSection,
+  ItemSkeleton,
+} from './item-parts'
+export { ViewFrame } from './view-frame'
+export {
   FilterToolbar,
   type FilterToolbarTarget,
   type FilterToolbarProps,
@@ -349,3 +359,9 @@ export {
   type ComposerPerson,
 } from './composer-parts'
 export { afterPause } from './use-delayed-value'
+export {
+  ItemTitle,
+  TextEdit,
+  type ItemTitleProps,
+  type TextEditProps,
+} from './text-edit'

@@ -79,6 +79,12 @@ const composer = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
       'narrow',
     ].map((name) => 'composer-' + name + '-' + cell),
 )
+const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['table', 'gantt', 'board', 'drawer', 'narrow'].map(
+      (name) => 'work-items-' + name + '-' + cell,
+    ),
+)
 const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
     (name) => 'agent-' + name + '-' + cell,
@@ -183,6 +189,20 @@ const smokeProbes = [
     'failing',
     'failingCorrection',
   ].map((name) => 'composer ' + name + ' @smoke'),
+  ...[
+    'renaming',
+    'refusing',
+    'fields',
+    'heading',
+    'closing',
+    'creating',
+    'bulk',
+    'switching',
+    'planning',
+    'moving',
+    'numbers',
+    'failing',
+  ].map((name) => 'work-items ' + name + ' @smoke'),
   ...[
     'complete',
     'outside',
@@ -533,6 +553,7 @@ const baselines = engines.flatMap((engine) => [
     ...activity,
     ...markdown,
     ...composer,
+    ...workItems,
     ...agent,
     ...workflow,
     ...toast,
@@ -590,6 +611,7 @@ function plan(matrix) {
           ...activity,
           ...markdown,
           ...composer,
+          ...workItems,
           ...agent,
           ...workflow,
           ...toast,
@@ -649,6 +671,7 @@ function comparisons(matrix, engine, spec) {
     activity.includes(spec.title) ||
     markdown.includes(spec.title) ||
     composer.includes(spec.title) ||
+    workItems.includes(spec.title) ||
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
@@ -879,6 +902,7 @@ export function fixtures() {
                 activity.length +
                 markdown.length +
                 composer.length +
+                workItems.length +
                 agent.length +
                 workflow.length +
                 viewQuery.length)
@@ -895,6 +919,7 @@ export function fixtures() {
             activity.length +
             markdown.length +
             composer.length +
+            workItems.length +
             agent.length +
             workflow.length +
             viewQuery.length,

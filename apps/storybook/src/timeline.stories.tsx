@@ -1,5 +1,5 @@
 import { OpenedPanel } from './opened-panel'
-import { useDateLabels } from './date-examples'
+import { useDateLabels } from '@aster/work-items'
 import { cacheRows, countRender, storyRows } from './render-counts'
 import { bulkActions, useRowSelection } from './grid-selection'
 import { createHistory } from '@aster/grid'
@@ -1446,13 +1446,10 @@ function Fixture({
       minWidth: 110,
       maxWidth: 260,
       cell: (row): CellContent => {
-        const owner = scheduledBar(row).detail.owner
-        return {
-          kind: 'person',
-          memberId: owner.memberId,
-          name: owner.name,
-          agent: owner.agent === true,
-        }
+        const { memberId, name, agent } = scheduledBar(row).detail.owner
+        return memberId === undefined
+          ? { kind: 'empty' }
+          : { kind: 'person', memberId, name, agent }
       },
     },
     {

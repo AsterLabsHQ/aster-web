@@ -276,6 +276,7 @@ function createRevealTracker() {
 }
 
 function renderCardOwnerAvatar(payload: TimelineItemCardPayload) {
+  if (payload.ownerId === undefined) return null
   return payload.ownerAgent ? (
     <AgentAvatar name={payload.ownerName} size="xs" decorative />
   ) : (
@@ -309,8 +310,12 @@ function barsState(
 ): RowBarsState<LayoutBar> {
   if (!row) return { status: 'unloaded' }
   if (row.kind === 'group') return { status: 'empty' }
+  const shown = row.kind === 'lane' ? row.bars : row.bar && [row.bar]
+  if (!shown) return { status: 'empty' }
   const bars = clipBarsForLayout(
-    row.kind === 'lane' ? row.bars : [shownBar(row.bar, proposed, undefined)],
+    row.kind === 'lane'
+      ? shown
+      : shown.map((bar) => shownBar(bar, proposed, undefined)),
     rangeStart,
     rangeEnd,
   )
@@ -1485,15 +1490,26 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       vertical.axis.scrollToIndex(activeRow, 'auto')
     }
   }
-  function scrollToToday() {
+  function showToday(place: number, behavior: 'auto' | 'smooth') {
     if (todayX === null || horizontalViewportWidth <= 0) return
     const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
-    const target = Math.max(
-      0,
-      Math.min(maxOffset, Math.round(todayX - horizontalViewportWidth / 2)),
+    const target = Math.round(todayX - horizontalViewportWidth * place)
+    horizontal.axis.scrollToOffset(
+      Math.max(0, Math.min(maxOffset, target)),
+      behavior,
     )
-    horizontal.axis.scrollToOffset(target, reducedMotion ? 'auto' : 'smooth')
   }
+  function scrollToToday() {
+    showToday(1 / 2, reducedMotion ? 'auto' : 'smooth')
+  }
+  // Most of the first view shows what comes next.
+  const startAtToday = useEffectEvent(() => {
+    if (props.startAtToday === true) showToday(1 / 3, 'auto')
+  })
+  const measured = horizontalViewportWidth > 0 && timelineStrip.node !== null
+  useLayoutEffect(() => {
+    if (measured) startAtToday()
+  }, [measured, scale, rangeKey])
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget) return
     if (linking.session.read()) {
@@ -2018,6 +2034,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       rowProbeRef={rowProbe.attach}
       groupProbeRef={groupProbe.attach}
       onFollowLink={followLink}
+      fill={props.fill}
       handleProbeRef={handleProbe.attach}
       diamondProbeRef={diamond.attach}
       barProbeRef={barProbe.attach}

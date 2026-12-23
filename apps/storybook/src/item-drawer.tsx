@@ -23,15 +23,13 @@ import {
   TypeIcon,
   type ActivityEntry,
   type DetailDrawerProps,
-} from '@aster/ui'
-import {
   DrawerFooterBar,
   ItemPanel,
   ItemBody,
   ItemHeading,
   ItemSection,
   ItemSkeleton,
-} from '@aster/ui/foundations'
+} from '@aster/ui'
 import { useState } from 'react'
 import { CommentFeed, CommentForm, type StoryComment } from './comments'
 import type { Hue } from './story-locale'

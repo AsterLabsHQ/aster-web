@@ -134,7 +134,7 @@ export function useLinkSession({
       !links ||
       drag.resultKey !== resultKey ||
       source?.kind !== 'item' ||
-      source.bar.id !== drag.source.bar.id ||
+      source.bar?.id !== drag.source.bar.id ||
       source.bar.editable !== true
     )
       cancel()

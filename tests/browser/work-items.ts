@@ -1,0 +1,366 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { expectActive } from './grid-editing'
+
+export const workItemPictures = [
+  'table',
+  'gantt',
+  'board',
+  'drawer',
+  'narrow',
+] as const
+type Story = 'table' | 'grouped' | 'gantt' | 'board'
+
+const columns = { number: 1, title: 2, status: 3, schedule: 6, estimate: 7 }
+const second = 'Refresh the project dashboard'
+
+const table = (page: Page) =>
+  page.getByRole('grid', { name: 'Work items', exact: true })
+const row = (page: Page, index: number) =>
+  table(page).locator('tr[data-index="' + String(index) + '"]')
+const cell = (page: Page, index: number, column: keyof typeof columns) =>
+  row(page, index).locator('[aria-colindex="' + String(columns[column]) + '"]')
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('button', { name, exact: typeof name === 'string' })
+const tab = (page: Page, name: string) =>
+  page
+    .getByRole('tablist', { name: 'View tabs' })
+    .getByRole('tab', { name, exact: true })
+const search = (page: Page) => page.getByPlaceholder('Search title or key')
+const chart = (page: Page) => page.getByTestId('timeline-scroll')
+const column = (page: Page, name: string) =>
+  page
+    .locator('[data-board-column]')
+    .filter({ has: button(page, 'Collapse ' + name) })
+
+async function open(
+  page: Page,
+  book: string,
+  story: Story,
+  theme = 'light',
+  density = 'comfortable',
+  locale = 'en',
+) {
+  await page.goto(
+    book +
+      '/iframe.html?viewMode=story&embed=true&autoplay=false&id=pages-work-items--' +
+      story +
+      '&args=theme:' +
+      theme +
+      ';density:' +
+      density +
+      ';locale:' +
+      locale,
+  )
+  const root = page.locator('#storybook-root')
+  const scope = root.locator('[data-theme]')
+  await scope.waitFor()
+  await expect(scope).toHaveAttribute('data-theme', theme)
+  await expect(scope).toHaveAttribute('data-density', density)
+  await expect(root.locator('[lang]')).toHaveAttribute('lang', locale)
+  await shown(page, story)
+  return scope
+}
+
+async function shown(page: Page, story: Story) {
+  const part = {
+    table: 'tr[data-index="1"]',
+    grouped: 'tr[data-index="1"]',
+    gantt: '[data-timeline-bar-face]',
+    board: '[data-board-card]',
+  }[story]
+  // The view is loaded when it is shown, and a busy machine can take seconds.
+  await page.locator(part).first().waitFor()
+}
+
+async function begin(page: Page, book: string, story: Story = 'table') {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, book, story)
+}
+
+async function box(target: Locator) {
+  const found = await target.boundingBox()
+  if (!found) throw Error('Missing box')
+  return found
+}
+
+async function openItem(page: Page, index = 1) {
+  await cell(page, index, 'title').getByRole('button').click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer).toBeVisible()
+  await expect
+    .poll(() => drawer.evaluate((el) => el.getAnimations().length))
+    .toBe(0)
+  return drawer
+}
+
+async function rename(page: Page, title: string) {
+  const target = cell(page, 1, 'title')
+  // The free part of the cell, not the link.
+  const { width, height } = await box(target)
+  await target.click({ position: { x: width - 60, y: height / 2 } })
+  await page.keyboard.press('F2')
+  const editor = table(page).getByRole('textbox')
+  await expect(editor).toBeFocused()
+  await editor.fill(title)
+  await page.keyboard.press('Enter')
+  await expect(editor).toHaveCount(0)
+}
+
+export async function workItemPicture(
+  page: Page,
+  book: string,
+  state: (typeof workItemPictures)[number],
+  theme: string,
+  density: string,
+  locale: string,
+) {
+  const narrow = state === 'narrow'
+  await page.setViewportSize({
+    width: narrow ? 700 : 1440,
+    height: narrow ? 760 : 900,
+  })
+  const story = state === 'gantt' || state === 'board' ? state : 'table'
+  const scope = await open(page, book, story, theme, density, locale)
+  if (state === 'drawer') {
+    await page.locator('tr[data-index="1"] th').getByRole('button').click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer).toBeVisible()
+    await expect(drawer.locator('[data-composer-text]')).toBeVisible()
+  }
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(narrow ? 700 : 1440)
+  return scope
+}
+
+async function renaming(page: Page, book: string) {
+  await begin(page, book)
+  const title = cell(page, 1, 'title')
+  await rename(page, 'Refresh the start page')
+  await expect(title).toHaveText('Refresh the start page')
+  await expect(title).not.toHaveAttribute('aria-busy', 'true')
+  await expect(row(page, 1)).toHaveAttribute('aria-busy', 'false')
+  await expect(table(page)).toBeFocused()
+  // An undo waits for the save, so press again until it was taken.
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(title).toHaveText(second, { timeout: 1000 })
+  }).toPass()
+}
+
+async function refusing(page: Page, book: string) {
+  await begin(page, book)
+  const title = cell(page, 1, 'title')
+  await rename(page, 'fail')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(title).toHaveText(second)
+  await expect(page.getByRole('tooltip')).toHaveText('Couldn’t save the change')
+}
+
+async function fields(page: Page, book: string) {
+  await begin(page, book)
+  const drawer = await openItem(page)
+  await button(drawer, /^Edit status\b/).click()
+  await page.getByRole('option', { name: 'Blocked', exact: true }).click()
+  await expect(button(drawer, 'Edit status Blocked')).toBeVisible()
+  await expect(cell(page, 1, 'status')).toHaveText('Blocked')
+
+  const estimate = drawer.getByRole('textbox', {
+    name: 'Estimate',
+    exact: true,
+  })
+  const face = button(drawer, /^Edit estimate\b/)
+  async function change(value: string) {
+    await face.click()
+    await expect(estimate).toBeFocused()
+    await estimate.fill(value)
+  }
+  await change('12.5')
+  await page.keyboard.press('Enter')
+  await expect(face).toBeFocused()
+  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+  await expect(cell(page, 1, 'estimate')).toHaveText('12.5 h')
+
+  await change('40')
+  await page.keyboard.press('Escape')
+  await expect(face).toBeFocused()
+  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+  await expect(drawer).toBeVisible()
+
+  await change('soon')
+  await page.keyboard.press('Enter')
+  await expect(estimate).toBeFocused()
+  await expect(estimate).toHaveAttribute('aria-invalid', 'true')
+
+  await estimate.fill('6')
+  await drawer.getByRole('tab', { name: 'Activity', exact: true }).click()
+  await drawer.getByRole('tab', { name: 'Details', exact: true }).click()
+  await expect(face).toHaveAccessibleName('Edit estimate 6 h')
+  await expect(cell(page, 1, 'estimate')).toHaveText('6 h')
+}
+
+async function heading(page: Page, book: string) {
+  await begin(page, book)
+  const drawer = await openItem(page)
+  const pencil = button(drawer, 'Edit title')
+  const editor = drawer.getByRole('textbox', { name: 'Title', exact: true })
+  const title = drawer.getByRole('heading', { level: 2 })
+  await pencil.click()
+  await expect(editor).toBeFocused()
+  await editor.fill('Draft')
+  await page.keyboard.press('Escape')
+  await expect(pencil).toBeFocused()
+  await expect(title).toHaveText(second)
+
+  await page.keyboard.press('Enter')
+  await expect(editor).toBeFocused()
+  await editor.fill(' ')
+  await page.keyboard.press('Enter')
+  await expect(editor).toBeFocused()
+  await expect(drawer.getByText('Enter a title', { exact: true })).toBeVisible()
+
+  await editor.fill('Refresh the start page')
+  await page.keyboard.press('Enter')
+  await expect(pencil).toBeFocused()
+  await expect(title).toHaveText('Refresh the start page')
+  await expect(cell(page, 1, 'title')).toHaveText('Refresh the start page')
+}
+
+async function closing(page: Page, book: string) {
+  await begin(page, book)
+  const drawer = await openItem(page)
+  await expect(drawer).toHaveAccessibleName('WEB-1002 ' + second)
+  await button(drawer, 'Close').click()
+  await expect(drawer).toHaveCount(0)
+  await expectActive(table(page), cell(page, 1, 'title'))
+}
+
+async function creating(page: Page, book: string) {
+  await begin(page, book)
+  await button(page, 'New item').click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer).toHaveAccessibleName('WEB-1069 Untitled')
+  await expect(cell(page, 0, 'title')).toHaveText('Untitled')
+  await expect(cell(page, 1, 'title')).toHaveText('Ship weekly reports')
+}
+
+async function bulk(page: Page, book: string) {
+  await begin(page, book)
+  for (const index of [0, 1]) {
+    const select = row(page, index).getByRole('checkbox')
+    await select.click()
+    await expect(select).toBeChecked()
+  }
+  const bar = page.getByRole('toolbar').filter({ hasText: '2 selected' })
+  await button(bar, 'Mark done').click()
+  await expect(cell(page, 0, 'status')).toHaveText('Done')
+  await expect(cell(page, 1, 'status')).toHaveText('Done')
+  await expect(page.locator('[data-toast]')).toContainText('2 items changed')
+  await expect(bar).toHaveCount(0)
+}
+
+async function switching(page: Page, book: string) {
+  await begin(page, book)
+  await search(page).fill('WEB-1004')
+  await expect(row(page, 1)).toHaveCount(0)
+  await expect(cell(page, 0, 'title')).toContainText('Keep weekly reports')
+  await tab(page, 'Board').click()
+  await expect(page.locator('[data-board-card]')).toHaveCount(1)
+  await expect(page.locator('[data-board-card]')).toContainText('WEB-1004')
+  await expect(search(page)).toHaveValue('WEB-1004')
+  await tab(page, 'Gantt').click()
+  await expect(cell(page, 0, 'title')).toContainText('Keep weekly reports')
+  await expect(row(page, 1)).toHaveCount(0)
+  await expect(search(page)).toHaveValue('WEB-1004')
+}
+
+async function planning(page: Page, book: string) {
+  await begin(page, book, 'gantt')
+  const frame = page.locator('[data-chart-frame]')
+  const start = await box(frame)
+  expect(start.y + start.height).toBeGreaterThan(860)
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await expect
+    .poll(async () => (await box(frame)).height)
+    .toBeCloseTo(start.height - 200, 0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(
+    chart(page).locator('[data-timeline-today]').first(),
+  ).toBeInViewport()
+
+  // Five days from December 17. Three days later the weekend moves the end.
+  const bar = page.locator(
+    '[data-timeline-row][data-index="7"] [data-timeline-bar-face]',
+  )
+  const { x, y, width, height } = await box(bar)
+  const from = { x: x + width / 2, y: y + height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 20, from.y)
+  await page.mouse.move(from.x + (width / 5) * 3, from.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box(bar)).x).toBeGreaterThan(x + 100)
+  await tab(page, 'Table').click()
+  await expect(cell(page, 7, 'schedule')).toHaveText('Dec 21 → Dec 23')
+}
+
+async function moving(page: Page, book: string) {
+  await begin(page, book, 'board')
+  const card = page.locator('[data-board-card]').filter({ hasText: 'WEB-1001' })
+  await expect(column(page, 'Planned')).toContainText('14')
+  const from = await box(card)
+  const to = await box(column(page, 'In progress'))
+  const start = { x: from.x + from.width / 3, y: from.y + from.height / 3 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 20, start.y)
+  await page.mouse.move(to.x + to.width / 2, start.y + 10, { steps: 6 })
+  await expect(page.locator('[data-board-drop=line]')).toBeVisible()
+  await page.mouse.up()
+  await expect(column(page, 'Planned')).toContainText('13')
+  await expect(column(page, 'In progress')).toContainText('14')
+  await tab(page, 'Table').click()
+  await expect(cell(page, 0, 'status')).toHaveText('In progress')
+}
+
+async function numbers(page: Page, book: string) {
+  await begin(page, book, 'grouped')
+  await expect(row(page, 0)).toContainText('Planned')
+  await expect(cell(page, 1, 'number')).toHaveText('1')
+  await expect(row(page, 15)).toContainText('In progress')
+  await expect(cell(page, 16, 'number')).toHaveText('15')
+}
+
+const chunk = /\/table-view-[^/]*\.js$/
+
+async function failing(page: Page, book: string) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route(chunk, (route) => route.abort())
+  await page.goto(
+    book +
+      '/iframe.html?viewMode=story&embed=true&autoplay=false&id=pages-work-items--table',
+  )
+  await expect(
+    page.getByText('Couldn’t load this view', { exact: true }),
+  ).toBeVisible()
+  await page.unroute(chunk)
+  await button(page, 'Try again').click()
+  await expect(cell(page, 1, 'title')).toHaveText(second)
+}
+
+export const workItemFlows = {
+  renaming,
+  refusing,
+  fields,
+  heading,
+  closing,
+  creating,
+  bulk,
+  switching,
+  planning,
+  moving,
+  numbers,
+  failing,
+}

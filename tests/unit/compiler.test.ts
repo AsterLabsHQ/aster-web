@@ -21,6 +21,15 @@ const modules = [
   'packages/editor/src/comment-composer.tsx',
   'packages/editor/src/composer-editor.tsx',
   'packages/ui/src/composer-parts.tsx',
+  'packages/ui/src/text-edit.tsx',
+  'domains/work-items/src/page.tsx',
+  'domains/work-items/src/view-loader.tsx',
+  'domains/work-items/src/drawer.tsx',
+  'domains/work-items/src/drawer-fields.tsx',
+  'domains/work-items/src/comments.tsx',
+  'domains/work-items/src/views/table-view.tsx',
+  'domains/work-items/src/views/gantt-view.tsx',
+  'domains/work-items/src/views/board-view.tsx',
 ]
 
 async function compile(missing?: string) {

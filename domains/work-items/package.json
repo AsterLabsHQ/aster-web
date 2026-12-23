@@ -1,0 +1,20 @@
+{
+  "name": "@aster/work-items",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/board": "workspace:*",
+    "@aster/editor": "workspace:*",
+    "@aster/grid": "workspace:*",
+    "@aster/i18n": "workspace:*",
+    "@aster/markdown": "workspace:*",
+    "@aster/node-flow": "workspace:*",
+    "@aster/timeline": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@aster/view-query": "workspace:*",
+    "react": "catalog:"
+  }
+}

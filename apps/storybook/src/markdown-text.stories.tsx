@@ -1,6 +1,5 @@
 import { useMessages } from '@aster/i18n'
-import { ActivityFeed, Scope } from '@aster/ui'
-import { ItemBody } from '@aster/ui/foundations'
+import { ActivityFeed, Scope, ItemBody } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, within } from 'storybook/test'
 import { formArgs, type FormArgs } from './form-examples'

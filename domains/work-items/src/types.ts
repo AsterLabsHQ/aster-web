@@ -1,0 +1,178 @@
+import type { ComposerMessage, MentionCandidate } from '@aster/editor'
+import type { BoardList, BoardMove, BoardTargets } from '@aster/board'
+import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
+import type { FlowEdge, FlowNode } from '@aster/node-flow'
+import type {
+  ActivityEntry,
+  CalendarDate,
+  SearchSignal,
+  TypeIcon,
+  WorkCalendar,
+} from '@aster/ui'
+import type { PersonChoice, ViewQuery } from '@aster/view-query'
+import type { ComponentProps, ReactNode } from 'react'
+
+export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
+
+export type WorkItem = {
+  readonly id: string
+  readonly key: string
+  readonly type: WorkItemType
+  readonly title: string
+  readonly description: string
+  readonly status: string
+  readonly priority?: string | undefined
+  readonly owner?: string | undefined
+  readonly labels: readonly string[]
+  readonly start?: CalendarDate | undefined
+  readonly due?: CalendarDate | undefined
+  readonly estimate?: string | undefined
+}
+
+export type WorkItemChange = {
+  readonly id: string
+  readonly patch: Partial<Omit<WorkItem, 'id' | 'key' | 'type'>>
+}
+
+export type WorkItemStatus = GridOptionChoice & { readonly done: boolean }
+
+export type WorkItemPeople = {
+  readonly me: string
+  readonly find: (id: string) => PersonChoice | undefined
+  readonly search: (
+    query: string,
+    signal: SearchSignal,
+  ) => Promise<readonly PersonChoice[]>
+  // Finds the people that a pasted cell names. An unclear name is left out.
+  readonly resolve: (
+    names: readonly string[],
+    signal: SearchSignal,
+  ) => Promise<ReadonlyMap<string, PersonChoice>>
+}
+
+export type WorkItemSchema = {
+  readonly statuses: readonly WorkItemStatus[]
+  readonly priorities: readonly GridOptionChoice[]
+  readonly labels: readonly GridOptionChoice[]
+  readonly people: WorkItemPeople
+}
+
+// The answer to one query, in the order of the server. The table and the Gantt chart share it.
+export type WorkItemRows = {
+  readonly key: string
+  readonly revision: string | number
+  readonly rowCount: number
+  readonly itemCount: number
+  readonly row: (index: number) => DisplayRow<WorkItem> | undefined
+  // The place of the item in the answer, from 1. The rows of groups do not count.
+  readonly position: (index: number) => number
+  readonly ids: (
+    start: number,
+    end: number,
+    signal: SearchSignal,
+  ) => Promise<readonly string[]>
+  readonly locate: (id: string) => number | undefined
+  readonly onRangeChange: (start: number, end: number) => void
+  readonly onGroupToggle: (id: string) => void
+}
+
+export type WorkItemGroup = {
+  readonly id: string
+  readonly title: string
+  readonly count: number
+}
+
+export type WorkItemBoard = {
+  readonly key: string
+  readonly field: string
+  readonly laneField?: string | undefined
+  readonly columns: readonly WorkItemGroup[]
+  readonly lanes?:
+    | readonly (WorkItemGroup & {
+        readonly counts: ReadonlyMap<string, number>
+      })[]
+    | undefined
+  readonly item: (list: BoardList, index: number) => WorkItem | undefined
+  readonly ids: (
+    list: BoardList,
+    start: number,
+    end: number,
+    signal: SearchSignal,
+  ) => Promise<readonly string[]>
+  readonly locate: (
+    id: string,
+  ) => (BoardList & { readonly index: number }) | undefined
+  readonly onRangeChange: (list: BoardList, start: number, end: number) => void
+  readonly targets: (
+    ids: readonly string[],
+    signal: SearchSignal,
+  ) => Promise<BoardTargets>
+  readonly onMove: (
+    move: BoardMove,
+    settle: (result: 'accepted' | 'refused') => void,
+  ) => void
+}
+
+export type WorkItemComment = {
+  readonly id: string
+  readonly author: PersonChoice
+  readonly text: string
+  readonly edited: boolean
+  readonly time: { readonly text: string; readonly full: string }
+}
+
+export type WorkItemDetail = {
+  readonly item: WorkItem
+  readonly workflow: {
+    readonly nodes: readonly FlowNode[]
+    readonly edges: readonly FlowEdge[]
+    readonly current: string
+    readonly onComplete: (node: string) => void
+  }
+  readonly following: boolean
+  readonly onFollowingChange: (following: boolean) => void
+  readonly activity: readonly ActivityEntry[]
+  readonly comments: readonly WorkItemComment[]
+  readonly mentions: readonly MentionCandidate[]
+  readonly draft: string
+  readonly onDraftChange: (text: string) => void
+  readonly onComment: (message: ComposerMessage) => void
+  readonly onCorrect: (id: string, message: ComposerMessage) => void
+}
+
+export type WorkItemView = 'table' | 'gantt' | 'board'
+
+// Everything that the page shows and changes. The caller owns the data.
+export type WorkItemsSource = {
+  readonly locale: 'en' | 'zh-CN'
+  readonly today: CalendarDate
+  readonly calendar: WorkCalendar
+  readonly schema: WorkItemSchema
+  readonly view: WorkItemView
+  readonly onViewChange: (view: WorkItemView) => void
+  readonly query: ViewQuery
+  readonly onQueryChange: (query: ViewQuery) => void
+  readonly busy: boolean
+  readonly rows: WorkItemRows
+  readonly board: WorkItemBoard
+  // Resolves to the reason when the server refuses. The caller restores the old values.
+  readonly onChange: (
+    changes: readonly WorkItemChange[],
+  ) => Promise<string | undefined>
+  // A selection of all rows holds for the answered query. Only the server knows every item in it.
+  readonly onBulkChange: (
+    selection: GridSelection,
+    patch: WorkItemChange['patch'],
+  ) => Promise<string | undefined>
+  readonly onCreate: (list: Partial<BoardList>) => void
+  readonly detail?: WorkItemDetail | undefined
+  readonly onOpen: (id: string | undefined) => void
+}
+
+export type WorkItemsPageProps = {
+  readonly title: string
+  readonly type: WorkItemType
+  readonly space: string
+  readonly sidebarButton?: ReactNode
+  readonly source: WorkItemsSource
+}

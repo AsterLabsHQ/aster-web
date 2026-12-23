@@ -10,6 +10,7 @@ import {
 } from '@aster/board'
 import { isSelected } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
+import { useViewLabels } from '@aster/work-items'
 import {
   Scope,
   addDays,
@@ -17,8 +18,8 @@ import {
   useListFocus,
   useToast,
   type ToastMessage,
+  ViewFrame,
 } from '@aster/ui'
-import { ViewFrame } from '@aster/ui/foundations'
 import { ViewToolbar, type ViewQuery } from '@aster/view-query'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -35,7 +36,7 @@ import { bulkActions, useRowSelection } from './grid-selection'
 import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
 import { StoryLocale } from './story-locale'
-import { useFields, useLabels } from './view-examples'
+import { useFields } from './view-examples'
 import {
   boardListKey,
   boardRequests,
@@ -301,7 +302,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const [opened, setOpened] = useState<string>()
   const focus = useListFocus()
   const { dates, fields, server } = useBoardSource(locale, swimlanes)
-  const labels = useLabels()
+  const labels = useViewLabels()
   const [boardLabels] = useState<BoardProps['labels']>(() => ({
     showMore: (count) => t('boardShowMore', { count }),
     loading: t('boardLoading'),

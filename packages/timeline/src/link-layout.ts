@@ -24,7 +24,7 @@ export function linkHit(
   const top = item.start + itemBarY(item.size, barHeight)
   if (y < top || y >= top + barHeight) return undefined
   const row = getRow(item.index)
-  if (row?.kind !== 'item') return undefined
+  if (row?.kind !== 'item' || !row.bar) return undefined
   const { bar } = row
   const rect =
     bar.milestone === true

@@ -1,10 +1,10 @@
 import { useMessages } from '@aster/i18n'
+import { useReorderLabels } from '@aster/work-items'
 import { ReorderList } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, waitFor } from 'storybook/test'
 import { formArgs, FormExample, type FormArgs } from './form-examples'
-import { useReorderLabels } from './reorder-labels'
 
 function Columns() {
   const t = useMessages()

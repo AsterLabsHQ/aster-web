@@ -1,7 +1,8 @@
 import { Grid, type GridColumn, type CellContent } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
-import { Button, addDays, formatCalendarDate } from '@aster/ui'
-import { FormFrame, ViewFrame } from '@aster/ui/foundations'
+import { useViewLabels } from '@aster/work-items'
+import { Button, addDays, formatCalendarDate, ViewFrame } from '@aster/ui'
+import { FormFrame } from '@aster/ui/foundations'
 import {
   ViewToolbar,
   type ViewQuery,
@@ -12,7 +13,7 @@ import { useEffect, useState } from 'react'
 import { useDateConfig } from './date-examples'
 import type { FormArgs } from './form-examples'
 import { useRowSelection } from './grid-selection'
-import { useFields, useLabels } from './view-examples'
+import { useFields } from './view-examples'
 import { useCountFormat, useRangeLabels } from './story-locale'
 import {
   requestRows,
@@ -368,7 +369,7 @@ export function WorkItemView({
       fields={fields}
       query={query}
       onQueryChange={setQuery}
-      labels={useLabels()}
+      labels={useViewLabels()}
       dates={dates}
       maxConditions={8}
       busy={showGrid && (requested !== undefined || query !== answer.query)}

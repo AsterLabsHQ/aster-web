@@ -4,7 +4,8 @@
 
 Compile domains with the ES library only. Pass `ResourceOwner.signal` to adapters. The platform type `CancellationSignal` exposes the aborted flag and abort listeners without DOM types. Use UI components for interaction.
 
-Only the identity session boundary is present. It imports platform and accepts an optional session adapter through its constructor. The production shell has no adapter and cannot authenticate a principal.
+- `identity` is the session boundary. It imports platform and accepts an optional session adapter through its constructor. The production shell has no adapter and cannot authenticate a principal.
+- `work-items` is the [work item page](../docs/work-items.md). It takes all data and callbacks through one `source` prop and has no `data/` layer. The shell does not use it yet.
 
 ## Target shape under src/
 
@@ -15,6 +16,7 @@ domains/<name>/
   model/        pure domain view logic, no React
   routes/       route components and loaders
   components/   feature components (compose @aster/ui + layout primitives)
+  views/        components that draw with grid, timeline or board
   i18n/         domain message catalog (zh-CN, en)
 ```
 
@@ -33,4 +35,4 @@ Add subdirectories as they acquire responsibilities.
   - Conditional requirements, defaults, and layout come from the server's form projection.
   - Field rendering, editing, and validation go through the `packages/fields` registry, never per-domain switch statements over field kinds.
 - **Styling.** Domains write no visual styles. Layout classes are allowed on layout primitives and approved native containers (div, main, section, nav, header, footer and aside), and only from the whitelist (see `packages/ui/AGENTS.md`).
-- **Heavy features.** Load grid canvas, timeline, charts, flow designers, editors, and media through `lazy()` route or interaction entries, never through static imports.
+- **Heavy features.** Load grid canvas, timeline, charts, flow designers, editors, and media through deferred route or interaction entries, never through static imports. Only files in `views/` may import `@aster/grid`, `@aster/timeline` and `@aster/board`, apart from their types. Load each view with `import()` from a file that is registered in `loaders` in `tooling/deps/policy.mjs`.

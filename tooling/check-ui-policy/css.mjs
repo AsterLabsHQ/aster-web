@@ -643,6 +643,9 @@ const defaults = {
   outline: 'outline-style:solid;outline-width:1px',
   grid: 'display:grid',
   flex: 'display:flex',
+  // Names in the code of domains/work-items that read as classes.
+  filter: 'filter:none',
+  table: 'display:table',
   'inline-flex': 'display:inline-flex',
   inline: 'display:inline',
   'inline-block': 'display:inline-block',

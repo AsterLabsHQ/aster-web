@@ -5,6 +5,7 @@ import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
 import {
+  type ComponentRef,
   Fragment,
   createContext,
   useContext,
@@ -61,7 +62,7 @@ export type TimelineItemCardPayload = {
   readonly filterStateText?: string | undefined
   readonly ownerLabel: string
   readonly ownerName: string
-  readonly ownerId: string
+  readonly ownerId?: string | undefined
   readonly ownerAgent: boolean
   readonly estimateLabel: string
   readonly estimate: string
@@ -654,11 +655,13 @@ export function TimelineFrame({
   emptyText,
   bottomStrip,
   scheduling,
+  fill = false,
   side = 'top',
   align = 'start',
   children,
 }: {
   bulkProbe?: ReactNode
+  fill?: boolean | undefined
   scrollRef: Ref<HTMLDivElement>
   headerProbeRef: Ref<HTMLDivElement>
   tableHeaderProbeRef: Ref<HTMLDivElement>
@@ -863,6 +866,7 @@ export function TimelineFrame({
 
   const body = (
     <div
+      data-chart-body=""
       className="relative flex min-w-0 flex-col"
       onPointerMove={card.onPointerMove}
       onScrollCapture={dismissHover}
@@ -872,7 +876,8 @@ export function TimelineFrame({
         data-testid="timeline-scroll"
         data-timeline-scroll=""
         data-aster-scroll=""
-        className="relative h-120 w-full overflow-x-hidden overflow-y-auto"
+        data-chart-height=""
+        className="relative w-full overflow-x-hidden overflow-y-auto"
       >
         <hoverScrollContext.Provider value={card.scrolled}>
           <chartFrame.Provider value={frame}>{children}</chartFrame.Provider>
@@ -907,6 +912,7 @@ export function TimelineFrame({
     <div
       ref={frame}
       data-chart-frame=""
+      data-chart-fill={fill ? '' : undefined}
       className="relative flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-body text-card-foreground"
     >
       <div className="sr-only" aria-hidden="true">
@@ -1762,7 +1768,7 @@ export function TimelineOldBar({
   ref,
   milestone,
 }: {
-  ref: Ref<HTMLTableCellElement>
+  ref: Ref<ComponentRef<'td'>>
   milestone: boolean
 }) {
   return (
@@ -1904,7 +1910,7 @@ export function TimelineBarPart({
   labelRef?: Ref<HTMLSpanElement> | undefined
   motionScope?: string | undefined
   proposalPosition?: string | undefined
-  ref?: Ref<HTMLTableCellElement>
+  ref?: Ref<ComponentRef<'td'>>
   paintRef?: Ref<HTMLSpanElement> | undefined
   id: string
   triggerId: string

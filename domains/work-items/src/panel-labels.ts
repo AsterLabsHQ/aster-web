@@ -1,10 +1,10 @@
 import { useMessages } from '@aster/i18n'
 import type { PanelLabels } from '@aster/view-query'
-import { useFormChoices } from './form-examples'
+import { usePickerLabels } from './picker-labels'
 
 export function usePanelLabels(): PanelLabels {
   const t = useMessages()
-  const { labels } = useFormChoices()
+  const { labels } = usePickerLabels()
   return {
     formatRange: (start, end) => t('timelineDateRange', { start, end }),
     operator(key) {

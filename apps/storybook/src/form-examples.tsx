@@ -1,5 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import { Scope, type Choice } from '@aster/ui'
+import { usePickerLabels } from '@aster/work-items'
 import { FormFrame } from '@aster/ui/foundations'
 import { useState, type ReactNode } from 'react'
 import { expect, waitFor } from 'storybook/test'
@@ -82,20 +83,7 @@ export function useFormChoices(longName = false) {
     label,
     disabled: id === 'blocked',
   }))
-  const labels = {
-    search: t('gridFilterOptions'),
-    empty: t('gridNoMatches'),
-    searching: t('gridSearching'),
-    failed: t('gridSearchFailed'),
-    clear: t('gridClearSelection'),
-    overflowText: (count: number) => t('gridMore', { count }),
-    overflowLabel: (count: number) => t('gridMoreLabel', { count }),
-  }
-  const directory = {
-    ...labels,
-    search: t('gridFilterPeople'),
-    overflowLabel: (count: number) => t('avatarOverflow', { count }),
-  }
+  const { labels, directory } = usePickerLabels()
   return { statuses, people, options, labels, directory }
 }
 

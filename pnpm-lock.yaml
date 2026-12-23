@@ -329,6 +329,9 @@ importers:
       '@aster/view-query':
         specifier: workspace:*
         version: link:../../packages/view-query
+      '@aster/work-items':
+        specifier: workspace:*
+        version: link:../../domains/work-items
       '@storybook/addon-a11y':
         specifier: 'catalog:'
         version: 11.0.6(storybook@11.0.6(@types/react@19.3.4)(prettier@3.10.3)(react@19.3.1))
@@ -401,6 +404,39 @@ importers:
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+
+  domains/work-items:
+    dependencies:
+      '@aster/board':
+        specifier: workspace:*
+        version: link:../../packages/board
+      '@aster/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
+      '@aster/grid':
+        specifier: workspace:*
+        version: link:../../packages/grid
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@aster/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
+      '@aster/node-flow':
+        specifier: workspace:*
+        version: link:../../packages/node-flow
+      '@aster/timeline':
+        specifier: workspace:*
+        version: link:../../packages/timeline
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@aster/view-query':
+        specifier: workspace:*
+        version: link:../../packages/view-query
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
 
   packages/board:
     dependencies:

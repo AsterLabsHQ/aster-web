@@ -8,8 +8,9 @@ import {
   Scope,
   Toaster,
   useToast,
+  ItemBody,
+  ViewFrame,
 } from '@aster/ui'
-import { ItemBody, ViewFrame } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ReactNode } from 'react'
 import { expect, waitFor, within } from 'storybook/test'

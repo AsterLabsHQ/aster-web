@@ -5,6 +5,7 @@ import {
   AvatarGroup,
   Block,
   Button,
+  DateAnchor,
   DateRangePicker,
   Field,
   FieldList,
@@ -18,7 +19,6 @@ import {
   type DateRangePickerProps,
   type FieldProps,
 } from '@aster/ui'
-import { FormDateAnchor } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { useState, type ReactNode } from 'react'
@@ -49,9 +49,9 @@ function Schedule({
   const [draft, setDraft] = useState(value)
   return (
     <>
-      <FormDateAnchor attach={setAnchor}>
+      <DateAnchor attach={setAnchor}>
         <GridValue tone="date">{t('timelineDateRange', value)}</GridValue>
-      </FormDateAnchor>
+      </DateAnchor>
       {anchor && (
         <DateRangePicker
           anchor={anchor}

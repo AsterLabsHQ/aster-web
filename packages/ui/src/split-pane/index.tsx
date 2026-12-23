@@ -301,7 +301,9 @@ export function SplitPane({
 
   const overlay = bulkBar !== undefined && (
     <div className="pointer-events-none absolute inset-0 z-popover">
-      <div className="sticky top-0 h-120">{bulkBar}</div>
+      <div data-chart-height="" className="sticky top-0">
+        {bulkBar}
+      </div>
     </div>
   )
 
@@ -355,8 +357,9 @@ export function SplitPane({
           tabIndex={0}
           data-grid-resize=""
           data-split-separator=""
+          data-chart-height=""
           data-dragging={drag !== null ? '' : undefined}
-          className="group sticky top-0 z-sticky flex h-120 w-6 cursor-col-resize items-center justify-center select-none hover:bg-primary/25 focus:bg-primary/25 focus:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-dragging:bg-primary/25 data-dragging:transition-none motion-safe:transition-colors motion-safe:duration-fast motion-safe:hover:delay-intent"
+          className="group sticky top-0 z-sticky flex w-6 cursor-col-resize items-center justify-center select-none hover:bg-primary/25 focus:bg-primary/25 focus:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-dragging:bg-primary/25 data-dragging:transition-none motion-safe:transition-colors motion-safe:duration-fast motion-safe:hover:delay-intent"
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
