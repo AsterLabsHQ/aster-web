@@ -28,7 +28,7 @@ export function useViewFields({
           {
             ...same,
             ...once,
-            sortable: type.format !== 'paragraphs',
+            sortable: type.format === 'line' || type.format === 'link',
             type: { kind: 'text' },
           },
         ]
@@ -49,6 +49,9 @@ export function useViewFields({
             },
           },
         ]
+      // The server compares whole words, and the bar knows none of them.
+      case 'tags':
+        return []
       case 'person':
         return [
           {

@@ -36,7 +36,7 @@ function tableOf(cells: readonly (readonly string[])[]): Block | undefined {
   }
 }
 
-// A table, a heading or HTML that an agent wrote. The editor shows it and can
+// A table, a rule or HTML that an agent wrote. The editor shows it and can
 // remove it, but not change it. A copy carries its Markdown.
 export const Kept = Node.create({
   name: 'kept',
@@ -101,9 +101,18 @@ export const Mention = Node.create({
 
 const heavy = /^(?:bold(?:er)?|[6-9]\d\d|1000)$/
 
-// What Tiptap does by itself, but should not do in a comment.
-function adaptNode(one: Node) {
+// What Tiptap does by itself, but should not do here.
+function adaptNode(one: Node, headings: boolean) {
   switch (one.name) {
+    case 'heading':
+      // A comment can only keep the headings that it has.
+      return headings
+        ? one
+        : one.extend({
+            addInputRules: () => [],
+            addKeyboardShortcuts: () => ({}),
+            parseHTML: () => [],
+          })
     case 'paragraph':
       return one.extend({
         parseHTML: () => [
@@ -127,7 +136,7 @@ function adaptNode(one: Node) {
   }
 }
 
-function adaptMark(one: Mark) {
+function adaptMark(one: Mark, headings: boolean) {
   switch (one.name) {
     case 'bold':
       return one.extend({
@@ -139,7 +148,7 @@ function adaptMark(one: Mark) {
             ...rules.filter(
               (rule) => !('style' in rule && rule.style === 'font-weight'),
             ),
-            { tag: 'h1, h2, h3, h4, h5, h6' },
+            ...(headings ? [] : [{ tag: 'h1, h2, h3, h4, h5, h6' }]),
             // The names in a mention have 500.
             {
               style: 'font-weight',
@@ -161,9 +170,9 @@ function adaptMark(one: Mark) {
   }
 }
 
-function adapt(one: AnyExtension) {
-  if (one instanceof Node) return adaptNode(one)
-  if (one instanceof Mark) return adaptMark(one)
+function adapt(one: AnyExtension, headings: boolean) {
+  if (one instanceof Node) return adaptNode(one, headings)
+  if (one instanceof Mark) return adaptMark(one, headings)
   if (!(one instanceof Extension) || one.name !== 'listKeymap') return one
   // After a list, `Tab` leaves the editor.
   return one.extend({
@@ -174,18 +183,21 @@ function adapt(one: AnyExtension) {
   })
 }
 
-const Kit = StarterKit.extend({
-  addExtensions() {
-    return (this.parent?.() ?? []).map(adapt)
-  },
-})
-
 // `kept` and `mention` can bring their views with them.
-export function nodes(kept: Node, mention: Node): Extensions {
+export function nodes(
+  kept: Node,
+  mention: Node,
+  // A person can write headings.
+  headings: boolean,
+): Extensions {
+  const Kit = StarterKit.extend({
+    addExtensions() {
+      return (this.parent?.() ?? []).map((one) => adapt(one, headings))
+    },
+  })
   return [
     Kit.configure({
       code: false,
-      heading: false,
       horizontalRule: false,
       underline: false,
       link: {
@@ -206,6 +218,6 @@ export function nodes(kept: Node, mention: Node): Extensions {
 }
 
 export const schema = getSchema([
-  ...nodes(Kept, Mention),
+  ...nodes(Kept, Mention, true),
   TaskItem.configure({ nested: true }),
 ])

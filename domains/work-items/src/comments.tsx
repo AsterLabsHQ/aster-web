@@ -8,6 +8,7 @@ import {
   Menu,
   MenuItem,
   type ActivityEntry,
+  type Delivery,
 } from '@aster/ui'
 import type { PersonChoice } from '@aster/view-query'
 import { useState } from 'react'
@@ -68,9 +69,14 @@ type Correction =
       readonly reason: string
     }
 
-// The comments that this person corrects. Like a new comment, a correction shows at once
+// The texts that this person corrects. Like a new comment, a correction shows at once
 // and keeps its place and its text when the server refuses it.
-export function useCorrections(onCorrect: WorkItemDetail['onCorrect']) {
+export function useCorrections(
+  onCorrect: WorkItemDetail['onCorrect'],
+  // What stands there while one is on its way.
+  sending: string,
+) {
+  const t = useMessages()
   const [all, setAll] = useState<ReadonlyMap<string, Correction>>(new Map())
   function put(id: string, next: Correction) {
     setAll((current) => new Map(current).set(id, next))
@@ -82,12 +88,68 @@ export function useCorrections(onCorrect: WorkItemDetail['onCorrect']) {
       return rest
     })
   }
+  function open(id: string, draft: string) {
+    put(id, { state: 'open', draft })
+  }
+  async function send(id: string, message: ComposerMessage) {
+    put(id, { state: 'sending', message })
+    const reason = await onCorrect?.(id, message)
+    if (reason === undefined) end(id)
+    else put(id, { state: 'refused', message, reason })
+  }
+  function deliveryOf(id: string): Delivery | undefined {
+    const correction = all.get(id)
+    switch (correction?.state) {
+      case undefined:
+      case 'open':
+        return
+      case 'sending':
+        return { state: 'sending', text: sending }
+      case 'refused': {
+        const { message, reason } = correction
+        return {
+          state: 'failed',
+          text: reason,
+          actions: [
+            {
+              label: t('recordCommentDiscard'),
+              onSelect: () => {
+                end(id)
+              },
+            },
+            {
+              label: t('activityEdit'),
+              onSelect: () => {
+                open(id, message.text)
+              },
+            },
+            {
+              label: t('drawerRetry'),
+              onSelect: () => {
+                void send(id, message)
+              },
+            },
+          ],
+        }
+      }
+    }
+  }
   return {
-    of: (id: string) => all.get(id),
-    end,
-    open: (id: string, draft: string) => {
-      put(id, { state: 'open', draft })
+    // The draft of a text that somebody writes at the moment.
+    draftOf: (id: string) => {
+      const correction = all.get(id)
+      return correction?.state === 'open' ? correction.draft : undefined
     },
+    // The text that the server does not have yet.
+    sentOf: (id: string) => {
+      const correction = all.get(id)
+      return correction && correction.state !== 'open'
+        ? correction.message.text
+        : undefined
+    },
+    deliveryOf,
+    end,
+    open,
     // An editor that goes away reports its last text, also after the text was sent.
     write: (id: string, draft: string) => {
       setAll((current) =>
@@ -96,12 +158,7 @@ export function useCorrections(onCorrect: WorkItemDetail['onCorrect']) {
           : current,
       )
     },
-    send: async (id: string, message: ComposerMessage) => {
-      put(id, { state: 'sending', message })
-      const reason = await onCorrect?.(id, message)
-      if (reason === undefined) end(id)
-      else put(id, { state: 'refused', message, reason })
-    },
+    send,
   }
 }
 
@@ -125,49 +182,10 @@ export function Feed({
     const person = mentions.find((one) => one.id === id)
     return person && { name: person.name, agent: person.kind === 'agent' }
   }
-  function deliveryOf(
-    id: string,
-    correction: Correction,
-  ): WorkItemComment['delivery'] {
-    switch (correction.state) {
-      case 'open':
-        return
-      case 'sending':
-        return { state: 'sending', text: t('recordCommentSending') }
-      case 'refused': {
-        const { message, reason } = correction
-        return {
-          state: 'failed',
-          text: reason,
-          actions: [
-            {
-              label: t('recordCommentDiscard'),
-              onSelect: () => {
-                corrections.end(id)
-              },
-            },
-            {
-              label: t('activityEdit'),
-              onSelect: () => {
-                corrections.open(id, message.text)
-              },
-            },
-            {
-              label: t('drawerRetry'),
-              onSelect: () => {
-                void corrections.send(id, message)
-              },
-            },
-          ],
-        }
-      }
-    }
-  }
   function entry(comment: WorkItemComment): ActivityEntry {
     const { id, author, text } = comment
-    const correction = corrections.of(id)
-    const draft = correction?.state === 'open' ? correction.draft : undefined
-    const delivery = correction ? deliveryOf(id, correction) : comment.delivery
+    const draft = corrections.draftOf(id)
+    const delivery = corrections.deliveryOf(id) ?? comment.delivery
     const actions = t('activityCommentActions')
     return {
       kind: 'comment',
@@ -184,11 +202,7 @@ export function Feed({
       body:
         draft === undefined ? (
           <MarkdownText
-            text={
-              correction && correction.state !== 'open'
-                ? correction.message.text
-                : text
-            }
+            text={corrections.sentOf(id) ?? text}
             mention={mention}
             labels={markdown}
           />

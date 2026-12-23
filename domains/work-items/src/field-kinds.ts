@@ -1,3 +1,4 @@
+import { bytes } from '@aster/editor'
 import type { GridOptionChoice } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import type { IconName } from '@aster/ui/icons'
@@ -6,6 +7,18 @@ import type { WorkItemField, WorkItemSchema } from './types'
 
 export function fieldOf({ fields }: WorkItemSchema, id: string | undefined) {
   return fields.find((field) => field.id === id)
+}
+
+// What the server keeps of a formatted text.
+export const maxTextBytes = 32_768
+
+export function toTag(word: string) {
+  return { id: word, label: word, hue: 'gray' as const }
+}
+
+// It has more room than a line, so it stands in a section of its own.
+export function isFormatted(type: WorkItemField['type']) {
+  return type.kind === 'text' && type.format === 'formatted'
 }
 
 export function fieldIcon(
@@ -20,6 +33,8 @@ export function fieldIcon(
     case 'options':
       if (type.multiple) return 'Bookmark'
       return id === priority ? 'Flag' : 'List'
+    case 'tags':
+      return 'Bookmark'
     case 'person':
       return 'User'
     case 'date':
@@ -54,6 +69,8 @@ export function useFieldTexts() {
         return required === true
           ? t('itemsRequired', { field: name })
           : undefined
+      if (isFormatted(type))
+        return bytes(value) > maxTextBytes ? t('textTooLong') : undefined
       if (type.kind === 'text')
         return type.format === 'link' && !isWebAddress(value.trim())
           ? t('itemsLinkInvalid')

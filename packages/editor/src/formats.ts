@@ -10,6 +10,7 @@ import { paragraphs } from './content'
 import type { ComposerFormatId, ComposerLabels } from './types'
 
 export const formatIds = [
+  'heading',
   'bold',
   'italic',
   'strike',
@@ -37,6 +38,7 @@ export function formatGroups(labels: ComposerLabels['format']) {
     {
       id: 'blocks',
       formats: [
+        { id: 'heading', icon: 'Heading', label: labels.heading },
         { id: 'bulletList', icon: 'List', label: labels.bulletList },
         { id: 'orderedList', icon: 'ListOrdered', label: labels.orderedList },
         { id: 'taskList', icon: 'ListTodo', label: labels.taskList },
@@ -108,6 +110,11 @@ export function applyFormat(
 ) {
   const { commands } = editor
   switch (id) {
+    // All levels look the same, so the button knows only one.
+    case 'heading':
+      return editor.isActive('heading')
+        ? commands.setParagraph()
+        : commands.setHeading({ level: 2 })
     case 'bold':
       return commands.toggleBold()
     case 'italic':

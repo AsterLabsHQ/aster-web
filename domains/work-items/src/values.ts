@@ -73,7 +73,9 @@ function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
 function tidy({ type }: WorkItemField, value: WorkItemValue | undefined) {
   if (value?.kind !== 'text') return value
   const text = value.text.trim()
-  const long = type.kind === 'text' && type.format === 'paragraphs'
+  const long =
+    type.kind === 'text' &&
+    (type.format === 'paragraphs' || type.format === 'formatted')
   return textValue(text !== '' && long ? value.text : text)
 }
 

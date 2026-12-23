@@ -21,7 +21,9 @@ export const record = {
     effort: 90,
     share: 0.5,
     urgent: true,
-    notes: 'Not shown yet',
+    notes: 'Finance needs the file **every Friday**.',
+    labels: ['Export'],
+    parts: { count: 2 },
     score: '12.50',
     link: 'https://example.com/plan',
     reviewers: ['liam'],
@@ -59,6 +61,8 @@ export const record = {
           },
           { id: 'due', key: 'due', name: 'Due', kind: 'date' },
           { id: 'effort', key: 'effort', name: 'Effort', kind: 'number' },
+          { id: 'labels', key: 'labels', name: 'Labels', kind: 'tags' },
+          { id: 'notes', key: 'notes', name: 'Notes', kind: 'rich_text' },
         ],
       },
     },
@@ -98,6 +102,9 @@ export const recordForm = {
     field('link', 'Link', 'url'),
     field('reviewers', 'Reviewers', 'multi_member', { required: true }),
     field('goal', 'Goal', 'text'),
+    field('labels', 'Labels', 'tags'),
+    // The page has nothing for this kind yet.
+    field('parts', 'Parts', 'compound'),
   ],
 }
 const comment = {
@@ -143,7 +150,7 @@ export const history = [
         field: 'value',
         fieldId: 'notes',
         before: null,
-        after: 'Not shown yet',
+        after: 'Finance needs the file.',
       },
     ],
   },

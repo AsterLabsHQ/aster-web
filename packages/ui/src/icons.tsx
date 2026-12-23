@@ -60,6 +60,7 @@ import {
   ListOrdered as LucideListOrdered,
   TextQuote as LucideTextQuote,
   SquareCode as LucideSquareCode,
+  Heading as LucideHeading,
   Building2 as LucideBuilding2,
   Film as LucideFilm,
   Layers as LucideLayers,
@@ -155,6 +156,7 @@ export const List = icon(LucideList)
 export const ListOrdered = icon(LucideListOrdered)
 export const TextQuote = icon(LucideTextQuote)
 export const SquareCode = icon(LucideSquareCode)
+export const Heading = icon(LucideHeading)
 export const Building2 = icon(LucideBuilding2)
 export const Film = icon(LucideFilm)
 export const Layers = icon(LucideLayers)
@@ -224,6 +226,7 @@ export type IconName =
   | 'ListOrdered'
   | 'TextQuote'
   | 'SquareCode'
+  | 'Heading'
   | 'Building2'
   | 'Film'
   | 'Layers'

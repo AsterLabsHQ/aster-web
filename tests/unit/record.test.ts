@@ -16,6 +16,7 @@ import type {
   WorkItemField,
   WorkItemValue,
 } from '../../domains/work-items/src/types'
+import { typedTag } from '../../domains/work-items/src/tags'
 import { changedValues, withEdit } from '../../domains/work-items/src/values'
 import {
   mergeByTime,
@@ -73,17 +74,19 @@ it('shows the fields of the form with their values', () => {
     names,
     false,
   )
-  // Formatted text has no kind on the page yet.
+  // What the page has nothing for stays out.
   expect(fields.map(({ name, type }) => [name, type.kind])).toEqual([
     ['Area', 'options'],
     ['Due', 'date'],
     ['Effort', 'number'],
     ['Share', 'number'],
     ['Urgent', 'flag'],
+    ['Notes', 'text'],
     ['Score', 'number'],
     ['Link', 'text'],
     ['Reviewers', 'person'],
     ['Goal', 'text'],
+    ['Labels', 'tags'],
   ])
   expect(fields.find(({ name }) => name === 'Score')?.readOnly).toBe(true)
   expect(fields.find(({ name }) => name === 'Reviewers')?.required).toBe(true)
@@ -98,6 +101,8 @@ it('shows the fields of the form with their values', () => {
     'field/effort': text('90'),
     'field/share': text('0.5'),
     'field/urgent': { kind: 'flag', on: true },
+    'field/notes': text('Finance needs the file **every Friday**.'),
+    'field/labels': { kind: 'ids', ids: ['Export'] },
     'field/score': text('12.50'),
     'field/link': text('https://example.com/plan'),
     'field/reviewers': { kind: 'ids', ids: ['liam'] },
@@ -192,6 +197,8 @@ it('asks for what a step to another status needs', () => {
     ['field/reason', true],
     ['field/due', undefined],
     ['field/effort', undefined],
+    ['field/labels', undefined],
+    ['field/notes', undefined],
   ])
   // The fields start with what the item has.
   expect([...(form?.values.keys() ?? [])]).toEqual([
@@ -251,7 +258,7 @@ it('leaves out what the form of a step cannot show', () => {
       false,
     ).statuses[1]?.form
   expect(
-    formOf('rich_text', 'text', 'attachment', 'formula')?.fields.map(
+    formOf('compound', 'text', 'attachment', 'formula')?.fields.map(
       ({ id }) => id,
     ),
   ).toEqual(['field/text'])
@@ -261,7 +268,44 @@ it('leaves out what the form of a step cannot show', () => {
     on: false,
   })
   // Then there is nothing to ask for.
-  expect(formOf('tags', 'compound')).toBeUndefined()
+  expect(formOf('attachment', 'compound')).toBeUndefined()
+})
+
+it('reads and writes formatted texts and tags', () => {
+  const texts = withField({ kind: 'rich_text' }, '## Plan\n\n- one')
+  const { fields, item } = describeRecord(texts, story, names, false)
+  expect(fields[0]?.type).toEqual({ kind: 'text', format: 'formatted' })
+  expect(item.values.get('field/f')).toEqual(text('## Plan\n\n- one'))
+  // The lines and the spaces belong to the text.
+  expect(
+    toRecordChange(texts, story, one('field/f', text('a\n\n    b\n'))),
+  ).toEqual({ values: { f: 'a\n\n    b\n' } })
+  expect(toRecordChange(texts, story, one('field/f', undefined))).toEqual({
+    values: { f: null },
+  })
+  const words = withField({ kind: 'tags' }, ['Mobile', 'mobile'])
+  const tagged = describeRecord(words, story, names, false)
+  expect(tagged.fields[0]?.type).toEqual({ kind: 'tags' })
+  const ids = { kind: 'ids', ids: ['Mobile', 'mobile'] } as const
+  expect(tagged.item.values.get('field/f')).toEqual(ids)
+  expect(toRecordChange(words, story, one('field/f', ids))).toEqual({
+    values: { f: ['Mobile', 'mobile'] },
+  })
+  expect(() =>
+    describeRecord(withField({ kind: 'tags' }, 'Mobile'), story, names, false),
+  ).toThrow('RECORD_VALUE')
+})
+
+it('takes a new tag as the server does', () => {
+  expect(typedTag('  Mobile\tapp ', [])).toEqual({ word: 'Mobile app' })
+  expect(typedTag('mobile', ['Mobile'])).toEqual({ word: 'mobile' })
+  expect(typedTag(' Mobile ', ['Mobile'])).toBeUndefined()
+  expect(typedTag(' \n', [])).toBeUndefined()
+  // Signs, not units of UTF-16.
+  expect(typedTag('😀'.repeat(64), [])).toEqual({ word: '😀'.repeat(64) })
+  expect(typedTag('😀'.repeat(65), [])).toEqual({ problem: 'tooLong' })
+  const many = Array.from({ length: 50 }, (_, index) => String(index))
+  expect(typedTag('one more', many)).toEqual({ problem: 'full' })
 })
 
 it('forgets an edit that is back at the present value', () => {
@@ -382,6 +426,7 @@ it('shows a change before the server answers', () => {
 })
 
 it('reads the history with the present fields of the type', () => {
+  const notes = 'Finance needs the file.'
   const steps = history.map((event) =>
     stepsOf(event as RecordEvent, detail, story),
   )
@@ -400,10 +445,18 @@ it('reads the history with the present fields of the type', () => {
       value: { before: undefined, after: text('90') },
     },
     { name: { field: 'Reviewers' } },
-    // A kind that the page does not know has no values, only its name.
-    { name: { field: 'Notes' }, icon: 'Pencil' },
+    { name: { field: 'Notes' }, value: { after: text(notes) } },
   ])
-  expect(steps[1]?.[3]).not.toHaveProperty('value')
+  // A kind that the page has nothing for has only its name.
+  const parts = {
+    ...history[1],
+    changes: [
+      { field: 'value', fieldId: 'parts', before: null, after: { count: 2 } },
+    ],
+  }
+  const [step] = stepsOf(parts as unknown as RecordEvent, detail, story)
+  expect(step).toMatchObject({ name: { field: 'Parts' }, icon: 'Pencil' })
+  expect(step).not.toHaveProperty('value')
 })
 
 it('says something about every event', () => {

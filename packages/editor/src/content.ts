@@ -12,16 +12,6 @@ import { fromDocument, toDocument } from './document'
 export const maxBytes = 16_000
 export const maxPeople = 20
 
-// In UTF-8, as the server counts.
-export function bytes(text: string) {
-  let size = 0
-  for (const sign of text) {
-    const code = sign.codePointAt(0) ?? 0
-    size += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
-  }
-  return size
-}
-
 type Names = ReadonlyMap<string, string>
 
 // People see the name of the member, so the text gets that name too.
@@ -99,12 +89,17 @@ export function peopleIn(doc: Node) {
   return [...ids]
 }
 
-// Nobody can write a heading or a rule here, so a pasted one becomes text.
-function pasted(block: Block): Block[] {
+// Nobody can write a rule here, and a heading only in the text of an item. A pasted one
+// becomes text.
+function pasted(block: Block, headings: boolean): Block[] {
+  function inside(children: readonly Block[]) {
+    return children.flatMap((child) => pasted(child, headings))
+  }
   switch (block.kind) {
     case 'rule':
       return []
     case 'heading':
+      if (headings) return [block]
       return [
         {
           kind: 'paragraph',
@@ -112,7 +107,7 @@ function pasted(block: Block): Block[] {
         },
       ]
     case 'quote': {
-      const children = block.children.flatMap(pasted)
+      const children = inside(block.children)
       return children.length > 0 ? [{ ...block, children }] : []
     }
     case 'list':
@@ -121,7 +116,7 @@ function pasted(block: Block): Block[] {
           ...block,
           items: block.items.map((item) => ({
             ...item,
-            children: item.children.flatMap(pasted),
+            children: inside(item.children),
           })),
         },
       ]
@@ -133,8 +128,10 @@ function pasted(block: Block): Block[] {
   }
 }
 
-export function pastedText(text: string, schema: Schema) {
-  const document = toDocument(parse(text).flatMap(pasted))
+export function pastedText(text: string, schema: Schema, headings = false) {
+  const document = toDocument(
+    parse(text).flatMap((block) => pasted(block, headings)),
+  )
   return Slice.maxOpen(schema.nodeFromJSON(document).content)
 }
 

@@ -1,3 +1,4 @@
+import { TextEditor } from '@aster/editor'
 import { useMessages } from '@aster/i18n'
 import {
   DateField,
@@ -9,9 +10,10 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
+import { useComposerLabels } from './composer-labels'
 import { useDateLabels, useDateTexts } from './dates'
-import { toChoice, usePeople, type EditorPage } from './field-editors'
-import { useFieldTexts } from './field-kinds'
+import { toChoice, usePeople, useTags, type EditorPage } from './field-editors'
+import { isFormatted, maxTextBytes, toTag, useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
@@ -99,6 +101,86 @@ function PeopleField({
   )
 }
 
+function TagsField({
+  value,
+  label,
+  placeholder,
+  error,
+  focusRequest,
+  allowClear,
+  onChange,
+}: {
+  value: readonly string[]
+  label: string
+  placeholder: string
+  error: string | undefined
+  focusRequest: object | undefined
+  allowClear: boolean
+  onChange: (words: readonly string[]) => void
+}) {
+  const tags = useTags(
+    value.map((word) => toChoice(toTag(word))),
+    (next) => {
+      onChange(next.map(({ id }) => id))
+    },
+  )
+  return (
+    <SearchSelect
+      value={tags.value}
+      items={tags.items}
+      labels={tags.labels}
+      search={tags.search}
+      onValueChange={tags.onValueChange}
+      multiple
+      label={label}
+      placeholder={placeholder}
+      error={error}
+      focusRequest={focusRequest}
+      allowClear={allowClear}
+    />
+  )
+}
+
+function FormattedField({
+  value,
+  label,
+  error,
+  focusRequest,
+  onChange,
+}: {
+  value: string
+  label: string
+  error: string | undefined
+  focusRequest: object | undefined
+  onChange: (text: string) => void
+}) {
+  const t = useMessages()
+  const labels = useComposerLabels(false)
+  // The editor reads its text once. Another text comes from the server.
+  const [own, setOwn] = useState(value)
+  const [round, setRound] = useState(0)
+  if (value !== own) {
+    setOwn(value)
+    setRound(round + 1)
+  }
+  return (
+    <TextEditor
+      key={round}
+      text={value}
+      maxBytes={maxTextBytes}
+      required={false}
+      people={[]}
+      focusRequest={focusRequest}
+      labels={{ ...labels, text: label, placeholder: t('textPlaceholder') }}
+      onTextChange={(next) => {
+        setOwn(next)
+        onChange(next)
+      }}
+      actions={{ error }}
+    />
+  )
+}
+
 function StepField({
   field,
   values,
@@ -143,6 +225,14 @@ function StepField({
   }
   switch (type.kind) {
     case 'text':
+      if (isFormatted(type))
+        return (
+          <FormattedField
+            {...shared}
+            value={textOf(item, id)}
+            onChange={changeText}
+          />
+        )
       // A person can write a longer reason here than in a field of one line.
       return type.format === 'link' ? (
         <Input
@@ -189,6 +279,18 @@ function StepField({
         })
       )
     }
+    case 'tags':
+      return (
+        <TagsField
+          {...shared}
+          placeholder={placeholder}
+          allowClear={allowClear}
+          value={idsOf(item, id)}
+          onChange={(words) => {
+            onChange(idsValue(words))
+          }}
+        />
+      )
     case 'person':
       return (
         <PeopleField

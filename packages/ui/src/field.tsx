@@ -5,11 +5,11 @@ import {
   useId,
   useLayoutEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
+import { useEditFocus } from './edit-focus'
 import { ErrorMessage, FieldStatusContext } from './form-control'
 import { imeConfirmation, isNativeComposing } from './input-focus'
 import { IconButtonControl } from './icon-button'
@@ -78,14 +78,13 @@ export function Field({
   edit,
   target,
 }: FieldProps) {
-  const action = useRef<HTMLButtonElement>(null)
   const editor = useRef<HTMLDivElement>(null)
-  const [focused, setFocused] = useState(false)
-  const [byKeyboard, setByKeyboard] = useState(false)
   const valueId = useId()
   const requiredId = useId()
   const statusId = useId()
   const editing = edit?.editing === true
+  const { action, focused, byKeyboard, enter, leave, pressKey, press } =
+    useEditFocus(editing)
   const locked = edit === undefined
   const error = status?.kind === 'error' ? status.text : undefined
   const invalid = error !== undefined
@@ -114,21 +113,13 @@ export function Field({
   const actionDescription =
     description !== undefined ? valueId + ' ' + description : valueId
 
-  const restore = useEffectEvent(() => {
-    // Firefox shows no outline after a script moves the focus, unless it is asked to.
-    if (focused)
-      action.current?.focus({ preventScroll: true, focusVisible: byKeyboard })
-  })
   useLayoutEffect(() => {
-    if (!editing) {
-      restore()
-    } else if (editor.current) {
+    if (editing && editor.current)
       editor.current
         .querySelector<HTMLElement>(
           'input:not([type="hidden"]):enabled, textarea:enabled, button:enabled',
         )
         ?.focus({ preventScroll: true })
-    }
   }, [editing])
 
   const retreat = useEffectEvent(() => {
@@ -156,18 +147,6 @@ export function Field({
     event.preventDefault()
     event.stopPropagation()
     edit?.onEditingChange(false)
-  }
-  function keyboard() {
-    setByKeyboard(true)
-  }
-  function pointer() {
-    setByKeyboard(false)
-  }
-  function focus() {
-    setFocused(true)
-  }
-  function blur() {
-    setFocused(false)
   }
 
   const value = (
@@ -269,10 +248,10 @@ export function Field({
     <div
       className="group flex min-w-0 items-start"
       data-active={focused ? '' : undefined}
-      onFocus={focus}
-      onBlur={blur}
-      onKeyDownCapture={keyboard}
-      onPointerDownCapture={pointer}
+      onFocus={enter}
+      onBlur={leave}
+      onKeyDownCapture={pressKey}
+      onPointerDownCapture={press}
     >
       <dt
         className={

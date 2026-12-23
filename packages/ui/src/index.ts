@@ -11,6 +11,7 @@ export {
 } from './activity-feed'
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
+export { FormControl } from './form-control'
 export { FormDialog, type FormDialogProps } from './form-dialog'
 export {
   AgentRunPanel,
@@ -233,6 +234,8 @@ export {
 } from './calendar'
 export { SpaceIcon, TypeIcon } from './type-icon'
 export { Tag, type TagProps } from './tag'
+export { TextSection, type TextSectionProps } from './text-section'
+export type { Delivery } from './delivery'
 export {
   Avatar,
   AgentAvatar,

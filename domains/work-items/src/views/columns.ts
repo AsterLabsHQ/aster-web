@@ -8,7 +8,7 @@ import { useMessages } from '@aster/i18n'
 import { formatCalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
-import { useFieldTexts } from '../field-kinds'
+import { isFormatted, toTag, useFieldTexts } from '../field-kinds'
 import { rangeFields } from '../fields'
 import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField } from '../types'
@@ -27,6 +27,8 @@ function widthOf({ type }: WorkItemField) {
       return 124
     case 'options':
       return type.multiple ? 220 : 108
+    case 'tags':
+      return 220
     case 'person':
       return type.multiple ? 200 : 148
     case 'dateRange':
@@ -175,6 +177,13 @@ export function useColumns({
           cell: (row) => options(type.options, idsOf(row, id)),
           edit: choices(field, type.options, type.multiple),
         }
+      case 'tags':
+        return {
+          cell: (row) => {
+            const words = idsOf(row, id)
+            return options(words.map(toTag), words)
+          },
+        }
       case 'person':
         return {
           cell: (row) => {
@@ -277,6 +286,7 @@ export function useColumns({
     const { id, name, type, readOnly } = field
     // A long text has its place in the drawer.
     if (type.kind === 'text' && type.format === 'paragraphs') return []
+    if (isFormatted(type)) return []
     const { edit, ...shown } = content(field)
     return [
       column(
@@ -284,7 +294,7 @@ export function useColumns({
         name,
         widthOf(field),
         type.kind === 'dateRange' ? rangeFields(id).start : id,
-        readOnly === true ? shown : { ...shown, edit },
+        readOnly === true || !edit ? shown : { ...shown, edit },
       ),
     ]
   })

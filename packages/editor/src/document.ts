@@ -84,6 +84,11 @@ function blockNode(block: Block): JSONContent {
       return { type: 'kept', attrs: { block } }
     }
     case 'heading':
+      return {
+        type: 'heading',
+        attrs: { level: block.level },
+        content: inlineNodes(block.children),
+      }
     case 'table':
     case 'rule':
     case 'source':
@@ -161,6 +166,12 @@ function blocks(nodes: readonly JSONContent[] = []): Block[] {
           ? { kind: 'code', language, text }
           : { kind: 'code', text }
       }
+      case 'heading':
+        return {
+          kind: 'heading',
+          level: Number(node.attrs?.level) as 1 | 2 | 3 | 4 | 5 | 6,
+          children: inlines(content ?? []),
+        }
       case 'orderedList':
         return {
           kind: 'list',

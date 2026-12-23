@@ -62,13 +62,17 @@ function KeptView({ node }: ReactNodeViewProps) {
   )
 }
 
-export function extensions(labels: ComposerLabels): Extensions {
+export function extensions(
+  labels: ComposerLabels,
+  headings: boolean,
+): Extensions {
   return [
     ...nodes(
       Kept.extend({ addNodeView: () => ReactNodeViewRenderer(KeptView) }),
       Mention.extend({
         addNodeView: () => ReactNodeViewRenderer(MentionView, { as: 'span' }),
       }),
+      headings,
     ),
     TaskItem.configure({
       nested: true,

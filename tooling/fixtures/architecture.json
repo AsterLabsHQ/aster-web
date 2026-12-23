@@ -535,7 +535,7 @@
       "^setTimeout(()=>{},400)"
     ]
   },
-  "packages/editor/src/comment-composer.tsx": {
+  "packages/editor/src/composer.tsx": {
     "ARCH-LOADER import(\"./composer-editor\")": "^import(\"./views\")",
     "ARCH-HEAVY import type {A} from \"./composer-editor\"": [
       "^import {A} from \"./composer-editor\"",

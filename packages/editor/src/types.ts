@@ -18,6 +18,7 @@ export type ComposerMessage = {
 }
 
 export type ComposerFormatId =
+  | 'heading'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -53,6 +54,45 @@ export type ComposerLabels = {
   readonly agentNote: (names: readonly string[]) => string
   readonly markdown: MarkdownTextProps['labels']
 }
+
+// How the text of an item differs from a comment.
+export type TextRules = {
+  // The server counts them.
+  readonly maxBytes: number
+  // Something has to stay.
+  readonly required: boolean
+  // In a form. The id belongs to the error of the field.
+  readonly form?:
+    | { readonly invalid: boolean; readonly description: string | undefined }
+    | undefined
+}
+
+// One editor for both.
+export type ComposerSettings = CommentComposerProps & {
+  readonly rules?: TextRules | undefined
+  // Another object asks for the focus again.
+  readonly focusRequest?: object | undefined
+}
+
+export type TextEditorProps = Pick<
+  CommentComposerProps,
+  'text' | 'onTextChange' | 'labels'
+> &
+  Omit<TextRules, 'form'> &
+  Pick<ComposerSettings, 'focusRequest'> & {
+    // The people that a text can name already.
+    readonly people: readonly MentionCandidate[]
+    readonly actions:
+      | {
+          // The text that the server has, when `text` is a draft.
+          readonly saved: string
+          // `''`: nothing is left.
+          readonly onSave: (text: string) => void
+          readonly onCancel: () => void
+        }
+      // The button of a form sends the text.
+      | { readonly error: string | undefined }
+  }
 
 export type CommentComposerProps = {
   // Read once. Another text needs another `key`.

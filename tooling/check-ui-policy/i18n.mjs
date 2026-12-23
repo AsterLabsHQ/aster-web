@@ -135,7 +135,7 @@ const closedProps = new Map([
     { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
   ],
   [
-    'packages/editor/src/comment-composer.tsx',
+    'packages/editor/src/composer.tsx',
     { 'ComposerNote.tone': ['problem'], 'IconButton.icon': ['ArrowUp'] },
   ],
   [
@@ -736,7 +736,10 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/field.tsx' &&
+      [
+        'packages/ui/src/field.tsx',
+        'packages/ui/src/text-section.tsx',
+      ].includes(file) &&
       control?.from === './icon-button' &&
       control.name === 'IconButtonControl' &&
       name === 'action' &&
