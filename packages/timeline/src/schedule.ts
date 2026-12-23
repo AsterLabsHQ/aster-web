@@ -8,7 +8,6 @@ import {
   type WorkCalendar,
 } from '@aster/ui'
 import type { DateInterval } from './packing'
-import { scaleDayWidth, type TimelineScale } from './scale'
 import type {
   TimelineBar,
   TimelineProposal,
@@ -216,7 +215,7 @@ export type ScheduleDragEvent =
   | { type: 'cancel' }
   | ({
       type: 'move' | 'drop'
-      scale: TimelineScale
+      dayWidth: number
       calendar: WorkCalendar
       rangeStart: CalendarDate
       rangeEnd: CalendarDate
@@ -236,8 +235,7 @@ export function scheduleDrag(
     return { state: event.type === 'drop' ? null : state, change: undefined }
   const distance = dx + event.offset - state.offset
   const days =
-    Math.sign(distance) *
-    Math.round(Math.abs(distance) / scaleDayWidth(event.scale))
+    Math.sign(distance) * Math.round(Math.abs(distance) / event.dayWidth)
   const draft = draftSchedule(
     state.bar,
     state.part,

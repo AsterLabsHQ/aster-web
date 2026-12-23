@@ -290,10 +290,13 @@ export type TimelineGridConfig<Row> = Omit<
 type TimelineBaseProps = {
   // Takes the height of its parent, not a fixed one.
   readonly fill?: boolean | undefined
-  // Shows today first, and again when the scale changes. Else the range starts at its first day.
+  // Shows today first, and again in another range. Else the range starts at its first day.
   readonly startAtToday?: boolean | undefined
   readonly label: string
   readonly scale: TimelineScale
+  // Names a range whose ends follow the scale. While the name stays, the chart goes on
+  // around the same days. Without it, other dates are another range.
+  readonly rangeId?: string | undefined
   readonly rangeStart: CalendarDate
   readonly rangeEnd: CalendarDate
   readonly today: CalendarDate
@@ -307,6 +310,8 @@ type TimelineBaseProps = {
   readonly formatCount: (count: number, capped: boolean) => string
   readonly formatClusterTitle: (count: number) => string
   readonly todayLabel: string
+  // Moves the range to today when it lies outside. Without it the button is off there.
+  readonly onShowToday?: (() => void) | undefined
   readonly emptyText: string
   readonly split: TimelineSplitConfig
   readonly toolbar?: ReactNode
@@ -316,6 +321,10 @@ type TimelineBaseProps = {
 export type TimelineItemProps<Row> = TimelineBaseProps &
   Pick<GridCommonProps<Row>, 'opened' | 'focusRef'> & {
     readonly rowKind: 'item'
+    // `status` fills each bar with the color of its node, `type` only marks its start.
+    readonly barColor?: 'type' | 'status' | undefined
+    // Opens the item of a row from its bar. Without it a press shows the card.
+    readonly onOpen?: ((id: string) => void) | undefined
     readonly dependencies?: readonly TimelineDependency[] | undefined
     readonly scheduling?: TimelineScheduling | undefined
     readonly getRow: (index: number) => TimelineItemRow | undefined

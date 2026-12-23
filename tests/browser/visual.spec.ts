@@ -2813,11 +2813,14 @@ async function checkTimeline(
     await page.keyboard.press('Escape')
     await expect(timeline).toBeFocused()
 
-    // 3. Partial 1 px final ticks (end on Jan 1): BOTH upper tick (2027) and lower tick (H1) stay strictly 1 px wide.
+    // 3. Partial 1 px final ticks (end on Jan 1): BOTH upper tick (2032) and lower tick (H1) stay strictly 1 px wide.
     await page.goto(
       storybook +
         '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales-year&args=theme:light;density:compact;locale:en;endOnJan1:true',
     )
+    await page.getByTestId('timeline-horizontal-strip').evaluate((node) => {
+      node.scrollTo({ left: node.scrollWidth })
+    })
     await expect
       .poll(() =>
         page.evaluate(() => {

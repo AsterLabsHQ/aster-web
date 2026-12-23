@@ -94,30 +94,39 @@ export function scaleUnits(scale: TimelineScale): {
   }
 }
 
+// A stretched day can be a fraction of a pixel wide. Every edge stands on a whole one.
+function position(days: number, dayWidth: number) {
+  return Math.round(days * dayWidth)
+}
+
+// A short range fills the whole view instead of leaving its end empty.
+export function stretchedDayWidth(
+  scale: TimelineScale,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+  space: number,
+) {
+  const days = diffDays(rangeStart, rangeEnd) + 1
+  if (days <= 0) throw new RangeError('TIMELINE_INVALID_RANGE')
+  return Math.max(scaleDayWidth(scale), space / days)
+}
+
 export function dateToX(
   date: CalendarDate,
   origin: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): number {
-  return diffDays(origin, date) * scaleDayWidth(scale)
-}
-
-export function xToDate(
-  x: number,
-  origin: CalendarDate,
-  scale: TimelineScale,
-): CalendarDate {
-  return addDays(origin, Math.floor(x / scaleDayWidth(scale)))
+  return position(diffDays(origin, date), dayWidth)
 }
 
 export function totalTimelineWidth(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): number {
   const days = diffDays(rangeStart, rangeEnd) + 1
   if (days <= 0) throw new RangeError('TIMELINE_INVALID_RANGE')
-  return days * scaleDayWidth(scale)
+  return position(days, dayWidth)
 }
 
 export function clipIntervalToRange(
@@ -146,13 +155,12 @@ export function barRect(
   end: CalendarDate,
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): BarGeometry | null {
   const clipped = clipIntervalToRange(start, end, rangeStart, rangeEnd)
   if (clipped === null) return null
-  const dayWidth = scaleDayWidth(scale)
-  const left = diffDays(rangeStart, clipped.start) * dayWidth
-  const width = (diffDays(clipped.start, clipped.end) + 1) * dayWidth
+  const left = position(diffDays(rangeStart, clipped.start), dayWidth)
+  const width = position(diffDays(rangeStart, clipped.end) + 1, dayWidth) - left
   return { x: left, width, center: left + width / 2 }
 }
 
@@ -160,16 +168,16 @@ export function milestoneRect(
   date: CalendarDate,
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): BarGeometry | null {
   const d = dayNumber(date)
   const rs = dayNumber(rangeStart)
   const re = dayNumber(rangeEnd)
   if (re < rs) throw new RangeError('TIMELINE_INVALID_RANGE')
   if (d < rs || d > re) return null
-  const dayWidth = scaleDayWidth(scale)
-  const x = (d - rs) * dayWidth
-  return { x, width: dayWidth, center: x + dayWidth / 2 }
+  const x = position(d - rs, dayWidth)
+  const width = position(d - rs + 1, dayWidth) - x
+  return { x, width, center: x + width / 2 }
 }
 
 export function hitRegion(
@@ -259,7 +267,7 @@ function periodBounds(
 function buildTier(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
   unit: TickUnit,
   today: CalendarDate,
   isNonWorking?: (date: CalendarDate) => boolean,
@@ -268,7 +276,6 @@ function buildTier(
   const endSerial = dayNumber(rangeEnd)
   if (endSerial < startSerial) throw new RangeError('TIMELINE_INVALID_RANGE')
   const todaySerial = dayNumber(today)
-  const dayWidth = scaleDayWidth(scale)
   const ticks: TimelineTick[] = []
   let cursor = rangeStart
 
@@ -284,8 +291,10 @@ function buildTier(
       unit,
       start: clippedStart,
       end: clippedEnd,
-      x: (cStart - startSerial) * dayWidth,
-      width: (cEnd - cStart + 1) * dayWidth,
+      x: position(cStart - startSerial, dayWidth),
+      width:
+        position(cEnd - startSerial + 1, dayWidth) -
+        position(cStart - startSerial, dayWidth),
       isToday: todaySerial >= cStart && todaySerial <= cEnd,
       isNonWorking:
         unit === 'day' && isNonWorking !== undefined
@@ -301,6 +310,7 @@ export function generateTicks(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
   scale: TimelineScale,
+  dayWidth: number,
   today: CalendarDate,
   isNonWorking?: (date: CalendarDate) => boolean,
 ): {
@@ -309,8 +319,15 @@ export function generateTicks(
 } {
   const { upper, lower } = scaleUnits(scale)
   return {
-    upper: buildTier(rangeStart, rangeEnd, scale, upper, today),
-    lower: buildTier(rangeStart, rangeEnd, scale, lower, today, isNonWorking),
+    upper: buildTier(rangeStart, rangeEnd, dayWidth, upper, today),
+    lower: buildTier(
+      rangeStart,
+      rangeEnd,
+      dayWidth,
+      lower,
+      today,
+      isNonWorking,
+    ),
   }
 }
 
@@ -329,12 +346,12 @@ export function nonWorkingSpans(
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
   scale: TimelineScale,
+  dayWidth: number,
   isNonWorking: (date: CalendarDate) => boolean,
 ): readonly TimelineSpan[] {
   const startSerial = dayNumber(rangeStart)
   const endSerial = dayNumber(rangeEnd)
   if (endSerial < startSerial) throw new RangeError('TIMELINE_INVALID_RANGE')
-  const dayWidth = scaleDayWidth(scale)
   const mergeAdjacent = scale !== 'day'
   // Below 4 px a day, weekends turn into a barcode that hides the holidays.
   const weeklyShading = dayWidth >= 4
@@ -347,13 +364,14 @@ export function nonWorkingSpans(
 
   function flush() {
     if (spanStart === null || spanEnd === null) return
-    const width = (spanEndSerial - spanStartSerial + 1) * dayWidth
+    const x = position(spanStartSerial - startSerial, dayWidth)
+    const width = position(spanEndSerial - startSerial + 1, dayWidth) - x
     if (width > 0 && spanVisible) {
       spans.push({
         key: 'nw:' + formatCalendarDate(spanStart),
         start: spanStart,
         end: spanEnd,
-        x: (spanStartSerial - startSerial) * dayWidth,
+        x,
         width,
       })
     }
@@ -393,12 +411,13 @@ export function todayLineX(
   today: CalendarDate,
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): number | null {
   const startSerial = dayNumber(rangeStart)
   const endSerial = dayNumber(rangeEnd)
   const todaySerial = dayNumber(today)
   if (todaySerial < startSerial || todaySerial > endSerial) return null
-  const dayWidth = scaleDayWidth(scale)
-  return (todaySerial - startSerial) * dayWidth + Math.floor(dayWidth / 2)
+  return (
+    position(todaySerial - startSerial, dayWidth) + Math.floor(dayWidth / 2)
+  )
 }

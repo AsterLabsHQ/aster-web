@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { ChevronRight } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Input as BaseInput } from '@base-ui/react/input'
@@ -14,6 +15,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
 import {
@@ -56,7 +59,19 @@ export type DateRangeLabels = {
   readonly nonWorkingLabel: string
 }
 
+// Ready ranges beside the calendar. A press takes one and closes the picker.
+export type DateRangePresets = {
+  readonly label: string
+  readonly items: readonly {
+    readonly id: string
+    readonly label: string
+    readonly start: CalendarDate
+    readonly end: CalendarDate
+  }[]
+}
+
 export type DateRangePickerProps = {
+  presets?: DateRangePresets | undefined
   anchor: HTMLElement | null
   boundary?: HTMLElement | null | undefined
   hidden?: boolean | undefined
@@ -73,6 +88,8 @@ export type DateRangePickerProps = {
   single?: boolean | undefined
   placeholder?: string | undefined
   allowClear?: boolean | undefined
+  // Takes both dates or none, and asks for the missing one.
+  whole?: boolean
   commitOnPick?: boolean | undefined
   error?: string | undefined
   conflictHint?: string | undefined
@@ -82,6 +99,64 @@ export type DateRangePickerProps = {
   onFocusEditor?: (() => void) | undefined
   // Opened from a chart, which keeps its focus ring meanwhile.
   inChart?: boolean | undefined
+}
+
+const dateButton = cva('cursor-pointer hover:bg-accent', {
+  variants: {
+    look: {
+      plain:
+        'inline-flex h-control-md items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground',
+      toolbar:
+        'inline-flex h-control-sm shrink-0 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-body font-medium text-foreground tabular-nums',
+    },
+  },
+})
+
+export function DateRangeButton({
+  attach,
+  open,
+  onOpen,
+  look,
+  children,
+  'aria-label': label,
+}: {
+  attach?: Ref<HTMLButtonElement>
+  open: boolean
+  onOpen: (anchor: HTMLElement) => void
+  look: 'plain' | 'toolbar' | 'field'
+  children: ReactNode
+  'aria-label': string | undefined
+}) {
+  // Focus leaving the picker closes it. Holding that back until the click keeps
+  // the same press from closing the picker and opening it again.
+  function holdFocus(event: PointerEvent<HTMLElement>) {
+    if (open) event.preventDefault()
+  }
+  function toggle(event: MouseEvent<HTMLElement>) {
+    if (open) event.currentTarget.focus({ preventScroll: true })
+    else onOpen(event.currentTarget)
+  }
+  return (
+    <BaseButton
+      ref={attach}
+      aria-label={label}
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onPointerDown={holdFocus}
+      onClick={toggle}
+      className={
+        look === 'field'
+          ? cn(
+              controlBox({ size: 'md', trigger: true }),
+              'pr-1 tabular-nums hover:bg-accent',
+            )
+          : dateButton({ look })
+      }
+    >
+      {children}
+    </BaseButton>
+  )
 }
 
 export function DateRangeTrigger({
@@ -100,32 +175,13 @@ export function DateRangeTrigger({
   onOpen: (anchor: HTMLElement) => void
 }) {
   const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
-  // Focus leaving the picker closes it. Holding that back until the click keeps
-  // the same press from closing the picker and opening it again.
-  function holdFocus(event: PointerEvent<HTMLElement>) {
-    if (open) event.preventDefault()
-  }
-  function toggle(event: MouseEvent<HTMLElement>) {
-    if (open) event.currentTarget.focus({ preventScroll: true })
-    else onOpen(event.currentTarget)
-  }
   return (
-    <BaseButton
-      ref={target}
+    <DateRangeButton
+      attach={target}
       aria-label={label === undefined ? undefined : label + ' ' + children}
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onPointerDown={holdFocus}
-      onClick={toggle}
-      className={
-        label === undefined
-          ? 'inline-flex h-control-md cursor-pointer items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground hover:bg-accent'
-          : cn(
-              controlBox({ size: 'md', trigger: true }),
-              'pr-1 tabular-nums hover:bg-accent',
-            )
-      }
+      open={open}
+      onOpen={onOpen}
+      look={label === undefined ? 'plain' : 'field'}
     >
       {label === undefined ? (
         children
@@ -134,36 +190,47 @@ export function DateRangeTrigger({
           {children}
         </span>
       )}
-    </BaseButton>
+    </DateRangeButton>
   )
 }
 
-export function DateField({
+export type DateFieldDates = Pick<
+  DateRangePickerProps,
+  'locale' | 'weekStartsOn' | 'today' | 'calendar' | 'labels'
+>
+
+type DateFieldProps = {
+  label: string
+  placeholder: string
+  formatRange: (start: string, end: string) => string
+  dates: DateFieldDates
+  start: CalendarDate | undefined
+  end: CalendarDate | undefined
+  onChange: (
+    start: CalendarDate | undefined,
+    end: CalendarDate | undefined,
+  ) => void
+}
+
+// The texts of an open picker. The caller hears only of a finished and valid range.
+export function useDateField({
   label,
   placeholder,
   formatRange,
   dates,
   start,
   end,
-  single,
   onChange,
-  focusRequest,
-}: {
-  label: string
-  placeholder: string
-  formatRange: (start: string, end: string) => string
-  dates: Pick<
-    DateRangePickerProps,
-    'locale' | 'weekStartsOn' | 'today' | 'calendar' | 'labels'
-  >
-  start: CalendarDate | undefined
-  end: CalendarDate | undefined
-  single: boolean
-  onChange: (
-    start: CalendarDate | undefined,
-    end: CalendarDate | undefined,
-  ) => void
-  focusRequest?: object | undefined
+  single = false,
+  presets,
+  whole = false,
+  refuse,
+}: DateFieldProps & {
+  single?: boolean
+  presets?: DateRangePresets | undefined
+  // Takes both dates or none.
+  whole?: boolean
+  refuse?: (start: CalendarDate, end: CalendarDate) => string | undefined
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const from = start ? formatCalendarDate(start) : ''
@@ -178,54 +245,78 @@ export function DateField({
     setEnd(to)
     setAnchor(target)
   }
+  function read(x: string, y: string) {
+    const parsed = parseDateRange(x, y, dates.labels)
+    const refused =
+      parsed.error === undefined && parsed.start && parsed.end
+        ? refuse?.(parsed.start, parsed.end)
+        : undefined
+    return { ...parsed, refused }
+  }
   function change(x: string, y: string, commit: boolean) {
     setStart(x)
     setEnd(y)
-    if (commit) finish(x, y)
+    if (commit && read(x, y).refused === undefined) finish(x, y)
   }
   // An unfinished or refused text never reaches the caller.
   function finish(x: string, y: string) {
     setAnchor(null)
-    const { start, end, error } = parseDateRange(x, y, dates.labels)
-    if (error === undefined && (x !== opened.from || y !== opened.to))
-      onChange(start, end)
+    const { start, end, error, refused } = read(x, y)
+    if (error !== undefined || refused !== undefined) return
+    // The focus left before the second date.
+    if (whole && !start !== !end) return
+    if (x !== opened.from || y !== opened.to) onChange(start, end)
   }
   function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
     if (reason === 'escape') setAnchor(null)
     else finish(a, b)
   }
-  function display() {
-    return from && to ? formatRange(from, to) : from || to || placeholder
+  return {
+    empty: from === '' && to === '',
+    text: from && to ? formatRange(from, to) : from || to || placeholder,
+    isOpen: anchor !== null,
+    open,
+    picker: anchor && (
+      <DateRangePicker
+        anchor={anchor}
+        label={label}
+        single={single}
+        presets={presets}
+        whole={whole}
+        returnFocus
+        commitOnPick
+        locale={dates.locale}
+        weekStartsOn={dates.weekStartsOn}
+        today={dates.today}
+        calendar={dates.calendar}
+        labels={dates.labels}
+        startText={a}
+        endText={b}
+        error={read(a, b).refused}
+        onChange={change}
+        onExit={exit}
+      />
+    ),
   }
+}
+
+export function DateField({
+  focusRequest,
+  ...props
+}: DateFieldProps & { single: boolean; focusRequest?: object | undefined }) {
+  const field = useDateField(props)
   return (
     <>
       <DateRangeTrigger
-        label={label}
-        empty={from === '' && to === ''}
-        open={anchor !== null}
-        onOpen={open}
+        label={props.label}
+        empty={field.empty}
+        open={field.isOpen}
+        onOpen={field.open}
         focusRequest={focusRequest}
       >
-        {display()}
+        {field.text}
       </DateRangeTrigger>
-      {anchor && (
-        <DateRangePicker
-          anchor={anchor}
-          label={label}
-          single={single}
-          returnFocus
-          commitOnPick
-          locale={dates.locale}
-          weekStartsOn={dates.weekStartsOn}
-          today={dates.today}
-          calendar={dates.calendar}
-          labels={dates.labels}
-          startText={a}
-          endText={b}
-          onChange={change}
-          onExit={exit}
-        />
-      )}
+      {field.picker}
     </>
   )
 }
@@ -317,6 +408,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const nextRef = useRef<HTMLButtonElement>(null)
   const dayRef = useRef<HTMLButtonElement>(null)
   const clearRef = useRef<HTMLButtonElement>(null)
+  const presetRef = useRef<HTMLButtonElement>(null)
   const context = useContext(chartFrame)
   const chart = props.inChart === true ? context : null
   const frame = chart?.frame
@@ -362,6 +454,36 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const atFirst = !previous || same(previous, cursor)
   const atLast = !next || same(next, cursor)
   const empty = startText === '' && endText === ''
+  const presets = props.presets?.items ?? []
+  const chosen = presets.findIndex(
+    (preset) =>
+      start !== undefined &&
+      end !== undefined &&
+      same(preset.start, start) &&
+      same(preset.end, end),
+  )
+  const [presetCursor, setPresetCursor] = useState(Math.max(0, chosen))
+  const [presetFocus, setPresetFocus] = useState<object>()
+  useLayoutEffect(() => {
+    if (presetFocus) presetRef.current?.focus({ preventScroll: true })
+  }, [presetFocus])
+  function movePreset(key: string) {
+    const last = presets.length - 1
+    const at =
+      key === 'ArrowDown'
+        ? Math.min(last, presetCursor + 1)
+        : key === 'ArrowUp'
+          ? Math.max(0, presetCursor - 1)
+          : key === 'Home'
+            ? 0
+            : key === 'End'
+              ? last
+              : undefined
+    if (at === undefined) return false
+    setPresetCursor(at)
+    setPresetFocus({})
+    return true
+  }
   function focusSide(first: boolean, event: FocusEvent<HTMLInputElement>) {
     setEditingStart(first)
     setPreviewing(false)
@@ -413,12 +535,15 @@ export function DateRangePicker(props: DateRangePickerProps) {
     }
     const a = editingStart ? text : startText
     const b = editingStart ? endText : text
-    setEditingStart(false)
+    // Both dates are needed, so an end without a start asks for the start.
+    const incomplete = props.whole === true && a === ''
+    setEditingStart(incomplete)
     onChange(
       a,
       b,
       (enter || props.commitOnPick === true) &&
         !editingStart &&
+        !incomplete &&
         parseDateRange(a, b, labels).error === undefined,
     )
   }
@@ -451,6 +576,11 @@ export function DateRangePicker(props: DateRangePickerProps) {
       field.current?.focus({ preventScroll: true })
       return
     }
+    if (reason === 'enter' && props.whole === true && !startText !== !endText) {
+      const missing = startText === '' ? startRef : endRef
+      missing.current?.focus({ preventScroll: true })
+      return
+    }
     onExit(reason)
   }
   function keydown(event: KeyboardEvent<HTMLElement>) {
@@ -472,6 +602,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
         ? [startRef, prevRef, nextRef, dayRef]
         : [startRef, endRef, prevRef, nextRef, dayRef]
       if (allowClear) controls.push(clearRef)
+      if (presets.length > 0) controls.unshift(presetRef)
       const index = controls.findIndex((control) => control.current === target)
       const destination = index + (shiftKey ? -1 : 1)
       if (destination < 0 || destination >= controls.length)
@@ -487,6 +618,10 @@ export function DateRangePicker(props: DateRangePickerProps) {
         event.preventDefault()
         exit('enter')
       }
+      return
+    }
+    if (target === presetRef.current) {
+      if (movePreset(key)) event.preventDefault()
       return
     }
     if (target !== dayRef.current) return
@@ -619,6 +754,34 @@ export function DateRangePicker(props: DateRangePickerProps) {
       </Fragment>
     )
   }
+  function renderPreset(
+    { id, label, start, end }: DateRangePresets['items'][number],
+    index: number,
+  ) {
+    function take() {
+      onChange(formatCalendarDate(start), formatCalendarDate(end), true)
+    }
+    const tabbable = index === presetCursor
+    return (
+      <Fragment key={id}>
+        <BaseButton
+          type="button"
+          ref={tabbable ? presetRef : undefined}
+          tabIndex={tabbable ? 0 : -1}
+          aria-pressed={index === chosen}
+          onClick={take}
+          className={cn(
+            'flex h-7 w-full cursor-pointer items-center rounded-sm px-2 text-left text-body',
+            index === chosen
+              ? 'bg-selected font-medium text-selected-foreground hover:bg-selected-hover'
+              : 'text-foreground hover:bg-accent',
+          )}
+        >
+          <span className="truncate">{label}</span>
+        </BaseButton>
+      </Fragment>
+    )
+  }
   if (!anchor) return null
   return (
     <Popover.Root open modal={false} onOpenChange={keepOpen}>
@@ -644,110 +807,127 @@ export function DateRangePicker(props: DateRangePickerProps) {
             onKeyDown={keydown}
             onCompositionStart={beginComposition}
             onCompositionEnd={endComposition}
-            className="max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
-          >
-            <div className={cn('grid gap-2', !single && 'grid-cols-2')}>
-              <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
-                {labels.startLabel}
-                <BaseInput
-                  ref={startRef}
-                  aria-label={labels.startLabel}
-                  aria-invalid={invalid && (invalidStart || !invalidEnd)}
-                  aria-describedby={described}
-                  value={startText}
-                  placeholder={props.placeholder ?? labels.placeholder}
-                  onFocus={focusStart}
-                  onValueChange={changeStart}
-                  className={cn(
-                    'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
-                    editingStart ? 'border-ring' : 'border-input',
-                  )}
-                />
-              </label>
-              {!single && (
-                <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
-                  {labels.endLabel}
-                  <BaseInput
-                    ref={endRef}
-                    aria-label={labels.endLabel}
-                    aria-invalid={invalid && (invalidEnd || !invalidStart)}
-                    aria-describedby={described}
-                    value={endText}
-                    placeholder={props.placeholder ?? labels.placeholder}
-                    onFocus={focusEnd}
-                    onValueChange={changeEnd}
-                    className={cn(
-                      'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
-                      editingStart ? 'border-input' : 'border-ring',
-                    )}
-                  />
-                </label>
-              )}
-            </div>
-            <div className="mt-2 h-5 overflow-auto text-caption">
-              {error !== undefined ? (
-                <ErrorMessage id={messageId}>{error}</ErrorMessage>
-              ) : (
-                <span id={messageId} className="text-warning-text">
-                  {props.conflictHint}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center justify-between">
-              <BaseButton
-                ref={prevRef}
-                type="button"
-                disabled={atFirst}
-                focusableWhenDisabled
-                aria-label={labels.previousMonthLabel}
-                onClick={previousMonth}
-                onPointerDown={focusButton}
-                onFocus={stopPreview}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm hover:bg-accent data-disabled:opacity-60"
-              >
-                <span className="rotate-180">
-                  <ChevronRight size="sm" />
-                </span>
-              </BaseButton>
-              <output className="font-medium">{month}</output>
-              <BaseButton
-                ref={nextRef}
-                type="button"
-                disabled={atLast}
-                focusableWhenDisabled
-                aria-label={labels.nextMonthLabel}
-                onClick={nextMonth}
-                onPointerDown={focusButton}
-                onFocus={stopPreview}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm hover:bg-accent data-disabled:opacity-60"
-              >
-                <ChevronRight size="sm" />
-              </BaseButton>
-            </div>
-            <table className="block w-full" role="grid" aria-label={month}>
-              <thead className="block">
-                <tr className="grid grid-cols-7">
-                  {weekdayNames(locale, weekStartsOn).map(renderWeekday)}
-                </tr>
-              </thead>
-              <tbody className="grid gap-0.5">{weeks.map(renderWeek)}</tbody>
-            </table>
-            {allowClear && (
-              <div className="mt-2 flex justify-end">
-                <BaseButton
-                  type="button"
-                  ref={clearRef}
-                  disabled={empty}
-                  focusableWhenDisabled
-                  onPointerDown={focusButton}
-                  onClick={clear}
-                  onFocus={stopPreview}
-                  className="inline-flex h-7 cursor-pointer items-center justify-center rounded-sm px-2 text-body hover:bg-accent data-disabled:opacity-60"
-                >
-                  {labels.clearLabel}
-                </BaseButton>
-              </div>
+            className={cn(
+              presets.length > 0 ? 'w-104' : 'w-72',
+              'max-h-(--available-height) max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
             )}
+          >
+            <div className="flex gap-3">
+              {props.presets && presets.length > 0 && (
+                <fieldset
+                  aria-label={props.presets.label}
+                  className="flex w-28 shrink-0 flex-col gap-0.5 border-r border-border pr-3"
+                >
+                  {presets.map(renderPreset)}
+                </fieldset>
+              )}
+              <div className="min-w-0 grow">
+                <div className={cn('grid gap-2', !single && 'grid-cols-2')}>
+                  <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
+                    {labels.startLabel}
+                    <BaseInput
+                      ref={startRef}
+                      aria-label={labels.startLabel}
+                      aria-invalid={invalid && (invalidStart || !invalidEnd)}
+                      aria-describedby={described}
+                      value={startText}
+                      placeholder={props.placeholder ?? labels.placeholder}
+                      onFocus={focusStart}
+                      onValueChange={changeStart}
+                      className={cn(
+                        'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
+                        editingStart ? 'border-ring' : 'border-input',
+                      )}
+                    />
+                  </label>
+                  {!single && (
+                    <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
+                      {labels.endLabel}
+                      <BaseInput
+                        ref={endRef}
+                        aria-label={labels.endLabel}
+                        aria-invalid={invalid && (invalidEnd || !invalidStart)}
+                        aria-describedby={described}
+                        value={endText}
+                        placeholder={props.placeholder ?? labels.placeholder}
+                        onFocus={focusEnd}
+                        onValueChange={changeEnd}
+                        className={cn(
+                          'h-control-md min-w-0 rounded-sm border bg-card px-2 text-body text-card-foreground tabular-nums placeholder:text-placeholder aria-invalid:border-invalid',
+                          editingStart ? 'border-input' : 'border-ring',
+                        )}
+                      />
+                    </label>
+                  )}
+                </div>
+                <div className="mt-2 h-5 overflow-auto text-caption">
+                  {error !== undefined ? (
+                    <ErrorMessage id={messageId}>{error}</ErrorMessage>
+                  ) : (
+                    <span id={messageId} className="text-warning-text">
+                      {props.conflictHint}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <BaseButton
+                    ref={prevRef}
+                    type="button"
+                    disabled={atFirst}
+                    focusableWhenDisabled
+                    aria-label={labels.previousMonthLabel}
+                    onClick={previousMonth}
+                    onPointerDown={focusButton}
+                    onFocus={stopPreview}
+                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm hover:bg-accent data-disabled:opacity-60"
+                  >
+                    <span className="rotate-180">
+                      <ChevronRight size="sm" />
+                    </span>
+                  </BaseButton>
+                  <output className="font-medium">{month}</output>
+                  <BaseButton
+                    ref={nextRef}
+                    type="button"
+                    disabled={atLast}
+                    focusableWhenDisabled
+                    aria-label={labels.nextMonthLabel}
+                    onClick={nextMonth}
+                    onPointerDown={focusButton}
+                    onFocus={stopPreview}
+                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm hover:bg-accent data-disabled:opacity-60"
+                  >
+                    <ChevronRight size="sm" />
+                  </BaseButton>
+                </div>
+                <table className="block w-full" role="grid" aria-label={month}>
+                  <thead className="block">
+                    <tr className="grid grid-cols-7">
+                      {weekdayNames(locale, weekStartsOn).map(renderWeekday)}
+                    </tr>
+                  </thead>
+                  <tbody className="grid gap-0.5">
+                    {weeks.map(renderWeek)}
+                  </tbody>
+                </table>
+                {allowClear && (
+                  <div className="mt-2 flex justify-end">
+                    <BaseButton
+                      type="button"
+                      ref={clearRef}
+                      disabled={empty}
+                      focusableWhenDisabled
+                      onPointerDown={focusButton}
+                      onClick={clear}
+                      onFocus={stopPreview}
+                      className="inline-flex h-7 cursor-pointer items-center justify-center rounded-sm px-2 text-body hover:bg-accent data-disabled:opacity-60"
+                    >
+                      {labels.clearLabel}
+                    </BaseButton>
+                  </div>
+                )}
+              </div>
+            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

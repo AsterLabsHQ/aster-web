@@ -1,11 +1,6 @@
 import { compareDates, type CalendarDate } from '@aster/ui'
 import { itemBarY } from './packing'
-import {
-  barRect,
-  milestoneRect,
-  totalTimelineWidth,
-  type TimelineScale,
-} from './scale'
+import { barRect, milestoneRect, totalTimelineWidth } from './scale'
 import type {
   TimelineDependency,
   TimelineDependencyKind,
@@ -16,7 +11,7 @@ import type {
 type Layout = {
   readonly rangeStart: CalendarDate
   readonly rangeEnd: CalendarDate
-  readonly scale: TimelineScale
+  readonly dayWidth: number
   readonly barHeight: number
   readonly diamondSize: number
   readonly row: (index: number) => {
@@ -40,17 +35,17 @@ export function endpointBox(
 ): Box | undefined {
   if (endpoint.row === undefined) return undefined
   const { start, end, milestone } = endpoint
-  const { rangeStart, rangeEnd, scale, barHeight, diamondSize } = layout
+  const { rangeStart, rangeEnd, dayWidth, barHeight, diamondSize } = layout
   const { start: top, size } = layout.row(endpoint.row)
   const center = top + itemBarY(size, barHeight) + barHeight / 2
   const vertical = { top, bottom: top + size, center }
   const rect =
     milestone === true
-      ? milestoneRect(start, rangeStart, rangeEnd, scale)
-      : barRect(start, end, rangeStart, rangeEnd, scale)
+      ? milestoneRect(start, rangeStart, rangeEnd, dayWidth)
+      : barRect(start, end, rangeStart, rangeEnd, dayWidth)
   if (!rect) {
     const before = compareDates(start, rangeStart) < 0
-    const x = before ? 0 : totalTimelineWidth(rangeStart, rangeEnd, scale)
+    const x = before ? 0 : totalTimelineWidth(rangeStart, rangeEnd, dayWidth)
     return { ...vertical, left: x, right: x, edge: before ? -1 : 1 }
   }
   const radius =

@@ -18,7 +18,8 @@ export function linkHit(
   x: number,
   y: number,
 ) {
-  const { items, rangeStart, rangeEnd, scale, barHeight, canvasWidth } = layout
+  const { items, rangeStart, rangeEnd, dayWidth, barHeight, canvasWidth } =
+    layout
   const item = items.find((entry) => entry.start <= y && y < entry.end)
   if (!item) return undefined
   const top = item.start + itemBarY(item.size, barHeight)
@@ -28,8 +29,8 @@ export function linkHit(
   const { bar } = row
   const rect =
     bar.milestone === true
-      ? milestoneRect(bar.start, rangeStart, rangeEnd, scale)
-      : barRect(bar.start, bar.end, rangeStart, rangeEnd, scale)
+      ? milestoneRect(bar.start, rangeStart, rangeEnd, dayWidth)
+      : barRect(bar.start, bar.end, rangeStart, rangeEnd, dayWidth)
   if (!rect) return undefined
   const hit = hitRegion(rect, canvasWidth)
   if (x < hit.x || x >= hit.x + hit.width) return undefined

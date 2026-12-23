@@ -95,7 +95,9 @@ const RANGE_START: CalendarDate = { year: 2026, month: 12, day: 1 }
 const RANGE_END: CalendarDate = { year: 2027, month: 3, day: 1 }
 const SCALES_START: CalendarDate = { year: 2026, month: 12, day: 1 }
 const SCALES_END: CalendarDate = { year: 2027, month: 12, day: 31 }
-const SCALES_JAN1_END: CalendarDate = { year: 2027, month: 1, day: 1 }
+// Long enough that the two smallest scales do not stretch their days.
+const SCALES_FAR_END: CalendarDate = { year: 2031, month: 12, day: 31 }
+const SCALES_JAN1_END: CalendarDate = { year: 2032, month: 1, day: 1 }
 const HOLIDAY: CalendarDate = { year: 2026, month: 12, day: 23 }
 
 const calendar: WorkCalendar = {
@@ -1147,8 +1149,12 @@ function Fixture({
   const rangeEnd = isScales
     ? endOnJan1 === true
       ? SCALES_JAN1_END
-      : SCALES_END
-    : RANGE_END
+      : scale === 'half-year' || scale === 'year'
+        ? SCALES_FAR_END
+        : SCALES_END
+    : scale === 'quarter'
+      ? SCALES_END
+      : RANGE_END
   const today = resolveToday(todayPreset)
   const altResult = resultEpoch > 0
   const resultKey = example + '-' + String(resultEpoch)
@@ -1724,6 +1730,7 @@ function Fixture({
 
   const shared = {
     scale,
+    rangeId: isScales ? undefined : 'plan',
     rangeStart,
     rangeEnd,
     today,

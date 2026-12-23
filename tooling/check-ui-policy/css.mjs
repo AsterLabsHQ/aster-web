@@ -67,7 +67,7 @@ function register(names, targets, driver) {
 }
 const allTargets = 'self peer group has'
 register('hover', allTargets, 'hover')
-register('focus focus-visible', 'self peer', 'focus')
+register('focus focus-visible', 'self peer has', 'focus')
 register('checked disabled indeterminate invalid', 'self peer', 'native')
 register(
   'aria-busy aria-checked aria-disabled aria-expanded aria-hidden aria-invalid aria-pressed aria-readonly aria-required aria-selected',
@@ -446,6 +446,7 @@ assert.deepEqual(
       .has-data-disabled\:cursor-not-allowed:has([data-disabled]){cursor:not-allowed}
       :is(:where(.peer)[data-disabled]~.peer-data-disabled\:opacity-60){opacity:.6}
       :is(:where(.peer):focus-visible~.peer-focus-visible\:block){display:block}
+      .has-focus-visible\:block:has(:focus-visible){display:block}
       :is(:where(.group)[data-active] .group-data-active\:text-foreground){color:var(--foreground)}
       @media (hover:hover){
         .hover\:bg-accent:hover{background-color:var(--accent)}
@@ -486,6 +487,7 @@ assert.deepEqual(
     'has-data-disabled:cursor-not-allowed',
     'peer-data-disabled:opacity-60',
     'peer-focus-visible:block',
+    'has-focus-visible:block',
     'group-data-active:text-foreground',
     'hover:bg-accent',
     'group-hover:bg-accent',
@@ -613,6 +615,7 @@ const defaults = {
   'border-l-3': 'border-left-style:solid;border-left-width:3px',
   'outline-none': 'outline-style:none',
   'outline-2': 'outline-style:solid;outline-width:2px',
+  'outline-offset-2': 'outline-offset:2px',
   '-outline-offset-2': 'outline-offset:-2px',
   '-outline-offset-3': 'outline-offset:-3px',
   'outline-current': 'outline-color:currentColor',
@@ -971,7 +974,7 @@ async function computed(page, entry, styles, tokens) {
     `<main style="color:rgb(1,2,3);${[...probeVars].map(([k, v]) => k + ':' + v).join(';')}">` +
       '<div id="group" class="group" style="position:relative;display:flex;flex-direction:column;align-items:start;width:100%;height:100px">' +
       '<input id="peer" class="peer" type="checkbox" style="position:absolute;top:0;right:0">' +
-      '<div id="probe" tabindex="0"><div id="child1">a</div><div id="child2">b</div></div>' +
+      '<div id="probe" tabindex="0"><div id="child1" tabindex="-1">a</div><div id="child2">b</div></div>' +
       '<input id="native" type="checkbox" style="position:absolute;top:0;right:50%">' +
       '</div>' +
       '<div style="position:relative;display:flex;flex-direction:column;align-items:start;width:100%;height:100px">' +

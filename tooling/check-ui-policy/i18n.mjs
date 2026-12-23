@@ -109,6 +109,23 @@ const privateProps = new Map([
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
   [
+    'packages/ui/src/range-control.tsx',
+    {
+      'IconButton.icon': ['ChevronLeft', 'ChevronRight', 'X'],
+      'Glyph.name': ['Calendar'],
+      'DateRangeButton.look': ['toolbar'],
+    },
+  ],
+  ['packages/ui/src/step-slider.tsx', { 'IconButton.icon': ['Minus', 'Plus'] }],
+  [
+    'packages/ui/src/date-range-picker.tsx',
+    { 'DateRangeButton.look': ['plain', 'field'] },
+  ],
+  [
+    'domains/work-items/src/views/chart-toolbar.tsx',
+    { 'MenuRadioItem.value': ['type', 'status'] },
+  ],
+  [
     'packages/ui/src/bulk-bar.tsx',
     { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
   ],
@@ -203,10 +220,7 @@ const codeNames = new Map([
   ['domains/work-items/src/content.tsx', 'green blue gray title'.split(' ')],
   ['domains/work-items/src/drawer.tsx', ['space', 'type', 'item']],
   ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
-  [
-    'domains/work-items/src/views/gantt-view.tsx',
-    'day week month quarter'.split(' '),
-  ],
+  ['domains/work-items/src/views/gantt-view.tsx', ['all']],
 ])
 function closed(file, tag, name, value) {
   const props = closedProps.get(file) ?? {}

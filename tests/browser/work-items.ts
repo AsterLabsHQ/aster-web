@@ -395,8 +395,26 @@ async function planning(page: Page, book: string) {
   await page.mouse.move(from.x + (width / 5) * 3, from.y, { steps: 4 })
   await page.mouse.up()
   await expect.poll(async () => (await box(bar)).x).toBeGreaterThan(x + 100)
+  // Letting go of a bar is no press on it.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await tab(page, 'Table').click()
   await expect(cell(page, 7, 'schedule')).toHaveText('Dec 21 → Dec 23')
+  await tab(page, 'Gantt').click()
+  // The end alone, by its handle. The item stays closed as well.
+  await bar.hover()
+  const handle = await box(bar.locator('[data-schedule-part="end"]'))
+  const end = {
+    x: handle.x + handle.width / 2,
+    y: handle.y + handle.height / 2,
+  }
+  await page.mouse.move(end.x, end.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x + 20, end.y)
+  await page.mouse.move(end.x + width / 5, end.y, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await tab(page, 'Table').click()
+  await expect(cell(page, 7, 'schedule')).toHaveText('Dec 21 → Dec 24')
 }
 
 async function moving(page: Page, book: string) {
@@ -558,6 +576,104 @@ async function pasting(page: Page, book: string) {
   await expect(to).toHaveText(text)
 }
 
+const barOf = (page: Page, row: number) =>
+  page.locator(
+    '[data-timeline-row][data-index="' +
+      String(row) +
+      '"] [data-timeline-bar-face]',
+  )
+
+async function opening(page: Page, book: string) {
+  await begin(page, book, 'gantt')
+  // The same drawer as from the table, from the bar and by keyboard.
+  await barOf(page, 7).click()
+  const drawer = page.getByRole('dialog').filter({ hasText: 'WEB-1008' })
+  await expect(drawer).toBeVisible()
+  await settled(drawer)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  const plan = page.getByRole('grid', { name: 'Plan Gantt' })
+  await plan.focus()
+  await page.keyboard.press('Space')
+  const card = page.getByRole('dialog').filter({ hasText: 'Edit dates' })
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(drawer).toBeVisible()
+  await settled(drawer)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+}
+
+async function charting(page: Page, book: string) {
+  await begin(page, book, 'gantt')
+  const bar = barOf(page, 7)
+  const plan = page.getByRole('grid', { name: 'Plan Gantt' })
+  // Two whole months at a time. The scale follows the length.
+  const zoom = page.getByRole('slider', { name: 'Time scale' })
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Day')
+  await button(page, 'Dates All dates').click()
+  await button(page, 'Current two months').click()
+  await expect(button(page, 'Dates Nov 1 → Dec 31')).toBeVisible()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
+  await expect(bar).toBeInViewport()
+  // Another scale leaves the days in view, here today.
+  const now = page.locator('[data-timeline-today]').first()
+  const { x } = await box(now)
+  async function stays(at: number) {
+    await expect
+      .poll(async () => Math.abs((await box(now)).x - at))
+      .toBeLessThan(2)
+  }
+  await button(page, 'Zoom in').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Day')
+  await stays(x)
+  await button(page, 'Zoom out').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
+  await button(page, 'Later dates').click()
+  await expect(button(page, 'Dates 2027-01-01 → 2027-02-28')).toBeVisible()
+  await expect(bar).toHaveCount(0)
+  // Today lies outside. The button goes there in steps of the same length.
+  await button(page, 'Today').click()
+  await expect(button(page, 'Dates Nov 1 → Dec 31')).toBeVisible()
+  await expect(bar).toBeInViewport()
+
+  // A short period fills the chart.
+  await button(page, 'Dates Nov 1 → Dec 31').click()
+  await button(page, 'This week').click()
+  const { width } = await box(plan)
+  const day = page.locator('[data-today]')
+  await expect
+    .poll(async () => (await box(day)).width)
+    .toBeGreaterThan(width / 7 - 2)
+
+  // The look stays while the view changes.
+  await button(page, 'Display').click()
+  await page.getByRole('menuitemradio', { name: 'Color first' }).click()
+  await button(page, 'Zoom out').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
+  await tab(page, 'Table').click()
+  await tab(page, 'Gantt').click()
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
+  await button(page, 'Display').click()
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Color first' }),
+  ).toBeChecked()
+  await page.keyboard.press('Escape')
+  await button(page, 'Show all dates').click()
+  await expect(button(page, 'Dates All dates')).toBeFocused()
+
+  // Also over several scales, one right after the other.
+  const { x: before } = await box(now)
+  await zoom.focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Quarter')
+  await stays(before)
+}
+
 export const workItemFlows = {
   renaming,
   refusing,
@@ -572,6 +688,8 @@ export const workItemFlows = {
   bulk,
   switching,
   planning,
+  opening,
+  charting,
   moving,
   numbers,
   failing,

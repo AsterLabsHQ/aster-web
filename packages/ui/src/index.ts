@@ -121,6 +121,8 @@ export {
   type DateRangePickerProps,
 } from './date-range-picker'
 export { parseDateRange } from './calendar-grid'
+export { RangeControl, type RangeControlProps } from './range-control'
+export { StepSlider, type StepSliderProps } from './step-slider'
 export { GridPicker, GridPickerAnchor } from './grid-picker'
 export {
   Brand,

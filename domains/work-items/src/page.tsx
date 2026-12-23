@@ -1,5 +1,4 @@
 import { useMessages } from '@aster/i18n'
-import type { TimelineScale } from '@aster/timeline'
 import {
   Button,
   PageHeader,
@@ -20,6 +19,7 @@ import type { WorkItemsPageProps } from './types'
 import { useSaves } from './use-saves'
 import { useViewLabels } from './view-labels'
 import { ViewLoader } from './view-loader'
+import type { ChartLook } from './view-props'
 
 export function WorkItemsPage({
   title,
@@ -37,7 +37,11 @@ export function WorkItemsPage({
   const focus = useListFocus()
   const saves = useSaves(source.onChange)
   const [focusRequest, setFocusRequest] = useState<object>()
-  const [scale, setScale] = useState<TimelineScale>('day')
+  const [chart, setChart] = useState<ChartLook>({
+    scale: 'day',
+    period: undefined,
+    barColor: 'type',
+  })
   function open(id: string) {
     // Opening the shown item again moves the focus back into the drawer.
     if (detail?.item.id === id) setFocusRequest({})
@@ -68,8 +72,10 @@ export function WorkItemsPage({
           opened: detail?.item.id,
           onOpen: open,
           focusRef: focus.attach,
-          scale,
-          onScaleChange: setScale,
+          chart,
+          onChartChange: (change) => {
+            setChart((current) => ({ ...current, ...change }))
+          },
         }}
       />
     </ViewFrame>
