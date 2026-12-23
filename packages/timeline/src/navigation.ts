@@ -83,8 +83,7 @@ export function resolveBoundPendingMove(
     return restore()
   }
   const next = resolvePendingMove(bound.move, rowCount, getRowState)
-  if (next === undefined || next === 'open' || next === 'close')
-    return restore()
+  if (next === undefined || typeof next === 'string') return restore()
   if (next.kind === 'pending') {
     return {
       kind: 'pending',
@@ -103,6 +102,7 @@ export type TimelineAction =
   | ({ readonly kind: 'focus' } & BarCursor)
   | ({ readonly kind: 'pending' } & PendingTimelineMove)
   | 'open'
+  | 'details'
   | 'close'
 
 // Keep identical ordering to packIntervals: earliest start, then original input order.
@@ -228,6 +228,8 @@ export function navigateTimeline(
   switch (key) {
     case 'Enter':
       return currentBar !== undefined ? 'open' : undefined
+    case ' ':
+      return currentBar !== undefined ? 'details' : undefined
     case 'ArrowLeft': {
       if (rowBars.length === 0) return undefined
       const next = rowBars.at(Math.max(0, (index < 0 ? 0 : index) - 1))

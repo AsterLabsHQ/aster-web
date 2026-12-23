@@ -43,7 +43,7 @@ it('finds no bar for a link in a row without dates', () => {
     items: [{ index: 0, start: 0, end: 40, size: 40, key: 0, lane: 0 }],
     rangeStart: date(1),
     rangeEnd: date(30),
-    scale: 'day',
+    dayWidth: 40,
     barHeight: 28,
     diamondSize: 12,
     canvasWidth: 1200,

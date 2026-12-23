@@ -46,6 +46,7 @@ import {
   milestoneRect,
   nonWorkingSpans,
   scaleDayWidth,
+  stretchedDayWidth,
   scaleUnits,
   timelineScales,
   todayLineX,
@@ -152,9 +153,9 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       expect(width).toBeLessThan(previousWidth)
       previousWidth = width
       for (const date of samples) {
-        const x = dateToX(date, rangeStart, scale)
-        expect(xToDate(x, rangeStart, scale)).toEqual(date)
-        expect(xToDate(x + width - 0.01, rangeStart, scale)).toEqual(date)
+        const x = dateToX(date, rangeStart, width)
+        expect(xToDate(x, rangeStart, width)).toEqual(date)
+        expect(xToDate(x + width - 0.01, rangeStart, width)).toEqual(date)
       }
     }
   })
@@ -173,54 +174,112 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       clipIntervalToRange(d(2027, 1, 1), d(2027, 1, 5), rangeStart, rangeEnd),
     ).toBeNull()
     expect(
-      barRect(d(2026, 11, 10), d(2026, 11, 20), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2026, 11, 10),
+        d(2026, 11, 20),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toBeNull()
     expect(
-      barRect(d(2027, 1, 2), d(2027, 1, 10), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2027, 1, 2),
+        d(2027, 1, 10),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toBeNull()
 
     // Bars crossing range edges clip precisely without expanding width.
     expect(
-      barRect(d(2026, 11, 25), d(2026, 12, 3), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2026, 11, 25),
+        d(2026, 12, 3),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toEqual({ x: 0, width: 120, center: 60 })
     expect(
-      barRect(d(2026, 12, 30), d(2027, 1, 4), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2026, 12, 30),
+        d(2027, 1, 4),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toEqual({ x: 29 * 40, width: 80, center: 29 * 40 + 40 })
 
     // Exact inclusive bar geometry at day scale and disjoint 1 px bars at year scale.
     expect(
-      barRect(d(2026, 12, 10), d(2026, 12, 10), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2026, 12, 10),
+        d(2026, 12, 10),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toEqual({ x: 360, width: 40, center: 380 })
     expect(
-      barRect(d(2026, 12, 10), d(2026, 12, 24), rangeStart, rangeEnd, 'day'),
+      barRect(
+        d(2026, 12, 10),
+        d(2026, 12, 24),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toEqual({ x: 360, width: 600, center: 660 })
     const day10Year = barRect(
       d(2026, 12, 10),
       d(2026, 12, 10),
       rangeStart,
       rangeEnd,
-      'year',
+      scaleDayWidth('year'),
     )
     const day11Year = barRect(
       d(2026, 12, 11),
       d(2026, 12, 11),
       rangeStart,
       rangeEnd,
-      'year',
+      scaleDayWidth('year'),
     )
     expect(day10Year).toEqual({ x: 9, width: 1, center: 9.5 })
     expect(day11Year).toEqual({ x: 10, width: 1, center: 10.5 })
 
     // Milestones stay centered on their exact fractional day box and return null outside the range.
     expect(
-      milestoneRect(d(2026, 11, 30), rangeStart, rangeEnd, 'day'),
+      milestoneRect(
+        d(2026, 11, 30),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
     ).toBeNull()
-    expect(milestoneRect(d(2027, 1, 1), rangeStart, rangeEnd, 'day')).toBeNull()
-    expect(milestoneRect(d(2026, 12, 10), rangeStart, rangeEnd, 'day')).toEqual(
-      { x: 360, width: 40, center: 380 },
+    expect(
+      milestoneRect(d(2027, 1, 1), rangeStart, rangeEnd, scaleDayWidth('day')),
+    ).toBeNull()
+    expect(
+      milestoneRect(
+        d(2026, 12, 10),
+        rangeStart,
+        rangeEnd,
+        scaleDayWidth('day'),
+      ),
+    ).toEqual({ x: 360, width: 40, center: 380 })
+    const m20 = milestoneRect(
+      d(2026, 12, 21),
+      rangeStart,
+      rangeEnd,
+      scaleDayWidth('year'),
     )
-    const m20 = milestoneRect(d(2026, 12, 21), rangeStart, rangeEnd, 'year')
-    const m21 = milestoneRect(d(2026, 12, 22), rangeStart, rangeEnd, 'year')
+    const m21 = milestoneRect(
+      d(2026, 12, 22),
+      rangeStart,
+      rangeEnd,
+      scaleDayWidth('year'),
+    )
     expect(m20).toEqual({ x: 20, width: 1, center: 20.5 })
     expect(m21).toEqual({ x: 21, width: 1, center: 21.5 })
     // Separate hit regions center on the fractional date and clamp cleanly inside [0, totalWidth].
@@ -231,7 +290,7 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       d(2026, 12, 1),
       rangeStart,
       rangeEnd,
-      'year',
+      scaleDayWidth('year'),
     )
     expect(edgeMilestone).toEqual({ x: 0, width: 1, center: 0.5 })
     if (!edgeMilestone) throw Error('Expected edge milestone')
@@ -247,11 +306,15 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
     })
 
     // Today line midpoint and out-of-range null check.
-    expect(todayLineX(d(2026, 12, 18), rangeStart, rangeEnd, 'day')).toBe(
-      17 * 40 + 20,
-    )
-    expect(todayLineX(d(2026, 11, 30), rangeStart, rangeEnd, 'day')).toBeNull()
-    expect(todayLineX(d(2027, 1, 1), rangeStart, rangeEnd, 'day')).toBeNull()
+    expect(
+      todayLineX(d(2026, 12, 18), rangeStart, rangeEnd, scaleDayWidth('day')),
+    ).toBe(17 * 40 + 20)
+    expect(
+      todayLineX(d(2026, 11, 30), rangeStart, rangeEnd, scaleDayWidth('day')),
+    ).toBeNull()
+    expect(
+      todayLineX(d(2027, 1, 1), rangeStart, rangeEnd, scaleDayWidth('day')),
+    ).toBeNull()
   })
 
   it('clamps visible upper-tier tick fragments so period labels stay in view until displaced', () => {
@@ -272,33 +335,53 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
     const today = d(2026, 12, 18)
 
     for (const scale of timelineScales) {
-      const total = totalTimelineWidth(start, end, scale)
-      const { upper, lower } = generateTicks(
-        start,
-        end,
-        scale,
-        today,
-        isWeekend,
-      )
-      const units = scaleUnits(scale)
-      expect(upper.length).toBeGreaterThan(0)
-      expect(lower.length).toBeGreaterThan(0)
-      expect(upper.every((tick) => tick.unit === units.upper)).toBe(true)
-      expect(lower.every((tick) => tick.unit === units.lower)).toBe(true)
+      // Also stretched to a view of an odd width.
+      for (const width of [
+        scaleDayWidth(scale),
+        stretchedDayWidth(scale, start, end, 9973),
+      ]) {
+        const total = totalTimelineWidth(start, end, width)
+        const { upper, lower } = generateTicks(
+          start,
+          end,
+          scale,
+          width,
+          today,
+          isWeekend,
+        )
+        const units = scaleUnits(scale)
+        expect(upper.length).toBeGreaterThan(0)
+        expect(lower.length).toBeGreaterThan(0)
+        expect(upper.every((tick) => tick.unit === units.upper)).toBe(true)
+        expect(lower.every((tick) => tick.unit === units.lower)).toBe(true)
 
-      for (const tier of [upper, lower]) {
-        let cursorX = 0
-        let todayHits = 0
-        for (const tick of tier) {
-          expect(tick.x).toBe(cursorX)
-          expect(tick.width).toBeGreaterThan(0)
-          cursorX += tick.width
-          if (tick.isToday) todayHits++
+        for (const tier of [upper, lower]) {
+          let cursorX = 0
+          let todayHits = 0
+          for (const tick of tier) {
+            expect(tick.x).toBe(cursorX)
+            expect(tick.width).toBeGreaterThan(0)
+            cursorX += tick.width
+            if (tick.isToday) todayHits++
+          }
+          expect(cursorX).toBe(total)
+          expect(todayHits).toBe(1)
         }
-        expect(cursorX).toBe(total)
-        expect(todayHits).toBe(1)
       }
     }
+  })
+
+  it('stretches a short range over the view and keeps the scale of a long one', () => {
+    const end = d(2026, 12, 14)
+    const width = stretchedDayWidth('day', rangeStart, end, 1000)
+    expect(totalTimelineWidth(rangeStart, end, width)).toBe(1000)
+    // The edges stand on whole pixels and meet.
+    const first = barRect(rangeStart, d(2026, 12, 3), rangeStart, end, width)
+    const next = barRect(d(2026, 12, 4), end, rangeStart, end, width)
+    expect(first).toEqual({ x: 0, width: 214, center: 107 })
+    expect(next).toEqual({ x: 214, width: 786, center: 607 })
+    expect(stretchedDayWidth('week', rangeStart, rangeEnd, 600)).toBe(20)
+    expect(stretchedDayWidth('day', rangeStart, end, 0)).toBe(40)
   })
 
   it('shades holidays but no plain weekends below 4 px a day', () => {
@@ -306,6 +389,7 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       d(2026, 12, 14),
       d(2026, 12, 27),
       'week',
+      scaleDayWidth('week'),
       d(2026, 12, 18),
     )
     expect(lower).toHaveLength(2)
@@ -322,6 +406,7 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       d(2026, 12, 18),
       d(2026, 12, 27),
       'day',
+      scaleDayWidth('day'),
       calendar,
     )
     expect(daySpans.map((span) => span.start.day)).toEqual([19, 20, 23, 26, 27])
@@ -332,7 +417,13 @@ describe('scale conversion, clipping and two-tier header ticks', () => {
       start = d(2026, 12, 20),
       end = d(2026, 12, 27),
     ) =>
-      nonWorkingSpans(start, end, scale, isNonWorking).map((span) => ({
+      nonWorkingSpans(
+        start,
+        end,
+        scale,
+        scaleDayWidth(scale),
+        isNonWorking,
+      ).map((span) => ({
         start: span.start.day,
         end: span.end.day,
         x: span.x,
@@ -714,6 +805,7 @@ describe('APG timeline keyboard navigation, unloaded moves and wheel bridge', ()
     if (
       action === undefined ||
       action === 'open' ||
+      action === 'details' ||
       action === 'close' ||
       action.kind !== 'pending'
     )

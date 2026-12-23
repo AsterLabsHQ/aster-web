@@ -307,6 +307,8 @@ type TimelineBaseProps = {
   readonly formatCount: (count: number, capped: boolean) => string
   readonly formatClusterTitle: (count: number) => string
   readonly todayLabel: string
+  // Moves the range to today when it lies outside. Without it the button is off there.
+  readonly onShowToday?: (() => void) | undefined
   readonly emptyText: string
   readonly split: TimelineSplitConfig
   readonly toolbar?: ReactNode
@@ -316,6 +318,8 @@ type TimelineBaseProps = {
 export type TimelineItemProps<Row> = TimelineBaseProps &
   Pick<GridCommonProps<Row>, 'opened' | 'focusRef'> & {
     readonly rowKind: 'item'
+    // Opens the item of a row from its bar. Without it a press shows the card.
+    readonly onOpen?: ((id: string) => void) | undefined
     readonly dependencies?: readonly TimelineDependency[] | undefined
     readonly scheduling?: TimelineScheduling | undefined
     readonly getRow: (index: number) => TimelineItemRow | undefined

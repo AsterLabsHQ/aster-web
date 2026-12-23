@@ -1897,6 +1897,7 @@ export function TimelineBarPart({
   clusterOverlay,
   detail,
   onActivate,
+  onOpen,
 }: {
   linkHandle?: HandleActions | undefined
   linkStart?: StartLink
@@ -1935,6 +1936,8 @@ export function TimelineBarPart({
   clusterOverlay?: TimelineClusterOverlay | undefined
   detail?: TimelineCardPayload | undefined
   onActivate: () => void
+  // Opens the item itself. The card then shows on hover only.
+  onOpen?: (() => void) | undefined
 }) {
   const card = useContext(cardContext)
   if (!card) throw Error('TIMELINE_CARD_CONTEXT')
@@ -1969,7 +1972,15 @@ export function TimelineBarPart({
   function click(
     event: Parameters<NonNullable<BasePopover.Trigger.Props['onClick']>>[0],
   ) {
-    if (blocked || dragging) event.preventBaseUIHandler()
+    if (blocked || dragging) {
+      event.preventBaseUIHandler()
+      return
+    }
+    if (!onOpen) return
+    event.preventBaseUIHandler()
+    // Resting on the pressed bar must not lay the card over the opened item.
+    card?.setPressed(event.currentTarget)
+    onOpen()
   }
   function move(event: PointerEvent<HTMLElement>) {
     if (!blocked && !dragging && event.buttons === 0) {

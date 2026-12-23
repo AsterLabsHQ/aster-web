@@ -21,7 +21,7 @@ const date = (day: number) => ({ year: 2026, month: 6, day })
 const layout = {
   rangeStart: date(2),
   rangeEnd: date(21),
-  scale: 'month',
+  dayWidth: 10,
   barHeight: 28,
   diamondSize: 12,
   row: (n: number) => ({ start: n * 40, size: 40 }),

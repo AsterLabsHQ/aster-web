@@ -14,7 +14,6 @@ import {
   hitRegion,
   type BarGeometry,
   type HitGeometry,
-  type TimelineScale,
 } from './scale'
 import { displayedDates, type proposalDates } from './schedule'
 import type {
@@ -93,18 +92,18 @@ export function computeBarGeometry(
   bar: TimelineBar,
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
 ): BarGeometry | null {
   if (bar.milestone === true)
-    return milestoneRect(bar.start, rangeStart, rangeEnd, scale)
-  return barRect(bar.start, bar.end, rangeStart, rangeEnd, scale)
+    return milestoneRect(bar.start, rangeStart, rangeEnd, dayWidth)
+  return barRect(bar.start, bar.end, rangeStart, rangeEnd, dayWidth)
 }
 
 export function layoutLane(
   row: TimelineLaneRow,
   rangeStart: CalendarDate,
   rangeEnd: CalendarDate,
-  scale: TimelineScale,
+  dayWidth: number,
   hitSpanWidth: number,
   laneMetrics: MeasuredLaneMetrics,
 ): MountedLaneLayout {
@@ -120,7 +119,7 @@ export function layoutLane(
       entry.item.bar,
       rangeStart,
       rangeEnd,
-      scale,
+      dayWidth,
     )
     if (paint === null) continue
     const hit = hitRegion(paint, hitSpanWidth)

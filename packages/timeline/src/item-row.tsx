@@ -28,7 +28,7 @@ import {
   type Preview,
 } from './bar-layout'
 import { itemBarY } from './packing'
-import { hitRegion, type TimelineScale } from './scale'
+import { hitRegion } from './scale'
 import { scheduleZones } from './schedule'
 import { ScheduleItem, type ScheduleSession } from './schedule-session'
 import { LinkItem, type LinkRole, type useLinkSession } from './link-session'
@@ -88,9 +88,10 @@ type Props = {
   visibleSpan: Span
   formatCount: TimelineItemProps<never>['formatCount']
   selectBar: (index: number, bar: LayoutBar) => void
+  openItem: ((id: string) => void) | undefined
   rangeStart: CalendarDate
   rangeEnd: CalendarDate
-  scale: TimelineScale
+  dayWidth: number
   rowHeight: number
   barHeight: number
   canvasWidth: number
@@ -132,9 +133,10 @@ export const ItemRow = memo(function ItemRow({
   visibleSpan,
   formatCount,
   selectBar,
+  openItem,
   rangeStart,
   rangeEnd,
-  scale,
+  dayWidth,
   rowHeight,
   barHeight,
   canvasWidth,
@@ -193,13 +195,16 @@ export const ItemRow = memo(function ItemRow({
     const draft = snapshot?.drag?.draft
     const barActive = isActiveRow && activeId === bar.id
     const displayed = shownBar(bar, proposed, draft)
-    const paint = computeBarGeometry(displayed, rangeStart, rangeEnd, scale)
+    const paint = computeBarGeometry(displayed, rangeStart, rangeEnd, dayWidth)
     const hit =
       paint !== null ? hitRegion(paint, Math.max(canvasWidth, 1)) : null
     const barVisible =
       hit !== null &&
       visibleSpan !== null &&
       isRectInSpan(hit, visibleSpan, barActive)
+    function open() {
+      if (row) openItem?.(row.id)
+    }
     function activateItemBar() {
       const clipped = clipBarsForLayout([displayed], rangeStart, rangeEnd).at(0)
       if (clipped !== undefined) selectBar(index, clipped)
@@ -218,7 +223,7 @@ export const ItemRow = memo(function ItemRow({
 
     const old =
       draft || proposed.has(bar.id)
-        ? computeBarGeometry(bar, rangeStart, rangeEnd, scale)
+        ? computeBarGeometry(bar, rangeStart, rangeEnd, dayWidth)
         : null
     const outline = old && (
       <TimelineOldBar
@@ -246,7 +251,7 @@ export const ItemRow = memo(function ItemRow({
         resultKey,
         bar.id,
         rangeKey,
-        scale,
+        dayWidth,
         rowHeight,
         barHeight,
         formatCalendarDate(bar.start),
@@ -348,6 +353,7 @@ export const ItemRow = memo(function ItemRow({
             submit,
           )}
           onActivate={activateItemBar}
+          onOpen={openItem && open}
         />
       </>
     )

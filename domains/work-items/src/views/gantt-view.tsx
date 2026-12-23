@@ -188,6 +188,7 @@ export default function GanttView({ context: props }: ViewProps) {
       layoutRevision={rows.revision}
       onRangeChange={rows.onRangeChange}
       getRow={row}
+      onOpen={props.onOpen}
       opened={
         opened === undefined || index === undefined
           ? undefined

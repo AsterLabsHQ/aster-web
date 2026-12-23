@@ -85,6 +85,7 @@ import {
 } from './packing'
 import {
   generateTicks,
+  stretchedDayWidth,
   hitRegion,
   nonWorkingSpans,
   todayLineX,
@@ -518,6 +519,16 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
   useEffect(() => {
     if (ready) reportRange(start, end)
   }, [start, end, ready, resultKey])
+  const handleProbe = useObservedRef<HTMLDivElement>()
+  const handleSize = useRect(handleProbe.node)
+  const handleSpace = props.scheduling?.links ? handleSize.height : 0
+  const horizontalViewportWidth = showTimeline ? viewportRect.width : 0
+  const dayWidth = stretchedDayWidth(
+    scale,
+    rangeStart,
+    rangeEnd,
+    horizontalViewportWidth - handleSpace,
+  )
   const ticks = useMemo(
     () =>
       showTimeline
@@ -525,31 +536,34 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
             rangeStart,
             rangeEnd,
             scale,
+            dayWidth,
             today,
             calendar.isNonWorking,
           )
         : { upper: [], lower: [] },
-    [showTimeline, rangeStart, rangeEnd, scale, today, calendar],
+    [showTimeline, rangeStart, rangeEnd, scale, dayWidth, today, calendar],
   )
   const nonWorking = useMemo(
     () =>
       showTimeline
-        ? nonWorkingSpans(rangeStart, rangeEnd, scale, calendar.isNonWorking)
+        ? nonWorkingSpans(
+            rangeStart,
+            rangeEnd,
+            scale,
+            dayWidth,
+            calendar.isNonWorking,
+          )
         : [],
-    [showTimeline, rangeStart, rangeEnd, scale, calendar],
+    [showTimeline, rangeStart, rangeEnd, scale, dayWidth, calendar],
   )
-  const handleProbe = useObservedRef<HTMLDivElement>()
-  const handleSize = useRect(handleProbe.node)
-  const handleSpace = props.scheduling?.links ? handleSize.height : 0
   const timeWidth = showTimeline
-    ? totalTimelineWidth(rangeStart, rangeEnd, scale)
+    ? totalTimelineWidth(rangeStart, rangeEnd, dayWidth)
     : 0
-  const horizontalViewportWidth = showTimeline ? viewportRect.width : 0
   const canvasWidth = showTimeline
     ? Math.max(horizontalViewportWidth, timeWidth + handleSpace)
     : 0
   const todayX = showTimeline
-    ? todayLineX(today, rangeStart, rangeEnd, scale)
+    ? todayLineX(today, rangeStart, rangeEnd, dayWidth)
     : null
   const estimateTickWidth = useCallback(
     (index: number) => {
@@ -606,13 +620,21 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
             row,
             rangeStart,
             rangeEnd,
-            scale,
+            dayWidth,
             Math.max(canvasWidth, timeWidth, 1),
             laneMetrics,
           )
         : row
     },
-    [getRow, rangeStart, rangeEnd, scale, canvasWidth, timeWidth, laneMetrics],
+    [
+      getRow,
+      rangeStart,
+      rangeEnd,
+      dayWidth,
+      canvasWidth,
+      timeWidth,
+      laneMetrics,
+    ],
   )
   const mountedRows = useMountedRows(
     showTimeline && verticalMetricsReady ? vertical.view.items : noRows,
@@ -789,6 +811,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     handleProbe,
     handleOffset: handleSize.width,
     canvasWidth,
+    dayWidth,
     todayX,
     visibleSpan,
     upperTicks: ticks.upper,
@@ -820,7 +843,7 @@ type DependencyLayerProps = {
   height: number
   rangeStart: CalendarDate
   rangeEnd: CalendarDate
-  scale: TimelineScale
+  dayWidth: number
   barHeight: number
   diamondSize: number
   canvasWidth: number
@@ -836,7 +859,7 @@ function routeLines({
   origin,
   rangeStart,
   rangeEnd,
-  scale,
+  dayWidth,
   barHeight,
   diamondSize,
 }: Omit<
@@ -860,7 +883,7 @@ function routeLines({
     if (!item) throw Error('TIMELINE_DEPENDENCY_ROW')
     return { start: item.start - origin, size: item.size }
   }
-  const layout = { rangeStart, rangeEnd, scale, barHeight, diamondSize, row }
+  const layout = { rangeStart, rangeEnd, dayWidth, barHeight, diamondSize, row }
   function path(line: (typeof selected)[number]) {
     const highlighted =
       line.proposed === true ||
@@ -899,7 +922,7 @@ const DependencyLayer = memo(function DependencyLayer({
   height,
   rangeStart,
   rangeEnd,
-  scale,
+  dayWidth,
   barHeight,
   diamondSize,
   canvasWidth,
@@ -923,7 +946,7 @@ const DependencyLayer = memo(function DependencyLayer({
       origin,
       rangeStart,
       rangeEnd,
-      scale,
+      dayWidth,
       barHeight,
       diamondSize,
     })
@@ -1020,6 +1043,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     handleProbe,
     handleOffset,
     canvasWidth,
+    dayWidth,
     todayX,
     visibleSpan,
     upperTicks,
@@ -1129,7 +1153,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       x,
       y,
       offset,
-      scale,
+      dayWidth,
       calendar,
       rangeStart,
       rangeEnd,
@@ -1171,7 +1195,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       canvasWidth,
       rangeStart,
       rangeEnd,
-      scale,
+      dayWidth,
       barHeight,
       diamondSize,
       handleOffset,
@@ -1235,7 +1259,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         height={height}
         rangeStart={rangeStart}
         rangeEnd={rangeEnd}
-        scale={scale}
+        dayWidth={dayWidth}
         barHeight={barHeight}
         diamondSize={diamondSize}
         canvasWidth={canvasWidth}
@@ -1280,7 +1304,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       shownBar(bar, proposed, session.read().drag?.draft),
       rangeStart,
       rangeEnd,
-      scale,
+      dayWidth,
     )
     if (paint === null) return
     const hit = hitRegion(paint, Math.max(canvasWidth, 1))
@@ -1478,6 +1502,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     )
   }
   function scrollToToday() {
+    if (todayX === null) {
+      props.onShowToday?.()
+      return
+    }
     showToday(1 / 2, reducedMotion ? 'auto' : 'smooth')
   }
   // Most of the first view shows what comes next.
@@ -1494,6 +1522,11 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   useLayoutEffect(() => {
     if (measured) startAtToday()
   }, [measured, scale, rangeKey])
+  const openItem = props.rowKind === 'item' ? props.onOpen : undefined
+  function openRow(id: string) {
+    card.closeWithoutRestore()
+    openItem?.(id)
+  }
   function onTimelineKey(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget) return
     if (linking.session.read()) {
@@ -1565,7 +1598,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       card.close()
       return
     }
-    if (action === 'open') {
+    if (action === 'open' && openItem) {
+      const id = getRowIdentity(props, activeRow)?.id
+      if (id !== undefined) openRow(id)
+      return
+    }
+    if (action === 'open' || action === 'details') {
       if (activeRow >= 0 && activeBar !== undefined) {
         revealBar(activeRow, activeBar)
         card.open(
@@ -1625,7 +1663,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     }
     revealTracker.mark(revealReady, revealKey(rowIndex, member.bar.id))
     if (!showTimeline || horizontalViewportWidth <= 0) return
-    const paint = computeBarGeometry(member.bar, rangeStart, rangeEnd, scale)
+    const paint = computeBarGeometry(member.bar, rangeStart, rangeEnd, dayWidth)
     if (paint === null) return
     const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
     const rawTarget =
@@ -1636,6 +1674,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     horizontal.axis.scrollToOffset(target, reducedMotion ? 'auto' : 'smooth')
   }
   const onSelect = useRowEvent(selectBar)
+  const onOpenRow = useRowEvent(openRow)
   const onSelectCluster = useRowEvent(selectCluster)
   const onPicker = useRowEvent(startPicker)
   const onSubmit = useRowEvent(submit)
@@ -1724,6 +1763,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               opened={current}
               {...common}
               row={row?.kind === 'lane' ? undefined : row}
+              openItem={openItem && onOpenRow}
               measureElement={
                 mode === 'timeline' || splitCollapsed
                   ? vertical.axis.measureElement
@@ -1731,7 +1771,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               }
               rangeStart={rangeStart}
               rangeEnd={rangeEnd}
-              scale={scale}
+              dayWidth={dayWidth}
               rowHeight={rowHeight}
               barHeight={barHeight}
               canvasWidth={canvasWidth}
@@ -2049,7 +2089,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               variant="outline"
               size="sm"
               icon="Calendar"
-              disabled={todayX === null}
+              disabled={todayX === null && props.onShowToday === undefined}
               onClick={scrollToToday}
             >
               {todayLabel}

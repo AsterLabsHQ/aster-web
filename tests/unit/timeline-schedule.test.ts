@@ -184,7 +184,7 @@ describe('pointer schedule', () => {
     x: 74,
     y: 10,
     offset: 50,
-    scale: 'day',
+    dayWidth: 40,
     calendar,
     rangeStart: date(1),
     rangeEnd: date(20),
@@ -217,7 +217,7 @@ describe('pointer schedule', () => {
     const width = scaleDayWidth(scale)
     const pointer = {
       ...move,
-      scale,
+      dayWidth: width,
       x: press.x + width,
       y: 15,
       offset: press.offset + width,
