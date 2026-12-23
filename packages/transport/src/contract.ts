@@ -33,6 +33,15 @@ export interface components {
     }
     /** Format: int64 */
     BusinessLineDirectoryRevision: number
+    /** @description A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line. */
+    BusinessLineFilter: {
+      /** @default false */
+      includeDescendants: boolean
+      /** @default false */
+      includeUnassigned: boolean
+      lineIds?: components['schemas']['Id'][]
+      routingKeys?: components['schemas']['Id'][]
+    }
     CompoundFieldChild: {
       /** @description Reference links shown with the child field when the caller may read the containing compound field. */
       helpLinks?: components['schemas']['FieldHelpLinks']
@@ -183,6 +192,21 @@ export interface components {
       | 'compound'
       | 'formula'
     FieldOption: {
+      /**
+       * @description A named color, so that every client can pick shades that fit its theme. Absent when no color was chosen.
+       * @enum {string}
+       */
+      color?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
       id: components['schemas']['Id']
       label: string
     }
@@ -503,15 +527,25 @@ export interface components {
       recordId: components['schemas']['WorkItemId']
       recordTitle: string
       recordTypeId: components['schemas']['Id']
+      recordTypeName: string
       /** @enum {string} */
       scheduleStatus: 'scheduled' | 'incomplete' | 'unscheduled'
       /** @description Authorized components of the workload. A node may have multiple schedule components with different dates. */
       segments: components['schemas']['PanoramaWorkloadTimelineSegment'][]
       status: string
+      /**
+       * @description Category of the status. For a node, completed and skipped are done, active is in_progress, and the others are todo.
+       * @enum {string}
+       */
+      statusCategory: 'todo' | 'in_progress' | 'done'
+      /** @description Name of the status in the workflow of the work item. Omitted for a node, whose status is inactive, waiting, active, completed or skipped. */
+      statusName?: string
     }
     PanoramaWorkloadTimelineMember: {
       /** @description Decimal total of known planned minutes in the filtered window. Omitted when no item has a known allocation. */
       allocatedMinutes?: string
+      /** @description The same planned minutes for each date of days, in the same order, rounded to whole minutes. Compare them with availableMinutes to find an overload. Omitted when no item has a known allocation. */
+      dailyMinutes?: number[]
       incompleteCount: number
       memberId: components['schemas']['Id']
       /** @description Current display name of this authorized workload participant. */
@@ -885,6 +919,8 @@ export interface components {
         }
     ProjectMember: {
       id: components['schemas']['Id']
+      /** @enum {string} */
+      kind: 'human' | 'agent'
       name: string
       role: components['schemas']['ProjectRole']
     }
@@ -1245,6 +1281,8 @@ export interface components {
       rootSort?: components['schemas']['RecordTreeSort']
       treeId: components['schemas']['Id']
     }
+    /** @description Opaque revision of the caller's readable view settings and active fixed members. */
+    ProjectViewReadRevision: string
     ProjectWorkflow: {
       id: components['schemas']['Id']
       /** @description May be empty while editing. Publication requires an initial status. */
@@ -1420,7 +1458,7 @@ export interface components {
       /** Format: date-time */
       updatedAt: string
     }
-    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. */
+    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. The server does not read mentions from the text, and it notifies only the listed members. */
     RecordCommentBody: string
     /**
      * Format: uuid
@@ -1617,7 +1655,7 @@ export interface components {
       actor: components['schemas']['RecordHistoryActor']
       /** @description Exact changes recorded with this event. An accepted review vote records one personal opinion change on work_item.node_confirmed, including the vote that completes the node. Opinion history and override reasons are only visible to the author and administrators with access to this work item. Older audit entries may omit this property. */
       changes?: components['schemas']['RecordHistoryChange'][]
-      /** @description Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
+      /** @description Event-specific details. The response has no names for the IDs in it. work_item.created has typeId, ownerId (empty without a task owner, absent when the owner is hidden) and, when set, workflowId, businessLineId, displayCode, origin (import) and importId. work_item.updated has titleChanged and fieldIds. work_item.status_changed has the status IDs previousStatus and status. work_item.schedule_changed has previousSchedule and schedule, each null or an object with startDate, dueDate and estimateMinutes. work_item.assignees_changed has previousAssigneeIds and assigneeIds. work_item.roles_changed has roleIds, and work_item.role_appearance_changed has activatedRoleIds and deactivatedRoleIds. work_item.business_line_changed has previousBusinessLineId and businessLineId, null when unset. work_item.archived has archivedAt, work_item.restored previousArchivedAt, work_item.deleted deletedAt and work_item.recovered previousDeletedAt. work_item.workflow_migrated has previousWorkflowId, workflowId, previousStatus, status, previousProjectRevision and projectRevision. work_item.linked and work_item.unlinked have relationId, sourceId and targetId. work_item.comment_created, comment_updated and comment_deleted have recordId, commentId and commentRevision. work_item.plan_baseline_created and plan_baseline_deleted have baselineId. The node events node_activated, node_confirmed, node_completed and node_returned have nodeId, attempt and workflowId. node_confirmed adds completed and may add conclusionId and conclusionRevised, both only for the voter and administrators, and conclusionBlocked. node_completed adds selectedSuccessorIds and may add confirmationOverridden, completionTrigger (deliverables), conclusionId, conclusionOutcome (passed, failed or neutral) and conclusionSource (single, rule, independent or override). node_returned adds targetNodeId and targetAttempt and may add delegated. node_assignees_changed has nodeId and workflowId. review_element_added and review_element_trimmed have workflowId, nodeId and deliverableId, and review_issue_raised has workflowId, nodeId and issueRecordId. Other event types, such as work_item.comment_mentioned, may have no details. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
       data: Record<string, unknown>
       id: components['schemas']['Id']
       /** Format: date-time */
@@ -1634,6 +1672,33 @@ export interface components {
       conclusionId: components['schemas']['Id']
     }
     /**
+     * @description One sort key: a custom field or a built-in property. Custom fields need one
+     *     effective work item type and a text, url, number, percentage, date, date_range,
+     *     boolean, select or member kind. Formula fields use formulaSort. Options follow
+     *     their configured order, members their display name, date ranges their start and
+     *     then their end, and false comes before true. Text is lowercased and compared by
+     *     the byte order of its first 128 characters. A value that is missing, empty or not
+     *     readable by the caller sorts last in both directions.
+     */
+    RecordQueryFieldSort: {
+      /** @enum {string} */
+      direction: 'asc' | 'desc'
+      fieldId?: components['schemas']['Id']
+      /**
+       * @description number is the project-local work item number. status follows todo, in_progress and done, then the order in the work item's workflow. start_date and due_date are the planned dates. manual is the project's saved order, which rankRecords changes; new items come last in it.
+       * @enum {string}
+       */
+      property?:
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'created_at'
+        | 'updated_at'
+        | 'start_date'
+        | 'due_date'
+        | 'manual'
+    }
+    /**
      * @description One leaf or one nonempty logical group. At most four levels and 32 nodes.
      *     Field predicates require exactly one effective type. Record queries and
      *     query exports accept formula leaves with numeric, boolean, text, or date
@@ -1641,13 +1706,21 @@ export interface components {
      *     predicates only consider results the caller is authorized to read. The
      *     is_empty operator matches an authorized empty result, including an empty
      *     string from a readable text formula.
+     *     Record queries, query exports and saved project views accept includeCurrentMember
+     *     and relativeDate. Other filters reject them. Detail form, panorama column
+     *     and metric filters also reject any_of, none_of, all_of, not_contains and within.
      */
     RecordQueryFilter: {
       all?: components['schemas']['RecordQueryFilter'][]
       any?: components['schemas']['RecordQueryFilter'][]
       fieldId?: components['schemas']['Id']
       /**
-       * @description Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne.
+       * @description Adds the calling member to the list of any_of, none_of or all_of on a member field, so a shared view follows its viewer. value can then be omitted. Applications have no current member and cannot use it.
+       * @constant
+       */
+      includeCurrentMember?: true
+      /**
+       * @description Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne. any_of and none_of take a list of option IDs, member IDs or tag labels for select, member and multi-value fields. all_of takes the same list for multi-value fields. not_contains is the opposite of contains. none_of and not_contains also match missing values. within matches a calendar date in a range that includes both ends, and a date range that shares at least one day with it.
        * @enum {string}
        */
       operator?:
@@ -1660,6 +1733,13 @@ export interface components {
         | 'contains'
         | 'is_empty'
         | 'is_set'
+        | 'any_of'
+        | 'none_of'
+        | 'all_of'
+        | 'not_contains'
+        | 'within'
+      /** @description Replaces value for lt, lte, gt, gte and within on a date field, and for within on a date range field. lt and gte compare with the first day of the range, lte and gt with the last day. */
+      relativeDate?: components['schemas']['RelativeDateRange']
       /** @description Omit for is_empty and is_set. Attachments and compound fields support only these two operators. Multi-value contains takes one option ID, member ID or tag label. Equality of array values includes their order. Use an exact JSON number when comparing numeric formula results. Projected numeric formula values are returned as decimal strings. */
       value?: components['schemas']['FieldValue']
     }
@@ -1669,6 +1749,94 @@ export interface components {
       direction: 'asc' | 'desc'
       fieldId: components['schemas']['Id']
     }
+    /**
+     * @description Formula predicates and formulaSort require a single effective type, which
+     *     can come from the query or the selected saved view. When using a formula
+     *     predicate or formulaSort, the service computes values for at most 2000
+     *     visible candidates after applying eligible stored-field filters. Encoded
+     *     formula operands are limited to 16 MiB in total. Exceeding either limit
+     *     returns formula_query_limit with HTTP 400. Use ordinary criteria such as
+     *     dates, status, title, or other stored fields to narrow the query.
+     */
+    RecordQueryInput: {
+      assigneeId?: components['schemas']['Id']
+      /** @description Intersects any exact businessLineId and saved-view filters. */
+      businessLineFilter?: components['schemas']['BusinessLineFilter']
+      /** @description Exact business line ID, including retired lines. */
+      businessLineId?: components['schemas']['Id']
+      /** @description Use the same filters and sort as the previous page. Changes to the project configuration or saved view return stale_query_cursor. A business line directory revision change also expires cursors for routing-key or descendant filters. Changes to the ordered formula result set may also make a cursor stale. */
+      cursor?: string
+      /** @description Exact, case-sensitive match for an active work item in this project. Combined with the other filters and current visibility. */
+      displayCode?: components['schemas']['RecordDisplayCode']
+      /** @description Optional field projection, including an empty list. Omission uses the view's columns if present, or all readable fields. */
+      fieldIds?: components['schemas']['Id'][]
+      /** @description Sort by up to three keys. The first key decides first. Equal keys use descending creation time and work item ID. */
+      fieldSorts?: components['schemas']['RecordQueryFieldSort'][]
+      filter?: components['schemas']['RecordQueryFilter']
+      /** @description Explicit sort by a formula field for this query. */
+      formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      /** @description Filter by whether the work item's pinned workflow differs from the current published definition. Omit to include both. */
+      hasNewWorkflowVersion?: boolean
+      /**
+       * @description Also count every work item that matches this query. The count can take longer than the page, so request it separately when the first page must be fast.
+       * @default false
+       */
+      includeTotal: boolean
+      /** @default 50 */
+      limit: number
+      /** @description Start at this position of the result, counted from 0, for a list that scrolls to any row. The page has no nextCursor. Rows can shift between two requests when others change the project; a cursor has no such gaps. */
+      offset?: number
+      /** @description Also return the position of this work item in the result. The page starts at offset, or at 0 without one, and has no nextCursor. */
+      positionOf?: components['schemas']['WorkItemId']
+      search?: string
+      /** @description When there is no explicit sort, use the saved view's ordering or created_desc. */
+      sort?: components['schemas']['RecordQuerySort']
+      statusIds?: components['schemas']['Id'][]
+      typeIds?: components['schemas']['Id'][]
+      /**
+       * @description Only work items without assignees.
+       * @constant
+       */
+      unassigned?: true
+      /** @description Member-only saved view. For fixed scope, query and query export include only current active, readable work items in the saved membership. Explicit filters narrow the saved view further. */
+      viewId?: components['schemas']['Id']
+    }
+    RecordQueryItemFields: {
+      assigneeIds: components['schemas']['Id'][]
+      /** @description Assigned business line ID, when present. */
+      businessLineId?: components['schemas']['Id']
+      /** @description The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands. */
+      canEdit: boolean
+      /**
+       * Format: int64
+       * @description Number of active direct children visible to the caller. Present in project and cross-project work item queries.
+       */
+      readonly childCount?: number
+      /** Format: date-time */
+      createdAt: string
+      /** @description Assigned project-local work item code, when available in this projection. */
+      readonly displayCode?: components['schemas']['RecordDisplayCode']
+      /** @description Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition. */
+      readonly hasNewWorkflowVersion?: boolean
+      id: components['schemas']['WorkItemId']
+      parent?: components['schemas']['RecordHierarchyParent']
+      status: components['schemas']['RecordStatus']
+      title: string
+      typeId: components['schemas']['Id']
+      values: components['schemas']['Values']
+    }
+    RecordQueryPage: {
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemQuerySnapshot'][]
+      nextCursor?: string
+      /** @description Where the item named by positionOf stands in the whole result, counted from 0 in the same snapshot as items. Absent when the item does not match the query or the caller cannot see it. */
+      position?: number
+      /** @description Present when includeTotal is true. The number of matching work items visible to the caller across all pages, counted in the same snapshot as items. */
+      total?: number
+      viewRevision?: components['schemas']['ProjectViewReadRevision']
+    }
+    /** @enum {string} */
+    RecordQuerySort: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
     /**
      * @description One logical column condition or one nonempty group, up to four levels and 32 nodes. A condition
      *     can only match a readable mapped value. The is_empty operator also matches a readable but
@@ -1789,6 +1957,17 @@ export interface components {
       targetMax?: number
       targetOptionId?: components['schemas']['Id']
       targetTypeId: components['schemas']['Id']
+    }
+    /**
+     * @description Whole days, weeks or months counted from today, both ends included. Today follows the base time zone of the project's space. Weeks start on Monday.
+     *     For example, day -6 to 0 is the last seven days, week 0 to 0 is this week, and month -1 to -1 is last month.
+     */
+    RelativeDateRange: {
+      from: number
+      /** @description At least from. */
+      to: number
+      /** @enum {string} */
+      unit: 'day' | 'week' | 'month'
     }
     /** Format: int64 */
     Revision: number
@@ -2023,6 +2202,9 @@ export interface components {
       /** @description Bound roles whose active assignees are eligible for this schedule. */
       roleIds: components['schemas']['Id'][]
     }
+    WorkItemQuerySnapshot: components['schemas']['RecordQueryItemFields'] & {
+      revision: components['schemas']['WorkItemRevision']
+    }
     WorkItemRelatedParticipant: {
       /**
        * @description Direction from the work item being protected to the related work item.
@@ -2111,6 +2293,8 @@ export interface components {
       dateRange: components['schemas']['PanoramaWorkloadTimelineDateRange']
       /** @description All calendar dates in the requested range in ascending order. */
       days: {
+        /** @description Minutes that one person can work on this date: the standard daily minutes of the tenant calendar on a workday, otherwise 0. It is the same for everyone, because personal leave is not recorded. */
+        availableMinutes: number
         /** Format: date */
         date: string
         working: boolean
@@ -2159,6 +2343,13 @@ export interface components {
       headers: Record<string, unknown>
       content: {
         'application/json': components['schemas']['RecordForm']
+      }
+    }
+    /** @description Permission-projected work items and a cursor scoped to the caller and query. */
+    RecordQueryResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['RecordQueryPage']
       }
     }
     /** @description The bearer credential is required or invalid. */
@@ -2391,6 +2582,30 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  queryRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordQueryInput']
+      }
+    }
+    responses: {
+      200: components['responses']['RecordQueryResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

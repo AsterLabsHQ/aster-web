@@ -60,26 +60,6 @@ const module: z.ZodMiniType<Module> = z.object({
   ),
   hidden: z.exactOptional(z.boolean()),
 })
-const recordType: z.ZodMiniType<
-  Pick<Schemas['RecordType'], 'id' | 'name' | 'isTask' | 'overallSchedule'>
-> = z.object({
-  id,
-  name: z.string().check(z.minLength(1)),
-  isTask: z.boolean(),
-  overallSchedule: z.exactOptional(
-    z.object({
-      dateRangeFieldId: id,
-      estimateFieldId: id,
-      roleIds: z.array(id),
-    }),
-  ),
-})
-const workspace = z.object({
-  project,
-  role: z.enum(['admin', 'editor', 'viewer']),
-  types: z.array(recordType),
-  modules: z.array(module),
-})
 const projectMember: z.ZodMiniType<
   Pick<Schemas['ProjectMember'], 'id' | 'name'>
 > = z.object({ id, name: z.string() })
@@ -138,6 +118,45 @@ const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
   { readOnly: z.boolean() },
 )
 const transition = z.object({ from: id, to: id })
+type Workflow = {
+  statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
+  transitions: Schemas['WorkflowTransition'][]
+}
+const workflow: z.ZodMiniType<Workflow> = z.object({
+  statuses: z.array(
+    z.object({
+      id,
+      name: z.string().check(z.minLength(1)),
+      category: z.enum(['todo', 'in_progress', 'done']),
+    }),
+  ),
+  transitions: z.array(transition),
+})
+const recordType: z.ZodMiniType<
+  Pick<Schemas['RecordType'], 'id' | 'name' | 'isTask' | 'overallSchedule'> & {
+    fields: FormField[]
+    workflow?: Workflow
+  }
+> = z.object({
+  id,
+  name: z.string().check(z.minLength(1)),
+  isTask: z.boolean(),
+  overallSchedule: z.exactOptional(
+    z.object({
+      dateRangeFieldId: id,
+      estimateFieldId: id,
+      roleIds: z.array(id),
+    }),
+  ),
+  fields: z.array(stepField),
+  workflow: z.exactOptional(workflow),
+})
+const workspace = z.object({
+  project,
+  role: z.enum(['admin', 'editor', 'viewer']),
+  types: z.array(recordType),
+  modules: z.array(module),
+})
 const record: z.ZodMiniType<
   Pick<
     Schemas['WorkItemSnapshot'],
@@ -152,10 +171,7 @@ const record: z.ZodMiniType<
     | 'hasNodeFlow'
     | 'revision'
   > & {
-    workflow?: {
-      statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
-      transitions: Schemas['WorkflowTransition'][]
-    }
+    workflow?: Workflow
     flowTransitions?: (Schemas['WorkflowTransition'] & {
       form?: { name: string; fields: FormField[] }
     })[]
@@ -176,18 +192,7 @@ const record: z.ZodMiniType<
   ),
   assigneeIds: z.array(id),
   hasNodeFlow: z.exactOptional(z.boolean()),
-  workflow: z.exactOptional(
-    z.object({
-      statuses: z.array(
-        z.object({
-          id,
-          name: z.string().check(z.minLength(1)),
-          category: z.enum(['todo', 'in_progress', 'done']),
-        }),
-      ),
-      transitions: z.array(transition),
-    }),
-  ),
+  workflow: z.exactOptional(workflow),
   flowTransitions: z.exactOptional(
     z.array(
       z.extend(transition, {
@@ -198,6 +203,36 @@ const record: z.ZodMiniType<
     ),
   ),
   revision: recordRevision,
+})
+const count = z.int().check(z.nonnegative())
+const recordRow: z.ZodMiniType<
+  Pick<
+    Schemas['WorkItemQuerySnapshot'],
+    | 'id'
+    | 'displayCode'
+    | 'typeId'
+    | 'title'
+    | 'status'
+    | 'values'
+    | 'assigneeIds'
+    | 'canEdit'
+    | 'revision'
+  >
+> = z.object({
+  id: recordId,
+  displayCode: z.exactOptional(z.string().check(z.minLength(1))),
+  typeId: id,
+  title: z.string().check(z.minLength(1)),
+  status: id,
+  values: z.record(id, fieldValue),
+  assigneeIds: z.array(id),
+  canEdit: z.boolean(),
+  revision: recordRevision,
+})
+const recordPage = z.object({
+  items: z.array(recordRow),
+  total: z.exactOptional(count),
+  position: z.exactOptional(count),
 })
 const recordForm = z.object({ typeId: id, fields: z.array(formField) })
 const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
@@ -246,7 +281,6 @@ const historyPage = z.object({
 const spaceMembers = z.object({ items: z.array(projectMember) })
 // Minutes as a decimal number.
 const minutes = z.string().check(z.regex(/^\d+(?:\.\d+)?$/))
-const count = z.int().check(z.nonnegative())
 const workloadPage = z.object({
   days: z.array(z.object({ date: z.iso.date(), working: z.boolean() })),
   members: z.array(
@@ -318,6 +352,87 @@ const workloadQuery: z.ZodMiniType<
   ),
   limit: z.int().check(z.gte(1), z.lte(200)),
   cursor: z.exactOptional(z.string().check(z.minLength(1))),
+})
+
+const operand = z.exactOptional(scalar)
+// The tree of the contract, four levels at most.
+const recordFilter: z.ZodMiniType<Schemas['RecordQueryFilter']> = z.lazy(() =>
+  z.union([
+    z.strictObject({ all: z.array(recordFilter).check(z.minLength(1)) }),
+    z.strictObject({ any: z.array(recordFilter).check(z.minLength(1)) }),
+    z.strictObject({
+      fieldId: id,
+      operator: z.enum([
+        'eq',
+        'ne',
+        'lt',
+        'lte',
+        'gt',
+        'gte',
+        'contains',
+        'is_empty',
+        'is_set',
+        'any_of',
+        'none_of',
+        'all_of',
+        'not_contains',
+        'within',
+      ]),
+      value: operand,
+      includeCurrentMember: z.exactOptional(z.literal(true)),
+      relativeDate: z.exactOptional(
+        z.strictObject({
+          unit: z.enum(['day', 'week', 'month']),
+          from: z.int(),
+          to: z.int(),
+        }),
+      ),
+    }),
+  ]),
+)
+const direction = z.enum(['asc', 'desc'])
+const recordQuery: z.ZodMiniType<
+  Pick<
+    Body<'queryRecords'>,
+    | 'typeIds'
+    | 'search'
+    | 'filter'
+    | 'fieldSorts'
+    | 'limit'
+    | 'offset'
+    | 'includeTotal'
+    | 'positionOf'
+  >
+> = z.strictObject({
+  typeIds: z.array(id).check(z.length(1)),
+  search: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  filter: z.exactOptional(recordFilter),
+  fieldSorts: z.exactOptional(
+    z
+      .array(
+        z.union([
+          z.strictObject({ fieldId: id, direction }),
+          z.strictObject({
+            property: z.enum([
+              'title',
+              'number',
+              'status',
+              'created_at',
+              'updated_at',
+              'start_date',
+              'due_date',
+              'manual',
+            ]),
+            direction,
+          }),
+        ]),
+      )
+      .check(z.minLength(1), z.maxLength(3)),
+  ),
+  limit: z.int().check(z.gte(1), z.lte(100)),
+  offset: z.exactOptional(z.int().check(z.gte(0), z.lte(1_000_000))),
+  includeTotal: z.boolean(),
+  positionOf: z.exactOptional(recordId),
 })
 
 const recordChange: z.ZodMiniType<
@@ -472,6 +587,10 @@ const registry = new Map<keyof operations, Operation>([
     ),
   ],
   ['listProjects', read('/open/v1/projects')],
+  [
+    'queryRecords',
+    send('POST', '/open/v1/projects/{projectId}/records:query', recordQuery),
+  ],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
   ['getRecord', read(recordPath)],
@@ -589,6 +708,18 @@ export function createApi() {
         signal,
       })
       return projectMembers.parse(value).items
+    },
+    queryRecords: async (
+      projectId: string,
+      body: z.input<typeof recordQuery>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('queryRecords', {
+        params: { projectId },
+        body,
+        signal,
+      })
+      return recordPage.parse(value)
     },
     readRecord: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecord', { params, signal })

@@ -23,13 +23,13 @@ export type RecordItem = Omit<WorkItem, 'type'>
 
 // The parts that every task has beside the fields of its type. No ID of the
 // server has a slash, so neither these nor the prefix can meet one.
-const task = {
+export const task = {
   owner: 'task/owner',
   schedule: 'task/schedule',
   estimate: 'task/estimate',
 } as const
 export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
-const prefix = 'field/'
+export const fieldPrefix = 'field/'
 
 const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
 
@@ -48,7 +48,7 @@ export function decimalText(value: number) {
   return (value < 0 ? '-' : '') + text
 }
 
-function minutesOf(hours: string) {
+export function minutesOf(hours: string) {
   return Math.round(Number(hours) * 60)
 }
 
@@ -231,7 +231,7 @@ export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
   }))
 }
 
-function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
+export function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
   return overallSchedule?.estimateFieldId === id
 }
 
@@ -244,7 +244,7 @@ function describeField(
   const kind = kindOf(field, isEstimate(type, field), raw)
   if (!kind) return
   const shown: WorkItemField = {
-    id: prefix + field.id,
+    id: fieldPrefix + field.id,
     name: field.name,
     type: kind.type,
     required: field.required,
@@ -422,7 +422,7 @@ export function toRecordChange(
   const known: readonly StepField[] = form?.fields ?? fields
   const raw: NonNullable<RecordChange['values']> = {}
   for (const [id, value] of values) {
-    const field = known.find((one) => prefix + one.id === id)
+    const field = known.find((one) => fieldPrefix + one.id === id)
     if (!field) continue
     const next = rawValue(field, isEstimate(type, field), value)
     if (next === undefined) return undefined

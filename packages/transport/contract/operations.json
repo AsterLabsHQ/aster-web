@@ -16,5 +16,6 @@
   "updateRecordComment",
   "listProjectMembers",
   "listSpaceMembers",
-  "querySpaceWorkloadTimeline"
+  "querySpaceWorkloadTimeline",
+  "queryRecords"
 ]

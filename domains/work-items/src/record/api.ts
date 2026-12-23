@@ -47,6 +47,17 @@ export type RecordType = {
     // In minutes.
     readonly estimateFieldId: string
   }
+  readonly fields: readonly Omit<RecordField, 'readOnly'>[]
+  readonly workflow?: RecordWorkflow
+}
+
+type RecordWorkflow = {
+  readonly statuses: readonly {
+    readonly id: string
+    readonly name: string
+    readonly category: 'todo' | 'in_progress' | 'done'
+  }[]
+  readonly transitions: readonly RecordTransition[]
 }
 
 // Days as `YYYY-MM-DD`.
@@ -68,14 +79,7 @@ export type RecordSnapshot = {
   readonly assigneeIds: readonly string[]
   // Its nodes move the status forward.
   readonly hasNodeFlow?: boolean
-  readonly workflow?: {
-    readonly statuses: readonly {
-      readonly id: string
-      readonly name: string
-      readonly category: 'todo' | 'in_progress' | 'done'
-    }[]
-    readonly transitions: readonly RecordTransition[]
-  }
+  readonly workflow?: RecordWorkflow
   // The same steps, with what a person fills in on the way.
   readonly flowTransitions?: readonly (RecordTransition & {
     readonly form?: {
@@ -87,6 +91,76 @@ export type RecordSnapshot = {
 }
 
 type RecordTransition = { readonly from: string; readonly to: string }
+
+// An item as a list shows it.
+export type RecordRow = Pick<
+  RecordSnapshot,
+  | 'id'
+  | 'displayCode'
+  | 'typeId'
+  | 'title'
+  | 'status'
+  | 'values'
+  | 'assigneeIds'
+  | 'revision'
+> & { readonly canEdit: boolean }
+
+export type RecordCondition = {
+  readonly fieldId: string
+  readonly operator:
+    | 'eq'
+    | 'ne'
+    | 'lt'
+    | 'lte'
+    | 'gt'
+    | 'gte'
+    | 'contains'
+    | 'not_contains'
+    | 'is_empty'
+    | 'is_set'
+    | 'any_of'
+    | 'none_of'
+    | 'all_of'
+    | 'within'
+  readonly value?: string | number | boolean | string[] | Days
+  // Whoever asks belongs to the list of people.
+  readonly includeCurrentMember?: true
+  // Whole days, weeks or months, counted from today.
+  readonly relativeDate?: {
+    readonly unit: 'day' | 'week' | 'month'
+    readonly from: number
+    readonly to: number
+  }
+}
+export type RecordFilter =
+  | { all: RecordFilter[] }
+  | { any: RecordFilter[] }
+  | RecordCondition
+
+export type RecordSortKey =
+  | { readonly fieldId: string }
+  | {
+      readonly property:
+        'title' | 'number' | 'status' | 'start_date' | 'due_date'
+    }
+export type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
+
+// The items of a type that a list shows, and their order.
+export type RecordQuestion = {
+  readonly projectId: string
+  readonly typeId: string
+  // `''`: every item.
+  readonly search: string
+  readonly filter: RecordFilter | undefined
+  // Up to three. Without one the newest item comes first.
+  readonly sorts: RecordSort[]
+}
+
+export type RecordPart = {
+  readonly items: readonly RecordRow[]
+  // How many items the whole answer has.
+  readonly total: number
+}
 
 export type RecordMember = { readonly id: string; readonly name: string }
 
@@ -166,6 +240,12 @@ export type RecordsApi = {
     place: RecordPlace,
     signal: CancellationSignal,
   ) => Promise<RecordDetail | null>
+  // A part of a long answer, from the item at `offset`.
+  readonly query: (
+    question: RecordQuestion,
+    window: { readonly offset: number; readonly limit: number },
+    signal: CancellationSignal,
+  ) => Promise<RecordPart>
   readonly change: (
     place: RecordPlace,
     revision: string,

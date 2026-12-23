@@ -24,7 +24,7 @@
         "operationId": "createPasswordSession",
         "tags": ["Member Identity"],
         "summary": "Sign in with a local account password",
-        "description": "The canonical organization host determines the tenant for both personal and managed accounts.",
+        "description": "The canonical organization host determines the tenant for both personal and managed accounts.\nA wrong password, an unknown login, a login without an active membership and a login that is locked after repeated failures all return 401 invalid_login_credentials. 401 unauthenticated means that the address belongs to no organization. Too many attempts return 429 rate_limit_exceeded or auth_busy.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -104,6 +104,7 @@
         "tags": ["Member Identity"],
         "summary": "Read the invitation details before setting a password",
         "security": [],
+        "description": "404 invalid_password_setup means that the invitation is unknown, used, replaced or expired. Too many attempts return 429 rate_limit_exceeded.",
         "requestBody": {
           "required": true,
           "content": {
@@ -144,7 +145,7 @@
         "operationId": "completePasswordSetup",
         "tags": ["Member Identity"],
         "summary": "Use an invitation to set the password and sign in",
-        "description": "A successful request consumes the invitation and revokes earlier browser sessions for the account.",
+        "description": "A successful request consumes the invitation and revokes earlier browser sessions for the account.\n404 invalid_password_setup means that the invitation is unknown, used, replaced or expired. 400 invalid_password means that the password does not have 10 to 256 characters. Too many attempts return 429 rate_limit_exceeded or auth_busy.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -186,7 +187,7 @@
         "operationId": "querySpaceWorkloadTimeline",
         "tags": ["Views"],
         "summary": "Query team workload across eligible projects from a space",
-        "description": "Requires current membership in the named space. Supply scope team and at least one teamIds or memberIds selection. When both are supplied, their effective members intersect per project. The query derives eligible project and work item sources from the caller's current access and selected roster. Eligible projects may belong to other spaces. Selected planning teams resolve per-project rosters through their space links.\nSend an explicit date window. Search, node filters, member sorting, and timeline display options are available. Native ordinary tasks are considered directly. includeDirectSubtasks and useViewDefaults may be omitted or set to false.\nInvalid team scope, missing selectors or incompatible options return invalid_panorama_workload_timeline (400). A node filter for an unavailable source returns invalid_panorama_workload_node_filters (400). An unavailable selected team returns planning_team_unavailable (404).\nMore than 200 eligible sources returns panorama_workload_source_limit (400). Other workload limits still apply. The 512 KiB request limit applies to the full payload, including node selectors. An oversized request returns body_too_large (413). Cursors are scoped to this space query, and changes to authorized results can return stale_query_cursor (409).\n",
+        "description": "Requires current membership in the named space. Supply scope team. Without teamIds and memberIds, the query covers all current members of the space. When both are supplied, their effective members intersect per project. The query derives eligible project and work item sources from the caller's current access and selected roster. Eligible projects may belong to other spaces. Selected planning teams resolve per-project rosters through their space links.\nSend an explicit date window. Search, node filters, member sorting, and timeline display options are available. Native ordinary tasks are considered directly. includeDirectSubtasks and useViewDefaults may be omitted or set to false.\nAn invalid team scope or incompatible options return invalid_panorama_workload_timeline (400). A node filter for an unavailable source returns invalid_panorama_workload_node_filters (400). An unavailable selected team returns planning_team_unavailable (404).\nMore than 200 eligible sources returns panorama_workload_source_limit (400). Other workload limits still apply. The 512 KiB request limit applies to the full payload, including node selectors. An oversized request returns body_too_large (413). Cursors are scoped to this space query, and changes to authorized results can return stale_query_cursor (409).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -486,6 +487,37 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:query": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "queryRecords",
+        "tags": ["Records"],
+        "summary": "Query active work items by filters or a saved view",
+        "description": "Row and field access are checked before pagination. An exact displayCode filter matches an active work item within this project. Members can query a saved view they can access. An explicit filter narrows the stored settings by intersection, and an explicit sort or formulaSort overrides the saved formula order. Formula predicates and sorting apply to one effective work item type. When using a member session cookie, send its CSRF header.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordQueryInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/RecordQueryResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -524,7 +556,7 @@
           { "applicationOAuth": ["work_items:read", "work_items:write"] }
         ],
         "summary": "Update a work item using the current revision",
-        "description": "Supply the scoped revision from the current caller’s work item detail or query output.\nVisible conflicts return 409 stale_revision. An edit outside the caller’s readable state does not stale the token.\nStatus changes follow the record's pinned workflow. Explicit role grants and\nsubmitted form values may be required by the selected transition. A role grant\nchange requires a project administrator and a separate request from status changes.\nBoth ordinary and transition field values submitted during a status change must respect the pinned form rules.\nThe current type policy governs ordinary edits and transitions. A request that does both requires both permissions.\nEntering a pinned status with archiveOnEnter also requires the current archive permission, live tenant administration, and direct administration of this project. The ordinary archive constraints still apply. Without both administration grants, the operation returns record_lifecycle_topology_authority_required (403).\nThe status and archival timestamp are written in one revision. A successful response includes archivedAt and the item appears in the archived list.\nChanges to inputs referenced by the pinned node assignee defaults can fill eligible empty node rosters in the same revision.\nA configured agent directly added by a human requests an execute run. Rejected\nrequests, including shared assignments, record trigger_denied without undoing the\nassignment. Removing the assignment cancels active execute runs for that agent.\nAn enabled cross-space prerequisite on the selected transition returns 409 cross_space_flow_prerequisite_unmet until its related items satisfy the condition.\nEntering a completed task status returns 409 plan_deliverable_incomplete when a required generated deliverable is missing, archived, or outside its completed status category.\nMembers with ordinary edit permission may change appearance for roles that allow overrides in the pinned definition. Deactivating a role clears its assignments and revokes pending confirmations when a member loses node eligibility. Activating the role starts it without assignments. Submit appearance separately from status changes and member assignment changes.\nAn application with an editor grant can edit the title, permitted fields, schedule and business line of project-visible work items.\n",
+        "description": "Supply the scoped revision from the current caller’s work item detail or query output.\nVisible conflicts return 409 stale_revision. An edit outside the caller’s readable state does not stale the token.\nStatus changes follow the record's pinned workflow. Explicit role grants and\nsubmitted form values may be required by the selected transition. A role grant\nchange requires a project administrator and a separate request from status changes.\nBoth ordinary and transition field values submitted during a status change must respect the pinned form rules.\nThe current type policy governs ordinary edits and transitions. A request that does both requires both permissions.\nEntering a pinned status with archiveOnEnter also requires the current archive permission, live tenant administration, and direct administration of this project. The ordinary archive constraints still apply. Without both administration grants, the operation returns record_lifecycle_topology_authority_required (403).\nThe status and archival timestamp are written in one revision. A successful response includes archivedAt and the item appears in the archived list.\nChanges to inputs referenced by the pinned node assignee defaults can fill eligible empty node rosters in the same revision.\nA configured agent directly added by a human requests an execute run. Rejected\nrequests, including shared assignments, record trigger_denied without undoing the\nassignment. Removing the assignment cancels active execute runs for that agent.\nAn enabled cross-space prerequisite on the selected transition returns 409 cross_space_flow_prerequisite_unmet until its related items satisfy the condition.\nEntering a completed task status returns 409 plan_deliverable_incomplete when a required generated deliverable is missing, archived, or outside its completed status category.\nMembers with ordinary edit permission may change appearance for roles that allow overrides in the pinned definition. Deactivating a role clears its assignments and revokes pending confirmations when a member loses node eligibility. Activating the role starts it without assignments. Submit appearance separately from status changes and member assignment changes.\nAn application with an editor grant can edit the title, permitted fields, schedule and business line of project-visible work items.\n400 required_field, detail_form_required_field, transition_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -675,10 +707,6 @@
           { "$ref": "#/components/schemas/WorkloadTimelineInput" },
           {
             "required": ["scope"],
-            "anyOf": [
-              { "required": ["teamIds"] },
-              { "required": ["memberIds"] }
-            ],
             "properties": {
               "scope": { "const": "team" },
               "useViewDefaults": {
@@ -852,10 +880,16 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["date", "working"],
+              "required": ["date", "working", "availableMinutes"],
               "properties": {
                 "date": { "type": "string", "format": "date" },
-                "working": { "type": "boolean" }
+                "working": { "type": "boolean" },
+                "availableMinutes": {
+                  "type": "integer",
+                  "description": "Minutes that one person can work on this date: the standard daily minutes of the tenant calendar on a workday, otherwise 0. It is the same for everyone, because personal leave is not recorded.",
+                  "minimum": 0,
+                  "maximum": 1440
+                }
               },
               "additionalProperties": false
             },
@@ -916,6 +950,13 @@
           "allocatedMinutes": {
             "type": "string",
             "description": "Decimal total of known planned minutes in the filtered window. Omitted when no item has a known allocation."
+          },
+          "dailyMinutes": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 },
+            "description": "The same planned minutes for each date of days, in the same order, rounded to whole minutes. Compare them with availableMinutes to find an overload. Omitted when no item has a known allocation.",
+            "minItems": 1,
+            "maxItems": 366
           }
         },
         "additionalProperties": false
@@ -934,7 +975,9 @@
           "name",
           "status",
           "scheduleStatus",
-          "segments"
+          "segments",
+          "recordTypeName",
+          "statusCategory"
         ],
         "properties": {
           "memberId": { "$ref": "#/components/schemas/Id" },
@@ -980,6 +1023,16 @@
             "description": "Optional authorized task details for a node and its assigned result member. Ordered by task recordId. Omitted when expansion is disabled or no tasks qualify.",
             "minItems": 1,
             "maxItems": 5000
+          },
+          "recordTypeName": { "type": "string" },
+          "statusName": {
+            "type": "string",
+            "description": "Name of the status in the workflow of the work item. Omitted for a node, whose status is inactive, waiting, active, completed or skipped."
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done"],
+            "description": "Category of the status. For a node, completed and skipped are done, active is in_progress, and the others are todo."
           }
         },
         "additionalProperties": false,
@@ -1135,11 +1188,12 @@
       "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
       "ProjectMember": {
         "type": "object",
-        "required": ["id", "name", "role"],
+        "required": ["id", "name", "role", "kind"],
         "properties": {
           "id": { "$ref": "#/components/schemas/Id" },
           "name": { "type": "string" },
-          "role": { "$ref": "#/components/schemas/ProjectRole" }
+          "role": { "$ref": "#/components/schemas/ProjectRole" },
+          "kind": { "type": "string", "enum": ["human", "agent"] }
         }
       },
       "ProjectRole": {
@@ -1222,7 +1276,7 @@
       "RecordCommentBody": {
         "type": "string",
         "minLength": 1,
-        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed."
+        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. The server does not read mentions from the text, and it notifies only the listed members."
       },
       "RecordCommentMentionMemberIds": {
         "type": "array",
@@ -2839,7 +2893,23 @@
         "required": ["id", "label"],
         "properties": {
           "id": { "$ref": "#/components/schemas/Id" },
-          "label": { "type": "string" }
+          "label": { "type": "string" },
+          "color": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "A named color, so that every client can pick shades that fit its theme. Absent when no color was chosen."
+          }
         }
       },
       "CompoundFieldChildren": {
@@ -4250,16 +4320,30 @@
               "gte",
               "contains",
               "is_empty",
-              "is_set"
+              "is_set",
+              "any_of",
+              "none_of",
+              "all_of",
+              "not_contains",
+              "within"
             ],
-            "description": "Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne."
+            "description": "Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne. any_of and none_of take a list of option IDs, member IDs or tag labels for select, member and multi-value fields. all_of takes the same list for multi-value fields. not_contains is the opposite of contains. none_of and not_contains also match missing values. within matches a calendar date in a range that includes both ends, and a date range that shares at least one day with it."
           },
           "value": {
             "$ref": "#/components/schemas/FieldValue",
             "description": "Omit for is_empty and is_set. Attachments and compound fields support only these two operators. Multi-value contains takes one option ID, member ID or tag label. Equality of array values includes their order. Use an exact JSON number when comparing numeric formula results. Projected numeric formula values are returned as decimal strings."
+          },
+          "includeCurrentMember": {
+            "type": "boolean",
+            "description": "Adds the calling member to the list of any_of, none_of or all_of on a member field, so a shared view follows its viewer. value can then be omitted. Applications have no current member and cannot use it.",
+            "const": true
+          },
+          "relativeDate": {
+            "$ref": "#/components/schemas/RelativeDateRange",
+            "description": "Replaces value for lt, lte, gt, gte and within on a date field, and for within on a date range field. lt and gte compare with the first day of the range, lte and gt with the last day."
           }
         },
-        "description": "One leaf or one nonempty logical group. At most four levels and 32 nodes.\nField predicates require exactly one effective type. Record queries and\nquery exports accept formula leaves with numeric, boolean, text, or date\nresults and use the operators for the corresponding scalar kind. Formula\npredicates only consider results the caller is authorized to read. The\nis_empty operator matches an authorized empty result, including an empty\nstring from a readable text formula.\n",
+        "description": "One leaf or one nonempty logical group. At most four levels and 32 nodes.\nField predicates require exactly one effective type. Record queries and\nquery exports accept formula leaves with numeric, boolean, text, or date\nresults and use the operators for the corresponding scalar kind. Formula\npredicates only consider results the caller is authorized to read. The\nis_empty operator matches an authorized empty result, including an empty\nstring from a readable text formula.\nRecord queries, query exports and saved project views accept includeCurrentMember\nand relativeDate. Other filters reject them. Detail form, panorama column\nand metric filters also reject any_of, none_of, all_of, not_contains and within.\n",
         "additionalProperties": false,
         "oneOf": [
           {
@@ -4269,7 +4353,9 @@
                 { "required": ["any"] },
                 { "required": ["fieldId"] },
                 { "required": ["operator"] },
-                { "required": ["value"] }
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
               ]
             }
           },
@@ -4280,7 +4366,9 @@
                 { "required": ["all"] },
                 { "required": ["fieldId"] },
                 { "required": ["operator"] },
-                { "required": ["value"] }
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
               ]
             }
           },
@@ -4292,10 +4380,41 @@
             "if": {
               "properties": { "operator": { "enum": ["is_empty", "is_set"] } }
             },
-            "then": { "not": { "required": ["value"] } },
-            "else": { "required": ["value"] }
+            "then": {
+              "not": {
+                "anyOf": [
+                  { "required": ["value"] },
+                  { "required": ["includeCurrentMember"] },
+                  { "required": ["relativeDate"] }
+                ]
+              }
+            },
+            "else": {
+              "anyOf": [
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
+              ],
+              "not": { "required": ["value", "relativeDate"] }
+            }
           }
         ]
+      },
+      "RelativeDateRange": {
+        "type": "object",
+        "required": ["unit", "from", "to"],
+        "properties": {
+          "unit": { "type": "string", "enum": ["day", "week", "month"] },
+          "from": { "type": "integer", "minimum": -999, "maximum": 999 },
+          "to": {
+            "type": "integer",
+            "description": "At least from.",
+            "minimum": -999,
+            "maximum": 999
+          }
+        },
+        "description": "Whole days, weeks or months counted from today, both ends included. Today follows the base time zone of the project's space. Weeks start on Monday.\nFor example, day -6 to 0 is the last seven days, week 0 to 0 is this week, and month -1 to -1 is last month.",
+        "additionalProperties": false
       },
       "RecordQueryFormulaSort": {
         "type": "object",
@@ -5288,6 +5407,310 @@
         },
         "additionalProperties": false
       },
+      "RecordQueryInput": {
+        "type": "object",
+        "properties": {
+          "typeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 80
+          },
+          "statusIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 80
+          },
+          "search": { "type": "string", "maxLength": 200 },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Exact, case-sensitive match for an active work item in this project. Combined with the other filters and current visibility."
+          },
+          "assigneeId": { "$ref": "#/components/schemas/Id" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Exact business line ID, including retired lines."
+          },
+          "businessLineFilter": {
+            "$ref": "#/components/schemas/BusinessLineFilter",
+            "description": "Intersects any exact businessLineId and saved-view filters."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "Filter by whether the work item's pinned workflow differs from the current published definition. Omit to include both."
+          },
+          "viewId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Member-only saved view. For fixed scope, query and query export include only current active, readable work items in the saved membership. Explicit filters narrow the saved view further."
+          },
+          "filter": { "$ref": "#/components/schemas/RecordQueryFilter" },
+          "fieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Optional field projection, including an empty list. Omission uses the view's columns if present, or all readable fields.",
+            "maxItems": 84
+          },
+          "sort": {
+            "$ref": "#/components/schemas/RecordQuerySort",
+            "description": "When there is no explicit sort, use the saved view's ordering or created_desc."
+          },
+          "formulaSort": {
+            "$ref": "#/components/schemas/RecordQueryFormulaSort",
+            "description": "Explicit sort by a formula field for this query."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Use the same filters and sort as the previous page. Changes to the project configuration or saved view return stale_query_cursor. A business line directory revision change also expires cursors for routing-key or descendant filters. Changes to the ordered formula result set may also make a cursor stale.",
+            "maxLength": 4096
+          },
+          "fieldSorts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordQueryFieldSort" },
+            "description": "Sort by up to three keys. The first key decides first. Equal keys use descending creation time and work item ID.",
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "includeTotal": {
+            "type": "boolean",
+            "description": "Also count every work item that matches this query. The count can take longer than the page, so request it separately when the first page must be fast.",
+            "default": false
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Start at this position of the result, counted from 0, for a list that scrolls to any row. The page has no nextCursor. Rows can shift between two requests when others change the project; a cursor has no such gaps.",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "positionOf": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Also return the position of this work item in the result. The page starts at offset, or at 0 without one, and has no nextCursor."
+          },
+          "unassigned": {
+            "type": "boolean",
+            "description": "Only work items without assignees.",
+            "const": true
+          }
+        },
+        "description": "Formula predicates and formulaSort require a single effective type, which\ncan come from the query or the selected saved view. When using a formula\npredicate or formulaSort, the service computes values for at most 2000\nvisible candidates after applying eligible stored-field filters. Encoded\nformula operands are limited to 16 MiB in total. Exceeding either limit\nreturns formula_query_limit with HTTP 400. Use ordinary criteria such as\ndates, status, title, or other stored fields to narrow the query.\n",
+        "additionalProperties": false,
+        "not": {
+          "anyOf": [
+            { "required": ["sort", "formulaSort"] },
+            { "required": ["sort", "fieldSorts"] },
+            { "required": ["formulaSort", "fieldSorts"] },
+            { "required": ["cursor", "offset"] },
+            { "required": ["cursor", "positionOf"] },
+            { "required": ["assigneeId", "unassigned"] }
+          ]
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "BusinessLineFilter": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 40
+          },
+          "routingKeys": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 40
+          },
+          "includeDescendants": { "type": "boolean", "default": false },
+          "includeUnassigned": { "type": "boolean", "default": false }
+        },
+        "description": "A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line.\n",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["lineIds"],
+            "properties": { "lineIds": { "minItems": 1 } }
+          },
+          {
+            "required": ["routingKeys"],
+            "properties": { "routingKeys": { "minItems": 1 } }
+          },
+          {
+            "required": ["includeUnassigned"],
+            "properties": { "includeUnassigned": { "const": true } }
+          }
+        ],
+        "not": {
+          "required": ["lineIds", "routingKeys"],
+          "properties": {
+            "lineIds": { "minItems": 1 },
+            "routingKeys": { "minItems": 1 }
+          }
+        },
+        "if": {
+          "required": ["includeDescendants"],
+          "properties": { "includeDescendants": { "const": true } }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": ["lineIds"],
+              "properties": { "lineIds": { "minItems": 1 } }
+            },
+            {
+              "required": ["routingKeys"],
+              "properties": { "routingKeys": { "minItems": 1 } }
+            }
+          ]
+        }
+      },
+      "RecordQuerySort": {
+        "type": "string",
+        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
+      },
+      "RecordQueryFieldSort": {
+        "type": "object",
+        "required": ["direction"],
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": [
+              "title",
+              "number",
+              "status",
+              "created_at",
+              "updated_at",
+              "start_date",
+              "due_date",
+              "manual"
+            ],
+            "description": "number is the project-local work item number. status follows todo, in_progress and done, then the order in the work item's workflow. start_date and due_date are the planned dates. manual is the project's saved order, which rankRecords changes; new items come last in it."
+          },
+          "direction": { "type": "string", "enum": ["asc", "desc"] }
+        },
+        "description": "One sort key: a custom field or a built-in property. Custom fields need one\neffective work item type and a text, url, number, percentage, date, date_range,\nboolean, select or member kind. Formula fields use formulaSort. Options follow\ntheir configured order, members their display name, date ranges their start and\nthen their end, and false comes before true. Text is lowercased and compared by\nthe byte order of its first 128 characters. A value that is missing, empty or not\nreadable by the caller sorts last in both directions.\n",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "RecordQueryPage": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "viewRevision": {
+            "$ref": "#/components/schemas/ProjectViewReadRevision"
+          },
+          "nextCursor": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemQuerySnapshot" }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Present when includeTotal is true. The number of matching work items visible to the caller across all pages, counted in the same snapshot as items.",
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "description": "Where the item named by positionOf stands in the whole result, counted from 0 in the same snapshot as items. Absent when the item does not match the query or the caller cannot see it.",
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectViewReadRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision of the caller's readable view settings and active fixed members."
+      },
+      "WorkItemQuerySnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordQueryItemFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordQueryItemFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "createdAt",
+          "canEdit"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code, when available in this projection.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": { "$ref": "#/components/schemas/Values" },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in project and cross-project work item queries.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          }
+        }
+      },
+      "RecordStatus": {
+        "$ref": "#/components/schemas/Id",
+        "description": "A stable status ID in the record's workflow."
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
       "WorkItemSnapshot": {
         "allOf": [
           { "$ref": "#/components/schemas/RecordFields" },
@@ -5404,18 +5827,6 @@
           }
         }
       },
-      "RecordDisplayCode": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 32,
-        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
-        "examples": ["REQ-1042"],
-        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
-      },
-      "RecordStatus": {
-        "$ref": "#/components/schemas/Id",
-        "description": "A stable status ID in the record's workflow."
-      },
       "Schedule": {
         "type": "object",
         "properties": {
@@ -5428,18 +5839,6 @@
           }
         },
         "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
-        "additionalProperties": false
-      },
-      "RecordHierarchyParent": {
-        "type": "object",
-        "required": ["id", "title", "relationId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "title": { "type": "string" },
-          "relationId": { "$ref": "#/components/schemas/Id" }
-        },
-        "description": "The visible and active parent linked by a hierarchy relation, when present.",
-        "readOnly": true,
         "additionalProperties": false
       },
       "RecordRoleAssignments": {
@@ -5977,7 +6376,7 @@
           "actor": { "$ref": "#/components/schemas/RecordHistoryActor" },
           "data": {
             "type": "object",
-            "description": "Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access.",
+            "description": "Event-specific details. The response has no names for the IDs in it. work_item.created has typeId, ownerId (empty without a task owner, absent when the owner is hidden) and, when set, workflowId, businessLineId, displayCode, origin (import) and importId. work_item.updated has titleChanged and fieldIds. work_item.status_changed has the status IDs previousStatus and status. work_item.schedule_changed has previousSchedule and schedule, each null or an object with startDate, dueDate and estimateMinutes. work_item.assignees_changed has previousAssigneeIds and assigneeIds. work_item.roles_changed has roleIds, and work_item.role_appearance_changed has activatedRoleIds and deactivatedRoleIds. work_item.business_line_changed has previousBusinessLineId and businessLineId, null when unset. work_item.archived has archivedAt, work_item.restored previousArchivedAt, work_item.deleted deletedAt and work_item.recovered previousDeletedAt. work_item.workflow_migrated has previousWorkflowId, workflowId, previousStatus, status, previousProjectRevision and projectRevision. work_item.linked and work_item.unlinked have relationId, sourceId and targetId. work_item.comment_created, comment_updated and comment_deleted have recordId, commentId and commentRevision. work_item.plan_baseline_created and plan_baseline_deleted have baselineId. The node events node_activated, node_confirmed, node_completed and node_returned have nodeId, attempt and workflowId. node_confirmed adds completed and may add conclusionId and conclusionRevised, both only for the voter and administrators, and conclusionBlocked. node_completed adds selectedSuccessorIds and may add confirmationOverridden, completionTrigger (deliverables), conclusionId, conclusionOutcome (passed, failed or neutral) and conclusionSource (single, rule, independent or override). node_returned adds targetNodeId and targetAttempt and may add delegated. node_assignees_changed has nodeId and workflowId. review_element_added and review_element_trimmed have workflowId, nodeId and deliverableId, and review_issue_raised has workflowId, nodeId and issueRecordId. Other event types, such as work_item.comment_mentioned, may have no details. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access.",
             "additionalProperties": true
           },
           "changes": {
@@ -6088,6 +6487,14 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "RecordQueryResult": {
+        "description": "Permission-projected work items and a cursor scoped to the caller and query.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordQueryPage" }
           }
         }
       },
