@@ -614,6 +614,27 @@ async function failingCorrection(page: Page, book: string) {
   await expect(button(page, 'Save')).toBeDisabled()
   await button(page, 'Cancel').click()
   await expect(card).not.toContainText('could not be loaded')
+
+  // Somebody is on the frame when the loading fails, and leaves it for the retry.
+  await page.unroute(chunk)
+  let fail: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    fail = resolve
+  })
+  await page.route(chunk, async (route) => {
+    await held
+    await route.abort()
+  })
+  await card.hover()
+  await card.locator('[data-activity-menu] button').click()
+  await page.getByRole('menuitem').click()
+  await expect(page.getByText('Loading the editor…')).toBeAttached()
+  await card.locator('[data-composer-start] button').focus()
+  fail?.()
+  await expect(card).toContainText('The editor could not be loaded.')
+  await page.unroute(chunk)
+  await card.getByRole('button', { name: 'Try again' }).click()
+  await expect(textOf(page)).toBeFocused()
 }
 
 export const composerFlows = {

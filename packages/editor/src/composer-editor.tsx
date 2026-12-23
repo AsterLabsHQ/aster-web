@@ -179,16 +179,13 @@ function useSnapshot(editor: Editor) {
 
 function Surface({
   editor,
-  start,
   sent,
   composer,
   focusRequest,
   reveal,
 }: ComposerEditorProps & {
   readonly editor: Editor
-  // The text at the start, as the editor writes it.
-  readonly start: string
-  // The comment that a correction changes, written the same way.
+  // The comment that a correction changes, as the editor writes it.
   readonly sent: string
 }) {
   const { onTextChange, onSend, onCancel, candidates, avatar, labels, rules } =
@@ -203,13 +200,16 @@ function Surface({
   const listId = useId()
   const noteId = useId()
 
-  const [size, setSize] = useState(() => bytes(start))
-  const [dirty, setDirty] = useState(false)
-  const [draft] = useState(() => createDraft(start))
-  function publish() {
+  function read() {
     const { doc } = editor.state
     // The button of a form sends what it has, and an empty list is nothing.
-    const text = rules?.form && !sendable(doc) ? '' : textOf(doc, names)
+    return rules?.form && !sendable(doc) ? '' : textOf(doc, names)
+  }
+  const [size, setSize] = useState(() => bytes(read()))
+  const [dirty, setDirty] = useState(false)
+  const [draft] = useState(() => createDraft(read()))
+  function publish() {
+    const text = read()
     setDirty(false)
     // An undo can take back a text that was too long.
     setSize(bytes(text))
@@ -687,18 +687,17 @@ export function ComposerEditor({
 }: ComposerEditorProps) {
   const { text, candidates, labels, rules } = composer
   const [content] = useState(() => toDocument(parse(text)))
-  const [start] = useState(() => written(content, namesOf(candidates)))
   const [sent] = useState(() =>
-    composer.sent === undefined
-      ? start
-      : written(toDocument(parse(composer.sent)), namesOf(candidates)),
+    written(
+      composer.sent === undefined ? content : toDocument(parse(composer.sent)),
+      namesOf(candidates),
+    ),
   )
   const editor = useComposer(content, labels, rules !== undefined)
   return (
     <ShownContext.Provider value={createShown(candidates, labels)}>
       <Surface
         editor={editor}
-        start={start}
         sent={sent}
         composer={composer}
         focusRequest={focusRequest}

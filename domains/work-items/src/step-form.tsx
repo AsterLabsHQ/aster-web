@@ -397,10 +397,15 @@ export function StepDialog({
   const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
-  // The texts that this person has seen. Nobody replaces a newer one without knowing.
-  const [seen, setSeen] = useState(before)
+  // What a field had when this person began to change it. Nobody replaces a newer text
+  // without knowing.
+  const [seen, setSeen] = useState<Values>(new Map())
   const values = editedValues(before, edits)
+  function see(id: string) {
+    setSeen((known) => new Map(known).set(id, before.get(id)))
+  }
   function change(id: string, value: WorkItemValue | undefined) {
+    if (!edits.has(id)) see(id)
     setEdits(withEdit(before, edits, id, value))
   }
   function check(field: WorkItemField) {
@@ -424,20 +429,21 @@ export function StepDialog({
       setFocus({ id: wrong.id })
       return
     }
-    const overtaken = form.fields.find(({ id }) => {
-      const now = textOf({ values: before }, id)
-      return (
-        now !== textOf({ values: seen }, id) && now !== textOf({ values }, id)
-      )
-    })
+    const changed = changedValues(form.fields, before, edits)
+    const overtaken = form.fields.find(
+      ({ id, type }) =>
+        type.kind === 'text' &&
+        changed.has(id) &&
+        textOf({ values: before }, id) !== textOf({ values: seen }, id),
+    )
     if (overtaken) {
-      setSeen(before)
+      see(overtaken.id)
       setRefusal(t('textOvertaken', { field: overtaken.name }))
       return
     }
     setPending(true)
     setRefusal(undefined)
-    const reason = await onSubmit(changedValues(form.fields, before, edits))
+    const reason = await onSubmit(changed)
     setPending(false)
     if (reason === undefined) onClose()
     else setRefusal(reason)

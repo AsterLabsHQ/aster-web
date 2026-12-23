@@ -19,6 +19,11 @@ type State =
   | { readonly kind: 'loading' | 'failed' }
   | { readonly kind: 'ready'; readonly Editor: Editor }
 
+type Own = {
+  readonly instead: object | undefined
+  readonly request: object | undefined
+}
+
 // The next composer starts with the editor at once.
 const loaded: { Editor?: Editor } = {}
 
@@ -42,9 +47,13 @@ export function Composer({
 }) {
   const { text, labels, avatar, candidates, onCancel, rules } = composer
   const [state, setState] = useState(begin)
-  // A press on the frame before the editor is there.
-  const [pressed, setPressed] = useState<object>()
-  const { focusRequest = pressed } = composer
+  const asked = composer.focusRequest
+  // Until the editor is there, a person can press the frame or leave it. That counts
+  // instead of the request that was there, up to the next one.
+  const [own, setOwn] = useState<Own | undefined>(() =>
+    isOpen(asked) ? undefined : { instead: asked, request: undefined },
+  )
+  const focusRequest = own && own.instead === asked ? own.request : asked
   // The page moves to a new correction, but not to one that comes back with its tab.
   const [reveal] = useState(() => isOpen(focusRequest))
   const { kind } = state
@@ -69,15 +78,18 @@ export function Composer({
       <Editor composer={composer} focusRequest={focusRequest} reveal={reveal} />
     )
   }
+  function replace(request: object | undefined) {
+    answer(focusRequest)
+    setOwn({ instead: asked, request })
+  }
   function start() {
-    setPressed({})
+    replace({})
   }
   function leave() {
-    answer(focusRequest)
-    setPressed(undefined)
+    replace(undefined)
   }
   function retry() {
-    setPressed({})
+    start()
     setState({ kind: 'loading' })
   }
   function mention(id: string) {

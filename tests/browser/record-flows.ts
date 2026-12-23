@@ -481,16 +481,33 @@ async function crossed(page: Page) {
 
   // The form of a step asks in the same way.
   const { dialog, reason, move } = await close(page)
-  await reason.fill('Shipped')
+  const problem = dialog.getByRole('alert')
   const box = dialog.getByRole('textbox', { name: 'Notes (optional)' })
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await reason.fill('Shipped')
+  changeBehind({ values: { ...state.record.values, notes: 'Newer' } })
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed this item')
+  // The person sees the newer text before the first letter, so nothing is lost.
+  await expect(box).toHaveText('Newer')
+  await effort.fill('70')
   await box.click()
   await expect(box).toBeFocused()
   await page.keyboard.press('Control+A')
   await page.keyboard.type('Form')
-  changeBehind({ values: { ...state.record.values, notes: 'Theirs' } })
+  changeBehind({
+    values: {
+      ...state.record.values,
+      effort: 60,
+      notes: 'Theirs',
+      reason: 'Other',
+    },
+  })
   await move.click()
-  const problem = dialog.getByRole('alert')
   await expect(problem).toContainText('Somebody else changed this item')
+  // Each text is named, and a number is not a text.
+  await move.click()
+  await expect(problem).toContainText('Somebody else changed “Reason”')
   await move.click()
   await expect(problem).toContainText('Somebody else changed “Notes”')
   expect(state.record.values.notes).toBe('Theirs')
@@ -501,7 +518,9 @@ async function crossed(page: Page) {
   await expect(box.getByRole('listitem')).toHaveCount(1)
   await move.click()
   await expect(dialog).toHaveCount(0)
-  expect(state.seen.at(-1)).toMatchObject({ transitionValues: { notes: null } })
+  expect(state.seen.at(-1)).toMatchObject({
+    transitionValues: { effort: 70, notes: null, reason: 'Shipped' },
+  })
 }
 
 async function limits(page: Page) {
