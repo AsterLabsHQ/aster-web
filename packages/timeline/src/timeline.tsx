@@ -36,6 +36,8 @@ import {
   TimelineStripGroup,
   TimelineStripRow,
   TimelineStripSpacer,
+  dateFromDayNumber,
+  dayNumber,
   formatCalendarDate,
   useDensity,
   usePrefersReducedMotion,
@@ -119,6 +121,7 @@ import type { LinkBar } from './linking'
 
 import { useLinkSession, LinkLabel, type LinkSession } from './link-session'
 import { draftLine, type LinkLayout } from './link-layout'
+import type { PickEmpty, PressEmpty } from './empty-row'
 import { SchedulePicker } from './schedule-picker'
 import {
   barDomId,
@@ -1079,6 +1082,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     id: string
     result: string
     focusVisible: boolean
+    // For the first dates of an item: the day it stands at, and whether a person pressed it.
+    empty?: { day: CalendarDate; pressed: boolean }
   }>()
   const [restoreFocus, setRestoreFocus] = useState<{ focusVisible: boolean }>()
   const focusAfterClose = useEffectEvent((focusVisible: boolean) => {
@@ -1088,23 +1093,86 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (restoreFocus !== undefined) focusAfterClose(restoreFocus.focusVisible)
   }, [restoreFocus])
   const anchor = useObservedRef()
-  const editable =
-    showTimeline && !!scheduling && !proposal && activeBar?.editable === true
+  // The active item without dates, while a person can give it some.
+  const emptyId =
+    activeSource?.kind === 'item' &&
+    !activeSource.bar &&
+    activeSource.unscheduled
+      ? activeSource.id
+      : undefined
+  const editableId =
+    !showTimeline || !scheduling || proposal
+      ? undefined
+      : activeBar?.editable === true
+        ? activeBar.id
+        : emptyId
+  // An item can get its dates from somebody else meanwhile.
+  function stillEditable(id: string, result: string, empty: boolean) {
+    return (
+      id === editableId &&
+      result === resultKey &&
+      empty === (emptyId !== undefined)
+    )
+  }
   if (
     picker &&
-    (!editable || picker.id !== activeBar.id || picker.result !== resultKey)
+    !stillEditable(picker.id, picker.result, picker.empty !== undefined)
   )
     setPicker(undefined)
   useLayoutEffect(() => {
     const drag = session.read().drag
     if (
       drag &&
-      (!editable ||
-        drag.resultKey !== resultKey ||
-        drag.bar.id !== activeBar.id)
+      !stillEditable(drag.bar.id, drag.resultKey, drag.grab !== undefined)
     )
       session.send({ type: 'cancel' })
   })
+  function pressEmpty(
+    ...[row, id, day, grab, pointerId, x, y]: Parameters<PressEmpty>
+  ) {
+    if (!scheduling || proposal || linking.session.read()) return
+    card.closeWithoutRestore()
+    handleGridRowChange(row)
+    session.send({
+      type: 'press',
+      bar: { id, start: day, end: day },
+      grab,
+      part: 'bar',
+      row,
+      resultKey,
+      pointerId,
+      x,
+      y,
+      offset: horizontal.offsets.getSnapshot(),
+    })
+  }
+  function pickEmpty(...[row, id, day]: Parameters<PickEmpty>) {
+    if (!scheduling || proposal) return
+    const pressed = day !== undefined
+    card.closeWithoutRestore()
+    handleGridRowChange(row)
+    setRestoreFocus(undefined)
+    setPicker({
+      id,
+      result: resultKey,
+      focusVisible: !pressed,
+      empty: { day: day ?? middleDay(), pressed },
+    })
+  }
+  // Today, or the middle of what is visible.
+  function middleDay() {
+    const from = horizontal.offsets.getSnapshot()
+    if (
+      todayX !== null &&
+      todayX >= from &&
+      todayX <= from + horizontalViewportWidth
+    )
+      return props.today
+    const days = Math.floor((from + horizontalViewportWidth / 2) / dayWidth)
+    return dateFromDayNumber(
+      Math.min(dayNumber(rangeEnd), dayNumber(rangeStart) + days),
+    )
+  }
   function startPicker(row: number, bar: TimelineBar, focusVisible: boolean) {
     if (!scheduling || proposal || bar.editable !== true) return
     const clipped = clipBarsForLayout([bar], rangeStart, rangeEnd).at(0)
@@ -1120,20 +1188,22 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     scheduling?.links?.onChange(change)
   }
   function showPicker() {
-    if (!picker || !activeBar || !anchor.node || !scheduling || !editable)
-      return null
-    const bar = activeBar
-    const { focusVisible } = picker
+    if (!picker || !anchor.node || !scheduling) return null
+    const { focusVisible, id, empty } = picker
+    const bar = empty ? { id } : activeBar
+    if (!bar) return null
     function close(restore: boolean) {
       setPicker(undefined)
       if (restore) setRestoreFocus({ focusVisible })
     }
     function reveal() {
-      revealBar(activeRow, bar)
+      if (activeBar) revealBar(activeRow, activeBar)
+      else vertical.axis.scrollToIndex(activeRow, 'auto')
     }
     return (
       <SchedulePicker
         bar={bar}
+        pressed={empty?.pressed === true ? empty.day : undefined}
         anchor={anchor.node}
         scheduling={scheduling}
         today={props.today}
@@ -1589,9 +1659,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       else grid.onRedo()
       return
     }
-    if (event.key === 'F2' && editable) {
+    if (event.key === 'F2' && editableId !== undefined) {
       event.preventDefault()
-      startPicker(activeRow, activeBar, true)
+      if (activeBar) startPicker(activeRow, activeBar, true)
+      else pickEmpty(activeRow, editableId, undefined)
       return
     }
     const page =
@@ -1685,9 +1756,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     }
     vertical.axis.scrollToIndex(action.row, 'auto')
   }
+  const activeId = activeBar?.id ?? emptyId
   const activeBarId =
-    pendingMove === null && activeRow >= 0 && activeBar !== undefined
-      ? barDomId(prefix, activeRow, activeBar.id)
+    pendingMove === null && activeRow >= 0 && activeId !== undefined
+      ? barDomId(prefix, activeRow, activeId)
       : undefined
   const activeDescription = buildActiveDescription(activeLaneRow, activeBar)
 
@@ -1717,6 +1789,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   const onPicker = useRowEvent(startPicker)
   const onSubmit = useRowEvent(submit)
   const onMove = useRowEvent(movePointer)
+  const onPressEmpty = useRowEvent(pressEmpty)
+  const onPickEmpty = useRowEvent(pickEmpty)
   const onScrollDraft = useRowEvent(scrollDraft)
   const mountedItems = verticalMetricsReady
     ? vertical.view.items.filter((item) => item.index < rowCount)
@@ -1820,6 +1894,9 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               session={session}
               scheduling={scheduling}
               picker={!!picker}
+              picked={active ? picker?.empty?.day : undefined}
+              pressEmpty={onPressEmpty}
+              pickEmpty={onPickEmpty}
               calendar={calendar}
               proposed={proposed}
               viewport={timelineViewport.node}

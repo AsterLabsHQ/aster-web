@@ -17,6 +17,9 @@ import type {
 
 type Part = TimelineScheduleChange['part']
 type Bar = Pick<TimelineBar, 'id' | 'start' | 'end' | 'milestone'>
+// Without dates for an item that gets its first ones.
+export type PickedBar = Pick<TimelineBar, 'id' | 'milestone'> &
+  Partial<DateInterval>
 
 export function sameDates(a: DateInterval, b: DateInterval) {
   return (
@@ -59,7 +62,7 @@ export function displayedDates(
 }
 
 export function schedulePicker(
-  bar: Bar,
+  bar: PickedBar,
   startText: string,
   endText: string,
   labels: Pick<DateRangeLabels, 'invalidDateText' | 'invalidOrderText'>,
@@ -71,17 +74,23 @@ export function schedulePicker(
   )
   if (error !== undefined || !start || !end)
     return { error: error ?? labels.invalidDateText, change: undefined }
+  if (!bar.start || !bar.end)
+    return {
+      error: undefined,
+      change: { barId: bar.id, part: 'bar', start, end },
+    }
+  const before = { start: bar.start, end: bar.end }
   const part =
     bar.milestone === true
       ? 'bar'
-      : compareDates(start, bar.start) === 0
+      : compareDates(start, before.start) === 0
         ? 'end'
-        : compareDates(end, bar.end) === 0
+        : compareDates(end, before.end) === 0
           ? 'start'
           : 'bar'
   return {
     error: undefined,
-    change: sameDates(bar, { start, end })
+    change: sameDates(before, { start, end })
       ? undefined
       : { barId: bar.id, part, start, end },
   }
@@ -196,6 +205,30 @@ export function draftSchedule(
   }
 }
 
+// The dates from the pressed day to the one below the pointer. The ends move in to working
+// days, unless there are none.
+function drawnSchedule(
+  bar: Bar,
+  days: number,
+  calendar: WorkCalendar,
+  rangeStart: CalendarDate,
+  rangeEnd: CalendarDate,
+): TimelineScheduleChange {
+  const pressed = dayNumber(bar.start)
+  const other = Math.min(
+    dayNumber(rangeEnd),
+    Math.max(dayNumber(rangeStart), pressed + days),
+  )
+  const first = Math.min(pressed, other)
+  const last = Math.max(pressed, other)
+  return {
+    barId: bar.id,
+    part: 'bar',
+    start: dateFromDayNumber(workingDay(calendar, first, last, 1) ?? first),
+    end: dateFromDayNumber(workingDay(calendar, last, first, -1) ?? last),
+  }
+}
+
 type Pointer = {
   readonly pointerId: number
   readonly x: number
@@ -203,7 +236,10 @@ type Pointer = {
   readonly offset: number
 }
 type Press = Pointer & {
-  readonly bar: TimelineBar
+  // The pressed day, when a person draws the first dates of an item.
+  readonly bar: Bar
+  // How far the press was from the start of that day. Only while drawing.
+  readonly grab?: number | undefined
   readonly row: number
   readonly resultKey: string
   readonly part: Part
@@ -230,24 +266,35 @@ export function scheduleDrag(
     return { state: state ?? { ...event, draft: undefined }, change: undefined }
   if (!state || state.pointerId !== event.pointerId)
     return { state, change: undefined }
+  const { bar, grab } = state
   const dx = event.x - state.x
-  if (!state.draft && Math.hypot(dx, event.y - state.y) < 4)
+  // Nothing is drawn by a pointer that only slips to another row.
+  const dy = grab === undefined ? event.y - state.y : 0
+  if (!state.draft && Math.hypot(dx, dy) < 4)
     return { state: event.type === 'drop' ? null : state, change: undefined }
   const distance = dx + event.offset - state.offset
-  const days =
-    Math.sign(distance) * Math.round(Math.abs(distance) / event.dayWidth)
-  const draft = draftSchedule(
-    state.bar,
-    state.part,
-    days,
-    event.calendar,
-    event.rangeStart,
-    event.rangeEnd,
-  )
+  const { dayWidth, calendar, rangeStart, rangeEnd } = event
+  const draft =
+    grab === undefined
+      ? draftSchedule(
+          bar,
+          state.part,
+          Math.sign(distance) * Math.round(Math.abs(distance) / dayWidth),
+          calendar,
+          rangeStart,
+          rangeEnd,
+        )
+      : drawnSchedule(
+          bar,
+          Math.floor((grab + distance) / dayWidth),
+          calendar,
+          rangeStart,
+          rangeEnd,
+        )
   if (event.type === 'drop')
     return {
       state: null,
-      change: sameDates(state.bar, draft) ? undefined : draft,
+      change: grab === undefined && sameDates(bar, draft) ? undefined : draft,
     }
   return {
     state:

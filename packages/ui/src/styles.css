@@ -792,7 +792,8 @@
   }
 
   [data-schedule-old],
-  [data-timeline-bar-face] {
+  [data-timeline-bar-face],
+  [data-timeline-ghost-face] {
     height: var(--timeline-bar-h);
   }
 

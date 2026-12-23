@@ -1316,6 +1316,13 @@ readonly scheduling?: TimelineScheduling | undefined
 
 The draft is an estimate for the person who drags. The proposal decides, and can differ.
 
+**First dates.** An item row without a bar can have `unscheduled` with its accessible name. The caller leaves it out when this person may not give the item dates.
+
+- A drag across the row draws a bar from the pressed day to the day below the pointer, in either direction. Both ends move inward to working days. Without a working day between them the days count as they are.
+- A drop always is a change, with the ID of the row in `barId` and the part `bar`. A pointer that only moves to another row draws nothing.
+- A press without a drag opens the date picker with that day as the start and waits for the end. F2 opens it without dates, at today or in the middle of the visible days. Leaving with one date alone changes nothing.
+- A finger scrolls the chart. Its tap counts as a press.
+
 ### Dragging
 
 - Mouse and pen only. Touch scrolls the canvas, and the detail card offers the dates.

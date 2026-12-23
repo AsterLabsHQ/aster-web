@@ -11,6 +11,7 @@ import type { TimelineScale, TimelineTick } from './scale'
 export type TimelineMode = 'table' | 'split' | 'timeline'
 
 export type TimelineScheduleChange = {
+  // Or the id of the row, for the first dates of its item.
   readonly barId: string
   readonly part: 'bar' | 'start' | 'end'
   readonly start: CalendarDate
@@ -252,6 +253,9 @@ export type TimelineItemRow =
       readonly label: string
       // Left out when the item has no dates. The row stays and shows no bar.
       readonly bar?: TimelineBar | undefined
+      // Lets a person give an item without a bar its first dates. The change then has the
+      // id of the row.
+      readonly unscheduled?: { readonly accessibleName: string } | undefined
     }
   | {
       readonly kind: 'group'

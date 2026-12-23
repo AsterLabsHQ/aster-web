@@ -111,6 +111,7 @@ export default function GanttView({ context: props }: ViewProps) {
   const [before, after] = reach(scale)
   const first = { ...today, day: 1 }
   const { schedule } = props.schema.roles
+  const planned = fieldOf(props.schema, schedule)
   const index = opened === undefined ? undefined : rows.locate(opened)
   const pane = t('gridItemsTitle')
   function showToday() {
@@ -125,16 +126,23 @@ export default function GanttView({ context: props }: ViewProps) {
     const { start, end } = datesOf(found.row, schedule)
     // One date alone makes a bar of one day.
     const [from, to] = [start ?? end, end ?? start]
-    return {
-      kind: 'item',
-      id,
-      label: title,
-      // The renderer refuses an end before the start.
-      bar:
-        from && to && compareDates(from, to) <= 0
-          ? bar(found.row, from, to)
-          : undefined,
+    const row = { kind: 'item' as const, id, label: title }
+    if (!from || !to) {
+      const editable =
+        planned !== undefined &&
+        planned.readOnly !== true &&
+        props.saves.state(id, planned.id) !== 'pending'
+      return editable
+        ? {
+            ...row,
+            unscheduled: { accessibleName: t('timelineNoDates', { title }) },
+          }
+        : row
     }
+    // The renderer refuses an end before the start.
+    return compareDates(from, to) <= 0
+      ? { ...row, bar: bar(found.row, from, to) }
+      : row
   }
   function move({ barId, start, end }: TimelineScheduleChange) {
     if (schedule === undefined) return

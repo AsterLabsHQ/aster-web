@@ -27,6 +27,7 @@ import {
   type LayoutBar,
   type Preview,
 } from './bar-layout'
+import { EmptyRow, type PickEmpty, type PressEmpty } from './empty-row'
 import { itemBarY } from './packing'
 import { hitRegion } from './scale'
 import { scheduleZones } from './schedule'
@@ -102,6 +103,10 @@ type Props = {
   session: ScheduleSession
   scheduling: TimelineScheduling | undefined
   picker: boolean
+  // The day of the open picker, in the row of an item without dates.
+  picked: CalendarDate | undefined
+  pressEmpty: PressEmpty
+  pickEmpty: PickEmpty
   calendar: WorkCalendar
   proposed: Preview['proposed']
   viewport: HTMLElement | null
@@ -148,6 +153,9 @@ export const ItemRow = memo(function ItemRow({
   session,
   scheduling,
   picker,
+  picked,
+  pressEmpty,
+  pickEmpty,
   calendar,
   proposed,
   viewport,
@@ -361,6 +369,35 @@ export const ItemRow = memo(function ItemRow({
       </>
     )
   }
+  function renderEmpty(id: string, accessibleName: string) {
+    if (!scheduling) return undefined
+    return (
+      <EmptyRow
+        row={index}
+        id={id}
+        accessibleName={accessibleName}
+        prefix={prefix}
+        active={active}
+        picked={picked}
+        enabled={!proposal && !picker}
+        session={session}
+        scheduling={scheduling}
+        rangeStart={rangeStart}
+        rangeEnd={rangeEnd}
+        dayWidth={dayWidth}
+        rowHeight={rowHeight}
+        barHeight={barHeight}
+        canvasWidth={canvasWidth}
+        viewport={viewport}
+        viewportWidth={horizontalViewportWidth}
+        anchorRef={anchorRef}
+        press={pressEmpty}
+        pick={pickEmpty}
+        movePointer={movePointer}
+        scroll={scrollDraft}
+      />
+    )
+  }
   return (
     <RowCells
       opened={opened}
@@ -375,7 +412,9 @@ export const ItemRow = memo(function ItemRow({
     >
       {row?.kind === 'item' && row.bar
         ? renderItemBar(index, row.bar, active)
-        : undefined}
+        : row?.kind === 'item' && row.unscheduled
+          ? renderEmpty(row.id, row.unscheduled.accessibleName)
+          : undefined}
     </RowCells>
   )
 })

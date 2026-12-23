@@ -6,11 +6,12 @@ import {
   type WorkCalendar,
 } from '@aster/ui'
 import { useState } from 'react'
-import { schedulePicker } from './schedule'
-import type { TimelineBar, TimelineScheduling } from './types'
+import { schedulePicker, type PickedBar } from './schedule'
+import type { TimelineScheduling } from './types'
 
 export function SchedulePicker({
   bar: current,
+  pressed,
   anchor,
   scheduling,
   today,
@@ -18,7 +19,9 @@ export function SchedulePicker({
   onClose,
   onReveal,
 }: {
-  bar: TimelineBar
+  bar: PickedBar
+  // The day that a person pressed in the row of an item without dates.
+  pressed: CalendarDate | undefined
   anchor: HTMLElement
   scheduling: TimelineScheduling
   today: CalendarDate
@@ -29,11 +32,15 @@ export function SchedulePicker({
   const { dates } = scheduling
   // A change by somebody else is no edit of this person.
   const [bar] = useState(current)
-  const [start, setStart] = useState(formatCalendarDate(bar.start))
+  const first = bar.start ?? pressed
+  const [start, setStart] = useState(first ? formatCalendarDate(first) : '')
   const [end, setEnd] = useState(
-    bar.milestone === true ? '' : formatCalendarDate(bar.end),
+    bar.end && bar.milestone !== true ? formatCalendarDate(bar.end) : '',
   )
   const draft = schedulePicker(bar, start, end, dates.labels)
+  // The first dates of an item need both ends. Until then nothing is wrong.
+  const fresh = !bar.start
+  const incomplete = fresh && (start === '' || end === '')
 
   function finish(value: typeof draft, restoreFocus: boolean) {
     if (value.error !== undefined) return
@@ -50,6 +57,7 @@ export function SchedulePicker({
   function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
     if (reason === 'escape') onClose(true)
     // Leaving drops dates that cannot be saved.
+    else if (incomplete) onClose(reason !== 'outside')
     else if (reason === 'outside' && draft.error !== undefined) onClose(false)
     else finish(draft, reason !== 'outside')
   }
@@ -68,7 +76,9 @@ export function SchedulePicker({
       startText={start}
       endText={end}
       allowClear={false}
-      error={draft.error}
+      whole={fresh}
+      commitOnPick={fresh}
+      error={incomplete ? undefined : draft.error}
       onReveal={onReveal}
       onChange={change}
       onExit={exit}

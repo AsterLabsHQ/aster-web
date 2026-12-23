@@ -6,6 +6,7 @@ import { settled } from './settled'
 export const workItemPictures = [
   'table',
   'gantt',
+  'drawing',
   'board',
   'drawer',
   'bugs',
@@ -128,7 +129,12 @@ export async function workItemPicture(
     width: narrow ? 700 : 1440,
     height: narrow ? 760 : 900,
   })
-  const story = state === 'gantt' || state === 'board' ? state : 'table'
+  const story =
+    state === 'drawing'
+      ? 'gantt'
+      : state === 'gantt' || state === 'board'
+        ? state
+        : 'table'
   const scope = await open(page, book, story, theme, density, locale)
   if (state === 'bugs') {
     const name = locale === 'en' ? 'Bugs' : '缺陷'
@@ -145,7 +151,17 @@ export async function workItemPicture(
     await settled(drawer)
     await expect(drawer.locator('[data-composer-text]')).toBeVisible()
   }
-  await page.mouse.move(0, 0)
+  if (state === 'drawing') {
+    // From the empty row below the bar of five days.
+    const { x, y, width, height } = await box(barOf(page, 7))
+    const { y: top } = await box(barOf(page, 6))
+    const middle = 2 * y - top + height / 2
+    await page.mouse.move(x + width * 0.3, middle)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 0.5, middle)
+    await page.mouse.move(x + width * 1.1, middle)
+    await expect(page.locator('[data-schedule-draft]')).toBeVisible()
+  } else await page.mouse.move(0, 0)
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await ready?.(scope)
   expect(
@@ -583,6 +599,94 @@ const barOf = (page: Page, row: number) =>
       '"] [data-timeline-bar-face]',
   )
 
+// An item without dates gets its first ones in its empty row.
+async function drawing(page: Page, book: string) {
+  await begin(page, book, 'gantt')
+  const line = (index: number) =>
+    page.locator('[data-timeline-row][data-index="' + String(index) + '"]')
+  const ghost = page.locator('[data-timeline-ghost-face]')
+  const plan = page.getByRole('grid', { name: 'Plan Gantt' })
+  const picker = page.getByRole('dialog')
+  const start = page.getByRole('textbox', { name: 'Start' })
+  const end = page.getByRole('textbox', { name: 'End' })
+  // Five days from December 17.
+  const { x, width } = await box(barOf(page, 7))
+  const day = width / 5
+  const at = (days: number) => x + day * (days + 0.5)
+  const { y, height } = await box(line(8))
+  const middle = y + height / 2
+  await expect(
+    line(8).getByRole('button', { name: /, no dates$/ }),
+  ).toBeAttached()
+
+  // The place of the bar follows the pointer.
+  await expect(ghost).toHaveCount(0)
+  await page.mouse.move(at(0), middle)
+  await expect.poll(async () => (await box(ghost)).x).toBeCloseTo(x, 0)
+  await page.mouse.move(at(1), middle)
+  await expect.poll(async () => (await box(ghost)).x).toBeCloseTo(x + day, 0)
+  await page.mouse.down()
+  await page.mouse.move(at(2), middle)
+  await page.mouse.move(at(5), middle, { steps: 4 })
+  await expect(line(8)).toContainText('Dec 18 → Dec 22')
+  await expect
+    .poll(async () => (await box(ghost)).width)
+    .toBeCloseTo(day * 5, 0)
+  await page.keyboard.press('Escape')
+  await expect(line(8)).not.toContainText('Dec 18')
+  await page.mouse.up()
+  await expect(barOf(page, 8)).toHaveCount(0)
+  await expect(picker).toHaveCount(0)
+
+  // Backwards as well. The weekend is no start.
+  await page.mouse.move(at(6), middle)
+  await page.mouse.down()
+  await page.mouse.move(at(5), middle)
+  await page.mouse.move(at(3), middle, { steps: 4 })
+  await expect(line(8)).toContainText('Dec 21 → Dec 23')
+  await page.mouse.up()
+  const bar = barOf(page, 8)
+  await expect.poll(async () => (await box(bar)).x).toBeCloseTo(x + day * 4, 0)
+  await expect(picker).toHaveCount(0)
+  await expect(plan).toBeFocused()
+
+  // A press asks for the end. Without one there are no dates.
+  const last = line(17)
+  await last.scrollIntoViewIfNeeded()
+  const low = await box(last)
+  await page.mouse.click(at(0), low.y + low.height / 2)
+  await expect(start).toHaveValue('2026-12-17')
+  await expect(end).toBeFocused()
+  await expect(picker.getByRole('alert')).toHaveCount(0)
+  await expect(ghost).toBeVisible()
+  await page.mouse.click(2, 2)
+  await expect(picker).toHaveCount(0)
+  await expect(barOf(page, 17)).toHaveCount(0)
+  // By keyboard nothing is chosen yet, nor by a click without a pointer.
+  await last.getByRole('button').dispatchEvent('click')
+  await expect(start).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await page.keyboard.press('F2')
+  await expect(start).toBeFocused()
+  await expect(start).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(plan).toBeFocused()
+  await page.keyboard.press('F2')
+  await page.keyboard.type('2026-12-18')
+  await page.keyboard.press('Enter')
+  await expect(end).toBeFocused()
+  await page.keyboard.type('2026-12-21')
+  await page.keyboard.press('Enter')
+  await expect(picker).toHaveCount(0)
+  await expect(plan).toBeFocused()
+  await expect(barOf(page, 17)).toBeVisible()
+  await tab(page, 'Table').click()
+  await expect(cell(page, 8, 'schedule')).toHaveText('Dec 21 → Dec 23')
+  await expect(cell(page, 17, 'schedule')).toHaveText('Dec 18 → Dec 21')
+}
+
 async function opening(page: Page, book: string) {
   await begin(page, book, 'gantt')
   // The same drawer as from the table, from the bar and by keyboard.
@@ -688,6 +792,7 @@ export const workItemFlows = {
   bulk,
   switching,
   planning,
+  drawing,
   opening,
   charting,
   moving,

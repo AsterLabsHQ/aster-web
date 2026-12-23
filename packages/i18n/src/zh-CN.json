@@ -284,6 +284,7 @@
   "timelineWeekday4": "四",
   "timelineWeekday5": "五",
   "timelineWeekday6": "六",
+  "timelineNoDates": "{{title}}，未排期",
   "timelineBarName": "{{title}}，开始 {{start}}，结束 {{end}}",
   "timelineDateShort": "{{month}} 月 {{day}} 日",
   "timelineDateRange": "{{start}} → {{end}}",

@@ -284,6 +284,7 @@
   "timelineWeekday4": "T",
   "timelineWeekday5": "F",
   "timelineWeekday6": "S",
+  "timelineNoDates": "{{title}}, no dates",
   "timelineBarName": "{{title}}, starts {{start}}, ends {{end}}",
   "timelineDateShort": "{{month}} {{day}}",
   "timelineDateRange": "{{start}} → {{end}}",

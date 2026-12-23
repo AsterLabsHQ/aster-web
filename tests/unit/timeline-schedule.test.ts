@@ -236,6 +236,88 @@ describe('pointer schedule', () => {
   })
 })
 
+describe('first dates', () => {
+  // The press was 10 pixels into June 4 (a Thursday).
+  const press = {
+    type: 'press',
+    bar: { id: 'row', ...dates(4, 4) },
+    grab: 10,
+    part: 'bar',
+    pointerId: 1,
+    x: 100,
+    y: 10,
+    offset: 0,
+    row: 0,
+    resultKey: 'r',
+  } as const
+  const down = scheduleDrag(null, press).state
+  const move = {
+    type: 'move',
+    pointerId: 1,
+    x: 104,
+    y: 10,
+    offset: 0,
+    dayWidth: 40,
+    calendar,
+    rangeStart: date(1),
+    rangeEnd: date(20),
+  } as const
+  const drawn = (x: number, more = {}) =>
+    scheduleDrag(down, { ...move, x, ...more }).state?.draft
+
+  it('is a press until the pointer moves four pixels to a side', () => {
+    expect(scheduleDrag(down, { ...move, x: 103, y: 60 }).state).toBe(down)
+    expect(scheduleDrag(down, { ...move, type: 'drop', x: 103 })).toEqual({
+      state: null,
+      change: undefined,
+    })
+    expect(drawn(104)).toEqual({ barId: 'row', part: 'bar', ...dates(4, 4) })
+  })
+  it('reaches from the pressed day to the day below the pointer', () => {
+    expect(drawn(129)).toMatchObject(dates(4, 4))
+    expect(drawn(130)).toMatchObject(dates(4, 5))
+    expect(drawn(91)).toMatchObject(dates(4, 4))
+    expect(drawn(89)).toMatchObject(dates(3, 4))
+    // Through a scroll of the chart as well.
+    expect(drawn(104, { offset: 196 })).toMatchObject(dates(4, 9))
+  })
+  it('ends on working days, unless there are none', () => {
+    // June 6 and 7 are a weekend.
+    expect(drawn(210)).toMatchObject(dates(4, 5))
+    expect(drawn(250)).toMatchObject(dates(4, 8))
+    const weekend = scheduleDrag(null, {
+      ...press,
+      bar: { id: 'row', ...dates(6, 6) },
+    }).state
+    expect(
+      scheduleDrag(weekend, { ...move, x: 130 }).state?.draft,
+    ).toMatchObject(dates(6, 7))
+    expect(
+      scheduleDrag(weekend, { ...move, x: 209 }).state?.draft,
+    ).toMatchObject(dates(8, 8))
+  })
+  it('stays in the range of the chart and always is a change', () => {
+    expect(drawn(-900)).toMatchObject(dates(1, 4))
+    expect(drawn(5000)).toMatchObject(dates(4, 19))
+    expect(scheduleDrag(down, { ...move, type: 'drop' })).toEqual({
+      state: null,
+      change: { barId: 'row', part: 'bar', ...dates(4, 4) },
+    })
+  })
+  it('takes any dates from the picker', () => {
+    const labels = { invalidDateText: 'date', invalidOrderText: 'order' }
+    const pick = (start: string, end: string) =>
+      schedulePicker({ id: 'row' }, start, end, labels)
+    expect(pick('2026-06-04', '2026-06-04').change).toEqual({
+      barId: 'row',
+      part: 'bar',
+      ...dates(4, 4),
+    })
+    expect(pick('2026-06-04', '').error).toBe('date')
+    expect(pick('2026-06-05', '2026-06-04').error).toBe('order')
+  })
+})
+
 describe('dependency editing', () => {
   const start = { kind: 'finish-to-start', label: 'Start' } as const
   const finish = { kind: 'finish-to-finish', label: 'Finish' } as const

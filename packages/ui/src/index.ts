@@ -197,6 +197,7 @@ export {
   TimelineRowSurface,
   TimelineRowPlaceholder,
   TimelineBarPart,
+  TimelineEmptyPart,
   TimelineOldBar,
   TimelineStripRow,
   TimelineHorizontalStrip,

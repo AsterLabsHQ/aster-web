@@ -89,6 +89,7 @@ export type Variables = {
   timelineStatUnscheduled: { count: number }
   peopleSome: { count: number; total: number }
   peopleWaitingCount: { count: number }
+  timelineNoDates: { title: string }
   timelineBarName: { title: string; start: string; end: string }
   timelineClusterTitle: { count: number }
   timelineLinkSummary: { value: string; summary: string }
