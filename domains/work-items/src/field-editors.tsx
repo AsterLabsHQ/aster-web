@@ -38,18 +38,27 @@ function matches(people: readonly PersonChoice[]): readonly Choice[] {
 // Closing saves the choices, as in a table cell.
 function useDraft(
   value: readonly Choice[],
-  { onChange, onOpenChange }: Pick<EditorProps, 'onChange' | 'onOpenChange'>,
+  {
+    label,
+    allowClear,
+    onChange,
+    onOpenChange,
+  }: Pick<EditorProps, 'label' | 'allowClear' | 'onChange' | 'onOpenChange'>,
 ) {
+  const t = useMessages()
   const [before] = useState(value)
   const [draft, setDraft] = useState(value)
+  const missing = !allowClear && draft.length === 0
   return {
     value: draft,
+    error: missing ? t('itemsRequired', { field: label }) : undefined,
     onValueChange: (next: readonly Choice[]) => {
       setDraft([...next])
     },
     onOpenChange: (open: boolean) => {
       if (
         !open &&
+        !missing &&
         (draft.length !== before.length ||
           before.some(({ id }) => draft.every((one) => one.id !== id)))
       )
@@ -72,16 +81,23 @@ export function OptionsEditor({
 }) {
   const t = useMessages()
   const { labels } = usePickerLabels()
-  const draft = useDraft(value.map(toChoice), { onChange, onOpenChange })
+  const draft = useDraft(value.map(toChoice), {
+    label,
+    allowClear,
+    onChange,
+    onOpenChange,
+  })
   return (
     <SearchSelect
       defaultOpen
+      restoreFocus={false}
       multiple
       label={label}
       labelHidden
       placeholder={t('formEmpty')}
       items={choices.map(toChoice)}
       labels={labels}
+      error={draft.error}
       value={draft.value}
       onValueChange={draft.onValueChange}
       onOpenChange={draft.onOpenChange}
@@ -113,6 +129,7 @@ export function PersonEditor({
   return (
     <SearchSelect
       defaultOpen
+      restoreFocus={false}
       onOpenChange={onOpenChange}
       label={label}
       labelHidden
@@ -122,7 +139,8 @@ export function PersonEditor({
       search={search}
       value={value ?? null}
       onValueChange={(choice) => {
-        onChange(idsValue(choice ? [choice.id] : []))
+        if ((choice || allowClear) && choice?.id !== value?.id)
+          onChange(idsValue(choice ? [choice.id] : []))
       }}
       allowClear={allowClear}
     />
@@ -143,10 +161,16 @@ export function PeopleEditor({
   const t = useMessages()
   const { directory } = usePickerLabels()
   const { items, search } = usePeople(people)
-  const draft = useDraft(value, { onChange, onOpenChange })
+  const draft = useDraft(value, {
+    label,
+    allowClear,
+    onChange,
+    onOpenChange,
+  })
   return (
     <SearchSelect
       defaultOpen
+      restoreFocus={false}
       multiple
       label={label}
       labelHidden
@@ -154,6 +178,7 @@ export function PeopleEditor({
       items={items}
       labels={directory}
       search={search}
+      error={draft.error}
       value={draft.value}
       onValueChange={draft.onValueChange}
       onOpenChange={draft.onOpenChange}
@@ -179,6 +204,7 @@ export function DatesEditor({
   readonly children: string
   readonly onClose: () => void
 }) {
+  const t = useMessages()
   const dates = useDateLabels(page.locale)
   const [anchor, setAnchor] = useState<DateRangePickerProps['anchor']>(null)
   const [opened] = useState({
@@ -186,6 +212,7 @@ export function DatesEditor({
     end: end ? formatCalendarDate(end) : '',
   })
   const [draft, setDraft] = useState(opened)
+  const missing = !allowClear && draft.start === '' && draft.end === ''
   function finish(from: string, to: string) {
     const range = parseDateRange(from, to, dates.labels)
     const changed = from !== opened.start || to !== opened.end
@@ -212,6 +239,7 @@ export function DatesEditor({
           startText={draft.start}
           endText={draft.end}
           allowClear={allowClear}
+          error={missing ? t('itemsRequired', { field: label }) : undefined}
           returnFocus
           commitOnPick
           onChange={(from, to, commit) => {

@@ -53,7 +53,7 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
   }
   const node = workflow.nodes.find(({ id }) => id === chosen)
   const person = useOwnerOf(page.schema)(item)
-  const { schedule } = page.schema.roles
+  const { owner, schedule } = page.schema.roles
   const { end } = datesOf(item, schedule)
   if (!node) return null
   const active = node.state === 'active'
@@ -85,14 +85,16 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
         }
       >
         <FieldList columns={2}>
-          <Field label={t('gridOwner')} emptyText={t('formEmpty')}>
-            <NodeOwners
-              owners={
-                person ? [{ id: person.id, person: toPerson(person) }] : []
-              }
-              emptyText={t('boardUnassigned')}
-            />
-          </Field>
+          {owner !== undefined && (
+            <Field label={t('gridOwner')} emptyText={t('formEmpty')}>
+              <NodeOwners
+                owners={
+                  person ? [{ id: person.id, person: toPerson(person) }] : []
+                }
+                emptyText={t('boardUnassigned')}
+              />
+            </Field>
+          )}
           {schedule !== undefined && (
             <Field label={t('flowDue')} emptyText={t('formEmpty')}>
               {end && texts.date(end)}

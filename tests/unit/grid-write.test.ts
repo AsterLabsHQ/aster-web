@@ -271,13 +271,24 @@ describe('grid writes', () => {
 })
 
 it('takes only a start in a column with one date', () => {
-  const single: WriteSnapshot<string> = {
+  const day = (allowClear: boolean): WriteSnapshot<string> => ({
     ...source,
     columns: [
-      column('day', { kind: 'dateRange', single: true, value: () => ({}) }),
+      column('day', {
+        kind: 'dateRange',
+        single: true,
+        allowClear,
+        value: () => ({ start: end }),
+      }),
     ],
+  })
+  const invalid = {
+    cells: [],
+    skipped: [{ rowId: 'r', columnId: 'day', reason: 'invalid' }],
   }
-  expect(write(single, [proposal(1, { start })]).cells).toHaveLength(1)
-  expect(write(single, [proposal(1, { start, end })]).cells).toHaveLength(0)
-  expect(write(single, [proposal(1, { end })]).cells).toHaveLength(0)
+  expect(write(day(true), [proposal(1, { start })]).cells).toHaveLength(1)
+  expect(write(day(true), [proposal(1, { start, end })])).toEqual(invalid)
+  expect(write(day(true), [proposal(1, { end })])).toEqual(invalid)
+  expect(write(day(true), [proposal(1, {})]).cells).toHaveLength(1)
+  expect(write(day(false), [proposal(1, {})])).toEqual(invalid)
 })

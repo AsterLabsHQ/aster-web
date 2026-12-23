@@ -45,7 +45,7 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Fields
 
-`schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there.
+`schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there. The IDs `title`, `status` and `key` belong to the page.
 
 | Kind (`type.kind`)                   | Value                       | In the table                     | In the filter                        |
 | ------------------------------------ | --------------------------- | -------------------------------- | ------------------------------------ |
@@ -58,7 +58,7 @@ The package also exports the hooks that turn the message catalog into the labels
 | `flag`                               | `flag`                      | Yes or no                        | Options `on` and `off`               |
 
 - **`required`** takes the way to empty a field from its editor. **`readOnly`** takes the editor itself: the server computes the value, or this person may not change it.
-- **`roles`** names the fields that the page uses for more than showing them. `owner` stands on a card, on a bar and in the workflow, and allows "Assign to me". `schedule` gives the bars and the due date. `estimate` stands beside a bar, and `priority` in the corner of a card. A type can do without each of them. Without a schedule the page offers no Gantt chart.
+- **`roles`** names the fields that the page uses for more than showing them. `owner` stands on a card, on a bar and in the workflow, and allows "Assign to me". `schedule`, a `dateRange`, gives the bars and the due date. `estimate` stands beside a bar, and `priority` in the corner of a card. A type can do without each of them. Without a schedule the page offers no Gantt chart.
 - **`card`** lists the other fields that a card shows.
 - A change names only the fields that change, in `patch.values`. `undefined` clears one.
 - The caller leaves out a field of a kind that this list does not have.
@@ -88,7 +88,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - Every field opens its editor with a press or `Enter`. Text fields use `TextEdit`: `Enter` saves, in the description `Ctrl+Enter` or `⌘+Enter`, leaving the field saves a valid text too, and `Escape` keeps the old text.
 - Status and short fields stand in two columns, the others below them, each in the order of the type.
 - A link opens in a new tab, and a pencil beside it opens the editor. The editor takes only `http` and `https`.
-- Hours have at most four digits before the point and two after it, a percentage goes from 0 to 100, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
+- Hours have at most four digits before the point and two after it, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
 - Opening the item that is already shown moves the focus into the drawer. Closing gives the focus back to the view.
 - A person can correct their own comments. The draft of a new comment stays with its item in the caller.
 

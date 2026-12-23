@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useDateTexts } from '../dates'
 import { fieldIcon, fieldOf, useFieldTexts } from '../field-kinds'
 import { useViewFields } from '../fields'
-import { toPerson, useOwnerOf, usePersonOf } from '../people'
+import { toPerson, useNames, useOwnerOf, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
 import { datesOf, flagOf, idsOf, textOf } from '../values'
 import { useViewLabels } from '../view-labels'
@@ -23,6 +23,7 @@ function useCard({ schema, today }: ViewContext) {
   const texts = useDateTexts(today)
   const { amount } = useFieldTexts()
   const personOf = usePersonOf(schema.people)
+  const names = useNames()
   const ownerOf = useOwnerOf(schema)
   const { fields, roles, statuses } = schema
   const priority = fieldOf(schema, roles.priority)
@@ -64,9 +65,11 @@ function useCard({ schema, today }: ViewContext) {
           const known = personOf(one)
           return known ? [toPerson(known)] : []
         })
-        return people.length === 0
-          ? undefined
-          : { kind: 'people', people, label: field.name, ...more }
+        const [first] = people
+        if (!first) return undefined
+        return type.multiple
+          ? { kind: 'people', people, label: names(people), ...more }
+          : { kind: 'person', ...first }
       }
       case 'date':
       case 'dateRange': {
@@ -111,7 +114,13 @@ function useCard({ schema, today }: ViewContext) {
             ]
           : []
       }),
-      person: person ? toPerson(person) : null,
+      // A type without an owner has nobody to miss.
+      person:
+        roles.owner === undefined
+          ? undefined
+          : person
+            ? toPerson(person)
+            : null,
       note: note(item),
     }
   }
@@ -144,7 +153,7 @@ export default function BoardView({ context: props }: ViewProps) {
     if (source?.type.kind === 'people') {
       if (blank) return { kind: 'unassigned' }
       const person = schema.people.find(id)
-      return person && { kind: 'person', ...toPerson(person) }
+      if (person) return { kind: 'person', ...toPerson(person) }
     }
     if (source?.type.kind === 'options') {
       const choice = source.type.options.find((one) => one.id === id)

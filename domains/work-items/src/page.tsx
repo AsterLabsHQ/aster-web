@@ -28,7 +28,9 @@ export function WorkItemsPage({
   sidebarButton,
   source,
 }: WorkItemsPageProps) {
-  const { view, query, detail, schema, today, calendar } = source
+  const { query, detail, schema, today, calendar } = source
+  const planned = schema.roles.schedule !== undefined
+  const view = source.view === 'gantt' && !planned ? 'table' : source.view
   const t = useMessages()
   const fields = useViewFields(schema)
   const dates = useDateLabels(source.locale)
@@ -88,9 +90,7 @@ export function WorkItemsPage({
           tabs={
             <TabList label={t('tabsViewList')}>
               <Tab value="table">{t('tabTable')}</Tab>
-              {schema.roles.schedule !== undefined && (
-                <Tab value="gantt">{t('itemsGantt')}</Tab>
-              )}
+              {planned && <Tab value="gantt">{t('itemsGantt')}</Tab>}
               <Tab value="board">{t('tabBoard')}</Tab>
             </TabList>
           }

@@ -2,7 +2,7 @@ import type { BoardList, BoardMove } from '@aster/board'
 import type { DisplayRow, GridSelection } from '@aster/grid'
 import { useMessages } from '@aster/i18n/stories'
 import type { FlowNode } from '@aster/node-flow'
-import type { ActivityEntry, CalendarDate } from '@aster/ui'
+import { compareDates, type ActivityEntry, type CalendarDate } from '@aster/ui'
 import type { ViewQuery } from '@aster/view-query'
 import type {
   WorkItem,
@@ -13,7 +13,6 @@ import type {
   WorkItemsSource,
   WorkItemType,
   WorkItemView,
-  WorkItemValue,
 } from '@aster/work-items'
 import { useEffect, useMemo, useState } from 'react'
 import { useDateConfig } from './date-examples'
@@ -25,6 +24,7 @@ import {
   orderRows,
   evaluate,
   requestSetting,
+  type OtherField,
   type WorkItem as Row,
 } from './view-query-server'
 import { useItems, useSchema } from './work-item-schema'
@@ -90,6 +90,10 @@ function toRow(item: WorkItem): Row {
   }
 }
 
+function isDay(value: ReturnType<typeof cell>): value is CalendarDate {
+  return typeof value === 'object' && 'year' in value
+}
+
 // Takes over the value of a group that an item moved to.
 function moved(
   item: WorkItem,
@@ -104,18 +108,26 @@ function moved(
   const kind = fields.find((field) => field.id === id)?.type.kind
   const value = cell(row, group)
   const values = new Map(item.values)
-  if (value === undefined || (Array.isArray(value) && value.length === 0))
+  const day = isDay(value) ? value : undefined
+  if (part !== undefined || day) {
+    const old = values.get(id)
+    const range = {
+      ...(old?.kind === 'dates' && old),
+      [part ?? 'start']: day,
+    }
+    // The start comes along, so no range ends before it starts.
+    const { end } = range
+    const start =
+      range.start && end && compareDates(range.start, end) > 0
+        ? end
+        : range.start
+    if (start || end) values.set(id, { kind: 'dates', start, end })
+    else values.delete(id)
+  } else if (isDay(value) || value === undefined || value.length === 0)
     values.delete(id)
   else if (typeof value === 'string')
     values.set(id, { kind: 'text', text: value })
-  else if ('year' in value) {
-    const old = values.get(id)
-    values.set(id, {
-      ...(old?.kind === 'dates' && old),
-      kind: 'dates',
-      [part ?? 'start']: value,
-    })
-  } else if (kind === 'flag')
+  else if (kind === 'flag')
     values.set(id, { kind: 'flag', on: value[0] === 'on' })
   else values.set(id, { kind: 'ids', ids: value })
   return { ...item, values }
@@ -125,17 +137,24 @@ function kindsOf(
   { fields }: WorkItemSchema,
   { on, off }: { on: string; off: string },
 ) {
-  const kinds = new Map<
-    string,
-    'number' | readonly { readonly id: string; readonly label: string }[]
-  >()
+  const kinds = new Map<string, OtherField>()
   for (const { id, type } of fields) {
-    if (type.kind === 'number') kinds.set(id, 'number')
+    if (type.kind === 'number') kinds.set(id, { kind: 'number' })
+    if (type.kind === 'options')
+      kinds.set(id, {
+        kind: 'options',
+        multiple: type.multiple,
+        choices: type.options,
+      })
     if (type.kind === 'flag')
-      kinds.set(id, [
-        { id: 'on', label: on },
-        { id: 'off', label: off },
-      ])
+      kinds.set(id, {
+        kind: 'options',
+        multiple: false,
+        choices: [
+          { id: 'on', label: on },
+          { id: 'off', label: off },
+        ],
+      })
   }
   return kinds
 }
@@ -165,11 +184,7 @@ export function useWorkItemSource(
   const { today, weekStartsOn, calendar } = dates
   const { schema, people } = useSchema(type)
   const [items, setItems] = useItems(type, schema, people, today)
-  const [view, setView] = useState(
-    schema.roles.schedule === undefined && initial.view === 'gantt'
-      ? 'table'
-      : initial.view,
-  )
+  const [view, setView] = useState(initial.view)
   const [query, setQuery] = useState<ViewQuery>({
     text: '',
     filter: { match: 'all', items: [] },
@@ -335,40 +350,37 @@ export function useWorkItemSource(
       settle('accepted')
     })
   }
-  function onCreate({ columnId, laneId }: Partial<BoardList>) {
+  function onCreate(list: Partial<BoardList>) {
     const id = String(1001 + items.length)
-    // It gets the value of the column and the lane that it starts in.
-    const { field, laneField, columns, lanes } = result.board
-    const places = new Map([
-      [field, columns.find((group) => group.id === columnId)],
-      [laneField, lanes?.find((group) => group.id === laneId)],
-    ])
-    const values = new Map<string, WorkItemValue>()
-    for (const { id, type, required } of schema.fields) {
-      const place = places.get(id)
-      const choice =
-        place?.blank === false
-          ? place.id
-          : required === true && type.kind === 'options'
-            ? type.options.at(-1)?.id
-            : undefined
-      if (choice === undefined) continue
-      if (type.kind === 'flag')
-        values.set(id, { kind: 'flag', on: choice === 'on' })
-      else if (
-        (type.kind === 'options' || type.kind === 'person') &&
-        !type.multiple
-      )
-        values.set(id, { kind: 'ids', ids: [choice] })
-    }
-    const item: WorkItem = {
+    const blank: WorkItem = {
       id,
       key: t('gridRecord', { id }),
       type,
       title: t('itemsUntitled'),
-      status: places.get('status')?.id ?? 'planned',
-      values,
+      status: 'planned',
+      // A required field starts with its last option, or with this person.
+      values: new Map(
+        schema.fields.flatMap(({ id, type, required }) => {
+          if (required !== true) return []
+          const first =
+            type.kind === 'options'
+              ? type.options.at(-1)?.id
+              : type.kind === 'person'
+                ? schema.people.me
+                : undefined
+          return first === undefined
+            ? []
+            : [[id, { kind: 'ids', ids: [first] }]]
+        }),
+      ),
     }
+    // It gets the values of the column and the lane that it starts in.
+    const { field, laneField, place } = result.board
+    const row = place(toRow(blank), list)
+    const item = [
+      list.columnId === undefined ? undefined : field,
+      list.laneId === undefined ? undefined : laneField,
+    ].reduce((one, group) => moved(one, row, schema.fields, group), blank)
     const next = [item, ...items]
     setItems(next)
     setAnswer((current) => ({

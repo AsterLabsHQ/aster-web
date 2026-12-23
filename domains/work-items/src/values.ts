@@ -33,7 +33,7 @@ export function idsOf(
 
 export function datesOf(item: WorkItem, field: string | undefined): Dates {
   const value = valueOf(item, field)
-  return value?.kind === 'dates' ? value : {}
+  return value?.kind === 'dates' ? { start: value.start, end: value.end } : {}
 }
 
 export function flagOf(item: WorkItem, field: string) {

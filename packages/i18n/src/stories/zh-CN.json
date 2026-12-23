@@ -387,7 +387,7 @@
   "gridUnlockFirst": "解锁首行",
   "itemsSeverity": "严重程度",
   "itemsFound": "发现日期",
-  "itemsRegression": "是否回归",
+  "itemsRegression": "回归缺陷",
   "itemsReport": "报告链接",
   "itemsConfidence": "修复把握",
   "gridReviewers": "评审人",

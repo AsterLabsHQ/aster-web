@@ -29,7 +29,7 @@ export type SearchSelectProps = {
   disabled?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
-  error?: string
+  error?: string | undefined
   items: readonly Choice[]
   labels: {
     search: string

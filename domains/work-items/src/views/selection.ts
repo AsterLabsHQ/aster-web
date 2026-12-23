@@ -9,6 +9,7 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
+import { fieldOf } from '../field-kinds'
 import { useAnswer } from '../use-saves'
 import { idsValue } from '../values'
 import type { ViewContext } from '../view-props'
@@ -68,16 +69,16 @@ export function useSelection(
     }
   }
   const done = schema.statuses.find((status) => status.done)
-  const { roles, people } = schema
+  const owner = fieldOf(schema, schema.roles.owner)
   const actions: BulkAction[] = []
   if (done)
     actions.push(
       action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),
     )
-  if (roles.owner !== undefined)
+  if (owner && owner.readOnly !== true)
     actions.push(
       action('mine', t('itemsAssignMe'), 'User', {
-        values: new Map([[roles.owner, idsValue([people.me])]]),
+        values: new Map([[owner.id, idsValue([schema.people.me])]]),
       }),
     )
   const bulkBar: GridBulkBar = {

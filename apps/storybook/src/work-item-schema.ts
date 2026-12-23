@@ -64,6 +64,7 @@ function fieldsOf(
         {
           id: 'reviewers',
           name: t('gridReviewers'),
+          required: true,
           type: { kind: 'person', multiple: true },
         },
         { id: 'found', name: t('itemsFound'), type: { kind: 'date' } },

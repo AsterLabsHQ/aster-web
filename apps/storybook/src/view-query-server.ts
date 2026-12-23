@@ -252,12 +252,19 @@ export function requestPeople(
 }
 
 type Entry = { readonly id: string; readonly label: string }
+// What the server knows about a field that only some types have.
+export type OtherField =
+  | { readonly kind: 'number' }
+  | {
+      readonly kind: 'options'
+      readonly multiple: boolean
+      readonly choices: readonly Entry[]
+    }
 type Ordering = {
   readonly statuses: readonly Entry[]
   readonly priorities?: readonly Entry[]
   readonly labels: readonly Entry[]
-  // What the other fields need: the choices of an option, or that it is a number.
-  readonly other?: ReadonlyMap<string, readonly Entry[] | 'number'> | undefined
+  readonly other?: ReadonlyMap<string, OtherField> | undefined
   readonly people: readonly Entry[]
   readonly locale: string
   readonly blank: string
@@ -280,7 +287,7 @@ function ranking(id: string, order: Ordering) {
       return order.labels
     default: {
       const other = order.other?.get(id)
-      return other === 'number' ? undefined : other
+      return other?.kind === 'options' ? other.choices : undefined
     }
   }
 }
@@ -313,7 +320,8 @@ function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
       y = cell(b, fieldId)
     if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y))
     if (
-      (fieldId === 'estimate' || order.other?.get(fieldId) === 'number') &&
+      (fieldId === 'estimate' ||
+        order.other?.get(fieldId)?.kind === 'number') &&
       typeof x === 'string' &&
       typeof y === 'string'
     ) {
@@ -441,7 +449,8 @@ function changeGroup(
   if (field === 'status') return { ...row, status: [id] }
   if (field === 'priority') return { ...row, priority: first?.priority ?? [id] }
   if (!first) {
-    if (row.other === undefined) throw Error('BOARD_GROUP_MISSING')
+    if (['owner', 'labels', 'title', 'estimate', 'due'].includes(field))
+      throw Error('BOARD_GROUP_MISSING')
     return { ...row, other: new Map(row.other).set(field, [id]) }
   }
   switch (field) {
@@ -495,7 +504,10 @@ function boardGroups(
   const groups = groupRows(items, field, context)
   const values = new Map<string, { title: string; members: WorkItem[] }>()
   // A column stays when it has no items.
-  const fixed = field === 'labels' ? undefined : ranking(field, context)
+  const other = context.other?.get(field)
+  const several =
+    field === 'labels' || (other?.kind === 'options' && other.multiple)
+  const fixed = several ? undefined : ranking(field, context)
   for (const { id, label } of fixed ?? [])
     values.set(id, { title: label, members: [] })
   for (const [key, { first, members }] of groups) {
@@ -558,7 +570,19 @@ export function boardResult(
   function unavailable(id: string) {
     return laneField === 'owner' && id === 'drew'
   }
-  function move({ cardIds, to, place }: BoardMove) {
+  // The row with the values of a column and a lane.
+  function place(row: WorkItem, { columnId, laneId }: Partial<BoardList>) {
+    const first = (all: typeof groups | undefined, id: string) =>
+      all?.get(id)?.members[0]
+    const next =
+      columnId === undefined
+        ? row
+        : changeGroup(row, field, columnId, first(groups, columnId))
+    return laneId === undefined || laneField === undefined
+      ? next
+      : changeGroup(next, laneField, laneId, first(laneGroups, laneId))
+  }
+  function move({ cardIds, to, place: position }: BoardMove) {
     const { columnId, laneId } = to
     const column = groups.get(columnId)
     const lane = laneId === undefined ? undefined : laneGroups?.get(laneId)
@@ -577,15 +601,18 @@ export function boardResult(
         row.status[0] !== columnId
       )
         return 'reviewer'
-      let next = changeGroup(row, field, columnId, column.members[0])
-      if (lane && laneField !== undefined && laneId !== undefined) {
-        if (unavailable(laneId) && row.owner[0] !== laneId) return 'unavailable'
-        next = changeGroup(next, laneField, laneId, lane.members[0])
-      }
-      moved.push(next)
+      if (
+        laneId !== undefined &&
+        unavailable(laneId) &&
+        row.owner[0] !== laneId
+      )
+        return 'unavailable'
+      moved.push(place(row, to))
       source.delete(id)
     }
-    return placeCards([...source.values()], moved, place, target) ?? 'changed'
+    return (
+      placeCards([...source.values()], moved, position, target) ?? 'changed'
+    )
   }
   return {
     field,
@@ -593,6 +620,7 @@ export function boardResult(
     columns,
     lanes,
     read,
+    place,
     move,
     async targets(
       errors: { forbidden: string; unavailable: string },

@@ -54,6 +54,10 @@ function isShort({ type }: WorkItemField) {
   }
 }
 
+function isLong({ type }: WorkItemField) {
+  return type.kind === 'text' && type.format === 'paragraphs'
+}
+
 function isLink({ type }: WorkItemField) {
   return type.kind === 'text' && type.format === 'link'
 }
@@ -61,8 +65,8 @@ function isLink({ type }: WorkItemField) {
 function Tags({ options }: { options: readonly GridOptionChoice[] }) {
   return (
     <Inline className="items-center gap-1">
-      {options.map(({ id, hue, label }) => (
-        <Tag key={id} hue={hue}>
+      {options.map(({ id, hue, label, variant }) => (
+        <Tag key={id} hue={hue} variant={variant}>
           {label}
         </Tag>
       ))}
@@ -121,6 +125,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
     return (
       <SearchSelect
         defaultOpen
+        restoreFocus={false}
         onOpenChange={close}
         label={label}
         labelHidden
@@ -129,7 +134,8 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
         labels={picker}
         value={value ? toChoice(value) : null}
         onValueChange={(choice) => {
-          if (choice || allowClear) onChange(choice?.id)
+          if ((choice || allowClear) && choice?.id !== value?.id)
+            onChange(choice?.id)
         }}
         allowClear={allowClear}
       />
@@ -162,12 +168,15 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
             ),
           editor: (
             <TextEdit
-              multiline={type.kind === 'text' && type.format === 'paragraphs'}
+              multiline={isLong(field)}
               label={name}
               value={value}
               validate={validate(field)}
               onCommit={(next) => {
-                shared.onChange(textValue(next))
+                // Only a long text may begin with a space.
+                const text = next.trim()
+                const kept = text !== '' && isLong(field) ? next : text
+                if (kept !== value) shared.onChange(textValue(kept))
               }}
               onClose={() => {
                 setActive(undefined)
@@ -180,7 +189,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
         const ids = idsOf(item, id)
         const chosen = type.options.filter((one) => ids.includes(one.id))
         return {
-          shown: chosen.length > 0 && <Tags options={chosen} />,
+          shown: chosen.length > 0 ? <Tags options={chosen} /> : undefined,
           editor: type.multiple ? (
             <OptionsEditor
               label={name}
@@ -200,16 +209,17 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
       case 'person': {
         const found = idsOf(item, id).flatMap((one) => personOf(one) ?? [])
         return {
-          shown: found.length > 0 && (
-            <Inline className="items-center gap-2">
-              {found.map((person) => (
-                <Inline key={person.id} className="items-center gap-1">
-                  <PersonAvatar person={person} />
-                  {person.label}
-                </Inline>
-              ))}
-            </Inline>
-          ),
+          shown:
+            found.length > 0 ? (
+              <Inline className="items-center gap-2">
+                {found.map((person) => (
+                  <Inline key={person.id} className="items-center gap-1">
+                    <PersonAvatar person={person} />
+                    {person.label}
+                  </Inline>
+                ))}
+              </Inline>
+            ) : undefined,
           editor: type.multiple ? (
             <PeopleEditor
               label={name}
@@ -283,7 +293,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
     }
   }
   function show(field: WorkItemField) {
-    const { id, name, type, readOnly } = field
+    const { id, name, readOnly } = field
     const { shown, editor } = content(field)
     const common = {
       label: name,
@@ -298,7 +308,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
               via: isLink(field) ? ('button' as const) : ('value' as const),
             },
     }
-    return type.kind === 'text' && type.format === 'paragraphs' ? (
+    return isLong(field) ? (
       <Field key={id} {...common} multiline>
         {textOf(item, id)}
       </Field>

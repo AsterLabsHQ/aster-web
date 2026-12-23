@@ -18,7 +18,11 @@ async function pasteText(page: Page, text: string, type = 'text/plain') {
   )
 }
 
-async function transfer(page: Page, browser: string, type: 'cut' | 'copy') {
+export async function transfer(
+  page: Page,
+  browser: string,
+  type: 'cut' | 'copy',
+) {
   if (browser === 'chromium') {
     await page.keyboard.press(type === 'copy' ? 'Control+c' : 'Control+x')
     return async () => page.keyboard.press('Control+v')

@@ -209,6 +209,8 @@ const smokeProbes = [
     'refusing',
     'fields',
     'types',
+    'flags',
+    'pasting',
     'heading',
     'leaving',
     'closing',

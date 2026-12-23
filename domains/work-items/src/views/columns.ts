@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { useDateTexts } from '../dates'
 import { useFieldTexts } from '../field-kinds'
 import { rangeFields } from '../fields'
-import { toPerson, usePersonOf } from '../people'
+import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField } from '../types'
 import { datesOf, flagOf, idsOf, textOf } from '../values'
 import type { ViewContext } from '../view-props'
@@ -51,6 +51,7 @@ export function useColumns({
   const { flags, amount, validate } = useFieldTexts()
   const { statuses, fields, roles, people } = schema
   const personOf = usePersonOf(people)
+  const names = useNames()
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
   const [primary] = query.sort
   const more = {
@@ -184,7 +185,7 @@ export function useColumns({
             const [first] = found
             if (!first) return { kind: 'empty' }
             return type.multiple
-              ? { kind: 'people', people: found, label: field.name, ...more }
+              ? { kind: 'people', people: found, label: names(found), ...more }
               : { kind: 'person', ...first }
           },
           edit: person(field, type.multiple),
