@@ -6,5 +6,13 @@
   "completePasswordSetup",
   "listSpaces",
   "listProjects",
-  "getProjectWorkspace"
+  "getProjectWorkspace",
+  "getRecord",
+  "getRecordDetailForm",
+  "updateRecord",
+  "listRecordHistory",
+  "listRecordComments",
+  "createRecordComment",
+  "updateRecordComment",
+  "listProjectMembers"
 ]

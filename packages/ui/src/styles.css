@@ -673,7 +673,8 @@
   }
 
   @container (width >= theme(--container-field-list)) {
-    [data-field-list] > dl[data-columns='2'] {
+    [data-field-list] > dl[data-columns='2'],
+    [data-field-list] > [data-drawer-fields] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }

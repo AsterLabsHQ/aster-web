@@ -31,15 +31,16 @@ type CommentComposerProps = {
   readonly onTextChange: (text: string) => void
   readonly onSend: (message: ComposerMessage) => void
   readonly onCancel?: () => void // only while correcting a comment
+  readonly sent?: string // the comment itself, when `text` is a draft of its correction
   readonly candidates: readonly MentionCandidate[]
   readonly avatar?: ReactNode
   readonly labels: ComposerLabels
 }
 ```
 
-`text` is read once. To load another text, give the composer a new `key`, such as the id of the item. `onTextChange` comes at most once in 300 ms, and always before the composer goes away, except after Cancel.
+`text` is read once. To load another text, give the composer a new `key`, such as the id of the item. `onTextChange` comes at most once in 300 ms while a person types, at once when the focus leaves the editor, and always before the composer goes away, except after Cancel.
 
-With `onCancel` the composer corrects a comment: it has no avatar, starts with the focus at the end of the text, and shows Save and Cancel in place of the send button. Give it another `labels.text`, because a second composer stands on the page. Saving without a change is the same as Cancel.
+With `onCancel` the composer corrects a comment: it has no avatar, starts with the focus at the end of the text, and shows Save and Cancel in place of the send button. Give it another `labels.text`, because a second composer stands on the page. Saving without a change is the same as Cancel. A correction that starts from a draft passes the comment as `sent`: the draft can then be saved as it is.
 
 ## Layout
 

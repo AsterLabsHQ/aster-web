@@ -8,6 +8,8 @@ import {
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { SpacesApi } from '@aster/spaces'
+import type { RecordRefusal, RecordsApi } from '@aster/work-items'
+import { newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
 
 function signInFailure(error: unknown): SignInFailure {
@@ -93,12 +95,9 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
 }
 export type Access = ReturnType<typeof createAccess>
 
-function createSpacesApi(
-  api: ReturnType<typeof createApi>,
-  session: Session,
-): SpacesApi {
-  // The session ended, or another person signed in. What is on the screen follows.
-  async function guard<Value>(answer: Promise<Value>) {
+// The session ended, or another person signed in. What is on the screen follows.
+function createGuard(session: Session) {
+  return async function guard<Value>(answer: Promise<Value>) {
     const { epoch } = session.read()
     try {
       return await answer
@@ -114,18 +113,105 @@ function createSpacesApi(
       throw error
     }
   }
+}
+type Guard = ReturnType<typeof createGuard>
+
+// `null`: it does not exist, or this person cannot see it.
+async function orNull<Value>(answer: Promise<Value>) {
+  try {
+    return await answer
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return null
+    throw error
+  }
+}
+
+function createSpacesApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): SpacesApi {
   return {
     listSpaces: (signal) => guard(api.listSpaces(signal)),
     listProjects: (signal) => guard(api.listProjects(signal)),
-    readWorkspace: async (projectId, signal) => {
-      try {
-        return await guard(api.readWorkspace(projectId, signal))
-      } catch (error) {
-        if (error instanceof HttpError && error.status === 404) return null
-        throw error
-      }
-    },
+    readWorkspace: (projectId, signal) =>
+      orNull(guard(api.readWorkspace(projectId, signal))),
   }
+}
+
+const incomplete = new Set(['required_field', 'transition_required_field'])
+function recordRefusal(error: unknown): RecordRefusal {
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'invalid'
+      : 'failed'
+  if (error.recovery === 'diff') return 'stale'
+  if (incomplete.has(error.code)) return 'incomplete'
+  if (error.code === 'record_archived') return 'gone'
+  switch (error.status) {
+    case 400:
+      return 'invalid'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'gone'
+    default:
+      return 'failed'
+  }
+}
+
+function createRecordsApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): RecordsApi {
+  async function settled<Value>(answer: Promise<Value>) {
+    try {
+      return await guard(answer)
+    } catch (error) {
+      return recordRefusal(error)
+    }
+  }
+  return {
+    read: (place, signal) =>
+      orNull(
+        guard(
+          Promise.all([
+            api.readRecord(place, signal),
+            api.readRecordForm(place, signal),
+            api.listMembers(place.projectId, signal),
+          ]).then(([record, { fields }, members]) => ({
+            record,
+            fields,
+            members,
+          })),
+        ),
+      ),
+    change: (place, revision, change) =>
+      settled(api.changeRecord(place, { ...change, revision })),
+    listHistory: (place, cursor, signal) =>
+      guard(api.listHistory(place, cursor, signal)),
+    listComments: (place, cursor, signal) =>
+      guard(api.listComments(place, cursor, signal)),
+    newKey,
+    addComment: (place, key, { text, mentions }) =>
+      settled(
+        api.addComment(place, key, {
+          body: text,
+          mentionMemberIds: [...mentions],
+        }),
+      ),
+    correctComment: (place, { id, revision }, { text, mentions }) =>
+      settled(
+        api.correctComment(
+          { ...place, commentId: id },
+          { body: text, mentionMemberIds: [...mentions], revision },
+        ),
+      ),
+  }
+}
+export type Api = {
+  readonly spaces: SpacesApi
+  readonly records: RecordsApi
 }
 
 export async function bootstrap() {
@@ -137,10 +223,14 @@ export async function bootstrap() {
     verify: api.readSession,
     renew: api.readSession,
   })
+  const guard = createGuard(session)
   return {
     config,
     session,
     access: createAccess(api, session),
-    api: createSpacesApi(api, session),
+    api: {
+      spaces: createSpacesApi(api, guard),
+      records: createRecordsApi(api, guard),
+    },
   }
 }

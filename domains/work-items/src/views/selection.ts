@@ -10,7 +10,7 @@ import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
 import { fieldOf } from '../field-kinds'
-import { useAnswer } from '../use-saves'
+import { useRefusalToast } from '../use-saves'
 import { idsValue } from '../values'
 import type { ViewContext } from '../view-props'
 
@@ -32,7 +32,7 @@ export function useSelection(
 ) {
   const t = useMessages()
   const { show } = useToast()
-  const answer = useAnswer()
+  const answer = useRefusalToast(t('itemsNotChanged'))
   const [shown, setShown] = useState(key)
   const [selection, onSelectionChange] = useState<GridSelection>(clearSelection)
   const [busy, setBusy] = useState(false)

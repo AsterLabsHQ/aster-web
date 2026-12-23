@@ -9,7 +9,7 @@ import { json as load } from './run.mjs'
 import { isDeepStrictEqual } from 'node:util'
 
 const dist = 'apps/web/dist/'
-const { shell, unverified } = load('tooling/budgets.json')
+const { shell, parts, unverified } = load('tooling/budgets.json')
 const record = (value) =>
   !!value && Object.getPrototypeOf(value) === Object.prototype
 const strings = (value) =>
@@ -62,13 +62,32 @@ async function productionFiles(entries) {
   return files
 }
 const allowed = await productionFiles(shell.entries)
+const rules = {
+  allowed,
+  owners: [
+    'domains/identity',
+    'domains/spaces',
+    ...['platform', 'transport', 'i18n', 'ui', 'tokens'].map(
+      (name) => 'packages/' + name,
+    ),
+  ],
+}
+// A page that loads by itself may bring its own libraries.
+const partRules = {}
+for (const [key, part] of Object.entries(parts)) {
+  assert(strings(part.owners), 'CHUNK_CONFIG ' + key)
+  partRules[key] = {
+    allowed: allowed.union(await productionFiles(part.entries)),
+    owners: [...rules.owners, ...part.owners],
+  }
+}
 const fontSource = createRequire(resolve('packages/ui/package.json')).resolve(
   shell.font,
 )
 const fontKey = normalizePath(relative('apps/web', fontSource))
 const fontBytes = readFileSync(fontSource)
 
-function checkModule(id, key, location) {
+function checkModule(id, key, location, { allowed, owners }) {
   if (virtual.has(id)) return
   assert(
     id.includes('node_modules/')
@@ -83,9 +102,8 @@ function checkModule(id, key, location) {
     'STATIC_LEAK ' + location + ' ' + id,
   )
   assert(
-    /^(?:src\/|index\.html$|(?:\.\.\/\.\.\/)?node_modules\/|\.\.\/\.\.\/(?:domains\/(?:identity|spaces)|packages\/(?:platform|transport|i18n|ui|tokens))\/src\/)/.test(
-      id,
-    ) &&
+    (/^(?:src\/|index\.html$|(?:\.\.\/\.\.\/)?node_modules\/)/.test(id) ||
+      owners.some((owner) => id.startsWith('../../' + owner + '/src/'))) &&
       !/[\\?#\0]/.test(id) &&
       posix.normalize(id) === id &&
       statSync('apps/web/' + id, { throwIfNoEntry: false })?.isFile(),
@@ -93,10 +111,18 @@ function checkModule(id, key, location) {
   )
 }
 
+function gzipped(files) {
+  return files.reduce((sum, file) => {
+    const source = readFileSync(dist + file)
+    assert(source.length > 0, 'EMPTY_RESOURCE ' + file)
+    return sum + gzipSync(source).length
+  }, 0)
+}
+
 export function inspect(
   manifest,
   owners,
-  budget = shell,
+  budget = { ...shell, parts },
   graph = load(dist + '.vite/modules.json'),
 ) {
   assert(record(manifest) && record(owners), 'CHUNK_CONFIG .vite')
@@ -110,6 +136,7 @@ export function inspect(
     files = new Set(),
     seen = new Set(),
     dynamic = new Set()
+  let current = rules
   function visit(key) {
     if (seen.has(key)) return
     seen.add(key)
@@ -127,7 +154,8 @@ export function inspect(
             !Object.hasOwn(item, field) || typeof item[field] === 'boolean',
         ) &&
         Boolean(item.isEntry) === (key === budget.entry) &&
-        Boolean(item.isDynamicEntry) === budget.onReady.includes(key) &&
+        Boolean(item.isDynamicEntry) ===
+          (budget.onReady.includes(key) || Object.hasOwn(budget.parts, key)) &&
         ((!item.isEntry && !item.isDynamicEntry) || item.src === key),
       'CHUNK_ENTRY ' + key,
     )
@@ -144,7 +172,7 @@ export function inspect(
     const modules = owners[item.file]
     assert(strings(modules) && modules.length, 'OWNER_MISSING ' + item.file)
     modules.forEach((id, index) =>
-      checkModule(id, key, item.file + '[' + index + ']'),
+      checkModule(id, key, item.file + '[' + index + ']', current),
     )
     if (item.src) assert(modules.includes(item.src), 'OWNER_ENTRY ' + key)
     visited.add(item.file)
@@ -172,8 +200,46 @@ export function inspect(
     assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
     visit(key)
   }
+  const shellFiles = [...files]
+  // What is there already when a part starts to load.
+  const loaded = new Map([[undefined, new Set(seen)]])
+  const sizes = {}
+  for (const [key, part] of Object.entries(budget.parts)) {
+    assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
+    const before = loaded.get(part.parent)
+    assert(before, 'CHUNK_CONFIG ' + key + '.parent')
+    current = partRules[key]
+    visit(key)
+    // Parts can share a chunk. Each of them has to load it, so it counts for each.
+    const own = new Set()
+    function collect(name) {
+      if (before.has(name) || own.has(name)) return
+      own.add(name)
+      const { file, imports = [] } = manifest[name]
+      owners[file].forEach((id, index) =>
+        checkModule(id, name, file + '[' + index + ']', current),
+      )
+      imports.forEach(collect)
+    }
+    collect(key)
+    loaded.set(key, before.union(own))
+    const added = [...own].flatMap((name) => [
+      manifest[name].file,
+      ...(manifest[name].css ?? []),
+      ...(manifest[name].assets ?? []),
+    ])
+    assert(
+      added.every((file) => /\.m?js$/.test(file)),
+      'PART_ASSET ' + key,
+    )
+    sizes[key] = gzipped(added)
+    assert(sizes[key] <= part.jsKiB * 1024, 'PART_BUDGET ' + key)
+  }
   for (const key of dynamic)
-    assert(budget.onReady.includes(key), 'UNKNOWN_ENTRY ' + key)
+    assert(
+      budget.onReady.includes(key) || Object.hasOwn(budget.parts, key),
+      'UNKNOWN_ENTRY ' + key,
+    )
   const font = manifest[fontKey]
   assert(
     font &&
@@ -219,23 +285,17 @@ export function inspect(
       )
     }
   }
-  let js = 0,
-    css = 0
-  for (const file of files) {
-    const source = readFileSync(dist + file)
-    assert(source.length > 0, 'EMPTY_RESOURCE ' + file)
-    const bytes = gzipSync(source).length
-    if (file.endsWith('.css')) css += bytes
-    else if (/\.m?js$/.test(file)) js += bytes
-  }
+  const js = gzipped(shellFiles.filter((file) => /\.m?js$/.test(file)))
+  const css = gzipped(shellFiles.filter((file) => file.endsWith('.css')))
   assert(js > 0 && js <= budget.jsKiB * 1024, 'JS_BUDGET ' + js)
   assert(css > 0 && css <= budget.cssKiB * 1024, 'CSS_BUDGET ' + css)
   return {
     initial,
-    deferred: [...files].filter((file) => !initial.includes(file)),
+    deferred: shellFiles.filter((file) => !initial.includes(file)),
     files: [...files],
     js,
     css,
+    parts: sizes,
     font: fontBytes.length,
   }
 }
@@ -273,7 +333,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'COMPILER_MISSING React Compiler runtime',
   )
   const entry = m[shell.entry]
-  const bad = (id, manifest = m, owners = o, budget = shell) =>
+  const complete = { ...shell, parts }
+  const bad = (id, manifest = m, owners = o, budget = complete) =>
     assert.throws(
       () => inspect(manifest, owners, budget),
       (e) => e.message === id,
@@ -329,7 +390,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       graph[entry.file].modules.push(id)
       assert.deepEqual(inspect(m, o), result)
       assert.throws(
-        () => inspect(m, withModules([...modules, id]), shell, graph),
+        () => inspect(m, withModules([...modules, id]), complete, graph),
         { message: 'HEAVY_OWNER ' + location + id },
       )
     }
@@ -377,8 +438,37 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'UNKNOWN_ENTRY designer.ts',
     withEntry({ dynamicImports: [...entry.dynamicImports, 'designer.ts'] }),
   )
-  bad('JS_BUDGET ' + result.js, m, o, { ...shell, jsKiB: 0 })
-  bad('CSS_BUDGET ' + result.css, m, o, { ...shell, cssKiB: 0 })
+  bad('JS_BUDGET ' + result.js, m, o, { ...complete, jsKiB: 0 })
+  bad('CSS_BUDGET ' + result.css, m, o, { ...complete, cssKiB: 0 })
+  for (const [key, part] of Object.entries(parts))
+    bad('PART_BUDGET ' + key, m, o, {
+      ...complete,
+      parts: { ...parts, [key]: { ...part, jsKiB: 0 } },
+    })
+  // What one page may bring stays out of the shell and out of other pages.
+  const [page, editor] = Object.keys(parts)
+  const other = o[m[page].file].find((id) => id.includes('domains/work-items/'))
+  for (const [chunk, id] of [
+    [entry.file, other],
+    [m[editor].file, other],
+  ])
+    bad('UNRESOLVED_OWNER ' + chunk + '[' + o[chunk].length + '] ' + id, m, {
+      ...o,
+      [chunk]: [...o[chunk], id],
+    })
+  // Without its parent, the editor would bring the page that shares a chunk with it.
+  assert.throws(
+    () =>
+      inspect(m, o, {
+        ...complete,
+        parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } },
+      }),
+    (e) => e.message.includes('_OWNER ' + m[page].file + '['),
+  )
+  bad('CHUNK_CONFIG ' + page + '.parent', m, o, {
+    ...complete,
+    parts: { ...parts, [page]: { ...parts[page], parent: editor } },
+  })
   console.log(
     'Shell gzip bytes',
     result,

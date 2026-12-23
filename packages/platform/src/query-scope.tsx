@@ -1,6 +1,12 @@
-import { QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { createContext, useContext, type ReactNode } from 'react'
+import {
+  QueryClientProvider,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { keptPages } from './pages'
 import type { queryScope } from './query-cache'
+import { createQueue } from './queue'
 import type { CancellationSignal } from './resource-owner'
 
 type Queries = ReturnType<typeof queryScope>
@@ -28,6 +34,29 @@ export type Answer<Value> =
   | { readonly state: 'failed'; readonly onRetry: () => void }
   | { readonly state: 'ready'; readonly value: Value }
 
+function useScope() {
+  const queries = useContext(Scope)
+  if (!queries) throw new Error('QUERY_SCOPE')
+  return queries
+}
+
+// Runs one step after the other. A step that waits when the session ends never runs,
+// so nothing is sent in the name of the next person.
+export function useQueue() {
+  const { isActive } = useScope()
+  const [enqueue] = useState(createQueue)
+  return <Value,>(step: () => Promise<Value>) =>
+    enqueue(() => (isActive() ? step() : new Promise<never>(() => undefined)))
+}
+
+// One answer of the server within the session.
+export type Reading<Value> = {
+  readonly kind: Parameters<Queries['key']>[0]
+  readonly name: readonly unknown[]
+  readonly staleTime: number
+  readonly read: (signal: CancellationSignal) => Promise<Value>
+}
+
 // Reads from the server, for as long as the component is on the screen.
 export function useAnswer<Value, Shown = Value>({
   kind,
@@ -35,16 +64,10 @@ export function useAnswer<Value, Shown = Value>({
   staleTime,
   read,
   select,
-}: {
-  kind: Parameters<Queries['key']>[0]
-  // Identifies the answer within the session.
-  name: readonly unknown[]
-  staleTime: number
-  read: (signal: CancellationSignal) => Promise<Value>
-  select: (value: Value) => Shown
+}: Reading<Value> & {
+  readonly select: (value: Value) => Shown
 }): Answer<Shown> {
-  const queries = useContext(Scope)
-  if (!queries) throw new Error('QUERY_SCOPE')
+  const queries = useScope()
   const { data, isFetching, refetch } = useQuery({
     queryKey: queries.key(kind, ...name),
     queryFn: ({ signal }) => read(signal),
@@ -59,5 +82,112 @@ export function useAnswer<Value, Shown = Value>({
     onRetry: () => {
       void refetch()
     },
+  }
+}
+
+// The copy of an answer that the session keeps. A save that the server confirmed
+// goes into it, so the page does not have to read everything again.
+export function useKept<Value>({
+  kind,
+  name,
+}: Pick<Reading<Value>, 'kind' | 'name' | 'read'>) {
+  const { client, key } = useScope()
+  const queryKey = key(kind, ...name)
+  return {
+    get: () => client.getQueryData<Value>(queryKey),
+    // Without a kept answer there is nothing to change.
+    change: (update: (value: Value) => Value) => {
+      // An answer on the way is older than the change.
+      void client.cancelQueries({ queryKey })
+      client.setQueryData<Value>(queryKey, (value) =>
+        value === undefined ? undefined : update(value),
+      )
+    },
+    // Reads again. What is on the screen stays there meanwhile.
+    refresh: () => client.invalidateQueries({ queryKey }),
+  }
+}
+
+type Page = { readonly nextCursor?: string }
+
+// A list that the server gives in pages, the newest first.
+export function usePages<Value extends Page>({
+  kind,
+  name,
+  staleTime,
+  read,
+}: Omit<Reading<Value>, 'read'> & {
+  readonly read: (
+    cursor: string | undefined,
+    signal: CancellationSignal,
+  ) => Promise<Value>
+}): {
+  readonly answer: Answer<readonly Value[]>
+  readonly more?: {
+    readonly busy: boolean
+    // The last attempt brought nothing.
+    readonly failed: boolean
+    readonly onLoad: () => void
+  }
+  // The pages that the session keeps.
+  readonly get: () => readonly Value[]
+  readonly change: (update: (page: Value, index: number) => Value) => void
+  readonly refresh: () => Promise<void>
+} {
+  const queries = useScope()
+  const queryKey = queries.key(kind, ...name)
+  const pages = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam, signal }) => read(pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ nextCursor }) => nextCursor,
+    staleTime,
+  })
+  const { client } = queries
+  const {
+    data,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    hasNextPage,
+  } = pages
+  const kept = keptPages<Value>(client, queryKey)
+  // One reading after the other, because the later one would stop the one before it.
+  const enqueue = useQueue()
+  const [asked, setAsked] = useState(false)
+  const busy = asked || isFetchingNextPage
+  async function next() {
+    await kept.settled()
+    if (kept.shown()) await pages.fetchNextPage()
+  }
+  function retry() {
+    void pages.refetch()
+  }
+  return {
+    answer: data
+      ? { state: 'ready', value: data.pages }
+      : isFetching
+        ? { state: 'loading' }
+        : { state: 'failed', onRetry: retry },
+    ...(hasNextPage && {
+      more: {
+        busy,
+        failed: isFetchNextPageError,
+        onLoad: () => {
+          if (busy) return
+          setAsked(true)
+          void enqueue(next).finally(() => {
+            setAsked(false)
+          })
+        },
+      },
+    }),
+    get: kept.get,
+    change: kept.change,
+    refresh: () =>
+      enqueue(async () => {
+        await kept.settled()
+        await client.invalidateQueries({ queryKey })
+      }),
   }
 }

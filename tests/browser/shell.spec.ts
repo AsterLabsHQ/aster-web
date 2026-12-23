@@ -6,6 +6,7 @@ import {
   type Request,
   type Route,
 } from '@playwright/test'
+import { recordFlows } from './record-flows'
 import {
   invitation,
   member,
@@ -71,6 +72,7 @@ async function prepare(
   page: Page,
   options: {
     missing?: boolean
+    role?: string
     locale?: 'zh-CN'
     hold?: Promise<void>
     signedOut?: boolean
@@ -105,7 +107,7 @@ async function prepare(
       await noContent(route)
     } else await route.fulfill({ json: member })
   })
-  await serveSpaces(page, () => open)
+  await serveSpaces(page, () => open, options.role)
   await page.route(configPath, async (route) => {
     requests.configs++
     if (options.hold) await options.hold
@@ -130,6 +132,7 @@ async function open(page: Page, path = '/', configStatus = 200) {
 for (const [path, status] of [
   ['/s/a/p/b/v/c?ticket=private', '400'],
   ['/s/a/p/b/v/c?record=1&record=2', '400'],
+  ['/s/a/p/b/r/not-an-item', '400'],
   ['/missing', '404'],
 ] as const) {
   test('deep link ' + path, async ({ page }) => {
@@ -250,6 +253,12 @@ test('a place that is not there says so', async ({ page }) => {
   await page.getByRole('main').getByRole('button').click()
   await expect(heading(page)).toHaveAccessibleName('Spaces')
 })
+
+for (const [name, role, run] of recordFlows)
+  test(name, async ({ page }) => {
+    await prepare(page, { role })
+    await run(page)
+  })
 
 test('the focus follows to the next page', async ({ page }) => {
   await prepare(page)

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { isAmount, isWebAddress } from '../../domains/work-items/src/numbers'
 
-it.each(['0', '8', '1.5', '0.25', '9999', '9999.99'])(
+it.each(['0', '8', '1.5', '0.25', '8760', '8759.99'])(
   'accepts %j as an estimate',
   (value) => {
     expect(isAmount(value, 'hours')).toBe(true)

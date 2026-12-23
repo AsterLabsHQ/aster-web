@@ -6,6 +6,7 @@ import {
   modules,
   projects,
   spaces,
+  types,
 } from '../browser/session'
 
 const { signal } = new AbortController()
@@ -139,17 +140,17 @@ it('checks the session again when an answer needs a sign-in', async () => {
   }
   const { api, session: current } = await start(answers)
   await current.verify()
-  expect(await api.listSpaces(signal)).toEqual(spaces)
+  expect(await api.spaces.listSpaces(signal)).toEqual(spaces)
   const { epoch } = current.read()
   answers['GET spaces'] = () => refuse(403)
-  await expect(api.listSpaces(signal)).rejects.toThrow()
+  await expect(api.spaces.listSpaces(signal)).rejects.toThrow()
   expect(current.read()).toMatchObject({ state: 'authenticated', epoch })
   answers['GET spaces'] = () => refuse(401)
   // The same person has another session, then somebody else has one.
-  await expect(api.listSpaces(signal)).rejects.toThrow()
+  await expect(api.spaces.listSpaces(signal)).rejects.toThrow()
   expect(current.read()).toMatchObject({ state: 'authenticated', epoch })
   answers['GET session'] = () => Response.json({ ...session, memberId: 'liam' })
-  const late = [api.listSpaces(signal), api.listSpaces(signal)]
+  const late = [api.spaces.listSpaces(signal), api.spaces.listSpaces(signal)]
   for (const answer of late) await expect(answer).rejects.toThrow()
   expect(current.read()).toMatchObject({
     state: 'authenticated',
@@ -157,27 +158,30 @@ it('checks the session again when an answer needs a sign-in', async () => {
   })
   expect(current.read().epoch).toBeGreaterThan(epoch)
   answers['GET session'] = () => refuse(503)
-  await expect(api.listSpaces(signal)).rejects.toThrow()
+  await expect(api.spaces.listSpaces(signal)).rejects.toThrow()
   expect(current.read().state).toBe('locked')
   answers['GET session'] = () => Response.json(session)
   await current.verify()
   answers['GET session'] = () => refuse(401)
-  await expect(api.listSpaces(signal)).rejects.toThrow()
+  await expect(api.spaces.listSpaces(signal)).rejects.toThrow()
   expect(current.read().state).toBe('anonymous')
 })
 
 it('tells a project that is not there from a failure', async () => {
   const [project] = projects
   const answers = {
-    'GET projects/apollo/workspace': () => Response.json({ project, modules }),
+    'GET projects/apollo/workspace': () =>
+      Response.json({ project, role: 'viewer', types, modules }),
   }
   const { api } = await start(answers)
-  expect(await api.readWorkspace('apollo', signal)).toEqual({
+  expect(await api.spaces.readWorkspace('apollo', signal)).toEqual({
     project,
+    role: 'viewer',
+    types,
     modules,
   })
   answers['GET projects/apollo/workspace'] = () => refuse(404)
-  expect(await api.readWorkspace('apollo', signal)).toBeNull()
+  expect(await api.spaces.readWorkspace('apollo', signal)).toBeNull()
   answers['GET projects/apollo/workspace'] = () => refuse(500)
-  await expect(api.readWorkspace('apollo', signal)).rejects.toThrow()
+  await expect(api.spaces.readWorkspace('apollo', signal)).rejects.toThrow()
 })

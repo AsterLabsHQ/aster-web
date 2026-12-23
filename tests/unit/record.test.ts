@@ -1,0 +1,347 @@
+import { expect, it } from 'vitest'
+import {
+  applyPatch,
+  decimalText,
+  describeRecord,
+  toRecordChange,
+} from '../../domains/work-items/src/record/definition'
+import type {
+  RecordDetail,
+  RecordEvent,
+  RecordField,
+  RecordType,
+} from '../../domains/work-items/src/record/api'
+import { isAmount } from '../../domains/work-items/src/numbers'
+import type { WorkItemValue } from '../../domains/work-items/src/types'
+import {
+  mergeByTime,
+  stepsOf,
+} from '../../domains/work-items/src/record/history'
+import { history, members, record, recordForm } from '../browser/records'
+
+const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
+const story: RecordType = { id: 'story', name: 'Story', isTask: false }
+const detail = {
+  record,
+  members,
+  fields: recordForm.fields as unknown as RecordField[],
+} as unknown as RecordDetail
+const text = (value: string): WorkItemValue => ({ kind: 'text', text: value })
+const one = (id: string, value: WorkItemValue | undefined) => ({
+  values: new Map([[id, value]]),
+})
+function withField(field: Partial<RecordField>, value?: unknown) {
+  return {
+    ...detail,
+    record: {
+      ...detail.record,
+      values: value === undefined ? {} : { f: value },
+    },
+    fields: [{ id: 'f', name: 'F', kind: 'text', readOnly: false, ...field }],
+  } as RecordDetail
+}
+
+it('writes a number digit for digit', () => {
+  expect(
+    [0, -1.5, 1e21, 1.25e22, 1e-7, -1.25e-7, 123456789.125].map(decimalText),
+  ).toEqual([
+    '0',
+    '-1.5',
+    '1000000000000000000000',
+    '12500000000000000000000',
+    '0.0000001',
+    '-0.000000125',
+    '123456789.125',
+  ])
+})
+
+it('takes no number that the server would round', () => {
+  for (const value of ['123456789012345', '-0.123456', '123456789.123456'])
+    expect(isAmount(value, undefined), value).toBe(true)
+  for (const value of ['1234567890.123456', '1234567890123456', '1e3'])
+    expect(isAmount(value, undefined), value).toBe(false)
+})
+
+it('shows the fields of the form with their values', () => {
+  const { item, fields, statuses, readOnly } = describeRecord(
+    detail,
+    story,
+    names,
+    false,
+  )
+  // Formatted text has no kind on the page yet.
+  expect(fields.map(({ name, type }) => [name, type.kind])).toEqual([
+    ['Area', 'options'],
+    ['Due', 'date'],
+    ['Effort', 'number'],
+    ['Share', 'number'],
+    ['Urgent', 'flag'],
+    ['Score', 'number'],
+    ['Link', 'text'],
+    ['Reviewers', 'person'],
+    ['Goal', 'text'],
+  ])
+  expect(fields.find(({ name }) => name === 'Score')?.readOnly).toBe(true)
+  expect(fields.find(({ name }) => name === 'Reviewers')?.required).toBe(true)
+  expect(item).toMatchObject({ key: 'STORY-42', status: 'open' })
+  expect(Object.fromEntries(item.values)).toEqual({
+    'field/area': { kind: 'ids', ids: ['web'] },
+    'field/due': {
+      kind: 'dates',
+      start: { year: 2027, month: 3, day: 5 },
+      end: undefined,
+    },
+    'field/effort': text('90'),
+    'field/share': text('0.5'),
+    'field/urgent': { kind: 'flag', on: true },
+    'field/score': text('12.50'),
+    'field/link': text('https://example.com/plan'),
+    'field/reviewers': { kind: 'ids', ids: ['liam'] },
+  })
+  // Only what the workflow allows next.
+  expect(statuses.map(({ label, hue }) => [label, hue])).toEqual([
+    ['Open', 'gray'],
+    ['In progress', 'blue'],
+  ])
+  expect(readOnly).toEqual({ title: false, status: false })
+})
+
+it('takes every editor from a person who may only read', () => {
+  const { fields, readOnly } = describeRecord(
+    detail,
+    { ...story, isTask: true },
+    names,
+    true,
+  )
+  expect(fields.every((field) => field.readOnly === true)).toBe(true)
+  expect(readOnly).toEqual({ title: true, status: true })
+  const flow = { ...detail, record: { ...detail.record, hasNodeFlow: true } }
+  expect(describeRecord(flow, story, names, false).readOnly).toEqual({
+    title: false,
+    status: true,
+  })
+})
+
+it('keeps the lines of a text and refuses a value of another kind', () => {
+  const kind = (value: string) =>
+    describeRecord(withField({}, value), story, names, false).fields[0]?.type
+  expect(kind('one')).toEqual({ kind: 'text', format: 'line' })
+  expect(kind('one\ntwo')).toEqual({ kind: 'text', format: 'paragraphs' })
+  for (const [wrong, value] of [
+    ['number', '5'],
+    ['boolean', 'true'],
+    ['multi_member', 'liam'],
+    ['date_range', '2027-03-05'],
+  ] as const)
+    expect(() =>
+      describeRecord(withField({ kind: wrong }, value), story, names, false),
+    ).toThrow('RECORD_VALUE')
+})
+
+it('sends each kind in the form of the server', () => {
+  const day = { year: 2027, month: 3, day: 5 }
+  for (const [kind, value, raw] of [
+    ['text', text('Go'), 'Go'],
+    ['number', text('1.50'), 1.5],
+    ['percentage', text('12.5'), 12.5],
+    ['select', { kind: 'ids', ids: ['web'] }, 'web'],
+    ['multi_select', { kind: 'ids', ids: ['web', 'app'] }, ['web', 'app']],
+    ['member', { kind: 'ids', ids: ['liam'] }, 'liam'],
+    ['boolean', { kind: 'flag', on: false }, false],
+    ['date', { kind: 'dates', start: day }, '2027-03-05'],
+    [
+      'date_range',
+      { kind: 'dates', start: day, end: day },
+      { startDate: '2027-03-05', endDate: '2027-03-05' },
+    ],
+    ['url', undefined, null],
+  ] as const)
+    expect(
+      toRecordChange(withField({ kind }), story, one('field/f', value)),
+      kind,
+    ).toEqual({ values: { f: raw } })
+  // A range of the type needs both days.
+  expect(
+    toRecordChange(
+      withField({ kind: 'date_range' }),
+      story,
+      one('field/f', { kind: 'dates', start: day }),
+    ),
+  ).toBeUndefined()
+  expect(
+    toRecordChange(detail, story, { title: 'New', status: 'doing' }),
+  ).toEqual({ title: 'New', status: 'doing' })
+})
+
+it('keeps every minute of an estimate in hours', () => {
+  const type = {
+    ...story,
+    overallSchedule: { dateRangeFieldId: 'span', estimateFieldId: 'f' },
+  }
+  for (const minutes of [0, 1, 29, 50, 90, 59_999, 525_599]) {
+    const shown = describeRecord(
+      withField({ kind: 'number' }, minutes),
+      type,
+      names,
+      false,
+    )
+    expect(shown.fields[0]?.type).toEqual({ kind: 'number', unit: 'hours' })
+    expect(
+      toRecordChange(
+        withField({ kind: 'number' }),
+        type,
+        one('field/f', shown.item.values.get('field/f')),
+      ),
+    ).toEqual({ values: { f: minutes } })
+  }
+})
+
+it('sends the schedule of a task as a whole', () => {
+  const task = { id: 'task', name: 'Task', isTask: true }
+  const planned = {
+    ...detail,
+    fields: [],
+    record: {
+      ...detail.record,
+      values: {},
+      assigneeIds: ['liam', 'maya'],
+      schedule: { startDate: '2027-03-01', estimateMinutes: 90 },
+    },
+  }
+  const { item, fields } = describeRecord(planned, task, names, false)
+  expect(fields.map(({ name }) => name)).toEqual(Object.values(names))
+  expect(item.values.get('task/estimate')).toEqual(text('1.5'))
+  const end = { year: 2027, month: 3, day: 9 }
+  expect(
+    toRecordChange(planned, task, one('task/schedule', { kind: 'dates', end })),
+  ).toEqual({ schedule: { dueDate: '2027-03-09', estimateMinutes: 90 } })
+  expect(
+    toRecordChange(planned, task, one('task/estimate', undefined)),
+  ).toEqual({ schedule: { startDate: '2027-03-01' } })
+  expect(toRecordChange(planned, task, one('task/owner', undefined))).toEqual({
+    assigneeIds: [],
+  })
+})
+
+it('shows a change before the server answers', () => {
+  const { item } = describeRecord(detail, story, names, false)
+  const next = applyPatch(item, {
+    title: 'Renamed',
+    values: new Map([
+      ['field/effort', undefined],
+      ['field/goal', text('Ship it')],
+    ]),
+  })
+  expect(next).toMatchObject({ title: 'Renamed', status: 'open' })
+  expect(next.values.has('field/effort')).toBe(false)
+  expect(next.values.get('field/goal')).toEqual(text('Ship it'))
+  expect(item.values.get('field/effort')).toEqual(text('90'))
+})
+
+it('reads the history with the present fields of the type', () => {
+  const steps = history.map((event) =>
+    stepsOf(event as RecordEvent, detail, story),
+  )
+  expect(steps.map((list) => list.length)).toEqual([1, 4, 0, 1])
+  expect(steps[0]?.[0]).toMatchObject({
+    name: { part: 'gridStatus' },
+    value: {
+      before: { kind: 'ids', ids: ['doing'] },
+      after: { kind: 'ids', ids: ['open'] },
+    },
+  })
+  expect(steps[1]).toMatchObject([
+    { name: { part: 'gridTitle' }, value: { before: text('Export') } },
+    {
+      name: { field: 'Effort' },
+      value: { before: undefined, after: text('90') },
+    },
+    { name: { field: 'Reviewers' } },
+    // A kind that the page does not know has no values, only its name.
+    { name: { field: 'Notes' }, icon: 'Pencil' },
+  ])
+  expect(steps[1]?.[3]).not.toHaveProperty('value')
+})
+
+it('says something about every event', () => {
+  const event = {
+    id: 'e',
+    occurredAt: '2026-12-01T09:00:00Z',
+    actor: { id: 'maya', name: 'Maya Patel' },
+    data: {},
+  }
+  const texts = (more: Partial<RecordEvent>) =>
+    stepsOf({ ...event, type: 'work_item.updated', ...more }, detail, story)
+  const other = [{ text: 'historyOther', icon: 'Pencil' }]
+  expect(texts({ type: 'work_item.something_new' })).toEqual(other)
+  // The field is gone, or hidden from this person.
+  expect(
+    texts({ changes: [{ field: 'value', fieldId: 'gone', after: 1 }] }),
+  ).toEqual(other)
+  // The field had another kind then.
+  expect(
+    texts({
+      changes: [{ field: 'value', fieldId: 'effort', before: 'x', after: 1 }],
+    }),
+  ).toEqual([{ name: { field: 'Effort' }, icon: 'Pencil' }])
+  // An event of the past can come without its values.
+  expect(texts({ type: 'work_item.status_changed' })).toEqual([
+    { name: { part: 'gridStatus' }, icon: 'CircleCheck' },
+  ])
+  expect(
+    texts({ type: 'task.assignees_changed', data: { assigneeIds: null } }),
+  ).toEqual([{ name: { part: 'gridOwner' }, icon: 'User' }])
+  // The contract leaves open what is inside, so nothing of it may break the page.
+  for (const startDate of [null, '', '2027-03-01T00:00:00Z', 5])
+    expect(
+      texts({
+        type: 'work_item.schedule_changed',
+        data: { schedule: { startDate, estimateMinutes: null } },
+      }),
+    ).toEqual(other)
+  // Only the part of the schedule that changed.
+  expect(
+    texts({
+      type: 'work_item.schedule_changed',
+      data: {
+        previousSchedule: { startDate: '2027-03-01', estimateMinutes: 60 },
+        schedule: { startDate: '2027-03-01', estimateMinutes: 90 },
+      },
+    }),
+  ).toMatchObject([
+    {
+      name: { part: 'gridEstimate' },
+      value: { before: text('1'), after: text('1.5') },
+    },
+  ])
+})
+
+it('merges two lists only as far as both were read', () => {
+  const list = (times: readonly number[], from?: number) => ({
+    items: times.map((at) => ({ at, item: at })),
+    from,
+  })
+  expect(mergeByTime([list([1, 4]), list([2, 3])])).toEqual({
+    items: [1, 2, 3, 4],
+    behind: undefined,
+  })
+  // The second list can have something between 1 and 3.
+  expect(mergeByTime([list([1, 4]), list([3, 5], 3)])).toEqual({
+    items: [3, 4, 5],
+    behind: 1,
+  })
+  expect(mergeByTime([list([4], 4), list([1, 3], 1)])).toEqual({
+    items: [4],
+    behind: 0,
+  })
+  // Nothing is known of a list whose first page was empty.
+  expect(mergeByTime([list([1, 6]), list([], Infinity)])).toEqual({
+    items: [],
+    behind: 1,
+  })
+  // A page that shows nothing was read all the same.
+  expect(mergeByTime([list([1, 6]), list([], 5)])).toEqual({
+    items: [6],
+    behind: 1,
+  })
+})

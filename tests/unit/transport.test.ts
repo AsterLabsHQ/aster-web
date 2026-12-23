@@ -198,6 +198,48 @@ it('binds each header and the body to a single read before user callbacks', asyn
   }
 })
 
+it('sends only the query that the operation names', async () => {
+  const send = vi.fn((_path: string) =>
+    Promise.resolve(Response.json({ result: 'ok' })),
+  )
+  vi.stubGlobal('fetch', send)
+  const list = client({
+    ...write,
+    method: 'GET',
+    csrf: false,
+    idempotency: false,
+    preconditions: [],
+    query: ['cursor'],
+    validateBody: (body) => body === undefined,
+  })
+  await list('submit', { query: { cursor: 'a+b&c' } })
+  await list('submit')
+  expect(send.mock.calls.map(([path]) => path)).toEqual([
+    '/open/items?cursor=a%2Bb%26c',
+    '/open/items',
+  ])
+  await expect(list('submit', { query: { limit: '9' } })).rejects.toThrow(
+    'TRANSPORT_QUERY',
+  )
+})
+
+it('counts the revision of a comment and never takes one as text', async () => {
+  const send = vi.fn(() => Promise.resolve(Response.json({ result: 'ok' })))
+  vi.stubGlobal('fetch', send)
+  const update = client({
+    ...write,
+    idempotency: false,
+    preconditions: ['commentRevision'],
+    validateBody: fields('revision'),
+  })
+  await update('submit', { body: { revision: 3 } })
+  expect(send).toHaveBeenCalledOnce()
+  for (const revision of ['3', 0, 1.5])
+    await expect(update('submit', { body: { revision } })).rejects.toThrow(
+      'TRANSPORT_PRECONDITION',
+    )
+})
+
 it('owns the operation, its conditions and dispatch table before serialization', async () => {
   const send = vi.fn(() => Response.json({ result: 'ok' }))
   vi.stubGlobal('fetch', send)

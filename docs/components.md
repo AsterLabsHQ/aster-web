@@ -816,10 +816,12 @@ type EmptyStateProps = {
   title: string
   level?: 2 | 3 // default 3
   description?: string
+  alert?: boolean // the title and the description are announced
   action?: {
     readonly label: string
     readonly icon?: IconName
     readonly onClick: () => void
+    readonly focusRequest?: object // each new object brings the focus here
   }
 }
 ```

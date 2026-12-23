@@ -1,4 +1,6 @@
 import { createCatalog, type Plain } from './catalog'
+
+export type { Locale } from './catalog'
 import en from './en.json'
 import zh from './zh-CN.json'
 
@@ -6,6 +8,8 @@ const texts = { en, 'zh-CN': zh }
 
 export type Variables = {
   itemsChanged: { count: number }
+  historyChanged: { field: string }
+  historyChanges: { count: number }
   itemsHours: { hours: string }
   itemsPercent: { percent: string }
   itemsRequired: { field: string }
@@ -90,7 +94,7 @@ export type Variables = {
 }
 export type Message = Plain<keyof typeof texts.en, Variables>
 
-export const { LocaleProvider, useMessages } = createCatalog<
+export const { LocaleProvider, useLocale, useMessages } = createCatalog<
   Message,
   Variables
 >(texts)

@@ -20,6 +20,19 @@ export interface components {
       types: components['schemas']['ProjectWorkItemType'][]
       workflows: components['schemas']['ProjectWorkflow'][]
     }
+    BusinessLine: {
+      active: boolean
+      /** @description True when this entry and every ancestor are active. */
+      effectiveActive: boolean
+      id: components['schemas']['Id']
+      name: string
+      parentId?: components['schemas']['Id']
+      position: number
+      /** @description Portable routing key for this exact line. The value is independent of its parents and its local line ID. */
+      routingKey?: components['schemas']['Id']
+    }
+    /** Format: int64 */
+    BusinessLineDirectoryRevision: number
     CompoundFieldChild: {
       /** @description Reference links shown with the child field when the caller may read the containing compound field. */
       helpLinks?: components['schemas']['FieldHelpLinks']
@@ -63,6 +76,13 @@ export interface components {
       string,
       components['schemas']['ScalarFieldValue']
     >[]
+    CreateRecordCommentInput: {
+      body: components['schemas']['RecordCommentBody']
+      /** @description Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions. */
+      mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
+    }
+    /** Format: int64 */
+    CrossSpaceFieldBindingsRevision: number
     /**
      * @description One literal field condition or one logical group. A tree may have at most four levels and 32 nodes.
      *     A configured source resolves field keys, kinds and literal option names in the peer configuration
@@ -306,6 +326,7 @@ export interface components {
     }
     /** @enum {string} */
     NodeScheduleMode: 'node_total' | 'per_person' | 'dynamic'
+    NullableFieldValue: components['schemas']['FieldValue'] | null
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -751,6 +772,11 @@ export interface components {
           /** @description Task work item type connected through native task ownership. */
           typeId: components['schemas']['Id']
         }
+    ProjectMember: {
+      id: components['schemas']['Id']
+      name: string
+      role: components['schemas']['ProjectRole']
+    }
     ProjectModule: {
       /** @description Optional shared view from the same project and work item type. */
       defaultViewId?: components['schemas']['Id']
@@ -1037,6 +1063,10 @@ export interface components {
     }
     /** @enum {string} */
     ProjectRole: 'admin' | 'editor' | 'viewer'
+    ProjectRoleDefaultBinding: {
+      key: components['schemas']['Id']
+      memberIds: components['schemas']['Id'][]
+    }
     ProjectRoleDefinition: {
       id: components['schemas']['Id']
       key: components['schemas']['Id']
@@ -1245,6 +1275,253 @@ export interface components {
       workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    /** @description Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory. */
+    RecordBusinessLineCreateForm: {
+      /** @enum {string} */
+      createMode: 'optional' | 'required' | 'hidden'
+      /** @description Resolved default line for a visible selector. Omitted in hidden mode. */
+      defaultBusinessLineId?: components['schemas']['Id']
+      /**
+       * @description A configured default has no active match or multiple active matches.
+       * @enum {string}
+       */
+      defaultIssue?:
+        'business_line_default_unavailable' | 'business_line_default_ambiguous'
+      directoryRevision: components['schemas']['BusinessLineDirectoryRevision']
+      /** @description Distinct non-empty routing keys of the resolved default's ancestors, nearest first and excluding the default's own key. Used to preview role assignments with a business-line mode. */
+      effectiveDefaultAncestorRoutingKeys?: components['schemas']['Id'][]
+      /** @description Routing key for the resolved default, including a hidden default. Use it when previewing automatic workflow and role selection. */
+      effectiveDefaultRoutingKey?: components['schemas']['Id']
+      /** @description Effectively active lines available for explicit selection. Empty in hidden mode. */
+      options: components['schemas']['BusinessLine'][]
+      requiredWhen?: components['schemas']['ProjectFormCondition']
+    }
+    RecordComment: {
+      authorMemberId?: components['schemas']['Id']
+      body: components['schemas']['RecordCommentBody']
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['RecordCommentId']
+      /** @description Current mention member identifiers in ascending order. An empty list represents zero mentions. */
+      mentionMemberIds: components['schemas']['RecordCommentMentionMemberIds']
+      recordId: components['schemas']['WorkItemId']
+      revision: components['schemas']['Revision']
+      /** Format: date-time */
+      updatedAt: string
+    }
+    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. */
+    RecordCommentBody: string
+    /**
+     * Format: uuid
+     * @description Nonzero UUID in canonical lowercase form.
+     */
+    RecordCommentId: string
+    RecordCommentMentionMemberIds: components['schemas']['Id'][]
+    RecordCommentPage: {
+      items: components['schemas']['RecordComment'][]
+      nextCursor?: string
+    }
+    RecordCrossSpaceField: {
+      id: components['schemas']['Id']
+      max?: number
+      name: string
+      /** @description Current create field whose selected work items provide the first hop of the path. */
+      pathSourceFieldId?: components['schemas']['Id']
+      readOnly: boolean
+      relationId?: components['schemas']['Id']
+      required: boolean
+      workflowIds?: components['schemas']['Id'][]
+    }
+    RecordDetailLayout: {
+      tabs: {
+        groups: components['schemas']['ProjectDetailLayoutGroup'][]
+        id: components['schemas']['Id']
+        name: string
+        relatedViews?: components['schemas']['RecordDetailRelatedView'][]
+      }[]
+    }
+    RecordDetailRelatedView: {
+      columns: {
+        /** @enum {string} */
+        kind: 'title' | 'status' | 'type' | 'project'
+      }[]
+      id: components['schemas']['Id']
+      /**
+       * @description Query the configured tree through the related view POST operation.
+       * @constant
+       */
+      mode?: 'tree'
+      /** @description Name resolved for this work item and caller. */
+      name: string
+      sources: components['schemas']['RecordDetailRelatedViewSource'][]
+    }
+    RecordDetailRelatedViewSource: {
+      crossSpaceFieldId?: components['schemas']['Id']
+      /** @enum {string} */
+      direction?: 'outbound' | 'inbound'
+      id: components['schemas']['Id']
+      name: string
+      /**
+       * @description Present for a type source. Use the merged detail view read or query with the layout's view ID. Relation-specific actions are unavailable for this source. Its target type and filter are available in the authoring configuration.
+       * @constant
+       */
+      readOnly?: true
+      relationId?: components['schemas']['Id']
+    }
+    /**
+     * @description An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807.
+     * @example REQ-1042
+     */
+    RecordDisplayCode: string
+    RecordFields: {
+      /**
+       * Format: date-time
+       * @description Present while the work item is archived.
+       */
+      archivedAt?: string
+      assigneeIds: components['schemas']['Id'][]
+      /** @description Assigned business line ID, when present. */
+      businessLineId?: components['schemas']['Id']
+      /**
+       * Format: int64
+       * @description Number of active direct children visible to the caller. Present in work item details and workspace records.
+       */
+      readonly childCount?: number
+      /** @description Assigned project-local work item code. Omitted for unnumbered records and retained for archived records. */
+      readonly displayCode?: components['schemas']['RecordDisplayCode']
+      flowTransitions?: components['schemas']['RecordFlowTransition'][]
+      /** @description True when the pinned workflow has changed or been retired in the current published definition. */
+      readonly hasNewWorkflowVersion: boolean
+      /** @description The work item uses node commands to advance its workflow. */
+      hasNodeFlow?: boolean
+      id: components['schemas']['WorkItemId']
+      /** @description The task owner when visible to the caller. */
+      ownerId?: components['schemas']['WorkItemId']
+      parent?: components['schemas']['RecordHierarchyParent']
+      /** @description Visible work items that precede this task. */
+      predecessorIds?: components['schemas']['WorkItemId'][]
+      roleAssignments?: components['schemas']['RecordRoleAssignments']
+      /** @description Roles active on this work item. */
+      roleDefinitions?: components['schemas']['ProjectRoleDefinition'][]
+      schedule?: components['schemas']['Schedule']
+      status: components['schemas']['RecordStatus']
+      /** @description Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers. */
+      taskTemplateApplication?: {
+        /** @description Generated IDs in template item order. */
+        taskIds: components['schemas']['WorkItemId'][]
+        templateId: components['schemas']['Id']
+      }
+      title: string
+      typeId: components['schemas']['Id']
+      /** @description Custom field values visible to the current caller. Restricted keys are omitted. */
+      values: components['schemas']['Values']
+      /** @description The workflow pinned to this record at creation or most recent workflow migration. */
+      workflow?: components['schemas']['Workflow']
+      /** @description Selected workflow from the record's pinned definitions, when applicable. */
+      workflowId?: components['schemas']['Id']
+    }
+    RecordFlowTransition: {
+      form?: components['schemas']['RecordTransitionForm']
+      from: components['schemas']['Id']
+      /** @description An actor must have at least one listed role when present. */
+      roleIds?: components['schemas']['Id'][]
+      to: components['schemas']['Id']
+    }
+    RecordForm: {
+      businessLine?: components['schemas']['RecordBusinessLineCreateForm']
+      canAssignRoles: boolean
+      /** @description Readable values keyed by the field IDs referenced by form conditions, business line requirements, workflow selection rules, role default rules and automatic task-template rules, including fields outside this form's layout. Creation forms use the initial defaults, and detail forms use the current work item values. */
+      conditionValues?: Record<string, boolean | string>
+      configRevision: components['schemas']['Revision']
+      /** @enum {string} */
+      context: 'create' | 'detail'
+      /** @description The project cross-space field mappings revision used by this form. */
+      crossSpaceFieldBindingsRevision?: components['schemas']['CrossSpaceFieldBindingsRevision']
+      crossSpaceFields?: components['schemas']['RecordCrossSpaceField'][]
+      /** @description The fallback workflow for this type, when configured. */
+      defaultWorkflowId?: components['schemas']['Id']
+      /** @description Projected detail layout containing only IDs in the caller's readable fields. Empty groups and tabs are omitted. The property is omitted when the form has no configured layout or no tabs remain. Read field definitions and editability from the flat fields array. */
+      readonly detailLayout?: components['schemas']['RecordDetailLayout']
+      fields: (components['schemas']['Field'] & {
+        /** @description A readable default for a creation form field. */
+        defaultValue?: components['schemas']['FieldValue']
+        readOnly: boolean
+        requiredWhen?: components['schemas']['ProjectFormCondition']
+      })[]
+      id?: components['schemas']['Id']
+      recordRevision?: components['schemas']['WorkItemRevision']
+      requiredRoleIds: components['schemas']['Id'][]
+      /** @description Roles whose appearance the requesting member may change on this active work item. Included in detail forms for permitted editors. */
+      roleAppearanceOptions?: {
+        active: boolean
+        name: string
+        roleId: components['schemas']['Id']
+      }[]
+      roleAppearancePolicies?: components['schemas']['RoleAppearancePolicies']
+      /** @description Active project members for binding keys referenced by the creation form's role rules. */
+      roleDefaultBindings?: components['schemas']['ProjectRoleDefaultBinding'][]
+      roleDefaultBusinessLineModes?: components['schemas']['RoleDefaultBusinessLineModes']
+      roleDefaultRules?: components['schemas']['RoleDefaultRules']
+      /** @description The project people bindings revision used when creating work with role defaults or direct node defaults. */
+      roleDefaultsRevision?: components['schemas']['RoleDefaultsRevision']
+      roleDefinitions?: components['schemas']['ProjectRoleDefinition'][]
+      /** @description Candidate plan root for linking edits to an editable active task. The ownership path and root must be readable and the root must be editable. Preview rechecks the full plan and schedule permissions. */
+      schedulePlanRootId?: components['schemas']['WorkItemId']
+      typeId: components['schemas']['Id']
+      /** @description Allowed workflows for this type in the same configuration revision as the creation form. */
+      workflows?: {
+        id: components['schemas']['Id']
+        name: string
+      }[]
+      /** @description Automatic workflow selection rules in the same configuration revision as the creation form. */
+      workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
+    }
+    /** @description The visible and active parent linked by a hierarchy relation, when present. */
+    RecordHierarchyParent: {
+      id: components['schemas']['WorkItemId']
+      relationId: components['schemas']['Id']
+      title: string
+    }
+    RecordHistoryActor: {
+      applicationId?: components['schemas']['Id']
+      automationRunId?: components['schemas']['Id']
+      /** @description Member ID, application installation ID or internal system actor ID. */
+      id: components['schemas']['Id']
+      installationId?: components['schemas']['Id']
+      /** @enum {string} */
+      kind?: 'member' | 'application' | 'system'
+      name: string
+    }
+    RecordHistoryChange: {
+      /** @enum {string} */
+      field:
+        | 'title'
+        | 'value'
+        | 'node_return_reason'
+        | 'node_confirmation_override_reason'
+        | 'node_review_opinion'
+      fieldId?: components['schemas']['Id']
+    }
+    RecordHistoryEntry: {
+      actor: components['schemas']['RecordHistoryActor']
+      /** @description Exact changes recorded with this event. An accepted review vote records one personal opinion change on work_item.node_confirmed, including the vote that completes the node. Opinion history and override reasons are only visible to the author and administrators with access to this work item. Older audit entries may omit this property. */
+      changes?: components['schemas']['RecordHistoryChange'][]
+      /** @description Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
+      data: Record<string, unknown>
+      id: components['schemas']['Id']
+      /** Format: date-time */
+      occurredAt: string
+      /** @description Event type, such as work_item.updated or work_item.linked. Future event types may be added. */
+      type: string
+    }
+    RecordHistoryPage: {
+      items: components['schemas']['RecordHistoryEntry'][]
+      nextCursor?: string
+    }
+    RecordHistoryReviewOpinion: {
+      comment?: string
+      conclusionId: components['schemas']['Id']
+    }
     /**
      * @description One leaf or one nonempty logical group. At most four levels and 32 nodes.
      *     Field predicates require exactly one effective type. Record queries and
@@ -1328,6 +1605,15 @@ export interface components {
        */
       sortDirection?: 'asc' | 'desc'
     }
+    /** @description Project member IDs keyed by an applicable workflow role ID. */
+    RecordRoleAssignments: Record<string, components['schemas']['Id'][]>
+    /** @description A stable status ID in the record's workflow. */
+    RecordStatus: components['schemas']['Id']
+    RecordTransitionForm: {
+      fields: components['schemas']['Field'][]
+      id: components['schemas']['Id']
+      name: string
+    }
     /** @enum {string} */
     RecordTreeSort: 'created_asc' | 'created_desc' | 'title_asc' | 'title_desc'
     RecordType: {
@@ -1395,6 +1681,8 @@ export interface components {
     }
     /** Format: int64 */
     Revision: number
+    /** @description Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members. */
+    RoleAppearanceOverrides: Record<string, boolean>
     /** @description Creation appearance policies keyed by roles bound to the type. Roles without a policy are active by default. */
     RoleAppearancePolicies: Record<
       string,
@@ -1427,12 +1715,22 @@ export interface components {
       /** @description Restrict this rule to a workflow bound to this work item type. Omit to allow any workflow. */
       workflowId?: components['schemas']['Id']
     }[]
+    /** Format: int64 */
+    RoleDefaultsRevision: number
     ScalarFieldValue:
       | string
       | boolean
       | number
       | string[]
       | components['schemas']['FieldDateRange']
+    /** @description Project calendar dates with inclusive bounds. Start and due dates may be provided independently. */
+    Schedule: {
+      /** Format: date */
+      dueDate?: string
+      estimateMinutes?: number
+      /** Format: date */
+      startDate?: string
+    }
     Space: {
       iconKey?: components['schemas']['SpaceIconKey']
       id: components['schemas']['Id']
@@ -1449,6 +1747,36 @@ export interface components {
       '' | 'building' | 'code' | 'film' | 'layers' | 'rocket' | 'shapes'
     /** @enum {string} */
     SpaceRole: 'admin' | 'member'
+    UpdateRecord: {
+      /** @description Replace the current assignments. An empty array clears them. */
+      assigneeIds?: components['schemas']['Id'][]
+      /** @description Assign an effectively active business line from the project's space. An empty string clears the assignment. Omission preserves the existing assignment. */
+      businessLineId?: components['schemas']['Id'] | ''
+      /** @description Optional configuration revision from the detail form to check before updating the work item. */
+      expectedConfigRevision?: components['schemas']['Revision']
+      revision: components['schemas']['WorkItemRevision']
+      /** @description Set appearance for the listed roles on an active work item. Omitted roles retain their current state. Requires a member identity, ordinary edit permission and a pinned role policy allowing overrides. */
+      roleAppearanceOverrides?: components['schemas']['RoleAppearanceOverrides']
+      /** @description Full replacement, performed by a project administrator. An empty object clears all grants. */
+      roleAssignments?: components['schemas']['RecordRoleAssignments']
+      /** @description Replaces the schedule. Omit to keep it. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      status?: components['schemas']['RecordStatus']
+      title?: string
+      /** @description Values required by the pinned transition form. Keys identify fields on that form. */
+      transitionValues?: Record<
+        string,
+        components['schemas']['NullableFieldValue']
+      >
+      /** @description Field values keyed by stable field ID. Null clears an individual field. Omitted keys retain their current values. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    UpdateRecordCommentInput: {
+      body: components['schemas']['RecordCommentBody']
+      /** @description Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation. */
+      mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
+      revision: components['schemas']['Revision']
+    }
     /** @description Typed field values keyed by stable field ID. */
     Values: Record<string, components['schemas']['FieldValue']>
     Workflow: {
@@ -1537,6 +1865,11 @@ export interface components {
       /** @description Allow members assigned any of these roles on the record. The roles must be bound to the type. */
       roleIds?: components['schemas']['Id'][]
     }
+    /**
+     * Format: uuid
+     * @description Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks.
+     */
+    WorkItemId: string
     WorkItemManagerSelector: {
       roleId?: components['schemas']['Id']
       /**
@@ -1568,6 +1901,11 @@ export interface components {
       relationId: components['schemas']['Id']
       /** @description Require any of these roles on the linked record. Omit or pass an empty list to accept any direct participant there. */
       roleIds?: components['schemas']['Id'][]
+    }
+    /** @description An opaque update precondition scoped to the current caller and work item. */
+    WorkItemRevision: string
+    WorkItemSnapshot: components['schemas']['RecordFields'] & {
+      revision: components['schemas']['WorkItemRevision']
     }
     WorkItemVisibilityCondition: {
       /** @description A field bound to the same type. Supported kinds include text, single select, boolean, number, percentage, and date. */
@@ -1634,6 +1972,13 @@ export interface components {
         'application/json': components['schemas']['Error']
       }
     }
+    /** @description Ordered field projection for the current caller and project configuration. */
+    RecordFormResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['RecordForm']
+      }
+    }
     /** @description The bearer credential is required or invalid. */
     Unauthorized: {
       headers: {
@@ -1645,9 +1990,23 @@ export interface components {
         'application/json': components['schemas']['Error']
       }
     }
+    /** @description Current visible work item and its scoped update revision. */
+    WorkItemResult: {
+      headers: {
+        'X-Request-ID': components['headers']['RequestId']
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['WorkItemSnapshot']
+      }
+    }
   }
   parameters: {
     ProjectId: components['schemas']['Id']
+    RecordId: components['schemas']['WorkItemId']
+    /** @description Opaque nextCursor returned by the previous page of this query. */
+    RecordPageCursor: string
+    RecordPageLimit: number
   }
   requestBodies: never
   headers: {
@@ -1824,6 +2183,236 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectMembers: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Project members */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ProjectMember'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['schemas']['WorkItemId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['schemas']['WorkItemId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRecord']
+      }
+    }
+    responses: {
+      /** @description The updated record and revision. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkItemSnapshot']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordComments: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of comments. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordCommentPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createRecordComment: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same comment body and mention set on the same work item under the current permissions. Each work item has a separate key scope. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRecordCommentInput']
+      }
+    }
+    responses: {
+      /** @description The created comment. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordComment']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateRecordComment: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        commentId: components['schemas']['RecordCommentId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRecordCommentInput']
+      }
+    }
+    responses: {
+      /** @description The updated comment. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordComment']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordDetailForm: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['RecordFormResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordHistory: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of work item history */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordHistoryPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

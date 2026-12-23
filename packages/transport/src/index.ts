@@ -39,6 +39,7 @@ type Condition =
   | 'workItemRevision'
   | 'expectedConfigRevision'
   | 'submissionRevision'
+  | 'commentRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
@@ -64,6 +65,8 @@ export class HttpError extends Error {
 
 export type Operation = {
   browser: boolean
+  // The names that may follow the path, each at most once.
+  query?: readonly string[]
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   path: string
   csrf: boolean
@@ -83,6 +86,7 @@ type RequestOptions = {
   idempotencyKey?: string
   // One value for each name in braces in the path of the operation.
   params?: Readonly<Record<string, string>>
+  query?: Readonly<Record<string, string>>
   signal?: Cancellation
 }
 
@@ -118,6 +122,16 @@ function address(path: string, params: Readonly<Record<string, string>> = {}) {
   return target
 }
 
+function search(
+  allowed: readonly string[] = [],
+  query: Readonly<Record<string, string>> = {},
+) {
+  if (!Object.keys(query).every((name) => allowed.includes(name)))
+    throw new Error('TRANSPORT_QUERY')
+  const text = new URLSearchParams(query).toString()
+  return text && '?' + text
+}
+
 function validate(operation: Operation, input: RequestOptions['body']) {
   if (operation.method === 'GET' && input !== undefined)
     throw new Error('TRANSPORT_BODY')
@@ -131,7 +145,7 @@ function validate(operation: Operation, input: RequestOptions['body']) {
   for (const field of operation.preconditions) {
     const opaque =
       field === 'submissionRevision' || field === 'workItemRevision'
-    const key = opaque ? 'revision' : field
+    const key = opaque || field === 'commentRevision' ? 'revision' : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))
       throw new Error('TRANSPORT_PRECONDITION')
     expected.add(key)
@@ -174,7 +188,10 @@ export function createTransport(
     Object.fromEntries(
       Array.from(
         registry,
-        ([id, { preconditions, conflicts, statuses, ...descriptor }]) =>
+        ([
+          id,
+          { preconditions, conflicts, statuses, query = [], ...descriptor },
+        ]) =>
           [
             id,
             Object.freeze({
@@ -182,6 +199,7 @@ export function createTransport(
               preconditions: Object.freeze([...preconditions]),
               conflicts: Object.freeze({ ...conflicts }),
               statuses: Object.freeze([...statuses]),
+              query: Object.freeze([...query]),
             }),
           ] as const,
       ),
@@ -194,14 +212,15 @@ export function createTransport(
     const operation = operations[operationId]
     if (!Object.hasOwn(operations, operationId) || operation?.browser !== true)
       throw new Error('TRANSPORT_DENIED')
-    const { idempotencyKey, body, params, signal: caller } = options
+    const { idempotencyKey, body, params, query, signal: caller } = options
     if (caller !== undefined && !(caller instanceof AbortSignal))
       throw new Error('TRANSPORT_SIGNAL')
     const headers = new Headers({ Accept: 'application/json' })
     if (operation.idempotency)
       setGuard(headers, 'Idempotency-Key', idempotencyKey, 'TRANSPORT_KEY')
     else if (idempotencyKey !== undefined) throw new Error('TRANSPORT_KEY')
-    const path = address(operation.path, params)
+    const path =
+      address(operation.path, params) + search(operation.query, query)
     const payload = validate(operation, body)
     if (operation.csrf)
       setGuard(headers, 'X-CSRF-Token', csrf(), 'TRANSPORT_CSRF')

@@ -1,4 +1,11 @@
 export { WorkItemsPage } from './page'
+export { RecordPage, type RecordPageProps } from './record/page'
+export type {
+  RecordComment,
+  RecordDetail,
+  RecordRefusal,
+  RecordsApi,
+} from './record/api'
 export { useViewLabels } from './view-labels'
 export { useReorderLabels } from './reorder-labels'
 export { usePickerLabels } from './picker-labels'

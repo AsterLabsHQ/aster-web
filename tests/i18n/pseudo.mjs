@@ -286,13 +286,46 @@ try {
   let found = true
   // The names of the server are marked as well, so only untranslated text is left.
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
+  const recordPath = '/open/v1/projects/test/records/' + recordId
   const places = {
     '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
     '/open/v1/projects': { items: [project] },
     '/open/v1/projects/test/workspace': {
       project,
+      role: 'editor',
+      types: [{ id: 'story', name: mark('modules'), isTask: false }],
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
     },
+    '/open/v1/projects/test/members': {
+      items: [{ id: 'maya', name: mark('brand') }],
+    },
+    [recordPath]: {
+      id: recordId,
+      displayCode: mark('shellProjects'),
+      typeId: 'story',
+      title: mark('modules'),
+      status: 'open',
+      values: { reviewer: 'maya' },
+      assigneeIds: [],
+      workflow: {
+        initialStatusId: 'open',
+        statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+        transitions: [],
+      },
+      revision: '1'.repeat(64),
+    },
+    [recordPath + '/detail-form']: {
+      typeId: 'story',
+      fields: ['reviewer', 'deputy'].map((id) => ({
+        id,
+        name: mark('brand'),
+        kind: 'member',
+        readOnly: false,
+      })),
+    },
+    [recordPath + '/comments']: { items: [] },
+    [recordPath + '/history']: { items: [] },
   }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
@@ -415,6 +448,11 @@ try {
       '/s/demo/p/test/v/main',
       'shellProjects',
     ],
+    '/member/s/$spaceId/p/$projectId/r/$recordId': [
+      '/s/demo/p/test/r/' + recordId,
+      'shellProjects',
+      'modules',
+    ],
     __root__: ['/missing', 'notFound'],
   }
   await visit('/inventory')
@@ -441,10 +479,19 @@ try {
     return count
   }
   for (locale of ['en', 'zh-CN']) {
-    for (const [path, key] of Object.values(routes)) {
+    for (const [path, ...keys] of Object.values(routes)) {
       await visit(path)
-      await page.waitForFunction((name) => document.title === name, mark(key))
-      if (key !== 'notFound') await page.getByRole('list').last().waitFor()
+      await page.waitForFunction(
+        (name) => document.title === name,
+        keys.map(mark).join(' '),
+      )
+      if (keys.includes('modules')) {
+        await page.getByRole('tab').last().waitFor()
+        await page
+          .locator('[data-composer-start]')
+          .waitFor({ state: 'detached' })
+      } else if (!keys.includes('notFound'))
+        await page.getByRole('list').last().waitFor()
       await check(path)
     }
     await page.goto('/s/demo')

@@ -8,11 +8,15 @@ export type EmptyStateProps = {
   title: string
   level?: 2 | 3
   description?: string
+  // It replaced what a person waited for, so it is announced.
+  alert?: boolean
   action?:
     | {
         readonly label: string
         readonly icon?: IconName
         readonly onClick: () => void
+        // Each new object brings the focus here.
+        readonly focusRequest?: object | undefined
       }
     | undefined
 }
@@ -22,6 +26,7 @@ export function EmptyState({
   title,
   level = 3,
   description,
+  alert = false,
   action,
 }: EmptyStateProps) {
   return (
@@ -29,15 +34,24 @@ export function EmptyState({
       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <Glyph name={icon} size="lg" />
       </span>
-      <SectionTitle level={level}>{title}</SectionTitle>
-      {description !== undefined && (
-        <p className="max-w-80 text-body text-muted-foreground">
-          {description}
-        </p>
-      )}
+      <div
+        role={alert ? 'alert' : undefined}
+        className="flex flex-col items-center gap-2"
+      >
+        <SectionTitle level={level}>{title}</SectionTitle>
+        {description !== undefined && (
+          <p className="max-w-80 text-body text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
       {action && (
         <div className="mt-2">
-          <Button icon={action.icon} onClick={action.onClick}>
+          <Button
+            icon={action.icon}
+            focusRequest={action.focusRequest}
+            onClick={action.onClick}
+          >
             {action.label}
           </Button>
         </div>

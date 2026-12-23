@@ -88,18 +88,33 @@ It stands beside every view and shows the title, the type and status, the [workf
 - Every field opens its editor with a press or `Enter`. Text fields use `TextEdit`: `Enter` saves, in the description `Ctrl+Enter` or `⌘+Enter`, leaving the field saves a valid text too, and `Escape` keeps the old text.
 - Status and short fields stand in two columns, the others below them, each in the order of the type.
 - A link opens in a new tab, and a pencil beside it opens the editor. The editor takes only `http` and `https`.
-- Hours have at most four digits before the point and two after it, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
+- Hours go up to 8760, a year, with at most two digits after the point, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
 - Opening the item that is already shown moves the focus into the drawer. Closing gives the focus back to the view.
-- A person can correct their own comments. The draft of a new comment stays with its item in the caller.
+- A person can correct their own comments. The new text shows at once. A refused one keeps its place with the reason, and offers "Discard", "Edit" and "Try again". The draft of a new comment stays with its item in the caller.
+
+## The page of one item
+
+`RecordPage` shows one item at an address of its own, `/s/<space>/p/<project>/r/<item>`. It has the title, the fields and the comments of the drawer, reads them from the public API and saves each change there. `record/definition.ts` turns the answer of the server into the schema and the values above, and a change back into a request.
+
+- **The type decides here too.** The fields are those of the detail form, in its order. A computed field is read only. A type of tasks adds the owners, the schedule and the estimate. The server counts an estimate in minutes, and the page shows hours.
+- **Status** offers the current one and those that the workflow allows next. An item with nodes moves through its nodes, so nobody picks its status.
+- **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
+- **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
+- **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
+- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
+- **A viewer of the project** sees no editors and no composer.
+- **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
 ## Limits
 
 - The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
-- Formatted text, attachments and groups of fields have no kind yet.
+- Formatted text, tags, attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
+- The calendar of the page of one item knows no holidays. It cannot fill in the form that some steps of a workflow ask for, and says so.
 - Undo does not cover the drawer, moved bars, moved cards or bulk changes.
 
 ## Stories and tests
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
-- **Unit tests:** the formats of numbers and web addresses, and timeline rows without a bar.
+- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, and the way from the public API to the schema and back.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer.

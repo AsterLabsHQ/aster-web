@@ -119,6 +119,7 @@ const matrix = {
 }
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
+  ['apps/web/src/frame.tsx', ['./record']],
   ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
   [
     'domains/work-items/src/lazy-views.ts',
@@ -185,7 +186,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/frame(?:\.|$)/.test(to) ||
+      (/^apps\/web\/src\/(?:frame|record)(?:\.|$)/.test(to) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
         (owner !== 'view' && layer(to) === 'view'))
     )
@@ -205,6 +206,12 @@ export function edge(file, spec, dynamic = false, types = false) {
     ['@aster/transport', '@aster/transport/api'].includes(spec)
   )
     return
+  // The page of a work item loads later. The rest of the app knows only its types.
+  if (owner === 'web' && spec === '@aster/work-items')
+    return file === 'apps/web/src/record.tsx' ||
+      (types && file === 'apps/web/src/composition.ts')
+      ? undefined
+      : 'ARCH-HEAVY'
   if (owner === 'ui') {
     if (spec === 'lucide-react') return
     if (

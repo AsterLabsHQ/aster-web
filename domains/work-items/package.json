@@ -2,6 +2,7 @@
   "name": "@aster/work-items",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,6 +13,7 @@
     "@aster/i18n": "workspace:*",
     "@aster/markdown": "workspace:*",
     "@aster/node-flow": "workspace:*",
+    "@aster/platform": "workspace:*",
     "@aster/timeline": "workspace:*",
     "@aster/ui": "workspace:*",
     "@aster/view-query": "workspace:*",

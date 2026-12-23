@@ -1,0 +1,248 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { recordId, recordPath, serveRecord } from './records'
+
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('button', { name, exact: typeof name === 'string' })
+const title = (page: Page) => page.getByRole('heading', { level: 2 })
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const toast = (page: Page) => page.locator('[data-toast]')
+// The answer of the server is on the screen.
+const settled = (page: Page) =>
+  expect(page.getByRole('status', { name: 'Saving' })).toHaveCount(0)
+const tab = (page: Page, name: string) => page.getByRole('tab', { name })
+
+// WebKit can need longer for the first page of a new browser on a busy machine.
+const firstPage = { timeout: 20_000 }
+async function open(page: Page) {
+  const server = await serveRecord(page)
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(title(page)).toHaveText(
+    'Export the plan as a spreadsheet',
+    firstPage,
+  )
+  return server
+}
+
+async function rename(page: Page, text: string) {
+  await button(page, 'Edit title').click()
+  const field = page.getByRole('textbox', { name: 'Title' })
+  await field.fill(text)
+  await field.press('Enter')
+}
+
+async function saves(page: Page) {
+  const { state, holdChanges } = await open(page)
+  await expect(page).toHaveTitle('STORY-42 Export the plan as a spreadsheet')
+  await expect(heading(page)).toHaveAccessibleName('STORY-42')
+  // The server computes it.
+  await expect(page.locator('dd', { hasText: '12.50' })).toBeVisible()
+  await expect(button(page, /^Edit Score/)).toHaveCount(0)
+  // The second save waits for the revision that the first one leaves.
+  const answer = holdChanges()
+  await rename(page, 'Export the roadmap')
+  await expect(title(page)).toHaveText('Export the roadmap')
+  await expect.poll(() => state.seen.length).toBe(1)
+  await button(page, /^Edit Effort/).click()
+  const effort = page.getByRole('textbox', { name: 'Effort' })
+  await effort.fill('12.5')
+  await effort.press('Enter')
+  await expect(button(page, /^Edit Effort/)).toContainText('12.5')
+  await expect(title(page)).toHaveText('Export the roadmap')
+  expect(state.seen).toHaveLength(1)
+  answer()
+  await settled(page)
+  await button(page, /^Edit Status/).click()
+  await expect(page.getByRole('option')).toHaveText(['Open', 'In progress'])
+  await page.getByRole('option', { name: 'In progress' }).click()
+  await expect(button(page, /^Edit Status/)).toContainText('In progress')
+  await settled(page)
+  expect(state.record).toMatchObject({
+    title: 'Export the roadmap',
+    status: 'doing',
+  })
+  expect(
+    state.seen.map(({ revision, ...change }) => {
+      expect(revision).toMatch(/^[0-9a-f]{64}$/)
+      return change
+    }),
+  ).toEqual([
+    { title: 'Export the roadmap' },
+    { values: { effort: 12.5 } },
+    { status: 'doing' },
+  ])
+  // The next step of the workflow.
+  await button(page, /^Edit Status/).click()
+  await expect(page.getByRole('option')).toHaveText(['In progress', 'Closed'])
+  await page.keyboard.press('Escape')
+  await expect(toast(page)).toHaveCount(0)
+}
+
+async function conflict(page: Page) {
+  const { state, changeBehind, holdChanges } = await open(page)
+  changeBehind('Export everything')
+  const answer = holdChanges()
+  await rename(page, 'Export the roadmap')
+  // Decided over the same old state, so it must not follow the refused one.
+  await button(page, /^Edit Effort/).click()
+  const effort = page.getByRole('textbox', { name: 'Effort' })
+  await effort.fill('12.5')
+  await effort.press('Enter')
+  answer()
+  await expect(toast(page).first()).toContainText(
+    'Somebody else changed this item',
+  )
+  await expect(title(page)).toHaveText('Export everything')
+  await settled(page)
+  await expect(button(page, /^Edit Effort/)).toContainText('90')
+  expect(state.seen).toHaveLength(1)
+  await rename(page, 'Export the roadmap')
+  await expect(title(page)).toHaveText('Export the roadmap')
+  await settled(page)
+  expect(state.record.title).toBe('Export the roadmap')
+  state.refuse = { status: 403, code: 'record_action_forbidden' }
+  await rename(page, 'Export nothing')
+  await expect(
+    toast(page).filter({ hasText: 'You don’t have permission' }),
+  ).toBeVisible()
+  await expect(title(page)).toHaveText('Export the roadmap')
+}
+
+async function comments(page: Page) {
+  const { state, holdChanges } = await open(page)
+  await tab(page, 'Comments').click()
+  const feed = page.getByRole('tabpanel', { name: 'Comments' })
+  await expect(feed).toContainText('Finance needs every column.')
+  const field = page.getByRole('textbox', { name: 'Comment' })
+  await field.click()
+  await field.pressSequentially('Done on Friday')
+  state.refuse = { status: 500, code: 'internal' }
+  await button(page, 'Post comment').click()
+  await expect(toast(page)).toContainText('Couldn’t save the comment')
+  await expect(field).toHaveText('')
+  await expect(feed).toContainText('Not sent')
+  await expect(feed).toContainText('Done on Friday')
+  // The answer to the comment is enough to show it.
+  state.unread = true
+  await button(page, 'Try again').click()
+  // Only the own comment can be corrected, once the server has it.
+  await expect(button(page, 'Comment actions')).toHaveCount(1)
+  await expect(feed.getByText('Done on Friday')).toHaveCount(1)
+  // The second attempt cannot add the comment twice.
+  expect(state.keys).toHaveLength(2)
+  expect(state.keys[0]).toBeTruthy()
+  expect(state.keys[1]).toBe(state.keys[0])
+  // A second press sends the same text only once.
+  const answer = holdChanges()
+  // The menu shows while the pointer is on the comment.
+  await feed.getByText('Done on Friday').hover()
+  await button(page, 'Comment actions').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const editor = feed.getByRole('textbox')
+  await editor.fill('Done on Monday')
+  await page.keyboard.press('Control+Enter')
+  await page.keyboard.press('Control+Enter')
+  // The new text stands there while it is on its way.
+  await expect(editor).toHaveCount(0)
+  await expect(feed).toContainText('Done on Monday')
+  await expect(feed.getByText('Sending…').first()).toBeVisible()
+  answer()
+  await expect(feed).toContainText('Edited')
+  expect(state.corrections).toBe(1)
+  // A refused text keeps its place, and saving it again needs no other change.
+  state.refuse = { status: 500, code: 'internal' }
+  await feed.getByText('Done on Monday').hover()
+  await button(page, 'Comment actions').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await editor.fill('Done on Sunday')
+  // The other tab goes on with the text that was just typed.
+  await page.getByRole('tab', { name: 'Activity' }).click()
+  await expect(page.getByRole('textbox', { name: 'Edit comment' })).toHaveText(
+    'Done on Sunday',
+  )
+  await page.getByRole('tab', { name: 'Comments' }).click()
+  await expect(editor).toHaveText('Done on Sunday')
+  await editor.click()
+  await page.keyboard.press('Control+Enter')
+  await expect(feed.getByRole('alert')).toBeVisible()
+  await expect(feed).toContainText('Done on Sunday')
+  await button(feed, 'Edit').click()
+  await expect(editor).toHaveText('Done on Sunday')
+  await page.keyboard.press('Control+Enter')
+  await expect(editor).toHaveCount(0)
+  await expect(feed.getByRole('alert')).toHaveCount(0)
+  await expect.poll(() => state.corrections).toBe(3)
+  expect(state.comments[0]?.body).toBe('Done on Sunday')
+  // The next page fails once.
+  await button(page, 'Show earlier comments').click()
+  await button(page, 'Couldn’t load more. Try again').waitFor()
+  state.unread = false
+  await button(page, 'Couldn’t load more. Try again').click()
+  await expect(feed.getByRole('listitem').first()).toContainText(
+    'Which columns?',
+  )
+}
+
+async function activity(page: Page) {
+  const { state } = await open(page)
+  await tab(page, 'Activity').click()
+  const lines = page
+    .getByRole('tabpanel', { name: 'Activity' })
+    .getByRole('listitem')
+  // Only as far back as both the comments and the history were read.
+  await expect(lines).toHaveCount(3)
+  await expect(lines.nth(0)).toContainText('Finance needs every column.')
+  await expect(lines.nth(1)).toContainText('made 4 changes')
+  await expect(lines.nth(2)).toContainText('changed Status')
+  const earlier = button(page, 'Show earlier activity')
+  await earlier.click()
+  await expect(lines).toHaveCount(4)
+  await expect(lines.nth(0)).toContainText('changed Due2027-03-05')
+  await earlier.click()
+  await expect(lines).toHaveCount(6)
+  await expect(lines.nth(0)).toContainText('created the item')
+  await expect(lines.nth(1)).toContainText('Which columns?')
+  await expect(earlier).toHaveCount(0)
+  // A comment appears here as well.
+  const field = page.getByRole('textbox', { name: 'Comment' })
+  await field.click()
+  await field.pressSequentially('Done')
+  await button(page, 'Post comment').click()
+  await expect(lines).toHaveCount(7)
+  await expect(lines.nth(6)).toContainText('Done')
+  await expect.poll(() => state.keys.length).toBe(1)
+}
+
+async function reads(page: Page) {
+  const { state } = await serveRecord(page)
+  state.unread = true
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(heading(page)).toHaveAccessibleName(
+    'Couldn’t load this work item',
+    firstPage,
+  )
+  state.unread = false
+  await button(page, 'Try again').click()
+  await expect(title(page)).toHaveText('Export the plan as a spreadsheet')
+  await expect(
+    page.getByText('Web', { exact: true }).filter({ visible: true }),
+  ).toBeVisible()
+  await expect(button(page, /^Edit /)).toHaveCount(0)
+  // Neither the composer nor the button that stands there until it is loaded.
+  await expect(page.locator('[data-composer-start]')).toHaveCount(0)
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.route('/open/v1/projects/apollo/records/' + recordId, (route) =>
+    route.fulfill({ status: 404, json: { code: 'gone', message: '' } }),
+  )
+  await page.reload()
+  await expect(heading(page)).toHaveAccessibleName('Work item not available')
+  await button(page, 'Go to the project').click()
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+}
+
+export const recordFlows = [
+  ['a work item saves its fields one after the other', 'editor', saves],
+  ['a work item keeps the change of somebody else', 'editor', conflict],
+  ['a comment is sent once', 'editor', comments],
+  ['the activity shows changes and comments in order', 'editor', activity],
+  ['a viewer reads a work item', 'viewer', reads],
+] as const

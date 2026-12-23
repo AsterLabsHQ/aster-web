@@ -35,8 +35,15 @@ import type {
 import type { Saves } from './use-saves'
 import { datesOf, flagOf, idsOf, idsValue, textOf, textValue } from './values'
 
-type Page = EditorPage &
-  Pick<WorkItemsSource, 'schema'> & { readonly saves: Saves }
+export type FieldsPage = EditorPage &
+  Pick<WorkItemsSource, 'schema'> & {
+    readonly saves: Saves
+    // What this person may only read, besides the read-only fields.
+    readonly locked?: {
+      readonly title: boolean
+      readonly status: boolean
+    }
+  }
 
 // Short values stand in two columns.
 function isShort({ type }: WorkItemField) {
@@ -74,7 +81,13 @@ function Tags({ options }: { options: readonly GridOptionChoice[] }) {
   )
 }
 
-export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
+export function WorkItemFields({
+  item,
+  page,
+}: {
+  item: Pick<WorkItem, 'id' | 'status' | 'values'>
+  page: FieldsPage
+}) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
   const { flags, amount, validate } = useFieldTexts()
@@ -164,7 +177,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
             value === '' ? undefined : isLink(field) ? (
               <TextLink href={value}>{value}</TextLink>
             ) : (
-              amount(field, value)
+              amount(field.type, value)
             ),
           editor: (
             <TextEdit
@@ -325,11 +338,21 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
           label={t('gridStatus')}
           emptyText={empty}
           status={progress('status')}
-          edit={edit(
-            'status',
-            t('gridStatus'),
-            single(t('gridStatus'), statuses, status, false, changeStatus),
-          )}
+          edit={
+            page.locked?.status === true
+              ? undefined
+              : edit(
+                  'status',
+                  t('gridStatus'),
+                  single(
+                    t('gridStatus'),
+                    statuses,
+                    status,
+                    false,
+                    changeStatus,
+                  ),
+                )
+          }
         >
           {status && (
             <Tag hue={status.hue} variant={status.variant}>

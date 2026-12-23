@@ -2,7 +2,7 @@ import { createInstance } from 'i18next'
 import { createElement, type ReactNode } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 
-type Locale = 'en' | 'zh-CN'
+export type Locale = 'en' | 'zh-CN'
 type Texts = Readonly<Record<string, string>>
 
 // The keys that take no values. A count has one key for each of its forms.
@@ -48,5 +48,10 @@ export function createCatalog<Message extends string, Variables>(
         ? t(key as string)
         : t(key as string, values as Record<string, unknown>)
   }
-  return { LocaleProvider, useMessages }
+  // For dates and numbers, which are no messages.
+  function useLocale(): Locale {
+    const { i18n } = useTranslation()
+    return i18n.language === 'zh-CN' ? 'zh-CN' : 'en'
+  }
+  return { LocaleProvider, useLocale, useMessages }
 }

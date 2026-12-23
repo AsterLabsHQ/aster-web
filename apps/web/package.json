@@ -12,6 +12,7 @@
     "@aster/spaces": "workspace:*",
     "@aster/transport": "workspace:*",
     "@aster/ui": "workspace:*",
+    "@aster/work-items": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

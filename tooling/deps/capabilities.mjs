@@ -15,11 +15,13 @@ const builtins = new Set(
 const adapters = new Map([
   [
     'packages/transport/src/index.ts',
-    ['fetch', 'Headers', 'TextDecoder', 'AbortSignal'],
+    ['fetch', 'Headers', 'TextDecoder', 'AbortSignal', 'URLSearchParams'],
   ],
   [
     'packages/platform/src/browser.ts',
-    ['document', 'location', 'history', 'window', 'console', 'URLSearchParams'],
+    'document location history window console crypto URLSearchParams'.split(
+      ' ',
+    ),
   ],
 
   ['packages/ui/src/choice-search.ts', ['AbortController']],

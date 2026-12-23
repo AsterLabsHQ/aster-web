@@ -39,12 +39,54 @@
       "packages/i18n": ["react-i18next", "i18next"]
     }
   },
+  "parts": {
+    "src/record.tsx": {
+      "jsKiB": 130,
+      "owners": [
+        "domains/work-items",
+        "packages/editor",
+        "packages/markdown",
+        "packages/node-flow"
+      ],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"],
+        "packages/markdown": [
+          "mdast-util-from-markdown",
+          "mdast-util-gfm",
+          "mdast-util-to-markdown",
+          "micromark-extension-cjk-friendly",
+          "micromark-extension-cjk-friendly-gfm-strikethrough",
+          "micromark-extension-gfm"
+        ]
+      }
+    },
+    "../../packages/editor/src/composer-editor.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 150,
+      "owners": ["packages/editor", "packages/markdown"],
+      "entries": {
+        "packages/editor": [
+          "@tiptap/core",
+          "@tiptap/extension-code",
+          "@tiptap/extension-list",
+          "@tiptap/extensions",
+          "@tiptap/pm/history",
+          "@tiptap/pm/keymap",
+          "@tiptap/pm/model",
+          "@tiptap/pm/state",
+          "@tiptap/pm/view",
+          "@tiptap/react",
+          "@tiptap/starter-kit"
+        ],
+        "packages/markdown": ["mdast-util-to-markdown"]
+      }
+    }
+  },
   "unverified": {
     "login": 200,
     "gridDom": 450,
     "gridCanvas": 450,
     "board": 420,
-    "detail": 380,
     "timeline": 600,
     "calendar": 560,
     "metrics": 750,
@@ -56,7 +98,6 @@
     "chart": 350,
     "layoutWorker": 550,
     "date": 150,
-    "editor": 300,
     "collaboration": 150,
     "annotations": 180,
     "hls": 200

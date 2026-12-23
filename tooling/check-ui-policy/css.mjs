@@ -699,6 +699,7 @@ const defaults = {
   '-translate-x-1/2': 'translate:-50% 0',
   '-translate-y-1/2': 'translate:0 -50%',
   'cursor-default': 'cursor:default',
+  'mx-auto': 'margin-inline:auto',
   'cursor-pointer': 'cursor:pointer',
   'cursor-text': 'cursor:text',
   'cursor-not-allowed': 'cursor:not-allowed',

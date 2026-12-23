@@ -7,7 +7,16 @@ import {
   modules,
   projects,
   spaces,
+  types,
 } from '../browser/session'
+import {
+  comments,
+  history,
+  members,
+  record,
+  recordForm,
+  recordId,
+} from '../browser/records'
 
 type Schema = {
   $ref?: string
@@ -16,13 +25,20 @@ type Schema = {
 }
 type Described = {
   operationId: string
+  security?: unknown[]
   parameters?: { name: string; in: string }[]
   requestBody?: { content: { 'application/json': { schema: Schema } } }
   responses: Record<string, { content?: unknown }>
 }
-const { paths } = JSON.parse(
+const {
+  paths,
+  components: { schemas },
+} = JSON.parse(
   readFileSync('packages/transport/contract/openapi.json', 'utf8'),
-) as { paths: Record<string, Record<string, Described>> }
+) as {
+  paths: Record<string, Record<string, Described>>
+  components: { schemas: Record<string, Schema> }
+}
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
     Object.entries(item)
@@ -49,16 +65,30 @@ const answers = new Map<string, unknown>([
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
   ['listProjects', { items: projects }],
-  ['getProjectWorkspace', { project, modules, views: [] }],
+  [
+    'getProjectWorkspace',
+    { project, role: 'editor', types, modules, views: [] },
+  ],
+  ['listProjectMembers', { items: members }],
+  ['getRecord', record],
+  ['getRecordDetailForm', recordForm],
+  ['updateRecord', record],
+  ['listRecordHistory', { items: history, nextCursor: 'next' }],
+  ['listRecordComments', { items: comments, nextCursor: 'next' }],
+  ['createRecordComment', comments[0]],
+  ['updateRecordComment', comments[0]],
 ])
 // Answers the way the contract describes the success of each operation.
 function serve() {
   const seen: string[] = []
-  vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', (address: string, init: RequestInit) => {
+    const { pathname: path, searchParams } = new URL(address, 'https://a.test')
     const found = [...operations].find(
       ([, item]) =>
-        item.path.replace('{projectId}', 'apollo') === path &&
-        item.method === init.method,
+        item.path
+          .replace('{projectId}', 'apollo')
+          .replace('{recordId}', recordId)
+          .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
@@ -68,17 +98,32 @@ function serve() {
       typeof init.body === 'string'
         ? (JSON.parse(init.body) as Record<string, unknown>)
         : undefined
-    expect(Object.keys(body ?? {}).sort(), id).toEqual(
-      (schema?.required ?? []).toSorted(),
+    const sent = Object.keys(body ?? {})
+    const named = schema?.$ref?.split('/').at(-1)
+    const shape = named === undefined ? schema : schemas[named]
+    expect(sent, id).toEqual(expect.arrayContaining(shape?.required ?? []))
+    expect(Object.keys(shape?.properties ?? {}), id).toEqual(
+      expect.arrayContaining(sent),
     )
+    // Every change with the cookie of a member needs the token.
     expect(headers.has('X-CSRF-Token'), id).toBe(
-      operation.parameters?.some((p) => p.name === 'X-CSRF-Token') === true,
+      init.method !== 'GET' && operation.security?.length !== 0,
+    )
+    expect(headers.has('Idempotency-Key'), id).toBe(
+      operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
+    )
+    expect([...searchParams], id).toEqual(
+      id === 'listRecordComments' || id === 'listRecordHistory'
+        ? [['cursor', 'a+b']]
+        : [],
     )
     seen.push(id)
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
-        : Response.json(answers.get(id)),
+        : Response.json(answers.get(id), {
+            status: operation.responses['201'] ? 201 : 200,
+          }),
     )
   })
   return seen
@@ -101,8 +146,37 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.listProjects(signal)).toEqual(projects)
   expect(await api.readWorkspace('apollo', signal)).toEqual({
     project,
+    role: 'editor',
+    types,
     modules,
   })
+  const place = { projectId: 'apollo', recordId }
+  expect(await api.listMembers('apollo', signal)).toEqual(
+    members.map(({ id, name }) => ({ id, name })),
+  )
+  expect(await api.readRecord(place, signal)).toMatchObject({
+    title: record.title,
+    values: record.values,
+  })
+  const form = await api.readRecordForm(place, signal)
+  expect(form.fields.map(({ id }) => id)).toEqual(
+    recordForm.fields.map(({ id }) => id),
+  )
+  const { revision } = record
+  await api.changeRecord(place, { revision, values: { effort: null } })
+  expect(await api.listHistory(place, 'a+b', signal)).toMatchObject({
+    items: history.map(({ id }) => ({ id })),
+    nextCursor: 'next',
+  })
+  expect(await api.listComments(place, 'a+b', signal)).toEqual({
+    items: comments,
+    nextCursor: 'next',
+  })
+  await api.addComment(place, 'key', { body: 'Hello' })
+  await api.correctComment(
+    { ...place, commentId: 'c1' },
+    { body: 'Hello', revision: 1 },
+  )
   await api.signOut()
   expect(seen.toSorted()).toEqual([...operations.keys()].sort())
 })
