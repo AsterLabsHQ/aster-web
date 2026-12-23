@@ -252,15 +252,17 @@ async function overtaken(page: Page) {
   const { state, changeBehind } = await open(page)
   const { dialog, reason, move } = await close(page)
   await reason.fill('Shipped')
+  // Back at the present value, so this is no change of this person.
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await effort.fill('100')
+  await effort.fill('90')
   changeBehind({ values: { ...state.record.values, effort: 120 } })
   await move.click()
   await expect(dialog.getByRole('alert')).toContainText(
     'Somebody else changed this item',
   )
   // The new value is in the form, and the text of this person is still there.
-  await expect(
-    dialog.getByRole('textbox', { name: 'Effort (optional)' }),
-  ).toHaveValue('120')
+  await expect(effort).toHaveValue('120')
   await expect(reason).toHaveValue('Shipped')
   changeBehind({ status: 'open' })
   await move.click()

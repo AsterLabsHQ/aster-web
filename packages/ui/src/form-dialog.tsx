@@ -46,7 +46,8 @@ export function FormDialog({
     event.preventDefault()
     // A form in a portal belongs to the component that opened it.
     event.stopPropagation()
-    if (!busy) onSubmit()
+    // While it fades out it would still take a second Enter.
+    if (open && !busy) onSubmit()
   }
   return (
     <BaseDialog.Root open={open} onOpenChange={change}>

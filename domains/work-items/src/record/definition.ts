@@ -405,12 +405,13 @@ function rawValue(
   }
 }
 
-// The request for a change. `undefined`: a range of dates lacks one of its days.
+// The request for a change. `moved`: the values belong to a step that is no longer there.
+// `undefined`: a range of dates lacks one of its days.
 export function toRecordChange(
   { record, fields }: RecordDetail,
   type: RecordType,
   { title, status, from, values = new Map() }: WorkItemChange['patch'],
-): RecordChange | undefined {
+): RecordChange | 'moved' | undefined {
   const change: RecordChange = {}
   if (title !== undefined) change.title = title
   if (status !== undefined) change.status = status
@@ -418,6 +419,7 @@ export function toRecordChange(
     status === undefined || from !== record.status
       ? undefined
       : formTo(status, record)
+  if (from !== undefined && !form) return 'moved'
   const known: readonly StepField[] = form?.fields ?? fields
   const raw: NonNullable<RecordChange['values']> = {}
   for (const [id, value] of values) {

@@ -7,9 +7,9 @@ const scrim = cva(
   { variants: { layer: { drawer: 'z-drawer' } } },
 )
 
-// The dialog around it has the layer.
+// The dialog around it has the layer. A dialog over a drawer or another dialog dims it too.
 export function DialogScrim() {
-  return <Dialog.Backdrop className={scrim()} />
+  return <Dialog.Backdrop forceRender className={scrim()} />
 }
 
 export function DrawerScrim() {

@@ -31,6 +31,7 @@ import {
   idsValue,
   textOf,
   textValue,
+  withEdit,
 } from './values'
 
 type Values = ReadonlyMap<string, WorkItemValue | undefined>
@@ -281,7 +282,7 @@ export function StepDialog({
   const [refusal, setRefusal] = useState<string>()
   const values = editedValues(before, edits)
   function change(id: string, value: WorkItemValue | undefined) {
-    setEdits(new Map([...edits, [id, value]]))
+    setEdits(withEdit(before, edits, id, value))
   }
   function check(field: WorkItemField) {
     const value = values.get(field.id)

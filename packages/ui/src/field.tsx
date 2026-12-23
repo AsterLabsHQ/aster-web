@@ -132,8 +132,10 @@ export function Field({
   }, [editing])
 
   const retreat = useEffectEvent(() => {
-    if (focused)
-      target?.current?.focus({ preventScroll: true, focusVisible: byKeyboard })
+    const node = target?.current
+    // A link in the value is still there and keeps the focus.
+    if (focused && node && !node.matches(':focus-within'))
+      node.focus({ preventScroll: true, focusVisible: byKeyboard })
   })
   useLayoutEffect(() => {
     if (locked) retreat()

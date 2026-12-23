@@ -77,6 +77,20 @@ function tidy({ type }: WorkItemField, value: WorkItemValue | undefined) {
   return textValue(text !== '' && long ? value.text : text)
 }
 
+// The edits with one more. A value that is back where it was is no edit, so it follows
+// what the server says from then on.
+export function withEdit(
+  before: Values['values'],
+  edits: Values['values'],
+  id: string,
+  value: WorkItemValue | undefined,
+) {
+  const next = new Map(edits)
+  if (sameValue(value, before.get(id))) next.delete(id)
+  else next.set(id, value)
+  return next
+}
+
 // The values with the edits of a person over them.
 export const editedValues = (
   before: Values['values'],

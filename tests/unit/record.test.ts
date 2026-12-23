@@ -16,7 +16,7 @@ import type {
   WorkItemField,
   WorkItemValue,
 } from '../../domains/work-items/src/types'
-import { changedValues } from '../../domains/work-items/src/values'
+import { changedValues, withEdit } from '../../domains/work-items/src/values'
 import {
   mergeByTime,
   stepsOf,
@@ -209,6 +209,15 @@ it('asks for what a step to another status needs', () => {
     status: 'closed',
     transitionValues: { reason: 'Shipped', effort: null },
   })
+  // The item is somewhere else now, or the workflow asks for nothing there any more.
+  const later = [
+    { ...doing, record: { ...doing.record, status: 'open' } },
+    { ...doing, record: { ...doing.record, flowTransitions: [] } },
+  ]
+  for (const now of later)
+    expect(
+      toRecordChange(now, story, { status: 'closed', from: 'doing', values }),
+    ).toBe('moved')
   // Without a status the same field is changed on the item itself.
   expect(toRecordChange(doing, story, one('field/effort', undefined))).toEqual({
     values: { effort: null },
@@ -221,7 +230,7 @@ it('leaves out what the form of a step cannot show', () => {
     record: {
       ...detail.record,
       status: 'doing',
-      values: { flag: false },
+      values: { boolean: false },
       flowTransitions: [
         {
           from: 'doing',
@@ -246,8 +255,24 @@ it('leaves out what the form of a step cannot show', () => {
       ({ id }) => id,
     ),
   ).toEqual(['field/text'])
+  // What is off has a value, so it is not empty.
+  expect(formOf('boolean')?.values.get('field/boolean')).toEqual({
+    kind: 'flag',
+    on: false,
+  })
   // Then there is nothing to ask for.
   expect(formOf('tags', 'compound')).toBeUndefined()
+})
+
+it('forgets an edit that is back at the present value', () => {
+  const before = new Map([['effort', text('90')]])
+  const longer = withEdit(before, new Map(), 'effort', text('100'))
+  expect([...longer]).toEqual([['effort', text('100')]])
+  expect(withEdit(before, longer, 'effort', text('90')).size).toBe(0)
+  expect(withEdit(before, new Map(), 'reason', undefined).size).toBe(0)
+  expect([...withEdit(before, new Map(), 'effort', undefined)]).toEqual([
+    ['effort', undefined],
+  ])
 })
 
 it('sends only what a person really changed', () => {

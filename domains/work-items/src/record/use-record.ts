@@ -65,10 +65,8 @@ export function useRecordChanges(
   async function send(patch: Patch) {
     const detail = kept.get()
     if (!detail) return t('placeGone')
-    const { status } = detail.record
-    // The values belong to another step than the one from here.
-    if (patch.from !== undefined && patch.from !== status) return t('stepMoved')
     const change = toRecordChange(detail, type, patch)
+    if (change === 'moved') return t('stepMoved')
     if (!change) return t('itemsBothDates')
     const { revision } = detail.record
     if (row.read() !== revision) return refusalText('stale')

@@ -40,6 +40,10 @@ export function ConfirmDialog({
   function close() {
     onOpenChange(false)
   }
+  function accept() {
+    // While it fades out it would still take a second press.
+    if (open) onConfirm()
+  }
   return (
     <AlertDialog.Root open={open} onOpenChange={change}>
       <DialogFrame
@@ -62,7 +66,7 @@ export function ConfirmDialog({
             label={confirmLabel}
             disabled={busy}
             pending={pending}
-            onClick={onConfirm}
+            onClick={accept}
           />
         </div>
       </DialogFrame>
