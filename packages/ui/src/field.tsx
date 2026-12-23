@@ -124,8 +124,9 @@ export function Field({
     }
   }, [editing])
 
+  // A field that is still saving waits for its answer.
   function begin() {
-    edit?.onEditingChange(true)
+    if (status?.kind !== 'saving') edit?.onEditingChange(true)
   }
   function key(event: KeyboardEvent<HTMLDivElement>) {
     if (

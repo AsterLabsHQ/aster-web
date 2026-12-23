@@ -50,7 +50,7 @@ export function PaneScroll({ children }: { children: ReactNode }) {
     <ScrollArea.Root className="min-h-0 w-full flex-1">
       <ScrollArea.Viewport
         ref={viewport}
-        onScrollCapture={scroll.notify}
+        onScroll={scroll.notify}
         data-pane-body=""
         className="h-full overscroll-contain focus-visible:-outline-offset-2"
       >

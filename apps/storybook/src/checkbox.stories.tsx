@@ -81,7 +81,12 @@ export const All: StoryObj<typeof meta> = {
         'Locked by workflow rule',
         'Select row 1',
       ],
-      ['包含已归档事项', '全选当前可见行', '已由工作流规则锁定', '选择第 1 行'],
+      [
+        '包含已归档工作项',
+        '全选当前可见行',
+        '已由工作流规则锁定',
+        '选择第 1 行',
+      ],
     ] as const) {
       const box = canvas.getByRole('checkbox', { name: unchecked })
       await expect(box).toHaveAttribute('aria-checked', 'false')

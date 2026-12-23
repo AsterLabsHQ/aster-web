@@ -99,7 +99,7 @@ export const All: StoryObj<typeof meta> = {
         'Active filter: Overdue',
         'Active filter: Total items',
       ],
-      [/已逾期/, /全部事项/, '当前筛选：已逾期', '当前筛选：全部事项'],
+      [/已逾期/, /全部工作项/, '当前筛选：已逾期', '当前筛选：全部工作项'],
     ] as const) {
       const riskButton = canvas.getByRole('button', { name: overdue })
       await userEvent.click(riskButton)

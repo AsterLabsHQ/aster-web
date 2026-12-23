@@ -478,7 +478,7 @@ function Result({
         return
       case 'a':
       case 'A':
-        if (!ctrl) return
+        if (!ctrl || event.shiftKey || total === 0) return
         event.preventDefault()
         change(selectAll())
         return

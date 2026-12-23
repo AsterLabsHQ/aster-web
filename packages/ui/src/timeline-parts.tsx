@@ -25,7 +25,7 @@ import { Spinner } from './spinner'
 import { CountBadge, StatusDot } from './badge'
 import { hoverScrollContext, useHoverGuard } from './hover-guard'
 import { useHorizontalPanBridge } from './pan-bridge'
-import { markPaneFocus, PaneFocusRing } from './pane-focus-ring'
+import { chartFrame, markPaneFocus, PaneFocusRing } from './pane-focus-ring'
 import { useScope } from './scope'
 import { TabPanel } from './tabs'
 import { Tag } from './tag'
@@ -63,6 +63,7 @@ export type TimelineItemCardPayload = {
   readonly ownerLabel: string
   readonly ownerName: string
   readonly ownerId?: string | undefined
+  readonly ownerSrc?: string | undefined
   readonly ownerAgent: boolean
   readonly estimateLabel: string
   readonly estimate: string
@@ -241,9 +242,6 @@ function cardTrigger(
 ): CardTrigger {
   return { handle, setPressed, clearOverride }
 }
-const chartFrame = createContext<React.RefObject<HTMLDivElement | null> | null>(
-  null,
-)
 const cardContext = createContext<CardTrigger | null>(null)
 const laneHintContext = createContext<ReturnType<
   typeof BaseTooltip.createHandle<string>

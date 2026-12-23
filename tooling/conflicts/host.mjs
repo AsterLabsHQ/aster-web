@@ -164,7 +164,7 @@ const grants = {
   'packages/ui/src/date-range-picker.tsx':
     'Node.contains HTMLOrSVGElement.focus',
   [GRID_EDITOR]:
-    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Element.ownerDocument',
+    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Element.ownerDocument HTMLInputElement.value',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }

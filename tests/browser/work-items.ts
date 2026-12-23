@@ -10,7 +10,14 @@ export const workItemPictures = [
 ] as const
 type Story = 'table' | 'grouped' | 'gantt' | 'board'
 
-const columns = { number: 1, title: 2, status: 3, schedule: 6, estimate: 7 }
+const columns = {
+  number: 1,
+  title: 2,
+  status: 3,
+  schedule: 6,
+  estimate: 7,
+  labels: 8,
+}
 const second = 'Refresh the project dashboard'
 
 const table = (page: Page) =>
@@ -167,6 +174,18 @@ async function fields(page: Page, book: string) {
   await expect(button(drawer, 'Edit status Blocked')).toBeVisible()
   await expect(cell(page, 1, 'status')).toHaveText('Blocked')
 
+  // Several labels are one change, which the closing list sends.
+  const tags = cell(page, 1, 'labels')
+  const before = await tags.textContent()
+  await button(drawer, /^Edit labels\b/).click()
+  const options = page.getByRole('option')
+  for (const index of [0, 1]) await options.nth(index).click()
+  await expect(tags).toHaveText(before ?? '')
+  await page.keyboard.press('Escape')
+  await expect(options).toHaveCount(0)
+  await expect(tags).not.toHaveText(before ?? '')
+  await expect(drawer).toBeVisible()
+
   const estimate = drawer.getByRole('textbox', {
     name: 'Estimate',
     exact: true,
@@ -282,6 +301,22 @@ async function bulk(page: Page, book: string) {
   await expect(cell(page, 1, 'status')).toHaveText('Done')
   await expect(page.locator('[data-toast]')).toContainText('2 items changed')
   await expect(bar).toHaveCount(0)
+
+  // A row that is checked during the change stays checked.
+  await row(page, 0).getByRole('checkbox').click()
+  const done = button(
+    page.getByRole('toolbar').filter({ hasText: '1 selected' }),
+    'Mark done',
+  )
+  const other = await row(page, 2).getByRole('checkbox').elementHandle()
+  // Both presses come before the answer, however slow the machine is.
+  await done.evaluate(async (el, next) => {
+    ;(el as HTMLElement).click()
+    await Promise.resolve()
+    ;(next as HTMLElement).click()
+  }, other)
+  await expect(page.locator('[data-toast]')).toContainText(['1 item changed'])
+  await expect(bar).toBeVisible()
 }
 
 async function switching(page: Page, book: string) {

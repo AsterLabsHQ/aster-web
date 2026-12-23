@@ -2,8 +2,10 @@ import { ChevronRight } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { Popover } from '@base-ui/react/popover'
+import { chartFrame, markPaneFocus } from './pane-focus-ring'
 import {
   Fragment,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -77,6 +79,8 @@ export type DateRangePickerProps = {
   onExit: (reason: 'enter' | 'escape' | 'tab' | 'shift-tab' | 'outside') => void
   onReveal?: (() => void) | undefined
   onFocusEditor?: (() => void) | undefined
+  // Opened from a chart, which keeps its focus ring meanwhile.
+  inChart?: boolean | undefined
 }
 
 export function DateRangeTrigger({
@@ -173,12 +177,17 @@ export function DateField({
   function change(x: string, y: string, commit: boolean) {
     setStart(x)
     setEnd(y)
-    const parsed = parseDateRange(x, y, dates.labels)
-    onChange(parsed.start, parsed.end)
-    if (commit) setAnchor(null)
+    if (commit) finish(x, y)
   }
-  function close() {
+  // An unfinished or refused text never reaches the caller.
+  function finish(x: string, y: string) {
     setAnchor(null)
+    const { start, end, error } = parseDateRange(x, y, dates.labels)
+    if (error === undefined && (x !== from || y !== to)) onChange(start, end)
+  }
+  function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
+    if (reason === 'escape') setAnchor(null)
+    else finish(a, b)
   }
   function display() {
     return from && to ? formatRange(from, to) : from || to || placeholder
@@ -209,7 +218,7 @@ export function DateField({
           startText={a}
           endText={b}
           onChange={change}
-          onExit={close}
+          onExit={exit}
         />
       )}
     </>
@@ -303,6 +312,14 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const nextRef = useRef<HTMLButtonElement>(null)
   const dayRef = useRef<HTMLButtonElement>(null)
   const clearRef = useRef<HTMLButtonElement>(null)
+  const frame = useContext(chartFrame)
+  const chart = props.inChart === true ? frame : null
+  useLayoutEffect(
+    () => () => {
+      if (chart) markPaneFocus(chart.current, false)
+    },
+    [chart],
+  )
   const messageId = useId()
   const {
     start,
@@ -402,8 +419,11 @@ export function DateRangePicker(props: DateRangePickerProps) {
       stillFocused(event.target)
     )
       return
-    // A standalone picker stays open on an error. A grid keeps the session itself.
-    if (!invalid || !returnFocus) onExit('outside')
+    onExit('outside')
+  }
+  function focusEditor() {
+    if (chart) markPaneFocus(chart.current, true)
+    props.onFocusEditor?.()
   }
   function beginComposition() {
     setComposing(true)
@@ -548,7 +568,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
             onPointerLeave={stopHover}
             onClick={select}
             className={cn(
-              'relative flex h-7 w-full min-w-7 cursor-pointer items-center justify-center rounded-sm tabular-nums focus-visible:-outline-offset-2',
+              'relative flex h-7 w-full cursor-pointer items-center justify-center rounded-sm tabular-nums focus-visible:-outline-offset-2',
               endpoint
                 ? 'border border-ring bg-primary font-medium text-primary-foreground focus-visible:outline-primary-foreground'
                 : muted
@@ -610,12 +630,12 @@ export function DateRangePicker(props: DateRangePickerProps) {
             initialFocus={startRef}
             finalFocus={returnFocus ? () => anchor : false}
             onPointerDown={popupPointer}
-            onFocus={props.onFocusEditor}
+            onFocus={focusEditor}
             onBlur={blur}
             onKeyDown={keydown}
             onCompositionStart={beginComposition}
             onCompositionEnd={endComposition}
-            className="w-72 max-w-(--available-width) origin-(--transform-origin) rounded-md bg-popover p-3 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
+            className="max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-md bg-popover p-3 text-body text-popover-foreground shadow-overlay transition-[opacity,scale] duration-base ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
           >
             <div className={cn('grid gap-2', !single && 'grid-cols-2')}>
               <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">

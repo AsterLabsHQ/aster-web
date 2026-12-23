@@ -952,7 +952,7 @@ Before writing, find each row and column by id again. Follow a moved row if its 
 **Undo belongs to the caller**, because one history also covers schedule changes and edits outside the grid.
 
 - `invertCells(commit.cells)` is a pure export that swaps `value` and `previous`.
-- `createHistory` is a pure export with `record`, `undo` and `redo` for entries of any type. It keeps the last 100 entries, and a new entry drops everything that was undone.
+- `createHistory` is a pure export with `record` and `replay` for entries of any type. It keeps the last 100 entries, and a new entry drops everything that was undone. `replay` runs one step at a time and moves on only when the callback returns `true`, so a refused step stays the next one. An entry that is recorded meanwhile joins after the answer.
 - An undo is an ordinary write with the value it expects. The server refuses it when someone has changed the cell since, and the caller says so.
 - The shortcuts work while the table has focus, and on the Gantt pane when its table is editable. An open editor keeps the browser's own undo. `historyKey` is the pure export that reads them.
 

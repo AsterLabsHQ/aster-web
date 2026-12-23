@@ -481,11 +481,11 @@ for (const bad of [
   pair(composerParts, composerPartsOk, bad)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
-  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.ownerDocument.activeElement === el}'
+  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.value.length > 0 && el.ownerDocument.activeElement === el}'
 for (const bad of [
   'function f(el:HTMLInputElement){^el.setSelectionRange(0,1)}',
   'function f(el:HTMLInputElement){^el.blur()}',
-  'function f(el:HTMLInputElement){return ^el.value}',
+  'function f(el:HTMLInputElement){return ^el.defaultValue}',
   'function f(el:HTMLInputElement){return ^el.ownerDocument.title}',
   'function f(root:ShadowRoot){return ^root.activeElement}',
   'function f(el:HTMLInputElement){^el.setPointerCapture(1)}',

@@ -1,7 +1,8 @@
 import { cn } from './cn'
-import { controlBox, FormControl } from './form-control'
+import { controlBox, FormControl, useRequestedFocus } from './form-control'
 
 export type TextareaProps = {
+  focusRequest?: object | undefined
   label: string
   labelHidden?: boolean
   value: string
@@ -14,6 +15,7 @@ export type TextareaProps = {
 }
 
 export function Textarea({
+  focusRequest,
   label,
   labelHidden,
   value,
@@ -24,6 +26,7 @@ export function Textarea({
   disabled,
   readOnly,
 }: TextareaProps) {
+  const target = useRequestedFocus<HTMLTextAreaElement>(focusRequest)
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
       {({ id, invalid, description }) => (
@@ -40,6 +43,7 @@ export function Textarea({
             {'\n'}
           </div>
           <textarea
+            ref={target}
             id={id}
             value={value}
             placeholder={placeholder}

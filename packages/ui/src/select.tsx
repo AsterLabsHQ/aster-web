@@ -63,7 +63,7 @@ export function Select({
           >
             <BaseSelect.Value
               placeholder={placeholder}
-              className="min-w-0 flex-1 truncate"
+              className="min-w-0 flex-1 truncate data-placeholder:text-placeholder"
             />
             <ChevronDown size="sm" />
           </BaseSelect.Trigger>
@@ -82,12 +82,12 @@ export function Select({
                     disabled={option.disabled}
                     className="flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent"
                   >
-                    <span className="size-4 shrink-0">
+                    <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
+                    <span className="ml-auto size-4 shrink-0">
                       <BaseSelect.ItemIndicator>
                         <Check size="sm" />
                       </BaseSelect.ItemIndicator>
                     </span>
-                    <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
                   </BaseSelect.Item>
                 ))}
               </BaseSelect.Popup>

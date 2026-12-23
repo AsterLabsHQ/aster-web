@@ -720,11 +720,26 @@ export const viewFlows = {
     await expect(trigger).toContainText('Choose dates')
     await trigger.click()
     const start = page.getByRole('textbox', { name: 'Start' })
-    await focus(start)
-    await start.fill('2026-01-03')
-    await page.getByRole('textbox', { name: 'End' }).fill('2026-01-08')
+    const end = page.getByRole('textbox', { name: 'End' })
+    async function fill(from: string, to: string) {
+      await focus(start)
+      await start.fill(from)
+      await end.fill(to)
+    }
+    await fill('2026-01-03', '2026-01-08')
     await page.keyboard.press('Escape')
     await focus(trigger)
+    await expect(trigger).toContainText('Choose dates')
+    await trigger.click()
+    await fill('2026-01-03', '2026-01-08')
+    await page.keyboard.press('Enter')
+    await focus(trigger)
+    await expect(trigger).toContainText('2026-01-08')
+    // Leaving with an end before the start keeps the dates.
+    await trigger.click()
+    await fill('2026-01-09', '2026-01-02')
+    await combo(page, 'Due date operator').focus()
+    await expect(start).toHaveCount(0)
     await expect(trigger).toContainText('2026-01-08')
     await expect
       .poll(() =>

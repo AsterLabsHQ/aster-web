@@ -182,6 +182,13 @@ export async function checkPicking(page: Page) {
   await page.keyboard.press('F2')
   await expect(start).toBeFocused()
   await expect(start).toHaveValue('2026-12-02')
+  // A press outside closes the picker and drops dates with an error.
+  await start.fill('2026-12-40')
+  await page.mouse.click(2, 2)
+  await expect(start).toHaveCount(0)
+  await expect(face(page)).toHaveAccessibleName(/starts Dec 2,/)
+  await pane.focus()
+  await page.keyboard.press('F2')
   await start.fill('2026-12-03')
   await page.keyboard.press('Enter')
   await expectPaneFocus(page, true)

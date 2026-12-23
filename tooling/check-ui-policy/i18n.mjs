@@ -108,6 +108,10 @@ const privateProps = new Map([
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
   [
+    'packages/ui/src/bulk-bar.tsx',
+    { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
+  ],
+  [
     'packages/editor/src/comment-composer.tsx',
     { 'ComposerNote.tone': ['problem'], 'IconButton.icon': ['ArrowUp'] },
   ],

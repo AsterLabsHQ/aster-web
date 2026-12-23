@@ -5,7 +5,7 @@ export type DateInterval = {
   readonly end: CalendarDate
 }
 
-export type PackedItem<T extends DateInterval> = {
+type PackedItem<T extends DateInterval> = {
   readonly item: T
   readonly lane: number
 }

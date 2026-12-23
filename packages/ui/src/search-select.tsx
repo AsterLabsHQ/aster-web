@@ -209,16 +209,18 @@ function SearchPicker({
         />
       </div>
       <div className="flex min-h-0 flex-col p-1">
+        {/* A local choice can still be there when the search fails. */}
+        <output>
+          {phase === 'failed' && (
+            <span className="block px-2 py-1 text-caption text-destructive-text">
+              {labels.failed}
+            </span>
+          )}
+        </output>
         <Combobox.Empty>
-          {phase !== 'searching' && (
-            <div
-              className={
-                phase === 'failed'
-                  ? 'px-2 py-1 text-caption text-destructive-text'
-                  : 'px-2 py-1 text-caption text-muted-foreground'
-              }
-            >
-              {phase === 'failed' ? labels.failed : labels.empty}
+          {phase === 'ready' && (
+            <div className="px-2 py-1 text-caption text-muted-foreground">
+              {labels.empty}
             </div>
           )}
         </Combobox.Empty>

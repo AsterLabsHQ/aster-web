@@ -47,11 +47,14 @@ export function SchedulePicker({
 
   function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
     if (reason === 'escape') onClose(true)
+    // Leaving drops dates that cannot be saved.
+    else if (reason === 'outside' && draft.error !== undefined) onClose(false)
     else finish(draft, reason !== 'outside')
   }
 
   return (
     <DateRangePicker
+      inChart
       single={bar.milestone}
       anchor={anchor}
       label={scheduling.labels.editDatesLabel}

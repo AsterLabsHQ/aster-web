@@ -33,7 +33,10 @@ export function useSelection(
     const error = await answer(onBulkChange(selection, patch))
     setBusy(false)
     if (error === undefined) {
-      onSelectionChange(clearSelection())
+      // Rows that the person checked meanwhile stay checked.
+      onSelectionChange((current) =>
+        current === selection ? clearSelection() : current,
+      )
       show({ tone: 'success', title: t('itemsChanged', { count }) })
     }
   }

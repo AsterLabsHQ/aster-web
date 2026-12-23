@@ -282,7 +282,7 @@ const verifyOpen: NonNullable<StoryObj<typeof meta>['play']> = async ({
   await userEvent.keyboard('{End}')
   await waitFor(async () => {
     await expect(
-      canvas.getByRole('menuitem', { name: '删除事项' }),
+      canvas.getByRole('menuitem', { name: '删除工作项' }),
     ).toHaveFocus()
   })
   await userEvent.keyboard('{Escape}')

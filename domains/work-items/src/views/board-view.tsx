@@ -77,9 +77,18 @@ export default function BoardView({ context: props }: ViewProps) {
   const fields = useViewFields(schema)
   const { joinValues } = useViewLabels()
   const card = useCard(props)
-  const selected = useSelection(board.key, props.rows.itemCount, props)
+  const selected = useSelection(
+    board.key,
+    board.columns.reduce((sum, { count }) => sum + count, 0),
+    props,
+  )
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [closedLanes, setClosedLanes] = useState<ReadonlySet<string>>(new Set())
+  const choices = new Map([
+    ['status', schema.statuses],
+    ['priority', schema.priorities],
+    ['labels', schema.labels],
+  ])
   function mark(
     field: string,
     { id, blank }: WorkItemGroup,
@@ -89,13 +98,7 @@ export default function BoardView({ context: props }: ViewProps) {
       const person = schema.people.find(id)
       return person && { kind: 'person', ...toPerson(person) }
     }
-    const choices =
-      field === 'status'
-        ? schema.statuses
-        : field === 'priority'
-          ? schema.priorities
-          : []
-    const choice = choices.find((one) => one.id === id)
+    const choice = choices.get(field)?.find((one) => one.id === id)
     if (choice) return { kind: 'option', hue: choice.hue }
     const source = fields.find((one) => one.id === field)
     return source && { kind: 'icon', icon: source.icon }

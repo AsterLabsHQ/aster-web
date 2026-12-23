@@ -283,6 +283,7 @@ function renderCardOwnerAvatar(payload: TimelineItemCardPayload) {
     <Avatar
       memberId={payload.ownerId}
       name={payload.ownerName}
+      src={payload.ownerSrc}
       size="xs"
       decorative
     />
@@ -1362,15 +1363,17 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
 
   // Reveal active bar on target change or once a newly shown timeline viewport finishes measuring.
   const [revealTracker] = useState(createRevealTracker)
+  const revealReady =
+    showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
+  // Loading a bar into an item row is not a navigation.
+  function revealKey(row: number, barId = '') {
+    return rowKind === 'item'
+      ? row
+      : resultKey + '|' + String(row) + '|' + barId
+  }
   const syncReveal = useEffectEvent(() => {
-    const ready =
-      showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
-    // Loading a bar into an item row is not a navigation.
-    const nextKey =
-      rowKind === 'item'
-        ? activeRow
-        : resultKey + '|' + String(activeRow) + '|' + (activeBar?.id ?? '')
-    revealTracker.sync(showTimeline, ready, nextKey, rowCount, () => {
+    const nextKey = revealKey(activeRow, activeBar?.id)
+    revealTracker.sync(showTimeline, revealReady, nextKey, rowCount, () => {
       if (!linking.session.read() && activeRow >= 0 && activeBar !== undefined)
         revealBar(activeRow, activeBar)
     })
@@ -1504,7 +1507,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
   // Most of the first view shows what comes next.
   const startAtToday = useEffectEvent(() => {
-    if (props.startAtToday === true) showToday(1 / 3, 'auto')
+    if (props.startAtToday !== true) return
+    showToday(1 / 3, 'auto')
+    // The first active bar would scroll the view away again.
+    revealTracker.mark(true, revealKey(activeRow, activeBar?.id))
   })
   const measured = horizontalViewportWidth > 0 && timelineStrip.node !== null
   useLayoutEffect(() => {
@@ -1639,14 +1645,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         vertical.axis.revealItemSubRange(rowIndex, sub.start, sub.end)
       else vertical.axis.scrollToIndex(rowIndex, 'auto')
     }
-    const ready =
-      showTimeline && horizontalViewportWidth > 0 && verticalMetricsReady
-    revealTracker.mark(
-      ready,
-      rowKind === 'item'
-        ? rowIndex
-        : resultKey + '|' + String(rowIndex) + '|' + member.bar.id,
-    )
+    revealTracker.mark(revealReady, revealKey(rowIndex, member.bar.id))
     if (!showTimeline || horizontalViewportWidth <= 0) return
     const paint = computeBarGeometry(member.bar, rangeStart, rangeEnd, scale)
     if (paint === null) return

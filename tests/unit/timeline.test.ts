@@ -17,38 +17,42 @@ import {
 } from '../../packages/ui/src'
 import * as timelineEntry from '../../packages/timeline/src'
 import {
-  barContentTier,
   barMidpoint,
-  barRect,
-  barSubLaneY,
-  clipIntervalToRange,
-  crowdedBarClusters,
-  dateToX,
   findNearestBar,
-  generateTicks,
-  hitRegion,
-  itemBarY,
-  laneRowHeight,
-  maxOverlapDepth,
-  milestoneRect,
   navigateTimeline,
-  nonWorkingSpans,
-  packIntervals,
   resolveBoundPendingMove,
   resolvePendingMove,
   revealHorizontalOffset,
+  sortBarsByTime,
+  type NavigableBar,
+  type RowBarsState,
+} from '../../packages/timeline/src/navigation'
+import {
+  barContentTier,
+  barSubLaneY,
+  crowdedBarClusters,
+  itemBarY,
+  laneRowHeight,
+  maxOverlapDepth,
+  packIntervals,
+  type MeasuredLaneMetrics,
+} from '../../packages/timeline/src/packing'
+import {
+  barRect,
+  clipIntervalToRange,
+  dateToX,
+  generateTicks,
+  hitRegion,
+  milestoneRect,
+  nonWorkingSpans,
   scaleDayWidth,
   scaleUnits,
-  sortBarsByTime,
   timelineScales,
   todayLineX,
   totalTimelineWidth,
   visibleUpperTickRect,
   xToDate,
-  type MeasuredLaneMetrics,
-  type NavigableBar,
-  type RowBarsState,
-} from '../../packages/timeline/src'
+} from '../../packages/timeline/src/scale'
 
 const d = (year: number, month: number, day: number): CalendarDate => ({
   year,

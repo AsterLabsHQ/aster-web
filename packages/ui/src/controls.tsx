@@ -8,6 +8,7 @@ import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
 import {
+  useId,
   type ComponentType,
   type KeyboardEvent,
   type MouseEvent,
@@ -168,6 +169,7 @@ export function ToolbarAction({
   onSelect: () => void
   attach: React.Ref<HTMLButtonElement> | undefined
 }) {
+  const reason = useId()
   return (
     <BaseTooltip.Root disabled={hint === undefined}>
       <BaseTooltip.Trigger
@@ -175,6 +177,7 @@ export function ToolbarAction({
           <Toolbar.Button
             ref={attach}
             disabled={disabled}
+            aria-describedby={hint === undefined ? undefined : reason}
             onFocus={onFocus}
             onClick={onSelect}
             className={button({ size: 'sm', variant: 'ghost' })}
@@ -183,7 +186,14 @@ export function ToolbarAction({
           </Toolbar.Button>
         }
       />
-      {hint !== undefined && <TooltipPortal content={hint} />}
+      {hint !== undefined && (
+        <>
+          <span id={reason} className="hidden">
+            {hint}
+          </span>
+          <TooltipPortal content={hint} />
+        </>
+      )}
     </BaseTooltip.Root>
   )
 }

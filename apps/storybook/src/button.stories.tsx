@@ -117,7 +117,7 @@ export const All: StoryObj<typeof meta> = {
   play: async ({ canvas, userEvent }) => {
     for (const [primary, disabled, submit, expected] of [
       ['Create item', 'Unavailable', 'Submit', 'Last action: Create item'],
-      ['新建事项', '不可用', '提交', '最近操作：新建事项'],
+      ['新建工作项', '不可用', '提交', '最近操作：新建工作项'],
     ] as const) {
       const primaryButton = canvas.getByRole('button', { name: primary })
       await userEvent.click(primaryButton)

@@ -3,13 +3,14 @@ import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { TooltipPortal } from './tooltip'
-import type {
-  ReactElement,
-  ReactNode,
-  Ref,
-  RefObject,
-  PointerEvent,
-  MouseEvent,
+import {
+  useId,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  type PointerEvent,
+  type MouseEvent,
 } from 'react'
 import { Glyph } from './glyph'
 import type { OverlayAlign, OverlaySide, OverlayTrigger } from './overlay-types'
@@ -137,13 +138,18 @@ export function MenuParts({
   inGrid = false,
   gridRef,
   label,
-  side = 'top',
-  align = 'end',
+  side = 'bottom',
+  align = 'start',
+  sideOffset = 6,
   open,
   defaultOpen,
   onOpenChange,
   children,
-}: MenuProps & { toolbarTrigger?: ReactElement; returnToTrigger?: boolean }) {
+}: MenuProps & {
+  toolbarTrigger?: ReactElement
+  returnToTrigger?: boolean
+  sideOffset?: number
+}) {
   const { host } = useScope()
   function enter() {
     if (inGrid && gridRef) markPaneFocus(gridRef.current, true)
@@ -185,7 +191,7 @@ export function MenuParts({
         <BaseMenu.Positioner
           side={side}
           align={align}
-          sideOffset={toolbarTrigger ? 14 : 6}
+          sideOffset={sideOffset}
           className="z-popover"
         >
           <BaseMenu.Popup
@@ -258,17 +264,26 @@ export function MenuAction({
   disabledReason?: string | undefined
   tone?: 'default' | 'destructive' | undefined
 }) {
+  const reason = useId()
   if (disabledReason !== undefined)
     return (
       <BaseTooltip.Root>
         <BaseTooltip.Trigger
           render={
-            <BaseMenu.Item disabled className={menuItem({ tone })}>
+            <BaseMenu.Item
+              label={children}
+              disabled
+              aria-describedby={reason}
+              className={menuItem({ tone })}
+            >
               {icon !== undefined && <Glyph name={icon} size="sm" />}
               <span className="min-w-0">{children}</span>
             </BaseMenu.Item>
           }
         />
+        <span id={reason} className="hidden">
+          {disabledReason}
+        </span>
         <TooltipPortal content={disabledReason} />
       </BaseTooltip.Root>
     )

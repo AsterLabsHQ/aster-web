@@ -3,6 +3,7 @@ import { Input } from './controls'
 import { imeConfirmation, isNativeComposing, stillFocused } from './grid-editor'
 import { IconButton } from './icon-button'
 import { ErrorMessage } from './form-control'
+import { Spinner } from './spinner'
 import { Textarea } from './textarea'
 
 export type TextEditProps = {
@@ -63,6 +64,7 @@ export function TextEdit({
           labelHidden
           value={draft}
           onValueChange={setDraft}
+          focusRequest={focusRequest}
         />
       ) : (
         <Input
@@ -85,6 +87,8 @@ export type ItemTitleProps = {
   readonly editLabel: string
   readonly requiredText: string
   readonly error?: string | undefined
+  // While the server answers. The title cannot be edited then.
+  readonly savingText?: string | undefined
   readonly onSave: (title: string) => void
 }
 
@@ -94,6 +98,7 @@ export function ItemTitle({
   editLabel,
   requiredText,
   error,
+  savingText,
   onSave,
 }: ItemTitleProps) {
   const [editing, setEditing] = useState(false)
@@ -122,9 +127,14 @@ export function ItemTitle({
           label={editLabel}
           focusRequest={focusRequest}
           onClick={() => {
-            setEditing(true)
+            if (savingText === undefined) setEditing(true)
           }}
         />
+        {savingText !== undefined && (
+          <span className="inline-flex shrink-0 text-muted-foreground">
+            <Spinner label={savingText} />
+          </span>
+        )}
       </div>
       {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
     </div>

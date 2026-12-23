@@ -83,6 +83,7 @@ export function Feed({
         kind: author.agent === true ? 'agent' : 'member',
         memberId: author.id,
         name: author.label,
+        src: author.src,
       },
       time: comment.time,
       edited: comment.edited ? t('activityEdited') : undefined,

@@ -109,7 +109,7 @@ The grip follows the APG menu button pattern. Click, Enter or Space opens Move u
 
 The controlled picker follows the APG date picker dialog and grid patterns. Mount it with an anchor, localized labels, a work calendar, today, a week start and the two input strings. Keep both strings in the caller, including partially typed dates. `parseDateRange` validates civil dates and order. `DateRangeTrigger` provides a standalone anchor. Pass it `open`, so it announces its state and a second press closes the picker. The dialog is non-modal so a press outside can move focus to another control.
 
-Focus starts in Start. Tab visits End, the previous and next month controls, one day and Clear when enabled. Alt+Down jumps from either field to the day. Arrows move by day or week, Home and End move within the week, and Page Up and Page Down move by month or by year with Shift. A click or Space picks without closing. With `commitOnPick`, choosing a valid end date also requests commitment. Use it where the picker opens from a single click, as in a `Field`. Enter on the start side advances to the end side. Enter on the end side requests commitment. Escape cancels. In a grid, Tab across a boundary commits a valid edit and moves one cell.
+Focus starts in Start. Tab visits End, the previous and next month controls, one day and Clear when enabled. Alt+Down jumps from either field to the day. Arrows move by day or week, Home and End move within the week, and Page Up and Page Down move by month or by year with Shift. A click or Space picks without closing. With `commitOnPick`, choosing a valid end date also requests commitment. Use it where the picker opens from a single click, as in a `Field`. On a day, Enter on the start side advances to the end side, and Enter on the end side requests commitment. In either field, Enter requests commitment. Escape cancels. A picker outside a grid closes when the focus leaves it and drops dates with an error. `DateField` calls `onChange` once, with the final dates. In a grid, Tab across a boundary commits a valid edit and moves one cell.
 
 For one date, set `single` and pass an empty `endText`. The picker shows only Start and skips End in the tab order. Clicking a day or pressing Space or Enter on it requests commitment immediately. The `Single` story shows this mode.
 
@@ -663,7 +663,7 @@ type SelectProps = {
 - A new `focusRequest` object focuses either select trigger. Set `restoreFocus={false}` on `SearchSelect` to move focus elsewhere after a choice. Use `onDismiss` on a new field to discard the row when the list closes without a choice.
 - Both selects start open when `defaultOpen` is true. `onOpenChange` reports opening and closing.
 - **Trigger:** the border and surface of `Input`, the label of the chosen option, and a `ChevronDown` at `sm`. It is as wide as its container. A long label is cut with an ellipsis.
-- **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check marks the chosen option. Opening it scrolls to that option.
+- **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check at the end of the row marks the chosen option. Opening it scrolls to that option.
 - Typing a letter, arrows, `Home`, `End` and `Escape` come from Base UI. Closing returns the focus to the trigger.
 
 ### SearchList (`search-select.tsx`)

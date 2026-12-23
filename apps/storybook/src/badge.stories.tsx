@@ -107,7 +107,7 @@ export const All: StoryObj<typeof meta> = {
     await expect(canvas.queryByText('0')).toBeNull()
     await expect(canvas.getAllByText('99')).toHaveLength(4)
     await expect(canvas.getAllByText('9+')).toHaveLength(4)
-    for (const name of ['Open items, 100 total', '待办事项，共 100 项']) {
+    for (const name of ['Open items, 100 total', '待办工作项，共 100 项']) {
       await expect(canvas.getByRole('region', { name })).toHaveTextContent(
         '99+',
       )

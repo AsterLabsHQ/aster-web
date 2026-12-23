@@ -513,9 +513,7 @@ function useMockEdits(
     save(changes, undefined)
     history.record(changes)
   }
-  function replay(direction: 'undo' | 'redo') {
-    const changes = direction === 'undo' ? history.undo() : history.redo()
-    if (!changes) return
+  function step(direction: 'undo' | 'redo', changes: GridCommit['cells']) {
     const batch = direction === 'undo' ? invertCells(changes) : changes
     if (
       batch.some(({ rowId, columnId, previous }) => {
@@ -527,14 +525,16 @@ function useMockEdits(
         )
       })
     ) {
-      if (direction === 'undo') history.redo()
-      else history.undo()
       setConflict(true)
-      return
+      return false
     }
     setConflict(false)
     save(batch, undefined)
     setNotice('')
+    return true
+  }
+  function replay(direction: 'undo' | 'redo') {
+    void history.replay(direction, (changes) => step(direction, changes))
   }
   return {
     cells,

@@ -83,6 +83,7 @@ export const LaneHeader = memo(function LaneHeader({
       <Avatar
         memberId={layout.row.header.memberId}
         name={layout.row.header.name}
+        src={layout.row.header.src}
         size="md"
         decorative
       />

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffectEvent, useLayoutEffect, useState } from 'react'
 export type SearchSignal = {
   readonly aborted: boolean
   addEventListener: (
@@ -40,15 +40,17 @@ export function useChoiceSearch<Item, Result>(
   const [results, setResults] = useState<Results<Item, Result>>({
     query,
     search,
-    phase: 'searching',
+    phase: search ? 'searching' : 'ready',
     items: [],
   })
+  const shown = useEffectEvent(project)
+  // Without a search the last matches stay, for a popup that is closing.
   if (results.query !== query || results.search !== search)
     setResults({
       query,
       search,
-      phase: 'searching',
-      items: results.search === search ? results.items : [],
+      phase: search ? 'searching' : 'ready',
+      items: !search || results.search === search ? results.items : [],
     })
   useLayoutEffect(() => {
     if (!search) return
@@ -63,10 +65,10 @@ export function useChoiceSearch<Item, Result>(
         return
       }
       if (!signal.aborted)
-        setResults({ query, search, phase: 'ready', items: project(matches) })
+        setResults({ query, search, phase: 'ready', items: shown(matches) })
     }
     void request(search)
     return abort
-  }, [query, search, project])
+  }, [query, search])
   return { query, phase: results.phase, items: results.items }
 }

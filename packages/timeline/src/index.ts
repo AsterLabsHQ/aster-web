@@ -1,62 +1,6 @@
 export { Timeline } from './timeline'
-export { draftSchedule } from './schedule'
 export { needsReview } from './linking'
-export {
-  barRect,
-  clipIntervalToRange,
-  dateToX,
-  generateTicks,
-  hitRegion,
-  milestoneRect,
-  nonWorkingSpans,
-  scaleDayWidth,
-  scaleUnits,
-  timelineScales,
-  todayLineX,
-  totalTimelineWidth,
-  visibleUpperTickRect,
-  xToDate,
-  type BarGeometry,
-  type HitGeometry,
-  type TickUnit,
-  type TimelineScale,
-  type TimelineSpan,
-  type TimelineTick,
-} from './scale'
-export {
-  barContentTier,
-  barSubLaneY,
-  crowdedBarClusters,
-  itemBarY,
-  laneRowHeight,
-  maxOverlapDepth,
-  packIntervals,
-  type BarTierInput,
-  type CrowdedCluster,
-  type DateInterval,
-  type HitBoxItem,
-  type MeasuredLaneMetrics,
-  type PackedItem,
-  type PackedLanes,
-} from './packing'
-export {
-  barMidpoint,
-  findNearestBar,
-  horizontalOverscan,
-  navigateTimeline,
-  resolveBoundPendingMove,
-  resolvePendingMove,
-  revealHorizontalOffset,
-  sortBarsByTime,
-  type BarCursor,
-  type BoundPendingMove,
-  type BoundPendingResolution,
-  type NavigableBar,
-  type PendingTimelineMove,
-  type RowBarsState,
-  type TimelineAction,
-  type TimelineKey,
-} from './navigation'
+export { timelineScales, type TimelineScale, type TimelineTick } from './scale'
 export type {
   TimelineBar,
   TimelineBarDetail,
