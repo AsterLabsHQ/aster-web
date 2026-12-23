@@ -138,15 +138,16 @@ function createSpacesApi(
   }
 }
 
-const incomplete = new Set([
-  'required_field',
-  'transition_required_field',
-  'record_lifecycle_topology_authority_required',
-])
+const incomplete = new Set(['required_field', 'transition_required_field'])
 function recordRefusal(error: unknown): RecordRefusal {
-  if (!(error instanceof HttpError)) return 'failed'
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'invalid'
+      : 'failed'
   if (error.recovery === 'diff') return 'stale'
   if (incomplete.has(error.code)) return 'incomplete'
+  if (error.code === 'record_archived') return 'gone'
   switch (error.status) {
     case 400:
       return 'invalid'

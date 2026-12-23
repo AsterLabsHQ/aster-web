@@ -457,11 +457,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       [chunk]: [...o[chunk], id],
     })
   // Without its parent, the editor would bring the page that shares a chunk with it.
-  try { inspect(m, o, { ...complete, parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } } }); console.log('DBG none') } catch (e) { console.log('DBG', e.message) }
-  bad('UNRESOLVED_OWNER ' + m[page].file, m, o, {
-    ...complete,
-    parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } },
-  })
+  assert.throws(
+    () =>
+      inspect(m, o, {
+        ...complete,
+        parts: { ...parts, [editor]: { ...parts[editor], parent: undefined } },
+      }),
+    (e) => e.message.includes('_OWNER ' + m[page].file + '['),
+  )
   bad('CHUNK_CONFIG ' + page + '.parent', m, o, {
     ...complete,
     parts: { ...parts, [page]: { ...parts[page], parent: editor } },

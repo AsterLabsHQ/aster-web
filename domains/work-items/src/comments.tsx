@@ -73,7 +73,12 @@ export function Feed({
   async function correct(id: string, message: ComposerMessage) {
     // A refused text stays in its editor.
     if ((await onCorrect?.(id, message)) === undefined)
-      setEditing((current) => (current?.id === id ? undefined : current))
+      setEditing((current) =>
+        // What the person wrote meanwhile stays.
+        current?.id === id && current.draft === message.text
+          ? undefined
+          : current,
+      )
   }
   function mention(id: string) {
     const person = mentions.find((one) => one.id === id)

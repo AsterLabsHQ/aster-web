@@ -37,13 +37,18 @@ import { usePageTitle } from './title'
 import type { Access, Api } from './composition'
 
 // The page of a work item brings the reader of Markdown with it.
-const RecordRoute = lazy(async () => {
-  try {
-    return { default: (await import('./record')).RecordRoute }
-  } catch {
-    throw new AssetLoadFailure()
-  }
-})
+// React keeps a failed import for ever, so the next visit gets a new one.
+function recordPart() {
+  return lazy(async () => {
+    try {
+      return { default: (await import('./record')).RecordRoute }
+    } catch {
+      RecordRoute = recordPart()
+      throw new AssetLoadFailure()
+    }
+  })
+}
+let RecordRoute = recordPart()
 
 export type FrameProps = {
   api: Api
@@ -285,17 +290,19 @@ export function PageFailure({ error }: { error: unknown }): ReactNode {
   const t = useMessages()
   const message = errorMessage(error)
   const title = usePageTitle('placesFailed')
+  const [focus] = useState({})
   return (
     <>
       <PageHeader title={title} sidebarButton={sidebarButton} />
       <EmptyState
         level={2}
         icon="CircleAlert"
+        alert
         title={t(message)}
         action={
           message === 'badLink'
             ? undefined
-            : { label: t('reload'), onClick: reload }
+            : { label: t('reload'), onClick: reload, focusRequest: focus }
         }
       />
     </>

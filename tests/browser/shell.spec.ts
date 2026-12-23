@@ -132,6 +132,7 @@ async function open(page: Page, path = '/', configStatus = 200) {
 for (const [path, status] of [
   ['/s/a/p/b/v/c?ticket=private', '400'],
   ['/s/a/p/b/v/c?record=1&record=2', '400'],
+  ['/s/a/p/b/r/not-an-item', '400'],
   ['/missing', '404'],
 ] as const) {
   test('deep link ' + path, async ({ page }) => {

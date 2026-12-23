@@ -140,8 +140,15 @@ class SessionClient extends QueryClient {
     super({
       queryCache: queries,
       mutationCache: mutations,
-      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+      defaultOptions: {
+        // Without a network a reading fails at once, instead of waiting in silence.
+        queries: { retry: false, gcTime: 0, networkMode: 'always' },
+      },
     })
+  }
+
+  get active() {
+    return !this.cleanup.retired
   }
 
   override mount() {
@@ -195,5 +202,10 @@ export function queryScope(principal: Principal, epoch: number) {
   for (const kind of Object.keys(gc) as (keyof typeof gc)[]) {
     client.setQueryDefaults(key(kind), { gcTime: gc[kind] })
   }
-  return { client, key, retire: session.retire }
+  return {
+    client,
+    key,
+    retire: session.retire,
+    isActive: () => session.active,
+  }
 }

@@ -3,6 +3,7 @@ import { useAnswer, type Answer } from '@aster/platform'
 import {
   DrawerFooterBar,
   EmptyState,
+  ItemBody,
   ItemPage,
   ItemSkeleton,
   PageHeader,
@@ -138,7 +139,8 @@ function Content({
           !readOnly && (
             <DrawerFooterBar>
               <CommentForm
-                mentions={mentions}
+                // Nobody calls themselves.
+                mentions={mentions.filter(({ id }) => id !== me)}
                 people={people}
                 text={feed.draft}
                 onTextChange={feed.setDraft}
@@ -209,7 +211,9 @@ export function RecordPage(props: RecordPageProps) {
       <PageHeader title={title} sidebarButton={sidebarButton} />
       {answer.state === 'loading' ? (
         <ItemPage>
-          <ItemSkeleton label={title} />
+          <ItemBody>
+            <ItemSkeleton label={title} workflow={false} />
+          </ItemBody>
         </ItemPage>
       ) : answer.state === 'failed' ? (
         <EmptyState

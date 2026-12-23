@@ -485,8 +485,12 @@ try {
         (name) => document.title === name,
         keys.map(mark).join(' '),
       )
-      if (keys.includes('modules')) await page.getByRole('tab').last().waitFor()
-      else if (!keys.includes('notFound'))
+      if (keys.includes('modules')) {
+        await page.getByRole('tab').last().waitFor()
+        await page
+          .locator('[data-composer-start]')
+          .waitFor({ state: 'detached' })
+      } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)
     }

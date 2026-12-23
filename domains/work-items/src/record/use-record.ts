@@ -1,11 +1,10 @@
 import type { ComposerMessage } from '@aster/editor'
 import { useMessages } from '@aster/i18n'
-import { useKept, usePages, type Reading } from '@aster/platform'
+import { useKept, usePages, useQueue, type Reading } from '@aster/platform'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
 import { useRefusalToast } from '../use-saves'
 import type {
-  RecordComment,
   RecordDetail,
   RecordPlace,
   RecordRefusal,
@@ -13,7 +12,7 @@ import type {
   RecordType,
 } from './api'
 import { toRecordChange } from './definition'
-import { createQueue } from './queue'
+import { createRow } from './row'
 
 export function recordReading(
   api: RecordsApi,
@@ -59,20 +58,26 @@ export function useRecordChanges(
   const t = useMessages()
   const refusalText = useRefusals()
   const kept = useKept(recordReading(api, place))
-  const [enqueue] = useState(createQueue)
+  const enqueue = useQueue()
+  const [row] = useState(createRow)
   const [waiting, setWaiting] = useState<readonly { patch: Patch }[]>([])
   async function send(patch: Patch) {
     const detail = kept.get()
     if (!detail) return t('placeGone')
     const change = toRecordChange(detail, type, patch)
     if (!change) return t('itemsBothDates')
-    const result = await api.change(place, detail.record.revision, change)
+    const { revision } = detail.record
+    if (row.read() !== revision) return refusalText('stale')
+    const result = await api.change(place, revision, change)
     if (typeof result === 'string') {
-      // The next change starts from what is there now.
-      if (result === 'stale' || result === 'gone') await kept.refresh()
+      if (result === 'stale' || result === 'gone') {
+        row.move(undefined)
+        await kept.refresh()
+      }
       return refusalText(result)
     }
-    kept.set({ ...detail, record: result })
+    row.move(result.revision)
+    kept.change((current) => current && { ...current, record: result })
     // The rights and the computed fields can depend on the new value.
     void kept.refresh()
     onSaved()
@@ -81,7 +86,9 @@ export function useRecordChanges(
   function onChange(patch: Patch) {
     const step = { patch }
     setWaiting((current) => [...current, step])
+    row.join(kept.get()?.record.revision)
     return enqueue(() => send(patch)).finally(() => {
+      row.leave()
       setWaiting((current) => current.filter((one) => one !== step))
     })
   }
@@ -110,17 +117,19 @@ export type UnsentComment = {
   readonly message: ComposerMessage
   // Why the server does not have it. Without a reason it is on its way.
   readonly reason?: string | undefined
-  // The comment that it became. It stands here until the list has it.
-  readonly sent?: RecordComment
 }
 
-export function useRecordComments(api: RecordsApi, place: RecordPlace) {
+export function useRecordComments(
+  api: RecordsApi,
+  place: RecordPlace,
+  me: string,
+) {
   const t = useMessages()
   const refusalText = useRefusals()
   const answer = useRefusalToast(t('recordCommentNotSent'))
   const [draft, setDraft] = useState('')
   const [unsent, setUnsent] = useState<readonly UnsentComment[]>([])
-  const [enqueue] = useState(createQueue)
+  const enqueue = useQueue()
   const pages = usePages({
     kind: 'detail',
     name: ['comments', place.projectId, place.recordId],
@@ -135,11 +144,43 @@ export function useRecordComments(api: RecordsApi, place: RecordPlace) {
   function discard(key: string) {
     setUnsent((current) => current.filter((one) => one.key !== key))
   }
+  // The server refuses a mention of the author.
+  function others({ text, mentions }: ComposerMessage) {
+    return { text, mentions: mentions.filter((id) => id !== me) }
+  }
   async function post(key: string, message: ComposerMessage) {
-    const result = await api.addComment(place, key, message)
+    const result = await api.addComment(place, key, others(message))
     if (typeof result === 'string') return refusalText(result)
-    mark(key, { sent: result })
-    await pages.refresh()
+    pages.change((page, index) =>
+      index === 0
+        ? {
+            ...page,
+            items: [result, ...page.items.filter(({ id }) => id !== result.id)],
+          }
+        : page,
+    )
+    discard(key)
+    void pages.refresh()
+    return
+  }
+  async function replace(id: string, message: ComposerMessage) {
+    const comment = pages
+      .get()
+      .flatMap(({ items }) => items)
+      .find((one) => one.id === id)
+    if (!comment) return t('placeGone')
+    // The same text again, such as a second press.
+    if (comment.body === message.text) return
+    const result = await api.correctComment(place, comment, others(message))
+    if (typeof result === 'string') {
+      if (result !== 'stale') return refusalText(result)
+      await pages.refresh()
+      return t('recordCommentStale')
+    }
+    pages.change((page) => ({
+      ...page,
+      items: page.items.map((one) => (one.id === id ? result : one)),
+    }))
     return
   }
   // In the order of writing. The same key never adds a second comment.
@@ -164,14 +205,7 @@ export function useRecordComments(api: RecordsApi, place: RecordPlace) {
       mark(key, { reason: undefined })
       send(key, message)
     },
-    correct: (comment: RecordComment, message: ComposerMessage) => {
-      async function settle() {
-        const result = await api.correctComment(place, comment, message)
-        const refusal = typeof result === 'string' ? result : undefined
-        if (refusal === undefined || refusal === 'stale') await pages.refresh()
-        return refusal && refusalText(refusal)
-      }
-      return answer(settle())
-    },
+    correct: (id: string, message: ComposerMessage) =>
+      enqueue(() => answer(replace(id, message))),
   }
 }

@@ -1,4 +1,3 @@
-import type { ComposerMessage } from '@aster/editor'
 import { useMessages } from '@aster/i18n'
 import type { usePages } from '@aster/platform'
 import type { CalendarDate } from '@aster/ui'
@@ -44,7 +43,11 @@ export function useRecordFeed({
   const moment = useMomentTexts(today)
   const lineOf = useHistoryLines({ detail, type, people, today, moment })
   const history = useRecordHistory(api, place)
-  const { pages, unsent, ...comments } = useRecordComments(api, place)
+  const { pages, unsent, ...comments } = useRecordComments(
+    api,
+    place,
+    people.me,
+  )
   function person(id: string) {
     return (
       people.find(id) ?? {
@@ -104,15 +107,7 @@ export function useRecordFeed({
     pages.answer.state === 'ready'
       ? pages.answer.value.flatMap(({ items }) => items)
       : []
-  const known = new Set(loaded.map(({ id }) => id))
-  // The newest last. A sent comment can be here before the list has it.
-  const all = [
-    ...loaded.toReversed(),
-    ...unsent.flatMap(({ sent }) =>
-      sent && !known.has(sent.id) ? [sent] : [],
-    ),
-  ]
-  const waiting = unsent.filter(({ sent }) => !sent).map(toUnsent)
+  const waiting = unsent.map(toUnsent)
 
   const events =
     history.answer.state === 'ready'
@@ -120,7 +115,7 @@ export function useRecordFeed({
       : []
   const timeline = mergeByTime<Entry>([
     {
-      items: all.map((comment) => ({
+      items: loaded.toReversed().map((comment) => ({
         at: Date.parse(comment.createdAt),
         item: { kind: 'comment', comment: toComment(comment) },
       })),
@@ -141,7 +136,7 @@ export function useRecordFeed({
       return { label: t('drawerRetry'), onSelect: answer.onRetry }
     return (
       more && {
-        label,
+        label: more.failed ? t('recordEarlierFailed') : label,
         onSelect: more.onLoad,
         pending: more.busy ? t('placesLoading') : undefined,
       }
@@ -151,17 +146,13 @@ export function useRecordFeed({
   const missing = lists.find(({ answer }) => answer.state !== 'ready')
   const next = missing ?? lists[timeline.behind ?? -1]
 
-  async function correct(id: string, message: ComposerMessage) {
-    const comment = all.find((one) => one.id === id)
-    return comment && comments.correct(comment, message)
-  }
   return {
     draft: comments.draft,
     setDraft: comments.setDraft,
     add: comments.add,
     refreshHistory: history.refresh,
     detail: {
-      comments: [...all.map(toComment), ...waiting],
+      comments: [...loaded.toReversed().map(toComment), ...waiting],
       earlier: before(pages, t('recordEarlier')),
       emptyText:
         pages.answer.state === 'ready'
@@ -188,7 +179,7 @@ export function useRecordFeed({
               ? t('placesLoading')
               : t('activityEmpty'),
       },
-      onCorrect: readOnly ? undefined : correct,
+      onCorrect: readOnly ? undefined : comments.correct,
     },
   }
 }

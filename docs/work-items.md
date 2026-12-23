@@ -88,7 +88,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - Every field opens its editor with a press or `Enter`. Text fields use `TextEdit`: `Enter` saves, in the description `Ctrl+Enter` or `⌘+Enter`, leaving the field saves a valid text too, and `Escape` keeps the old text.
 - Status and short fields stand in two columns, the others below them, each in the order of the type.
 - A link opens in a new tab, and a pencil beside it opens the editor. The editor takes only `http` and `https`.
-- Hours have at most four digits before the point and two after it, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
+- Hours go up to 8760, a year, with at most two digits after the point, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
 - Opening the item that is already shown moves the focus into the drawer. Closing gives the focus back to the view.
 - A person can correct their own comments. The draft of a new comment stays with its item in the caller.
 

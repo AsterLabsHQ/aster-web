@@ -96,7 +96,8 @@ const read = {
   ids: (raw) => (isIds(raw) ? idsValue(raw) : wrong()),
 } as const satisfies Record<string, Kind['read']>
 
-function formulaKind({ formula }: RecordField): Kind {
+// Without a result the server hides what the formula depends on.
+function formulaKind({ formula }: RecordField): Kind | undefined {
   switch (formula?.resultKind) {
     // Its numbers come as exact decimals.
     case 'number':
@@ -108,7 +109,7 @@ function formulaKind({ formula }: RecordField): Kind {
     case 'boolean':
       return { type: { kind: 'flag' }, read: read.flag }
     case undefined:
-      throw new Error('RECORD_FIELD')
+      return undefined
   }
 }
 

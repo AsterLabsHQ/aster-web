@@ -21,6 +21,7 @@ const shell = [
   'a wrong link in the open tab leaves no token in the address',
   'deep link /s/a/p/b/v/c?ticket=private',
   'deep link /s/a/p/b/v/c?record=1&record=2',
+  'deep link /s/a/p/b/r/not-an-item',
   'deep link /missing',
   'missing runtime configuration stops startup',
   'reload after missing configuration',

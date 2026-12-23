@@ -88,6 +88,13 @@ const comment = {
   mentionMemberIds: [],
 }
 export const comments = [comment]
+const oldest = {
+  ...comment,
+  id: '5e0b1923-0a4c-4b7d-8960-1c2d3e4f5a6b',
+  body: 'Which columns?',
+  createdAt: '2026-11-30T12:00:00Z',
+  updatedAt: '2026-11-30T12:00:00Z',
+}
 
 const maya = { id: member.memberId, name: member.name, kind: 'member' }
 // The newest first.
@@ -152,8 +159,13 @@ export async function serveRecord(page: Page) {
     comments: structuredClone(comments),
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
-    // The list of comments cannot be read.
+    // The next changes wait for it.
+    hold: undefined as Promise<void> | undefined,
+    // Nothing can be read.
     unread: false,
+    // How often the older comments were asked for.
+    older: 0,
+    corrections: 0,
     // Answers the next change with this error.
     refuse: undefined as { status: number; code: string } | undefined,
   }
@@ -181,11 +193,14 @@ export async function serveRecord(page: Page) {
   )
   await page.route(base, async (route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: state.record })
+      await route.fulfill(
+        state.unread ? { status: 503 } : { json: state.record },
+      )
       return
     }
     const body = route.request().postDataJSON() as Body
     state.seen.push(body)
+    await state.hold
     if (await refused(route)) return
     if (body.revision !== state.record.revision) {
       await route.fulfill({
@@ -210,10 +225,18 @@ export async function serveRecord(page: Page) {
         : { items: history, nextCursor: 'older' },
     }),
   )
-  await page.route(base + '/comments', async (route) => {
+  await page.route(base + '/comments*', async (route) => {
     if (route.request().method() === 'GET') {
+      const older = new URL(route.request().url()).searchParams.has('cursor')
+      if (older) state.older += 1
       await route.fulfill(
-        state.unread ? { status: 503 } : { json: { items: state.comments } },
+        state.unread
+          ? { status: 503 }
+          : {
+              json: older
+                ? { items: [oldest] }
+                : { items: state.comments, nextCursor: 'older' },
+            },
       )
       return
     }
@@ -231,8 +254,39 @@ export async function serveRecord(page: Page) {
     state.comments.unshift(added)
     await route.fulfill({ status: 201, json: added })
   })
+  await page.route(base + '/comments/*', async (route) => {
+    const { body, revision: seen } = route.request().postDataJSON() as {
+      body: string
+      revision: number
+    }
+    state.corrections += 1
+    await state.hold
+    const found = state.comments.find(({ id }) =>
+      route.request().url().endsWith(id),
+    )
+    if (!found || found.revision !== seen) {
+      await route.fulfill({
+        status: 409,
+        json: { code: 'stale_revision', message: '' },
+      })
+      return
+    }
+    found.body = body
+    found.revision += 1
+    found.updatedAt = '2026-12-03T10:00:00Z'
+    await route.fulfill({ json: found })
+  })
   return {
     state,
+    // The next changes wait until the answer comes.
+    holdChanges: () => {
+      const release: (() => void)[] = []
+      state.hold = new Promise((resolve) => release.push(resolve))
+      return () => {
+        state.hold = undefined
+        release[0]?.()
+      }
+    },
     // Somebody else changes the item.
     changeBehind: (title: string) => {
       change()

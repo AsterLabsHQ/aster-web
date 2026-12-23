@@ -347,7 +347,7 @@
   "itemsNotChanged": "Couldn’t save the change",
   "itemsAssignMe": "Assign to me",
   "itemsTitleRequired": "Enter a title",
-  "itemsEstimateInvalid": "Enter hours as a number, such as 8 or 1.5",
+  "itemsEstimateInvalid": "Enter up to 8760 hours, such as 8 or 1.5",
   "itemsYes": "Yes",
   "itemsNo": "No",
   "itemsPercent": "{{percent}}%",
@@ -421,7 +421,7 @@
   "recordStale": "Somebody else changed this item in the meantime. Check it and try again.",
   "recordForbidden": "You don’t have permission to change this",
   "recordIncomplete": "This change needs more details than can be entered here",
-  "recordInvalid": "The server did not accept this value",
+  "recordInvalid": "This entry isn’t valid",
   "recordFailed": "Something went wrong. Try again in a moment.",
   "recordNotLoaded": "Couldn’t load this work item",
   "recordGone": "Work item not available",
@@ -451,5 +451,7 @@
   "historyCompleted": "completed a step",
   "historyReturned": "sent a step back",
   "recordEarlierActivity": "Show earlier activity",
-  "recordActivityFailed": "Couldn’t load the activity"
+  "recordActivityFailed": "Couldn’t load the activity",
+  "recordEarlierFailed": "Couldn’t load more. Try again",
+  "recordCommentStale": "This comment was changed in the meantime. Check it and try again."
 }
