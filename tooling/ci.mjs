@@ -252,7 +252,15 @@ actual.scripts = Object.fromEntries(
   }),
 )
 const dependencies = {
-  web: ['i18n', 'identity', 'platform', 'spaces', 'transport', 'ui'],
+  web: [
+    'i18n',
+    'identity',
+    'platform',
+    'spaces',
+    'transport',
+    'ui',
+    'work-items',
+  ],
   storybook: [
     'i18n',
     'ui',
@@ -268,6 +276,7 @@ const dependencies = {
   ],
   'work-items': [
     'i18n',
+    'platform',
     'ui',
     'grid',
     'timeline',
@@ -355,14 +364,16 @@ if (mode === 'test') {
   ]) {
     if (owner === 'identity') {
       paths.push('domains/identity')
-      render.push(task('platform'), task(owner, 'i18n', 'platform', 'ui'))
+      render.push(task(owner, 'i18n', 'platform', 'ui'))
     }
     if (owner === 'work-items') {
       paths.push('domains/work-items')
       render.push(
+        task('platform'),
         task(
           owner,
           'i18n',
+          'platform',
           'ui',
           ...paths.slice(0, -1).map((path) => path.split('/')[1]),
         ),

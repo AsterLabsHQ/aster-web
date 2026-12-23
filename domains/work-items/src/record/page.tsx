@@ -103,9 +103,10 @@ function Content({
     today,
     readOnly,
   })
-  const changes = useRecordChanges(api, place, type, () => {
+  function refreshHistory() {
     void feed.refreshHistory()
-  })
+  }
+  const changes = useRecordChanges(api, place, type, refreshHistory)
   const saves = useSaves(changes.save)
   const described = describeRecord(
     detail,
