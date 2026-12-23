@@ -160,7 +160,7 @@ const closedProps = new Map([
     'domains/identity/src/invitation-page.tsx',
     { 'CredentialField.kind': ['login', 'newPassword'] },
   ],
-  ['domains/work-items/src/drawer-fields.tsx', { 'GridValue.tone': ['date'] }],
+  ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/drawer.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
     'packages/ui/src/account-menu.tsx',
@@ -197,10 +197,7 @@ const codeNames = new Map([
     ],
   ],
   ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor', '/']],
-  [
-    'domains/work-items/src/drawer-fields.tsx',
-    'status priority owner schedule estimate labels description'.split(' '),
-  ],
+  ['domains/work-items/src/drawer-fields.tsx', ['status', 'button', 'value']],
   [
     'domains/work-items/src/drawer.tsx',
     'green blue gray space type item title'.split(' '),

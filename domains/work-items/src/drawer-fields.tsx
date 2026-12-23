@@ -84,6 +84,9 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
   function send(field: string, patch: WorkItemChange['patch']) {
     void save([{ id: item.id, field }], [{ id: item.id, patch }])
   }
+  function changeStatus(id: string | undefined) {
+    if (id !== undefined) send('status', { status: id })
+  }
   function close(open: boolean) {
     if (!open) setActive(undefined)
   }
@@ -315,9 +318,7 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
           edit={edit(
             'status',
             t('gridStatus'),
-            single(t('gridStatus'), statuses, status, false, (id) => {
-              if (id !== undefined) send('status', { status: id })
-            }),
+            single(t('gridStatus'), statuses, status, false, changeStatus),
           )}
         >
           {status && (
