@@ -344,6 +344,7 @@
     "ARCH-EDGE import \"@aster/markdown\"": "^import \"mdast-util-from-markdown\""
   },
   "packages/ui/src/icons.tsx": {
+    "ARCH-NETWORK <div/>": "^<div inert/>",
     "ARCH-EDGE import {Bug} from \"lucide-react\"": "^import \"lucide-react/dynamic\""
   },
   "packages/platform/src/session.ts": {
@@ -515,6 +516,24 @@
       "^setTimeout(()=>{},400)"
     ]
   },
+  "packages/editor/src/comment-composer.tsx": {
+    "ARCH-LOADER import(\"./composer-editor\")": "^import(\"./views\")",
+    "ARCH-HEAVY import type {A} from \"./composer-editor\"": [
+      "^import {A} from \"./composer-editor\"",
+      "^import {A} from \"@tiptap/react\""
+    ],
+    "ARCH-EDGE import \"@aster/markdown\"": [
+      "^import \"@aster/i18n\"",
+      "^import \"@aster/transport\"",
+      "^import \"@aster/platform\""
+    ]
+  },
+  "packages/editor/src/dom.ts": {
+    "ARCH-NETWORK new DOMRect()": "new ^DOMParser()"
+  },
+  "packages/ui/src/composer-parts.tsx": {
+    "ARCH-NETWORK <div inert/>": "^<div inert={true}/>"
+  },
   "packages/grid/src/paste-status.ts": {
     "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
       "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
@@ -627,6 +646,7 @@
     "ARCH-EDGE import \"@aster/ui/icons\"": "^import \"@aster/platform\""
   },
   "packages/markdown/src/index.ts": {
+    "ARCH-HEAVY import \"@aster/ui\"": "^import \"@tiptap/core\"",
     "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
     "ARCH-EDGE import \"@aster/ui\"": [
       "^import \"@aster/platform\"",
@@ -636,8 +656,8 @@
     "ARCH-EDGE import \"mdast-util-from-markdown\";import \"mdast-util-to-markdown\";import \"mdast-util-gfm\";import \"micromark-extension-gfm\";import \"micromark-extension-cjk-friendly\"": "^import \"@aster/transport\""
   },
   "packages/ui/src/use-delayed-value.ts": {
-    "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
-      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
+    "ARCH-NETWORK export function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
+      "export function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
       "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,300);return ()=>{^clearTimeout(0)}}",
       "function afterPause(deliver:()=>void){^setTimeout(deliver,300)}",
       "^requestAnimationFrame(()=>{})"

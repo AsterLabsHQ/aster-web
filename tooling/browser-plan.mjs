@@ -66,6 +66,19 @@ const markdown = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
       (name) => 'markdown-' + name + '-' + cell,
     ),
 )
+const composer = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    [
+      'rest',
+      'written',
+      'people',
+      'bar',
+      'link',
+      'correction',
+      'limit',
+      'narrow',
+    ].map((name) => 'composer-' + name + '-' + cell),
+)
 const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
     (name) => 'agent-' + name + '-' + cell,
@@ -151,6 +164,26 @@ const smokeProbes = [
     (name) => 'markdown ' + name + ' @smoke',
   ),
   ...[
+    'formats',
+    'same',
+    'people',
+    'bar',
+    'link',
+    'pasting',
+    'pastingParts',
+    'signs',
+    'cancelling',
+    'barPlace',
+    'correction',
+    'limit',
+    'composing',
+    'confirming',
+    'loading',
+    'passing',
+    'failing',
+    'failingCorrection',
+  ].map((name) => 'composer ' + name + ' @smoke'),
+  ...[
     'complete',
     'outside',
     'observer',
@@ -172,6 +205,7 @@ const smokeProbes = [
     'pointer',
     'retry',
     'comment',
+    'draft',
     'sorting',
     'related',
     'loading',
@@ -498,6 +532,7 @@ const baselines = engines.flatMap((engine) => [
     ...confirmPictures,
     ...activity,
     ...markdown,
+    ...composer,
     ...agent,
     ...workflow,
     ...toast,
@@ -554,6 +589,7 @@ function plan(matrix) {
           ...confirmPictures,
           ...activity,
           ...markdown,
+          ...composer,
           ...agent,
           ...workflow,
           ...toast,
@@ -612,6 +648,7 @@ function comparisons(matrix, engine, spec) {
     confirmPictures.includes(spec.title) ||
     activity.includes(spec.title) ||
     markdown.includes(spec.title) ||
+    composer.includes(spec.title) ||
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
@@ -841,6 +878,7 @@ export function fixtures() {
                 confirmPictures.length +
                 activity.length +
                 markdown.length +
+                composer.length +
                 agent.length +
                 workflow.length +
                 viewQuery.length)
@@ -856,6 +894,7 @@ export function fixtures() {
             confirmPictures.length +
             activity.length +
             markdown.length +
+            composer.length +
             agent.length +
             workflow.length +
             viewQuery.length,

@@ -254,12 +254,14 @@ const dependencies = {
     'node-flow',
     'view-query',
     'markdown',
+    'editor',
   ],
   'node-flow': ['tokens', 'ui'],
   board: ['grid', 'tokens', 'ui'],
   grid: ['tokens', 'ui'],
   'view-query': ['ui'],
   markdown: ['ui'],
+  editor: ['markdown', 'ui'],
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['platform'],
   ui: ['tokens'],
@@ -278,6 +280,7 @@ function graph(tasks, root, paths = projects) {
           'node-flow',
           'view-query',
           'markdown',
+          'editor',
         ].includes(dep) ||
         paths.includes('packages/' + dep),
     )
@@ -322,6 +325,7 @@ if (mode === 'test') {
     'node-flow',
     'view-query',
     'markdown',
+    'editor',
   ]) {
     if (owner === 'timeline' || owner === 'board') {
       paths.push('packages/' + owner)
@@ -334,6 +338,10 @@ if (mode === 'test') {
     if (owner === 'view-query' || owner === 'markdown') {
       paths.push('packages/' + owner)
       render.push(task(owner, 'ui'))
+    }
+    if (owner === 'editor') {
+      paths.push('packages/editor')
+      render.push(task(owner, 'markdown', 'ui'))
     }
     const storybook = task(
       'storybook',

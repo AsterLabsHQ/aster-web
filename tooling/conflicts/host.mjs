@@ -156,6 +156,10 @@ const grants = {
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',
+  'packages/editor/src/dom.ts':
+    'Element.closest Element.getBoundingClientRect DOMRectReadOnly.top DOMRectReadOnly.bottom DOMRectReadOnly.left DOMRect.width Element.ownerDocument Document.addEventListener Document.removeEventListener MouseEvent.button KeyboardEvent KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.isComposing Event.stopPropagation Element.textContent Element.getAttribute ParentNode.querySelector ParentNode.querySelectorAll DragEvent.dataTransfer DataTransfer.types',
+  'packages/ui/src/composer-parts.tsx':
+    'Element.ownerDocument DocumentOrShadowRoot.activeElement Element.scrollIntoView Node.contains HTMLInputElement.value',
   'packages/ui/src/date-range-picker.tsx':
     'Node.contains HTMLOrSVGElement.focus',
   [GRID_EDITOR]:

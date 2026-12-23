@@ -78,7 +78,7 @@ export function IconFace({
   size?: IconButtonSize
   variant?: IconButtonVariant
   muted?: boolean
-  pressed?: boolean
+  pressed?: boolean | undefined
 }) {
   return (
     <span className={iconButton({ variant, size, pressed, muted })}>
@@ -94,8 +94,10 @@ export function ToolbarIcon({
   attach,
   onClear,
   icon,
+  pressed,
 }: {
   icon: IconName
+  pressed?: boolean
   label: string
   disabled: boolean
   attach: React.Ref<HTMLButtonElement>
@@ -121,11 +123,12 @@ export function ToolbarIcon({
             ref={attach}
             disabled={disabled}
             aria-label={label}
+            aria-pressed={pressed}
             onClick={onClear}
             onFocus={onFocus}
             className={target}
           >
-            <IconFace icon={icon} />
+            <IconFace icon={icon} pressed={pressed} />
           </Toolbar.Button>
         }
       />

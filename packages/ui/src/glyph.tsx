@@ -47,6 +47,14 @@ import {
   User,
   X,
   Zap,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  List,
+  ListOrdered,
+  TextQuote,
+  SquareCode,
   type IconName,
   type IconProps,
 } from '@aster/ui/icons'
@@ -100,6 +108,14 @@ const glyphs = {
   Pause,
   CircleAlert,
   TriangleAlert,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  List,
+  ListOrdered,
+  TextQuote,
+  SquareCode,
 } satisfies Record<IconName, typeof Inbox>
 
 export function Glyph({

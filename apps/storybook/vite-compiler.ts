@@ -24,6 +24,9 @@ function compilerEvidence(): Plugin {
     'packages/ui/src/timeline-parts.tsx',
     'packages/ui/src/timeline-links.tsx',
     'packages/markdown/src/markdown-text.tsx',
+    'packages/editor/src/comment-composer.tsx',
+    'packages/editor/src/composer-editor.tsx',
+    'packages/ui/src/composer-parts.tsx',
   ]
   const verified = new Set<string>()
   return {

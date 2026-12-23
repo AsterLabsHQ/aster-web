@@ -9,6 +9,8 @@ export const popupSurface = cva(
           'flex w-100 flex-col overflow-hidden has-data-search-list:w-max has-data-search-list:min-w-60',
         panel:
           'flex w-150 flex-col overflow-hidden has-data-search-list:w-max has-data-search-list:min-w-60',
+        bar: 'p-1',
+        mentions: 'w-70 overflow-auto p-1',
         menu: 'w-45 overflow-auto p-1',
         select: 'overflow-auto p-1',
         search: 'flex min-w-60 flex-col overflow-hidden',

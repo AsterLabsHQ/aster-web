@@ -29,6 +29,9 @@
       "path": "../../packages/markdown"
     },
     {
+      "path": "../../packages/editor"
+    },
+    {
       "path": "../../packages/ui"
     }
   ]

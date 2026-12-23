@@ -75,21 +75,22 @@ function oneLine(inlines: readonly Inline[]) {
 }
 
 // Without a blank line, a paragraph can swallow the start of what follows.
-function tight(blocks: readonly Block[]) {
-  return blocks.every(
-    (block) =>
-      block.kind === 'paragraph' ||
-      (block.kind === 'list' &&
-        block.items.every(({ children }) => children[0]?.kind === 'paragraph')),
+function tight(children: readonly Node[]) {
+  return children.every(
+    (child) =>
+      child.type === 'paragraph' ||
+      (child.type === 'list' &&
+        child.children.every((one) => one.children[0]?.type === 'paragraph')),
   )
 }
 
-function item({ checked, children }: ListItem): Item {
+function item(one: ListItem): Item {
+  const children = nodes(one.children)
   return {
     type: 'listItem',
-    checked: checked ?? null,
+    checked: one.checked ?? null,
     spread: !tight(children),
-    children: nodes(children) as Quoted[],
+    children: children as Quoted[],
   }
 }
 
@@ -194,7 +195,7 @@ function same(one: string, other: string) {
 // The library does not know the rule for Chinese text and writes the character
 // after `**加粗。**` as a code. Most of these codes are not needed.
 function readable(markdown: string) {
-  const codes = /(?<!~~|\\)&#x([\dA-F]{2,5});(?!~~)/g
+  const codes = /(?<!\\)&#x([\dA-F]{2,5});/g
   function plain(code: string, hex: string) {
     const character = String.fromCodePoint(Number.parseInt(hex, 16))
     return /[\p{L}\p{N}]/u.test(character) ? character : code

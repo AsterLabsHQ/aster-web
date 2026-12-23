@@ -23,6 +23,7 @@ const adapters = new Map([
   ],
 
   ['packages/ui/src/choice-search.ts', ['AbortController']],
+  ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/index.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
@@ -585,11 +586,15 @@ function schedulerGlobals(file, program, { global, direct }) {
     file !== 'packages/ui/src/range-announcement.ts'
   )
     return
-  const fn = program.body.find(
-    (node) =>
-      node.type === 'FunctionDeclaration' &&
-      node.id?.name === (frame ? 'nextFrame' : 'afterPause'),
-  )
+  const fn = program.body
+    .map((node) =>
+      node.type === 'ExportNamedDeclaration' ? node.declaration : node,
+    )
+    .find(
+      (node) =>
+        node?.type === 'FunctionDeclaration' &&
+        node.id?.name === (frame ? 'nextFrame' : 'afterPause'),
+    )
   if (
     fn?.params.length !== 1 ||
     fn.params[0].type !== 'Identifier' ||
@@ -1099,6 +1104,8 @@ export function capabilities(source, owner, receivers) {
     if (tag === undefined) return name !== 'as' && name !== 'asChild'
     if (name === 'lang' && owner === 'storybook') return true
     if (ui && (name === 'translate' || uiHandlers.has(name))) return true
+    if (tag === 'div' && name === 'inert')
+      return source.file === 'packages/ui/src/composer-parts.tsx' && !value
     if (ui && tag === 'table' && name === 'onFocus') return true
     if (ui && tag === 'div' && name === 'onScrollCapture') return true
     if (ui && name === 'tabIndex')

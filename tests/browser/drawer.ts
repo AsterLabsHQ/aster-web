@@ -499,16 +499,43 @@ async function comment(page: Page, book: string) {
   const footer = drawer.locator('[data-drawer-footer]')
   const original = await footer.elementHandle()
   const height = await original.evaluate((el) => el.clientHeight)
+  // The field takes the whole footer beside the avatar.
+  const room = await footer.boundingBox()
+  const field = await drawer.locator('[data-composer-frame]').boundingBox()
+  expect(field?.width).toBeGreaterThan((room?.width ?? 0) - 100)
   const note = 'Check the team filters. '.repeat(20).trim()
   await input.fill(note)
   await expect(input).toBeFocused()
+  // The field grows with the text, but the footer stays the same element.
   expect(
     await original.evaluate((el) => el.isConnected && el.clientHeight),
-  ).toBe(height)
+  ).toBeGreaterThan(height)
   await button(drawer, 'Post comment').press('Enter')
   await focused(input)
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveText('')
+  expect(await original.evaluate((el) => el.clientHeight)).toBe(height)
   await expect(drawer.getByText(note, { exact: true })).toBeVisible()
+}
+
+// A draft belongs to its item, also when the next one opens at once.
+async function draft(page: Page, book: string) {
+  const { drawer, grid } = await open(page, book)
+  const input = drawer.getByRole('textbox')
+  async function show(row: number, name: string) {
+    await title(grid, row).getByRole('button').click()
+    await expect(drawer).toHaveAccessibleName(name)
+  }
+  await input.click()
+  await page.keyboard.type('Ask **the team** first')
+  await show(3, 'WEB-1004 Set default views')
+  await expect(input).toHaveText('')
+  await input.click()
+  await page.keyboard.type('Another one')
+  await show(2, 'WEB-1003 Add saved filters')
+  await expect(input).toHaveText('Ask the team first')
+  await expect(input.locator('strong')).toHaveText('the team')
+  await show(3, 'WEB-1004 Set default views')
+  await expect(input).toHaveText('Another one')
 }
 
 export const drawerFlows = {
@@ -516,6 +543,7 @@ export const drawerFlows = {
   loading,
   related,
   comment,
+  draft,
   opening,
   pointer,
   sorting,

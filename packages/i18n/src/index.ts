@@ -8,6 +8,9 @@ const resources = { en: { translation: en }, 'zh-CN': { translation: zh } }
 type Locale = keyof typeof resources
 type Variables = {
   activityLatest: { count: number }
+  composerBytesLeft: { count: number }
+  composerBytesOver: { count: number }
+  composerAgentNote: { names: string }
   activityChanges: { count: number }
   activityMinutesAgo: { count: number }
   activityHoursAgo: { count: number }

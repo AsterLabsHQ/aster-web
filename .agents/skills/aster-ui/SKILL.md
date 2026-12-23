@@ -26,6 +26,7 @@ Use this skill to build or change anything a user sees in aster-web.
 - Use `AgentRunPanel` with `AgentPlan`, `AgentQuestion` and `AgentLog` for one run of an agent. See `docs/agent-run.md`.
 - Use `ActivityFeed` for a work item's comments, changes and change groups at the end of a drawer. See `docs/activity.md`.
 - Show text that people or agents wrote with `MarkdownText` from `@aster/markdown`. Read `docs/markdown.md` first. Never turn such text into HTML, and do not import a Markdown library anywhere else.
+- Let people write a comment with `CommentComposer` from `@aster/editor`. Read `docs/editor.md` first. Keep the draft with its item, pass the id of the item as `key`, and do not import Tiptap anywhere else.
 - Use `ConfirmDialog` before an action that a person cannot take back. Its title is a question, its button the verb of the action.
 - Use `DetailDrawer` from `@aster/ui` for work item details beside a list. Pass the list's `focusRef` as `returnFocus`. See `docs/detail-drawer.md`.
 - Use `AppShell`, `AppRail`, `Sidebar`, `SpaceSwitcher` and `PageHeader` for the frame around a page. Its entries are links with a real address. See `docs/app-shell.md`.

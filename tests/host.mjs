@@ -460,6 +460,25 @@ pair(
     '~^e.currentTarget.value++',
   ),
 )
+const composerDom = 'packages/editor/src/dom.ts'
+const composerDomOk =
+  "function f(el:HTMLElement,e:DragEvent){return [el.closest('p'),el.querySelectorAll('tr'),el.textContent,el.getAttribute('a'),e.dataTransfer?.types]}"
+for (const bad of [
+  'function f(el:HTMLElement){return ^el.innerText}',
+  'function f(el:HTMLElement){^el.focus()}',
+  'function f(el:HTMLElement){^el.setAttribute("a","b")}',
+  'function f(e:DragEvent){return ^e.dataTransfer?.files}',
+])
+  pair(composerDom, composerDomOk, bad)
+const composerParts = 'packages/ui/src/composer-parts.tsx'
+const composerPartsOk =
+  "function f(el:HTMLElement){el.scrollIntoView({block:'nearest'});return el.contains(el.ownerDocument.activeElement)}"
+for (const bad of [
+  'function f(el:HTMLElement){^el.focus()}',
+  'function f(el:HTMLElement){^el.scrollTo(0,0)}',
+  'function f(el:HTMLElement){return ^el.textContent}',
+])
+  pair(composerParts, composerPartsOk, bad)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
   'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.ownerDocument.activeElement === el}'

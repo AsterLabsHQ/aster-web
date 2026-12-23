@@ -420,6 +420,8 @@ try {
   for (const story of stories) {
     await visit('/story?id=' + encodeURIComponent(story.id))
     await page.locator('#root > *').first().waitFor()
+    // The editor replaces its start while the two trees are read.
+    await page.locator('[data-composer-start]').waitFor({ state: 'detached' })
     await check(story.id)
     await dialogs(story.id)
   }

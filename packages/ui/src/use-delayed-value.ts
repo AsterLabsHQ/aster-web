@@ -1,6 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useState } from 'react'
 
-function afterPause(deliver: () => void) {
+// Three packages wait before they tell others about typed text.
+export function afterPause(deliver: () => void) {
   const timer = setTimeout(deliver, 300)
   return () => {
     clearTimeout(timer)

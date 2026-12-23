@@ -25,6 +25,9 @@
     },
     "packages/markdown": {
       "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/editor": {
+      "project": ["src/**/*.{ts,tsx}"]
     }
   }
 }

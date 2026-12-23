@@ -285,7 +285,7 @@ function DelayedInput({
   return <InputControl input={input} edit={edit} validate={delay.validate} />
 }
 
-export function InputControl({
+function InputControl({
   input,
   edit,
   validate,

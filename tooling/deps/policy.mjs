@@ -37,6 +37,7 @@ const matrix = {
     '@aster/node-flow',
     '@aster/view-query',
     '@aster/markdown',
+    '@aster/editor',
     '@aster/ui/foundations',
     '@aster/ui/styles.css',
     'storybook/test',
@@ -45,7 +46,13 @@ const matrix = {
     'react-dom',
     'axe-core',
   ],
-  domain: [...ui, ...foundations, '@aster/view-query', '@aster/markdown'],
+  domain: [
+    ...ui,
+    ...foundations,
+    '@aster/view-query',
+    '@aster/markdown',
+    '@aster/editor',
+  ],
   'node-flow': ['react', '@aster/ui', '@aster/tokens'],
   'view-query': ['react', '@aster/ui', '@aster/ui/icons'],
   markdown: [
@@ -56,6 +63,21 @@ const matrix = {
     'mdast-util-gfm',
     'micromark-extension-gfm',
     'micromark-extension-cjk-friendly',
+    'micromark-extension-cjk-friendly-gfm-strikethrough',
+  ],
+  editor: [
+    'react',
+    '@aster/ui',
+    '@aster/markdown',
+    '@tiptap/core',
+    '@tiptap/extension-code',
+    '@tiptap/extension-list',
+    '@tiptap/extensions',
+    '@tiptap/pm/model',
+    '@tiptap/pm/state',
+    '@tiptap/pm/view',
+    '@tiptap/react',
+    '@tiptap/starter-kit',
   ],
   data: ['@aster/platform', '@tanstack/react-query'],
   platform: ['@tanstack/react-query', 'zod', 'react'],
@@ -87,7 +109,10 @@ const matrix = {
   fields: model,
   'view-model': model,
 }
-const loaders = new Map([['apps/web/src/router.tsx', ['./home', './home.tsx']]])
+const loaders = new Map([
+  ['apps/web/src/router.tsx', ['./home', './home.tsx']],
+  ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
+])
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -144,7 +169,12 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
-    if (!dynamic && !types && /^apps\/web\/src\/home(?:\.|$)/.test(to))
+    if (
+      !dynamic &&
+      !types &&
+      (/^apps\/web\/src\/home(?:\.|$)/.test(to) ||
+        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to))
+    )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)
       return 'ARCH-PURE'
@@ -179,6 +209,13 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (types && owner === 'domain' && render.includes(spec)) return
   if (types && ['timeline', 'grid'].includes(owner) && model.includes(spec))
     return
+  // The page loads these with the first composer, not before.
+  if (
+    !types &&
+    /^packages\/editor\/src\/(?:index|comment-composer)\./.test(file) &&
+    spec.startsWith('@tiptap/')
+  )
+    return 'ARCH-HEAVY'
   if (matrix[owner]?.includes(spec)) return
   if (owner !== 'storybook' && heavy.test(spec)) return 'ARCH-HEAVY'
   if (spec.startsWith('@aster/') && spec.split('/').length > 2)
