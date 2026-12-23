@@ -98,6 +98,8 @@ export async function serveRecord(page: Page) {
     comments: structuredClone(comments),
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
+    // The list of comments cannot be read.
+    unread: false,
     // Answers the next change with this error.
     refuse: undefined as { status: number; code: string } | undefined,
   }
@@ -148,7 +150,9 @@ export async function serveRecord(page: Page) {
   })
   await page.route(base + '/comments', async (route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: { items: state.comments } })
+      await route.fulfill(
+        state.unread ? { status: 503 } : { json: { items: state.comments } },
+      )
       return
     }
     state.keys.push(route.request().headers()['idempotency-key'])

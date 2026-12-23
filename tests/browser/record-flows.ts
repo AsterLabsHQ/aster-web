@@ -11,7 +11,10 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name })
 async function open(page: Page) {
   const server = await serveRecord(page)
   await page.goto(recordPath)
-  await expect(title(page)).toHaveText('Export the plan as a spreadsheet')
+  await expect(title(page)).toHaveText('Export the plan as a spreadsheet', {
+    // The first page of a new browser. WebKit can need longer on a busy machine.
+    timeout: 20_000,
+  })
   return server
 }
 
@@ -91,6 +94,8 @@ async function comments(page: Page) {
   await expect(field).toHaveText('')
   await expect(feed).toContainText('Not sent')
   await expect(feed).toContainText('Done on Friday')
+  // The answer to the comment is enough to show it.
+  state.unread = true
   await button(page, 'Try again').click()
   await expect(feed).not.toContainText('Not sent')
   await expect(feed.getByText('Done on Friday')).toHaveCount(1)
@@ -98,6 +103,7 @@ async function comments(page: Page) {
   expect(state.keys).toHaveLength(2)
   expect(state.keys[0]).toBeTruthy()
   expect(state.keys[1]).toBe(state.keys[0])
+  state.unread = false
   // Only the own comment can be corrected.
   await expect(button(page, 'Comment actions')).toHaveCount(1)
 }

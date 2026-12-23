@@ -3,6 +3,7 @@ import type { BoardList, BoardMove, BoardTargets } from '@aster/board'
 import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
 import type {
+  ActivityComment,
   ActivityEntry,
   ActivityFeed,
   CalendarDate,
@@ -169,14 +170,8 @@ export type WorkItemComment = {
   readonly text: string
   readonly edited: boolean
   readonly time: { readonly text: string; readonly full: string }
-  // The server does not have it yet. With a reason, it refused the comment.
-  readonly unsent?:
-    | {
-        readonly reason: string | undefined
-        readonly onRetry: () => void
-        readonly onDiscard: () => void
-      }
-    | undefined
+  // The server does not have it yet, or refused it.
+  readonly delivery?: ActivityComment['delivery']
 }
 
 export type WorkItemDetail = {

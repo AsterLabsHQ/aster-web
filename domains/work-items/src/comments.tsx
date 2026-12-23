@@ -5,12 +5,8 @@ import {
   ActivityFeed,
   AgentAvatar,
   Avatar,
-  Button,
-  ErrorMessage,
-  Inline,
   Menu,
   MenuItem,
-  Stack,
   type ActivityEntry,
 } from '@aster/ui'
 import type { PersonChoice } from '@aster/view-query'
@@ -84,7 +80,7 @@ export function Feed({
     return person && { name: person.name, agent: person.kind === 'agent' }
   }
   function entry(comment: WorkItemComment): ActivityEntry {
-    const { id, author, text, unsent } = comment
+    const { id, author, text, delivery } = comment
     const draft = editing?.id === id ? editing.draft : undefined
     const actions = t('activityCommentActions')
     return {
@@ -97,23 +93,11 @@ export function Feed({
         src: author.src,
       },
       time: comment.time,
+      delivery,
       edited: comment.edited ? t('activityEdited') : undefined,
       body:
         draft === undefined ? (
-          <Stack className="gap-2">
-            <MarkdownText text={text} mention={mention} labels={markdown} />
-            {unsent?.reason !== undefined && (
-              <Inline className="items-center gap-2">
-                <ErrorMessage>{unsent.reason}</ErrorMessage>
-                <Button size="sm" onClick={unsent.onRetry}>
-                  {t('drawerRetry')}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={unsent.onDiscard}>
-                  {t('recordCommentDiscard')}
-                </Button>
-              </Inline>
-            )}
-          </Stack>
+          <MarkdownText text={text} mention={mention} labels={markdown} />
         ) : (
           <CommentForm
             mentions={mentions}
@@ -131,7 +115,7 @@ export function Feed({
           />
         ),
       menu: onCorrect &&
-        !unsent &&
+        !delivery &&
         draft === undefined &&
         author.id === people.me && (
           <Menu

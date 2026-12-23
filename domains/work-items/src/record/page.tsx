@@ -158,22 +158,39 @@ function Content({
       text: one.message.text,
       edited: false,
       time: { text, full: text },
-      unsent: {
-        reason: one.reason,
-        onRetry: () => {
-          comments.retry(one)
-        },
-        onDiscard: () => {
-          comments.discard(one.key)
-        },
-      },
+      delivery:
+        one.reason === undefined
+          ? { state: 'sending', text }
+          : {
+              state: 'failed',
+              text: one.reason,
+              actions: [
+                {
+                  label: t('recordCommentDiscard'),
+                  onSelect: () => {
+                    comments.discard(one.key)
+                  },
+                },
+                {
+                  label: t('drawerRetry'),
+                  onSelect: () => {
+                    comments.retry(one)
+                  },
+                },
+              ],
+            },
     }
   }
-  const unsent = comments.unsent
-    .filter(({ id }) => id === undefined || !known.has(id))
-    .map(toUnsent)
+  // The newest last. A sent comment can be here before the list has it.
+  const all = [
+    ...loaded.toReversed(),
+    ...comments.unsent.flatMap(({ sent }) =>
+      sent && !known.has(sent.id) ? [sent] : [],
+    ),
+  ]
+  const unsent = comments.unsent.filter(({ sent }) => !sent).map(toUnsent)
   async function correct(id: string, message: ComposerMessage) {
-    const comment = loaded.find((one) => one.id === id)
+    const comment = all.find((one) => one.id === id)
     return comment && comments.correct(comment, message)
   }
   const mentions = detail.members.map(toMention)
@@ -219,7 +236,7 @@ function Content({
           kind={type.name}
           detail={{
             item,
-            comments: [...loaded.toReversed().map(toComment), ...unsent],
+            comments: [...all.map(toComment), ...unsent],
             earlier,
             emptyText,
             mentions,

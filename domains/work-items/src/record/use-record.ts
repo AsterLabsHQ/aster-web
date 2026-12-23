@@ -99,8 +99,8 @@ export type UnsentComment = {
   readonly message: ComposerMessage
   // Why the server does not have it. Without a reason it is on its way.
   readonly reason?: string | undefined
-  // The comment that it became.
-  readonly id?: string
+  // The comment that it became. It stands here until the list has it.
+  readonly sent?: RecordComment
 }
 
 export function useRecordComments(api: RecordsApi, place: RecordPlace) {
@@ -127,9 +127,8 @@ export function useRecordComments(api: RecordsApi, place: RecordPlace) {
   async function post(key: string, message: ComposerMessage) {
     const result = await api.addComment(place, key, message)
     if (typeof result === 'string') return refusalText(result)
-    mark(key, { id: result.id })
+    mark(key, { sent: result })
     await pages.refresh()
-    discard(key)
     return
   }
   // In the order of writing. The same key never adds a second comment.
