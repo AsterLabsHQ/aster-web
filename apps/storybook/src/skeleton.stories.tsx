@@ -1,5 +1,5 @@
 import { StoryLocale } from './story-locale'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Inline, Scope, Skeleton, Stack } from '@aster/ui'
 import { Panel, ThemePair } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'

@@ -2,8 +2,8 @@ import type { CancellationSignal } from '@aster/platform'
 import { expect, it, vi } from 'vitest'
 import { Session } from '@aster/identity'
 
-const a = { tenantId: 'north', memberId: 'one' }
-const b = { tenantId: 'south', memberId: 'one' }
+const a = { tenantId: 'north', memberId: 'one', name: 'Maya' }
+const b = { tenantId: 'south', memberId: 'one', name: 'Maya' }
 
 it('notifies every subscriber and disposes the old scope before reporting failures', async () => {
   let finish!: (value: typeof a) => void

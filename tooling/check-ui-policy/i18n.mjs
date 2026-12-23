@@ -73,6 +73,7 @@ const components = {
   Skeleton: 'shape size',
   Spinner: 'size',
   Separator: 'orientation',
+  EmptyState: 'icon',
   Input: 'type onChange',
 }
 const trigger = [
@@ -162,8 +163,16 @@ const closedProps = new Map([
   ['domains/work-items/src/drawer-fields.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/drawer.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
-    'domains/work-items/src/view-loader.tsx',
-    { 'EmptyState.icon': ['CircleAlert'] },
+    'packages/ui/src/account-menu.tsx',
+    {
+      'MenuParts.side': ['right'],
+      'MenuParts.align': ['end'],
+      'Avatar.size': ['lg'],
+    },
+  ],
+  [
+    'packages/ui/src/place-list.tsx',
+    { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
   [
     'domains/work-items/src/views/gantt-view.tsx',
@@ -175,8 +184,18 @@ const closedProps = new Map([
   ],
 ])
 const shownKeys = new Set('label text detail description'.split(' '))
-// Names of fields, colors and choices that code compares and nobody reads.
+// Names of fields, colors, choices and routes that code compares and nobody reads.
 const codeNames = new Map([
+  [
+    'apps/web/src/router.tsx',
+    [
+      'member',
+      '/s/$spaceId',
+      '/s/$spaceId/p/$projectId',
+      '/s/$spaceId/p/$projectId/v/$viewId',
+    ],
+  ],
+  ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor']],
   [
     'domains/work-items/src/drawer-fields.tsx',
     'status priority owner schedule estimate labels description'.split(' '),
@@ -223,7 +242,9 @@ function literals(file, text) {
     declaration,
     local,
   } = bindings
-  const translations = new Map([['@aster/i18n', ['useMessages']]])
+  const translations = new Map([
+    [story ? '@aster/i18n/stories' : '@aster/i18n', ['useMessages']],
+  ])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
   const brand = brandAttributes(source)
@@ -861,7 +882,15 @@ assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {
   message: 'I18N-EMPTY workspace',
 })
 const base = 'packages/i18n/src/'
-const count = keys(json(base + 'en.json'), json(base + 'zh-CN.json'))
+const texts = ['', 'stories/'].map((folder) =>
+  ['en', 'zh-CN'].map((name) => json(base + folder + name + '.json')),
+)
+const count = keys(
+  ...texts[0].map((product, index) => ({ ...product, ...texts[1][index] })),
+)
+for (const pair of texts) keys(...pair)
+for (const name of Object.keys(texts[1][0]))
+  assert(!Object.hasOwn(texts[0][0], name), 'I18N-KEYS #/' + name)
 const inputs = inputSet(sources())
 verify(
   inputs.flatMap((f) => literals(f)),

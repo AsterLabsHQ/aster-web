@@ -1,6 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
-import { invitation, member as session } from '../browser/session'
+import {
+  invitation,
+  member as session,
+  modules,
+  projects,
+  spaces,
+} from '../browser/session'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -20,7 +26,8 @@ async function start(answers: Record<string, () => Response>) {
       )
     if (init.method === 'DELETE')
       tokens.push(new Headers(init.headers).get('x-csrf-token'))
-    const key = (init.method ?? '') + ' ' + path.slice('/open/v1/auth/'.length)
+    const key =
+      (init.method ?? '') + ' ' + path.replace(/^\/open\/v1\/(?:auth\/)?/, '')
     const answer = answers[key]
     return answer
       ? Promise.resolve(answer())
@@ -112,4 +119,38 @@ it('names the state of an invitation', async () => {
     'POST password-setup:complete': () => refuse(404),
   })
   expect(await access.setPassword('token', 'correct horse')).toBe('gone')
+})
+
+it('checks the session again when an answer needs a sign-in', async () => {
+  const answers = {
+    'GET session': () => Response.json(session),
+    'GET spaces': () => Response.json({ items: spaces }),
+  }
+  const { api, session: current } = await start(answers)
+  await current.verify()
+  expect(await api.listSpaces(signal)).toEqual(spaces)
+  const { epoch } = current.read()
+  answers['GET spaces'] = () => refuse(403)
+  await expect(api.listSpaces(signal)).rejects.toThrow()
+  expect(current.read()).toMatchObject({ state: 'authenticated', epoch })
+  answers['GET spaces'] = () => refuse(401)
+  answers['GET session'] = () => refuse(401)
+  await expect(api.listSpaces(signal)).rejects.toThrow()
+  expect(current.read().state).toBe('anonymous')
+})
+
+it('tells a project that is not there from a failure', async () => {
+  const [project] = projects
+  const answers = {
+    'GET projects/apollo/workspace': () => Response.json({ project, modules }),
+  }
+  const { api } = await start(answers)
+  expect(await api.readWorkspace('apollo', signal)).toEqual({
+    project,
+    modules,
+  })
+  answers['GET projects/apollo/workspace'] = () => refuse(404)
+  expect(await api.readWorkspace('apollo', signal)).toBeNull()
+  answers['GET projects/apollo/workspace'] = () => refuse(500)
+  await expect(api.readWorkspace('apollo', signal)).rejects.toThrow()
 })

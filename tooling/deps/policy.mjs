@@ -34,13 +34,15 @@ const matrix = {
     '@aster/tokens',
     '@aster/platform',
     '@aster/identity',
+    '@aster/spaces',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
     'zod',
   ],
   storybook: [
-    ...ui,
+    ...ui.filter((name) => name !== '@aster/i18n'),
+    '@aster/i18n/stories',
     ...render,
     '@aster/work-items',
     '@aster/identity',
@@ -116,7 +118,7 @@ const matrix = {
   'view-model': model,
 }
 const loaders = new Map([
-  ['apps/web/src/router.tsx', ['./home', './home.tsx']],
+  ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
   ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
   [
     'domains/work-items/src/lazy-views.ts',
@@ -183,7 +185,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/home(?:\.|$)/.test(to) ||
+      (/^apps\/web\/src\/frame(?:\.|$)/.test(to) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
         (owner !== 'view' && layer(to) === 'view'))
     )

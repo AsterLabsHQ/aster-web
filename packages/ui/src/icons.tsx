@@ -43,6 +43,7 @@ import {
   Minus as LucideMinus,
   Pause as LucidePause,
   ListTodo as LucideListTodo,
+  LogOut as LucideLogOut,
   CircleAlert as LucideCircleAlert,
   Eye as LucideEye,
   EyeOff as LucideEyeOff,
@@ -58,6 +59,14 @@ import {
   ListOrdered as LucideListOrdered,
   TextQuote as LucideTextQuote,
   SquareCode as LucideSquareCode,
+  Building2 as LucideBuilding2,
+  Film as LucideFilm,
+  Layers as LucideLayers,
+  Rocket as LucideRocket,
+  Shapes as LucideShapes,
+  Box as LucideBox,
+  Clipboard as LucideClipboard,
+  FolderKanban as LucideFolderKanban,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -128,6 +137,7 @@ export const Clock = icon(LucideClock)
 export const Minus = icon(LucideMinus)
 export const Pause = icon(LucidePause)
 export const ListTodo = icon(LucideListTodo)
+export const LogOut = icon(LucideLogOut)
 export const CircleAlert = icon(LucideCircleAlert)
 export const Eye = icon(LucideEye)
 export const EyeOff = icon(LucideEyeOff)
@@ -143,6 +153,14 @@ export const List = icon(LucideList)
 export const ListOrdered = icon(LucideListOrdered)
 export const TextQuote = icon(LucideTextQuote)
 export const SquareCode = icon(LucideSquareCode)
+export const Building2 = icon(LucideBuilding2)
+export const Film = icon(LucideFilm)
+export const Layers = icon(LucideLayers)
+export const Rocket = icon(LucideRocket)
+export const Shapes = icon(LucideShapes)
+export const Box = icon(LucideBox)
+export const Clipboard = icon(LucideClipboard)
+export const FolderKanban = icon(LucideFolderKanban)
 
 export type IconName =
   | 'Inbox'
@@ -203,3 +221,12 @@ export type IconName =
   | 'ListOrdered'
   | 'TextQuote'
   | 'SquareCode'
+  | 'Building2'
+  | 'Film'
+  | 'Layers'
+  | 'Rocket'
+  | 'Shapes'
+  | 'Box'
+  | 'Clipboard'
+  | 'FolderKanban'
+  | 'LogOut'

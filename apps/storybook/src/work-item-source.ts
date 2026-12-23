@@ -1,6 +1,6 @@
 import type { BoardList, BoardMove } from '@aster/board'
 import type { DisplayRow, GridSelection } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import type { FlowNode } from '@aster/node-flow'
 import { addDays, type ActivityEntry } from '@aster/ui'
 import type { ViewQuery } from '@aster/view-query'

@@ -5,7 +5,7 @@ import type {
   GridOptionChoice,
   GridPerson,
 } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Button, Inline, type SearchSignal } from '@aster/ui'
 import { useCallback, useState } from 'react'
 

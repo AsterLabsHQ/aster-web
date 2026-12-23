@@ -1,0 +1,115 @@
+import { useMessages } from '@aster/i18n'
+import {
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  Sidebar,
+  SidebarItem,
+  SidebarSection,
+  Skeleton,
+  SpaceIcon,
+  SpaceSwitcher,
+  type NavTarget,
+} from '@aster/ui'
+import { FolderKanban } from '@aster/ui/icons'
+import { useProjects, useSpaces } from './data/places'
+import { spaceIcon, type Places } from './places'
+
+function ProjectItem({
+  to,
+  current,
+  name,
+}: {
+  to: NavTarget
+  current: boolean
+  name: string
+}) {
+  return (
+    <SidebarItem
+      href={to.href}
+      onFollow={to.onFollow}
+      current={current}
+      mark={<FolderKanban size="sm" />}
+      text={name}
+    />
+  )
+}
+
+// The projects of the space, beside each of its pages.
+export function SpaceSidebar({
+  places: { api, links },
+  spaceId,
+  projectId,
+}: {
+  places: Places
+  spaceId: string
+  projectId?: string | undefined
+}) {
+  const t = useMessages()
+  const answer = useSpaces(api)
+  const projects = useProjects(api, spaceId)
+  const spaces = answer.state === 'ready' ? answer.value : []
+  const space = spaces.find(({ id }) => id === spaceId)
+  return (
+    <Sidebar
+      label={t('shellSidebar')}
+      head={
+        answer.state === 'loading' ? (
+          <Skeleton shape="block" size="xl" />
+        ) : (
+          <SpaceSwitcher
+            label={t('shellSwitch')}
+            current={{
+              name: space?.name ?? t('shellSpaces'),
+              mark: <SpaceIcon icon={spaceIcon(space)} />,
+            }}
+          >
+            {spaces.length > 0 && (
+              <>
+                <MenuRadioGroup label={t('shellSpaces')} value={spaceId}>
+                  {spaces.map(({ id, name }) => (
+                    <MenuRadioItem
+                      key={id}
+                      value={id}
+                      onSelect={links.space(id).onFollow}
+                    >
+                      {name}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+                <MenuSeparator />
+              </>
+            )}
+            <MenuItem icon="LayoutGrid" onSelect={links.spaces.onFollow}>
+              {t('shellAll')}
+            </MenuItem>
+          </SpaceSwitcher>
+        )
+      }
+    >
+      {space && (
+        <SidebarSection
+          title={t('shellProjects')}
+          emptyText={t(
+            projects.state === 'loading'
+              ? 'placesLoading'
+              : projects.state === 'failed'
+                ? 'placesFailed'
+                : 'projectsNone',
+          )}
+        >
+          {projects.state === 'ready' &&
+            projects.value.map(({ id, name }) => (
+              <ProjectItem
+                key={id}
+                to={links.project(spaceId, id)}
+                current={id === projectId}
+                name={name}
+              />
+            ))}
+        </SidebarSection>
+      )}
+    </Sidebar>
+  )
+}

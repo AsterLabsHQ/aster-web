@@ -5,7 +5,7 @@ import type {
   GridDatesConfig,
   CellContent,
 } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Button, isWeekend, formatCalendarDate } from '@aster/ui'
 import { useDateLabels } from '@aster/work-items'
 import { useState } from 'react'

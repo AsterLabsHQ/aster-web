@@ -17,6 +17,7 @@ import { Scope } from '@aster/ui'
 import '@aster/ui/styles.css'
 import { bootstrap } from './composition'
 import { InvitationEntry } from './entry'
+import { LookContext, type Look } from './look'
 import {
   errorMessage,
   invitationToken,
@@ -43,6 +44,20 @@ class GlobalBoundary extends Component<
   }
 }
 
+function Appearance({ children }: { children: ReactNode }) {
+  const [look, setLook] = useState<Look>({
+    theme: 'light',
+    density: 'comfortable',
+  })
+  return (
+    <LookContext value={{ look, onLookChange: setLook }}>
+      <Scope theme={look.theme} density={look.density}>
+        {children}
+      </Scope>
+    </LookContext>
+  )
+}
+
 const root = mount(createRoot, {
   onCaughtError: reportError,
   onUncaughtError: reportError,
@@ -52,21 +67,21 @@ function render(locale: 'en' | 'zh-CN', page: ReactNode) {
   setLanguage(locale)
   root.render(
     <LocaleProvider locale={locale}>
-      <Scope theme="light" density="comfortable">
+      <Appearance>
         <GlobalBoundary>{page}</GlobalBoundary>
-      </Scope>
+      </Appearance>
     </LocaleProvider>,
   )
 }
 
 function App({
-  app: { session, access },
+  app: { session, access, api },
   invitation,
 }: {
   app: Awaited<ReturnType<typeof bootstrap>>
   invitation: string | undefined
 }) {
-  const [router] = useState(() => createShell({ session, access }))
+  const [router] = useState(() => createShell({ session, access, api }))
   const [token, setToken] = useState(invitation)
   function leave() {
     setToken(undefined)

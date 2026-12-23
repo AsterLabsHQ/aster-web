@@ -81,6 +81,8 @@ export type Cancellation = Pick<AbortSignal, 'aborted'>
 type RequestOptions = {
   body?: unknown
   idempotencyKey?: string
+  // One value for each name in braces in the path of the operation.
+  params?: Readonly<Record<string, string>>
   signal?: Cancellation
 }
 
@@ -97,14 +99,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function validate(operation: Operation, input: RequestOptions['body']) {
-  // A path can end with an action, as in `/items:restore`.
-  if (
-    !/^\/open\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*(?::[a-z]+(?:-[a-z]+)*)?$/.test(
-      operation.path,
-    )
-  )
+// A path can end with an action, as in `/items/{itemId}:restore`.
+const template =
+  /^\/open(?:\/(?:[a-zA-Z0-9_-]+|\{[a-zA-Z]+\}))+(?::[a-z]+(?:-[a-z]+)*)?$/
+function address(path: string, params: Readonly<Record<string, string>> = {}) {
+  if (!template.test(path)) throw new Error('TRANSPORT_PATH')
+  const values = new Map(Object.entries(params))
+  const target = path.replace(/\{([a-zA-Z]+)\}/g, (_, name: string) => {
+    const value = values.get(name)
+    // `.` and `..` would lead to another address.
+    if (value === undefined || !/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/.test(value))
+      throw new Error('TRANSPORT_PATH')
+    return value
+  })
+  if ([...values.keys()].some((name) => !path.includes('{' + name + '}')))
     throw new Error('TRANSPORT_PATH')
+  return target
+}
+
+function validate(operation: Operation, input: RequestOptions['body']) {
   if (operation.method === 'GET' && input !== undefined)
     throw new Error('TRANSPORT_BODY')
   if (!Number.isSafeInteger(operation.timeoutMs) || operation.timeoutMs <= 0)
@@ -180,13 +193,14 @@ export function createTransport(
     const operation = operations[operationId]
     if (!Object.hasOwn(operations, operationId) || operation?.browser !== true)
       throw new Error('TRANSPORT_DENIED')
-    const { idempotencyKey, body, signal: caller } = options
+    const { idempotencyKey, body, params, signal: caller } = options
     if (caller !== undefined && !(caller instanceof AbortSignal))
       throw new Error('TRANSPORT_SIGNAL')
     const headers = new Headers({ Accept: 'application/json' })
     if (operation.idempotency)
       setGuard(headers, 'Idempotency-Key', idempotencyKey, 'TRANSPORT_KEY')
     else if (idempotencyKey !== undefined) throw new Error('TRANSPORT_KEY')
+    const path = address(operation.path, params)
     const payload = validate(operation, body)
     if (operation.csrf)
       setGuard(headers, 'X-CSRF-Token', csrf(), 'TRANSPORT_CSRF')
@@ -194,7 +208,7 @@ export function createTransport(
     const timeout = AbortSignal.timeout(operation.timeoutMs)
     const signal = caller ? AbortSignal.any([timeout, caller]) : timeout
     signal.throwIfAborted()
-    const response = await fetch(operation.path, {
+    const response = await fetch(path, {
       method: operation.method,
       headers,
       mode: 'same-origin',

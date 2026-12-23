@@ -21,6 +21,9 @@
     },
     {
       "path": "../../domains/identity"
+    },
+    {
+      "path": "../../domains/spaces"
     }
   ]
 }

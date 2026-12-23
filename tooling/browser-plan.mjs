@@ -4,6 +4,10 @@ import { pnpm } from './run.mjs'
 const engines = ['chromium', 'firefox', 'webkit']
 const shell = [
   'sign-in opens the requested address and sign-out leaves it',
+  'spaces and projects lead to each other',
+  'a place that is not there says so',
+  'a page without an answer can ask again',
+  'a session that ended leads to the sign-in',
   'a session without an answer can be checked again',
   'an invitation sets the password and signs in',
   'a wrong link in the open tab leaves no token in the address',
@@ -555,7 +559,7 @@ const timeline = existsSync('packages/timeline/package.json')
   : []
 const baselines = engines.flatMap((engine) => [
   ...cells.flatMap((cell) =>
-    ['shell', 'dialog'].map(
+    ['shell', 'account'].map(
       (subject) => engine + '/' + subject + '-' + cell + '.png',
     ),
   ),
@@ -702,7 +706,7 @@ function comparisons(matrix, engine, spec) {
     return [engine + '/' + spec.title + '.png']
   const cell = spec.title.split(' ')[0]
   return (
-    matrix === 'full' || pairwise.has(cell) ? ['shell', 'dialog'] : ['dialog']
+    matrix === 'full' || pairwise.has(cell) ? ['shell', 'account'] : ['account']
   ).map((subject) => engine + '/' + subject + '-' + cell + '.png')
 }
 function flattenSpecs(suites) {
@@ -881,10 +885,10 @@ export function fixtures() {
                 (path) =>
                   path.startsWith(engine + '/') &&
                   (path === engine + '/' + cell + '.png' ||
-                    ((path.includes('/shell-') || path.includes('/dialog-')) &&
+                    ((path.includes('/shell-') || path.includes('/account-')) &&
                       path.endsWith('-' + cell + '.png') &&
                       (mode === 'full' ||
-                        path.includes('/dialog-') ||
+                        path.includes('/account-') ||
                         pairwise.has(cell)))),
               )
               .map((description) => ({ type: 'comparison', description }))

@@ -3,5 +3,8 @@
   "createPasswordSession",
   "logoutMemberSession",
   "inspectPasswordSetup",
-  "completePasswordSetup"
+  "completePasswordSetup",
+  "listSpaces",
+  "listProjects",
+  "getProjectWorkspace"
 ]

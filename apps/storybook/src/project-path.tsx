@@ -1,5 +1,5 @@
 import { Breadcrumb } from '@aster/ui'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { useState } from 'react'
 export function ProjectPath({
   label,

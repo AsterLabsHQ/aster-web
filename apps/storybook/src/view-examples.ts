@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import type { PeopleSource, ViewField } from '@aster/view-query'
 import { useState } from 'react'
 import { useFormChoices } from './form-examples'

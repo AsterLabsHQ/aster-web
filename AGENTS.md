@@ -226,7 +226,7 @@ These requirements also apply to future capabilities. Review all indirect user-f
 - Use `import type` for types. Import from package public subpaths, never across-package barrels.
 - Reuse existing helpers before writing new ones. Reimplementing a utility is the most common agent defect.
 - Comments explain _why_ in three lines or fewer. No links in comments.
-- Code, comments, and commit messages are in English. User-facing text goes through i18n keys (zh-CN, en).
+- Code, comments, and commit messages are in English. User-facing text goes through i18n keys (zh-CN, en). Texts of examples go to `packages/i18n/src/stories/`, which the product never loads.
 
 ## Scoped instructions
 

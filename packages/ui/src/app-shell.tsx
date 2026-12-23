@@ -169,7 +169,9 @@ export function AppShell(shell: AppShellProps) {
         {shell.skipLabel}
       </a>
       {shell.rail}
-      {shell.sidebar != null && <SidebarFrame shell={shell} />}
+      {shell.sidebar != null && shell.sidebar !== false && (
+        <SidebarFrame shell={shell} />
+      )}
       <main
         data-app-main=""
         tabIndex={-1}

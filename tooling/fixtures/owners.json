@@ -15,6 +15,6 @@
     "node_modules/react/cjs/react-jsx-dev-runtime.production.js",
     "node_modules/scheduler/cjs/scheduler.development.js"
   ],
-  "STATIC_LEAK": ["src/home.tsx"],
+  "STATIC_LEAK": ["src/frame.tsx"],
   "UNRESOLVED_OWNER": ["src/missing.ts", "../../packages/tokens/generate.mjs"]
 }

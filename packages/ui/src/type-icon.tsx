@@ -8,8 +8,10 @@ import {
   House,
   ListTodo,
   RefreshCw,
+  type IconName,
 } from '@aster/ui/icons'
 import { cva } from 'class-variance-authority'
+import { Glyph } from './glyph'
 
 const glyphs = {
   home: House,
@@ -66,6 +68,15 @@ export function TypeIcon({
       aria-hidden={accessible ? undefined : true}
     >
       <Glyph size={size === 'sm' ? 'xs' : 'sm'} />
+    </span>
+  )
+}
+
+// The tile of a space, with the symbol that its people chose.
+export function SpaceIcon({ icon }: { icon: IconName }) {
+  return (
+    <span className={tile({ type: 'home', size: 'lg' })} aria-hidden="true">
+      <Glyph name={icon} size="sm" />
     </span>
   )
 }

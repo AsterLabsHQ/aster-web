@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { member, signedIn } from './session'
 
 test('production shell requests only its closure', async ({
   page,
@@ -15,13 +16,14 @@ test('production shell requests only its closure', async ({
   const absolute = (file: string) => new URL(file, baseURL).href
   const runtime = absolute('runtime-config.json')
   const session = absolute('open/v1/auth/session')
+  const spaces = absolute('open/v1/spaces')
   const early = new Set(['/', runtime, ...initial].map(absolute))
-  const ready = new Set([...early, session, ...deferred.map(absolute)])
+  const ready = new Set([...early, session, spaces, ...deferred.map(absolute)])
   const requests = new Map<string, number>()
   const resource = (url: string) =>
     url === absolute('/')
       ? 'document'
-      : url === runtime || url === session
+      : [runtime, session, spaces].includes(url)
         ? 'fetch'
         : url.endsWith('.css')
           ? 'stylesheet'
@@ -63,18 +65,7 @@ test('production shell requests only its closure', async ({
     await config
     await r.fulfill({ json: { locale: 'en', deployment: 'cloud' } })
   })
-  await page.route(session, (r) =>
-    r.fulfill({
-      json: {
-        tenantId: 'north',
-        memberId: 'maya',
-        name: 'Maya Patel',
-        tenantAdmin: false,
-        expiresAt: '2027-01-01T00:00:00Z',
-        csrfToken: 'token',
-      },
-    }),
-  )
+  await signedIn(page)
   try {
     await page.goto('/')
     await expect(page.getByRole('status')).toBeVisible()
@@ -85,10 +76,11 @@ test('production shell requests only its closure', async ({
   } finally {
     releaseConfig()
   }
-  await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
-  const trigger = page.getByRole('button', { name: 'About Aster' })
+  await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(3)
+  const trigger = page.getByRole('button', { name: member.name })
   await trigger.click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('menu')).toBeVisible()
   const interactiveMs = await page.evaluate(() => performance.now())
   const { metrics } = await profiler.send('Performance.getMetrics')
   const timing = Object.fromEntries(

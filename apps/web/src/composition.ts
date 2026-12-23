@@ -7,6 +7,7 @@ import {
 } from '@aster/identity'
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
+import type { SpacesApi } from '@aster/spaces'
 import { createApi } from '@aster/transport/api'
 
 function signInFailure(error: unknown): SignInFailure {
@@ -84,6 +85,38 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
 }
 export type Access = ReturnType<typeof createAccess>
 
+function createSpacesApi(
+  api: ReturnType<typeof createApi>,
+  session: Session,
+): SpacesApi {
+  // The session ended, or another person signed in. What is on the screen follows.
+  async function guard<Value>(answer: Promise<Value>) {
+    try {
+      return await answer
+    } catch (error) {
+      if (
+        error instanceof HttpError &&
+        error.status === 401 &&
+        session.read().state === 'authenticated'
+      )
+        await session.renew()
+      throw error
+    }
+  }
+  return {
+    listSpaces: (signal) => guard(api.listSpaces(signal)),
+    listProjects: (signal) => guard(api.listProjects(signal)),
+    readWorkspace: async (projectId, signal) => {
+      try {
+        return await guard(api.readWorkspace(projectId, signal))
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return null
+        throw error
+      }
+    },
+  }
+}
+
 export async function bootstrap() {
   const config = await loadConfig()
   const api = createApi()
@@ -93,5 +126,10 @@ export async function bootstrap() {
     verify: api.readSession,
     renew: api.readSession,
   })
-  return { config, session, access: createAccess(api, session) }
+  return {
+    config,
+    session,
+    access: createAccess(api, session),
+    api: createSpacesApi(api, session),
+  }
 }

@@ -152,7 +152,7 @@ const grants = {
   'packages/grid/src/worker/entry.ts': 'MessageEvent.data',
   'packages/ui/src/choice-search.ts':
     'AbortController.signal AbortController.abort',
-  'packages/platform/src/index.ts':
+  'packages/platform/src/resource-owner.ts':
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has',

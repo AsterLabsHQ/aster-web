@@ -24,7 +24,7 @@ const adapters = new Map([
 
   ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/editor/src/dom.ts', ['DOMRect']],
-  ['packages/platform/src/index.ts', ['AbortController']],
+  ['packages/platform/src/resource-owner.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
 const tags = new Map([
@@ -70,6 +70,7 @@ export function formHandler(file, tag, name) {
 
 const formTags = new Map([
   ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
+  ['packages/ui/src/place-list.tsx', ['ul', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
   ['packages/ui/src/block.tsx', ['h3']],
@@ -195,6 +196,7 @@ function shellLink(file, opening, bindings) {
   if (skipHref(file, href, bindings)) return !attributes.has('onClick')
   if (
     file !== 'packages/ui/src/app-rail.tsx' &&
+    file !== 'packages/ui/src/place-list.tsx' &&
     file !== 'packages/ui/src/sidebar.tsx'
   )
     return false

@@ -30,6 +30,14 @@ export {
   type SidebarSectionProps,
   type SidebarItemProps,
 } from './sidebar'
+export { AccountMenu, type AccountMenuProps } from './account-menu'
+export {
+  Place,
+  PlaceList,
+  PlaceSkeleton,
+  type PlaceListProps,
+  type PlaceProps,
+} from './place-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {
@@ -217,7 +225,7 @@ export {
   type Weekday,
   type WorkCalendar,
 } from './calendar'
-export { TypeIcon } from './type-icon'
+export { SpaceIcon, TypeIcon } from './type-icon'
 export { Tag, type TagProps } from './tag'
 export {
   Avatar,

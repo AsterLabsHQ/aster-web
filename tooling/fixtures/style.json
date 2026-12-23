@@ -212,6 +212,7 @@
       "<div ^className=\"delay-250\"/>",
       "<div ^className=\"hover:-delay-100!\"/>"
     ],
+    "UI-TRANSITION type Stage = 'detail' | 'transition'": "const stage = ^'transition'",
     "UI-TRANSITION <div className=\"motion-safe:transition-colors\"/>; <div className=\"motion-safe:transition-opacity\"/>; <div className=\"motion-safe:transition-transform\"/>; <div className=\"transition-none\"/>; <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>; <div className=\"motion-safe:transition-[translate,width]\"/>": [
       "<div ^className=\"motion-safe:transition-all\"/>",
       "<div ^className=\"motion-safe:transition\"/>",

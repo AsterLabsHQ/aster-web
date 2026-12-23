@@ -285,13 +285,13 @@
     ],
     "ARCH-DEEP import {Inbox} from \"@aster/ui/icons\"": "^import \"@aster/ui/foundations\"",
     "ARCH-DEEP import * as A from \"@aster/identity\"": "^import * as A from \"@aster/identity/data\"",
-    "ARCH-DYNAMIC import(\"./home\")": [
+    "ARCH-DYNAMIC import(\"./frame\")": [
       "^import(String(1))",
       "^import.meta.glob(\"./*.ts\")"
     ],
-    "ARCH-LOADER import(\"./home\")": "^import(\"./designer\")",
+    "ARCH-LOADER import(\"./frame\")": "^import(\"./designer\")",
     "ARCH-TEST import \"./local\"": "^import \"./local.test.ts\"",
-    "ARCH-HEAVY import(\"./home\")": "^import \"./home\"",
+    "ARCH-HEAVY import(\"./frame\")": "^import \"./frame\"",
     "ARCH-HEAVY import {x} from \"@aster/ui\"": "^import \"echarts\"",
     "ARCH-EDGE import \"@aster/ui\"": [
       "^import \"mdast-util-from-markdown\"",

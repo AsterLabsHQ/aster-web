@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { MarkdownText } from '@aster/markdown'
 import { people } from './people'
 

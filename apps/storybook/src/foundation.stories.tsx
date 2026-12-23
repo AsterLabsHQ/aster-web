@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { StoryLocale } from './story-locale'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import {
   Box,
   Button,

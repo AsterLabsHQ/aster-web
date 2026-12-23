@@ -1,16 +1,26 @@
-import { Fragment, Suspense, lazy, useState, useSyncExternalStore } from 'react'
+import {
+  Suspense,
+  lazy,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   createRootRouteWithContext,
   createRouter,
   createRoute,
   Outlet,
+  useParams,
 } from '@tanstack/react-router'
 import type { Session } from '@aster/identity'
 import { useMessages, type Message } from '@aster/i18n'
 import { reload, parseSearch } from '@aster/platform/browser'
-import { Button, EntryPage, Heading, Page } from '@aster/ui'
+import { QueryScope } from '@aster/platform'
+import type { SpacesApi } from '@aster/spaces'
+import { Button, EmptyState, EntryPage } from '@aster/ui'
 import type { Access } from './composition'
 import { SignIn, Unverified } from './entry'
+import { LookContext } from './look'
 import { usePageTitle } from './title'
 import {
   AssetLoadFailure,
@@ -18,18 +28,22 @@ import {
   reportError,
   validateDrawer,
   validateEmpty,
-  validView,
+  validPlace,
 } from './policy'
 
-const Home = lazy(async () => {
+// The product loads after the sign-in, in one part.
+const load = async () => {
   try {
-    const module = await import('./home')
-    return { default: module.Home }
+    return await import('./frame')
   } catch {
     // Import rejections alone cannot distinguish a release from a network failure.
     throw new AssetLoadFailure()
   }
-})
+}
+const Frame = lazy(async () => ({ default: (await load()).Frame }))
+const SpacesPage = lazy(async () => ({ default: (await load()).SpacesPage }))
+const SpacePage = lazy(async () => ({ default: (await load()).SpacePage }))
+const ProjectPage = lazy(async () => ({ default: (await load()).ProjectPage }))
 
 export function Loading() {
   const title = usePageTitle('loading')
@@ -52,10 +66,8 @@ export function Failure({ messageKey: message }: { messageKey: Message }) {
   )
 }
 
-const root = createRootRouteWithContext<{
-  session: Session
-  access: Access
-}>()({
+type Context = { session: Session; access: Access; api: SpacesApi }
+const root = createRootRouteWithContext<Context>()({
   component: Outlet,
   notFoundComponent: () => <Failure messageKey="notFound" />,
   errorComponent: ({ error }) => <Failure messageKey={errorMessage(error)} />,
@@ -67,15 +79,29 @@ const member = createRoute({
   component: MemberGate,
 })
 function MemberGate() {
-  const { session, access } = member.useRouteContext()
-  const { state, epoch } = useSyncExternalStore(session.subscribe, session.read)
-  if (state === 'authenticated')
+  const { session, access, api } = member.useRouteContext()
+  const snapshot = useSyncExternalStore(session.subscribe, session.read)
+  const params = useParams({ strict: false })
+  const settings = useContext(LookContext)
+  if (!validPlace(params)) return <Failure messageKey="badLink" />
+  if (snapshot.state === 'authenticated')
     // Nothing on the screen outlives the session that it belongs to.
     return (
-      <Fragment key={epoch}>
-        <Outlet />
-      </Fragment>
+      <QueryScope key={snapshot.epoch} queries={snapshot.queries}>
+        <Suspense fallback={<Loading />}>
+          {settings && (
+            <Frame
+              api={api}
+              person={snapshot.principal}
+              look={settings.look}
+              onLookChange={settings.onLookChange}
+              onSignOut={access.signOut}
+            />
+          )}
+        </Suspense>
+      </QueryScope>
     )
+  const { state } = snapshot
   if (state === 'anonymous') return <SignIn onSignIn={access.signIn} />
   if (state === 'locked')
     return (
@@ -87,43 +113,61 @@ function MemberGate() {
     )
   return <Loading />
 }
-const index = createRoute({
-  getParentRoute: () => member,
-  path: '/',
-  validateSearch: validateEmpty,
-  component: () => {
-    const { access } = index.useRouteContext()
-    return (
-      <Suspense fallback={<Loading />}>
-        <Home onSignOut={access.signOut} />
-      </Suspense>
-    )
-  },
-})
-const view = createRoute({
-  getParentRoute: () => member,
-  path: '/s/$spaceId/p/$projectId/v/$viewId',
-  validateSearch: validateDrawer,
-  component: ProtectedView,
-})
-function ProtectedView() {
-  const params = view.useParams()
-  if (!validView(params)) return <Failure messageKey="badLink" />
-  return <Workspace />
-}
-
-function Workspace() {
-  const title = usePageTitle('title')
+// A page that fails leaves the frame around it.
+function PageFailure({ error }: { error: unknown }) {
+  const t = useMessages()
+  const message = errorMessage(error)
+  usePageTitle(message)
   return (
-    <Page>
-      <Heading>{title}</Heading>
-    </Page>
+    <EmptyState
+      level={2}
+      icon="CircleAlert"
+      title={t(message)}
+      action={{ label: t('reload'), onClick: reload }}
+    />
   )
 }
+const index = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/',
+  validateSearch: validateEmpty,
+  component: SpacesPage,
+})
+const space = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId',
+  validateSearch: validateEmpty,
+  component: () => <SpacePage spaceId={space.useParams().spaceId} />,
+})
+const project = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId',
+  validateSearch: validateEmpty,
+  component: () => {
+    const { spaceId, projectId } = project.useParams()
+    return <ProjectPage spaceId={spaceId} projectId={projectId} />
+  },
+})
+// Until the pages of views exist, the address of a view shows its project.
+const view = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId/v/$viewId',
+  validateSearch: validateDrawer,
+  component: () => {
+    const { spaceId, projectId } = view.useParams()
+    return <ProjectPage spaceId={spaceId} projectId={projectId} />
+  },
+})
 
-export function createShell(context: { session: Session; access: Access }) {
+export function createShell(context: Context) {
   return createRouter({
-    routeTree: root.addChildren([member.addChildren([index, view])]),
+    routeTree: root.addChildren([
+      member.addChildren([index, space, project, view]),
+    ]),
     context,
     parseSearch,
     defaultPreload: false,

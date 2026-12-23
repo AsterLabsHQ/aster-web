@@ -9,7 +9,7 @@ import {
   validateDrawer,
   validateEmpty,
   validAddress,
-  validView,
+  validPlace,
 } from '../../apps/web/src/policy'
 
 afterEach(() => {
@@ -52,8 +52,10 @@ it('accepts only opaque drawer keys and valid route identifiers', () => {
   ]) {
     expect(() => validateDrawer(parseSearch(raw))).toThrow()
   }
-  expect(validView({ spaceId: 'a', projectId: 'b', viewId: 'c' })).toBe(true)
-  expect(validView({ spaceId: 'a', projectId: '..', viewId: 'c' })).toBe(false)
+  expect(validPlace({})).toBe(true)
+  expect(validPlace({ spaceId: 'a' })).toBe(true)
+  expect(validPlace({ spaceId: 'a', projectId: 'b', viewId: 'c' })).toBe(true)
+  expect(validPlace({ spaceId: 'a', projectId: '..' })).toBe(false)
 })
 
 it('strips unknown server fields and refuses invalid or missing configuration', async () => {

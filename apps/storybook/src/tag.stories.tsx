@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { hueLabel, StoryLocale, type Hue } from './story-locale'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Box, Inline, Page, Scope, Stack, Tag } from '@aster/ui'
 import { Panel, ThemePair, optionHues } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'

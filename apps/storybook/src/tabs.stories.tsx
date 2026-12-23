@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StoryLocale, useCountFormat } from './story-locale'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import {
   Button,
   Scope,

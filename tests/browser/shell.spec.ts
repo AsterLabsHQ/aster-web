@@ -6,20 +6,30 @@ import {
   type Request,
   type Route,
 } from '@playwright/test'
-import { invitation, member, sessionPath } from './session'
+import {
+  invitation,
+  member,
+  serveSpaces,
+  sessionPath,
+  setLook,
+  spaces,
+} from './session'
 
 function assetPaths() {
   const { initial, deferred } = JSON.parse(
     readFileSync('artifacts/shell.json', 'utf8'),
   ) as { initial: string[]; deferred: string[] }
   function script(files: string[]) {
-    const scripts = files.filter((file) => file.endsWith('.js'))
+    // Both parts share the small runtime of the bundler.
+    const scripts = files.filter(
+      (file) => file.endsWith('.js') && !file.includes('/rolldown-runtime-'),
+    )
     const [path] = scripts
     if (path === undefined || path === '' || scripts.length !== 1)
       throw Error('Expected one script per phase')
     return '/' + path
   }
-  return { entry: script(initial), home: script(deferred) }
+  return { entry: script(initial), frame: script(deferred) }
 }
 const configPath = '/runtime-config.json'
 // WebKit adds a content type to an empty answer that a test writes itself.
@@ -66,11 +76,11 @@ async function prepare(
     signedOut?: boolean
   } = {},
 ) {
-  const { home } = assetPaths()
-  const requests = { documents: 0, configs: 0, home: 0 }
+  const { frame } = assetPaths()
+  const requests = { documents: 0, configs: 0, frame: 0 }
   page.on('request', (request) => {
     if (request.isNavigationRequest()) requests.documents++
-    if (new URL(request.url()).pathname === home) requests.home++
+    if (new URL(request.url()).pathname === frame) requests.frame++
   })
   let open = options.signedOut !== true
   await page.route(sessionPath, async (route) => {
@@ -95,6 +105,7 @@ async function prepare(
       await noContent(route)
     } else await route.fulfill({ json: member })
   })
+  await serveSpaces(page, () => open)
   await page.route(configPath, async (route) => {
     requests.configs++
     if (options.hold) await options.hold
@@ -134,7 +145,7 @@ for (const [path, status] of [
     await expect(page).toHaveTitle(await alert.innerText())
     if (status === '404') await expect(page).toHaveTitle('404 · 找不到此页面。')
     if (status === '400') expect(new URL(page.url()).search).toBe('')
-    expect(requests).toEqual({ documents: 1, configs: 1, home: 0 })
+    expect(requests).toEqual({ documents: 1, configs: 1, frame: 0 })
     expect(logs.join(' ')).not.toContain('ticket=private')
   })
 }
@@ -150,9 +161,9 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
   page,
 }) => {
   await prepare(page, { signedOut: true })
-  const address = '/s/a/p/b/v/c?record=001'
+  const address = '/s/design/p/apollo/v/c?record=001'
   await open(page, address)
-  await expect(heading(page)).toHaveText('Sign in to Aster')
+  await expect(heading(page)).toHaveAccessibleName('Sign in to Aster')
   await expect(page).toHaveTitle('Sign in to Aster')
 
   await fillSignIn(page, 'wrong')
@@ -160,12 +171,12 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
     'The account or password is not correct.',
   )
   await fillSignIn(page, 'correct horse')
-  await expect(heading(page)).toHaveText('Workspace')
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
   const { pathname, search } = new URL(page.url())
   expect(pathname + search).toBe(address)
 
   await page.goto('/')
-  await expect(heading(page)).toHaveText('Aster')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
   await page.route(
     sessionPath,
     (route) => route.abort('internetdisconnected'),
@@ -173,12 +184,95 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
       times: 1,
     },
   )
-  const leave = page.getByRole('button', { name: 'Sign out' })
+  const account = page.getByRole('button', { name: member.name })
+  const leave = page.getByRole('menuitem', { name: 'Sign out' })
+  await account.click()
   await leave.click()
-  await expect(page.getByRole('alert')).toContainText('Couldn’t sign out')
-  await expect(heading(page)).toHaveText('Aster')
-  await leave.click()
-  await expect(heading(page)).toHaveText('Sign in to Aster')
+  const notice = page.getByRole('region', { name: 'Notifications' })
+  await expect(notice).toContainText('Couldn’t sign out')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
+  await notice.locator('button', { hasText: 'Try again' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Sign in to Aster')
+})
+
+test('spaces and projects lead to each other', async ({ page }) => {
+  const requests = await prepare(page)
+  await open(page)
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
+  await expect(page).toHaveTitle('Spaces')
+  const main = page.getByRole('main')
+  const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
+  await expect(sidebar).toBeHidden()
+  await expect(page.getByRole('separator')).toHaveCount(0)
+
+  await main.getByRole('link', { name: 'Design' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Design')
+  await expect(page).toHaveTitle('Design')
+  expect(new URL(page.url()).pathname).toBe('/s/design')
+  await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
+  await expect(sidebar.getByRole('link')).toHaveCount(2)
+
+  await sidebar.getByRole('link', { name: 'Apollo' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+  expect(new URL(page.url()).pathname).toBe('/s/design/p/apollo')
+  await expect(sidebar.getByRole('link', { name: 'Apollo' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(main.getByRole('listitem')).toHaveText(['Story', 'Task'])
+
+  await sidebar.getByRole('button', { name: /Design/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Studio')
+  await expect(main.getByRole('link')).toHaveText(['Trailer'])
+  await page.goBack()
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+  expect(requests.documents).toBe(1)
+})
+
+test('a place that is not there says so', async ({ page }) => {
+  await prepare(page)
+  await page.route('/open/v1/projects/*/workspace', (route) =>
+    route.fulfill({ status: 404, ...refusal('not_found') }),
+  )
+  for (const [path, title] of [
+    ['/s/nowhere', 'Space not available'],
+    ['/s/design/p/nowhere', 'Project not available'],
+  ] as const) {
+    await page.goto(path)
+    await expect(heading(page)).toHaveAccessibleName(title)
+    await expect(page).toHaveTitle(title)
+  }
+  await page.getByRole('main').getByRole('button').click()
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
+})
+
+test('a page without an answer can ask again', async ({ page }) => {
+  await prepare(page)
+  await page.route(
+    '/open/v1/spaces',
+    (route) => route.fulfill({ status: 503, ...refusal('unavailable') }),
+    { times: 1 },
+  )
+  await open(page)
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Couldn’t load this page')
+  await main.getByRole('button', { name: 'Try again' }).click()
+  await expect(main.getByRole('link')).toHaveCount(spaces.length)
+})
+
+test('a session that ended leads to the sign-in', async ({ page }) => {
+  await prepare(page)
+  await open(page)
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
+  await page.route(sessionPath, (route) =>
+    route.fulfill({ status: 401, ...refusal('unauthenticated') }),
+  )
+  await page.route('/open/v1/projects', (route) =>
+    route.fulfill({ status: 401, ...refusal('unauthenticated') }),
+  )
+  await page.getByRole('main').getByRole('link', { name: 'Design' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Sign in to Aster')
 })
 
 test('a session without an answer can be checked again', async ({ page }) => {
@@ -195,7 +289,7 @@ test('a session without an answer can be checked again', async ({ page }) => {
   const retry = page.getByRole('button', { name: 'Try again' })
   await expect(retry).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(heading(page)).toHaveText('Aster')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
 })
 
 test('an invitation sets the password and signs in', async ({ page }) => {
@@ -223,22 +317,24 @@ test('an invitation sets the password and signs in', async ({ page }) => {
   })
   const link = '/#password-setup=secret%2Fone%2B1'
   await page.goto(link)
-  await expect(heading(page)).toHaveText('Welcome, Maya Patel')
+  await expect(heading(page)).toHaveAccessibleName('Welcome, Maya Patel')
   await expect(page).toHaveTitle('Invitation')
   expect(new URL(page.url()).hash).toBe('')
   await page.getByLabel('New password', { exact: true }).fill('correct horse')
   await page.keyboard.press('Enter')
-  await expect(heading(page)).toHaveText('Aster')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
 
   // The same link in the open tab changes only the fragment.
   await page.evaluate((next) => {
     location.href = next
   }, link)
-  await expect(heading(page)).toHaveText('This invitation no longer works')
+  await expect(heading(page)).toHaveAccessibleName(
+    'This invitation no longer works',
+  )
   await expect(page).toHaveTitle('This invitation no longer works')
   expect(new URL(page.url()).hash).toBe('')
   await page.getByRole('button', { name: 'Go to sign-in' }).click()
-  await expect(heading(page)).toHaveText('Aster')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
   expect(logs.join(' ')).not.toContain('secret')
 })
 
@@ -247,7 +343,7 @@ test('a wrong link in the open tab leaves no token in the address', async ({
 }) => {
   await prepare(page)
   await open(page)
-  await expect(heading(page)).toHaveText('Aster')
+  await expect(heading(page)).toHaveAccessibleName('Spaces')
   await page.evaluate(() => {
     location.href = '/#password-setup=secret&source=mail'
   })
@@ -256,14 +352,14 @@ test('a wrong link in the open tab leaves no token in the address', async ({
 })
 
 async function offline(page: Page) {
-  const { home } = assetPaths()
-  await page.route(home, (route) => route.abort('internetdisconnected'), {
+  const { frame } = assetPaths()
+  await page.route(frame, (route) => route.abort('internetdisconnected'), {
     times: 1,
   })
   const [request] = await Promise.all([
     page.waitForEvent(
       'requestfailed',
-      (r) => new URL(r.url()).pathname === home,
+      (r) => new URL(r.url()).pathname === frame,
     ),
     open(page),
   ])
@@ -279,7 +375,7 @@ test('missing runtime configuration stops startup', async ({ page }) => {
   await expect(page).toHaveTitle('Runtime configuration unavailable.')
   await expect(page.getByRole('heading')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
-  expect(requests).toEqual({ documents: 1, configs: 1, home: 0 })
+  expect(requests).toEqual({ documents: 1, configs: 1, frame: 0 })
 })
 
 for (const cause of ['missing configuration', 'offline import']) {
@@ -294,24 +390,24 @@ for (const cause of ['missing configuration', 'offline import']) {
     expect(requests).toEqual({
       documents: 1,
       configs: 1,
-      home: missing ? 0 : 1,
+      frame: missing ? 0 : 1,
     })
-    const { home } = assetPaths()
+    const { frame } = assetPaths()
     await Promise.all([
       response(page, '/', 200),
       response(page, configPath, 200),
-      response(page, home, 200),
+      response(page, frame, 200),
       page.getByRole('button', { name: 'Reload page' }).click(),
     ])
-    await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
-    await expect(page).toHaveTitle('Aster')
+    await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible()
+    await expect(page).toHaveTitle('Spaces')
     expect(requests).toEqual({
       documents: 2,
       configs: 2,
-      home: missing ? 1 : 2,
+      frame: missing ? 1 : 2,
     })
-    expect(failures.filter((path) => path === home)).toEqual(
-      missing ? [] : [home],
+    expect(failures.filter((path) => path === frame)).toEqual(
+      missing ? [] : [frame],
     )
   })
 }
@@ -337,8 +433,8 @@ for (const failure of [
         )
       }
     })
-    const { entry, home } = assetPaths()
-    const homeUrl = new URL(home, baseURL).href
+    const { entry, frame } = assetPaths()
+    const frameUrl = new URL(frame, baseURL).href
     let release!: () => void
     const hold = new Promise<void>((resolve) => {
       release = resolve
@@ -365,7 +461,7 @@ for (const failure of [
         { times: 1 },
       )
     } else if (missingChunk) {
-      await page.route(homeUrl, async (r) => {
+      await page.route(frameUrl, async (r) => {
         await r.fulfill({
           status: 404,
           contentType: 'text/html',
@@ -375,7 +471,7 @@ for (const failure of [
       })
     } else if (failure !== 'offline import') {
       await page.route(
-        home,
+        frame,
         (r) => {
           const body =
             failure === 'route render error'
@@ -394,15 +490,15 @@ for (const failure of [
       if (global) await page.goto('/')
       else if (failure === 'offline import') await offline(page)
       else if (missingChunk)
-        await Promise.all([settled(page, homeUrl), open(page)])
-      else await Promise.all([open(page), response(page, home, 200)])
+        await Promise.all([settled(page, frameUrl), open(page)])
+      else await Promise.all([open(page), response(page, frame, 200)])
       await expect(page.getByRole('alert')).toHaveText(message)
       await expect(page).toHaveTitle(message)
     } finally {
       release()
     }
     expect(requests.documents).toBe(1)
-    if (!global) expect(requests.home).toBe(1)
+    if (!global) expect(requests.frame).toBe(1)
     if (missingChunk) expect(notFound).toBe(1)
     await expect
       .poll(() => logs.join(' '))
@@ -427,14 +523,14 @@ for (const failure of [
 
 test('route exit discards pending work', async ({ page }) => {
   await prepare(page)
-  const home = assetPaths().home
+  const frame = assetPaths().frame
   let release!: () => void
   const hold = new Promise<void>((resolve) => {
     release = resolve
   })
-  const request = page.waitForRequest(home)
+  const request = page.waitForRequest(frame)
   await page.route(
-    home,
+    frame,
     async (r) => {
       await hold
       await r.continue()
@@ -465,10 +561,10 @@ test('route exit discards pending work', async ({ page }) => {
   await expect(page.getByRole('heading')).toHaveCount(1)
   for (let i = 0; i < 10; i++) {
     await navigate('/')
-    await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
-    await expect(page).toHaveTitle('Aster')
-    await page.getByRole('button', { name: 'Dark mode' }).click()
-    await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible()
+    await expect(page).toHaveTitle('Spaces')
+    await page.getByRole('main').getByRole('link', { name: 'Design' }).click()
+    await expect(page.getByRole('heading', { name: 'Design' })).toBeVisible()
     await missing()
     await expect(page.getByRole('heading')).toHaveCount(1)
   }
@@ -489,11 +585,11 @@ test('production CSP', async ({ page }) => {
   expect(csp).toContain("script-src 'self'")
   expect(csp).not.toContain("'unsafe-eval'")
   expect(csp).not.toContain("'unsafe-inline'")
-  const trigger = page.getByRole('button', { name: 'About Aster' })
-  await page.getByRole('button', { name: 'Dark mode' }).click()
-  await page.getByRole('button', { name: 'Compact' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Design' }).click()
+  await setLook(page, { dark: true, compact: true })
+  const trigger = page.getByRole('button', { name: member.name })
   await trigger.click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('menu')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
   expect(

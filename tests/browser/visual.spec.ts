@@ -28,14 +28,13 @@ import {
 } from './drawer'
 import { viewFlows, viewPictures, picture } from './view-query'
 import {
-  expectScrim,
   formFlows,
   formStories,
   openForm,
   prepareForm,
   type FormState,
 } from './form-parts'
-import { signedIn } from './session'
+import { member, setLook, signedIn } from './session'
 import { preview } from 'vite'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -256,7 +255,7 @@ test('missing font subset', async ({ page }) => {
   )
   await signedIn(page)
   await page.goto('/')
-  await page.getByTestId('brand').waitFor()
+  await page.getByRole('main').getByRole('link').first().waitFor()
   await pinFonts(page)
   const failed: string[] = []
   await page.route('**/fonts/*-400-normal.woff*', async (route) => {
@@ -299,16 +298,14 @@ for (const dark of [false, true])
             route.fulfill({ json: { locale, deployment: 'cloud' } }),
           )
           await signedIn(page)
-          await page.goto('/')
+          await page.goto('/s/design/p/apollo')
+          await expect(
+            page.getByRole('main').getByRole('listitem'),
+          ).toHaveCount(2)
           await pinFonts(page)
-          const trigger = page.getByRole('button', {
-            name: locale === 'en' ? 'About Aster' : '关于 Aster',
-          })
-          if (dark) await page.getByTestId('theme').click()
-          if (compact) await page.getByTestId('density').click()
-          await expect(trigger).toHaveCSS('height', '32px')
-          // The page sets its own theme inside the one of the app.
-          const scope = page.locator('[data-theme]').last()
+          await setLook(page, { dark, compact })
+          const trigger = page.getByRole('button', { name: member.name })
+          const scope = page.locator('[data-theme]').first()
           await expect(scope).toHaveAttribute(
             'data-theme',
             dark ? 'dark' : 'light',
@@ -318,38 +315,30 @@ for (const dark of [false, true])
             compact ? 'compact' : 'comfortable',
           )
           await page.mouse.move(0, 0)
-          await checkFonts(page.getByRole('main'), trigger)
+          await checkFonts(
+            page.getByRole('main'),
+            page.getByRole('heading', { level: 1 }),
+          )
           const shots =
             info.project.name === 'chromium' || process.env.MATRIX === 'full'
           if (shots && (pair || process.env.MATRIX === 'full')) {
-            await expect(page.getByRole('main')).toHaveScreenshot(
-              'shell-' + id + '.png',
-            )
+            // A click leaves the focus without its ring.
+            await page.getByRole('heading', { level: 1 }).click()
+            await page.mouse.move(0, 0)
+            await expect(page).toHaveScreenshot('shell-' + id + '.png')
             record('shell')
           }
-          if (smoke || id === 'light-comfortable-en') {
-            const button = page.getByTestId('theme')
-            const resting = await button.evaluate(
-              (el) => getComputedStyle(el).backgroundColor,
-            )
-            await button.hover()
-            await expect(button).not.toHaveCSS('background-color', resting)
-            await page.mouse.move(0, 0)
-            await expect(button).toHaveCSS('background-color', resting)
-          }
           await trigger.click()
-          const dialog = page.getByRole('dialog')
-          await expect(dialog).toBeVisible()
-          await expectScrim(page)
+          const menu = page.getByRole('menu')
+          await expect(menu).toBeVisible()
           await expect(
-            scope.locator('[data-overlay-host] [role=dialog]'),
+            scope.locator('[data-overlay-host] [role=menu]'),
           ).toHaveCount(1)
-          await expect(dialog.getByRole('button')).toHaveCSS('height', '32px')
           await page.mouse.move(0, 0)
-          await checkFonts(dialog, dialog.getByRole('button'))
+          await checkFonts(menu, menu.getByRole('menuitem'))
           if (shots) {
-            await expect(dialog).toHaveScreenshot('dialog-' + id + '.png')
-            record('dialog')
+            await expect(menu).toHaveScreenshot('account-' + id + '.png')
+            record('account')
           }
           if (smoke) {
             await page.route('**/test-axe.js', (route) =>
@@ -359,15 +348,28 @@ for (const dark of [false, true])
               }),
             )
             await page.addScriptTag({ url: '/test-axe.js' })
-            const errors = await page.evaluate(async () =>
-              (
-                await (window as typeof window & { axe: typeof axe }).axe.run()
-              ).violations.map((v) => v.id),
-            )
-            expect(errors).toEqual([])
-          }
-          await page.keyboard.press('Escape')
-          await expect(dialog).toBeHidden()
+            const errors = async (include: string) =>
+              page.evaluate(
+                async (selector) =>
+                  (
+                    await (
+                      window as typeof window & { axe: typeof axe }
+                    ).axe.run(
+                      // The edge of the sidebar belongs to no landmark.
+                      { include: selector, exclude: '[role=separator]' },
+                    )
+                  ).violations.map((v) => v.id),
+                include,
+              )
+            // Neither does a menu.
+            expect(
+              (await errors('[role=menu]')).filter((id) => id !== 'region'),
+            ).toEqual([])
+            await page.keyboard.press('Escape')
+            await expect(menu).toBeHidden()
+            expect(await errors('body')).toEqual([])
+          } else await page.keyboard.press('Escape')
+          await expect(menu).toBeHidden()
           await expect(trigger).toBeFocused()
         },
       )

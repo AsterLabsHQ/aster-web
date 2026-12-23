@@ -8,10 +8,14 @@ import {
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
 const drawer = z.strictObject({ record: id.optional() })
-const view = z.strictObject({ spaceId: id, projectId: id, viewId: id })
+const place = z.strictObject({
+  spaceId: id.optional(),
+  projectId: id.optional(),
+  viewId: id.optional(),
+})
 const empty = z.strictObject({})
 export const validateDrawer = (value: unknown) => drawer.parse(value)
-export const validView = (params: unknown) => view.safeParse(params).success
+export const validPlace = (params: unknown) => place.safeParse(params).success
 export const validateEmpty = (value: unknown) => empty.parse(value)
 
 export function validAddress({
