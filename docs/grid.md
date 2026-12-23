@@ -1194,7 +1194,7 @@ readonly dependencies?: readonly TimelineDependency[] | undefined
 - **Same row.** Both endpoints in one row use the boundary below that row.
 - Coordinates are whole pixels for horizontal and vertical segments, offset by half a pixel for odd stroke widths, so that lines stay sharp.
 
-There is no Worker. The window limits the work to the mounted rows: routing 500 lines must take less than 4 ms in the unit benchmark, and a Worker would add a frame of delay and stale lines while scrolling.
+There is no Worker. The window limits the work to the mounted rows, and each line costs the same: 500 lines take about 2 ms. A Worker would add a frame of delay and stale lines while scrolling.
 
 ### Drawing
 
