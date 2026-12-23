@@ -94,6 +94,9 @@ export default function PeopleChart({
       ...(open > 0 ? [t('timelineStatUnscheduled', { count: open })] : []),
     ]
   }
+  function showToday() {
+    if (period) onChartChange({ period: periodAt(period, today) })
+  }
   function row(at: number): TimelineLaneRow | undefined {
     const lane = lanes.at(at)
     if (!lane) return undefined
@@ -155,13 +158,7 @@ export default function PeopleChart({
       formatCount={useCount()}
       formatClusterTitle={(count) => t('timelineClusterTitle', { count })}
       todayLabel={t('timelineToday')}
-      onShowToday={
-        period && !showsDay(period, today)
-          ? () => {
-              onChartChange({ period: periodAt(period, today) })
-            }
-          : undefined
-      }
+      onShowToday={period && !showsDay(period, today) ? showToday : undefined}
       emptyText={t(context.rowCount === 0 ? 'peopleNothing' : 'timelineEmpty')}
       laneHeaderLabel={pane}
       laneStatSeparator={t('laneStatSeparator')}

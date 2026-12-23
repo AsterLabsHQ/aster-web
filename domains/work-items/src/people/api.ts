@@ -2,11 +2,13 @@ import type { CancellationSignal } from '@aster/platform'
 
 export type SpaceMember = { readonly id: string; readonly name: string }
 
-export type PeopleOrder =
-  | 'allocated_minutes_desc'
-  | 'allocated_minutes_asc'
-  | 'scheduled_work_items_desc'
-  | 'scheduled_work_items_asc'
+export const peopleOrders = [
+  'allocated_minutes_desc',
+  'allocated_minutes_asc',
+  'scheduled_work_items_desc',
+  'scheduled_work_items_asc',
+] as const
+export type PeopleOrder = (typeof peopleOrders)[number]
 
 // The sums of one person over the asked days.
 export type WorkloadSummary = {
@@ -59,6 +61,7 @@ export type WorkloadQuestion = {
 // What the server answers in one question.
 export const mostPeople = 100
 export const mostDays = 366
+export const mostText = 200
 
 export type WorkloadApi = {
   readonly listMembers: (

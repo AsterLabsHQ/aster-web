@@ -17,6 +17,7 @@ import { PartLoader } from '../part-loader'
 import type { RecordPlace } from '../record/api'
 import {
   mostPeople,
+  mostText,
   type SpaceMember,
   type WorkloadApi,
   type WorkloadItem,
@@ -76,10 +77,9 @@ function Schedule({
     readonly open: boolean
     readonly focus: object
   }>()
-  const chosen =
-    filter.people.length > 0
-      ? members.filter(({ id }) => filter.people.includes(id))
-      : members.slice(0, mostPeople)
+  // Somebody may have left the space since the choice.
+  const picked = members.filter(({ id }) => filter.people.includes(id))
+  const chosen = picked.length > 0 ? picked : members.slice(0, mostPeople)
   const shown = chart.period ?? aroundToday(today, weekStartsOn, chart.scale)
   const question: WorkloadQuestion = {
     memberIds: chosen.map(({ id }) => id),
@@ -87,18 +87,22 @@ function Schedule({
       startDate: formatCalendarDate(shown.start),
       endDate: formatCalendarDate(shown.end),
     },
-    search: filter.search,
+    search: filter.search.trim().slice(0, mostText),
     onlyScheduled: filter.onlyScheduled,
     order: filter.order,
   }
   const workload = useWorkload(api, spaceId, question)
   const { result, busy, more, complete, refresh } = workload
   // Without a filter also the people without work belong to the answer.
-  const everybody = complete && filter.search === '' && !filter.onlyScheduled
+  const everybody =
+    complete && question.search === '' && !question.onlyScheduled
   const lanes = lanesOf(result?.pages ?? [], everybody ? chosen : [])
   useMore(more, listing || reach >= lanes.length)
   function open({ projectId, recordId }: WorkloadItem) {
     setOpened({ place: { projectId, recordId }, open: true, focus: {} })
+  }
+  function retry() {
+    void refresh()
   }
   function change(next: Partial<PeopleFilter>) {
     setFilter((current) => ({ ...current, ...next }))
@@ -115,13 +119,7 @@ function Schedule({
             filter={filter}
             onFilterChange={change}
             busy={busy && result !== undefined}
-            onRetry={
-              more?.failed === true
-                ? () => {
-                    void refresh()
-                  }
-                : undefined
-            }
+            onRetry={more?.failed === true ? retry : undefined}
             lanes={lanes}
             complete={complete}
             open={listing}

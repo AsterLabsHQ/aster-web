@@ -162,7 +162,7 @@ export type TimelineBarLink = {
   readonly target?: { readonly barId: string; readonly row: number } | undefined
 }
 
-export type TimelineBarLinks = {
+type TimelineBarLinks = {
   readonly predecessorsLabel: string
   readonly predecessors: readonly TimelineBarLink[]
   readonly successorsLabel: string

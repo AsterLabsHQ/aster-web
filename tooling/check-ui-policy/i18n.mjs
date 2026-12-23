@@ -199,6 +199,17 @@ const closedProps = new Map([
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
   [
+    'domains/work-items/src/people/toolbar.tsx',
+    { 'SearchSelect.size': ['sm'] },
+  ],
+  [
+    'domains/work-items/src/views/people-chart.tsx',
+    {
+      'Timeline.rowKind': ['lane'],
+      'Timeline.mode': ['split'],
+    },
+  ],
+  [
     'domains/work-items/src/views/gantt-view.tsx',
     {
       'Timeline.rowKind': ['item'],
@@ -219,14 +230,32 @@ const codeNames = new Map([
       '/s/$spaceId/p/$projectId/v/$viewId',
     ],
   ],
-  ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor', '/']],
+  [
+    'apps/web/src/frame.tsx',
+    [
+      'spaces',
+      'LayoutGrid',
+      'ancestor',
+      '/',
+      'schedule',
+      '/member/s/$spaceId/schedule',
+    ],
+  ],
+  ['apps/web/src/work.tsx', ['ready']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/page.tsx', ['table']],
+  ['domains/work-items/src/people/page.tsx', ['metadata', 'space-members']],
+  ['domains/work-items/src/people/toolbar.tsx', ['person']],
+  [
+    'domains/work-items/src/record/drawer.tsx',
+    ['space', 'project', 'item', 'notice'],
+  ],
   ['domains/work-items/src/drawer-fields.tsx', ['status', 'button', 'value']],
   ['domains/work-items/src/content.tsx', 'green blue gray title'.split(' ')],
   ['domains/work-items/src/drawer.tsx', ['space', 'type', 'item']],
   ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
   ['domains/work-items/src/views/gantt-view.tsx', ['all']],
+  ['domains/work-items/src/views/people-chart.tsx', ['around']],
 ])
 function closed(file, tag, name, value) {
   const props = closedProps.get(file) ?? {}

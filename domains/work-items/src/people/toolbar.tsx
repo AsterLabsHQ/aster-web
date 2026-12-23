@@ -17,6 +17,7 @@ import {
 import { usePickerLabels } from '../picker-labels'
 import {
   mostPeople,
+  peopleOrders,
   type PeopleOrder,
   type SpaceMember,
   type WorkloadItem,
@@ -31,12 +32,12 @@ export type PeopleFilter = {
   readonly order: PeopleOrder
 }
 
-const orders = [
-  ['allocated_minutes_desc', 'peopleMostHours'],
-  ['allocated_minutes_asc', 'peopleFewestHours'],
-  ['scheduled_work_items_desc', 'peopleMostItems'],
-  ['scheduled_work_items_asc', 'peopleFewestItems'],
-] as const satisfies readonly (readonly [PeopleOrder, Message])[]
+const orderNames: Record<PeopleOrder, Message> = {
+  allocated_minutes_desc: 'peopleMostHours',
+  allocated_minutes_asc: 'peopleFewestHours',
+  scheduled_work_items_desc: 'peopleMostItems',
+  scheduled_work_items_asc: 'peopleFewestItems',
+}
 
 function WaitingMenu({
   lanes,
@@ -160,7 +161,7 @@ export function PeopleToolbar({
       >
         <MenuGroup label={t('peopleOrder')}>
           <MenuRadioGroup label={t('peopleOrder')} value={filter.order}>
-            {orders.map(([order, name]) => (
+            {peopleOrders.map((order) => (
               <MenuRadioItem
                 key={order}
                 value={order}
@@ -168,7 +169,7 @@ export function PeopleToolbar({
                   onFilterChange({ order })
                 }}
               >
-                {t(name)}
+                {t(orderNames[order])}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>
