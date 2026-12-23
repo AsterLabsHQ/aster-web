@@ -7,8 +7,9 @@ function shown(inline: Inline) {
   return only?.kind === 'text' && rest.length === 0 ? only.text : undefined
 }
 
-// Signs, and one sign of a script without spaces, may stand after the address.
-const after = /^[\p{P}\p{S}]*[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]?$/u
+// Signs, and words of a script without spaces, may stand after the address.
+// An input method hands over several of them at once.
+const after = /^[\p{P}\p{S}]*[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]*$/u
 
 // The bare address at the end of a text, as the feed would find it.
 export function addressAtEnd(text: string) {

@@ -97,6 +97,7 @@
   "activityStateSendingBody": "正在同步 10 万行压力测试的性能采样记录。",
   "activityStateFailedBody": "暂未同步到发布检查清单，请先确认里程碑锁定状态。",
   "composerText": "评论",
+  "composerCorrection": "修改评论",
   "composerPlaceholder": "写评论，@ 提及成员或智能体",
   "composerSend": "发送评论",
   "composerSave": "保存",

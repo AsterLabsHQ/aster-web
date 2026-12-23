@@ -32,10 +32,10 @@ function useCandidates(): readonly MentionCandidate[] {
   }))
 }
 
-function useComposerLabels(): ComposerLabels {
+function useComposerLabels(correcting: boolean): ComposerLabels {
   const t = useMessages()
   return {
-    text: t('composerText'),
+    text: correcting ? t('composerCorrection') : t('composerText'),
     placeholder: t('composerPlaceholder'),
     send: t('composerSend'),
     save: t('composerSave'),
@@ -97,7 +97,7 @@ export function CommentForm({
       onCancel={onCancel}
       candidates={useCandidates()}
       avatar={<Avatar memberId="leo" name={t('gridPersonB')} />}
-      labels={useComposerLabels()}
+      labels={useComposerLabels(onCancel !== undefined)}
     />
   )
 }

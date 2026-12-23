@@ -54,6 +54,9 @@
     outline: 2px solid var(--ring);
     outline-offset: -1px;
   }
+  [data-composer-frame]:has([data-composer-text][aria-invalid='true']) {
+    border-color: var(--invalid);
+  }
   [data-composer-text] {
     > * + *,
     blockquote > * + * {
@@ -142,6 +145,12 @@
       border-color: var(--primary);
       background-color: var(--primary);
     }
+    /* 24 px to press. */
+    ul[data-type='taskList'] > li > label::before {
+      content: '';
+      position: absolute;
+      inset: calc(-1.25 * var(--spacing));
+    }
     /* The shape of the check glyph. */
     ul[data-type='taskList'] > li > label:has(:checked)::after {
       content: '';
@@ -151,7 +160,7 @@
       clip-path: polygon(12% 52%, 20% 44%, 38% 62%, 80% 20%, 88% 28%, 38% 78%);
       pointer-events: none;
     }
-    .composer-selection {
+    &[data-composer-picking] .composer-selection {
       background-color: var(--selected);
     }
     [data-composer-kept] {

@@ -577,7 +577,6 @@ function schedulerGlobals(file, program, { global, direct }) {
   const board = file === 'packages/ui/src/board-drag.ts'
   const shortDelay =
     file === 'packages/grid/src/paste-status.ts' ||
-    file === 'packages/editor/src/after-pause.ts' ||
     file === 'packages/ui/src/use-delayed-value.ts'
   if (
     !frame &&
@@ -587,11 +586,15 @@ function schedulerGlobals(file, program, { global, direct }) {
     file !== 'packages/ui/src/range-announcement.ts'
   )
     return
-  const fn = program.body.find(
-    (node) =>
-      node.type === 'FunctionDeclaration' &&
-      node.id?.name === (frame ? 'nextFrame' : 'afterPause'),
-  )
+  const fn = program.body
+    .map((node) =>
+      node.type === 'ExportNamedDeclaration' ? node.declaration : node,
+    )
+    .find(
+      (node) =>
+        node?.type === 'FunctionDeclaration' &&
+        node.id?.name === (frame ? 'nextFrame' : 'afterPause'),
+    )
   if (
     fn?.params.length !== 1 ||
     fn.params[0].type !== 'Identifier' ||
@@ -1102,7 +1105,7 @@ export function capabilities(source, owner, receivers) {
     if (name === 'lang' && owner === 'storybook') return true
     if (ui && (name === 'translate' || uiHandlers.has(name))) return true
     if (tag === 'div' && name === 'inert')
-      return source.file === 'packages/ui/src/composer-parts.tsx'
+      return source.file === 'packages/ui/src/composer-parts.tsx' && !value
     if (ui && tag === 'table' && name === 'onFocus') return true
     if (ui && tag === 'div' && name === 'onScrollCapture') return true
     if (ui && name === 'tabIndex')

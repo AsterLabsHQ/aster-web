@@ -1,6 +1,5 @@
-import { linked, parse, write } from '@aster/markdown'
+import { linked, parse } from '@aster/markdown'
 import {
-  Button,
   ComposerBar,
   ComposerFrame,
   ComposerLayout,
@@ -8,6 +7,7 @@ import {
   ComposerNote,
   ComposerPeople,
   IconButton,
+  afterPause,
   type ComposerPerson,
 } from '@aster/ui'
 import type { Slice } from '@tiptap/pm/model'
@@ -32,20 +32,30 @@ import {
   useState,
 } from 'react'
 import { toAddress } from './address'
-import { afterPause } from './after-pause'
 import {
   bytes,
   maxBytes,
   maxPeople,
   pastedText,
   peopleIn,
+  plainText,
   sendable,
   textOf,
   untouched,
+  written,
 } from './content'
-import { fromDocument, toDocument } from './document'
-import { afterPress, anchorAt, keepKey, readKey, type KeyPress } from './dom'
-import { applyFormat, formatGroups, formatIds } from './formats'
+import { CorrectionActions } from './correction-actions'
+import { toDocument } from './document'
+import {
+  anchorAt,
+  bringsOnlyFiles,
+  isMainPress,
+  keepKey,
+  onRelease,
+  readKey,
+  type KeyPress,
+} from './dom'
+import { applyFormat, canBeCode, formatGroups, formatIds } from './formats'
 import { findPeople, mentionQuery } from './mention-query'
 import type {
   CommentComposerProps,
@@ -74,7 +84,9 @@ function snapshot({ editor }: { editor: Editor }) {
       doc.textBetween(from, to, ' ', ' ').trim() !== '',
     query: mentionQuery(editor.state),
     focused: editor.isFocused,
-    active: formatIds.filter((id) => editor.isActive(id)),
+    active: empty ? [] : formatIds.filter((id) => editor.isActive(id)),
+    inCode: editor.isActive('codeBlock'),
+    canBeCode: !empty && canBeCode(editor.state),
     people: peopleIn(doc),
     untouched: untouched(doc),
     sendable: sendable(doc),
@@ -84,9 +96,14 @@ function snapshot({ editor }: { editor: Editor }) {
 // Remembers the text that the caller has.
 function createDraft(start: string) {
   let last = start
+  let closed = false
   return {
+    // Nobody wants the text of a correction that was cancelled.
+    close() {
+      closed = true
+    },
     differs(text: string) {
-      if (text === last) return false
+      if (closed || text === last) return false
       last = text
       return true
     },
@@ -134,6 +151,21 @@ function sameRange(one: Range | undefined, other: Range) {
   return one?.from === other.from && one.to === other.to
 }
 
+function namesOf(candidates: CommentComposerProps['candidates']) {
+  return new Map(candidates.map(({ id, name }) => [id, name]))
+}
+
+// Only when one of them changes, not with every key.
+function useAttributes(
+  editor: Editor,
+  attributes: Readonly<Record<string, string>>,
+) {
+  useLayoutEffect(() => {
+    const { editorProps } = editor.options
+    editor.setOptions({ editorProps: { ...editorProps, attributes } })
+  }, [editor, attributes])
+}
+
 function useSnapshot(editor: Editor) {
   return useEditorState({ editor, selector: snapshot })
 }
@@ -150,6 +182,7 @@ function Surface({
 }) {
   const { onTextChange, onSend, onCancel, candidates, avatar, labels } =
     composer
+  const names = namesOf(candidates)
   const now = useSnapshot(editor)
   const { from, to, query, focused } = now
   const listId = useId()
@@ -159,13 +192,17 @@ function Surface({
   const [dirty, setDirty] = useState(false)
   const [draft] = useState(() => createDraft(start))
   function publish() {
-    const text = textOf(editor.state.doc)
+    const text = textOf(editor.state.doc, names)
     setDirty(false)
     if (!draft.differs(text)) return
     setSize(bytes(text))
     onTextChange(text)
   }
   const publishLater = useEffectEvent(publish)
+  function cancel() {
+    draft.close()
+    onCancel?.()
+  }
   useEffect(() => {
     if (!dirty) return
     return afterPause(() => {
@@ -183,7 +220,9 @@ function Surface({
   const [closed, setClosed] = useState<number>()
   const [choice, setChoice] = useState({ query: '', id: '' })
   if (!query && closed !== undefined) setClosed(undefined)
-  const full = now.people.length >= maxPeople
+  // A comment can still name somebody who has left.
+  const known = now.people.filter((id) => names.has(id))
+  const full = known.length >= maxPeople
   const groups = query
     ? findPeople(
         full
@@ -223,7 +262,7 @@ function Surface({
   const [link, setLink] = useState<Range & { readonly href: string }>()
   if (!now.selected && inBar) setInBar(false)
   if (!now.selected && hidden) setHidden(undefined)
-  const inCode = now.active.includes('codeBlock')
+  const { inCode } = now
   const barred =
     now.selected &&
     !pressing &&
@@ -264,14 +303,18 @@ function Surface({
     return undefined
   }
   function format(name: ComposerFormatId) {
+    setBarFocus(undefined)
     if (name === 'link') openLink()
     else applyFormat(editor, name)
   }
   function fittingFormats() {
     return formatGroups(labels.format)
-      .map((group) =>
-        group
-          .filter((one) => !inCode || one.id === 'codeBlock')
+      .map(({ id, formats }) => ({
+        id,
+        formats: formats
+          .filter(({ id }) =>
+            id === 'codeBlock' ? inCode || now.canBeCode : !inCode,
+          )
           .map((one) => ({
             id: one.id,
             icon: one.icon,
@@ -281,8 +324,8 @@ function Surface({
               format(one.id)
             },
           })),
-      )
-      .filter((group) => group.length > 0)
+      }))
+      .filter(({ formats }) => formats.length > 0)
   }
   function focusText() {
     editor.view.focus()
@@ -290,28 +333,32 @@ function Surface({
 
   // Sending
   const over = size - maxBytes
-  const blocked = !now.sendable || over > 0 || now.people.length > maxPeople
-  function send() {
-    if (editor.view.composing) return
+  const blocked = !now.sendable || over > 0 || known.length > maxPeople
+  function linkLast() {
     editor.commands.command(({ state, tr }) => {
       linkAddress(state, tr)
       return true
     })
+  }
+  function send() {
+    if (editor.view.composing) return
+    linkLast()
     const { doc } = editor.state
-    const text = textOf(doc)
-    const everyone = peopleIn(doc)
+    const text = textOf(doc, names)
+    const mentions = peopleIn(doc).filter((id) => names.has(id))
     if (
       !sendable(doc) ||
       bytes(text) > maxBytes ||
-      everyone.length > maxPeople
+      mentions.length > maxPeople
     ) {
       publish()
       return
     }
-    const mentions = everyone.filter((one) =>
-      candidates.some((person) => person.id === one),
-    )
     if (onCancel) {
+      if (text === start) {
+        cancel()
+        return
+      }
       publish()
     } else {
       clear(editor)
@@ -356,7 +403,7 @@ function Surface({
           return true
         }
         if (!onCancel) return false
-        if (textOf(editor.state.doc) === start) onCancel()
+        if (textOf(editor.state.doc, names) === start) cancel()
         return true
       default:
         return false
@@ -370,7 +417,13 @@ function Surface({
   }
   function key(event: KeyPress) {
     const { name, control, alt, shift, composing } = readKey(event)
-    if (composing) return false
+    if (composing) {
+      // The key that confirms a word does nothing else.
+      const confirms = name === 'Enter' || name === 'Escape'
+      if (confirms) keepKey(event)
+      return confirms
+    }
+    if (name === 'Enter' && !control && !alt && !listed) linkLast()
     let done = false
     if (alt && name === 'F10') {
       if (barred) setBarFocus({})
@@ -384,8 +437,9 @@ function Surface({
   }
   function paste(slice: Slice) {
     const { content } = slice
-    const address = content.textBetween(0, content.size, '\n').trim()
-    if (!now.selected || inCode || !linked(address)) return false
+    const address = content.textBetween(0, content.size, '\n', '\n').trim()
+    if (!now.selected || inCode || /\s/.test(address) || !linked(address))
+      return false
     return editor.commands.setLink({ href: address })
   }
 
@@ -395,7 +449,7 @@ function Surface({
   const problem =
     over > 0
       ? labels.bytesOver(over)
-      : now.people.length > maxPeople
+      : known.length > maxPeople
         ? labels.tooMany
         : undefined
   const hint =
@@ -406,51 +460,81 @@ function Surface({
         : undefined
   const note = problem ?? hint
 
+  // Said once, not with every key like the bytes that are left.
+  const status =
+    known.length > maxPeople || (listed && full)
+      ? labels.tooMany
+      : listed && people.length === 0
+        ? labels.nobody
+        : agents.length > 0
+          ? labels.agentNote(agents.map(({ name }) => name))
+          : undefined
+
   const attributes = {
-    role: 'textbox',
+    // While the list is open, the text works like the field of a combobox.
+    ...(listed
+      ? {
+          role: 'combobox',
+          'aria-expanded': 'true',
+          'aria-haspopup': 'listbox',
+          'aria-controls': listId,
+        }
+      : { role: 'textbox', 'aria-multiline': 'true' }),
     'aria-label': labels.text,
-    'aria-multiline': 'true',
     'aria-autocomplete': 'list',
     'aria-placeholder': labels.placeholder,
     'data-composer-text': '',
     ...(link || inBar ? { 'data-composer-picking': '' } : {}),
     ...(note === undefined ? {} : { 'aria-describedby': noteId }),
     ...(problem === undefined ? {} : { 'aria-invalid': 'true' }),
-    ...(listed ? { 'aria-controls': listId } : {}),
     ...(listed && current
       ? { 'aria-activedescendant': `${listId}-${current.id}` }
       : {}),
   }
+  const pressKey = useEffectEvent(key)
+  const pasteSlice = useEffectEvent(paste)
+  const changed = useEffectEvent(() => {
+    setDirty(true)
+    // Near the limit the button and the note cannot wait.
+    const { doc } = editor.state
+    if (doc.content.size > maxBytes / 4) setSize(bytes(textOf(doc, names)))
+  })
   useLayoutEffect(() => {
-    function release() {
-      setPressing(false)
-      return false
-    }
     editor.setOptions({
       editorProps: {
-        attributes,
-        handleKeyDown: (_view, event) => key(event),
-        handlePaste: (_view, _event, slice) => paste(slice),
-        clipboardTextParser: (text, _context, _plain, view) =>
-          pastedText(text, view.state.schema),
+        handleKeyDown: (_view, event) => pressKey(event),
+        handlePaste: (_view, _event, slice) => pasteSlice(slice),
+        // The browser would open the file in place of the page.
+        handleDrop: (_view, event) => bringsOnlyFiles(event),
+        clipboardTextParser(text, $context, plain, { state }) {
+          const marks = $context.marks()
+          return plain || marks.some(({ type }) => type.name === 'code')
+            ? plainText(text, state.schema, marks)
+            : pastedText(text, state.schema)
+        },
         handleDOMEvents: {
-          mousedown(view) {
-            setPressing(true)
-            afterPress(view, release)
+          mousedown(_view, event) {
+            if (isMainPress(event)) setPressing(true)
             return false
           },
-          dragend: release,
         },
       },
     })
-  })
+  }, [editor])
+  useAttributes(editor, attributes)
   useLayoutEffect(() => {
-    function changed() {
-      setDirty(true)
+    if (!pressing) return
+    return onRelease(editor.view, () => {
+      setPressing(false)
+    })
+  }, [editor, pressing])
+  useLayoutEffect(() => {
+    function update() {
+      changed()
     }
-    editor.on('update', changed)
+    editor.on('update', update)
     return () => {
-      editor.off('update', changed)
+      editor.off('update', update)
     }
   }, [editor])
   useLayoutEffect(() => {
@@ -465,6 +549,7 @@ function Surface({
   return (
     <ComposerLayout
       avatar={onCancel ? undefined : avatar}
+      status={status}
       note={
         note !== undefined && (
           <ComposerNote
@@ -477,19 +562,12 @@ function Surface({
       }
       actions={
         onCancel && (
-          <>
-            <Button variant="ghost" size="sm" onClick={onCancel}>
-              {labels.cancel}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={blocked}
-              onClick={send}
-            >
-              {labels.save}
-            </Button>
-          </>
+          <CorrectionActions
+            labels={labels}
+            disabled={blocked}
+            onCancel={cancel}
+            onSave={send}
+          />
         )
       }
     >
@@ -552,13 +630,19 @@ function Surface({
 
 function useComposer(content: JSONContent, labels: ComposerLabels) {
   const [parts] = useState(() => extensions(labels))
-  return useEditor({ extensions: parts, content, injectCSS: false })
+  return useEditor({
+    extensions: parts,
+    content,
+    injectCSS: false,
+    // Pasted text is read as Markdown already.
+    enablePasteRules: false,
+  })
 }
 
 export function ComposerEditor({ composer, focused }: ComposerEditorProps) {
   const { text, candidates, labels } = composer
   const [content] = useState(() => toDocument(parse(text)))
-  const [start] = useState(() => write(fromDocument(content)))
+  const [start] = useState(() => written(content, namesOf(candidates)))
   const editor = useComposer(content, labels)
   return (
     <ShownContext.Provider value={createShown(candidates, labels)}>

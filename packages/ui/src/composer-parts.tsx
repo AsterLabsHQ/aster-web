@@ -15,19 +15,22 @@ import {
 } from 'react'
 import { AgentAvatar, Avatar } from './avatar'
 import { useRequestedFocus } from './form-control'
-import { isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './grid-editor'
 import { IconButton, ToolbarIcon } from './icon-button'
 import { popupSurface } from './popup-surface'
 import { useScope } from './scope'
-import { Spinner } from './spinner'
+import { SpinnerArc } from './spinner'
 
 export function ComposerLayout({
   avatar,
+  status,
   note,
   actions,
   children,
 }: {
   readonly avatar?: ReactNode
+  // Read aloud when it changes.
+  readonly status?: string | undefined
   readonly note?: ReactNode
   readonly actions?: ReactNode
   readonly children: ReactNode
@@ -39,6 +42,7 @@ export function ComposerLayout({
       )}
       <div className="min-w-0 flex-1">
         {children}
+        <output className="sr-only">{status}</output>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="min-w-0 flex-1">{note}</div>
           {actions !== undefined && (
@@ -69,7 +73,8 @@ export function ComposerNote({
   readonly children: ReactNode
 }) {
   return (
-    <p id={id} className={note({ tone })}>
+    // Read aloud as the status of the layout, or as the description of the text.
+    <p id={id} aria-hidden="true" className={note({ tone })}>
       {children}
     </p>
   )
@@ -78,16 +83,10 @@ export function ComposerNote({
 const frame =
   'relative flex min-h-control-lg w-full min-w-0 items-end rounded-md border border-input bg-card text-left text-body-lg text-card-foreground'
 
-function Placeholder({
-  children,
-  spoken = false,
-}: {
-  readonly children: string
-  readonly spoken?: boolean
-}) {
+function Placeholder({ children }: { readonly children: string }) {
   return (
     <span
-      aria-hidden={!spoken}
+      aria-hidden="true"
       data-composer-placeholder=""
       className="pointer-events-none absolute inset-x-0 top-0 truncate text-placeholder"
     >
@@ -108,7 +107,10 @@ export function ComposerFrame({
 }) {
   return (
     <div data-composer-frame="" className={frame}>
-      <div className="relative max-h-60 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        data-composer-scroll=""
+        className="relative max-h-60 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+      >
         {placeholder !== undefined && <Placeholder>{placeholder}</Placeholder>}
         {children}
       </div>
@@ -119,33 +121,52 @@ export function ComposerFrame({
   )
 }
 
-// Looks like the empty frame until the editor is there. The visible text names
-// it, so people can say what they see.
+// Looks like the frame until the editor is there. The button lies above, and
+// its name is what people see in an empty frame.
 export function ComposerStart({
   placeholder,
   busy,
+  action,
+  children,
   onStart,
+  onLeave,
 }: {
   readonly placeholder: string
-  // Names the wait after a press.
-  readonly busy: string | undefined
+  readonly busy: boolean
+  readonly action?: ReactNode
+  // The text that is already there.
+  readonly children?: ReactNode
   readonly onStart: () => void
+  readonly onLeave: () => void
 }) {
+  function leave(event: FocusEvent<HTMLElement>) {
+    if (left(event)) onLeave()
+  }
   return (
-    <BaseButton
-      type="button"
-      data-composer-start=""
-      onClick={onStart}
-      onFocus={onStart}
-      className={frame}
-    >
-      <Placeholder spoken>{placeholder}</Placeholder>
-      {busy !== undefined && (
-        <span className="ml-auto flex h-8 items-center pr-2 text-muted-foreground">
-          <Spinner size="sm" label={busy} />
-        </span>
-      )}
-    </BaseButton>
+    <div data-composer-start="" className={frame}>
+      <div inert className="flex min-w-0 flex-1 items-end">
+        {children !== undefined ? (
+          <div className="max-h-60 min-w-0 flex-1 overflow-hidden px-3 py-1.5">
+            {children}
+          </div>
+        ) : (
+          <Placeholder>{placeholder}</Placeholder>
+        )}
+        {(busy || action !== undefined) && (
+          <div className="ml-auto flex size-8 shrink-0 items-center justify-center pr-1 text-muted-foreground">
+            {busy ? <SpinnerArc size="sm" /> : action}
+          </div>
+        )}
+      </div>
+      <BaseButton
+        type="button"
+        aria-label={placeholder}
+        onClick={onStart}
+        onFocus={onStart}
+        onBlur={leave}
+        className="absolute inset-0 w-full rounded-md"
+      />
+    </div>
   )
 }
 
@@ -250,15 +271,18 @@ export function ComposerBar({
 }: {
   readonly anchor: ComposerAnchor
   readonly label: string
-  readonly groups: readonly (readonly ComposerFormat[])[]
+  readonly groups: readonly {
+    readonly id: string
+    readonly formats: readonly ComposerFormat[]
+  }[]
   // A new object moves the focus to the first format.
   readonly focusRequest: object | undefined
   readonly onFocusChange: (inside: boolean) => void
   readonly onLeave: () => void
 }) {
   function key(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return
-    // The drawer around would close.
+    if (event.key !== 'Escape' && event.key !== 'Tab') return
+    // The drawer around would close, and the next stop is outside of it.
     event.stopPropagation()
     event.preventDefault()
     onLeave()
@@ -276,14 +300,14 @@ export function ComposerBar({
         onKeyDown={key}
         onFocus={enter}
         onBlur={leave}
-        className="flex items-center gap-0.5"
+        className="flex flex-wrap items-center gap-0.5"
       >
-        {groups.map((group, index) => (
-          <Fragment key={index}>
+        {groups.map(({ id, formats }, index) => (
+          <Fragment key={id}>
             {index > 0 && (
               <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
             )}
-            {group.map((format, place) => (
+            {formats.map((format, place) => (
               <FormatButton
                 key={format.id}
                 format={format}
@@ -329,7 +353,10 @@ function LinkField({
     setError(onApply(value))
   }
   function key(event: KeyboardEvent<HTMLElement>) {
-    if (isNativeComposing(event)) return
+    if (isNativeComposing(event) || imeConfirmation(event)) {
+      event.stopPropagation()
+      return
+    }
     if (event.key !== 'Escape' && event.key !== 'Enter') return
     event.stopPropagation()
     event.preventDefault()
@@ -398,7 +425,11 @@ export function ComposerLinkField({
 // and scroll areas away from the pointer and the keyboard.
 export function ComposerKept({ children }: { readonly children: ReactNode }) {
   return (
-    <div data-composer-kept="" data-node-view-wrapper="">
+    <div
+      data-composer-kept=""
+      data-node-view-wrapper=""
+      className="bg-sunken px-3 py-2"
+    >
       <div inert>{children}</div>
     </div>
   )
@@ -418,6 +449,10 @@ const option = cva(
   'flex min-h-control-md w-full cursor-pointer items-center gap-2 rounded-xs px-2 text-left text-body select-none',
   { variants: { active: { true: 'bg-accent', false: '' } } },
 )
+
+function reveal(option: HTMLElement | null) {
+  option?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+}
 
 function PersonOption({
   person,
@@ -443,6 +478,8 @@ function PersonOption({
     <BaseButton
       type="button"
       id={id}
+      // The keyboard moves it out of a low list.
+      ref={active ? reveal : undefined}
       role={roles.option}
       tabIndex={-1}
       aria-selected={active}

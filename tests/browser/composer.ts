@@ -17,6 +17,10 @@ const textOf = (page: Page) => page.locator('[data-composer-text]')
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true })
 
+// The same words are also there for screen readers.
+const note = (page: Page, text: string | RegExp) =>
+  page.locator('p').filter({ hasText: text })
+
 async function open(
   page: Page,
   book: string,
@@ -222,7 +226,7 @@ async function people(page: Page, book: string) {
   await active('Release agent')
   await page.keyboard.press('Enter')
   await expect(text).toHaveText('ops@example.com @Release agent ')
-  await expect(page.getByText('Release agent will start')).toBeVisible()
+  await expect(note(page, 'Release agent will start')).toBeVisible()
   await page.keyboard.press('Backspace')
   await page.keyboard.press('Backspace')
   await expect(text).toHaveText('ops@example.com ')
@@ -231,9 +235,9 @@ async function people(page: Page, book: string) {
   await expect(text).toHaveText('ops@example.com 中文@Olivia Tran ')
   await expect(text).toBeFocused()
   await page.keyboard.type('@nobody')
-  await expect(page.getByText('No one has this name.')).toBeVisible()
+  await expect(note(page, 'No one has this name.')).toBeVisible()
   await page.keyboard.type(' here')
-  await expect(page.getByText('No one has this name.')).toBeHidden()
+  await expect(note(page, 'No one has this name.')).toBeHidden()
 }
 
 async function bar(page: Page, book: string) {
@@ -322,6 +326,147 @@ async function pasting(page: Page, book: string) {
   await expect(text.locator('[style*="red"]')).toHaveCount(0)
 }
 
+async function pastingParts(page: Page, book: string) {
+  const { text } = await open(page, book, 'rest')
+  const requests: string[] = []
+  page.on('request', (request) => {
+    requests.push(request.url())
+  })
+  const empty = async () => {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect(text).toHaveText('')
+  }
+  await text.click()
+  await paste(text, {
+    'text/plain': 'x',
+    'text/html':
+      '<table><tr><td>ab</td><td>1</td></tr><tr><td>cd</td><td>2</td></tr></table>' +
+      '<a href="https://aster.example" class="fixed inset-0" target="_self" rel="opener" title="t">go</a>' +
+      '<img src="https://tracker.example/a.png"><span class="sr-only">Hidden</span>',
+  })
+  await expect(text.locator('th, td')).toHaveText(['ab', '1', 'cd', '2'])
+  const link = text.getByRole('link')
+  await expect(link).toHaveText('go')
+  for (const name of ['class', 'target', 'rel', 'title'])
+    await expect(link).not.toHaveAttribute(name)
+  await expect(text).not.toContainText('Hidden')
+  await empty()
+  await paste(text, {
+    'text/plain': 'x',
+    'text/html':
+      '<b style="font-weight:normal"><h2>Plan</h2><p>thin <span style="font-weight:500">medium</span> <span style="font-weight:700">bold</span></p></b>',
+  })
+  await expect(text.locator('strong')).toHaveText(['Plan', 'bold'])
+  await empty()
+  await paste(text, { 'text/plain': '1. **bold**\n2. `code`' })
+  await expect(text.locator('ol strong')).toHaveText('bold')
+  await expect(text.locator('ol code')).toHaveText('code')
+  await empty()
+  await page.keyboard.type('See ')
+  await paste(text, {
+    'text/plain': 'myVar',
+    'vscode-editor-data': '{"mode":"typescript"}',
+  })
+  await expect(text.locator('p')).toHaveText('See myVar')
+  await empty()
+  await page.keyboard.type('``` ')
+  await paste(text, { 'text/plain': '1. **a**\n2. b' })
+  await expect(text.locator('pre')).toHaveText('1. **a**\n2. b')
+  const stopped = await text.evaluate((el) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(['x'], 'x.png', { type: 'image/png' }))
+    const { x, y } = el.getBoundingClientRect()
+    const event = new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      clientX: x + 20,
+      clientY: y + 20,
+    })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    el.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(stopped).toBe(true)
+  expect(requests.filter((url) => url.includes('tracker'))).toEqual([])
+}
+
+async function signs(page: Page, book: string) {
+  const { text } = await open(page, book, 'rest')
+  await text.click()
+  const lines = ['1 * 2 * 3', 'a ** b ** c', 'a ~~ b ~~ c', 'a _ b _ c']
+  for (const line of lines) {
+    await page.keyboard.type(line)
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.type('“**加粗**” (**bold**) 见https://aster.example/a')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('www.aster.example')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('next')
+  await expect(text.locator('p')).toHaveText([
+    ...lines,
+    '“加粗” (bold) 见https://aster.example/a',
+    'www.aster.examplenext',
+  ])
+  await expect(text.locator('em, s')).toHaveCount(0)
+  await expect(text.locator('strong')).toHaveText(['加粗', 'bold'])
+  await expect(text.getByRole('link')).toHaveText([
+    'https://aster.example/a',
+    'www.aster.example',
+  ])
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('- plain')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('[x] done')
+  await expect(text.getByRole('checkbox')).toBeChecked()
+  await expect(text.locator('li p')).toHaveText(['plain', 'done'])
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(text).not.toBeFocused()
+}
+
+async function cancelling(page: Page, book: string) {
+  await open(page, book, 'feed')
+  const { card } = await correct(page)
+  const save = button(page, 'Save')
+  await page.keyboard.type(' oops')
+  await button(page, 'Cancel').click()
+  await expect(save).toBeHidden()
+  // The text that was still on its way would open the correction again.
+  await page.waitForTimeout(400)
+  await expect(save).toBeHidden()
+  await expect(card).not.toContainText('oops')
+  await correct(page)
+  await save.click()
+  await expect(save).toBeHidden()
+  await expect(card).not.toContainText('Edited')
+}
+
+async function barPlace(page: Page, book: string) {
+  await page.setViewportSize({ width: 320, height: 480 })
+  const { text } = await open(page, book, 'limit')
+  const tools = page.getByRole('toolbar')
+  await selectAll(page, text)
+  await expect(tools).toBeInViewport({ ratio: 1 })
+  await expect(tools.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+  await openForm(page, book, 'comment-composer--selected')
+  await selectAll(page, text)
+  await page.keyboard.press('Alt+F10')
+  const code = tools.getByRole('button', { name: 'Code block' })
+  await page.keyboard.press('ArrowLeft')
+  await expect(code).toBeFocused()
+  for (const count of [1, 10]) {
+    await page.keyboard.press('Enter')
+    await expect(tools.getByRole('button')).toHaveCount(count)
+    await expect(code).toBeFocused()
+  }
+  await page.keyboard.press('Tab')
+  await expect(text).toBeFocused()
+}
+
 async function correction(page: Page, book: string) {
   await open(page, book, 'feed')
   const first = await correct(page)
@@ -376,6 +521,36 @@ async function composing(page: Page, book: string) {
   await expect(text).toHaveText('Hello')
 }
 
+// Safari sends the key that ended the composition with the code 229.
+async function confirming(page: Page, book: string) {
+  const { text } = await open(page, book, 'selected')
+  const confirm = (part: Locator, key: string) =>
+    part.evaluate((el, name) => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true,
+      })
+      Object.defineProperty(event, 'keyCode', { value: 229 })
+      el.dispatchEvent(event)
+    }, key)
+  await selectAll(page, text)
+  await page.keyboard.press('ControlOrMeta+k')
+  const field = page.getByRole('textbox', { name: 'Link' })
+  await field.fill('zhongwen')
+  await confirm(field, 'Enter')
+  await confirm(field, 'Escape')
+  await expect(field).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type(' @')
+  await expect(text).toHaveRole('combobox')
+  await confirm(text, 'Enter')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(text.locator('[data-mention]')).toHaveCount(0)
+}
+
 const chunk = /\/composer-editor-[^/]*\.js$/
 
 async function loading(page: Page, book: string) {
@@ -394,13 +569,45 @@ async function loading(page: Page, book: string) {
   await expect(textOf(page)).toBeFocused()
 }
 
+async function passing(page: Page, book: string) {
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(chunk, async (route) => {
+    await held
+    await route.continue()
+  })
+  await openForm(page, book, 'comment-composer--rest')
+  const start = page.getByRole('button', { name: /^Comment or @/ })
+  await start.focus()
+  await start.blur()
+  release?.()
+  await expect(textOf(page)).toBeVisible()
+  await expect(textOf(page)).not.toBeFocused()
+}
+
 async function failing(page: Page, book: string) {
   await page.route(chunk, (route) => route.abort())
   await openForm(page, book, 'comment-composer--rest')
-  await expect(page.getByText('The editor could not be loaded.')).toBeVisible()
+  await expect(note(page, 'The editor could not be loaded.')).toBeVisible()
   await page.unroute(chunk)
   await button(page, 'Try again').click()
-  await expect(textOf(page)).toBeVisible()
+  await expect(textOf(page)).toBeFocused()
+}
+
+async function failingCorrection(page: Page, book: string) {
+  await page.route(chunk, (route) => route.abort())
+  await openForm(page, book, 'comment-composer--feed')
+  const card = page.locator('[data-activity-comment]').first()
+  await card.hover()
+  await card.locator('[data-activity-menu] button').click()
+  await page.getByRole('menuitem').click()
+  await expect(card).toContainText('The editor could not be loaded.')
+  await expect(card).toContainText('Hidden columns stay out of the file.')
+  await expect(button(page, 'Save')).toBeDisabled()
+  await button(page, 'Cancel').click()
+  await expect(card).not.toContainText('could not be loaded')
 }
 
 export const composerFlows = {
@@ -410,9 +617,16 @@ export const composerFlows = {
   bar,
   link,
   pasting,
+  pastingParts,
+  signs,
+  cancelling,
+  barPlace,
   correction,
   limit,
   composing,
+  confirming,
   loading,
+  passing,
   failing,
+  failingCorrection,
 }

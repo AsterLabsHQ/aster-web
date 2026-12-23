@@ -150,6 +150,7 @@
       "<Floating label=^'bar'/>"
     ],
     "I18N-LITERAL <P.Positioner side={above?'top':'bottom'}/>": "<P.Positioner side={above?^'top':^'Save'}/>",
+    "I18N-LITERAL <SpinnerArc size='sm'/>": "<SpinnerArc size=^'Save'/>",
     "I18N-LITERAL <T.Input placeholder='https://'/>": "<T.Input placeholder=^'Search'/>",
     "I18N-LITERAL <div ref={field} aria-labelledby={'a'}/>": "<div ref={field} aria-label=^'a'/>"
   },

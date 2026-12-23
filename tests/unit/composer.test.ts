@@ -4,6 +4,7 @@ import {
   bytes,
   pastedText,
   peopleIn,
+  plainText,
   sendable,
   textOf,
   untouched,
@@ -25,6 +26,8 @@ describe('the @ that opens the list', () => {
     ['请@林', '林'],
     ['Ask @Ana Lin', 'Ana Lin'],
     ['ops@example.com @an', 'an'],
+    ['请看https://example.com，@an', 'an'],
+    ['ユーザー@an', 'an'],
   ])('opens in %j', (text, query) => {
     expect(queryAt(text)).toEqual({ start: text.lastIndexOf('@'), text: query })
   })
@@ -96,6 +99,7 @@ describe('an address at the end of the text', () => {
     ['See www.example.com.', 'www.example.com', 'http://www.example.com'],
     ['(https://example.com/a)', 'https://example.com/a', undefined],
     ['请看https://example.com。', 'https://example.com', undefined],
+    ['https://example.com谢谢', 'https://example.com', undefined],
   ])('finds the one in %j', (text, shown, href = shown) => {
     const found = addressAtEnd(text)
     expect(text.slice(found?.start, found?.end)).toBe(shown)
@@ -144,6 +148,26 @@ it('pastes a heading as a bold line and drops a rule', () => {
   )
 })
 
+it('pastes a heading in a quote as a bold line too', () => {
+  expect(paste('> # Plan\n>\n> ---\n>\n> - # one')).toBe(
+    '> **Plan**\n>\n> - **one**',
+  )
+})
+
+it('pastes plain text with every sign', () => {
+  const slice = plainText('**a**\r\n- b\n\n1. c', schema, [])
+  const doc = schema.node('doc', null, slice.content)
+  expect(doc.textBetween(0, doc.content.size, '|', '/')).toBe('**a**/- b|1. c')
+})
+
+it('sends the name that the member has now', () => {
+  const id = '00000000-0000-4000-8000-000000000001'
+  const text = `Ask [Old name](aster:member/${id}) or [Left](aster:member/${id.replace('1', '2')})`
+  expect(textOf(read(text), new Map([[id, 'Maya']]))).toBe(
+    text.replace('Old name', 'Maya'),
+  )
+})
+
 it('knows whether there is something to send', () => {
   expect(untouched(read(''))).toBe(true)
   expect(sendable(read(''))).toBe(false)
@@ -159,4 +183,9 @@ it('names each mentioned person once', () => {
   if (!mention || !other) throw Error('No mention')
   const line = schema.node('paragraph', null, [mention, other, mention])
   expect(peopleIn(schema.node('doc', null, [line]))).toEqual(['ana', 'bo'])
+  const id = '00000000-0000-4000-8000-000000000001'
+  const link = `[Maya](aster:member/${id})`
+  expect(peopleIn(read(`| a |\n| - |\n| **${link}** |\n\n${link}`))).toEqual([
+    id,
+  ])
 })

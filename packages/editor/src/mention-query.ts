@@ -13,9 +13,9 @@ type Person = {
 }
 
 const most = 8
-const chinese = /[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]$/u
+const chinese = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]$/u
 const letter = /[\p{L}\p{N}_]$/u
-const address = /(?:https?:\/\/|www\.)\S*$/i
+const address = /(?:https?:\/\/|www\.)[\x21-\x7E]*$/i
 const typed = /@([^\s@\uFFFC](?:[^@\uFFFC\n]{0,39})?)?$/u
 
 // The `@` and the name after it, when the text ends inside of them.

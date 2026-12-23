@@ -97,6 +97,7 @@
   "activityStateSendingBody": "Uploading the benchmark trace from the 100k-row test run now.",
   "activityStateFailedBody": "Could not reach the release checklist yet — please double-check the milestone lock.",
   "composerText": "Comment",
+  "composerCorrection": "Edit comment",
   "composerPlaceholder": "Comment or @mention someone…",
   "composerSend": "Post comment",
   "composerSave": "Save",

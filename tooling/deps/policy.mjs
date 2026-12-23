@@ -169,7 +169,12 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
-    if (!dynamic && !types && /^apps\/web\/src\/home(?:\.|$)/.test(to))
+    if (
+      !dynamic &&
+      !types &&
+      (/^apps\/web\/src\/home(?:\.|$)/.test(to) ||
+        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to))
+    )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)
       return 'ARCH-PURE'
@@ -204,6 +209,13 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (types && owner === 'domain' && render.includes(spec)) return
   if (types && ['timeline', 'grid'].includes(owner) && model.includes(spec))
     return
+  // The page loads these with the first composer, not before.
+  if (
+    !types &&
+    /^packages\/editor\/src\/(?:index|comment-composer)\./.test(file) &&
+    spec.startsWith('@tiptap/')
+  )
+    return 'ARCH-HEAVY'
   if (matrix[owner]?.includes(spec)) return
   if (owner !== 'storybook' && heavy.test(spec)) return 'ARCH-HEAVY'
   if (spec.startsWith('@aster/') && spec.split('/').length > 2)

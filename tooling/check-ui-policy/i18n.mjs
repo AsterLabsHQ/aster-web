@@ -109,7 +109,7 @@ const privateProps = new Map([
 const closedProps = new Map([
   [
     'packages/editor/src/comment-composer.tsx',
-    { 'ComposerNote.tone': ['problem'] },
+    { 'ComposerNote.tone': ['problem'], 'IconButton.icon': ['ArrowUp'] },
   ],
   [
     'packages/editor/src/composer-editor.tsx',
@@ -122,6 +122,7 @@ const closedProps = new Map([
       'Positioner.side': ['top', 'bottom'],
       'Positioner.align': ['start', 'center'],
       'IconButton.icon': ['Check'],
+      'SpinnerArc.size': ['sm'],
       'Input.placeholder': ['https://'],
     },
   ],
@@ -686,7 +687,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 172, literals)
+checkPairs('messages', 173, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

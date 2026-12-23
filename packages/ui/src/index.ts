@@ -145,6 +145,7 @@ export {
   isNativeComposing,
   useEditorFocus,
   type GridTextEditorProps,
+  imeConfirmation,
 } from './grid-editor'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { usePrefersReducedMotion } from './motion'
@@ -347,3 +348,4 @@ export {
   type ComposerFormat,
   type ComposerPerson,
 } from './composer-parts'
+export { afterPause } from './use-delayed-value'

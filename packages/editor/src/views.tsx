@@ -9,6 +9,7 @@ import {
 } from '@tiptap/react'
 import { createContext, useContext } from 'react'
 import { Kept, Mention, nodes } from './schema'
+import { shownPerson } from './shown-person'
 import { Typing } from './typing'
 import type { ComposerLabels, MentionCandidate } from './types'
 
@@ -33,8 +34,7 @@ function useShown() {
   const shown = useContext(ShownContext)
   if (!shown) throw new Error('COMPOSER_REQUIRED')
   function mention(id: string) {
-    const person = shown?.people.get(id)
-    return person && { name: person.name, agent: person.kind === 'agent' }
+    return shownPerson(shown?.people.get(id))
   }
   return { mention, labels: shown.labels }
 }
