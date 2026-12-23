@@ -182,6 +182,50 @@ async function comments(page: Page) {
   )
 }
 
+async function step(page: Page) {
+  const { state } = await open(page)
+  const status = button(page, /^Edit Status/)
+  async function choose(name: string) {
+    await status.click()
+    await page.getByRole('option', { name }).click()
+  }
+  // This step asks for nothing.
+  await choose('In progress')
+  await settled(page)
+  await choose('Closed')
+  const dialog = page.getByRole('dialog', { name: 'Close the story' })
+  await expect(dialog).toContainText('Needed to move this item to “Closed”.')
+  const reason = dialog.getByRole('textbox', { name: 'Reason' })
+  await expect(reason).toBeFocused()
+  // The item has these values already.
+  await expect(dialog.getByRole('button', { name: /^Due/ })).toContainText(
+    '2027-03-05',
+  )
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await expect(effort).toHaveValue('90')
+  const move = dialog.getByRole('button', { name: 'Move' })
+  await move.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Reason cannot be empty')
+  await expect(reason).toBeFocused()
+  await effort.fill('')
+  await reason.fill('Shipped')
+  state.refuse = { status: 503, code: 'busy' }
+  await move.click()
+  // Nothing that the person wrote is lost.
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(reason).toHaveValue('Shipped')
+  await expect(status).toContainText('In progress')
+  await move.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(status).toHaveCount(0)
+  await expect(page.getByRole('definition').first()).toContainText('Closed')
+  const last = {
+    status: 'closed',
+    transitionValues: { reason: 'Shipped', due: '2027-03-05', effort: null },
+  }
+  expect(state.seen.slice(1)).toMatchObject([last, last])
+}
+
 async function activity(page: Page) {
   const { state } = await open(page)
   await tab(page, 'Activity').click()
