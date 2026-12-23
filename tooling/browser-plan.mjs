@@ -224,6 +224,8 @@ const smokeProbes = [
     'bulk',
     'switching',
     'planning',
+    'opening',
+    'charting',
     'moving',
     'numbers',
     'failing',

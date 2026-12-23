@@ -30,7 +30,7 @@ const adapters = new Map([
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
 const tags = new Map([
-  ...'main div section nav header footer aside p span h1 h2 output label input button form svg path'
+  ...'main div section nav header footer aside p span h1 h2 output fieldset label input button form svg path'
     .split(' ')
     .map((tag) => [tag, '*']),
   ...'table thead tbody tr th td'.split(' ').map((tag) => [tag, 'ui']),

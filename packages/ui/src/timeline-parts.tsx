@@ -1653,23 +1653,20 @@ const barEdge = cva('shrink-0 self-stretch border-l-3', {
   },
 })
 
-const markFill = cva(
-  'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong group-hover:ring-foreground',
-  {
-    variants: {
-      type: {
-        home: 'bg-type-home',
-        requirement: 'bg-type-requirement',
-        defect: 'bg-type-defect',
-        task: 'bg-type-task',
-        iteration: 'bg-type-iteration',
-        version: 'bg-type-version',
-        topic: 'bg-type-topic',
-        chart: 'bg-type-chart',
-      },
+const markFill = cva('', {
+  variants: {
+    type: {
+      home: 'bg-type-home',
+      requirement: 'bg-type-requirement',
+      defect: 'bg-type-defect',
+      task: 'bg-type-task',
+      iteration: 'bg-type-iteration',
+      version: 'bg-type-version',
+      topic: 'bg-type-topic',
+      chart: 'bg-type-chart',
     },
   },
-)
+})
 
 const milestoneDiamond = cva(
   'block size-3 shrink-0 border border-border-strong group-hover:border-foreground',
@@ -1728,6 +1725,45 @@ const barTrigger = cva('relative flex w-full items-center text-left', {
       className: 'overflow-hidden',
     },
   ],
+})
+
+// The color of the status instead of the neutral surface.
+const barFill = cva(
+  'relative flex w-full items-center rounded-xs border border-border text-left hover:shadow-raised',
+  {
+    variants: {
+      pointer: {
+        cluster: 'pointer-events-none overflow-hidden',
+        normal: 'cursor-pointer overflow-hidden',
+        move: 'group cursor-grab select-none',
+        drag: 'cursor-grabbing select-none',
+      },
+      fill: {
+        gray: 'bg-option-gray-subtle text-option-gray-text',
+        blue: 'bg-option-blue-subtle text-option-blue-text',
+        green: 'bg-option-green-subtle text-option-green-text',
+        orange: 'bg-option-orange-subtle text-option-orange-text',
+        purple: 'bg-option-purple-subtle text-option-purple-text',
+        teal: 'bg-option-teal-subtle text-option-teal-text',
+        red: 'bg-option-red-subtle text-option-red-text',
+        yellow: 'bg-option-yellow-subtle text-option-yellow-text',
+      },
+    },
+  },
+)
+const markHue = cva('', {
+  variants: {
+    fill: {
+      gray: 'bg-option-gray',
+      blue: 'bg-option-blue',
+      green: 'bg-option-green',
+      orange: 'bg-option-orange',
+      purple: 'bg-option-purple',
+      teal: 'bg-option-teal',
+      red: 'bg-option-red',
+      yellow: 'bg-option-yellow',
+    },
+  },
 })
 
 const barTitle = cva('min-w-12 grow truncate text-caption', {
@@ -1885,6 +1921,7 @@ export function TimelineBarPart({
   typeHue,
   nodeLabel,
   nodeHue,
+  fill,
   trailingCount,
   formatCount,
   tier,
@@ -1924,6 +1961,8 @@ export function TimelineBarPart({
   typeHue: OptionHue
   nodeLabel?: string | undefined
   nodeHue?: OptionHue | undefined
+  // Fills the bar with this color.
+  fill?: OptionHue | undefined
   trailingCount?: number | undefined
   formatCount: (count: number, capped: boolean) => string
   tier: TimelineBarTier
@@ -2120,7 +2159,9 @@ export function TimelineBarPart({
         data-link-target={linkRole === 'target' ? '' : undefined}
         onPointerDown={clustered ? undefined : activateBar}
         className={cn(
-          barTrigger({ surface, pointer }),
+          surface === 'bar' && fill
+            ? barFill({ fill, pointer })
+            : barTrigger({ surface, pointer }),
           tier !== 'mark-only' && !milestone && !outlined && outline,
         )}
       >
@@ -2184,7 +2225,11 @@ export function TimelineBarPart({
               ref={paintRef}
               aria-hidden="true"
               data-timeline-mark=""
-              className={cn(markFill({ type }), outline)}
+              className={cn(
+                'pointer-events-none absolute inset-y-1 left-0 block w-(--bar-width) translate-x-(--bar-x) rounded-xs ring ring-border-strong group-hover:ring-foreground',
+                fill ? markHue({ fill }) : markFill({ type }),
+                outline,
+              )}
             />
           )
         ) : (
@@ -2220,7 +2265,12 @@ export function TimelineBarPart({
                 {(tier === 'full' || tier === 'no-count') &&
                   nodeLabel !== undefined &&
                   nodeHue !== undefined && (
-                    <span className="inline-flex max-w-24 min-w-0 shrink-0 items-center gap-1 overflow-hidden text-caption text-muted-foreground">
+                    <span
+                      className={cn(
+                        'inline-flex max-w-24 min-w-0 shrink-0 items-center gap-1 overflow-hidden text-caption',
+                        (dimmed || !fill) && 'text-muted-foreground',
+                      )}
+                    >
                       <StatusDot hue={resolveBarHue(dimmed, nodeHue)} />
                       <span className="min-w-0 truncate">{nodeLabel}</span>
                     </span>

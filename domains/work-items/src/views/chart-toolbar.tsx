@@ -1,0 +1,141 @@
+import { useMessages, type Message } from '@aster/i18n'
+import { timelineScales, type TimelineScale } from '@aster/timeline'
+import {
+  diffDays,
+  Menu,
+  MenuGroup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  parseCalendarDate,
+  RangeControl,
+  StepSlider,
+} from '@aster/ui'
+import { useDateLabels, useDateTexts } from '../dates'
+import type { ViewContext } from '../view-props'
+import {
+  chartPeriods,
+  fittingScale,
+  longestPeriod,
+  movePeriod,
+} from './chart-period'
+
+const scaleNames: Record<TimelineScale, Message> = {
+  day: 'timelineScaleDay',
+  week: 'timelineScaleWeek',
+  month: 'timelineScaleMonth',
+  'two-months': 'timelineScaleTwoMonths',
+  quarter: 'timelineScaleQuarter',
+  'half-year': 'timelineScaleHalfYear',
+  year: 'timelineScaleYear',
+}
+const periodNames = {
+  week: 'chartWeek',
+  twoWeeks: 'chartTwoWeeks',
+  month: 'chartMonth',
+  twoMonths: 'chartTwoMonths',
+  nextTwoWeeks: 'chartNextTwoWeeks',
+  nextTwoMonths: 'chartNextTwoMonths',
+  nextYear: 'chartNextYear',
+} as const satisfies Record<
+  ReturnType<typeof chartPeriods>[number]['id'],
+  Message
+>
+// From far away to close by.
+const zoom = timelineScales.toReversed()
+
+// What the Gantt chart shows: the dates, how close, and in which colors.
+export function ChartToolbar({
+  locale,
+  today,
+  calendar,
+  chart: { scale, period, barColor },
+  onChartChange,
+}: Pick<
+  ViewContext,
+  'locale' | 'today' | 'calendar' | 'chart' | 'onChartChange'
+>) {
+  const t = useMessages()
+  const dates = useDateLabels(locale)
+  const { range } = useDateTexts(today)
+  const display = t('chartDisplay')
+  return (
+    <>
+      <RangeControl
+        label={t('chartPeriod')}
+        placeholder={t('chartAllDates')}
+        previousLabel={t('chartPrevious')}
+        nextLabel={t('chartNext')}
+        clearLabel={t('chartClear')}
+        formatRange={(start, end) =>
+          range(parseCalendarDate(start), parseCalendarDate(end))
+        }
+        dates={{ ...dates, today, calendar }}
+        presets={{
+          label: t('chartPresets'),
+          items: chartPeriods(today, dates.weekStartsOn).map((one) => ({
+            ...one,
+            label: t(periodNames[one.id]),
+          })),
+        }}
+        value={period}
+        onChange={(next) => {
+          onChartChange(
+            next
+              ? { period: next, scale: fittingScale(next) }
+              : { period: next },
+          )
+        }}
+        onStep={(steps) => {
+          const next = period && movePeriod(period, steps)
+          if (next) onChartChange({ period: next })
+        }}
+        refuse={(start, end) =>
+          diffDays(start, end) >= longestPeriod.days
+            ? t('chartTooLong', { count: longestPeriod.years })
+            : undefined
+        }
+      />
+      <StepSlider
+        label={t('itemsScale')}
+        lessLabel={t('chartZoomOut')}
+        moreLabel={t('chartZoomIn')}
+        options={zoom.map((value) => ({ value, label: t(scaleNames[value]) }))}
+        value={scale}
+        onValueChange={(next) => {
+          const chosen = zoom.find((one) => one === next)
+          if (chosen) onChartChange({ scale: chosen })
+        }}
+      />
+      <Menu
+        label={display}
+        trigger={{
+          label: display,
+          variant: 'ghost',
+          size: 'sm',
+          trailingIcon: 'ChevronDown',
+        }}
+      >
+        <MenuGroup label={t('chartBars')}>
+          <MenuRadioGroup label={t('chartBars')} value={barColor}>
+            <MenuRadioItem
+              value="type"
+              onSelect={() => {
+                onChartChange({ barColor: 'type' })
+              }}
+            >
+              {t('chartContentFirst')}
+            </MenuRadioItem>
+            <MenuRadioItem
+              value="status"
+              onSelect={() => {
+                onChartChange({ barColor: 'status' })
+              }}
+            >
+              {t('chartColorFirst')}
+            </MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuGroup>
+      </Menu>
+    </>
+  )
+}

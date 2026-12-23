@@ -1,4 +1,6 @@
 import { Slider } from '@base-ui/react/slider'
+import { useState } from 'react'
+import { useRequestedFocus } from './form-control'
 import { IconButton } from './icon-button'
 
 export type StepSliderProps = {
@@ -27,17 +29,24 @@ export function StepSlider({
     const option = next < 0 ? undefined : options.at(next)
     if (option && option.value !== value) onValueChange(option.value)
   }
+  // A button at its end stops working and would lose the focus.
+  const [ended, setEnded] = useState<object>()
+  const thumb = useRequestedFocus<HTMLInputElement>(ended)
+  function press(next: number) {
+    go(next)
+    if (next === 0 || next === options.length - 1) setEnded({})
+  }
   function less() {
-    go(index - 1)
+    press(index - 1)
   }
   function more() {
-    go(index + 1)
+    press(index + 1)
   }
   function valueText(_text: string, at: number) {
     return options.at(at)?.label ?? ''
   }
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-1">
+    <fieldset aria-label={label} className="flex items-center gap-1">
       <IconButton
         icon="Minus"
         label={lessLabel}
@@ -55,6 +64,7 @@ export function StepSlider({
           <Slider.Track className="h-1 w-full rounded-full bg-muted-hover">
             <Slider.Indicator className="rounded-full bg-primary" />
             <Slider.Thumb
+              inputRef={thumb}
               aria-label={label}
               getAriaValueText={valueText}
               className="size-3 rounded-full border border-primary bg-card shadow-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
@@ -68,12 +78,9 @@ export function StepSlider({
         disabled={index === options.length - 1}
         onClick={more}
       />
-      <span
-        aria-hidden="true"
-        className="min-w-16 text-caption text-muted-foreground"
-      >
+      <output className="text-caption text-muted-foreground">
         {shown.label}
-      </span>
-    </div>
+      </output>
+    </fieldset>
   )
 }

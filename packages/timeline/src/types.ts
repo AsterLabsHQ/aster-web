@@ -318,6 +318,8 @@ type TimelineBaseProps = {
 export type TimelineItemProps<Row> = TimelineBaseProps &
   Pick<GridCommonProps<Row>, 'opened' | 'focusRef'> & {
     readonly rowKind: 'item'
+    // `status` fills each bar with the color of its node, `type` only marks its start.
+    readonly barColor?: 'type' | 'status' | undefined
     // Opens the item of a row from its bar. Without it a press shows the card.
     readonly onOpen?: ((id: string) => void) | undefined
     readonly dependencies?: readonly TimelineDependency[] | undefined

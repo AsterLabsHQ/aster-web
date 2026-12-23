@@ -113,6 +113,12 @@ Focus starts in Start. Tab visits End, the previous and next month controls, one
 
 For one date, set `single` and pass an empty `endText`. The picker shows only Start and skips End in the tab order. Clicking a day or pressing Space or Enter on it requests commitment immediately. The `Single` story shows this mode.
 
+`presets` adds ready ranges before the fields. They are one stop in the tab order, and the arrow keys move between them. A press takes a range and requests commitment.
+
+`RangeControl` puts the picker into the toolbar of a chart: a button with the chosen dates, steps to the time before and after, and a button that clears them. The caller decides how far a step goes. `refuse` gives the reason why a range cannot be shown, and the picker stays open with it.
+
+`StepSlider` chooses one of a few named steps in a fixed order, such as the zoom of a chart. It has a slider and a button at each end. The story `UI/Chart controls` shows both.
+
 ### Grid
 
 `opened?: { readonly id: string; readonly index: number }` marks the matching row with `aria-current` and a 2 px line in the first pinned cell. Selection keeps its fill. As on a selected row, hover changes nothing on an open one. `focusRef?: Ref<HTMLElement>` points to the table. The Opened stories use `useListFocus` from `@aster/ui` to attach this ref and return focus.
@@ -213,9 +219,9 @@ The UI/Board stories show reading, loading and a narrow board. `Moving` uses man
 
 ### Timeline
 
-Item rows accept the grid's `opened` and `focusRef`. Both panes mark the same row. The line stays at the start of the visible pane. Focus returns to the grid when visible and to the chart when it stands alone. Lane timelines have no open item.
+Item rows accept the grid's `opened` and `focusRef`. Both panes mark the same row. The line stays at the start of the visible pane. Focus returns to the grid when visible and to the chart when it stands alone. Lane timelines have no open item. With `onOpen`, a press on a bar or `Enter` opens the item, and the card shows on hover or with `Space`. A bar that was dragged does not open. `barColor="status"` fills each bar with the color of its node.
 
-Set `fill` when the timeline takes the height of its parent. Without it the timeline is 480 px high. With `startAtToday` the first view shows today at one third of the width, and so does each change of the scale or the range. Otherwise the first view starts at `rangeStart`. An item row without a `bar` keeps its place and stays empty, as for an item without dates. An owner without a `memberId` means that nobody has the item: the card shows the name without an avatar.
+Set `fill` when the timeline takes the height of its parent. Without it the timeline is 480 px high. With `startAtToday` the first view shows today at one third of the width, and so does each change of the scale or the range. Otherwise the first view starts at `rangeStart`. A range that is shorter than the chart fills it: the days get wider than the scale asks for. `onShowToday` keeps the Today button useful for a range without today. The caller moves the range there. An item row without a `bar` keeps its place and stays empty, as for an item without dates. An owner without a `memberId` means that nobody has the item: the card shows the name without an avatar.
 
 The UI/Timeline stories exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, `timelineScales` and `needsReview`, while shared civil-day calendar helpers (`calendar.ts`, `CalendarDate`, `Weekday`, `WorkCalendar`) live in `@aster/ui`. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
 

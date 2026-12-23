@@ -109,6 +109,23 @@ const privateProps = new Map([
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
   [
+    'packages/ui/src/range-control.tsx',
+    {
+      'IconButton.icon': ['ChevronLeft', 'ChevronRight', 'X'],
+      'Glyph.name': ['Calendar'],
+      'DateRangeButton.look': ['toolbar'],
+    },
+  ],
+  ['packages/ui/src/step-slider.tsx', { 'IconButton.icon': ['Minus', 'Plus'] }],
+  [
+    'packages/ui/src/date-range-picker.tsx',
+    { 'DateRangeButton.look': ['plain', 'field'] },
+  ],
+  [
+    'domains/work-items/src/views/chart-toolbar.tsx',
+    { 'MenuRadioItem.value': ['type', 'status'] },
+  ],
+  [
     'packages/ui/src/bulk-bar.tsx',
     { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
   ],

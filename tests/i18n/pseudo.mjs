@@ -204,7 +204,12 @@ function textViolations(nodes, staticText, values) {
       if (
         metadata.has(key) ||
         typeof value !== 'string' ||
-        ['idref', 'idrefList'].includes(field.type)
+        ['idref', 'idrefList'].includes(field.type) ||
+        // Chromium repeats the number of a native range here. Its spoken text is
+        // read from the attribute above.
+        (node.role.value === 'slider' &&
+          key === 'valuetext' &&
+          value === String(node.value?.value))
       )
         return
       if (node.role.value === 'InlineTextBox' && key === 'name') {

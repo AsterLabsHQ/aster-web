@@ -8,6 +8,7 @@ const texts = { en, 'zh-CN': zh }
 
 export type Variables = {
   itemsChanged: { count: number }
+  chartTooLong: { count: number }
   historyChanged: { field: string }
   historyChanges: { count: number }
   itemsHours: { hours: string }

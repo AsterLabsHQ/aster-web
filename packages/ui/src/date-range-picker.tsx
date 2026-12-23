@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { ChevronRight } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Input as BaseInput } from '@base-ui/react/input'
@@ -98,18 +99,29 @@ export type DateRangePickerProps = {
   inChart?: boolean | undefined
 }
 
+const dateButton = cva('cursor-pointer hover:bg-accent', {
+  variants: {
+    look: {
+      plain:
+        'inline-flex h-control-md items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground',
+      toolbar:
+        'inline-flex h-control-sm shrink-0 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-body font-medium text-foreground tabular-nums',
+    },
+  },
+})
+
 export function DateRangeButton({
   attach,
   open,
   onOpen,
-  className,
+  look,
   children,
   'aria-label': label,
 }: {
   attach?: Ref<HTMLButtonElement>
   open: boolean
   onOpen: (anchor: HTMLElement) => void
-  className: string
+  look: 'plain' | 'toolbar' | 'field'
   children: ReactNode
   'aria-label': string | undefined
 }) {
@@ -131,7 +143,14 @@ export function DateRangeButton({
       aria-expanded={open}
       onPointerDown={holdFocus}
       onClick={toggle}
-      className={className}
+      className={
+        look === 'field'
+          ? cn(
+              controlBox({ size: 'md', trigger: true }),
+              'pr-1 tabular-nums hover:bg-accent',
+            )
+          : dateButton({ look })
+      }
     >
       {children}
     </BaseButton>
@@ -160,14 +179,7 @@ export function DateRangeTrigger({
       aria-label={label === undefined ? undefined : label + ' ' + children}
       open={open}
       onOpen={onOpen}
-      className={
-        label === undefined
-          ? 'inline-flex h-control-md cursor-pointer items-center justify-center rounded-sm border border-border bg-card px-3 text-body font-medium text-foreground hover:bg-accent'
-          : cn(
-              controlBox({ size: 'md', trigger: true }),
-              'pr-1 tabular-nums hover:bg-accent',
-            )
-      }
+      look={label === undefined ? 'plain' : 'field'}
     >
       {label === undefined ? (
         children
@@ -790,13 +802,12 @@ export function DateRangePicker(props: DateRangePickerProps) {
           >
             <div className="flex gap-3">
               {props.presets && presets.length > 0 && (
-                <div
-                  role="group"
+                <fieldset
                   aria-label={props.presets.label}
                   className="flex w-28 shrink-0 flex-col gap-0.5 border-r border-border pr-3"
                 >
                   {presets.map(renderPreset)}
-                </div>
+                </fieldset>
               )}
               <div className="min-w-0 grow">
                 <div className={cn('grid gap-2', !single && 'grid-cols-2')}>

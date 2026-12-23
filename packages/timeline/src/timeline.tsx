@@ -90,7 +90,6 @@ import {
   nonWorkingSpans,
   todayLineX,
   totalTimelineWidth,
-  type TimelineScale,
 } from './scale'
 import { createRevealTracker } from './reveal'
 import {
@@ -1523,6 +1522,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     if (measured) startAtToday()
   }, [measured, scale, rangeKey])
   const openItem = props.rowKind === 'item' ? props.onOpen : undefined
+  const barColor = props.rowKind === 'item' ? props.barColor : undefined
   function openRow(id: string) {
     card.closeWithoutRestore()
     openItem?.(id)
@@ -1764,6 +1764,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
               {...common}
               row={row?.kind === 'lane' ? undefined : row}
               openItem={openItem && onOpenRow}
+              barColor={barColor}
               measureElement={
                 mode === 'timeline' || splitCollapsed
                   ? vertical.axis.measureElement

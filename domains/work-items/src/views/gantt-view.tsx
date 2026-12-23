@@ -6,7 +6,7 @@ import {
   type TimelineScale,
   type TimelineScheduleChange,
 } from '@aster/timeline'
-import { compareDates, Select, type CalendarDate } from '@aster/ui'
+import { compareDates, type CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
 import { fieldOf, useFieldTexts } from '../field-kinds'
@@ -15,18 +15,14 @@ import type { WorkItem } from '../types'
 import { useTypeLabel } from '../type-label'
 import { datesOf, datesValue, textOf } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
+import { monthsLater, periodAt, showsDay } from './chart-period'
+import { ChartToolbar } from './chart-toolbar'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
 import { useCount, useGridProps } from './grid-props'
 import { useTicks } from './ticks'
 
 const defaultWidth = 562
-const scales = ['day', 'week', 'month', 'quarter'] as const
-
-function month({ year, month }: CalendarDate, offset: number): CalendarDate {
-  const index = year * 12 + month - 1 + offset
-  return { year: Math.floor(index / 12), month: (index % 12) + 1, day: 1 }
-}
 
 // The months before and after today that each scale can show.
 function reach(scale: TimelineScale): readonly [number, number] {
@@ -106,7 +102,8 @@ function useBar({ schema, today, saves }: ViewContext) {
 }
 
 export default function GanttView({ context: props }: ViewProps) {
-  const { rows, opened, focusRef, locale, today, calendar, scale } = props
+  const { rows, opened, focusRef, locale, today, calendar, chart } = props
+  const { scale, period, barColor } = chart
   const t = useMessages()
   const columns = useColumns(props)
   const shared = useGridProps(props)
@@ -117,14 +114,12 @@ export default function GanttView({ context: props }: ViewProps) {
   const bar = useBar(props)
   const [width, setWidth] = useState(defaultWidth)
   const [before, after] = reach(scale)
+  const first = { ...today, day: 1 }
   const { schedule } = props.schema.roles
   const index = opened === undefined ? undefined : rows.locate(opened)
   const pane = t('gridItemsTitle')
-  const names = {
-    day: t('timelineScaleDay'),
-    week: t('timelineScaleWeek'),
-    month: t('timelineScaleMonth'),
-    quarter: t('timelineScaleQuarter'),
+  function showToday() {
+    if (period) props.onChartChange({ period: periodAt(period, today) })
   }
   function row(at: number): TimelineItemRow | undefined {
     const found = rows.row(at)
@@ -166,21 +161,18 @@ export default function GanttView({ context: props }: ViewProps) {
       mode="split"
       label={t('timelinePlanTitle')}
       toolbar={
-        <Select
-          size="sm"
-          label={t('itemsScale')}
-          labelHidden
-          options={scales.map((value) => ({ value, label: names[value] }))}
-          value={scale}
-          onValueChange={(next) => {
-            const chosen = scales.find((value) => value === next)
-            if (chosen) props.onScaleChange(chosen)
-          }}
+        <ChartToolbar
+          locale={locale}
+          today={today}
+          calendar={calendar}
+          chart={chart}
+          onChartChange={props.onChartChange}
         />
       }
+      barColor={barColor}
       scale={scale}
-      rangeStart={month(today, before)}
-      rangeEnd={month(today, after)}
+      rangeStart={period?.start ?? monthsLater(first, before)}
+      rangeEnd={period?.end ?? monthsLater(first, after)}
       today={today}
       calendar={calendar}
       rowCount={rows.rowCount}
@@ -200,6 +192,7 @@ export default function GanttView({ context: props }: ViewProps) {
       formatCount={useCount()}
       formatClusterTitle={(count) => t('timelineClusterTitle', { count })}
       todayLabel={t('timelineToday')}
+      onShowToday={period && !showsDay(period, today) ? showToday : undefined}
       emptyText={t(rows.rowCount === 0 ? 'itemsNone' : 'timelineEmpty')}
       grid={{
         ...shared,

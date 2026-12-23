@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CalendarDate } from './calendar'
 import { cn } from './cn'
 import {
@@ -7,6 +8,7 @@ import {
   type DateRangePresets,
 } from './date-range-picker'
 import { Glyph } from './glyph'
+import { useRequestedFocus } from './form-control'
 import { IconButton } from './icon-button'
 
 export type RangeControlProps = {
@@ -47,6 +49,9 @@ export function RangeControl({
       onChange(start && end ? { start, end } : undefined)
     },
   })
+  // The button that clears goes away with the dates.
+  const [cleared, setCleared] = useState<object>()
+  const trigger = useRequestedFocus<HTMLButtonElement>(cleared)
   function previous() {
     onStep(-1)
   }
@@ -54,10 +59,11 @@ export function RangeControl({
     onStep(1)
   }
   function clear() {
+    setCleared({})
     onChange(undefined)
   }
   return (
-    <div role="group" aria-label={props.label} className="flex items-center">
+    <fieldset aria-label={props.label} className="flex items-center">
       {value && (
         <IconButton
           icon="ChevronLeft"
@@ -66,16 +72,16 @@ export function RangeControl({
         />
       )}
       <DateRangeButton
+        attach={trigger}
         aria-label={props.label + ' ' + field.text}
         open={field.isOpen}
         onOpen={field.open}
-        className={cn(
-          'inline-flex h-control-sm shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-body font-medium tabular-nums hover:bg-accent',
-          field.empty ? 'text-muted-foreground' : 'text-foreground',
-        )}
+        look="toolbar"
       >
         <Glyph name="Calendar" size="sm" />
-        <span>{field.text}</span>
+        <span className={cn(field.empty && 'text-muted-foreground')}>
+          {field.text}
+        </span>
       </DateRangeButton>
       {value && (
         <>
@@ -84,6 +90,6 @@ export function RangeControl({
         </>
       )}
       {field.picker}
-    </div>
+    </fieldset>
   )
 }
