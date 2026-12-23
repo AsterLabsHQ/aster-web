@@ -317,15 +317,17 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const nextRef = useRef<HTMLButtonElement>(null)
   const dayRef = useRef<HTMLButtonElement>(null)
   const clearRef = useRef<HTMLButtonElement>(null)
-  const frame = useContext(chartFrame)
-  const chart = props.inChart === true ? frame : null
+  const context = useContext(chartFrame)
+  const chart = props.inChart === true ? context : null
+  const frame = chart?.frame
+  const pane = chart?.pane
   useLayoutEffect(
     () => () => {
-      const pane = chart?.current
-      // A press in the chart moves the focus there before this picker goes.
-      if (pane && !holdsFocus(pane)) markPaneFocus(pane, false)
+      // A press in the pane moves the focus there before this picker goes.
+      if (frame && !(pane && holdsFocus(pane)))
+        markPaneFocus(frame.current, false)
     },
-    [chart],
+    [frame, pane],
   )
   const messageId = useId()
   const {
@@ -429,7 +431,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
     onExit('outside')
   }
   function focusEditor() {
-    if (chart) markPaneFocus(chart.current, true)
+    if (frame) markPaneFocus(frame.current, true)
     props.onFocusEditor?.()
   }
   function beginComposition() {

@@ -878,7 +878,9 @@ export function TimelineFrame({
         className="relative w-full overflow-x-hidden overflow-y-auto"
       >
         <hoverScrollContext.Provider value={card.scrolled}>
-          <chartFrame.Provider value={frame}>{children}</chartFrame.Provider>
+          <chartFrame.Provider value={{ frame, pane: pane.node }}>
+            {children}
+          </chartFrame.Provider>
         </hoverScrollContext.Provider>
       </div>
       {emptyText !== undefined && (
@@ -1303,7 +1305,7 @@ export function TimelinePane({
   useHorizontalPanBridge(viewportNode, panStrip, true)
 
   const [hover, setHover] = useState<string>()
-  const frame = useContext(chartFrame)
+  const chart = useContext(chartFrame)
   const [focused, setFocused] = useState(false)
   const scrolled = useContext(hoverScrollContext)
   if (scrolled && hover !== undefined) setHover(undefined)
@@ -1312,7 +1314,7 @@ export function TimelinePane({
     onKey(event)
   }
   function blurPane() {
-    if (frame) markPaneFocus(frame.current, false)
+    if (chart) markPaneFocus(chart.frame.current, false)
     if (renderLinks) setFocused(false)
   }
   function focusPane(event: PointerEvent<HTMLTableElement>) {
@@ -1322,7 +1324,7 @@ export function TimelinePane({
   }
 
   function handleFocus(event: FocusEvent<HTMLTableElement>) {
-    if (frame) markPaneFocus(frame.current, true)
+    if (chart) markPaneFocus(chart.frame.current, true)
     if (event.target !== event.currentTarget) return
     setHover(undefined)
     if (renderLinks) setFocused(true)

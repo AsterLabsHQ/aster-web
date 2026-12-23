@@ -795,6 +795,7 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     visibleLower,
     visibleNonWorking,
     activeBar,
+    activeSource,
     mountedRows,
     gridRows,
     activeLaneRow,
@@ -1025,6 +1026,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     visibleLower,
     visibleNonWorking,
     activeBar,
+    activeSource,
     mountedRows,
     gridRows,
     activeLaneRow,
@@ -1331,7 +1333,8 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     return {
       key: revealKey(activeRow, activeBar?.id),
       row: activeRow,
-      loaded: rowKind === 'item' ? activeRow >= 0 : activeBar !== undefined,
+      loaded:
+        activeRow >= 0 && (rowKind === 'item' || activeSource !== undefined),
     }
   }
   const syncReveal = useEffectEvent(() => {
@@ -1479,7 +1482,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
   // Most of the first view shows what comes next.
   const startAtToday = useEffectEvent(() => {
-    if (props.startAtToday !== true || todayX === null) return
+    if (props.startAtToday !== true || todayX === null) {
+      revealTracker.follow()
+      return
+    }
     showToday(1 / 3, 'auto')
     // The first active bar would scroll the view away again.
     revealTracker.stay(revealTarget())

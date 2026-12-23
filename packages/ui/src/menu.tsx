@@ -2,6 +2,7 @@ import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
 import {
+  useId,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -263,10 +264,13 @@ export function MenuAction({
 }) {
   // Neither the focus nor a hint reaches a disabled item, so its reason is always visible.
   const detail = disabledReason ?? description
+  const id = useId()
   return (
     <BaseMenu.Item
       ref={ref}
       label={children}
+      aria-labelledby={detail === undefined ? undefined : id + '-name'}
+      aria-describedby={detail === undefined ? undefined : id + '-detail'}
       aria-current={current || undefined}
       disabled={disabled || disabledReason !== undefined}
       onClick={onSelect}
@@ -277,7 +281,9 @@ export function MenuAction({
         <span className="flex min-w-0 flex-1 flex-col py-1">
           <span className="flex items-center gap-2">
             {mark}
-            <span className="min-w-0">{children}</span>
+            <span id={id + '-name'} className="min-w-0">
+              {children}
+            </span>
             {current && (
               <span className="ml-auto inline-flex shrink-0">
                 <Check size="sm" />
@@ -285,7 +291,9 @@ export function MenuAction({
             )}
           </span>
           {detail !== undefined && (
-            <span className="text-caption">{detail}</span>
+            <span id={id + '-detail'} className="text-caption">
+              {detail}
+            </span>
           )}
         </span>
       ) : (

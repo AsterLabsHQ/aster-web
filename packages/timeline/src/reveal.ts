@@ -2,7 +2,7 @@ type Key = string | number
 type Target = {
   readonly key: Key
   readonly row: number
-  // The row and its bar have arrived.
+  // The row has arrived, with its bars if it has any.
   readonly loaded: boolean
 }
 
@@ -17,9 +17,14 @@ export function createRevealTracker() {
     key = handledKey
     pending = !ready
     canReveal = ready
+    waiting = undefined
   }
   return {
     mark,
+    // The view follows the active bar again.
+    follow() {
+      waiting = undefined
+    },
     // Keeps the view where it is, also when the first bar arrives later.
     stay({ key: handledKey, row, loaded }: Target) {
       mark(true, handledKey)
@@ -36,6 +41,7 @@ export function createRevealTracker() {
         pending = true
         canReveal = false
         key = nextKey
+        waiting = undefined
         return
       }
       // Shrinking the result clamps the cursor without a navigation request.
@@ -45,8 +51,9 @@ export function createRevealTracker() {
       key = nextKey
       const becameReady = !canReveal && ready
       if (targetChanged) {
+        // The first row of an empty chart becomes active on its own. Any other was chosen.
         const arrived =
-          waiting !== undefined && (waiting < 0 || waiting === row)
+          waiting !== undefined && (waiting < 0 ? row <= 0 : waiting === row)
         waiting = arrived && !loaded ? row : undefined
         if (arrived) pending = false
         else if (ready) {
@@ -55,9 +62,12 @@ export function createRevealTracker() {
         } else {
           pending = true
         }
-      } else if (becameReady && pending) {
-        pending = false
-        onReveal()
+      } else {
+        if (loaded) waiting = undefined
+        if (becameReady && pending) {
+          pending = false
+          onReveal()
+        }
       }
       canReveal = ready
     },

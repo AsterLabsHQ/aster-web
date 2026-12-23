@@ -10,7 +10,7 @@ import { schedulePicker } from './schedule'
 import type { TimelineBar, TimelineScheduling } from './types'
 
 export function SchedulePicker({
-  bar,
+  bar: current,
   anchor,
   scheduling,
   today,
@@ -27,6 +27,8 @@ export function SchedulePicker({
   onReveal: () => void
 }) {
   const { dates } = scheduling
+  // A change by somebody else is no edit of this person.
+  const [bar] = useState(current)
   const [start, setStart] = useState(formatCalendarDate(bar.start))
   const [end, setEnd] = useState(
     bar.milestone === true ? '' : formatCalendarDate(bar.end),

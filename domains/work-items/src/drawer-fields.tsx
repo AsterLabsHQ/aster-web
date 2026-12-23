@@ -140,15 +140,14 @@ function ScheduleEditor({
   const dates = useDateLabels(page.locale)
   const texts = useDateTexts(page.today)
   const [anchor, setAnchor] = useState<DateRangePickerProps['anchor']>(null)
-  const [draft, setDraft] = useState({
+  const [opened] = useState({
     start: start ? formatCalendarDate(start) : '',
     end: due ? formatCalendarDate(due) : '',
   })
+  const [draft, setDraft] = useState(opened)
   function finish(from: string, to: string) {
     const range = parseDateRange(from, to, dates.labels)
-    const changed =
-      from !== (start ? formatCalendarDate(start) : '') ||
-      to !== (due ? formatCalendarDate(due) : '')
+    const changed = from !== opened.start || to !== opened.end
     if (changed && range.error === undefined)
       onChange({ start: range.start, due: range.end })
     onClose()
