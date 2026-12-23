@@ -5,6 +5,8 @@ type Shown = {
   readonly range: string
   readonly start: CalendarDate
   readonly dayWidth: number
+  // Where the line of today is, if the range has it.
+  readonly todayX: number | null
 }
 
 // Remembers which days the chart showed, so another scale goes on around them.
@@ -14,6 +16,10 @@ export function createViewpoint() {
   return {
     keep(shown: Shown) {
       last = shown
+    },
+    // Nothing was shown before.
+    fresh() {
+      return last === undefined
     },
     forget() {
       last = undefined
@@ -29,13 +35,16 @@ export function createViewpoint() {
     },
     // The scroll position that leaves today where it stands. Without today in view, the
     // day in the middle stays. `undefined`: this is another range.
-    follow(now: Shown, offset: number, width: number, today: CalendarDate) {
+    follow(now: Shown, offset: number, width: number) {
       if (last?.range !== now.range) return undefined
-      const todayAt = diffDays(last.start, today) * last.dayWidth - offset
-      const place = todayAt >= 0 && todayAt <= width ? todayAt : width / 2
+      if (last.todayX !== null && now.todayX !== null) {
+        const place = last.todayX - offset
+        if (place >= 0 && place <= width) return now.todayX - place
+      }
+      const middle = width / 2
       const days =
-        (offset + place) / last.dayWidth + diffDays(now.start, last.start)
-      return days * now.dayWidth - place
+        (offset + middle) / last.dayWidth + diffDays(now.start, last.start)
+      return days * now.dayWidth - middle
     },
   }
 }

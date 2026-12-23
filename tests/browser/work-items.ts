@@ -621,11 +621,14 @@ async function charting(page: Page, book: string) {
   // Another scale leaves the days in view, here today.
   const now = page.locator('[data-timeline-today]').first()
   const { x } = await box(now)
+  async function stays(at: number) {
+    await expect
+      .poll(async () => Math.abs((await box(now)).x - at))
+      .toBeLessThan(2)
+  }
   await button(page, 'Zoom in').click()
   await expect(zoom).toHaveAttribute('aria-valuetext', 'Day')
-  await expect
-    .poll(async () => Math.abs((await box(now)).x - x))
-    .toBeLessThan(30)
+  await stays(x)
   await button(page, 'Zoom out').click()
   await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
   await button(page, 'Later dates').click()
@@ -660,6 +663,15 @@ async function charting(page: Page, book: string) {
   await page.keyboard.press('Escape')
   await button(page, 'Show all dates').click()
   await expect(button(page, 'Dates All dates')).toBeFocused()
+
+  // Also over several scales, one right after the other.
+  const { x: before } = await box(now)
+  await zoom.focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(zoom).toHaveAttribute('aria-valuetext', 'Quarter')
+  await stays(before)
 }
 
 export const workItemFlows = {

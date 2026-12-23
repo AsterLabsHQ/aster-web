@@ -1495,10 +1495,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
   function scrollToDays(offset: number, behavior: 'auto' | 'smooth') {
     const maxOffset = Math.max(0, canvasWidth - horizontalViewportWidth)
-    horizontal.axis.scrollToOffset(
-      Math.max(0, Math.min(maxOffset, Math.round(offset))),
-      behavior,
-    )
+    const target = Math.max(0, Math.min(maxOffset, Math.round(offset)))
+    // The next scale can come before the event of this scroll.
+    if (behavior === 'auto') horizontal.restorePosition({ offset: target })
+    else horizontal.axis.scrollToOffset(target, behavior)
   }
   function scrollToToday() {
     if (todayX === null) {
@@ -1515,6 +1515,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     range: props.rangeId ?? rangeKey,
     start: rangeStart,
     dayWidth,
+    todayX,
   }
   // Another scale goes on around the same days, another range starts over.
   const place = useEffectEvent(() => {
@@ -1522,7 +1523,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       shown,
       horizontal.offsets.getSnapshot(),
       horizontalViewportWidth,
-      props.today,
     )
     const asked = viewpoint.takeToday()
     if (kept !== undefined) {
@@ -1530,6 +1530,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       return
     }
     if (props.startAtToday !== true && !asked) {
+      if (!viewpoint.fresh()) scrollToDays(0, 'auto')
       revealTracker.follow()
       return
     }
