@@ -178,6 +178,7 @@ export function checkValue<Row>(
         !validDay(start) ||
         !validDay(end) ||
         (start && end && compareDates(start, end) > 0) ||
+        (edit.single === true && end !== undefined) ||
         (!start && !end && !canClear(edit))
       )
         return

@@ -1,3 +1,4 @@
+import type { CalendarDate } from '@aster/ui'
 import { maxColumns, maxCells, maxLength } from './worker/limits'
 import type { Cell } from './navigation'
 import type { CellRange, RangeSource } from './range'
@@ -48,6 +49,10 @@ function personValue({ memberId, name, agent }: GridPerson) {
   return { memberId, name, agent }
 }
 
+function day(date: CalendarDate | undefined) {
+  return date && { year: date.year, month: date.month, day: date.day }
+}
+
 function copyCell<Row>(column: GridColumn<Row>, row: Row): ClipboardCell {
   const text = column.copyText
     ? column.copyText(row)
@@ -59,6 +64,11 @@ function copyCell<Row>(column: GridColumn<Row>, row: Row): ClipboardCell {
       return { text, value: edit.value(row).map(personValue) }
     const person = edit.value(row)
     return { text, value: person && personValue(person) }
+  }
+  // Only what a paste reads back.
+  if (edit.kind === 'dateRange') {
+    const { start, end } = edit.value(row)
+    return { text, value: { start: day(start), end: day(end) } }
   }
   return { text, value: edit.value(row) }
 }

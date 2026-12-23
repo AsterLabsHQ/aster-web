@@ -403,16 +403,16 @@ export function DateRangePicker(props: DateRangePickerProps) {
   }
   function choose(date: CalendarDate, enter: boolean) {
     const text = formatCalendarDate(date)
+    setCursor(date)
+    setFocusRequest({ ...date })
+    setHover(undefined)
+    setPreviewing(false)
     if (single) {
       onChange(text, '', true)
       return
     }
     const a = editingStart ? text : startText
     const b = editingStart ? endText : text
-    setCursor(date)
-    setFocusRequest({ ...date })
-    setHover(undefined)
-    setPreviewing(false)
     setEditingStart(false)
     onChange(
       a,

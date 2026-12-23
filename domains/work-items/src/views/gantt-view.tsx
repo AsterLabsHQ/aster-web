@@ -9,9 +9,11 @@ import {
 import { compareDates, Select, type CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
-import { toPerson, usePersonOf } from '../people'
+import { fieldOf, useFieldTexts } from '../field-kinds'
+import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
 import { useTypeLabel } from '../type-label'
+import { datesOf, datesValue, textOf } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
@@ -46,14 +48,19 @@ function useBar({ schema, today, saves }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
   const typeLabel = useTypeLabel()
-  const personOf = usePersonOf(schema.people)
+  const schedule = fieldOf(schema, schema.roles.schedule)
+  const editable = schedule !== undefined && schedule.readOnly !== true
+  const { amount } = useFieldTexts()
+  const ownerOf = useOwnerOf(schema)
+  const estimated = fieldOf(schema, schema.roles.estimate)
   return (
     item: WorkItem,
     start: CalendarDate,
     due: CalendarDate,
   ): TimelineBar => {
-    const { id, title, type, estimate } = item
-    const person = personOf(item.owner)
+    const { id, title, type } = item
+    const person = ownerOf(item)
+    const estimate = textOf(item, estimated?.id)
     const status = schema.statuses.find(({ id }) => id === item.status)
     const [from, to] = [texts.date(start), texts.date(due)]
     const label = typeLabel(type)
@@ -69,9 +76,9 @@ function useBar({ schema, today, saves }: ViewContext) {
       owner: person ? toPerson(person) : { name: t('boardUnassigned') },
       estimateLabel: t('timelineCardEstimate'),
       estimate:
-        estimate === undefined
+        estimated === undefined || estimate === ''
           ? t('gridBlank')
-          : t('itemsHours', { hours: estimate }),
+          : amount(estimated, estimate),
       scheduleLabel: t('timelineCardSchedule'),
       schedule: texts.range(start, due),
       predecessorsLabel: t('timelinePredecessors'),
@@ -89,7 +96,7 @@ function useBar({ schema, today, saves }: ViewContext) {
       typeHue: 'gray' as const,
       start,
       end: due,
-      editable: saves.state(id, 'schedule') !== 'pending',
+      editable: editable && saves.state(id, schedule.id) !== 'pending',
       accessibleName: t('timelineBarName', { title, start: from, end: to }),
       accessibleDescription: description,
       detail,
@@ -103,13 +110,14 @@ export default function GanttView({ context: props }: ViewProps) {
   const t = useMessages()
   const columns = useColumns(props)
   const shared = useGridProps(props)
-  const editing = useEditing(props.saves)
+  const editing = useEditing(props)
   const dates = useDateLabels(locale)
   const texts = useDateTexts(today)
   const ticks = useTicks(texts)
   const bar = useBar(props)
   const [width, setWidth] = useState(defaultWidth)
   const [before, after] = reach(scale)
+  const { schedule } = props.schema.roles
   const index = opened === undefined ? undefined : rows.locate(opened)
   const pane = t('gridItemsTitle')
   const names = {
@@ -123,9 +131,10 @@ export default function GanttView({ context: props }: ViewProps) {
     if (!found) return undefined
     const { id } = found
     if (found.kind === 'group') return { kind: 'group', id, label: found.label }
-    const { title, start, due } = found.row
+    const { title } = found.row
+    const { start, end } = datesOf(found.row, schedule)
     // One date alone makes a bar of one day.
-    const [from, to] = [start ?? due, due ?? start]
+    const [from, to] = [start ?? end, end ?? start]
     return {
       kind: 'item',
       id,
@@ -138,9 +147,15 @@ export default function GanttView({ context: props }: ViewProps) {
     }
   }
   function move({ barId, start, end }: TimelineScheduleChange) {
+    if (schedule === undefined) return
     void props.saves.save(
-      [{ id: barId, field: 'schedule' }],
-      [{ id: barId, patch: { start, due: end } }],
+      [{ id: barId, field: schedule }],
+      [
+        {
+          id: barId,
+          patch: { values: new Map([[schedule, datesValue({ start, end })]]) },
+        },
+      ],
     )
   }
   return (

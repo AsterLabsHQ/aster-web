@@ -1,0 +1,22 @@
+import type { WorkItemFieldType } from './types'
+
+type Unit = Extract<WorkItemFieldType, { kind: 'number' }>['unit']
+
+const hours = /^\d{1,4}(?:\.\d{1,2})?$/
+const percent = /^(?:100(?:\.0{1,2})?|\d{1,2}(?:\.\d{1,2})?)$/
+const number = /^-?\d{1,15}(?:\.\d{1,6})?$/
+
+export function isAmount(value: string, unit: Unit) {
+  switch (unit) {
+    case 'hours':
+      return hours.test(value)
+    case 'percent':
+      return percent.test(value)
+    case undefined:
+      return number.test(value)
+  }
+}
+
+export function isWebAddress(value: string) {
+  return /^https?:\/\/[^\s/?#\\:@[\]]+(?::\d+)?(?:[/?#]\S*)?$/i.test(value)
+}

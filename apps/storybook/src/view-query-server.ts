@@ -16,6 +16,8 @@ import type {
   ViewSort,
 } from '@aster/view-query'
 
+type Value = string | readonly string[] | CalendarDate
+
 export type WorkItem = {
   readonly id: string
   readonly key: string
@@ -27,6 +29,8 @@ export type WorkItem = {
   readonly due?: CalendarDate | undefined
   readonly estimate?: string | undefined
   readonly labels: readonly string[]
+  // The fields that only some types of work item have.
+  readonly other?: ReadonlyMap<string, Value> | undefined
 }
 
 type Context = {
@@ -63,7 +67,7 @@ function compareDecimals(a: string, b: string) {
   )
 }
 
-function cell(row: WorkItem, field: string) {
+export function cell(row: WorkItem, field: string): Value | undefined {
   switch (field) {
     case 'key':
       return row.key
@@ -83,6 +87,8 @@ function cell(row: WorkItem, field: string) {
       return row.estimate
     case 'labels':
       return row.labels
+    default:
+      return row.other?.get(field)
   }
 }
 
@@ -246,10 +252,19 @@ export function requestPeople(
 }
 
 type Entry = { readonly id: string; readonly label: string }
+// What the server knows about a field that only some types have.
+export type OtherField =
+  | { readonly kind: 'number' }
+  | {
+      readonly kind: 'options'
+      readonly multiple: boolean
+      readonly choices: readonly Entry[]
+    }
 type Ordering = {
   readonly statuses: readonly Entry[]
   readonly priorities?: readonly Entry[]
   readonly labels: readonly Entry[]
+  readonly other?: ReadonlyMap<string, OtherField> | undefined
   readonly people: readonly Entry[]
   readonly locale: string
   readonly blank: string
@@ -270,6 +285,10 @@ function ranking(id: string, order: Ordering) {
       return order.priorities
     case 'labels':
       return order.labels
+    default: {
+      const other = order.other?.get(id)
+      return other?.kind === 'options' ? other.choices : undefined
+    }
   }
 }
 
@@ -301,7 +320,8 @@ function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
       y = cell(b, fieldId)
     if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y))
     if (
-      fieldId === 'estimate' &&
+      (fieldId === 'estimate' ||
+        order.other?.get(fieldId)?.kind === 'number') &&
       typeof x === 'string' &&
       typeof y === 'string'
     ) {
@@ -428,7 +448,11 @@ function changeGroup(
 ): WorkItem {
   if (field === 'status') return { ...row, status: [id] }
   if (field === 'priority') return { ...row, priority: first?.priority ?? [id] }
-  if (!first) throw Error('BOARD_GROUP_MISSING')
+  if (!first) {
+    if (['owner', 'labels', 'title', 'estimate', 'due'].includes(field))
+      throw Error('BOARD_GROUP_MISSING')
+    return { ...row, other: new Map(row.other).set(field, [id]) }
+  }
   switch (field) {
     case 'owner':
       return { ...row, owner: first.owner }
@@ -440,8 +464,13 @@ function changeGroup(
       return { ...row, estimate: first.estimate }
     case 'due':
       return { ...row, due: first.due }
-    default:
-      throw Error('BOARD_GROUP_UNKNOWN')
+    default: {
+      const value = cell(first, field)
+      const other = new Map(row.other)
+      if (value === undefined) other.delete(field)
+      else other.set(field, value)
+      return { ...row, other }
+    }
   }
 }
 
@@ -475,23 +504,16 @@ function boardGroups(
   const groups = groupRows(items, field, context)
   const values = new Map<string, { title: string; members: WorkItem[] }>()
   // A column stays when it has no items.
-  const fixed =
-    field === 'status'
-      ? context.statuses
-      : field === 'priority'
-        ? context.priorities
-        : []
+  const other = context.other?.get(field)
+  const several =
+    field === 'labels' || (other?.kind === 'options' && other.multiple)
+  const fixed = several ? undefined : ranking(field, context)
   for (const { id, label } of fixed ?? [])
     values.set(id, { title: label, members: [] })
   for (const [key, { first, members }] of groups) {
-    const id =
-      field === 'owner'
-        ? (first.owner[0] ?? key)
-        : field === 'status'
-          ? (first.status[0] ?? key)
-          : field === 'priority'
-            ? (first.priority?.[0] ?? key)
-            : key
+    const value = cell(first, field)
+    const single = fixed !== undefined || field === 'owner'
+    const id = single && Array.isArray(value) ? String(value[0] ?? key) : key
     values.set(id, { title: describe(first, field, context), members })
   }
   return values
@@ -548,7 +570,19 @@ export function boardResult(
   function unavailable(id: string) {
     return laneField === 'owner' && id === 'drew'
   }
-  function move({ cardIds, to, place }: BoardMove) {
+  // The row with the values of a column and a lane.
+  function place(row: WorkItem, { columnId, laneId }: Partial<BoardList>) {
+    const first = (all: typeof groups | undefined, id: string) =>
+      all?.get(id)?.members[0]
+    const next =
+      columnId === undefined
+        ? row
+        : changeGroup(row, field, columnId, first(groups, columnId))
+    return laneId === undefined || laneField === undefined
+      ? next
+      : changeGroup(next, laneField, laneId, first(laneGroups, laneId))
+  }
+  function move({ cardIds, to, place: position }: BoardMove) {
     const { columnId, laneId } = to
     const column = groups.get(columnId)
     const lane = laneId === undefined ? undefined : laneGroups?.get(laneId)
@@ -567,15 +601,18 @@ export function boardResult(
         row.status[0] !== columnId
       )
         return 'reviewer'
-      let next = changeGroup(row, field, columnId, column.members[0])
-      if (lane && laneField !== undefined && laneId !== undefined) {
-        if (unavailable(laneId) && row.owner[0] !== laneId) return 'unavailable'
-        next = changeGroup(next, laneField, laneId, lane.members[0])
-      }
-      moved.push(next)
+      if (
+        laneId !== undefined &&
+        unavailable(laneId) &&
+        row.owner[0] !== laneId
+      )
+        return 'unavailable'
+      moved.push(place(row, to))
       source.delete(id)
     }
-    return placeCards([...source.values()], moved, place, target) ?? 'changed'
+    return (
+      placeCards([...source.values()], moved, position, target) ?? 'changed'
+    )
   }
   return {
     field,
@@ -583,6 +620,7 @@ export function boardResult(
     columns,
     lanes,
     read,
+    place,
     move,
     async targets(
       errors: { forbidden: string; unavailable: string },

@@ -26,7 +26,7 @@ import { useState } from 'react'
 import { CommentForm, Feed } from './comments'
 import { useDateTexts } from './dates'
 import { WorkItemFields } from './drawer-fields'
-import { toPerson, usePersonOf } from './people'
+import { toPerson, useOwnerOf } from './people'
 import { useTypeLabel } from './type-label'
 import { useViewLabels } from './view-labels'
 import type {
@@ -35,6 +35,7 @@ import type {
   WorkItemsSource,
 } from './types'
 import type { Saves } from './use-saves'
+import { datesOf } from './values'
 
 type Page = Pick<WorkItemsSource, 'schema' | 'today' | 'calendar' | 'locale'> &
   Pick<WorkItemsPageProps, 'space' | 'title'> & { readonly saves: Saves }
@@ -51,7 +52,9 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
     setChosen(workflow.current)
   }
   const node = workflow.nodes.find(({ id }) => id === chosen)
-  const person = usePersonOf(page.schema.people)(item.owner)
+  const person = useOwnerOf(page.schema)(item)
+  const { owner, schedule } = page.schema.roles
+  const { end } = datesOf(item, schedule)
   if (!node) return null
   const active = node.state === 'active'
   return (
@@ -82,17 +85,21 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
         }
       >
         <FieldList columns={2}>
-          <Field label={t('gridOwner')} emptyText={t('formEmpty')}>
-            <NodeOwners
-              owners={
-                person ? [{ id: person.id, person: toPerson(person) }] : []
-              }
-              emptyText={t('boardUnassigned')}
-            />
-          </Field>
-          <Field label={t('flowDue')} emptyText={t('formEmpty')}>
-            {item.due && texts.date(item.due)}
-          </Field>
+          {owner !== undefined && (
+            <Field label={t('gridOwner')} emptyText={t('formEmpty')}>
+              <NodeOwners
+                owners={
+                  person ? [{ id: person.id, person: toPerson(person) }] : []
+                }
+                emptyText={t('boardUnassigned')}
+              />
+            </Field>
+          )}
+          {schedule !== undefined && (
+            <Field label={t('flowDue')} emptyText={t('formEmpty')}>
+              {end && texts.date(end)}
+            </Field>
+          )}
         </FieldList>
       </NodeCard>
     </NodeFlow>

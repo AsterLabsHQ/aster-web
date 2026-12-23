@@ -1,217 +1,100 @@
 import type { GridOptionChoice } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import {
-  DateAnchor,
-  DateRangePicker,
   Field,
   FieldList,
-  GridValue,
   Inline,
   ItemSection,
   SearchSelect,
   Tag,
   TextEdit,
-  formatCalendarDate,
-  parseDateRange,
-  useChoiceSearch,
-  type Choice,
-  type DateRangePickerProps,
+  TextLink,
   type FieldProps,
 } from '@aster/ui'
-import type { PersonChoice } from '@aster/view-query'
 import { useState, type ReactNode } from 'react'
 import { PersonAvatar } from './comments'
-import { useDateLabels, useDateTexts } from './dates'
-import { isEstimate } from './estimate'
+import { useDateTexts } from './dates'
+import {
+  DatesEditor,
+  OptionsEditor,
+  PeopleEditor,
+  PersonEditor,
+  toChoice,
+  type EditorPage,
+} from './field-editors'
+import { useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
   WorkItem,
   WorkItemChange,
-  WorkItemPeople,
+  WorkItemField,
   WorkItemsSource,
+  WorkItemValue,
 } from './types'
 import type { Saves } from './use-saves'
+import { datesOf, flagOf, idsOf, idsValue, textOf, textValue } from './values'
 
-type Page = Pick<
-  WorkItemsSource,
-  'schema' | 'today' | 'calendar' | 'locale'
-> & { readonly saves: Saves }
+type Page = EditorPage &
+  Pick<WorkItemsSource, 'schema'> & { readonly saves: Saves }
 
-function toChoice(choice: GridOptionChoice): Choice {
-  return { kind: 'option', ...choice }
-}
-
-function matches(people: readonly PersonChoice[]): readonly Choice[] {
-  return people
-}
-
-// Closing saves the choices, as in a table cell.
-function LabelsEditor({
-  choices,
-  value,
-  onChange,
-  onOpenChange,
-}: {
-  choices: readonly GridOptionChoice[]
-  value: readonly GridOptionChoice[]
-  onChange: (ids: readonly string[]) => void
-  onOpenChange: (open: boolean) => void
-}) {
-  const t = useMessages()
-  const { labels } = usePickerLabels()
-  // A change by somebody else is no edit of this person.
-  const [start] = useState(value)
-  const [draft, setDraft] = useState(() => value.map(toChoice))
-  function changeOpen(open: boolean) {
-    const ids = draft.map(({ id }) => id)
-    if (
-      !open &&
-      (ids.length !== start.length || start.some(({ id }) => !ids.includes(id)))
-    )
-      onChange(ids)
-    onOpenChange(open)
+// Short values stand in two columns.
+function isShort({ type }: WorkItemField) {
+  switch (type.kind) {
+    case 'number':
+    case 'date':
+    case 'flag':
+      return true
+    case 'options':
+    case 'person':
+      return !type.multiple
+    case 'text':
+    case 'dateRange':
+      return false
   }
-  return (
-    <SearchSelect
-      defaultOpen
-      onOpenChange={changeOpen}
-      multiple
-      label={t('gridTags')}
-      labelHidden
-      placeholder={t('formEmpty')}
-      items={choices.map(toChoice)}
-      labels={labels}
-      value={draft}
-      onValueChange={(next) => {
-        setDraft([...next])
-      }}
-      allowClear
-    />
-  )
 }
 
-function OwnerEditor({
-  people,
-  value,
-  onChange,
-  onOpenChange,
-}: {
-  people: WorkItemPeople
-  value: PersonChoice | undefined
-  onChange: (id: string | undefined) => void
-  onOpenChange: (open: boolean) => void
-}) {
-  const t = useMessages()
-  const { directory } = usePickerLabels()
-  const [query, setQuery] = useState('')
-  const { items, phase } = useChoiceSearch(query, people.search, matches)
-  return (
-    <SearchSelect
-      defaultOpen
-      onOpenChange={onOpenChange}
-      label={t('gridOwner')}
-      labelHidden
-      placeholder={t('formEmpty')}
-      items={items}
-      labels={directory}
-      search={{ query, onQueryChange: setQuery, phase }}
-      value={value ?? null}
-      onValueChange={(choice) => {
-        onChange(choice?.id)
-      }}
-      allowClear
-    />
-  )
+function isLong({ type }: WorkItemField) {
+  return type.kind === 'text' && type.format === 'paragraphs'
 }
 
-function ScheduleEditor({
-  page,
-  item: { start, due },
-  onChange,
-  onClose,
-}: {
-  page: Page
-  item: WorkItem
-  onChange: (patch: WorkItemChange['patch']) => void
-  onClose: () => void
-}) {
-  const t = useMessages()
-  const dates = useDateLabels(page.locale)
-  const texts = useDateTexts(page.today)
-  const [anchor, setAnchor] = useState<DateRangePickerProps['anchor']>(null)
-  const [opened] = useState({
-    start: start ? formatCalendarDate(start) : '',
-    end: due ? formatCalendarDate(due) : '',
-  })
-  const [draft, setDraft] = useState(opened)
-  function finish(from: string, to: string) {
-    const range = parseDateRange(from, to, dates.labels)
-    const changed = from !== opened.start || to !== opened.end
-    if (changed && range.error === undefined)
-      onChange({ start: range.start, due: range.end })
-    onClose()
-  }
-  return (
-    <>
-      <DateAnchor attach={setAnchor}>
-        <GridValue tone="date">{texts.range(start, due)}</GridValue>
-      </DateAnchor>
-      {anchor && (
-        <DateRangePicker
-          anchor={anchor}
-          label={t('gridSchedule')}
-          locale={dates.locale}
-          weekStartsOn={dates.weekStartsOn}
-          today={page.today}
-          calendar={page.calendar}
-          labels={dates.labels}
-          startText={draft.start}
-          endText={draft.end}
-          returnFocus
-          commitOnPick
-          onChange={(from, to, commit) => {
-            setDraft({ start: from, end: to })
-            if (commit) finish(from, to)
-          }}
-          onExit={(reason) => {
-            if (reason === 'escape') onClose()
-            else finish(draft.start, draft.end)
-          }}
-        />
-      )}
-    </>
-  )
+function isLink({ type }: WorkItemField) {
+  return type.kind === 'text' && type.format === 'link'
 }
 
-type FieldId =
-  | 'status'
-  | 'priority'
-  | 'owner'
-  | 'schedule'
-  | 'estimate'
-  | 'labels'
-  | 'description'
+function Tags({ options }: { options: readonly GridOptionChoice[] }) {
+  return (
+    <Inline className="items-center gap-1">
+      {options.map(({ id, hue, label, variant }) => (
+        <Tag key={id} hue={hue} variant={variant}>
+          {label}
+        </Tag>
+      ))}
+    </Inline>
+  )
+}
 
 export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
+  const { flags, amount, validate } = useFieldTexts()
   const { labels: picker } = usePickerLabels()
-  const { statuses, priorities, labels, people } = page.schema
-  const [active, setActive] = useState<FieldId>()
+  const { statuses, fields, people } = page.schema
+  const personOf = usePersonOf(people)
+  const [active, setActive] = useState<string>()
   const { save, state } = page.saves
   const empty = t('formEmpty')
   const status = statuses.find(({ id }) => id === item.status)
-  const priority = priorities.find(({ id }) => id === item.priority)
-  const owner = usePersonOf(people)(item.owner)
-  const tags = labels.filter(({ id }) => item.labels.includes(id))
-  function send(field: FieldId, patch: WorkItemChange['patch']) {
+  function send(field: string, patch: WorkItemChange['patch']) {
     void save([{ id: item.id, field }], [{ id: item.id, patch }])
+  }
+  function changeStatus(id: string | undefined) {
+    if (id !== undefined) send('status', { status: id })
   }
   function close(open: boolean) {
     if (!open) setActive(undefined)
   }
-  function progress(field: FieldId): FieldProps['status'] {
+  function progress(field: string): FieldProps['status'] {
     const saved = state(item.id, field)
     if (saved === undefined) return undefined
     return saved === 'pending'
@@ -219,12 +102,12 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
       : { kind: 'error', text: saved.error }
   }
   function edit(
-    field: FieldId,
+    field: string,
     label: string,
     editor: ReactNode,
   ): NonNullable<FieldProps['edit']> {
     return {
-      label: t('formEdit', { field: label.toLowerCase() }),
+      label: t('formEdit', { field: label }),
       editing: active === field,
       onEditingChange: (editing) => {
         setActive(editing ? field : undefined)
@@ -232,42 +115,17 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
       editor,
     }
   }
-  function text(
-    field: FieldId,
-    label: string,
-    value: string,
-    patchOf: (value: string) => WorkItemChange['patch'],
-    validate?: (value: string) => string | undefined,
-  ) {
-    return edit(
-      field,
-      label,
-      <TextEdit
-        multiline={field === 'description'}
-        label={label}
-        value={value}
-        validate={validate}
-        onCommit={(next) => {
-          send(field, patchOf(next))
-        }}
-        onClose={() => {
-          setActive(undefined)
-        }}
-      />,
-    )
-  }
   function single(
-    field: 'status' | 'priority',
     label: string,
     choices: readonly GridOptionChoice[],
     value: GridOptionChoice | undefined,
     allowClear: boolean,
+    onChange: (id: string | undefined) => void,
   ) {
-    return edit(
-      field,
-      label,
+    return (
       <SearchSelect
         defaultOpen
+        restoreFocus={false}
         onOpenChange={close}
         label={label}
         labelHidden
@@ -276,16 +134,188 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
         labels={picker}
         value={value ? toChoice(value) : null}
         onValueChange={(choice) => {
-          if (choice || field === 'priority')
-            send(
-              field,
-              choice && field === 'status'
-                ? { status: choice.id }
-                : { priority: choice?.id },
-            )
+          if ((choice || allowClear) && choice?.id !== value?.id)
+            onChange(choice?.id)
         }}
         allowClear={allowClear}
-      />,
+      />
+    )
+  }
+  function content(field: WorkItemField): {
+    readonly shown: ReactNode
+    readonly editor: ReactNode
+  } {
+    const { id, name, type, required } = field
+    const allowClear = required !== true
+    const shared = {
+      label: name,
+      allowClear,
+      onChange: (value: WorkItemValue | undefined) => {
+        send(id, { values: new Map([[id, value]]) })
+      },
+      onOpenChange: close,
+    }
+    switch (type.kind) {
+      case 'text':
+      case 'number': {
+        const value = textOf(item, id)
+        return {
+          shown:
+            value === '' ? undefined : isLink(field) ? (
+              <TextLink href={value}>{value}</TextLink>
+            ) : (
+              amount(field, value)
+            ),
+          editor: (
+            <TextEdit
+              multiline={isLong(field)}
+              label={name}
+              value={value}
+              validate={validate(field)}
+              onCommit={(next) => {
+                // Only a long text may begin with a space.
+                const text = next.trim()
+                const kept = text !== '' && isLong(field) ? next : text
+                if (kept !== value) shared.onChange(textValue(kept))
+              }}
+              onClose={() => {
+                setActive(undefined)
+              }}
+            />
+          ),
+        }
+      }
+      case 'options': {
+        const ids = idsOf(item, id)
+        const chosen = type.options.filter((one) => ids.includes(one.id))
+        return {
+          shown: chosen.length > 0 ? <Tags options={chosen} /> : undefined,
+          editor: type.multiple ? (
+            <OptionsEditor
+              label={name}
+              allowClear={allowClear}
+              choices={type.options}
+              value={chosen}
+              onChange={shared.onChange}
+              onOpenChange={close}
+            />
+          ) : (
+            single(name, type.options, chosen[0], allowClear, (choice) => {
+              shared.onChange(idsValue(choice === undefined ? [] : [choice]))
+            })
+          ),
+        }
+      }
+      case 'person': {
+        const found = idsOf(item, id).flatMap((one) => personOf(one) ?? [])
+        return {
+          shown:
+            found.length > 0 ? (
+              <Inline className="items-center gap-2">
+                {found.map((person) => (
+                  <Inline key={person.id} className="items-center gap-1">
+                    <PersonAvatar person={person} />
+                    {person.label}
+                  </Inline>
+                ))}
+              </Inline>
+            ) : undefined,
+          editor: type.multiple ? (
+            <PeopleEditor
+              label={name}
+              allowClear={allowClear}
+              people={people}
+              value={found}
+              onChange={shared.onChange}
+              onOpenChange={close}
+            />
+          ) : (
+            <PersonEditor
+              label={name}
+              allowClear={allowClear}
+              people={people}
+              value={found[0]}
+              onChange={shared.onChange}
+              onOpenChange={close}
+            />
+          ),
+        }
+      }
+      case 'date':
+      case 'dateRange': {
+        const dates = datesOf(item, id)
+        const { start, end } = dates
+        const text =
+          type.kind === 'dateRange'
+            ? texts.range(start, end)
+            : start
+              ? texts.date(start)
+              : empty
+        return {
+          shown: (start ?? end) && text,
+          editor: (
+            <DatesEditor
+              page={page}
+              label={name}
+              single={type.kind === 'date'}
+              allowClear={allowClear}
+              value={dates}
+              onChange={shared.onChange}
+              onClose={() => {
+                setActive(undefined)
+              }}
+            >
+              {text}
+            </DatesEditor>
+          ),
+        }
+      }
+      case 'flag': {
+        const on = flagOf(item, id)
+        const choice = on === undefined ? undefined : on ? flags.on : flags.off
+        return {
+          shown: choice?.label,
+          editor: single(
+            name,
+            [flags.on, flags.off],
+            choice,
+            allowClear,
+            (next) => {
+              shared.onChange(
+                next === undefined
+                  ? undefined
+                  : { kind: 'flag', on: next === flags.on.id },
+              )
+            },
+          ),
+        }
+      }
+    }
+  }
+  function show(field: WorkItemField) {
+    const { id, name, readOnly } = field
+    const { shown, editor } = content(field)
+    const common = {
+      label: name,
+      emptyText: empty,
+      status: progress(id),
+      edit:
+        readOnly === true
+          ? undefined
+          : {
+              ...edit(id, name, editor),
+              // A press on a link opens the link.
+              via: isLink(field) ? ('button' as const) : ('value' as const),
+            },
+    }
+    return isLong(field) ? (
+      <Field key={id} {...common} multiline>
+        {textOf(item, id)}
+      </Field>
+    ) : (
+      <Field key={id} {...common}>
+        {shown}
+      </Field>
     )
   }
   return (
@@ -295,7 +325,11 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
           label={t('gridStatus')}
           emptyText={empty}
           status={progress('status')}
-          edit={single('status', t('gridStatus'), statuses, status, false)}
+          edit={edit(
+            'status',
+            t('gridStatus'),
+            single(t('gridStatus'), statuses, status, false, changeStatus),
+          )}
         >
           {status && (
             <Tag hue={status.hue} variant={status.variant}>
@@ -303,126 +337,10 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
             </Tag>
           )}
         </Field>
-        <Field
-          label={t('gridPriority')}
-          emptyText={empty}
-          status={progress('priority')}
-          edit={single(
-            'priority',
-            t('gridPriority'),
-            priorities,
-            priority,
-            true,
-          )}
-        >
-          {priority && <Tag hue={priority.hue}>{priority.label}</Tag>}
-        </Field>
-        <Field
-          label={t('gridOwner')}
-          emptyText={empty}
-          status={progress('owner')}
-          edit={edit(
-            'owner',
-            t('gridOwner'),
-            <OwnerEditor
-              people={people}
-              value={owner}
-              onOpenChange={close}
-              onChange={(id) => {
-                send('owner', { owner: id })
-              }}
-            />,
-          )}
-        >
-          {owner && (
-            <Inline className="items-center gap-1">
-              <PersonAvatar person={owner} />
-              {owner.label}
-            </Inline>
-          )}
-        </Field>
-        <Field
-          label={t('gridEstimate')}
-          emptyText={empty}
-          status={progress('estimate')}
-          edit={text(
-            'estimate',
-            t('gridEstimate'),
-            item.estimate ?? '',
-            (estimate) => ({
-              estimate: estimate === '' ? undefined : estimate,
-            }),
-            (value) =>
-              isEstimate(value) ? undefined : t('itemsEstimateInvalid'),
-          )}
-        >
-          {item.estimate !== undefined &&
-            t('itemsHours', { hours: item.estimate })}
-        </Field>
+        {fields.filter(isShort).map(show)}
       </FieldList>
       <FieldList>
-        <Field
-          label={t('gridSchedule')}
-          emptyText={empty}
-          status={progress('schedule')}
-          edit={edit(
-            'schedule',
-            t('gridSchedule'),
-            <ScheduleEditor
-              page={page}
-              item={item}
-              onChange={(patch) => {
-                send('schedule', patch)
-              }}
-              onClose={() => {
-                setActive(undefined)
-              }}
-            />,
-          )}
-        >
-          {(item.start ?? item.due) && texts.range(item.start, item.due)}
-        </Field>
-        <Field
-          label={t('gridTags')}
-          emptyText={empty}
-          status={progress('labels')}
-          edit={edit(
-            'labels',
-            t('gridTags'),
-            <LabelsEditor
-              choices={labels}
-              value={tags}
-              onOpenChange={close}
-              onChange={(ids) => {
-                send('labels', { labels: ids })
-              }}
-            />,
-          )}
-        >
-          {tags.length > 0 && (
-            <Inline className="items-center gap-1">
-              {tags.map(({ id, hue, label }) => (
-                <Tag key={id} hue={hue}>
-                  {label}
-                </Tag>
-              ))}
-            </Inline>
-          )}
-        </Field>
-        <Field
-          multiline
-          label={t('formDescription')}
-          emptyText={empty}
-          status={progress('description')}
-          edit={text(
-            'description',
-            t('formDescription'),
-            item.description,
-            (description) => ({ description }),
-          )}
-        >
-          {item.description}
-        </Field>
+        {fields.filter((field) => !isShort(field)).map(show)}
       </FieldList>
     </ItemSection>
   )

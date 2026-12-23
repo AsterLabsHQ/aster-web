@@ -65,7 +65,7 @@
     "I18N-LITERAL <CredentialField kind='login'/>": "<CredentialField kind=^'Save'/>"
   },
   "domains/work-items/src/drawer-fields.tsx": {
-    "I18N-LITERAL <Field status={progress('estimate')}/>": "<Field status={progress(^'Save')}/>"
+    "I18N-LITERAL <Field status={progress('status')}/>": "<Field status={progress(^'Save')}/>"
   },
   "domains/work-items/src/view-loader.tsx": {
     "I18N-LITERAL <EmptyState action={{label,onClick:()=>{move()}}}/>": [

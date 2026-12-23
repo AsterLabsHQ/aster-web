@@ -9,7 +9,9 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
+import { fieldOf } from '../field-kinds'
 import { useAnswer } from '../use-saves'
+import { idsValue } from '../values'
 import type { ViewContext } from '../view-props'
 
 function same(a: GridSelection, b: GridSelection) {
@@ -67,9 +69,18 @@ export function useSelection(
     }
   }
   const done = schema.statuses.find((status) => status.done)
-  const mine = action('mine', t('itemsAssignMe'), 'User', {
-    owner: schema.people.me,
-  })
+  const owner = fieldOf(schema, schema.roles.owner)
+  const actions: BulkAction[] = []
+  if (done)
+    actions.push(
+      action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),
+    )
+  if (owner && owner.readOnly !== true)
+    actions.push(
+      action('mine', t('itemsAssignMe'), 'User', {
+        values: new Map([[owner.id, idsValue([schema.people.me])]]),
+      }),
+    )
   const bulkBar: GridBulkBar = {
     label: t('bulkLabel'),
     moreLabel: t('bulkMore'),
@@ -79,12 +90,7 @@ export function useSelection(
         ? t('bulkAll', { count })
         : t('bulkSelected', { count }),
     busyText: busy ? t('itemsUpdating') : undefined,
-    actions: done
-      ? [
-          action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),
-          mine,
-        ]
-      : [mine],
+    actions,
   }
   return { selection, onSelectionChange, bulkBar }
 }

@@ -133,6 +133,7 @@ export function Picker<Row>({
             boundary={boundary}
             hidden={occluded}
             label={session.header}
+            single={edit.single}
             inputRef={inputRef}
             startText={session.startText}
             endText={session.endText}

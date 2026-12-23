@@ -1,17 +1,100 @@
 import { useMessages } from '@aster/i18n'
 import type { ViewField } from '@aster/view-query'
-import type { WorkItemSchema } from './types'
+import { fieldIcon, useFieldTexts } from './field-kinds'
+import type { WorkItemField, WorkItemSchema } from './types'
+
+// A query names each end of a range on its own.
+export function rangeFields(id: string) {
+  return { start: id + '.start', end: id + '.end' }
+}
 
 // The ids are the ones that a saved query stores.
 export function useViewFields({
   statuses,
-  priorities,
-  labels,
+  fields,
+  roles,
   people,
 }: WorkItemSchema): readonly ViewField[] {
   const t = useMessages()
+  const { flags } = useFieldTexts()
   const common = { filterable: true, sortable: true, groupable: true }
   const once = { ...common, groupable: false }
+  function view(field: WorkItemField): readonly ViewField[] {
+    const { id, name, type } = field
+    const same = { id, label: name, icon: fieldIcon(field, roles) }
+    switch (type.kind) {
+      case 'text':
+        return [
+          {
+            ...same,
+            ...once,
+            sortable: type.format !== 'paragraphs',
+            type: { kind: 'text' },
+          },
+        ]
+      case 'number':
+        return [{ ...same, ...once, type: { kind: 'number' } }]
+      case 'options':
+        return [
+          {
+            ...same,
+            ...common,
+            type: {
+              kind: 'options',
+              multiple: type.multiple,
+              options: type.options.map((choice) => ({
+                kind: 'option',
+                ...choice,
+              })),
+            },
+          },
+        ]
+      case 'person':
+        return [
+          {
+            ...same,
+            ...common,
+            type: { kind: 'people', multiple: type.multiple, people },
+          },
+        ]
+      case 'date':
+        return [{ ...same, ...common, type: { kind: 'date' } }]
+      case 'dateRange': {
+        const ends = rangeFields(id)
+        return [
+          {
+            ...same,
+            ...once,
+            id: ends.start,
+            label: t('itemsRangeStart', { field: name }),
+            type: { kind: 'date' },
+          },
+          {
+            ...same,
+            ...common,
+            id: ends.end,
+            label: t('itemsRangeEnd', { field: name }),
+            type: { kind: 'date' },
+          },
+        ]
+      }
+      case 'flag':
+        return [
+          {
+            ...same,
+            ...common,
+            type: {
+              kind: 'options',
+              multiple: false,
+              options: [flags.on, flags.off].map((choice) => ({
+                kind: 'option',
+                ...choice,
+              })),
+            },
+          },
+        ]
+    }
+  }
   return [
     {
       ...once,
@@ -19,6 +102,13 @@ export function useViewFields({
       id: 'key',
       label: t('gridId'),
       icon: 'Hash',
+      type: { kind: 'text' },
+    },
+    {
+      ...once,
+      id: 'title',
+      label: t('gridTitle'),
+      icon: 'FileText',
       type: { kind: 'text' },
     },
     {
@@ -38,62 +128,6 @@ export function useViewFields({
         })),
       },
     },
-    {
-      ...common,
-      id: 'priority',
-      label: t('gridPriority'),
-      icon: 'Flag',
-      type: {
-        kind: 'options',
-        multiple: false,
-        options: priorities.map((choice) => ({ kind: 'option', ...choice })),
-      },
-    },
-    {
-      ...common,
-      id: 'owner',
-      label: t('gridOwner'),
-      icon: 'User',
-      type: { kind: 'people', multiple: false, people },
-    },
-    {
-      ...once,
-      id: 'title',
-      label: t('gridTitle'),
-      icon: 'FileText',
-      type: { kind: 'text' },
-    },
-    {
-      ...once,
-      id: 'start',
-      label: t('gridStart'),
-      icon: 'Calendar',
-      type: { kind: 'date' },
-    },
-    {
-      ...common,
-      id: 'due',
-      label: t('gridEnd'),
-      icon: 'Calendar',
-      type: { kind: 'date' },
-    },
-    {
-      ...once,
-      id: 'estimate',
-      label: t('gridEstimate'),
-      icon: 'Hash',
-      type: { kind: 'number' },
-    },
-    {
-      ...common,
-      id: 'labels',
-      label: t('gridTags'),
-      icon: 'Bookmark',
-      type: {
-        kind: 'options',
-        multiple: true,
-        options: labels.map((choice) => ({ kind: 'option', ...choice })),
-      },
-    },
+    ...fields.flatMap(view),
   ]
 }

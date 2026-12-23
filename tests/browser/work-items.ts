@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { transfer } from './grid-clipboard'
 import { expectActive } from './grid-editing'
 import { settled } from './settled'
 
@@ -7,6 +8,7 @@ export const workItemPictures = [
   'gantt',
   'board',
   'drawer',
+  'bugs',
   'narrow',
 ] as const
 type Story = 'table' | 'grouped' | 'gantt' | 'board'
@@ -128,7 +130,15 @@ export async function workItemPicture(
   })
   const story = state === 'gantt' || state === 'board' ? state : 'table'
   const scope = await open(page, book, story, theme, density, locale)
-  if (state === 'drawer') {
+  if (state === 'bugs') {
+    const name = locale === 'en' ? 'Bugs' : '缺陷'
+    await page.getByRole('link', { name, exact: true }).click()
+    await expect(
+      page.getByRole('heading', { level: 1, name, exact: true }),
+    ).toBeVisible()
+    await shown(page, 'table')
+  }
+  if (state === 'drawer' || state === 'bugs') {
     await page.locator('tr[data-index="1"] th').getByRole('button').click()
     const drawer = page.getByRole('dialog')
     await expect(drawer).toBeVisible()
@@ -171,15 +181,15 @@ async function refusing(page: Page, book: string) {
 async function fields(page: Page, book: string) {
   await begin(page, book)
   const drawer = await openItem(page)
-  await button(drawer, /^Edit status\b/).click()
+  await button(drawer, /^Edit Status\b/).click()
   await page.getByRole('option', { name: 'Blocked', exact: true }).click()
-  await expect(button(drawer, 'Edit status Blocked')).toBeVisible()
+  await expect(button(drawer, 'Edit Status Blocked')).toBeVisible()
   await expect(cell(page, 1, 'status')).toHaveText('Blocked')
 
   // Several labels are one change, which the closing list sends.
   const tags = cell(page, 1, 'labels')
   const before = await tags.textContent()
-  await button(drawer, /^Edit labels\b/).click()
+  await button(drawer, /^Edit Labels\b/).click()
   const options = page.getByRole('option')
   for (const index of [0, 1]) await options.nth(index).click()
   await expect(tags).toHaveText(before ?? '')
@@ -192,7 +202,7 @@ async function fields(page: Page, book: string) {
     name: 'Estimate',
     exact: true,
   })
-  const face = button(drawer, /^Edit estimate\b/)
+  const face = button(drawer, /^Edit Estimate\b/)
   async function change(value: string) {
     await face.click()
     await expect(estimate).toBeFocused()
@@ -201,13 +211,17 @@ async function fields(page: Page, book: string) {
   await change('12.5')
   await page.keyboard.press('Enter')
   await expect(face).toBeFocused()
-  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+  await expect(face).toHaveAccessibleName('Edit Estimate 12.5 h')
   await expect(cell(page, 1, 'estimate')).toHaveText('12.5 h')
+  await expect(cell(page, 1, 'estimate')).not.toHaveAttribute(
+    'aria-busy',
+    'true',
+  )
 
   await change('40')
   await page.keyboard.press('Escape')
   await expect(face).toBeFocused()
-  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+  await expect(face).toHaveAccessibleName('Edit Estimate 12.5 h')
   await expect(drawer).toBeVisible()
 
   await change('soon')
@@ -218,12 +232,12 @@ async function fields(page: Page, book: string) {
   // Leaving with a text that is not valid keeps the old one.
   await drawer.getByRole('tab', { name: 'Activity', exact: true }).click()
   await drawer.getByRole('tab', { name: 'Details', exact: true }).click()
-  await expect(face).toHaveAccessibleName('Edit estimate 12.5 h')
+  await expect(face).toHaveAccessibleName('Edit Estimate 12.5 h')
 
   await change('6')
   await drawer.getByRole('tab', { name: 'Activity', exact: true }).click()
   await drawer.getByRole('tab', { name: 'Details', exact: true }).click()
-  await expect(face).toHaveAccessibleName('Edit estimate 6 h')
+  await expect(face).toHaveAccessibleName('Edit Estimate 6 h')
   await expect(cell(page, 1, 'estimate')).toHaveText('6 h')
 }
 
@@ -429,10 +443,128 @@ async function failing(page: Page, book: string) {
   await expect(cell(page, 1, 'title')).toHaveText(second)
 }
 
+// Bugs have fields that requirements do not have, and no schedule.
+async function types(page: Page, book: string) {
+  await begin(page, book)
+  await expect(tab(page, 'Gantt')).toBeVisible()
+  await page.getByRole('link', { name: 'Bugs', exact: true }).click()
+  const bug = (column: string) =>
+    row(page, 1).locator(
+      '[aria-colindex="' +
+        String(
+          ['Status', 'Severity', 'Assignee', 'Reviewers', 'Found on'].indexOf(
+            column,
+          ) + 3,
+        ) +
+        '"]',
+    )
+  await expect(tab(page, 'Gantt')).toHaveCount(0)
+  await expect(
+    page.getByRole('columnheader', { name: 'Severity', exact: true }),
+  ).toBeVisible()
+  await expect(bug('Severity')).toHaveText('Medium')
+
+  // One date: a day in the calendar is the whole answer.
+  const found = bug('Found on')
+  await found.click()
+  await page.keyboard.press('Enter')
+  const day = page.getByRole('dialog').getByRole('textbox')
+  await expect(day).toHaveCount(1)
+  await day.fill('2026-12-01')
+  await page.keyboard.press('Enter')
+  await expect(found).toHaveText('Dec 1')
+
+  const drawer = await openItem(page)
+  await expect(drawer.getByText('Due date', { exact: true })).toHaveCount(0)
+  await expect(button(drawer, 'Edit Found on Dec 1')).toBeVisible()
+  await expect(button(drawer, /^Edit Fix confidence/)).toHaveCount(0)
+  const regression = button(drawer, /^Edit Regression/)
+  await regression.click()
+  await page.getByRole('option', { name: 'Yes', exact: true }).click()
+  await expect(regression).toHaveAccessibleName('Edit Regression Yes')
+  await expect(regression).toBeFocused()
+
+  // A field that is required offers no way to empty it.
+  await button(drawer, 'Edit Severity Medium').click()
+  await expect(page.getByRole('option')).toHaveCount(3)
+  await expect(button(page, 'Clear')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(button(drawer, 'Edit Severity Medium')).toBeFocused()
+  const reviewers = button(drawer, 'Edit Reviewers Jamie Lewis')
+  await reviewers.click()
+  await page.getByRole('option', { name: /Jamie Lewis/ }).click()
+  await expect(
+    page.getByText('Reviewers cannot be empty', { exact: true }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(reviewers).toBeFocused()
+
+  const address = drawer.getByRole('link', { name: /^https:/ })
+  await expect(address).toHaveAttribute('rel', /noopener/)
+  await expect(address).toHaveAttribute('target', '_blank')
+  await button(drawer, /^Edit Report/).click()
+  const report = drawer.getByRole('textbox', { name: 'Report', exact: true })
+  await report.fill('javascript:alert(1)')
+  await page.keyboard.press('Enter')
+  await expect(report).toHaveAttribute('aria-invalid', 'true')
+  await report.fill('https://aster.example/reports/1')
+  await page.keyboard.press('Enter')
+  await expect(address).toHaveText('https://aster.example/reports/1')
+  // An empty text clears a field that is not required, once the save is over.
+  await expect(async () => {
+    await button(drawer, /^Edit Report/).click()
+    await expect(report).toBeFocused({ timeout: 500 })
+  }).toPass()
+  await report.fill(' ')
+  await page.keyboard.press('Enter')
+  await expect(address).toHaveCount(0)
+  await expect(drawer.getByText('To fill in', { exact: true })).toHaveCount(1)
+}
+
+// A card shows a yes by the name of its field, and a new card takes the values of its column.
+async function flags(page: Page, book: string) {
+  await begin(page, book, 'board')
+  await page.getByRole('link', { name: 'Bugs', exact: true }).click()
+  await expect(tab(page, 'Gantt')).toHaveCount(0)
+  const card = (key: string) =>
+    page.locator('[data-board-card]').filter({ hasText: key })
+  await expect(card('WEB-1001')).toContainText('Regression')
+  await expect(card('WEB-1002')).toContainText('15%')
+  await expect(card('WEB-1002')).not.toContainText('Regression')
+
+  await button(page, 'Group').click()
+  await page.getByRole('option', { name: 'Regression', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const yes = column(page, 'Yes')
+  await expect(yes).toBeVisible()
+  await yes.getByRole('button', { name: /^Add/ }).click()
+  await expect(
+    button(page.getByRole('dialog'), 'Edit Regression Yes'),
+  ).toBeVisible()
+}
+
+// What a range holds comes back when it is pasted.
+async function pasting(page: Page, book: string) {
+  await begin(page, book)
+  const from = cell(page, 1, 'schedule')
+  const to = cell(page, 2, 'schedule')
+  const text = (await from.textContent()) ?? ''
+  await expect(to).not.toHaveText(text)
+  await from.click()
+  const browser = page.context().browser()?.browserType().name() ?? ''
+  const paste = await transfer(page, browser, 'copy')
+  await to.click()
+  await paste()
+  await expect(to).toHaveText(text)
+}
+
 export const workItemFlows = {
   renaming,
   refusing,
   fields,
+  types,
+  flags,
+  pasting,
   heading,
   leaving,
   closing,

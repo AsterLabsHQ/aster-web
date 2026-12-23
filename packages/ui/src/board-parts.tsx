@@ -933,7 +933,9 @@ function factCell(content: BoardFact['content']): CellContent {
 function Fact({ fact }: { fact: BoardFact }) {
   const { values } = useHints()
   const cell = factCell(fact.content)
-  const label = [fact.field, cellLabel(cell, '')].join(' ')
+  const value = cellLabel(cell, '')
+  // A yes shows as the name of its field.
+  const label = value === fact.field ? value : [fact.field, value].join(' ')
   return (
     <Tooltip.Trigger
       render={<span />}
