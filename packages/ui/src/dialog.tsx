@@ -1,0 +1,122 @@
+import { Button as BaseButton } from '@base-ui/react/button'
+import { Dialog as BaseDialog } from '@base-ui/react/dialog'
+import type { ReactNode, RefObject } from 'react'
+import { cn } from './cn'
+import { Brand, button } from './controls'
+import { useScope } from './scope'
+import { DialogScrim } from './scrim'
+import { Spinner } from './spinner'
+
+export function DialogFrame({
+  leading,
+  title,
+  description,
+  children,
+  size = 'question',
+  initialFocus,
+  finalFocus,
+}: {
+  leading?: ReactNode
+  size?: 'question' | 'form'
+  title: string
+  description: string
+  children: ReactNode
+  initialFocus?: RefObject<HTMLElement | null>
+  finalFocus?: RefObject<HTMLElement | null> | undefined
+}) {
+  const { host } = useScope()
+  return (
+    <BaseDialog.Portal container={host}>
+      <DialogScrim />
+      <BaseDialog.Popup
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
+        className={cn(
+          'fixed top-1/2 left-1/2 z-dialog w-11/12 -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
+          size === 'question'
+            ? 'grid max-w-sm'
+            : 'flex max-h-11/12 max-w-md flex-col',
+        )}
+      >
+        {leading}
+        <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
+        <BaseDialog.Description className="text-body-lg text-muted-foreground">
+          {description}
+        </BaseDialog.Description>
+        {children}
+      </BaseDialog.Popup>
+    </BaseDialog.Portal>
+  )
+}
+
+export function DialogAction({
+  target,
+  variant = 'secondary',
+  label,
+  disabled,
+  pending,
+  submit = false,
+  onClick,
+}: {
+  target: RefObject<HTMLButtonElement | null>
+  variant?: 'secondary' | 'primary' | 'destructive'
+  label: string
+  disabled: boolean
+  pending?: string | undefined
+  // Sends the form that it stands in.
+  submit?: boolean
+  onClick?: () => void
+}) {
+  return (
+    <BaseButton
+      ref={target}
+      type={submit ? 'submit' : 'button'}
+      disabled={disabled}
+      focusableWhenDisabled
+      aria-busy={pending !== undefined || undefined}
+      aria-label={pending}
+      className={button({ variant, size: 'md' })}
+      onClick={onClick}
+    >
+      <span
+        className={pending === undefined ? 'truncate' : 'invisible truncate'}
+      >
+        {label}
+      </span>
+      {pending !== undefined && (
+        <span className="absolute">
+          <Spinner size="sm" label={pending} />
+        </span>
+      )}
+    </BaseButton>
+  )
+}
+
+export function Dialog({
+  trigger,
+  title,
+  description,
+  close,
+}: {
+  trigger: string
+  title: string
+  description: string
+  close: string
+}) {
+  return (
+    <BaseDialog.Root>
+      <BaseDialog.Trigger
+        className={button({ variant: 'primary', size: 'md' })}
+      >
+        {trigger}
+      </BaseDialog.Trigger>
+      <DialogFrame leading={<Brand />} title={title} description={description}>
+        <BaseDialog.Close
+          className={button({ variant: 'secondary', size: 'md' })}
+        >
+          {close}
+        </BaseDialog.Close>
+      </DialogFrame>
+    </BaseDialog.Root>
+  )
+}

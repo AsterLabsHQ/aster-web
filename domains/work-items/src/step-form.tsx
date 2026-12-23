@@ -44,7 +44,12 @@ function PeopleField({
   field,
   people,
   value,
-  ...control
+  label,
+  placeholder,
+  error,
+  focusRequest,
+  allowClear,
+  onChange,
 }: {
   field: WorkItemField
   people: WorkItemPeople
@@ -60,8 +65,16 @@ function PeopleField({
   const { items, search } = usePeople(people)
   const personOf = usePersonOf(people)
   const chosen = value.flatMap((id) => personOf(id) ?? [])
-  const { onChange, ...rest } = control
-  const shared = { ...rest, items, search, labels: directory }
+  const shared = {
+    label,
+    placeholder,
+    error,
+    focusRequest,
+    allowClear,
+    items,
+    search,
+    labels: directory,
+  }
   return field.type.kind === 'person' && field.type.multiple ? (
     <SearchSelect
       {...shared}
@@ -262,9 +275,16 @@ export function StepDialog({
   const [values, setValues] = useState<Values>(form.values)
   // The fields show what is wrong only after the first attempt.
   const [tried, setTried] = useState(false)
-  const [focus, setFocus] = useState(() => ({ id: form.fields[0]?.id }))
+  // The first field that is wrong. The dialog itself starts at the first field.
+  const [focus, setFocus] = useState<{ id: string }>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
+  function change(id: string, value: WorkItemValue | undefined) {
+    const next = new Map(values)
+    if (value) next.set(id, value)
+    else next.delete(id)
+    setValues(next)
+  }
   function check(field: WorkItemField) {
     const value = values.get(field.id)
     if (value?.kind === 'text') return validate(field)(value.text)
@@ -312,16 +332,11 @@ export function StepDialog({
           field={field}
           values={values}
           error={tried ? check(field) : undefined}
-          focusRequest={focus.id === field.id ? focus : undefined}
+          focusRequest={focus?.id === field.id ? focus : undefined}
           page={page}
           people={people}
           onChange={(value) => {
-            setValues((current) => {
-              const next = new Map(current)
-              if (value) next.set(field.id, value)
-              else next.delete(field.id)
-              return next
-            })
+            change(field.id, value)
           }}
         />
       ))}

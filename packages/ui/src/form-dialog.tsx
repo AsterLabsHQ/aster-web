@@ -1,12 +1,7 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import {
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-  type SubmitEvent,
-} from 'react'
-import { DialogAction, DialogFrame, ErrorMessage } from './controls'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { useRef, type ReactNode, type SubmitEvent } from 'react'
+import { ErrorMessage } from './controls'
+import { DialogAction, DialogFrame } from './dialog'
 
 export type FormDialogProps = {
   readonly open: boolean
@@ -50,22 +45,10 @@ export function FormDialog({
     event.stopPropagation()
     if (!busy) onSubmit()
   }
-  function key(event: KeyboardEvent<HTMLFormElement>) {
-    if (
-      event.key === 'Enter' &&
-      (isNativeComposing(event) || imeConfirmation(event))
-    )
-      event.preventDefault()
-  }
   return (
     <BaseDialog.Root open={open} onOpenChange={change}>
       <DialogFrame title={title} description={description} size="form">
-        <form
-          noValidate
-          onSubmit={submit}
-          onKeyDown={key}
-          className="flex min-h-0 flex-col gap-4"
-        >
+        <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
           <div
             data-aster-scroll=""
             // The space inside keeps the focus rings of the fields whole.

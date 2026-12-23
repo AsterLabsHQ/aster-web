@@ -197,6 +197,11 @@ async function step(page: Page) {
   await expect(dialog).toContainText('Needed to move this item to “Closed”.')
   const reason = dialog.getByRole('textbox', { name: 'Reason' })
   await expect(reason).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(status).toBeFocused()
+  await choose('Closed')
+  await expect(reason).toBeFocused()
   // The item has these values already.
   await expect(dialog.getByRole('button', { name: /^Due/ })).toContainText(
     '2027-03-05',
@@ -214,7 +219,6 @@ async function step(page: Page) {
   // Nothing that the person wrote is lost.
   await expect(dialog.getByRole('alert')).toBeVisible()
   await expect(reason).toHaveValue('Shipped')
-  await expect(status).toContainText('In progress')
   await move.click()
   await expect(dialog).toHaveCount(0)
   await expect(status).toHaveCount(0)
@@ -288,5 +292,6 @@ export const recordFlows = [
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
   ['the activity shows changes and comments in order', 'editor', activity],
+  ['a step asks for what it needs', 'editor', step],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const

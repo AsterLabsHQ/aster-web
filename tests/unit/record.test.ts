@@ -173,6 +173,41 @@ it('sends each kind in the form of the server', () => {
   ).toEqual({ title: 'New', status: 'doing' })
 })
 
+it('asks for what a step to another status needs', () => {
+  const doing = {
+    ...detail,
+    record: { ...detail.record, status: 'doing' },
+  } as RecordDetail
+  const { statuses } = describeRecord(doing, story, names, false)
+  expect(statuses.map(({ id, form }) => [id, form?.name])).toEqual([
+    ['doing', undefined],
+    ['closed', 'Close the story'],
+  ])
+  const form = statuses[1]?.form
+  expect(form?.fields.map(({ id, required }) => [id, required])).toEqual([
+    ['field/reason', true],
+    ['field/due', undefined],
+    ['field/effort', undefined],
+  ])
+  // The fields start with what the item has.
+  expect([...(form?.values.keys() ?? [])]).toEqual([
+    'field/due',
+    'field/effort',
+  ])
+  const values = new Map([
+    ['field/reason', text('Shipped')],
+    ['field/effort', undefined],
+  ])
+  expect(toRecordChange(doing, story, { status: 'closed', values })).toEqual({
+    status: 'closed',
+    transitionValues: { reason: 'Shipped', effort: null },
+  })
+  // Without a status the same field is changed on the item itself.
+  expect(toRecordChange(doing, story, one('field/effort', undefined))).toEqual({
+    values: { effort: null },
+  })
+})
+
 it('keeps every minute of an estimate in hours', () => {
   const type = {
     ...story,

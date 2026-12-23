@@ -1,6 +1,7 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useRef, type RefObject } from 'react'
-import { DialogAction, DialogFrame, ErrorMessage } from './controls'
+import { ErrorMessage } from './controls'
+import { DialogAction, DialogFrame } from './dialog'
 
 export type ConfirmDialogProps = {
   readonly open: boolean

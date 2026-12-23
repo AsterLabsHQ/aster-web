@@ -165,7 +165,7 @@ export function classes(
         'space-switcher',
       ],
     ],
-    ['./controls', 'button', 'tsx', ['filter-toolbar', 'node-card']],
+    ['./controls', 'button', 'tsx', ['dialog', 'filter-toolbar', 'node-card']],
   ]
   for (const [from, name, ext, consumers] of shared) {
     if (

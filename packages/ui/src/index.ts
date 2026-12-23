@@ -9,6 +9,7 @@ export {
   type ActivityEntry,
   type ActivityFeedProps,
 } from './activity-feed'
+export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormDialog, type FormDialogProps } from './form-dialog'
 export {
@@ -128,7 +129,6 @@ export { GridPicker, GridPickerAnchor } from './grid-picker'
 export {
   Brand,
   Button,
-  Dialog,
   ErrorMessage,
   Input,
   Scope,
