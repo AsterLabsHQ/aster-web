@@ -137,6 +137,7 @@ export function classes(
   const variants = new Map()
   const combinations = []
   const shared = [
+    ['./form-control', 'credentialBox', 'tsx', ['entry-parts']],
     [
       './form-control',
       'controlBox',

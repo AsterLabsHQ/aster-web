@@ -134,6 +134,27 @@ const closedProps = new Map([
       'IconButton.icon': ['Pencil'],
     },
   ],
+  [
+    'packages/ui/src/controls.tsx',
+    { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit'] },
+  ],
+  [
+    'packages/ui/src/entry-parts.tsx',
+    {
+      'Glyph.name': ['CircleAlert'],
+      'BaseInput.type': ['text', 'password'],
+      'BaseInput.autoCapitalize': ['none'],
+      'IconButton.icon': ['Eye', 'EyeOff'],
+    },
+  ],
+  [
+    'domains/identity/src/sign-in-page.tsx',
+    { 'CredentialField.kind': ['login', 'password'] },
+  ],
+  [
+    'domains/identity/src/invitation-page.tsx',
+    { 'CredentialField.kind': ['login', 'newPassword'] },
+  ],
   ['domains/work-items/src/drawer-fields.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/drawer.tsx', { 'Feed.part': ['all', 'comments'] }],
   [

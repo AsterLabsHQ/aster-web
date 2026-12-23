@@ -6,6 +6,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@aster/platform": "workspace:*"
+    "@aster/i18n": "workspace:*",
+    "@aster/platform": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "react": "catalog:"
   }
 }

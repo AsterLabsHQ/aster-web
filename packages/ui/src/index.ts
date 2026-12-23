@@ -365,3 +365,11 @@ export {
   type ItemTitleProps,
   type TextEditProps,
 } from './text-edit'
+export {
+  CredentialField,
+  EntryForm,
+  EntryPage,
+  type CredentialFieldProps,
+  type EntryFormProps,
+  type EntryPageProps,
+} from './entry-parts'

@@ -44,6 +44,8 @@ import {
   Pause as LucidePause,
   ListTodo as LucideListTodo,
   CircleAlert as LucideCircleAlert,
+  Eye as LucideEye,
+  EyeOff as LucideEyeOff,
   TriangleAlert as LucideTriangleAlert,
   GripVertical as LucideGripVertical,
   User as LucideUser,
@@ -127,6 +129,8 @@ export const Minus = icon(LucideMinus)
 export const Pause = icon(LucidePause)
 export const ListTodo = icon(LucideListTodo)
 export const CircleAlert = icon(LucideCircleAlert)
+export const Eye = icon(LucideEye)
+export const EyeOff = icon(LucideEyeOff)
 export const TriangleAlert = icon(LucideTriangleAlert)
 export const GripVertical = icon(LucideGripVertical)
 export const User = icon(LucideUser)
@@ -185,6 +189,8 @@ export type IconName =
   | 'Pause'
   | 'ListTodo'
   | 'CircleAlert'
+  | 'Eye'
+  | 'EyeOff'
   | 'TriangleAlert'
   | 'GripVertical'
   | 'User'

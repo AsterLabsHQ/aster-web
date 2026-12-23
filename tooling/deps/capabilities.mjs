@@ -51,6 +51,9 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/textarea.tsx' &&
       tag === 'textarea' &&
       name === 'onChange') ||
+    (file === 'packages/ui/src/entry-parts.tsx' &&
+      tag === 'form' &&
+      name === 'onSubmit') ||
     (file === 'packages/ui/src/text-edit.tsx' &&
       tag === 'div' &&
       name === 'onBlur') ||

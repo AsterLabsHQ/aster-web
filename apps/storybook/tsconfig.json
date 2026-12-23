@@ -35,6 +35,9 @@
       "path": "../../packages/ui"
     },
     {
+      "path": "../../domains/identity"
+    },
+    {
       "path": "../../domains/work-items"
     }
   ]
