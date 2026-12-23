@@ -315,7 +315,9 @@ async function bulk(page: Page, book: string) {
     await Promise.resolve()
     ;(next as HTMLElement).click()
   }, other)
-  await expect(page.locator('[data-toast]')).toContainText(['1 item changed'])
+  await expect(
+    page.locator('[data-toast]').filter({ hasText: '1 item changed' }),
+  ).toHaveCount(1)
   await expect(bar).toBeVisible()
 }
 

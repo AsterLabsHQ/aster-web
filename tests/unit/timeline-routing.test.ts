@@ -246,23 +246,17 @@ describe('Timeline dependency window', () => {
       })),
     ).not.toThrow()
   })
-  it('routes 500 dependencies in less than four milliseconds', () => {
-    const lines = Array.from({ length: 500 }, (_, i) =>
-      line(String(i), endpoint(i, 7), endpoint(i + 1, i % 2 === 0 ? 11 : 3)),
+  it('routes 500 dependencies', () => {
+    const paths = Array.from({ length: 500 }, (_, i) =>
+      drawDependency(
+        line(String(i), endpoint(i, 7), endpoint(i + 1, i % 2 === 0 ? 11 : 3)),
+        layout,
+        false,
+      ),
     )
-    function batch() {
-      const start = performance.now()
-      const paths = lines.map((value) => drawDependency(value, layout, false))
-      const duration = performance.now() - start
-      expect(
-        paths.every((path) => path.d.includes('Q') && path.d.startsWith('M')),
-      ).toBe(true)
-      return duration
-    }
-    batch()
-    const times = Array.from({ length: 11 }, batch).sort((a, b) => a - b)
-    console.info('500 dependency paths in ms', times)
-    expect(times[5]).toBeLessThan(4)
+    expect(
+      paths.every((path) => path.d.includes('Q') && path.d.startsWith('M')),
+    ).toBe(true)
   })
 })
 

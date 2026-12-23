@@ -12,6 +12,17 @@ import type { WorkItemChange } from '../types'
 import { useAnswer } from '../use-saves'
 import type { ViewContext } from '../view-props'
 
+function same(a: GridSelection, b: GridSelection) {
+  const [first, second] = [a, b].map((one) =>
+    one.mode === 'some' ? one.ids : one.except,
+  )
+  return (
+    a.mode === b.mode &&
+    first?.size === second?.size &&
+    Array.from(first ?? []).every((id) => second?.has(id) === true)
+  )
+}
+
 export function useSelection(
   key: string,
   itemCount: number,
@@ -35,7 +46,7 @@ export function useSelection(
     if (error === undefined) {
       // Rows that the person checked meanwhile stay checked.
       onSelectionChange((current) =>
-        current === selection ? clearSelection() : current,
+        same(current, selection) ? clearSelection() : current,
       )
       show({ tone: 'success', title: t('itemsChanged', { count }) })
     }

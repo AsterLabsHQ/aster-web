@@ -136,7 +136,7 @@ export function navigation(
         return at(active, key === 'End' ? Infinity : 0, size)
       case 'PageDown':
       case 'PageUp':
-        if (part === 'lane')
+        if (part === 'lane' || (part === 'more' && key === 'PageDown'))
           return step(active, key === 'PageDown' ? 'ArrowDown' : 'ArrowUp')
         return { page: key === 'PageDown' ? 1 : -1 }
       case 'ArrowLeft':

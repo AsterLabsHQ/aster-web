@@ -1,8 +1,11 @@
 import { createContext, type RefObject } from 'react'
 import { cn } from './cn'
 
-export const chartFrame =
-  createContext<RefObject<HTMLDivElement | null> | null>(null)
+// The attribute stands on the frame, for the pane that has the focus.
+export const chartFrame = createContext<{
+  readonly frame: RefObject<HTMLDivElement | null>
+  readonly pane: HTMLElement | null
+} | null>(null)
 
 // Portals keep their React owner but sit outside its CSS focus scope.
 export function markPaneFocus(element: HTMLElement | null, focused: boolean) {
