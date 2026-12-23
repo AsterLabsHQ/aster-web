@@ -212,6 +212,16 @@ function Surface({
       publishLater()
     })
   }, [dirty])
+  // The text can show somewhere else as soon as the person leaves the editor.
+  useEffect(() => {
+    function leave() {
+      publishLater()
+    }
+    editor.on('blur', leave)
+    return () => {
+      editor.off('blur', leave)
+    }
+  }, [editor])
   useLayoutEffect(
     () => () => {
       publishLater()

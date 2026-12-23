@@ -154,6 +154,14 @@ async function comments(page: Page) {
   await button(page, 'Comment actions').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await editor.fill('Done on Sunday')
+  // The other tab goes on with the text that was just typed.
+  await page.getByRole('tab', { name: 'Activity' }).click()
+  await expect(page.getByRole('textbox', { name: 'Edit comment' })).toHaveText(
+    'Done on Sunday',
+  )
+  await page.getByRole('tab', { name: 'Comments' }).click()
+  await expect(editor).toHaveText('Done on Sunday')
+  await editor.click()
   await page.keyboard.press('Control+Enter')
   await expect(feed.getByRole('alert')).toBeVisible()
   await expect(feed).toContainText('Done on Sunday')
