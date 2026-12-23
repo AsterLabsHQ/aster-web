@@ -1,6 +1,7 @@
 import { X } from '@aster/ui/icons'
 import { Drawer } from '@base-ui/react/drawer'
-import { useId, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { holdsFocus } from './grid-editor'
 import { FollowContext } from './nav-target'
 import { PaneHandle, type ResizeHandleProps } from './resize-handle'
 import { DrawerScrim } from './scrim'
@@ -24,6 +25,8 @@ export type AppShellProps = {
     readonly resize: string
     readonly close: string
   }
+  // Names the page. When it changes, focus that got lost goes to the page.
+  readonly page?: string | undefined
   readonly children: ReactNode
 }
 
@@ -160,8 +163,16 @@ function SidebarFrame({ shell }: { shell: AppShellProps }) {
 
 export function AppShell(shell: AppShellProps) {
   const pageId = useId()
+  const frame = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLElement>(null)
+  const [page, setPage] = useState({ name: shell.page, changed: false })
+  if (page.name !== shell.page) setPage({ name: shell.page, changed: true })
+  useLayoutEffect(() => {
+    if (page.changed && frame.current && !holdsFocus(frame.current))
+      main.current?.focus()
+  }, [page])
   return (
-    <div className="relative flex h-dvh min-w-0 overflow-hidden">
+    <div ref={frame} className="relative flex h-dvh min-w-0 overflow-hidden">
       <a
         href={`#${pageId}`}
         className="pointer-events-none absolute top-2 left-2 z-sticky rounded-sm bg-card px-3 py-2 text-foreground opacity-0 shadow-overlay focus:pointer-events-auto focus:opacity-100"
@@ -169,8 +180,11 @@ export function AppShell(shell: AppShellProps) {
         {shell.skipLabel}
       </a>
       {shell.rail}
-      {shell.sidebar != null && <SidebarFrame shell={shell} />}
+      {shell.sidebar != null && shell.sidebar !== false && (
+        <SidebarFrame shell={shell} />
+      )}
       <main
+        ref={main}
         data-app-main=""
         tabIndex={-1}
         id={pageId}

@@ -1,9 +1,8 @@
-import { AccountExample } from '@aster/ui/foundations'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import {
+  AccountMenu,
   AppRail,
   AppShell,
-  Avatar,
   Button,
   EmptyState,
   IconButton,
@@ -158,10 +157,7 @@ export function WorkspaceFrame({
       ]}
       endItems={[other[3]]}
       account={
-        <AccountExample
-          name={t('avatarMaya')}
-          avatar={<Avatar size="lg" memberId="maya" name={t('avatarMaya')} />}
-        >
+        <AccountMenu name={t('avatarMaya')} memberId="maya">
           <MenuItem
             onSelect={() => {
               follow(other[0])
@@ -176,7 +172,7 @@ export function WorkspaceFrame({
           >
             {t('inbox')}
           </MenuItem>
-        </AccountExample>
+        </AccountMenu>
       }
     />
   )

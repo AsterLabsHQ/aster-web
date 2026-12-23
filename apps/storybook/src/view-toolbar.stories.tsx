@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { useViewLabels } from '@aster/work-items'
 import { Scope } from '@aster/ui'
 import {

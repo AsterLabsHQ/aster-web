@@ -342,6 +342,16 @@
       }
     }
   }
+  /* Base UI marks its own scroll areas, which draw a scrollbar themselves. */
+  .base-ui-disable-scrollbar {
+    scrollbar-width: none;
+  }
+  .base-ui-disable-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  [data-place-list] > * + * {
+    border-top: 1px solid var(--border-subtle);
+  }
   [data-page-header] {
     height: var(--shell-header);
   }

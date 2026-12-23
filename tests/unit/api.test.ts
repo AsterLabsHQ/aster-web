@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createApi } from '@aster/transport/api'
-import { invitation, member as session } from '../browser/session'
+import {
+  invitation,
+  member as session,
+  modules,
+  projects,
+  spaces,
+} from '../browser/session'
 
 type Schema = {
   $ref?: string
@@ -19,13 +25,15 @@ const { paths } = JSON.parse(
 ) as { paths: Record<string, Record<string, Described>> }
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
-    Object.entries(item).map(
-      ([method, operation]) =>
-        [
-          operation.operationId,
-          { path, method: method.toUpperCase(), operation },
-        ] as const,
-    ),
+    Object.entries(item)
+      .filter(([method]) => method !== 'parameters')
+      .map(
+        ([method, operation]) =>
+          [
+            operation.operationId,
+            { path, method: method.toUpperCase(), operation },
+          ] as const,
+      ),
   ),
 )
 
@@ -34,12 +42,23 @@ const { signal } = new AbortController()
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+const [project] = projects
+const answers = new Map<string, unknown>([
+  ['getMemberSession', session],
+  ['inspectPasswordSetup', invitation],
+  // Fields that the pages do not use are left out.
+  ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
+  ['listProjects', { items: projects }],
+  ['getProjectWorkspace', { project, modules, views: [] }],
+])
 // Answers the way the contract describes the success of each operation.
 function serve() {
   const seen: string[] = []
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     const found = [...operations].find(
-      ([, item]) => item.path === path && item.method === init.method,
+      ([, item]) =>
+        item.path.replace('{projectId}', 'apollo') === path &&
+        item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
@@ -59,7 +78,7 @@ function serve() {
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
-        : Response.json(id === 'getMemberSession' ? session : invitation),
+        : Response.json(answers.get(id)),
     )
   })
   return seen
@@ -72,11 +91,18 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.readSession(signal)).toEqual({
     tenantId: 'north',
     memberId: 'maya',
+    name: 'Maya Patel',
   })
   expect(await api.inspectInvitation({ token: 'secret' }, signal)).toEqual(
     invitation,
   )
   await api.setPassword({ token: 'secret', password: 'correct horse' })
+  expect(await api.listSpaces(signal)).toEqual(spaces)
+  expect(await api.listProjects(signal)).toEqual(projects)
+  expect(await api.readWorkspace('apollo', signal)).toEqual({
+    project,
+    modules,
+  })
   await api.signOut()
   expect(seen.toSorted()).toEqual([...operations.keys()].sort())
 })
@@ -109,7 +135,7 @@ it('keeps the token of the newest reading', async () => {
   older.abort()
   const current = api.readSession(signal)
   answers.at(1)?.(Response.json(session))
-  expect(await current).toEqual({ tenantId: 'north', memberId: 'maya' })
+  expect(await current).toMatchObject({ memberId: 'maya' })
   answers.at(0)?.(Response.json({ ...session, csrfToken: 'older' }))
   await expect(replaced).rejects.toThrow()
   serve()
@@ -127,4 +153,15 @@ it('refuses an answer that is not a session', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json(value)))
     await expect(api.readSession(signal)).rejects.toThrow()
   }
+})
+
+it('puts only an identifier into a path', async () => {
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const api = createApi()
+  for (const id of ['', '..', 'a/b', 'a?b', '%2e%2e'])
+    await expect(api.readWorkspace(id, signal), id).rejects.toThrow(
+      'TRANSPORT_PATH',
+    )
+  expect(send).not.toHaveBeenCalled()
 })

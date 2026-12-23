@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { NodeFlow, type FlowNode } from '@aster/node-flow'
 import {
   Breadcrumb,

@@ -4,7 +4,7 @@ import {
   type GridBulkBar,
   type GridSelection,
 } from '@aster/grid'
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/stories'
 import { useState } from 'react'
 
 function empty(): GridSelection {

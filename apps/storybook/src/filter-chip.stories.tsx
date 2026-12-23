@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { FilterChip, Inline } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'

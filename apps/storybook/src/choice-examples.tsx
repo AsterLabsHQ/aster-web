@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { RadioGroup, Switch } from '@aster/ui'
 import { User, LayoutGrid, House } from '@aster/ui/icons'
 import { useState } from 'react'

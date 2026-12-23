@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Scope, type Choice } from '@aster/ui'
 import { usePickerLabels } from '@aster/work-items'
 import { FormFrame } from '@aster/ui/foundations'

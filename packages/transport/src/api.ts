@@ -31,6 +31,36 @@ const invitation: z.ZodType<Schemas['PasswordSetupInvitation']> = z.object({
   expiresAt: z.string(),
 })
 
+// The answers below hold more than the app reads.
+const space: z.ZodType<Pick<Schemas['Space'], 'id' | 'name' | 'iconKey'>> =
+  z.object({
+    id,
+    name: z.string(),
+    iconKey: z
+      .enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes'])
+      .exactOptional(),
+  })
+const project: z.ZodType<Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>> =
+  z.object({ id, name: z.string(), spaceId: id })
+const spaces = z.object({ items: z.array(space) })
+const projects = z.object({ items: z.array(project) })
+// The server leaves out a default value, which the generated type does not say.
+type Module = Pick<
+  Schemas['ProjectModule'],
+  'id' | 'typeId' | 'name' | 'icon'
+> &
+  Partial<Pick<Schemas['ProjectModule'], 'hidden'>>
+const module: z.ZodType<Module> = z.object({
+  id,
+  typeId: id,
+  name: z.string().min(1),
+  icon: z
+    .enum(['layers', 'list', 'board', 'box', 'bookmark', 'clipboard'])
+    .exactOptional(),
+  hidden: z.boolean().exactOptional(),
+})
+const workspace = z.object({ project, modules: z.array(module) })
+
 const secret = z.string().min(1)
 const credentials: z.ZodType<Body<'createPasswordSession'>> = z.strictObject({
   login: z.string().min(1).max(254),
@@ -67,12 +97,17 @@ const empty = {
   decode: () => undefined,
 } as const
 
+const read = (path: string): Operation => ({
+  ...common,
+  ...json,
+  method: 'GET',
+  path,
+  validateBody: nothing,
+})
+
 const session = '/open/v1/auth/session'
 const registry = new Map<keyof operations, Operation>([
-  [
-    'getMemberSession',
-    { ...common, ...json, method: 'GET', path: session, validateBody: nothing },
-  ],
+  ['getMemberSession', read(session)],
   [
     'createPasswordSession',
     {
@@ -114,6 +149,9 @@ const registry = new Map<keyof operations, Operation>([
       validateBody: accepts(newPassword),
     },
   ],
+  ['listSpaces', read('/open/v1/spaces')],
+  ['listProjects', read('/open/v1/projects')],
+  ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
 ])
 
 // The calls of the public API. The CSRF token of the session stays in here.
@@ -125,10 +163,11 @@ export function createApi() {
     readSession: async (signal: Cancellation) => {
       try {
         const { value } = await request('getMemberSession', { signal })
-        const { tenantId, memberId, csrfToken } = memberSession.parse(value)
+        const { tenantId, memberId, name, csrfToken } =
+          memberSession.parse(value)
         // A newer reading owns the token once this one is cancelled.
         if (!signal.aborted) csrf = csrfToken
-        return { tenantId, memberId }
+        return { tenantId, memberId, name }
       } catch (error) {
         if (!signal.aborted) csrf = undefined
         if (error instanceof HttpError && error.status === 401) return null
@@ -151,6 +190,21 @@ export function createApi() {
     },
     setPassword: async (body: Body<'completePasswordSetup'>) => {
       await request('completePasswordSetup', { body })
+    },
+    listSpaces: async (signal: Cancellation) => {
+      const { value } = await request('listSpaces', { signal })
+      return spaces.parse(value).items
+    },
+    listProjects: async (signal: Cancellation) => {
+      const { value } = await request('listProjects', { signal })
+      return projects.parse(value).items
+    },
+    readWorkspace: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('getProjectWorkspace', {
+        params: { projectId },
+        signal,
+      })
+      return workspace.parse(value)
     },
   }
 }

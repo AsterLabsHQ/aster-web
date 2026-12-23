@@ -50,8 +50,8 @@ for (const [file, good, bad] of [
     ],
   ],
   [
-    'packages/i18n/src/index.ts',
-    read('packages/i18n/src/index.ts'),
+    'packages/i18n/src/catalog.ts',
+    read('packages/i18n/src/catalog.ts'),
     ['import {createElement} from "react";^createElement("span")'],
   ],
 ]) {
@@ -78,7 +78,7 @@ assert.throws(() => verifyExports(barrel.replace('./cn', './custom')), {
 })
 const file = 'domains/alpha/src/route.tsx'
 const internal = 'packages/ui/src/control.tsx'
-checkPairs('style', 321, (file, src) =>
+checkPairs('style', 322, (file, src) =>
   file.endsWith('.css') ? scanCss(file, src) : scan(file, src).diagnostics,
 )
 assert.deepEqual(

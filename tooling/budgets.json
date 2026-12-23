@@ -1,7 +1,7 @@
 {
   "shell": {
     "entry": "index.html",
-    "onReady": ["src/home.tsx"],
+    "onReady": ["src/frame.tsx"],
     "jsKiB": 280,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
@@ -25,6 +25,11 @@
         "@base-ui/react/popover",
         "@base-ui/react/menu",
         "@base-ui/react/separator",
+        "@base-ui/react/drawer",
+        "@base-ui/react/toast",
+        "@base-ui/react/toolbar",
+        "@base-ui/react/scroll-area",
+        "@base-ui/react/csp-provider",
         "class-variance-authority",
         "clsx",
         "tailwind-merge",

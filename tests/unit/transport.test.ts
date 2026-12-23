@@ -76,6 +76,35 @@ it('sends to a path with an action and takes only a real signal', async () => {
   expect(send).toHaveBeenCalledOnce()
 })
 
+it('fills each name of a path once and refuses anything else', async () => {
+  const send = vi.fn(() => Promise.resolve(Response.json({ result: 'ok' })))
+  vi.stubGlobal('fetch', send)
+  const path = '/open/spaces/{spaceId}/items/{itemId}:restore'
+  const request = client({ ...write, path })
+  const params = { spaceId: 'film', itemId: 'shot.v2' }
+  await request('submit', { ...options, params })
+  expect(send).toHaveBeenCalledWith(
+    '/open/spaces/film/items/shot.v2:restore',
+    expect.anything(),
+  )
+  const refused: Record<string, string>[] = [
+    {},
+    { spaceId: 'film' },
+    { ...params, viewId: 'mine' },
+    { ...params, itemId: '..' },
+    { ...params, itemId: 'a/b' },
+    { ...params, itemId: '' },
+  ]
+  for (const wrong of refused)
+    await expect(
+      request('submit', { ...options, params: wrong }),
+    ).rejects.toThrow('TRANSPORT_PATH')
+  expect(send).toHaveBeenCalledOnce()
+  const same = client({ ...write, path: '/open/{id}/copies/{id}' })
+  await same('submit', { ...options, params: { id: 'a' } })
+  expect(send).toHaveBeenLastCalledWith('/open/a/copies/a', expect.anything())
+})
+
 it('denies unregistered operations, invalid paths and missing write guards before dispatch', async () => {
   const send = vi.fn()
   vi.stubGlobal('fetch', send)

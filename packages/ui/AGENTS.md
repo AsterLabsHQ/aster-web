@@ -64,5 +64,6 @@ Add and test custom conflict groups when custom utilities require them.
 ## Icons
 
 - Import curated glyphs by name from `@aster/ui/icons`. Only this entry imports Lucide. Sizes are `xs`, `sm`, `md` (default) and `lg`. Supply a translated `aria-label` for a meaningful image. Decorative glyphs are hidden.
+- `SpaceIcon` shows the symbol of a space. Pass one of the glyph names.
 - `TypeIcon` from `@aster/ui` maps a work item `type` to its glyph and fill. Its sizes are `sm`, `md` (default) and `lg`. It accepts the same optional label.
 - Only `packages/ui/src/foundations.tsx` imports `@aster/tokens/reference` for gallery labels and resolved swatch values. Storybook alone consumes `@aster/ui/foundations` to show the scales and icon inventory.

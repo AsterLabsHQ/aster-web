@@ -31,6 +31,10 @@ export function stillFocused(element: HTMLElement) {
   return element.ownerDocument.activeElement === element
 }
 
+export function holdsFocus(element: HTMLElement) {
+  return element.contains(element.ownerDocument.activeElement)
+}
+
 export function leftEditor({ currentTarget }: FocusEvent<HTMLInputElement>) {
   // Switching windows blurs the input without moving focus within its document.
   return !stillFocused(currentTarget)

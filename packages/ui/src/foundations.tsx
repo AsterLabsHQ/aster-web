@@ -1,5 +1,3 @@
-import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { MenuParts } from './menu'
 import type { ReactNode } from 'react'
 import { cva } from 'class-variance-authority'
 import {
@@ -20,33 +18,6 @@ import { cn } from './cn'
 import { Box } from './layout'
 
 export { optionHues }
-
-export function AccountExample({
-  name,
-  avatar,
-  children,
-}: {
-  name: string
-  avatar: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <MenuParts
-      label={name}
-      trigger={name}
-      toolbarTrigger={
-        <BaseMenu.Trigger
-          aria-label={name}
-          className="flex shrink-0 cursor-pointer items-center justify-center rounded-sm"
-        >
-          {avatar}
-        </BaseMenu.Trigger>
-      }
-    >
-      {children}
-    </MenuParts>
-  )
-}
 
 function roleReference(
   theme: Theme,

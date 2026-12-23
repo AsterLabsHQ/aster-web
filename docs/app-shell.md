@@ -33,6 +33,7 @@ type AppShellProps = {
     readonly resize: string
     readonly close: string
   }
+  readonly page?: string // names the page, such as its address
   readonly children: ReactNode // a PageHeader and the content
 }
 
@@ -65,6 +66,10 @@ type SidebarSectionProps = {
   readonly title: string
   readonly action?: ReactNode // one IconButton, such as "Add view"
   readonly emptyText?: string
+  readonly emptyAction?: {
+    readonly label: string
+    readonly onClick: () => void
+  } // "Try again"
   readonly children?: ReactNode // SidebarItems
 } & (
   | { readonly open?: never; readonly onOpenChange?: never }
@@ -127,6 +132,24 @@ type PageHeaderProps = {
 - The title takes the width of its text. The tabs follow after 12 px. A long title shrinks to 6 rem before the tabs scroll sideways. A shorter title keeps its own width. The actions never shrink.
 - A clipped title takes Tab focus to show its full text. When it fits again, it keeps focus but leaves the tab order.
 
+## In the product
+
+`apps/web/src/frame.tsx` builds the frame from the public API. `@aster/spaces` owns the pages inside it.
+
+| Address                      | Page                                                        |
+| ---------------------------- | ----------------------------------------------------------- |
+| `/`                          | The spaces of the member. It has no sidebar.                |
+| `/s/<space>`                 | The projects of the space                                   |
+| `/s/<space>/p/<project>`     | The work item types of the project, without the hidden ones |
+| `/s/<space>/p/<project>/v/…` | The same page until the pages of views exist                |
+
+- The rail shows only what exists: the spaces and the account menu with the theme, the density and "Sign out".
+- The sidebar shows the current space and its projects. The switcher lists every space.
+- A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
+- Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.
+- A 401 from any call checks the session again. When it ended, the sign-in takes the place of the frame, and nothing of the old session stays in memory.
+- The frame, the menus and the pages load after the sign-in as one part.
+
 ## Motion
 
 - Hover uses `duration-fast`. A section folds at once, like the groups of the table. The sidebar drawer slides in from the start edge. Its `scrim` fades like the one of Dialog. Everything follows the rules for reduced motion.
@@ -135,6 +158,7 @@ type PageHeaderProps = {
 
 - Links and buttons follow page order. Tab moves between links. Arrow keys belong to the tabs, menus and resize handle.
 - `Escape` closes the sidebar when it is a drawer, and the focus returns to its button.
+- When `page` changes and the focus was on something that is gone, it moves to `main`. A link in the rail or the sidebar keeps it.
 
 ## Stories and tests
 

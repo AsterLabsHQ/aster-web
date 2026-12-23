@@ -243,6 +243,9 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 | `AppShell`                                                  | [Rail, sidebar, header and content](app-shell.md)           | done   |
 | `AppRail`                                                   | App rail with labelled icons and unread badge               | done   |
 | `Sidebar`, `SidebarSection`, `SidebarItem`, `SpaceSwitcher` | Space navigation                                            | done   |
+| `AccountMenu`                                               | The menu of the signed-in person at the end of the rail     | done   |
+| `SpaceIcon`                                                 | The symbol of a space on its tile                           | done   |
+| `PlaceList`, `Place`, `PlaceSkeleton`                       | Spaces or projects as links, and their loading state        | done   |
 | `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
 | `DetailDrawer`                                              | Floating detail panel with header actions and pinned footer | done   |
 
@@ -261,6 +264,8 @@ Use [the app shell](app-shell.md) for the frame around a page. Pass AppRail and 
 - AppRail and Sidebar use the APG link pattern. Give the two navigation landmarks distinct names. A plain click or Enter calls onFollow. Supply the full unread label and a CountBadge formatter. Only clipped labels get hints.
 - SidebarSection uses the APG disclosure pattern. Omit both open and onOpenChange for a fixed section. A folded section keeps the current SidebarItem. Its menu and link are separate tab stops.
 - SpaceSwitcher uses the APG menu button pattern. Pass a MenuRadioGroup with the current space and a MenuItem for all spaces.
+- AccountMenu uses the APG menu button pattern. Its trigger is the avatar, named after the person. Pass menu items as children.
+- PlaceList is a named list of links. A Place without `to` leads nowhere and is no link. Show PlaceSkeleton while the first answer is on its way.
 - AppShell uses the APG modal dialog pattern below md. Supply an IconButton in PageHeader to open it. Request focus on that button when opening so Escape can return to it.
 - The desktop sidebar uses the APG window splitter pattern. Tab reaches its end edge. Left and Right resize it by 8 px, or 32 px with Shift. Home and End set the limits. Enter ends resizing and keeps focus on the edge. The sidebar cannot collapse because its links must stay available.
 - PageHeader owns the only h1. For view tabs, wrap the header and its TabPanels in Tabs and pass the TabList to the header. The title shortens first. The tab list scrolls before the actions lose space.

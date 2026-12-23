@@ -4,7 +4,7 @@ import { cacheRows, countRender, storyRows } from './render-counts'
 import { bulkActions, useRowSelection } from './grid-selection'
 import { createHistory } from '@aster/grid'
 import type { CellContent, DisplayRow, GridColumn } from '@aster/grid'
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/stories'
 import {
   Timeline,
   needsReview,

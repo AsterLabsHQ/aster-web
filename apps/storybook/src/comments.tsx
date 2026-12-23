@@ -3,7 +3,7 @@ import {
   type ComposerMessage,
   type MentionCandidate,
 } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { useComposerLabels } from '@aster/work-items'
 import {
   ActivityFeed,

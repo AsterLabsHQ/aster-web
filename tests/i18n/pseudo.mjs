@@ -9,7 +9,9 @@ import { json, read } from '../../tooling/run.mjs'
 
 const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
-const messages = Object.keys(json('packages/i18n/src/en.json')).map(mark)
+const messages = ['', 'stories/'].flatMap((folder) =>
+  Object.keys(json('packages/i18n/src/' + folder + 'en.json')).map(mark),
+)
 // Preserve and verify list interpolation, including locale-specific punctuation.
 const reviewers = ['gridPersonA', 'gridPersonB', 'gridAgent', 'gridPersonC']
 for (const locale of ['en', 'zh-CN']) {
@@ -46,7 +48,9 @@ const { output } = await build({
       },
       load(id) {
         if (id === entry) return read('tests/i18n/entry.tsx.txt')
-        if (/\/packages\/i18n\/src\/(en|zh-CN)\.json$/.test(id)) {
+        if (
+          /\/packages\/i18n\/src\/(?:stories\/)?(?:en|zh-CN)\.json$/.test(id)
+        ) {
           const keys = Object.keys(json(id))
           return JSON.stringify(
             Object.fromEntries(
@@ -279,6 +283,17 @@ try {
   page.on('pageerror', (e) => errors.push(e))
   let locale = 'en'
   let session = 200
+  let found = true
+  // The names of the server are marked as well, so only untranslated text is left.
+  const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const places = {
+    '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
+    '/open/v1/projects': { items: [project] },
+    '/open/v1/projects/test/workspace': {
+      project,
+      modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+    },
+  }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
@@ -292,13 +307,17 @@ try {
             ? {
                 tenantId: 'north',
                 memberId: 'maya',
-                name: 'Maya Patel',
+                name: mark('brand'),
                 tenantAdmin: false,
                 expiresAt: '2027-01-01T00:00:00Z',
                 csrfToken: 'token',
               }
             : { code: 'refused', message: 'refused' },
       })
+    if (Object.hasOwn(places, url.pathname))
+      return route.fulfill(
+        found ? { json: places[url.pathname] } : { status: 503 },
+      )
     if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
       return route.fulfill({
         status: 404,
@@ -389,10 +408,12 @@ try {
   )
 
   const routes = {
-    '/member/': ['/', 'brand'],
+    '/member/': ['/', 'shellSpaces'],
+    '/member/s/$spaceId': ['/s/demo', 'brand'],
+    '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
-      'title',
+      'shellProjects',
     ],
     __root__: ['/missing', 'notFound'],
   }
@@ -422,16 +443,22 @@ try {
   for (locale of ['en', 'zh-CN']) {
     for (const [path, key] of Object.values(routes)) {
       await visit(path)
-      await page.getByText(mark(key), { exact: true }).waitFor()
-      assert.equal(await page.title(), mark(key))
+      await page.waitForFunction((name) => document.title === name, mark(key))
+      if (key !== 'notFound') await page.getByRole('list').last().waitFor()
       await check(path)
-      if (path === '/') {
-        await page.getByTestId('theme').click()
-        await page.getByTestId('density').click()
-        await check(path + ' controls')
-        assert.equal(await dialogs(path), 1)
-      }
     }
+    await page.goto('/s/demo')
+    await page.getByRole('button', { name: mark('brand'), exact: true }).click()
+    await page.getByRole('menu').waitFor()
+    await check('account menu')
+    await visit('/s/other')
+    await page.getByText(mark('placeGone'), { exact: true }).waitFor()
+    await check('missing space')
+    found = false
+    await visit('/')
+    await page.getByText(mark('placesFailed'), { exact: true }).waitFor()
+    await check('failed spaces')
+    found = true
     for (const [status, path, title] of [
       [401, '/', 'signInTitle'],
       [503, '/', 'sessionUnverified'],

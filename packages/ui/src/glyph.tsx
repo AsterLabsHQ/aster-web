@@ -57,6 +57,15 @@ import {
   ListOrdered,
   TextQuote,
   SquareCode,
+  Building2,
+  Film,
+  Layers,
+  Rocket,
+  Shapes,
+  Box,
+  Clipboard,
+  FolderKanban,
+  LogOut,
   type IconName,
   type IconProps,
 } from '@aster/ui/icons'
@@ -120,6 +129,15 @@ const glyphs = {
   ListOrdered,
   TextQuote,
   SquareCode,
+  Building2,
+  Film,
+  Layers,
+  Rocket,
+  Shapes,
+  Box,
+  Clipboard,
+  FolderKanban,
+  LogOut,
 } satisfies Record<IconName, typeof Inbox>
 
 export function Glyph({

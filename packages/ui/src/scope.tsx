@@ -1,4 +1,5 @@
 import type { Density, Theme } from '@aster/tokens'
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import {
   createContext,
@@ -64,9 +65,12 @@ export function Scope({
       <PortalHost.Provider value={host}>
         <ScopeTheme.Provider value={theme}>
           <ScopeDensity.Provider value={density}>
-            <BaseTooltip.Provider delay={400} closeDelay={0}>
-              {children}
-            </BaseTooltip.Provider>
+            {/* The browser refuses inline styles. `styles.css` holds the rule instead. */}
+            <CSPProvider disableStyleElements>
+              <BaseTooltip.Provider delay={400} closeDelay={0}>
+                {children}
+              </BaseTooltip.Provider>
+            </CSPProvider>
           </ScopeDensity.Provider>
         </ScopeTheme.Provider>
       </PortalHost.Provider>

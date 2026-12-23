@@ -158,7 +158,7 @@ function factory(n, { binding, constant, parent }, file) {
   if (!factories.has(origin.name)) return false
   const call = parent(n)
   return !(
-    file === 'packages/i18n/src/index.ts' &&
+    file === 'packages/i18n/src/catalog.ts' &&
     origin.name === 'createElement' &&
     call.type === 'CallExpression' &&
     call.callee === n &&
@@ -202,6 +202,8 @@ export function scan(file, text) {
         parent.callee.property?.name === 'querySelector'
       )
         return
+      // The value of a type is never a class.
+      if (parent?.type === 'TSLiteralType') return
       for (const token of value.split(/\s+/)) {
         if (/^\[[^\]:]+\]$/.test(token)) continue
         const id = utilityRule(token, undefined, context)

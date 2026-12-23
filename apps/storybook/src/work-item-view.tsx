@@ -1,5 +1,5 @@
 import { Grid, type GridColumn, type CellContent } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { useViewLabels } from '@aster/work-items'
 import { Button, addDays, formatCalendarDate, ViewFrame } from '@aster/ui'
 import { FormFrame } from '@aster/ui/foundations'

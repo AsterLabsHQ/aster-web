@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { SwitchExamples, RadioExamples, AccessCards } from './choice-examples'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Block, Stack, Switch, Toaster, useToast } from '@aster/ui'
 import { useState, useEffect } from 'react'
 import { requestSetting } from './view-query-server'

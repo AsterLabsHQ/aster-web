@@ -1,5 +1,5 @@
 import { DateRangePicker, DateRangeTrigger, Inline, Scope } from '@aster/ui'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { useState, type ComponentProps } from 'react'

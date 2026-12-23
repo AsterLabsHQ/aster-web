@@ -13,7 +13,7 @@ import {
   type GridCellStatus,
   type GridCommitErrorContext,
 } from '@aster/grid'
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/stories'
 import {
   Button,
   Inline,

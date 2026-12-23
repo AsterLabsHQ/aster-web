@@ -201,7 +201,7 @@ void adapter.renew(^2345undefined)
 void adapter.renew(^2739{})
 void adapter.verify(^2739{aborted:true})`)
   probe('export {}')
-  const upstream = dir + '/packages/platform/src/index.ts'
+  const upstream = dir + '/packages/platform/src/resource-owner.ts'
   const source = read(upstream)
   fs.appendFileSync(upstream, '\nexport type Leaked = AbortSignal\n')
   pnpm(args)
@@ -209,7 +209,7 @@ void adapter.verify(^2739{aborted:true})`)
     read(dir + '/' + file)
       .split('\n')
       .findIndex((line) => line.includes(token)) + 1
-  const emittedPath = 'packages/platform/.types/src/index.d.ts'
+  const emittedPath = 'packages/platform/.types/src/resource-owner.d.ts'
   const at = lineOf(emittedPath, 'Leaked')
   const leak = emittedPath + '(' + at + ',22): error TS2304'
   assert.throws(

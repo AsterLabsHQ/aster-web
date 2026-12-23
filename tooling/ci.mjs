@@ -252,7 +252,7 @@ actual.scripts = Object.fromEntries(
   }),
 )
 const dependencies = {
-  web: ['i18n', 'identity', 'platform', 'transport', 'ui'],
+  web: ['i18n', 'identity', 'platform', 'spaces', 'transport', 'ui'],
   storybook: [
     'i18n',
     'ui',
@@ -285,6 +285,7 @@ const dependencies = {
   editor: ['markdown', 'ui'],
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['i18n', 'platform', 'ui'],
+  spaces: ['i18n', 'platform', 'ui'],
   ui: ['tokens'],
 }
 function graph(tasks, root, paths = projects) {

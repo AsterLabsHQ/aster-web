@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { Button, Inline } from '@aster/ui'
 
 export function OpenedPanel({

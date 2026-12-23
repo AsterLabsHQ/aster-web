@@ -371,7 +371,7 @@ async function linked(entry, load, manifest) {
     }
     if (name === 'link') {
       const path = asset(attrs.href)
-      const preload = entry === 'iframe.html' && attrs.rel === 'modulepreload'
+      const preload = attrs.rel === 'modulepreload'
       if (
         (preload
           ? !path.endsWith('.js')
@@ -627,6 +627,7 @@ const defaults = {
   'items-stretch': 'align-items:stretch',
   'text-end': 'text-align:end',
   grow: 'flex-grow:1',
+  'base-ui-disable-scrollbar': 'scrollbar-width:none',
   'w-max': 'width:max-content',
   'min-w-max': 'min-width:max-content',
   'max-w-max': 'max-width:max-content',

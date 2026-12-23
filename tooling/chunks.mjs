@@ -79,11 +79,11 @@ function checkModule(id, key, location) {
     'HEAVY_OWNER ' + location + ' ' + id,
   )
   assert(
-    !id.endsWith('/home.tsx') || key === 'src/home.tsx',
+    !id.endsWith('/frame.tsx') || key === 'src/frame.tsx',
     'STATIC_LEAK ' + location + ' ' + id,
   )
   assert(
-    /^(?:src\/|index\.html$|(?:\.\.\/\.\.\/)?node_modules\/|\.\.\/\.\.\/(?:domains\/identity|packages\/(?:platform|transport|i18n|ui|tokens))\/src\/)/.test(
+    /^(?:src\/|index\.html$|(?:\.\.\/\.\.\/)?node_modules\/|\.\.\/\.\.\/(?:domains\/(?:identity|spaces)|packages\/(?:platform|transport|i18n|ui|tokens))\/src\/)/.test(
       id,
     ) &&
       !/[\\?#\0]/.test(id) &&
@@ -280,7 +280,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     )
   const withEntry = (patch) => ({ ...m, [shell.entry]: { ...entry, ...patch } })
   const withModules = (ids) => ({ ...o, [entry.file]: ids })
-  bad('CHUNK_MISSING src/home.tsx', { ...m, 'src/home.tsx': undefined })
+  bad('CHUNK_MISSING src/frame.tsx', { ...m, 'src/frame.tsx': undefined })
   bad('CHUNK_LIST index.html.css', withEntry({ css: entry.css[0] }))
   bad('CHUNK_ENTRY index.html', withEntry({ isEntry: false }))
   bad('UNKNOWN_MANIFEST ignored', { ...m, ignored: entry })
@@ -343,10 +343,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     m,
     withModules([...modules, 'node_modules/react/package.json']),
   )
-  const route = m['src/home.tsx']
+  const route = m['src/frame.tsx']
   bad('CHUNK_GRAPH ' + route.file + '.imports', {
     ...m,
-    'src/home.tsx': { ...route, imports: [] },
+    'src/frame.tsx': { ...route, imports: [] },
   })
   for (const [rule, ids] of Object.entries(
     load('tooling/fixtures/owners.json'),
@@ -357,7 +357,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       bad(rule + ' ' + location + id, m, withModules([...modules, id]))
     }
   }
-  bad('ASYNC_ENTRY src/home.tsx', withEntry({ imports: ['src/home.tsx'] }))
+  bad('ASYNC_ENTRY src/frame.tsx', withEntry({ imports: ['src/frame.tsx'] }))
   for (const file of [
     'assets/worker.js',
     'assets/opaque.wasm',

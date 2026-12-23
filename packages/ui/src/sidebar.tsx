@@ -14,6 +14,7 @@ import {
   FollowContext,
   type NavTarget,
 } from './nav-target'
+import { Button as ActionButton } from './controls'
 import { PaneScroll } from './pane-scroll'
 import { useClippedText } from './use-clipped-text'
 import { TooltipPortal } from './tooltip'
@@ -27,6 +28,9 @@ export type SidebarSectionProps = {
   readonly title: string
   readonly action?: ReactNode
   readonly emptyText?: string
+  // Such as another attempt to load the section.
+  readonly emptyAction?:
+    { readonly label: string; readonly onClick: () => void } | undefined
   readonly children?: ReactNode
 } & (
   | { readonly open?: never; readonly onOpenChange?: never }
@@ -61,6 +65,7 @@ export function SidebarSection({
   onOpenChange,
   action,
   emptyText,
+  emptyAction,
   children,
 }: SidebarSectionProps) {
   function toggle() {
@@ -100,7 +105,16 @@ export function SidebarSection({
           ? children
           : open !== false &&
             emptyText !== undefined && (
-              <p className="px-2 py-1 text-muted-foreground">{emptyText}</p>
+              <>
+                <p className="px-2 py-1 text-muted-foreground">{emptyText}</p>
+                {emptyAction && (
+                  <div className="px-2 py-1">
+                    <ActionButton size="sm" onClick={emptyAction.onClick}>
+                      {emptyAction.label}
+                    </ActionButton>
+                  </div>
+                )}
+              </>
             )}
       </Folded.Provider>
     </section>

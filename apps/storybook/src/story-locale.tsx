@@ -1,4 +1,4 @@
-import { LocaleProvider, useMessages, type Message } from '@aster/i18n'
+import { LocaleProvider, useMessages, type Message } from '@aster/i18n/stories'
 import type { optionHues } from '@aster/ui/foundations'
 import type { ComponentProps } from 'react'
 

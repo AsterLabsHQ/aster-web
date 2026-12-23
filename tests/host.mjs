@@ -481,7 +481,7 @@ for (const bad of [
   pair(composerParts, composerPartsOk, bad)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
 const gridEditorOk =
-  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.value.length > 0 && el.ownerDocument.activeElement === el}'
+  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.value.length > 0 && el.ownerDocument.activeElement === el && el.contains(el.ownerDocument.activeElement)}'
 for (const bad of [
   'function f(el:HTMLInputElement){^el.setSelectionRange(0,1)}',
   'function f(el:HTMLInputElement){^el.blur()}',

@@ -5,7 +5,7 @@ import {
   type InvitationPageProps,
   type SignInFailure,
 } from '@aster/identity'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/stories'
 import { afterPause, Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
