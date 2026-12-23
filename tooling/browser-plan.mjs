@@ -417,8 +417,14 @@ const smokeProbes = [
     'multiline',
     'schedule',
   ].map((name) => 'form ' + name + ' @smoke'),
-  'motion @smoke',
-  'motion-reduce @smoke',
+  'motion preference and touch @smoke',
+  'motion grid @smoke',
+  'motion timeline chrome @smoke',
+  'motion timeline navigation @smoke',
+  'motion overlays @smoke',
+  'motion-reduce chrome @smoke',
+  'motion-reduce overlays @smoke',
+  'motion-reduce timeline navigation @smoke',
   'grid header active focus @smoke',
   'grid toolbar active focus @smoke',
   'grid fill active focus @smoke',
@@ -480,7 +486,15 @@ const smokeProbes = [
   'timeline hover card never blocks scrolling @smoke',
   'timeline hover waits for the pointer after a scroll @smoke',
 ]
-const probes = ['missing font subset', 'component interactions', ...smokeProbes]
+const probes = [
+  'missing font subset',
+  'component interactions',
+  'grid editing',
+  'timeline plan gantt modes',
+  'timeline people schedule tall lane',
+  'timeline people schedule today presets',
+  ...smokeProbes,
+]
 const gridStories = [
   'work-items',
   'grouped',

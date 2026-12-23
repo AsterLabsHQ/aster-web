@@ -27,6 +27,7 @@ async function open(
   await page.setViewportSize({ width, height })
   await openForm(page, book, 'app-shell--' + story)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
 }
 
 export async function appPicture(
@@ -226,7 +227,6 @@ async function position(page: Page, book: string) {
 
 async function hints(page: Page, book: string) {
   await open(page, book, 'long', 980, 320)
-  await page.evaluate(() => document.fonts.ready)
   const tip = page.getByRole('tooltip')
   const long = link(page, /^\S{80,}$/)
   await long.hover()
@@ -261,6 +261,17 @@ async function hints(page: Page, book: string) {
   await expect
     .poll(() => text.evaluate((el) => el.scrollWidth > el.clientWidth))
     .toBe(true)
+  // The hint is on only after the observer has seen the new width.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
   await automate.hover()
   await expect(tip).toHaveText('Automate')
 }
@@ -464,6 +475,7 @@ async function title(page: Page, book: string) {
     .getByText(name, { exact: true })
     .filter({ visible: true })
   const table = page.getByRole('tab', { name: 'Table', exact: true })
+  await expect(text).toHaveAttribute('tabindex', '0')
   await table.press('Shift+Tab')
   await focus(text)
   await expect(page.getByRole('tooltip')).toHaveText(name)

@@ -20,6 +20,13 @@ test('production shell requests only its closure', async ({
   const early = new Set(['/', runtime, ...initial].map(absolute))
   const ready = new Set([...early, session, spaces, ...deferred.map(absolute)])
   const requests = new Map<string, number>()
+  const pendingEarly = new Set(early)
+  let earlyDone: () => void = () => {
+    throw Error('EARLY_HOLD')
+  }
+  const allEarly = new Promise<void>((resolve) => {
+    earlyDone = resolve
+  })
   const resource = (url: string) =>
     url === absolute('/')
       ? 'document'
@@ -35,6 +42,7 @@ test('production shell requests only its closure', async ({
   function observe(url: string, method: string, kind: string) {
     const count = (requests.get(url) ?? 0) + 1
     requests.set(url, count)
+    if (pendingEarly.delete(url) && pendingEarly.size === 0) earlyDone()
     if (!ready.has(url)) violations.push('LAZY_REQUEST ' + url)
     else if (!configured && !early.has(url))
       violations.push('LAZY_BEFORE_CONFIG ' + url)
@@ -67,10 +75,12 @@ test('production shell requests only its closure', async ({
   })
   await signedIn(page)
   try {
-    await page.goto('/')
-    await expect(page.getByRole('status')).toBeVisible()
-    await expect.poll(() => requests.has(runtime)).toBe(true)
-    await page.evaluate(() => document.fonts.ready)
+    // Release the config route before loadConfig's 5 s abort timer can fire.
+    await page.goto('/', { waitUntil: 'commit' })
+    await Promise.all([
+      allEarly,
+      expect(page.getByRole('status')).toBeVisible(),
+    ])
     expect([...requests.keys()].sort()).toEqual([...early].sort())
     expect(violations).toEqual([])
   } finally {
@@ -136,31 +146,41 @@ test('production shell requests only its closure', async ({
     await page.route(url, (r) =>
       r.fulfill({
         contentType: 'text/javascript',
-        body: kind === 'worker' ? 'self.close()' : 'export {}',
+        body:
+          kind === 'worker'
+            ? 'self.onmessage = () => self.close()'
+            : 'export {}',
       }),
     )
     const seen = context.waitForEvent('request', (req) => req.url() === url)
-    const closed =
-      kind === 'worker'
-        ? page
-            .waitForEvent('worker', (w) => w.url() === url)
-            .then((w) => w.waitForEvent('close'))
-        : null
-    await page.evaluate(
-      ({ kind, url }) => {
-        if (kind === 'worker') {
-          new Worker(url)
-          return
-        }
-        const link = document.createElement('link')
-        link.rel = kind === 'renamed' ? 'prefetch' : kind
-        link.href = url
-        document.head.append(link)
-      },
-      { kind, url },
-    )
-    await seen
-    if (closed) await closed
+    if (kind === 'worker') {
+      const spawned = page.waitForEvent('worker', (w) => w.url() === url)
+      const handle = await page.evaluateHandle(
+        (target) => new Worker(target),
+        url,
+      )
+      try {
+        const [, worker] = await Promise.all([seen, spawned])
+        const closed = worker.waitForEvent('close')
+        await handle.evaluate((w) => {
+          w.postMessage('close')
+        })
+        await closed
+      } finally {
+        await handle.dispose()
+      }
+    } else {
+      await page.evaluate(
+        ({ kind, url }) => {
+          const link = document.createElement('link')
+          link.rel = kind === 'renamed' ? 'prefetch' : kind
+          link.href = url
+          document.head.append(link)
+        },
+        { kind, url },
+      )
+      await seen
+    }
     const expected = [
       (kind === 'renamed' ? 'LAZY_BEFORE_CONFIG ' : 'LAZY_REQUEST ') + url,
     ]

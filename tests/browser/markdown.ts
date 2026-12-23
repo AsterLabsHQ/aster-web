@@ -24,11 +24,13 @@ export async function markdownPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const width = state === 'narrow' ? 320 : 560
   await page.setViewportSize({ width, height: 900 })
   const story = state === 'comment' ? 'comment' : 'states'
   const root = await open(page, book, story, theme, density, locale)
+  await ready?.(root)
   // The scroll bars add their space after the first measurement.
   if (story === 'states')
     for (const index of [0, 1])

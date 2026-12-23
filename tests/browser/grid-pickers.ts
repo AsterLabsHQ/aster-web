@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { expectActive } from './grid-editing'
+import { settled } from './settled'
 
 function firstCell(grid: Locator, column: number) {
   return grid.locator(
@@ -28,6 +29,7 @@ export async function preparePickerState(
   await page.keyboard.press('F2')
   const input = page.getByRole('combobox')
   await expect(input).toBeFocused()
+  await settled(input)
   if (state === 'filter') {
     await input.fill(zh ? '中' : 'in')
     await expect(page.getByRole('option')).toHaveCount(2)
@@ -300,6 +302,7 @@ export async function checkPersonPickers(
   await expectActive(grid, owner)
   await open('Enter')
   await expect(option('Release agent')).toBeVisible()
+  await settled(option('Leo Park'))
   const before = await option('Leo Park').boundingBox()
   await editor.fill('Maya')
   await expect(page.getByRole('status', { name: 'Searching…' })).toBeVisible()

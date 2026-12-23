@@ -46,6 +46,7 @@ export async function agentPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const width = state === 'narrow' ? 320 : 560
   await page.setViewportSize({ width, height: 720 })
@@ -65,6 +66,7 @@ export async function agentPicture(
     locale,
   )
   if (state === 'waiting') await expect(page.getByRole('textbox')).toBeVisible()
+  await ready?.(root)
   if (state === 'log') await expect(page.getByText(/WEB-220/)).toBeInViewport()
   const cards = root.locator('section[aria-labelledby]')
   const height = await cards
@@ -374,7 +376,8 @@ async function expand(page: Page, book: string) {
     ),
   ).toBe(true)
   await button(page, 'Show less').click()
-  expect(await lines()).toBeCloseTo(3)
+  await expect(button(page, 'Show less')).toHaveCount(0)
+  await expect.poll(lines).toBeCloseTo(3)
 }
 
 async function lastStep(page: Page, book: string) {

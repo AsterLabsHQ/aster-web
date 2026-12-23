@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { openForm } from './form-parts'
+import { settled } from './settled'
 import { holdReply, reply } from './story-reply'
 
 export const activityPictures = ['feed', 'states', 'narrow'] as const
@@ -34,9 +35,7 @@ async function start(
   if (story === 'feed') {
     const drawer = page.getByRole('dialog')
     await expect(drawer).toBeVisible()
-    await expect
-      .poll(() => drawer.evaluate((el) => el.getAnimations().length))
-      .toBe(0)
+    await settled(drawer)
   }
   await page.evaluate(() => document.fonts.ready)
   return root
@@ -92,6 +91,7 @@ export async function activityPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const width = state === 'narrow' ? 320 : 580
   await page.setViewportSize({
@@ -112,6 +112,7 @@ export async function activityPicture(
     if (!box) throw Error('Missing drawer header')
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('dialog')).toHaveCSS('outline-style', 'none')
+    await ready?.(root)
     await scrollToEnd(pane(page))
     await page.mouse.move(0, 0)
     expect(
@@ -128,6 +129,7 @@ export async function activityPicture(
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   })
+  await ready?.(root)
   const code = page.getByRole('group').filter({ hasText: 'curl' })
   // The scroll bar adds its space after the first measurement.
   await expect(code).toHaveAttribute('data-has-overflow-x')

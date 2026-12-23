@@ -56,6 +56,7 @@ async function hoverHandle(page: Page) {
   const bar = await box(source)
   expect(rect.x).toBeGreaterThanOrEqual(bar.x + bar.width)
   expect(rect.y + rect.height / 2).toBeCloseTo(bar.y + bar.height / 2)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
 async function point(page: Page, row: number, finish: boolean) {

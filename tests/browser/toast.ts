@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { checkFonts, pinFonts } from './fonts'
 import { openForm } from './form-parts'
+import { settled } from './settled'
 
 export const toastPictures = ['tones', 'stack', 'narrow'] as const
 type Picture = (typeof toastPictures)[number]
@@ -68,20 +70,31 @@ async function focused(target: Locator) {
   await expect(target).toBeInViewport({ ratio: 1 })
 }
 
-async function narrow(page: Page, zh: boolean) {
+function narrowTexts(zh: boolean) {
+  return {
+    title: zh
+      ? 'WEB-5 未能移动到等待审核的工作项列表中'
+      : 'WEB-5 could not move to Ready for review',
+    detail: zh
+      ? '请先指定审核人，并解决此工作项的所有未处理评论，然后再将它移动到下一阶段。'
+      : 'Assign a reviewer and resolve all open comments before moving this item to the next stage.',
+  }
+}
+
+async function openNarrow(page: Page, zh: boolean) {
   await button(page, zh ? '长消息' : 'Long message').click()
-  const title = zh
-    ? 'WEB-5 未能移动到等待审核的工作项列表中'
-    : 'WEB-5 could not move to Ready for review'
-  const detail = zh
-    ? '请先指定审核人，并解决此工作项的所有未处理评论，然后再将它移动到下一阶段。'
-    : 'Assign a reviewer and resolve all open comments before moving this item to the next stage.'
+  const { title } = narrowTexts(zh)
+  const card = page.getByRole('dialog', { name: title, exact: true })
+  await expect(card).toBeVisible()
+  return card
+}
+
+async function checkNarrow(page: Page, zh: boolean) {
+  const { title, detail } = narrowTexts(zh)
   const card = page.getByRole('dialog', { name: title, exact: true })
   await expect(card).toBeVisible()
   await expect(card).toHaveAccessibleDescription(detail)
-  await expect
-    .poll(() => card.evaluate((el) => el.getAnimations().length))
-    .toBe(0)
+  await settled(card)
   await expect(card).toBeInViewport({ ratio: 1 })
   expect(await card.boundingBox()).toMatchObject({ x: 16, width: 288 })
   for (const text of [title, detail]) {
@@ -110,6 +123,7 @@ export async function toastPicture(
   theme: string,
   density: string,
   locale: string,
+  ready?: (scope: Locator) => Promise<void>,
 ) {
   const zh = locale === 'zh-CN'
   await page.setViewportSize({
@@ -125,7 +139,7 @@ export async function toastPicture(
     density,
   )
   if (state === 'stack') await showStack(page, zh)
-  if (state === 'narrow') await narrow(page, zh)
+  if (state === 'narrow') await openNarrow(page, zh)
   if (state === 'tones') {
     for (const name of zh
       ? ['成功', '警告', '严重']
@@ -133,9 +147,14 @@ export async function toastPicture(
       await button(page, name).click()
     await expect(page.getByRole('alert')).toBeAttached()
     await expect(page.getByRole('dialog')).toHaveCount(2)
+    await expect(page.locator('[data-toast]')).toHaveCount(3)
   }
   await page.mouse.move(0, 0)
-  await page.clock.runFor(32)
+  await page.clock.runFor(50)
+  for (const card of await page.locator('[data-toast]').all())
+    await settled(card)
+  await ready?.(scope)
+  if (state === 'narrow') await checkNarrow(page, zh)
   return scope
 }
 
@@ -174,13 +193,9 @@ async function motion(page: Page, book: string) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await openLasting(page, book, 'stack')
   await showStack(page)
-  const stack = await region(page).evaluateHandle(async (el) => {
+  for (const n of [1, 2, 3]) await settled(moved(page, n))
+  const stack = await region(page).evaluateHandle((el) => {
     const cards = Array.from(el.querySelectorAll('[role="dialog"]'))
-    await Promise.all(
-      cards.flatMap((card) =>
-        card.getAnimations().map((animation) => animation.finished),
-      ),
-    )
     const [latest, middle, oldest] = cards
     if (!latest || !middle || !oldest) throw Error('Incomplete stack')
     const moved = { finished: false }
@@ -281,18 +296,25 @@ async function hover(page: Page, book: string) {
   await open(page, book, 'tones')
   await button(page, 'Neutral').click()
   const target = toast(page, 'WEB-1 archived')
+  await expect(target).toBeVisible()
+  await page.clock.runFor(0)
   await page.clock.fastForward(2000)
   await target.hover()
+  await page.clock.runFor(0)
   await page.clock.fastForward(12000)
   await expect(target).toBeVisible()
   await page.mouse.move(0, 0)
+  await page.clock.runFor(0)
   await expire(page, target, 4000)
 }
 
 async function action(page: Page, book: string) {
   await open(page, book, 'undo')
   await button(page, 'Archive').click()
-  await expire(page, button(page, 'Undo'), 10000)
+  const target = button(page, 'Undo')
+  await expect(target).toBeVisible()
+  await page.clock.runFor(0)
+  await expire(page, target, 10000)
 }
 
 async function destructive(page: Page, book: string) {
@@ -315,9 +337,11 @@ async function destructive(page: Page, book: string) {
 async function replace(page: Page, book: string) {
   await open(page, book, 'replace')
   await button(page, 'Export').click()
+  const first = toast(page, 'Export started')
+  await expect(first).toBeVisible()
+  await page.clock.runFor(0)
   await page.clock.fastForward(4000)
   await button(page, 'Next toast').click()
-  const first = toast(page, 'Export started')
   await expect(first).toBeVisible()
   const original = await first.elementHandle()
   await button(page, 'Finish').click()
@@ -332,6 +356,7 @@ async function replace(page: Page, book: string) {
       original,
     ),
   ).toBe(true)
+  await page.clock.runFor(0)
   await expire(page, ready, 6000)
 }
 
@@ -378,8 +403,12 @@ async function overlay(page: Page, book: string, kind: 'drawer' | 'dialog') {
 
 async function narrowFlow(page: Page, book: string, locale: string) {
   await page.setViewportSize({ width: 320, height: 600 })
-  await openLasting(page, book, 'tones', locale)
-  await narrow(page, locale === 'zh-CN')
+  const scope = await openLasting(page, book, 'tones', locale)
+  const zh = locale === 'zh-CN'
+  await openNarrow(page, zh)
+  await pinFonts(page)
+  await checkFonts(scope, scope)
+  await checkNarrow(page, zh)
 }
 
 export const toastFlows = {

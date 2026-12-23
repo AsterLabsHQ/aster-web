@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { openForm } from './form-parts'
 import { expectActive } from './grid-editing'
 import { active as activeCard } from './board'
+import { settled } from './settled'
 
 export const drawerPictures = [
   'item',
@@ -28,9 +29,7 @@ async function focused(target: Locator) {
 
 async function opened(drawer: Locator) {
   await expect(drawer).toBeVisible()
-  await expect
-    .poll(() => drawer.evaluate((el) => el.getAnimations().length))
-    .toBe(0)
+  await settled(drawer)
   await focused(drawer)
 }
 
@@ -77,7 +76,7 @@ export async function drawerPicture(
   }
   await page.mouse.move(0, 0)
   await expect(drawer).toHaveAccessibleName(/^WEB-1003\b/)
-  await focused(drawer)
+  await opened(drawer)
   await expect(drawer).toHaveCSS(
     'outline-style',
     state === 'keyboard' ? 'solid' : 'none',
@@ -496,24 +495,34 @@ async function retry(page: Page, book: string) {
 async function comment(page: Page, book: string) {
   const { drawer } = await open(page, book)
   const input = drawer.getByRole('textbox')
+  const composerFrame = drawer.locator('[data-composer-frame]')
+  await expect(input).toBeVisible()
+  await expect(composerFrame).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
   const footer = drawer.locator('[data-drawer-footer]')
   const original = await footer.elementHandle()
   const height = await original.evaluate((el) => el.clientHeight)
   // The field takes the whole footer beside the avatar.
   const room = await footer.boundingBox()
-  const field = await drawer.locator('[data-composer-frame]').boundingBox()
+  const field = await composerFrame.boundingBox()
   expect(field?.width).toBeGreaterThan((room?.width ?? 0) - 100)
   const note = 'Check the team filters. '.repeat(20).trim()
   await input.fill(note)
   await expect(input).toBeFocused()
   // The field grows with the text, but the footer stays the same element.
-  expect(
-    await original.evaluate((el) => el.isConnected && el.clientHeight),
-  ).toBeGreaterThan(height)
+  await expect
+    .poll(() =>
+      original.evaluate((el) => (el.isConnected ? el.clientHeight : -1)),
+    )
+    .toBeGreaterThan(height)
   await button(drawer, 'Post comment').press('Enter')
   await focused(input)
   await expect(input).toHaveText('')
-  expect(await original.evaluate((el) => el.clientHeight)).toBe(height)
+  await expect
+    .poll(() =>
+      original.evaluate((el) => (el.isConnected ? el.clientHeight : -1)),
+    )
+    .toBe(height)
   await expect(drawer.getByText(note, { exact: true })).toBeVisible()
 }
 
