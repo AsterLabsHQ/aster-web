@@ -6,6 +6,7 @@ import {
   Button,
   Description,
   Dialog,
+  ErrorMessage,
   Heading,
   Inline,
   Page,
@@ -13,11 +14,18 @@ import {
   Stack,
 } from '@aster/ui'
 
-export function Home() {
+export function Home({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
   const t = useMessages()
   const [dark, setDark] = useState(false)
   const [compact, setCompact] = useState(false)
+  const [leaving, setLeaving] = useState<'busy' | 'failed'>()
   const title = usePageTitle('brand')
+  // The button stays enabled, because a disabled one would lose the focus.
+  async function signOut() {
+    if (leaving === 'busy') return
+    setLeaving('busy')
+    if (!(await onSignOut())) setLeaving('failed')
+  }
   function toggleTheme() {
     setDark(!dark)
   }
@@ -47,7 +55,18 @@ export function Home() {
             >
               {t(compact ? 'comfortable' : 'compact')}
             </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void signOut()
+              }}
+            >
+              {t('signOut')}
+            </Button>
           </Inline>
+          {leaving === 'failed' && (
+            <ErrorMessage>{t('signOutFailed')}</ErrorMessage>
+          )}
           <Dialog
             trigger={t('about')}
             title={t('about')}

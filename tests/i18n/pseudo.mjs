@@ -278,11 +278,32 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e))
   let locale = 'en'
+  let session = 200
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/runtime-config.json')
       return route.fulfill({ json: { locale, deployment: 'private' } })
+    if (url.pathname === '/open/v1/auth/session')
+      return route.fulfill({
+        status: session,
+        json:
+          session === 200
+            ? {
+                tenantId: 'north',
+                memberId: 'maya',
+                name: 'Maya Patel',
+                tenantAdmin: false,
+                expiresAt: '2027-01-01T00:00:00Z',
+                csrfToken: 'token',
+              }
+            : { code: 'refused', message: 'refused' },
+      })
+    if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
+      return route.fulfill({
+        status: 404,
+        json: { code: 'refused', message: 'refused' },
+      })
     const file = route.request().isNavigationRequest()
       ? '/index.html'
       : url.pathname
@@ -368,10 +389,10 @@ try {
   )
 
   const routes = {
-    '/': ['/', 'brand'],
-    '/s/$spaceId/p/$projectId/v/$viewId': [
+    '/member/': ['/', 'brand'],
+    '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
-      'forbidden',
+      'title',
     ],
     __root__: ['/missing', 'notFound'],
   }
@@ -379,7 +400,8 @@ try {
   await page.waitForFunction(() => window.inventory)
   assert.deepEqual(
     await page.evaluate(() => window.inventory),
-    Object.keys(routes).sort(),
+    // The gate of the member routes has no address of its own.
+    [...Object.keys(routes), '/member'].sort(),
   )
   async function dialogs(path) {
     const triggers = page.getByRole('button', {
@@ -410,6 +432,19 @@ try {
         assert.equal(await dialogs(path), 1)
       }
     }
+    for (const [status, path, title] of [
+      [401, '/', 'signInTitle'],
+      [503, '/', 'sessionUnverified'],
+      [401, '/#password-setup=token', 'invitationGone'],
+    ]) {
+      session = status
+      await visit('about:blank')
+      await visit(path)
+      await page.locator('h1').waitFor()
+      assert.equal(await page.title(), mark(title))
+      await check(title)
+    }
+    session = 200
   }
   await page.route('/broken-avatar.png', (route) => route.abort('failed'))
   await page.addInitScript((data) => {

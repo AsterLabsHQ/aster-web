@@ -66,6 +66,12 @@ export default defineConfig({
       },
     },
   ],
+  // The local gateway finds the organization by its own host name.
+  server: {
+    proxy: {
+      '/open': { target: 'http://localhost:18080', changeOrigin: true },
+    },
+  },
   build: { manifest: true },
   worker: { plugins: () => [ownership(true)] },
 })

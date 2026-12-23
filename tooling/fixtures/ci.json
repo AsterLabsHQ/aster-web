@@ -31,7 +31,7 @@
   ["CI_POLICY", "ci/jobs/browser/steps/10"],
   [
     "CI_POLICY",
-    "ci/jobs/foundation/steps/22",
+    "ci/jobs/foundation/steps/23",
     {
       "if": "failure()",
       "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"

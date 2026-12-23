@@ -673,7 +673,6 @@
   "compact": "Compact",
   "comfortable": "Comfortable",
   "loading": "Loading workspace…",
-  "forbidden": "403 · You need a verified session to open this workspace.",
   "notFound": "404 · Page not found.",
   "badLink": "400 · Invalid workspace link.",
   "config": "Runtime configuration unavailable.",
@@ -1082,5 +1081,9 @@
   "invitationFailedDetail": "Check your connection, then try again.",
   "entryOrganization": "Orbit Labs",
   "entryLogin": "maya.patel",
-  "signInNotMember": "This account has no active place in this organization. Ask an administrator."
+  "signInNotMember": "This account has no active place in this organization. Ask an administrator.",
+  "signOut": "Sign out",
+  "signOutFailed": "Couldn’t sign out. Check your connection, then try again.",
+  "sessionUnverified": "Couldn’t check your sign-in",
+  "invitationPage": "Invitation"
 }

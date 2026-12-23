@@ -200,7 +200,7 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (
     owner === 'web' &&
     file === 'apps/web/src/composition.ts' &&
-    spec === '@aster/transport'
+    ['@aster/transport', '@aster/transport/api'].includes(spec)
   )
     return
   if (owner === 'ui') {

@@ -76,10 +76,12 @@ export type Operation = {
   response: 'json' | 'empty'
   decode: (body: unknown) => unknown
 }
+// The signal of a caller that compiles without the DOM types.
+export type Cancellation = Pick<AbortSignal, 'aborted'>
 type RequestOptions = {
   body?: unknown
   idempotencyKey?: string
-  signal?: AbortSignal
+  signal?: Cancellation
 }
 
 const protectedKeys = [
@@ -96,7 +98,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function validate(operation: Operation, input: RequestOptions['body']) {
-  if (!/^\/open\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(operation.path))
+  // A path can end with an action, as in `/items:restore`.
+  if (
+    !/^\/open\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*(?::[a-z]+(?:-[a-z]+)*)?$/.test(
+      operation.path,
+    )
+  )
     throw new Error('TRANSPORT_PATH')
   if (operation.method === 'GET' && input !== undefined)
     throw new Error('TRANSPORT_BODY')
@@ -174,6 +181,8 @@ export function createTransport(
     if (!Object.hasOwn(operations, operationId) || operation?.browser !== true)
       throw new Error('TRANSPORT_DENIED')
     const { idempotencyKey, body, signal: caller } = options
+    if (caller !== undefined && !(caller instanceof AbortSignal))
+      throw new Error('TRANSPORT_SIGNAL')
     const headers = new Headers({ Accept: 'application/json' })
     if (operation.idempotency)
       setGuard(headers, 'Idempotency-Key', idempotencyKey, 'TRANSPORT_KEY')

@@ -1,0 +1,11 @@
+{
+  "name": "@aster/contracts",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "openapi-typescript": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:contracts",
+    "yaml": "catalog:"
+  }
+}

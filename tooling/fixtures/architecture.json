@@ -274,6 +274,9 @@
     "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
+  "apps/web/src/entry.tsx": {
+    "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/api\""
+  },
   "apps/web/src/router.tsx": {
     "ARCH-HEAVY import \"@aster/ui\"": [
       "^import \"@aster/board\"",

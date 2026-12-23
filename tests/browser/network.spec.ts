@@ -14,13 +14,14 @@ test('production shell requests only its closure', async ({
   }
   const absolute = (file: string) => new URL(file, baseURL).href
   const runtime = absolute('runtime-config.json')
+  const session = absolute('open/v1/auth/session')
   const early = new Set(['/', runtime, ...initial].map(absolute))
-  const ready = new Set([...early, ...deferred.map(absolute)])
+  const ready = new Set([...early, session, ...deferred.map(absolute)])
   const requests = new Map<string, number>()
   const resource = (url: string) =>
     url === absolute('/')
       ? 'document'
-      : url === runtime
+      : url === runtime || url === session
         ? 'fetch'
         : url.endsWith('.css')
           ? 'stylesheet'
@@ -50,8 +51,8 @@ test('production shell requests only its closure', async ({
   context.on('serviceworker', (worker) =>
     violations.push('LAZY_WORKER ' + worker.url()),
   )
-  const session = await context.newCDPSession(page)
-  await session.send('Performance.enable')
+  const profiler = await context.newCDPSession(page)
+  await profiler.send('Performance.enable')
   let releaseConfig: () => void = () => {
     throw Error('CONFIG_HOLD')
   }
@@ -62,6 +63,18 @@ test('production shell requests only its closure', async ({
     await config
     await r.fulfill({ json: { locale: 'en', deployment: 'cloud' } })
   })
+  await page.route(session, (r) =>
+    r.fulfill({
+      json: {
+        tenantId: 'north',
+        memberId: 'maya',
+        name: 'Maya Patel',
+        tenantAdmin: false,
+        expiresAt: '2027-01-01T00:00:00Z',
+        csrfToken: 'token',
+      },
+    }),
+  )
   try {
     await page.goto('/')
     await expect(page.getByRole('status')).toBeVisible()
@@ -77,14 +90,14 @@ test('production shell requests only its closure', async ({
   await trigger.click()
   await expect(page.getByRole('dialog')).toBeVisible()
   const interactiveMs = await page.evaluate(() => performance.now())
-  const { metrics } = await session.send('Performance.getMetrics')
+  const { metrics } = await profiler.send('Performance.getMetrics')
   const timing = Object.fromEntries(
     metrics
       .filter((m) => ['ScriptDuration', 'V8CompileDuration'].includes(m.name))
       .map((m) => [m.name, m.value]),
   )
   console.log('Shell timings', { interactiveMs, ...timing })
-  await session.detach()
+  await profiler.detach()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
   expect(configured).toBe(true)

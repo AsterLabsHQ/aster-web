@@ -80,7 +80,7 @@ const { pathname } = location
 if (pathname === '/inventory') {
   const { createShell } = await import('../../web/src/router')
   const { bootstrap } = await import('../../web/src/composition')
-  const router = createShell((await bootstrap()).session)
+  const router = createShell(await bootstrap())
   window.inventory = Object.keys(router.routesById).sort()
 } else if (pathname === '/examples' || pathname === '/story') {
   document.title = ''

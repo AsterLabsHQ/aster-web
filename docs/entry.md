@@ -1,6 +1,6 @@
 # Sign-in and invitations
 
-These are the pages in front of the product. `@aster/identity` exports them, and the caller owns the requests. The shell does not use them yet: its session has no adapter. Storybook (`Pages/Entry`) simulates a server that can refuse.
+These are the pages in front of the product. `@aster/identity` exports them, and the caller owns the requests. The shell connects them to the public API. Storybook (`Pages/Entry`) simulates a server that can refuse.
 
 ## Pages
 
@@ -36,6 +36,24 @@ type InvitationPageProps = {
 While the form is sent, the fields are read-only and the password is hidden. A refusal keeps both fields, says the reason in an alert above them and moves the focus to the password.
 
 The pages keep their state while they are mounted. Give `InvitationPage` a new `key` for another invitation.
+
+## In the shell
+
+- **The address stays.** The routes of the product sit below one gate. Without a session the gate shows the sign-in page at the requested address, and afterwards the requested page. No address carries a target to return to.
+- **States of the session:** `unknown` shows that the page is loading, `anonymous` the sign-in page, and `locked` a page to check again. `locked` means that the server gave no usable answer, or that the page of a signed-in person is hidden. When the browser brings a page back, the shell checks the session again. A check that starts from `anonymous` stays `anonymous`, so the sign-in page keeps what was typed.
+- **Signed in** means that the server returned the session after the sign-in, not only that it accepted the password. The form stays busy until then.
+- **Invitation link:** `/#password-setup=<token>`, exactly one value and no search. The shell takes the token out of the address before anything else and keeps it in memory. A reload forgets it, so the person opens the link again. Any other fragment leaves the address too, and the page says that the link is wrong.
+- **Signing out** waits for the server. If that fails, the session stays open and the page says so. After a 403, the shell reads the session again, because another tab may have signed in and changed the token.
+
+What the server refuses becomes a reason in `apps/web/src/composition.ts`:
+
+| Answer                          | Sign-in     | Invitation |
+| ------------------------------- | ----------- | ---------- |
+| 401                             | `rejected`  | `failed`   |
+| 403 `member_identity_not_bound` | `notMember` | `failed`   |
+| 404                             | `failed`    | `gone`     |
+| 429                             | `limited`   | `limited`  |
+| anything else, or no answer     | `failed`    | `failed`   |
 
 ## Rules
 

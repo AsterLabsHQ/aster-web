@@ -35,6 +35,7 @@ import {
   prepareForm,
   type FormState,
 } from './form-parts'
+import { signedIn } from './session'
 import { preview } from 'vite'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -253,6 +254,7 @@ test('missing font subset', async ({ page }) => {
   await page.route('**/runtime-config.json', (r) =>
     r.fulfill({ json: { locale: 'en', deployment: 'cloud' } }),
   )
+  await signedIn(page)
   await page.goto('/')
   await page.getByTestId('brand').waitFor()
   await pinFonts(page)
@@ -296,6 +298,7 @@ for (const dark of [false, true])
           await page.route('**/runtime-config.json', (route) =>
             route.fulfill({ json: { locale, deployment: 'cloud' } }),
           )
+          await signedIn(page)
           await page.goto('/')
           await pinFonts(page)
           const trigger = page.getByRole('button', {
@@ -304,7 +307,8 @@ for (const dark of [false, true])
           if (dark) await page.getByTestId('theme').click()
           if (compact) await page.getByTestId('density').click()
           await expect(trigger).toHaveCSS('height', '32px')
-          const scope = page.locator('[data-theme]')
+          // The page sets its own theme inside the one of the app.
+          const scope = page.locator('[data-theme]').last()
           await expect(scope).toHaveAttribute(
             'data-theme',
             dark ? 'dark' : 'light',
