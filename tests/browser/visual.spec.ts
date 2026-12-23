@@ -2818,9 +2818,9 @@ async function checkTimeline(
       storybook +
         '/iframe.html?viewMode=story&embed=true&id=ui-timeline--scales-year&args=theme:light;density:compact;locale:en;endOnJan1:true',
     )
-    await page
-      .getByTestId('timeline-horizontal-strip')
-      .evaluate((node) => node.scrollTo({ left: node.scrollWidth }))
+    await page.getByTestId('timeline-horizontal-strip').evaluate((node) => {
+      node.scrollTo({ left: node.scrollWidth })
+    })
     await expect
       .poll(() =>
         page.evaluate(() => {
