@@ -56,7 +56,7 @@ export type ComposerLabels = {
 }
 
 // How the text of an item differs from a comment.
-export type TextRules = {
+type TextRules = {
   // The server counts them.
   readonly maxBytes: number
   // Something has to stay.

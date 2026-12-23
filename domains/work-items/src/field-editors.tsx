@@ -108,6 +108,10 @@ export function OptionsEditor({
   )
 }
 
+export function toTags(words: readonly string[]) {
+  return words.map((word) => toChoice(toTag(word)))
+}
+
 const tagNotes = { full: 'tagsFull', tooLong: 'tagsTooLong' } as const
 
 // The words of a field, and the one that a person types.
@@ -155,10 +159,12 @@ export function TagsEditor({
   onOpenChange,
 }: EditorProps & { readonly value: readonly string[] }) {
   const t = useMessages()
-  const draft = useDraft(
-    value.map((word) => toChoice(toTag(word))),
-    { label, allowClear, onChange, onOpenChange },
-  )
+  const draft = useDraft(toTags(value), {
+    label,
+    allowClear,
+    onChange,
+    onOpenChange,
+  })
   const tags = useTags(draft.value, draft.onValueChange)
   return (
     <SearchSelect

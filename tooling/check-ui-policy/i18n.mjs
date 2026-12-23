@@ -506,7 +506,15 @@ function literals(file, text) {
         (control?.from === './node-card' &&
           control.name === 'CardAction' &&
           name === 'variant' &&
-          ['secondary', 'outline', 'ghost'].includes(n?.value)))
+          ['secondary', 'outline'].includes(n?.value)))
+    )
+      return
+    if (
+      file === 'packages/ui/src/delivery.tsx' &&
+      control?.from === './node-card' &&
+      control.name === 'CardAction' &&
+      name === 'variant' &&
+      n?.value === 'ghost'
     )
       return
     if (
@@ -855,7 +863,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 186, literals)
+checkPairs('messages', 188, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

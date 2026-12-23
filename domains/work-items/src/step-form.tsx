@@ -12,8 +12,14 @@ import {
 import { useState } from 'react'
 import { useComposerLabels } from './composer-labels'
 import { useDateLabels, useDateTexts } from './dates'
-import { toChoice, usePeople, useTags, type EditorPage } from './field-editors'
-import { isFormatted, maxTextBytes, toTag, useFieldTexts } from './field-kinds'
+import {
+  toChoice,
+  toTags,
+  usePeople,
+  useTags,
+  type EditorPage,
+} from './field-editors'
+import { isFormatted, maxTextBytes, useFieldTexts } from './field-kinds'
 import { usePersonOf } from './people'
 import { usePickerLabels } from './picker-labels'
 import type {
@@ -119,12 +125,10 @@ function TagsField({
   allowClear: boolean
   onChange: (words: readonly string[]) => void
 }) {
-  const tags = useTags(
-    value.map((word) => toChoice(toTag(word))),
-    (next) => {
-      onChange(next.map(({ id }) => id))
-    },
-  )
+  function change(next: readonly Choice[]) {
+    onChange(next.map(({ id }) => id))
+  }
+  const tags = useTags(toTags(value), change)
   return (
     <SearchSelect
       value={tags.value}
