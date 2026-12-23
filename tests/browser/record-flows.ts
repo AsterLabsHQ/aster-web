@@ -294,6 +294,91 @@ async function overtaken(page: Page) {
   expect(state.record.values).toMatchObject({ effort: 120 })
 }
 
+// A formatted text has a section of its own, and a tag is any word.
+async function texts(page: Page) {
+  const { state, holdChanges } = await open(page)
+  const notes = page.getByRole('region', { name: 'Notes' })
+  const edit = button(notes, 'Edit Notes')
+  const save = button(notes, 'Save')
+  const field = page.getByRole('textbox', { name: 'Notes' })
+  const text = 'Finance needs the file **every Friday**.'
+  await expect(notes).toContainText('Finance needs the file every Friday.')
+  await edit.click()
+  await expect(field).toBeFocused(firstPage)
+  // The buttons come into view with the editor.
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('## Who')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Maya')
+  // The text stays when another tab is open meanwhile.
+  await tab(page, 'Comments').click()
+  await tab(page, 'Details').click()
+  await expect(field).toContainText('Maya')
+  const answer = holdChanges()
+  await save.click()
+  await expect(field).toHaveCount(0)
+  await expect(notes.getByRole('heading', { name: 'Who' })).toBeVisible()
+  await expect(notes.getByRole('status', { name: 'Saving' })).toBeVisible()
+  await expect(edit).toBeFocused()
+  await edit.press('Enter')
+  await expect(field).toHaveCount(0)
+  answer()
+  await settled(page)
+  expect(state.record.values.notes).toBe(text + '\n\n## Who\n\nMaya')
+  // A refused text keeps its place, and the button goes on with it.
+  state.refuse = { status: 500, code: 'internal' }
+  await edit.press('Enter')
+  await expect(field).toBeFocused()
+  await page.keyboard.type(' and Liam')
+  await page.keyboard.press('Control+Enter')
+  await expect(notes.getByRole('alert')).toBeVisible()
+  await expect(notes).toContainText('Maya and Liam')
+  await edit.click()
+  await expect(field).toContainText('Maya and Liam')
+  await field.fill('')
+  await save.click()
+  await settled(page)
+  await expect(notes.getByRole('alert')).toHaveCount(0)
+  expect(state.record.values).not.toHaveProperty('notes')
+  await expect(button(notes, 'Edit Notes To fill in')).toBeFocused()
+
+  const labels = button(page, /^Edit Labels/)
+  const option = page.getByRole('option')
+  await labels.click()
+  await page.keyboard.type('Mobile')
+  await expect(option).toHaveText(['Add “Mobile”'])
+  await page.keyboard.press('Enter')
+  await expect(option).toHaveText(['Export', 'Mobile'])
+  // The field has this word already.
+  await page.keyboard.type('Mobile')
+  await expect(option).toHaveText(['Mobile'])
+  await page.keyboard.press('Escape')
+  await settled(page)
+  await expect(labels).toContainText('ExportMobile')
+  expect(state.record.values.labels).toEqual(['Export', 'Mobile'])
+
+  // The form of a step has the same editors.
+  const { dialog, reason, move } = await close(page)
+  await reason.fill('Shipped')
+  const box = dialog.getByRole('textbox', { name: 'Notes (optional)' })
+  await box.click()
+  await page.keyboard.type('- Done')
+  await dialog.getByRole('combobox', { name: 'Labels (optional)' }).click()
+  await option.filter({ hasText: 'Export' }).click()
+  await page.keyboard.press('Escape')
+  await move.click()
+  await expect(dialog).toHaveCount(0)
+  expect(state.seen.at(-1)).toMatchObject({
+    status: 'closed',
+    transitionValues: {
+      reason: 'Shipped',
+      labels: ['Mobile'],
+      notes: '- Done',
+    },
+  })
+}
+
 async function activity(page: Page) {
   const { state } = await open(page)
   await tab(page, 'Activity').click()
@@ -356,6 +441,7 @@ export const recordFlows = [
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
   ['the activity shows changes and comments in order', 'editor', activity],
+  ['a longer text and tags change in place', 'editor', texts],
   ['a step asks for what it needs', 'editor', step],
   ['a step keeps the changes of somebody else', 'editor', overtaken],
   ['a viewer reads a work item', 'viewer', reads],

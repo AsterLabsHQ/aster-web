@@ -35,8 +35,11 @@ export function TextSection({
     useEditFocus(editing)
   const sending = delivery?.state === 'sending' ? delivery.text : undefined
   const empty = children === undefined
-  // Nobody changes a text while the one before it is on its way.
-  const open = editing || delivery ? undefined : edit
+  const open = editing ? undefined : edit
+  // The button keeps the focus, but a text on its way has to arrive first.
+  function begin() {
+    if (sending === undefined) edit?.onEdit()
+  }
   return (
     <section aria-labelledby={id}>
       <div
@@ -58,7 +61,7 @@ export function TextSection({
                 action={{
                   icon: 'Pencil',
                   label: open.label,
-                  onClick: open.onEdit,
+                  onClick: begin,
                 }}
               />
             </div>
@@ -77,10 +80,10 @@ export function TextSection({
             <BaseButton
               ref={action}
               type="button"
-              aria-label={open.label}
-              onClick={open.onEdit}
+              onClick={begin}
               className="flex min-h-control-md w-full cursor-pointer items-center rounded-sm border border-transparent bg-sunken px-3 text-left text-body text-placeholder hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast"
             >
+              <span className="sr-only">{open.label}</span>
               {emptyText}
             </BaseButton>
           ) : (

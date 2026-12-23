@@ -9,6 +9,7 @@ import {
   chartFocus,
 } from './opened'
 import { composerFlows, composerPictures, composerPicture } from './composer'
+import { textPictures, textPicture } from './text-section'
 import { entryFlows, entryPicture, entryPictures } from './entry'
 import { workItemFlows, workItemPictures, workItemPicture } from './work-items'
 import { markdownFlows, markdownPictures, markdownPicture } from './markdown'
@@ -454,6 +455,7 @@ for (const [theme, density, locale] of [
   registerPictures('activity', activityPictures, activityPicture)
   registerPictures('markdown', markdownPictures, markdownPicture)
   registerPictures('composer', composerPictures, composerPicture)
+  registerPictures('text-section', textPictures, textPicture)
   registerPictures('work-items', workItemPictures, workItemPicture)
   registerPictures('entry', entryPictures, entryPicture)
   registerPictures('agent', agentPictures, agentPicture)

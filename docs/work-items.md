@@ -50,14 +50,18 @@ The package also exports the hooks that turn the message catalog into the labels
 | Kind (`type.kind`)                   | Value                       | In the table                     | In the filter                        |
 | ------------------------------------ | --------------------------- | -------------------------------- | ------------------------------------ |
 | `text`: `line`, `paragraphs`, `link` | `text`                      | Text. `paragraphs` has no column | Text                                 |
+| `text`: `formatted`                  | `text`, Markdown            | No column                        | Text                                 |
 | `number`: plain, `hours`, `percent`  | `text`, an exact decimal    | Number at the end of the cell    | Number                               |
 | `options`, one or several            | `ids`                       | Tags                             | Options                              |
 | `person`, one or several             | `ids`                       | Person or group of avatars       | People                               |
 | `date`                               | `dates` with only a `start` | Date                             | Date                                 |
 | `dateRange`                          | `dates`                     | Both dates                       | Two fields: `<id>.start`, `<id>.end` |
 | `flag`                               | `flag`                      | Yes or no                        | Options `on` and `off`               |
+| `tags`                               | `ids`, the words themselves | Tags, read only                  | None                                 |
 
 - **`required`** takes the way to empty a field from its editor. **`readOnly`** takes the editor itself: the server computes the value, or this person may not change it.
+- **A formatted text** has a section of its own below the fields, over the whole width and with the name of the field as its title. Its headings belong to the outline of the page. [The editor](editor.md#text-of-a-field) opens in its place. The new text shows at once, and a refused one stays there with the reason and "Discard", "Edit" and "Try again". The text of an open editor stays when the person looks at another tab.
+- **Tags** are any words. The editor adds what somebody types, and takes a tag away. The server allows 50 tags of up to 64 signs. Upper and lower case are not the same.
 - **`roles`** names the fields that the page uses for more than showing them. `owner` stands on a card, on a bar and in the workflow, and allows "Assign to me". `schedule`, a `dateRange`, gives the bars and the due date. `estimate` stands beside a bar, and `priority` in the corner of a card. A type can do without each of them. Without a schedule the page offers no Gantt chart.
 - **`card`** lists the other fields that a card shows.
 - A change names only the fields that change, in `patch.values`. `undefined` clears one.
@@ -101,7 +105,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
 - **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
-- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
+- **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. Of a formatted text it gives only the name. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
@@ -123,7 +127,8 @@ It stands beside every view and shows the title, the type and status, the [workf
 ## Limits
 
 - The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
-- Formatted text, tags, attachments and groups of fields have no kind yet. The page of one item leaves them out.
+- Attachments and groups of fields have no kind yet. The page of one item leaves them out.
+- Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
 - Bars in the schedule of the people cannot be dragged, and there is no sum of hours for a day or a week.

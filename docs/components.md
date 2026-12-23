@@ -77,6 +77,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Sort and group controls, `ReorderList`             | Order and group results                                                                   | done   |
 | `EmptyState`                                       | Empty view with art, text and action                                                      | done   |
 | `Field`, `FieldList`                               | Label column and inline-editable value                                                    | done   |
+| `TextSection`                                      | A longer text under its title, with its editor in place                                   | done   |
 | `TextEdit`, `ItemTitle`                            | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                    | done   |
 | `ViewFrame`                                        | Toolbar, view and optional footer that fill the page                                      | done   |
 | `@aster/grid` and grid parts                       | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done   |
@@ -88,6 +89,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `ActivityFeed`                                     | [Activity of a work item](activity.md) with comments, changes and groups                  | done   |
 | `MarkdownText`                                     | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done   |
 | `CommentComposer` (`@aster/editor`)                | [Writes and corrects a comment](editor.md), with formats, links and mentions              | done   |
+| `TextEditor` (`@aster/editor`)                     | [Writes a longer text of an item](editor.md#text-of-a-field), with headings               | done   |
 | `AgentRunPanel` and its parts                      | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done   |
 | `Breadcrumb`                                       | Drawer and page breadcrumb                                                                | done   |
 | `WorkItemsPage` (`@aster/work-items`)              | [The work item page](work-items.md) with table, Gantt chart, board and drawer             | done   |
@@ -207,6 +209,10 @@ The parts with colors, such as `CodeBlock`, `TextTable` and `Mention`, live in `
 Put `CommentComposer` from `@aster/editor` in the footer of a detail drawer, and into the `body` of an `ActivityComment` while a person corrects it. Keep the draft with its item and pass the id of the item as `key`. `candidates` are the members and agents that a comment may name. The entry is small and loads Tiptap when it is shown.
 
 Its frame, bar, link field and list of people live in `packages/ui/src/composer-parts.tsx`. See [the contract](editor.md) for the keys and the limits. UI/Comment composer shows it at rest, with every format, at the limit, and in a feed.
+
+### Text section
+
+Show a longer text of an item with `TextSection`: `title`, the formatted text as `children`, and `emptyText` when there is none. `edit` adds a pencil after the title, which shows with the pointer or the focus in the section and always on a touch screen. An empty section is one wide button. While a person writes, pass a `TextEditor` as `editor`; it stands in place of the text. Afterwards the focus goes back to the button. `delivery` says that the text is on its way, or why the server did not take it, with the actions that help. An `ActivityComment` uses the same `Delivery`. UI/Text section shows all states.
 
 ### Board
 

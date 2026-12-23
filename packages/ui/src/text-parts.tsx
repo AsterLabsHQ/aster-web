@@ -13,8 +13,21 @@ export function TextBody({ children }: Children) {
   )
 }
 
-export function TextHeading({ children }: Children) {
-  return <p className="font-semibold">{children}</p>
+// Without a level it does not belong to the outline of the page.
+export function TextHeading({
+  level,
+  children,
+}: Children & { readonly level?: 4 | 5 | 6 | undefined }) {
+  switch (level) {
+    case 4:
+      return <h4 className="font-semibold">{children}</h4>
+    case 5:
+      return <h5 className="font-semibold">{children}</h5>
+    case 6:
+      return <h6 className="font-semibold">{children}</h6>
+    case undefined:
+      return <p className="font-semibold">{children}</p>
+  }
 }
 
 export function TextBreak() {

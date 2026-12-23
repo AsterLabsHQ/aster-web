@@ -41,7 +41,7 @@ function FormattedText({
           : {
               label: t('formEdit', { field: name }),
               onEdit: () => {
-                corrections.open(id, saved)
+                corrections.open(id, text)
               },
             }
       }
@@ -75,7 +75,12 @@ function FormattedText({
       }
     >
       {text === '' ? undefined : (
-        <MarkdownText text={text} mention={mention} labels={labels.markdown} />
+        <MarkdownText
+          text={text}
+          mention={mention}
+          labels={labels.markdown}
+          title={3}
+        />
       )}
     </TextSection>
   )

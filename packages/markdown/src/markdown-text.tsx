@@ -57,27 +57,62 @@ function inlines(list: readonly Inline[], mention: Resolve): ReactNode {
   ))
 }
 
+type Level = 4 | 5 | 6
+
+// The level on the page for each level in the text. The highest one comes first.
+function levelsBelow(
+  title: MarkdownTextProps['title'],
+  blocks: readonly Block[],
+): ReadonlyMap<number, Level> {
+  if (title === undefined) return new Map()
+  const found = new Set<number>()
+  function visit(list: readonly Block[]) {
+    for (const block of list)
+      if (block.kind === 'heading') found.add(block.level)
+      else if (block.kind === 'quote') visit(block.children)
+      else if (block.kind === 'list')
+        for (const { children } of block.items) visit(children)
+  }
+  visit(blocks)
+  const levels = [...found].sort((a, b) => a - b)
+  return new Map(
+    levels.map((level, at) => [level, at === 0 ? 4 : at === 1 ? 5 : 6]),
+  )
+}
+
 function Blocks({
   list,
   mention,
   labels,
+  levels,
 }: {
   readonly list: readonly Block[]
   readonly mention: Resolve
   readonly labels: Labels
+  readonly levels: ReadonlyMap<number, Level>
 }) {
+  function nested(children: readonly Block[]) {
+    return (
+      <Blocks
+        list={children}
+        mention={mention}
+        labels={labels}
+        levels={levels}
+      />
+    )
+  }
   function show(block: Block) {
     switch (block.kind) {
       case 'paragraph':
         return <p>{inlines(block.children, mention)}</p>
       case 'heading':
-        return <TextHeading>{inlines(block.children, mention)}</TextHeading>
-      case 'quote':
         return (
-          <TextQuote>
-            <Blocks list={block.children} mention={mention} labels={labels} />
-          </TextQuote>
+          <TextHeading level={levels.get(block.level)}>
+            {inlines(block.children, mention)}
+          </TextHeading>
         )
+      case 'quote':
+        return <TextQuote>{nested(block.children)}</TextQuote>
       case 'code':
         return <CodeBlock label={labels.code} text={block.text} />
       case 'list':
@@ -92,7 +127,7 @@ function Blocks({
                 done={checked}
                 label={checked === true ? labels.done : labels.open}
               >
-                <Blocks list={children} mention={mention} labels={labels} />
+                {nested(children)}
               </TextItem>
             ))}
           </TextList>
@@ -123,20 +158,34 @@ export function MarkdownBlocks({
   blocks,
   mention,
   labels,
+  title,
 }: Omit<MarkdownTextProps, 'text'> & { readonly blocks: readonly Block[] }) {
   return (
     <TextBody>
-      <Blocks list={blocks} mention={mention} labels={labels} />
+      <Blocks
+        list={blocks}
+        mention={mention}
+        labels={labels}
+        levels={levelsBelow(title, blocks)}
+      />
     </TextBody>
   )
 }
 
-export function MarkdownText({ text, mention, labels }: MarkdownTextProps) {
+export function MarkdownText({
+  text,
+  mention,
+  labels,
+  title,
+}: MarkdownTextProps) {
   // The tree goes to a component of its own, so the compiler keeps it while
   // only `mention` or `labels` change.
   return (
-    <TextBody>
-      <Blocks list={parse(text)} mention={mention} labels={labels} />
-    </TextBody>
+    <MarkdownBlocks
+      blocks={parse(text)}
+      mention={mention}
+      labels={labels}
+      title={title}
+    />
   )
 }

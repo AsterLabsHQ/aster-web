@@ -451,7 +451,7 @@ it('reads the history with the present fields of the type', () => {
   const parts = {
     ...history[1],
     changes: [
-      { field: 'value', fieldId: 'parts', before: null, after: { count: 2 } },
+      { field: 'value', fieldId: 'parts', before: null, after: [{ count: 2 }] },
     ],
   }
   const [step] = stepsOf(parts as unknown as RecordEvent, detail, story)

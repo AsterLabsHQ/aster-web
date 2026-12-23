@@ -90,7 +90,7 @@ type MarkdownTextProps = {
 
 - `MarkdownText` stands in the body of a comment, in `text-body-lg`. It brings no frame and no outer space: the first and last block have no margin.
 - 8 px stand between blocks, 4 px between the items of a list.
-- **Headings** have the size of the text at weight 600, because a comment has no outline of its own. They are paragraphs for screen readers, not headings, so they do not disturb the outline of the page.
+- **Headings** have the size of the text at weight 600, because a comment has no outline of its own. They are paragraphs for screen readers, not headings, so they do not disturb the outline of the page. A text with an outline, such as a description, passes `title`, the level of the title above it. Then its headings are real ones on the levels below, without a gap.
 - **Lists:** the marks stand in `muted-foreground`, 20 px of indent per level. A task list shows a small box in place of the mark, which cannot be pressed: `Check` on `primary` when done. A numbered list keeps its numbers beside the boxes. Screen readers hear `done` or `open`, and a copy of the text leaves the words out.
 - **Quote:** a 2 px line in `border` at the start, text in `muted-foreground`.
 - **Code in a line:** `font-mono` on `sunken` with `rounded-xs`. It wraps.

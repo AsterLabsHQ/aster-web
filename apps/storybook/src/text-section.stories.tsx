@@ -56,7 +56,7 @@ function Description({
         )
       }
     >
-      {text === '' ? undefined : <MarkdownBody text={text} />}
+      {text === '' ? undefined : <MarkdownBody text={text} title={3} />}
     </TextSection>
   )
 }

@@ -23,7 +23,7 @@ export const record = {
     urgent: true,
     notes: 'Finance needs the file **every Friday**.',
     labels: ['Export'],
-    parts: { count: 2 },
+    parts: [{ count: 2 }],
     score: '12.50',
     link: 'https://example.com/plan',
     reviewers: ['liam'],

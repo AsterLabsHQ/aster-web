@@ -734,8 +734,9 @@
       "export function TextLink({href}){return ^<a href={href} target='_blank' onClick={()=>{}} rel='noopener noreferrer nofollow' className='rounded-xs'/>}",
       "export function Other({href}){return ^<a href={href} target='_blank' rel='noopener noreferrer nofollow' className='rounded-xs'/>}"
     ],
-    "ARCH-NETWORK <><blockquote/><ol><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre></>": [
+    "ARCH-NETWORK <><blockquote/><ol><li/></ol><ul/><strong/><em/><del/><br/><hr/><pre><code/></pre><h4/><h5/><h6/></>": [
       "^<img/>",
+      "^<h3/>",
       "^<iframe/>",
       "^<ul start={3}/>"
     ],
