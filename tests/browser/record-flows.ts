@@ -79,7 +79,7 @@ async function saves(page: Page) {
 
 async function conflict(page: Page) {
   const { state, changeBehind, holdChanges } = await open(page)
-  changeBehind('Export everything')
+  changeBehind({ title: 'Export everything' })
   const answer = holdChanges()
   await rename(page, 'Export the roadmap')
   // Decided over the same old state, so it must not follow the refused one.
@@ -182,6 +182,115 @@ async function comments(page: Page) {
   )
 }
 
+async function choose(page: Page, name: string) {
+  await button(page, /^Edit Status/).click()
+  await page.getByRole('option', { name }).click()
+}
+// The first step asks for nothing, the second one has a form.
+async function close(page: Page) {
+  await choose(page, 'In progress')
+  await settled(page)
+  await choose(page, 'Closed')
+  const dialog = page.getByRole('dialog', { name: 'Close the story' })
+  const reason = dialog.getByRole('textbox', { name: 'Reason' })
+  await expect(reason).toBeFocused()
+  return { dialog, reason, move: dialog.getByRole('button', { name: 'Move' }) }
+}
+
+async function step(page: Page) {
+  const { state, holdChanges } = await open(page)
+  const status = button(page, /^Edit Status/)
+  const { dialog, reason, move } = await close(page)
+  await expect(dialog).toContainText('Needed to move this item to “Closed”.')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(status).toBeFocused()
+  await choose(page, 'Closed')
+  await expect(reason).toBeFocused()
+  // The item has these values already.
+  const due = dialog.getByRole('button', { name: /^Due/ })
+  await expect(due).toContainText('2027-03-05')
+  // The dates open above the dialog, where the pointer reaches them.
+  await due.click()
+  await page.getByRole('button', { name: /March 9, 2027/ }).click()
+  await expect(due).toContainText('2027-03-09')
+  await expect(due).toBeFocused()
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await expect(effort).toHaveValue('90')
+  await move.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Reason cannot be empty')
+  await expect(reason).toBeFocused()
+  await effort.fill('')
+  await reason.fill('Shipped')
+  state.refuse = { status: 503, code: 'busy' }
+  await move.click()
+  // Nothing that the person wrote is lost.
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(reason).toHaveValue('Shipped')
+  const answer = holdChanges()
+  await move.click()
+  await expect(dialog.getByRole('button', { name: 'Saving' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.mouse.click(4, 4)
+  await expect(dialog).toBeVisible()
+  answer()
+  await expect(dialog).toHaveCount(0)
+  // Nothing follows this status, so the button is gone.
+  await expect(status).toHaveCount(0)
+  await expect(
+    page.getByRole('definition').filter({ hasText: 'Closed' }),
+  ).toBeFocused()
+  await expect(page.getByRole('definition').first()).toContainText('Closed')
+  const last = {
+    status: 'closed',
+    transitionValues: { reason: 'Shipped', due: '2027-03-09', effort: null },
+  }
+  expect(state.seen.slice(1)).toMatchObject([last, last])
+}
+
+async function overtaken(page: Page) {
+  const { state, changeBehind } = await open(page)
+  const { dialog, reason, move } = await close(page)
+  await reason.fill('Shipped')
+  // Back at the present value, so this is no change of this person.
+  const effort = dialog.getByRole('textbox', { name: 'Effort (optional)' })
+  await effort.fill('100')
+  await effort.fill('90')
+  changeBehind({ values: { ...state.record.values, effort: 120 } })
+  await move.click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Somebody else changed this item',
+  )
+  // The new value is in the form, and the text of this person is still there.
+  await expect(effort).toHaveValue('120')
+  await expect(reason).toHaveValue('Shipped')
+  changeBehind({ status: 'open' })
+  await move.click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'This item has another status now',
+  )
+  // The step no longer exists, so nothing more is sent.
+  const sent = state.seen.length
+  await move.click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(state.seen).toHaveLength(sent)
+  const status = button(page, /^Edit Status/)
+  await expect(status).toBeFocused()
+  await expect(status).toContainText('Open')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  // Now it goes through, and only with what this person wrote.
+  await close(page)
+  await reason.fill('Shipped')
+  await move.click()
+  await expect(dialog).toHaveCount(0)
+  expect(state.seen.at(-1)).toMatchObject({
+    status: 'closed',
+    transitionValues: { reason: 'Shipped' },
+  })
+  expect(state.record.values).toMatchObject({ effort: 120 })
+}
+
 async function activity(page: Page) {
   const { state } = await open(page)
   await tab(page, 'Activity').click()
@@ -244,5 +353,7 @@ export const recordFlows = [
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
   ['the activity shows changes and comments in order', 'editor', activity],
+  ['a step asks for what it needs', 'editor', step],
+  ['a step keeps the changes of somebody else', 'editor', overtaken],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const

@@ -66,6 +66,7 @@ export function useRecordChanges(
     const detail = kept.get()
     if (!detail) return t('placeGone')
     const change = toRecordChange(detail, type, patch)
+    if (change === 'moved') return t('stepMoved')
     if (!change) return t('itemsBothDates')
     const { revision } = detail.record
     if (row.read() !== revision) return refusalText('stale')

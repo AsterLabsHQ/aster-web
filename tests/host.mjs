@@ -430,6 +430,11 @@ pair(
   'function f(node:HTMLElement){node.focus()}',
   'function f(node:HTMLElement,child:HTMLElement){return ^node.contains(child)}',
 )
+pair(
+  'packages/ui/src/field.tsx',
+  "function f(node:HTMLElement){return node.matches(':focus-within')}",
+  "function f(node:HTMLElement){return ^node.closest(':focus-within')}",
+)
 const editorSelector =
   'input:not([type="hidden"]):enabled, textarea:enabled, button:enabled'
 const focusSample = `function Field(el:HTMLDivElement){const editor={current:el};<div ref={editor}/>;return editor.current.querySelector('${editorSelector}')}`

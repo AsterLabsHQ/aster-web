@@ -106,7 +106,7 @@ export function OptionsEditor({
   )
 }
 
-function usePeople(people: WorkItemPeople) {
+export function usePeople(people: WorkItemPeople) {
   const [query, setQuery] = useState('')
   const { items, phase } = useChoiceSearch(query, people.search, matches)
   return { items, search: { query, onQueryChange: setQuery, phase } }

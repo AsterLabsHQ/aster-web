@@ -32,11 +32,14 @@ export function useRefusalToast(title: string) {
 // share it, so a refusal is still there after the person went to another one.
 export function useSaves(onChange: WorkItemsSource['onChange']) {
   const t = useMessages()
-  const answer = useRefusalToast(t('itemsNotChanged'))
+  const title = t('itemsNotChanged')
+  const answer = useRefusalToast(title)
   const [states, setStates] = useState<ReadonlyMap<string, Saved>>(new Map())
-  async function save(
+  async function run(
     fields: readonly SavedField[],
-    changes: readonly WorkItemChange[],
+    request: () => Promise<string | undefined>,
+    // Without it only the caller shows the reason of a refusal.
+    remember: boolean,
   ) {
     const pending: Saved = { status: 'pending' }
     const keys = fields.map(({ id, field }) => keyOf(id, field))
@@ -45,24 +48,33 @@ export function useSaves(onChange: WorkItemsSource['onChange']) {
       for (const key of keys) next.set(key, pending)
       return next
     })
-    const error = await answer(onChange(changes))
+    const error = await request()
     setStates((current) => {
       const next = new Map(current)
       for (const key of keys) {
         // A later save of the same field has its own answer.
         if (next.get(key) !== pending) continue
-        if (error === undefined) next.delete(key)
+        if (error === undefined || !remember) next.delete(key)
         else next.set(key, { status: { error } })
       }
       return next
     })
-    return error === undefined
+    return error
   }
   function state(id: string, field: string) {
     return states.get(keyOf(id, field))?.status
   }
   return {
-    save,
+    save: async (
+      fields: readonly SavedField[],
+      changes: readonly WorkItemChange[],
+    ) => {
+      const error = await run(fields, () => answer(onChange(changes)), true)
+      return error === undefined
+    },
+    // Resolves to the reason of a refusal, for a form that shows it itself.
+    ask: (fields: readonly SavedField[], changes: readonly WorkItemChange[]) =>
+      run(fields, () => onChange(changes).catch(() => title), false),
     state,
     refusal: (id: string, field: string) => {
       const status = state(id, field)

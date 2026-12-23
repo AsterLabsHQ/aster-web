@@ -167,6 +167,12 @@ The last button confirms. It gets focus for the default primary tone. For `tone=
 
 Close in `onConfirm` for an immediate action. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
 
+### FormDialog
+
+Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
+
+A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
+
 ### Agent run
 
 Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` under the item title. The heading names the section and the state tag announces changes. The name truncates first. Pass the origin and optional localized progress, without a separator. The panel keeps a decorative dot with the origin when the line wraps. Use `action` for Pause, Resume or Run again and `menu` for other permitted actions. Pending and unavailable actions keep focus. If a run update removes the focused control, the heading gets focus. Leave focus alone if the person moved it or it was outside.
@@ -439,7 +445,7 @@ Every floating part follows the same five rules:
   - Use Base UI's `data-starting-style` and `data-ending-style`.
   - Under `prefers-reduced-motion`, use only a `duration-fast` opacity fade.
 - Menu, Popover and Tooltip cap width and height using the Base UI Positioner’s `--available-width` and `--available-height`. They wrap unbroken strings and scroll when necessary.
-- It uses `z-popover`. Dialogs keep `z-dialog`. The popup and backdrop enter with `duration-slow ease-enter` and exit with `duration-fast ease-exit`. Only the popup scales. Reduced motion uses a fast opacity transition on both.
+- It uses `z-popover`. Dialogs keep `z-dialog`. A popup that opens inside a dialog belongs to the layer of that dialog and stands above it. The popup and backdrop enter with `duration-slow ease-enter` and exit with `duration-fast ease-exit`. Only the popup scales. Reduced motion uses a fast opacity transition on both.
 - `Escape` closes it, and focus returns to the trigger. Both come from Base UI.
 
 ### Button (`controls.tsx`, extends the existing component)
@@ -777,6 +783,7 @@ type FieldProps = {
     readonly editor: ReactNode
     readonly via?: 'value' | 'button' // default 'value'
   }
+  target?: RefObject<HTMLElement | null> // gets the focus when `edit` goes away
 } & (
   | { multiline: true; children: string }
   | { multiline?: never; children?: ReactNode }

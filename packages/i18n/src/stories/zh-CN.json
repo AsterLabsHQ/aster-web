@@ -1,4 +1,9 @@
 {
+  "formHandOver": "移交工作项",
+  "formHandOverDetail": "接手的人会收到带有备注的消息。",
+  "formHandOverSend": "移交",
+  "formNote": "备注",
+  "formNoteMissing": "请填写备注",
   "activityChanges_one": "进行了 {{count}} 项变更",
   "activityChanges_other": "进行了 {{count}} 项变更",
   "activityMinutesAgo_one": "{{count}} 分钟前",

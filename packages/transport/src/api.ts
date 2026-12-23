@@ -96,6 +96,44 @@ const fieldValue: z.ZodType<Schemas['FieldValue']> = z.union([
 ])
 const recordId = z.uuidv7()
 const recordRevision = z.string().regex(/^[0-9a-f]{64}$/)
+type FormField = Pick<
+  Schemas['Field'],
+  'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
+> & {
+  formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
+}
+const field = z.object({
+  id,
+  name: z.string().min(1),
+  helpText: z.string().exactOptional(),
+  kind: z.enum([
+    'text',
+    'rich_text',
+    'number',
+    'select',
+    'boolean',
+    'multi_select',
+    'tags',
+    'percentage',
+    'date',
+    'date_range',
+    'url',
+    'member',
+    'multi_member',
+    'attachment',
+    'compound',
+    'formula',
+  ]),
+  required: z.boolean().exactOptional(),
+  options: z.array(z.object({ id, label: z.string() })).exactOptional(),
+  formula: z
+    .object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) })
+    .exactOptional(),
+})
+const stepField: z.ZodType<FormField> = field
+const formField: z.ZodType<FormField & { readOnly: boolean }> = field.extend({
+  readOnly: z.boolean(),
+})
 const transition = z.object({ from: id, to: id })
 const record: z.ZodType<
   Pick<
@@ -115,6 +153,9 @@ const record: z.ZodType<
       statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
       transitions: Schemas['WorkflowTransition'][]
     }
+    flowTransitions?: (Schemas['WorkflowTransition'] & {
+      form?: { name: string; fields: FormField[] }
+    })[]
   }
 > = z.object({
   id: recordId,
@@ -144,44 +185,16 @@ const record: z.ZodType<
       transitions: z.array(transition),
     })
     .exactOptional(),
-  revision: recordRevision,
-})
-const formField: z.ZodType<
-  Pick<
-    Schemas['Field'],
-    'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
-  > & {
-    readOnly: boolean
-    formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
-  }
-> = z.object({
-  id,
-  name: z.string().min(1),
-  helpText: z.string().exactOptional(),
-  kind: z.enum([
-    'text',
-    'rich_text',
-    'number',
-    'select',
-    'boolean',
-    'multi_select',
-    'tags',
-    'percentage',
-    'date',
-    'date_range',
-    'url',
-    'member',
-    'multi_member',
-    'attachment',
-    'compound',
-    'formula',
-  ]),
-  required: z.boolean().exactOptional(),
-  options: z.array(z.object({ id, label: z.string() })).exactOptional(),
-  readOnly: z.boolean(),
-  formula: z
-    .object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) })
+  flowTransitions: z
+    .array(
+      transition.extend({
+        form: z
+          .object({ name: z.string(), fields: z.array(stepField) })
+          .exactOptional(),
+      }),
+    )
     .exactOptional(),
+  revision: recordRevision,
 })
 const recordForm = z.object({ typeId: id, fields: z.array(formField) })
 const comment: z.ZodType<Schemas['RecordComment']> = z.object({
@@ -230,13 +243,20 @@ const historyPage = z.object({
 const recordChange: z.ZodType<
   Pick<
     Body<'updateRecord'>,
-    'revision' | 'title' | 'status' | 'values' | 'schedule' | 'assigneeIds'
+    | 'revision'
+    | 'title'
+    | 'status'
+    | 'values'
+    | 'transitionValues'
+    | 'schedule'
+    | 'assigneeIds'
   >
 > = z.strictObject({
   revision: recordRevision,
   title: z.string().min(1).max(200).exactOptional(),
   status: id.exactOptional(),
   values: z.record(id, fieldValue.nullable()).exactOptional(),
+  transitionValues: z.record(id, fieldValue.nullable()).exactOptional(),
   schedule: z
     .strictObject({
       startDate: z.iso.date().exactOptional(),

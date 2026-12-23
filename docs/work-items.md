@@ -68,7 +68,7 @@ The package also exports the hooks that turn the message catalog into the labels
 The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline` and `@aster/board`. Other files use only their types. `lazy-views.ts` loads each view with `import()`, and the architecture check refuses a static import of a file in `views/` from outside of it. `ViewLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
 
 - **Table:** title, status, the fields of the type and the key. The title stays at the start while the table scrolls.
-- **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today, and so does each change of the scale. An item without dates keeps its row and has no bar. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
+- **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today. Another scale goes on around the same days. An item without dates keeps its row and has no bar. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
 - **Board:** cards with key, title, priority, the fields of `card`, owner and due date. A yes shows the name of its field, a no shows nothing. A due date in the past says by how many days, unless the item is done.
 
 A selection offers "Mark done", and "Assign to me" for a type with an owner. When the query changes, a selection of all rows ends and a selection of single rows stays. Leaving a view ends its selection.
@@ -97,7 +97,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 `RecordPage` shows one item at an address of its own, `/s/<space>/p/<project>/r/<item>`. It has the title, the fields and the comments of the drawer, reads them from the public API and saves each change there. `record/definition.ts` turns the answer of the server into the schema and the values above, and a change back into a request.
 
 - **The type decides here too.** The fields are those of the detail form, in its order. A computed field is read only. A type of tasks adds the owners, the schedule and the estimate. The server counts an estimate in minutes, and the page shows hours.
-- **Status** offers the current one and those that the workflow allows next. An item with nodes moves through its nodes, so nobody picks its status.
+- **Status** offers the current one and those that the workflow allows next. If the step asks for fields, a dialog shows them with the values that the item has. The status changes together with them. Only what a person changed there is sent. If somebody else moves the item in the meantime, the dialog says so and sends nothing. A field without a kind here is left out, and the server says so if it needs it. An item with nodes moves through its nodes, so nobody picks its status.
 - **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
 - **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
@@ -110,7 +110,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
 - Formatted text, tags, attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
-- The calendar of the page of one item knows no holidays. It cannot fill in the form that some steps of a workflow ask for, and says so.
+- The calendar of the page of one item knows no holidays.
 - Undo does not cover the drawer, moved bars, moved cards or bulk changes.
 
 ## Stories and tests

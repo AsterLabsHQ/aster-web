@@ -70,12 +70,27 @@ export type WorkItemChange = {
   readonly patch: {
     readonly title?: string
     readonly status?: string
+    // The status whose step asks for the values. Without it they are fields of the item.
+    readonly from?: string
     // Only the fields that change. `undefined` clears one.
     readonly values?: ReadonlyMap<string, WorkItemValue | undefined>
   }
 }
 
-export type WorkItemStatus = GridOptionChoice & { readonly done: boolean }
+// What a person fills in before an item gets a status.
+export type WorkItemStepForm = {
+  // The status that the step leaves.
+  readonly from: string
+  readonly name: string
+  readonly fields: readonly WorkItemField[]
+  // What the item has already.
+  readonly values: WorkItem['values']
+}
+
+export type WorkItemStatus = GridOptionChoice & {
+  readonly done: boolean
+  readonly form?: WorkItemStepForm | undefined
+}
 
 export type WorkItemPeople = {
   readonly me: string

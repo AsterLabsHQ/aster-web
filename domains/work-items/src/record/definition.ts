@@ -5,6 +5,7 @@ import type {
   WorkItemField,
   WorkItemFieldType,
   WorkItemStatus,
+  WorkItemStepForm,
   WorkItemValue,
 } from '../types'
 import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
@@ -70,6 +71,9 @@ function isDays(
   )
 }
 
+// A field in the form of a step has no rights of its own.
+type StepField = Omit<RecordField, 'readOnly'>
+
 type Kind = {
   readonly type: WorkItemFieldType
   readonly read: (value: unknown) => WorkItemValue | undefined
@@ -97,7 +101,7 @@ const read = {
 } as const satisfies Record<string, Kind['read']>
 
 // Without a result the server hides what the formula depends on.
-function formulaKind({ formula }: RecordField): Kind | undefined {
+function formulaKind({ formula }: StepField): Kind | undefined {
   switch (formula?.resultKind) {
     // Its numbers come as exact decimals.
     case 'number':
@@ -115,7 +119,7 @@ function formulaKind({ formula }: RecordField): Kind | undefined {
 
 // `undefined`: the page has no such field yet.
 function kindOf(
-  field: RecordField,
+  field: StepField,
   estimate: boolean,
   value: unknown,
 ): Kind | undefined {
@@ -228,16 +232,72 @@ export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
   }))
 }
 
+function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
+  return overallSchedule?.estimateFieldId === id
+}
+
+function describeField(
+  field: StepField,
+  type: RecordType,
+  { values }: RecordSnapshot,
+) {
+  const raw = new Map(Object.entries(values)).get(field.id)
+  const kind = kindOf(field, isEstimate(type, field), raw)
+  if (!kind) return
+  const shown: WorkItemField = {
+    id: prefix + field.id,
+    name: field.name,
+    type: kind.type,
+    required: field.required,
+  }
+  return { shown, value: raw === undefined ? undefined : kind.read(raw) }
+}
+
+function formTo(status: string, record: RecordSnapshot) {
+  return record.flowTransitions?.find(
+    ({ from, to }) => from === record.status && to === status,
+  )?.form
+}
+
+// Without a field that the page can show there is nothing to ask for.
+function stepForm(
+  status: string,
+  record: RecordSnapshot,
+  type: RecordType,
+): WorkItemStepForm | undefined {
+  const form = formTo(status, record)
+  const values = new Map<string, WorkItemValue>()
+  const fields = (form?.fields ?? []).flatMap((field) => {
+    const described = describeField(field, type, record)
+    if (!described || field.kind === 'formula') return []
+    const { shown, value } = described
+    if (value) values.set(shown.id, value)
+    return [shown]
+  })
+  return form && fields.length > 0
+    ? { from: record.status, name: form.name, fields, values }
+    : undefined
+}
+
 // The present status, and the ones that the workflow allows after it.
-function statusesOf(record: RecordSnapshot): WorkItemStatus[] {
+function statusesOf(
+  record: RecordSnapshot,
+  type: RecordType,
+): WorkItemStatus[] {
   const next = new Set(
     record.workflow?.transitions.flatMap(({ from, to }) =>
       from === record.status ? [to] : [],
     ),
   )
-  return statusOptions(record).filter(
-    ({ id }) => id === record.status || next.has(id),
-  )
+  return statusOptions(record)
+    .filter(({ id }) => id === record.status || next.has(id))
+    .map((status) => ({
+      ...status,
+      form:
+        status.id === record.status
+          ? undefined
+          : stepForm(status.id, record, type),
+    }))
 }
 
 // How the page shows a record: its fields, its values and its statuses.
@@ -253,24 +313,17 @@ export function describeRecord(
   if (type.isTask)
     for (const [id, value] of taskValues(record))
       if (value) values.set(id, value)
-  const raws = new Map(Object.entries(record.values))
   for (const field of fields) {
-    const raw = raws.get(field.id)
-    const estimate = type.overallSchedule?.estimateFieldId === field.id
-    const kind = kindOf(field, estimate, raw)
-    if (!kind) continue
-    const id = prefix + field.id
+    const described = describeField(field, type, record)
+    if (!described) continue
+    const { value } = described
     shown.push({
-      id,
-      name: field.name,
-      type: kind.type,
-      required: field.required,
+      ...described.shown,
       readOnly: readOnly || field.readOnly || field.kind === 'formula',
     })
-    const value = raw === undefined ? undefined : kind.read(raw)
-    if (value) values.set(id, value)
+    if (value) values.set(described.shown.id, value)
   }
-  const statuses = statusesOf(record)
+  const statuses = statusesOf(record, type)
   const item: RecordItem = {
     id: record.id,
     key: record.displayCode ?? '',
@@ -293,11 +346,7 @@ export function describeRecord(
 // them, or the field had another kind then.
 export function fieldReader(field: RecordField, type: RecordType) {
   return (before: unknown, after: unknown) => {
-    const kind = kindOf(
-      field,
-      type.overallSchedule?.estimateFieldId === field.id,
-      after,
-    )
+    const kind = kindOf(field, isEstimate(type, field), after)
     if (!kind) return
     const value = (raw: unknown) => (raw === null ? undefined : kind.read(raw))
     try {
@@ -326,7 +375,7 @@ export function applyPatch(
 
 // What the server gets for a value of a field.
 function rawValue(
-  field: RecordField,
+  field: StepField,
   estimate: boolean,
   value: WorkItemValue | undefined,
 ) {
@@ -356,25 +405,33 @@ function rawValue(
   }
 }
 
-// The request for a change. `undefined`: a range of dates lacks one of its days.
+// The request for a change. `moved`: the values belong to a step that is no longer there.
+// `undefined`: a range of dates lacks one of its days.
 export function toRecordChange(
   { record, fields }: RecordDetail,
   type: RecordType,
-  { title, status, values = new Map() }: WorkItemChange['patch'],
-): RecordChange | undefined {
+  { title, status, from, values = new Map() }: WorkItemChange['patch'],
+): RecordChange | 'moved' | undefined {
   const change: RecordChange = {}
   if (title !== undefined) change.title = title
   if (status !== undefined) change.status = status
+  const form =
+    status === undefined || from !== record.status
+      ? undefined
+      : formTo(status, record)
+  if (from !== undefined && !form) return 'moved'
+  const known: readonly StepField[] = form?.fields ?? fields
   const raw: NonNullable<RecordChange['values']> = {}
   for (const [id, value] of values) {
-    const field = fields.find((one) => prefix + one.id === id)
+    const field = known.find((one) => prefix + one.id === id)
     if (!field) continue
-    const estimate = type.overallSchedule?.estimateFieldId === field.id
-    const next = rawValue(field, estimate, value)
+    const next = rawValue(field, isEstimate(type, field), value)
     if (next === undefined) return undefined
     raw[field.id] = next
   }
-  if (Object.keys(raw).length > 0) change.values = raw
+  if (Object.keys(raw).length > 0)
+    if (form) change.transitionValues = raw
+    else change.values = raw
   if (values.has(task.owner))
     change.assigneeIds = [...idsOf({ values }, task.owner)]
   if (values.has(task.schedule) || values.has(task.estimate)) {

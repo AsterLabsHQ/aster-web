@@ -14,6 +14,8 @@ export type Variables = {
   itemsHours: { hours: string }
   itemsPercent: { percent: string }
   itemsRequired: { field: string }
+  stepDetail: { status: string }
+  stepOptional: { field: string }
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
   activityLatest: { count: number }

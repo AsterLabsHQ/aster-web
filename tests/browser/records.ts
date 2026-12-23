@@ -40,6 +40,29 @@ export const record = {
       { from: 'doing', to: 'closed' },
     ],
   },
+  // What closing it needs.
+  flowTransitions: [
+    { from: 'open', to: 'doing' },
+    {
+      from: 'doing',
+      to: 'closed',
+      form: {
+        id: 'close',
+        name: 'Close the story',
+        fields: [
+          {
+            id: 'reason',
+            key: 'reason',
+            name: 'Reason',
+            kind: 'text',
+            required: true,
+          },
+          { id: 'due', key: 'due', name: 'Due', kind: 'date' },
+          { id: 'effort', key: 'effort', name: 'Effort', kind: 'number' },
+        ],
+      },
+    },
+  ],
   revision: revision(1),
 }
 const field = (id: string, name: string, kind: string, more = {}) => ({
@@ -150,7 +173,11 @@ const created = {
   data: {},
 }
 
-type Body = Record<string, unknown> & { revision?: unknown }
+type Body = Record<string, unknown> & {
+  revision?: unknown
+  values?: object
+  transitionValues?: object
+}
 
 // A server with one work item. It remembers what the page sends.
 export async function serveRecord(page: Page) {
@@ -209,10 +236,13 @@ export async function serveRecord(page: Page) {
       })
       return
     }
-    const { revision: _, values, ...rest } = body
+    const { revision: _, values, transitionValues, ...rest } = body
     change()
     Object.assign(state.record, rest)
-    for (const [id, value] of Object.entries(values ?? {}))
+    for (const [id, value] of Object.entries({
+      ...values,
+      ...transitionValues,
+    }))
       if (value === null) Reflect.deleteProperty(state.record.values, id)
       else Reflect.set(state.record.values, id, value)
     await route.fulfill({ json: state.record })
@@ -289,9 +319,9 @@ export async function serveRecord(page: Page) {
       }
     },
     // Somebody else changes the item.
-    changeBehind: (title: string) => {
+    changeBehind: (more: object) => {
       change()
-      state.record.title = title
+      Object.assign(state.record, more)
     },
   }
 }

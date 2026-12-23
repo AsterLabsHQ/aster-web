@@ -478,5 +478,10 @@
   "recordActivityFailed": "Couldn’t load the activity",
   "recordEarlierOnly": "Nothing recent. Earlier entries are not loaded yet.",
   "recordEarlierFailed": "Couldn’t load more. Try again",
-  "recordCommentStale": "This comment was changed in the meantime. Check it and try again."
+  "recordCommentStale": "This comment was changed in the meantime. Check it and try again.",
+  "stepDetail": "Needed to move this item to “{{status}}”.",
+  "stepOptional": "{{field}} (optional)",
+  "stepMoved": "This item has another status now. Close this and choose the status again.",
+  "stepSubmit": "Move",
+  "stepCancel": "Cancel"
 }

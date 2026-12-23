@@ -1,4 +1,9 @@
 {
+  "formHandOver": "Hand the item over",
+  "formHandOverDetail": "The next person gets a message with your note.",
+  "formHandOverSend": "Hand over",
+  "formNote": "Note",
+  "formNoteMissing": "Write a note",
   "activityChanges_one": "made {{count}} change",
   "activityChanges_other": "made {{count}} changes",
   "activityMinutesAgo_one": "{{count}} minute ago",

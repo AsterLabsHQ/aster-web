@@ -35,7 +35,7 @@ import {
 } from './calendar-grid'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
-import { controlBox, useRequestedFocus } from './form-control'
+import { controlBox, FormControl, useRequestedFocus } from './form-control'
 import {
   imeConfirmation,
   isNativeComposing,
@@ -117,15 +117,19 @@ export function DateRangeButton({
   open,
   onOpen,
   look,
+  invalid = false,
   children,
   'aria-label': label,
+  'aria-describedby': description,
 }: {
   attach?: Ref<HTMLButtonElement>
   open: boolean
   onOpen: (anchor: HTMLElement) => void
   look: 'plain' | 'toolbar' | 'field'
+  invalid?: boolean | undefined
   children: ReactNode
   'aria-label': string | undefined
+  'aria-describedby'?: string | undefined
 }) {
   // Focus leaving the picker closes it. Holding that back until the click keeps
   // the same press from closing the picker and opening it again.
@@ -143,13 +147,15 @@ export function DateRangeButton({
       type="button"
       aria-haspopup="dialog"
       aria-expanded={open}
+      aria-describedby={description}
+      data-invalid={invalid ? '' : undefined}
       onPointerDown={holdFocus}
       onClick={toggle}
       className={
         look === 'field'
           ? cn(
               controlBox({ size: 'md', trigger: true }),
-              'pr-1 tabular-nums hover:bg-accent',
+              'pr-1 tabular-nums hover:bg-accent data-invalid:border-invalid',
             )
           : dateButton({ look })
       }
@@ -166,6 +172,8 @@ export function DateRangeTrigger({
   children,
   open,
   onOpen,
+  invalid,
+  description,
 }: {
   label?: string
   empty?: boolean
@@ -173,12 +181,16 @@ export function DateRangeTrigger({
   children: string
   open: boolean
   onOpen: (anchor: HTMLElement) => void
+  invalid?: boolean | undefined
+  description?: string | undefined
 }) {
   const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
   return (
     <DateRangeButton
       attach={target}
       aria-label={label === undefined ? undefined : label + ' ' + children}
+      aria-describedby={description}
+      invalid={invalid}
       open={open}
       onOpen={onOpen}
       look={label === undefined ? 'plain' : 'field'}
@@ -206,6 +218,7 @@ type DateFieldProps = {
   dates: DateFieldDates
   start: CalendarDate | undefined
   end: CalendarDate | undefined
+  allowClear?: boolean
   onChange: (
     start: CalendarDate | undefined,
     end: CalendarDate | undefined,
@@ -220,6 +233,7 @@ export function useDateField({
   dates,
   start,
   end,
+  allowClear,
   onChange,
   single = false,
   presets,
@@ -282,6 +296,7 @@ export function useDateField({
         label={label}
         single={single}
         presets={presets}
+        allowClear={allowClear}
         whole={whole}
         returnFocus
         commitOnPick
@@ -302,20 +317,40 @@ export function useDateField({
 
 export function DateField({
   focusRequest,
+  form,
   ...props
-}: DateFieldProps & { single: boolean; focusRequest?: object | undefined }) {
+}: DateFieldProps & {
+  single: boolean
+  focusRequest?: object | undefined
+  // Shows the label above the field, and what is wrong below it.
+  form?: { readonly error: string | undefined }
+}) {
   const field = useDateField(props)
+  const trigger = (state?: {
+    invalid: boolean
+    description?: string | undefined
+  }) => (
+    <DateRangeTrigger
+      label={props.label}
+      empty={field.empty}
+      open={field.isOpen}
+      onOpen={field.open}
+      focusRequest={focusRequest}
+      invalid={state?.invalid}
+      description={state?.description}
+    >
+      {field.text}
+    </DateRangeTrigger>
+  )
   return (
     <>
-      <DateRangeTrigger
-        label={props.label}
-        empty={field.empty}
-        open={field.isOpen}
-        onOpen={field.open}
-        focusRequest={focusRequest}
-      >
-        {field.text}
-      </DateRangeTrigger>
+      {form ? (
+        <FormControl group label={props.label} error={form.error}>
+          {trigger}
+        </FormControl>
+      ) : (
+        trigger()
+      )}
       {field.picker}
     </>
   )

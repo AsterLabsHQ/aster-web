@@ -667,6 +667,7 @@ const defaults = {
   'min-w-0': 'min-width:0',
   'w-full': 'width:100%',
   'w-11/12': 'width:91.6667%',
+  'max-h-11/12': 'max-height:91.6667%',
   'w-2/3': 'width:66.666667%',
   'max-w-full': 'max-width:100%',
   'max-w-1/2': 'max-width:50%',
@@ -832,6 +833,7 @@ function declaration(name, index, size) {
     return { css: 'translate:' + rem(3 * spacingPx) + ' 0' }
   if (name === 'translate-y-2')
     return { css: 'translate:0 ' + rem(2 * spacingPx) }
+  if (name === '-mx-4') return { css: 'margin-inline:' + rem(-4 * spacingPx) }
   const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
   if (dim) {
     const key = lengths[dim[1]]
@@ -1218,7 +1220,7 @@ const parts = {
   menu: 'bg-popover',
   popover: 'bg-popover',
   tooltip: 'bg-tooltip',
-  controls: 'data-starting-style:scale-98',
+  dialog: 'data-starting-style:scale-98',
   tabs: 'data-active:after:absolute',
   spinner: 'animate-spin',
   skeleton: 'motion-safe:animate-pulse',
@@ -1279,7 +1281,7 @@ async function composed(page, styles) {
           }
           const expected = document.createElement('div')
           scope.append(expected)
-          for (const part of ['menu', 'popover', 'tooltip', 'controls']) {
+          for (const part of ['menu', 'popover', 'tooltip', 'dialog']) {
             for (const enter of [true, false]) {
               const el = mount(part, ...(enter ? ['starting-style'] : []))
               const style = getComputedStyle(el)
@@ -1295,7 +1297,7 @@ async function composed(page, styles) {
               const speed =
                 reduce || !enter
                   ? duration.fast
-                  : part === 'controls'
+                  : part === 'dialog'
                     ? duration.slow
                     : duration.base
               expected.style.transitionTimingFunction = enter
