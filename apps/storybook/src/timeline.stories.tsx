@@ -1148,7 +1148,9 @@ function Fixture({
     ? endOnJan1 === true
       ? SCALES_JAN1_END
       : SCALES_END
-    : RANGE_END
+    : scale === 'quarter'
+      ? SCALES_END
+      : RANGE_END
   const today = resolveToday(todayPreset)
   const altResult = resultEpoch > 0
   const resultKey = example + '-' + String(resultEpoch)
@@ -1724,6 +1726,7 @@ function Fixture({
 
   const shared = {
     scale,
+    rangeId: isScales ? undefined : 'plan',
     rangeStart,
     rangeEnd,
     today,
