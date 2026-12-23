@@ -10,6 +10,7 @@ export {
   type ActivityFeedProps,
 } from './activity-feed'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
+export { FormDialog, type FormDialogProps } from './form-dialog'
 export {
   AgentRunPanel,
   type AgentRunPanelProps,

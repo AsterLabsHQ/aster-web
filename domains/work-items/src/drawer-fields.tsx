@@ -30,8 +30,11 @@ import type {
   WorkItemChange,
   WorkItemField,
   WorkItemsSource,
+  WorkItemStatus,
+  WorkItemStepForm,
   WorkItemValue,
 } from './types'
+import { StepDialog } from './step-form'
 import type { Saves } from './use-saves'
 import { datesOf, flagOf, idsOf, idsValue, textOf, textValue } from './values'
 
@@ -95,14 +98,21 @@ export function WorkItemFields({
   const { statuses, fields, people } = page.schema
   const personOf = usePersonOf(people)
   const [active, setActive] = useState<string>()
-  const { save, state } = page.saves
+  // The status that a person chose, while its form is open.
+  const [step, setStep] = useState<{
+    status: WorkItemStatus
+    form: WorkItemStepForm
+  }>()
+  const { save, ask, state } = page.saves
   const empty = t('formEmpty')
   const status = statuses.find(({ id }) => id === item.status)
   function send(field: string, patch: WorkItemChange['patch']) {
     void save([{ id: item.id, field }], [{ id: item.id, patch }])
   }
   function changeStatus(id: string | undefined) {
-    if (id !== undefined) send('status', { status: id })
+    const next = statuses.find((one) => one.id === id)
+    if (next?.form) setStep({ status: next, form: next.form })
+    else if (next) send('status', { status: next.id })
   }
   function close(open: boolean) {
     if (!open) setActive(undefined)
@@ -365,6 +375,23 @@ export function WorkItemFields({
       <FieldList>
         {fields.filter((field) => !isShort(field)).map(show)}
       </FieldList>
+      {step && (
+        <StepDialog
+          status={step.status}
+          form={step.form}
+          page={page}
+          people={people}
+          onSubmit={(values) =>
+            ask(
+              [{ id: item.id, field: 'status' }],
+              [{ id: item.id, patch: { status: step.status.id, values } }],
+            )
+          }
+          onClose={() => {
+            setStep(undefined)
+          }}
+        />
+      )}
     </ItemSection>
   )
 }

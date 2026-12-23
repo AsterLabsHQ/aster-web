@@ -74,13 +74,19 @@ export type RecordSnapshot = {
       readonly name: string
       readonly category: 'todo' | 'in_progress' | 'done'
     }[]
-    readonly transitions: readonly {
-      readonly from: string
-      readonly to: string
-    }[]
+    readonly transitions: readonly RecordTransition[]
   }
+  // The same steps, with what a person fills in on the way.
+  readonly flowTransitions?: readonly (RecordTransition & {
+    readonly form?: {
+      readonly name: string
+      readonly fields: readonly Omit<RecordField, 'readOnly'>[]
+    }
+  })[]
   readonly revision: string
 }
+
+type RecordTransition = { readonly from: string; readonly to: string }
 
 export type RecordMember = { readonly id: string; readonly name: string }
 
@@ -94,10 +100,16 @@ export type RecordChange = {
   title?: string
   status?: string
   // `null` empties a field.
-  values?: Record<string, string | number | boolean | string[] | Days | null>
+  values?: RawValues
+  // Those of the form that belongs to the step to the new status.
+  transitionValues?: RawValues
   schedule?: { startDate?: string; dueDate?: string; estimateMinutes?: number }
   assigneeIds?: string[]
 }
+type RawValues = Record<
+  string,
+  string | number | boolean | string[] | Days | null
+>
 type Days = { startDate: string; endDate: string }
 
 export type RecordComment = {

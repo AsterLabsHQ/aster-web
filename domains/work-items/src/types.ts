@@ -75,7 +75,18 @@ export type WorkItemChange = {
   }
 }
 
-export type WorkItemStatus = GridOptionChoice & { readonly done: boolean }
+// What a person fills in before an item gets a status.
+export type WorkItemStepForm = {
+  readonly name: string
+  readonly fields: readonly WorkItemField[]
+  // What the item has already.
+  readonly values: WorkItem['values']
+}
+
+export type WorkItemStatus = GridOptionChoice & {
+  readonly done: boolean
+  readonly form?: WorkItemStepForm | undefined
+}
 
 export type WorkItemPeople = {
   readonly me: string
