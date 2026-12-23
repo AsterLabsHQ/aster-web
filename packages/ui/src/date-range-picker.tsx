@@ -3,7 +3,7 @@ import { ChevronRight } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { Popover } from '@base-ui/react/popover'
-import { chartFrame, markPaneFocus } from './pane-focus-ring'
+import { chartFrame, markPaneFocus } from './pane-focus'
 import {
   Fragment,
   useContext,
@@ -42,7 +42,7 @@ import {
   selectEditorText,
   holdsFocus,
   stillFocused,
-} from './grid-editor'
+} from './input-focus'
 import { useScope } from './scope'
 
 export type DateRangeLabels = {

@@ -531,7 +531,10 @@ export function useWindow(
   }, [size, horizontal, viewport])
   useLayoutEffect(() => {
     axis.measure()
-  }, [axis, measurementKey])
+    // A mounted part that keeps its size and its place would not report it again.
+    for (const part of instance.elementsCache.values())
+      instance.measureElement(part)
+  }, [axis, instance, measurementKey])
   // A change to the retained index or layout can leave the visible range
   // unchanged. Core only notifies for scrolling and measurement changes.
   useLayoutEffect(() => {

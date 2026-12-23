@@ -121,6 +121,8 @@ export const LaneRow = memo(function LaneRow({
   formatClusterTitle,
   selectBar,
   selectCluster,
+  openItem,
+  barColor,
 }: LaneProps & {
   size: TimelineRow['kind']
   prefix: string
@@ -133,6 +135,8 @@ export const LaneRow = memo(function LaneRow({
   formatClusterTitle: TimelineLaneProps['formatClusterTitle']
   selectBar: (index: number, bar: LayoutBar) => void
   selectCluster: (index: number, bar: LayoutBar) => void
+  openItem: TimelineLaneProps['onOpen']
+  barColor: TimelineLaneProps['barColor']
 }) {
   const { barHeight } = laneMetrics
   function clusterTriggerDomId(row: number, clusterId: string) {
@@ -148,9 +152,11 @@ export const LaneRow = memo(function LaneRow({
       title: member.bar.title,
       schedule: member.bar.detail.schedule,
       type: member.bar.type,
-      getDetail: () => itemCardPayload(member.bar),
+      typeHue: member.bar.typeHue,
+      getDetail: openItem ? undefined : () => itemCardPayload(member.bar),
       onSelect: () => {
         selectCluster(rowIndex, member)
+        openItem?.(member.bar.id)
       },
     }))
     return {
@@ -189,6 +195,9 @@ export const LaneRow = memo(function LaneRow({
           end: entry.end,
         })
       }
+      function open() {
+        openItem?.(bar.id)
+      }
       return (
         <TimelineBarPart
           key={bar.id}
@@ -207,6 +216,7 @@ export const LaneRow = memo(function LaneRow({
           typeHue={bar.typeHue}
           nodeLabel={bar.node?.label}
           nodeHue={bar.node?.hue}
+          fill={barColor === 'status' ? bar.node?.hue : undefined}
           trailingCount={bar.trailingCount}
           formatCount={formatCount}
           tier={tier}
@@ -226,6 +236,7 @@ export const LaneRow = memo(function LaneRow({
           }
           detail={cluster === undefined ? itemCardPayload(bar) : undefined}
           onActivate={activate}
+          onOpen={openItem && open}
         />
       )
     })

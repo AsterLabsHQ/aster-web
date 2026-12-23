@@ -4,6 +4,7 @@ import {
   Breadcrumb,
   Button,
   DetailDrawer,
+  DrawerBody,
   EmptyState,
   Field,
   FieldList,
@@ -334,101 +335,104 @@ export function ItemDrawer({
           )
         )
       }
-      footer={
-        !pending && (
-          <DrawerFooterBar>
-            <CommentForm
-              key={record}
-              text={item.draft}
-              onTextChange={(draft) => {
-                update(() => ({ draft }))
-              }}
-              onSend={({ text }) => {
-                update(({ comments }) => ({
-                  comments: [
-                    ...comments,
-                    { id: String(comments.length), text, edited: false },
-                  ],
-                }))
-                setSection({ record, value: 'comments' })
-              }}
-            />
-          </DrawerFooterBar>
-        )
-      }
     >
-      {pending?.mode === 'failed' ? (
-        <EmptyState
-          level={2}
-          icon="CircleAlert"
-          title={t('drawerFailed')}
-          action={{
-            label: t('drawerRetry'),
-            onClick: pending.complete,
-          }}
-        />
-      ) : (
-        <ItemBody>
-          <Stack className="gap-2">
-            <ItemHeading>{title}</ItemHeading>
-            <Inline className="items-center gap-2">
-              <TypeIcon type="requirement" size="sm" />
-              {t('requirement')}
-              <Tag hue={item.active === 6 ? 'green' : status.hue}>
-                {item.active === 6 ? t('gridDone') : status.label}
-              </Tag>
-            </Inline>
-          </Stack>
-          {pending ? (
-            <ItemSkeleton label={t('drawerLoading')} />
-          ) : (
-            <>
-              <Workflow
-                active={item.active}
-                selected={
-                  selection?.record === record
-                    ? selection.node
-                    : String(Math.min(item.active, 5))
-                }
-                select={select}
-                complete={() => {
-                  update(({ active }) => ({ active: active + 1 }))
-                  setSelection(undefined)
+      <DrawerBody
+        key={record}
+        footer={
+          !pending && (
+            <DrawerFooterBar>
+              <CommentForm
+                text={item.draft}
+                onTextChange={(draft) => {
+                  update(() => ({ draft }))
+                }}
+                onSend={({ text }) => {
+                  update(({ comments }) => ({
+                    comments: [
+                      ...comments,
+                      { id: String(comments.length), text, edited: false },
+                    ],
+                  }))
+                  setSection({ record, value: 'comments' })
                 }}
               />
-              <Tabs
-                variant="section"
-                value={section?.record === record ? section.value : 'details'}
-                onValueChange={(value) => {
-                  setSection({ record, value })
-                }}
-              >
-                <TabList label={t('tabsSectionList')}>
-                  <Tab value="details">{t('tabDetails')}</Tab>
-                  <Tab value="activity">{t('tabActivity')}</Tab>
-                  <Tab value="comments">{t('tabComments')}</Tab>
-                </TabList>
-                <TabPanel value="details" focusable={false}>
-                  <Details
-                    related={related}
-                    milestone={milestone}
-                    priority={item.priority}
-                    change={(priority) => {
-                      update(() => ({ priority }))
-                    }}
-                  />
-                </TabPanel>
-                <TabPanel value="activity" focusable={false}>
-                  <ItemPanel>{feed([started])}</ItemPanel>
-                </TabPanel>
-                <TabPanel value="comments" focusable={false}>
-                  <ItemPanel>{feed([])}</ItemPanel>
-                </TabPanel>
-              </Tabs>
-            </>
-          )}
-        </ItemBody>
-      )}
+            </DrawerFooterBar>
+          )
+        }
+      >
+        {pending?.mode === 'failed' ? (
+          <EmptyState
+            level={2}
+            icon="CircleAlert"
+            title={t('drawerFailed')}
+            action={{
+              label: t('drawerRetry'),
+              onClick: pending.complete,
+            }}
+          />
+        ) : (
+          <ItemBody>
+            <Stack className="gap-2">
+              <ItemHeading>{title}</ItemHeading>
+              <Inline className="items-center gap-2">
+                <TypeIcon type="requirement" size="sm" />
+                {t('requirement')}
+                <Tag hue={item.active === 6 ? 'green' : status.hue}>
+                  {item.active === 6 ? t('gridDone') : status.label}
+                </Tag>
+              </Inline>
+            </Stack>
+            {pending ? (
+              <ItemSkeleton label={t('drawerLoading')} />
+            ) : (
+              <>
+                <Workflow
+                  active={item.active}
+                  selected={
+                    selection?.record === record
+                      ? selection.node
+                      : String(Math.min(item.active, 5))
+                  }
+                  select={select}
+                  complete={() => {
+                    update(({ active }) => ({ active: active + 1 }))
+                    setSelection(undefined)
+                  }}
+                />
+                <Tabs
+                  variant="section"
+                  value={section?.record === record ? section.value : 'details'}
+                  onValueChange={(value) => {
+                    setSection({ record, value })
+                  }}
+                >
+                  <TabList label={t('tabsSectionList')}>
+                    <Tab value="details">{t('tabDetails')}</Tab>
+                    <Tab value="activity">{t('tabActivity')}</Tab>
+                    <Tab value="comments">{t('tabComments')}</Tab>
+                  </TabList>
+                  <TabPanel value="details" focusable={false}>
+                    <Details
+                      related={related}
+                      milestone={milestone}
+                      priority={item.priority}
+                      change={(priority) => {
+                        update(() => ({ priority }))
+                      }}
+                    />
+                  </TabPanel>
+                  <TabPanel value="activity" focusable={false}>
+                    <ItemPanel>{feed([started])}</ItemPanel>
+                  </TabPanel>
+                  <TabPanel value="comments" focusable={false}>
+                    <ItemPanel>{feed([])}</ItemPanel>
+                  </TabPanel>
+                </Tabs>
+              </>
+            )}
+          </ItemBody>
+        )}
+      </DrawerBody>
     </DetailDrawer>
   )
 }

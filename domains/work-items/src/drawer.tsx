@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n'
 import {
   Breadcrumb,
   DetailDrawer,
+  DrawerBody,
   DrawerFooterBar,
   IconButton,
   TypeIcon,
@@ -68,30 +69,32 @@ export function WorkItemDrawer({
           }}
         />
       }
-      footer={
-        <DrawerFooterBar>
-          <CommentForm
-            key={item.id}
-            mentions={shown.mentions}
-            people={page.schema.people}
-            text={shown.draft}
-            onTextChange={shown.onDraftChange}
-            onSend={shown.onComment}
-          />
-        </DrawerFooterBar>
-      }
     >
-      <WorkItemContent
+      <DrawerBody
         key={item.id}
-        detail={shown}
-        page={page}
-        kind={
-          <>
-            <TypeIcon type={item.type} size="sm" />
-            {typeLabel(item.type)}
-          </>
+        footer={
+          <DrawerFooterBar>
+            <CommentForm
+              mentions={shown.mentions}
+              people={page.schema.people}
+              text={shown.draft}
+              onTextChange={shown.onDraftChange}
+              onSend={shown.onComment}
+            />
+          </DrawerFooterBar>
         }
-      />
+      >
+        <WorkItemContent
+          detail={shown}
+          page={page}
+          kind={
+            <>
+              <TypeIcon type={item.type} size="sm" />
+              {typeLabel(item.type)}
+            </>
+          }
+        />
+      </DrawerBody>
     </DetailDrawer>
   )
 }

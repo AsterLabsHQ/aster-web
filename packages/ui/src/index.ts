@@ -69,7 +69,11 @@ export {
   type BoardFact,
 } from './board-parts'
 export { BoardReturn } from './board-return'
-export { DetailDrawer, type DetailDrawerProps } from './detail-drawer'
+export {
+  DetailDrawer,
+  DrawerBody,
+  type DetailDrawerProps,
+} from './detail-drawer'
 export {
   DateAnchor,
   DrawerFooterBar,
@@ -80,7 +84,7 @@ export {
   ItemSection,
   ItemSkeleton,
 } from './item-parts'
-export { ViewFrame } from './view-frame'
+export { ViewFilter, ViewFilters, ViewFrame } from './view-frame'
 export {
   FilterToolbar,
   type FilterToolbarTarget,
@@ -156,18 +160,16 @@ export {
   GridCheckbox,
   GridToggle,
   GridIndent,
-  GridValue,
   useGridFocus,
-  useListFocus,
-  useHandleFocus,
 } from './grid-parts'
+export { useHandleFocus, useListFocus } from './grid-focus'
+export { GridValue } from './grid-value'
 export {
   GridTextEditor,
-  isNativeComposing,
   useEditorFocus,
   type GridTextEditorProps,
-  imeConfirmation,
 } from './grid-editor'
+export { imeConfirmation, isNativeComposing } from './input-focus'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'
 export { usePrefersReducedMotion } from './motion'
 export { horizontalWheelDelta } from './pan-bridge'
@@ -234,14 +236,13 @@ export { Tag, type TagProps } from './tag'
 export {
   Avatar,
   AgentAvatar,
-  AvatarGroup,
   avatarTint,
   avatarInitial,
   type AvatarSize,
   type AvatarProps,
   type AgentAvatarProps,
-  type AvatarGroupProps,
 } from './avatar'
+export { AvatarGroup, type AvatarGroupProps } from './avatar-group'
 export {
   CountBadge,
   StatusDot,

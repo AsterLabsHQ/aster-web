@@ -1,24 +1,25 @@
 import { useMessages } from '@aster/i18n'
 import { EmptyState, Spinner, Stack } from '@aster/ui'
 import { useEffect, useState } from 'react'
-import { loadedView, loadView } from './lazy-views'
-import type { WorkItemView } from './types'
-import type { ViewProps } from './view-props'
+import type { Part } from './part'
 
-// Give it the view as its key. A failed import can be tried again.
-export function ViewLoader({
-  view,
+// Another part needs another key. A failed import can be tried again.
+export function PartLoader<Context>({
+  part,
   context,
-}: ViewProps & { view: WorkItemView }) {
+}: {
+  part: Part<Context>
+  context: Context
+}) {
   const t = useMessages()
-  const [shown, setShown] = useState(() => ({ View: loadedView(view) }))
+  const [shown, setShown] = useState(() => ({ View: part.loaded() }))
   const [failed, setFailed] = useState(false)
   const { View } = shown
   const waiting = View === undefined && !failed
   useEffect(() => {
     if (!waiting) return
     let gone = false
-    loadView(view).then(
+    part.load().then(
       (next) => {
         if (!gone) setShown({ View: next })
       },
@@ -29,7 +30,7 @@ export function ViewLoader({
     return () => {
       gone = true
     }
-  }, [view, waiting])
+  }, [part, waiting])
   if (View) return <View context={context} />
   if (!failed)
     return (

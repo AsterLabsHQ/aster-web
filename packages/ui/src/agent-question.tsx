@@ -1,7 +1,7 @@
 import { Fieldset } from '@base-ui/react/fieldset'
 import { useContext, useId, useState, type KeyboardEvent } from 'react'
 import { FieldStatusContext } from './form-control'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './input-focus'
 import { CardAction } from './node-card'
 import { Textarea } from './textarea'
 

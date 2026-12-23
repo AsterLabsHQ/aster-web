@@ -275,6 +275,7 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/frame.tsx": {
+    "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
     "ARCH-HEAVY import type {A} from \"./record\"": [
       "^import {A} from \"./record\"",
@@ -413,7 +414,7 @@
     "ARCH-EDGE import \"@aster/grid\"": "^import \"@aster/platform\""
   },
   "packages/plugin-sdk/src/index.ts": {
-    "ARCH-EDGE import \"zod\"": "^import \"@aster/platform\""
+    "ARCH-EDGE import \"zod/mini\"": "^import \"@aster/platform\""
   },
   "packages/ui/src/split-pane/index.ts": {
     "ARCH-EDGE import \"react-resizable-panels\"": "^import \"react-aria-components\""
@@ -648,6 +649,14 @@
       "^import {A} from \"./views/board-view\"",
       "^import {A} from \"@aster/board\""
     ]
+  },
+  "domains/work-items/src/people/chart-part.ts": {
+    "ARCH-LOADER import(\"../views/people-chart\")": "^import(\"../views/table-view\")",
+    "ARCH-HEAVY import type {A} from \"../views/people-chart\"": "^import {A} from \"../views/people-chart\""
+  },
+  "apps/web/src/schedule.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
+    "ARCH-HEAVY import type {A} from \"./work\"": "^import {A} from \"./work\""
   },
   "domains/work-items/src/page.tsx": {
     "ARCH-LOADER import {TableView} from \"./lazy-views\"": "^import(\"./views/table-view\")"

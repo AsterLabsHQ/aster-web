@@ -49,11 +49,6 @@ const bar: TimelineBar = {
     estimate: '3',
     scheduleLabel: 'Dates',
     schedule: 'June',
-    predecessorsLabel: 'Before',
-    predecessors: [],
-    successorsLabel: 'After',
-    successors: [],
-    noLinksText: 'None',
     closeLabel: 'Close',
   },
 }
@@ -365,7 +360,19 @@ describe('dependency editing', () => {
       relationText: 'Before',
       target: { row: 1, barId: 'b' },
     }
-    const linked = { ...bar, detail: { ...bar.detail, successors: [link] } }
+    const linked = {
+      ...bar,
+      detail: {
+        ...bar.detail,
+        links: {
+          predecessorsLabel: 'Before',
+          predecessors: [],
+          successorsLabel: 'After',
+          successors: [link],
+          emptyText: 'None',
+        },
+      },
+    }
     const state = linkDrag(null, {
       ...press,
       source: { ...source, bar: linked },

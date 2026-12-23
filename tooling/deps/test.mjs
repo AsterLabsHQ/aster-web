@@ -43,7 +43,7 @@ for (const item of cycle) {
   assert.equal(item.column, 1)
 }
 
-const count = checkPairs('architecture', 443, scan)
+const count = checkPairs('architecture', 448, scan)
 assert.deepEqual(scan('packages/transport/src/index.ts', 'fetch("/")'), [])
 assert.deepEqual(
   scan(

@@ -67,7 +67,7 @@
   "domains/work-items/src/drawer-fields.tsx": {
     "I18N-LITERAL <Field status={progress('status')}/>": "<Field status={progress(^'Save')}/>"
   },
-  "domains/work-items/src/view-loader.tsx": {
+  "domains/work-items/src/part-loader.tsx": {
     "I18N-LITERAL <EmptyState action={{label,onClick:()=>{move()}}}/>": [
       "<EmptyState action={{label:^'Save'}}/>",
       "<EmptyState action={{format:()=>{return ^'Save'}}}/>",

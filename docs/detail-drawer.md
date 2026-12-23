@@ -44,15 +44,16 @@ type DetailDrawerProps = {
   readonly focusRequest?: object | undefined
   readonly width?: number | undefined
   readonly onWidthChange: (width: number) => void
-  readonly footer?: ReactNode // such as the comment composer
   readonly returnFocus: RefObject<HTMLElement | null> // the `focusRef` of the list
   readonly labels: {
     readonly close: string
     readonly resize: string
   }
-  readonly children: ReactNode
+  readonly children: ReactNode // one `DrawerBody`
 }
 ```
+
+`DrawerBody` takes the content and an optional `footer`, such as the comment composer. Give it the item as its key, so another item starts at its top. The state of an item can live below the drawer, and the drawer stays while the item loads.
 
 - **Base UI `Drawer`** keeps the list interactive and stays open on a press outside. Below `lg` (60rem) it covers the list and becomes modal. It fills the window there, so it needs no `scrim`.
 - **Place and surface:** 12 px from the top, right and bottom edge, `popover` with `rounded-xl` and `shadow-floating`, on `z-drawer`. Dialogs, menus and toasts stay above it.

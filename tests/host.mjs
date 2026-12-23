@@ -129,7 +129,7 @@ pair(
   'const watch=watchMessages()',
   'function other(entry:ResizeObserverEntry,observer:ResizeObserver,element:HTMLElement){void ^entry.target;^observer.observe(element);^observer.unobserve(element)}',
 )
-const paneFocus = 'packages/ui/src/pane-focus-ring.tsx'
+const paneFocus = 'packages/ui/src/pane-focus.ts'
 const markPane =
   'function markPaneFocus(element:HTMLElement|null,focused:boolean){^element?.toggleAttribute("data-pane-focused",focused)}'
 inputs.set(paneFocus, 'export ' + markPane.replace('^', '') + '\n')
@@ -485,11 +485,19 @@ for (const bad of [
 ])
   pair(composerParts, composerPartsOk, bad)
 const gridEditor = 'packages/ui/src/grid-editor.tsx'
-const gridEditorOk =
-  'function f(el:HTMLInputElement,e:KeyboardEvent){el.focus({preventScroll:true});el.select();return e.isComposing && el.value.length > 0 && el.ownerDocument.activeElement === el && el.contains(el.ownerDocument.activeElement)}'
+pair(
+  gridEditor,
+  'function f(el:HTMLInputElement){el.focus({preventScroll:true});return el.value}',
+  'function f(el:HTMLInputElement){^el.select();return ^el.ownerDocument}',
+)
+const inputFocus = 'packages/ui/src/input-focus.ts'
+const inputFocusOk =
+  'function f(el:HTMLInputElement,e:KeyboardEvent){el.select();return e.isComposing && el.ownerDocument.activeElement === el && el.contains(el.ownerDocument.activeElement)}'
 for (const bad of [
   'function f(el:HTMLInputElement){^el.setSelectionRange(0,1)}',
   'function f(el:HTMLInputElement){^el.blur()}',
+  'function f(el:HTMLInputElement){^el.focus()}',
+  'function f(el:HTMLInputElement){return ^el.value}',
   'function f(el:HTMLInputElement){return ^el.defaultValue}',
   'function f(el:HTMLInputElement){return ^el.ownerDocument.title}',
   'function f(root:ShadowRoot){return ^root.activeElement}',
@@ -498,9 +506,9 @@ for (const bad of [
   'function f(e:KeyboardEvent){^e.preventDefault()}',
   'function f(c:AbortController){^c.abort()}',
 ])
-  pair(gridEditor, gridEditorOk, bad)
+  pair(inputFocus, inputFocusOk, bad)
 pair(
-  gridEditor,
+  inputFocus,
   'function f(el:HTMLElement){return el.ownerDocument.activeElement===el}',
   'function f(node:Node){return [^node.ownerDocument,^node.parentNode]}',
 )

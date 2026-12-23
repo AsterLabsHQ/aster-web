@@ -193,7 +193,7 @@ Follow design-system §10 Table exactly:
   | link    | a native button styled as link text, outside the tab order. Clicking the link text, Enter and assistive clicks open it once |
   | empty   | `emptyText` in `muted-foreground`                                                                                           |
 
-- **New visual parts** go in `packages/ui/src/grid-parts.tsx` and are exported from `@aster/ui`. They are presentational only, and they forward refs and ARIA attributes. Give them a story and add them to `docs/components.md`.
+- **New visual parts** go in `packages/ui/src/grid-parts.tsx`, or in `grid-value.tsx` when a page without a table shows them too, and are exported from `@aster/ui`. They are presentational only, and they forward refs and ARIA attributes. Give them a story and add them to `docs/components.md`.
 
 Hovering a data value or making its cell active reveals its full text through a shared tooltip. Hints add no tab stops. Scrolling dismisses hover hints and cancels delayed opens until the pointer moves a nonzero distance. This keeps a moving hint from intercepting wheel events under a resting pointer. The grid frame observes standalone scrolling, and the timeline frame shares its scroll state with the embedded grid. A hint opened for the keyboard-active cell stays open while the grid scrolls that cell into view.
 

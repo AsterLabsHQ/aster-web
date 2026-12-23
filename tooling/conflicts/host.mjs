@@ -126,7 +126,7 @@ const PAN_MEMBERS = new Set([
   'scrollLeft',
 ])
 const MOTION_FILE = 'packages/ui/src/motion.ts'
-const GRID_EDITOR = 'packages/ui/src/grid-editor.tsx'
+const INPUT_FOCUS = 'packages/ui/src/input-focus.ts'
 const BOARD_DRAG = 'packages/ui/src/board-drag.ts'
 const GRID_CLIPBOARD = 'packages/ui/src/grid-clipboard.ts'
 const BULK_WIDTH = 'packages/ui/src/bulk-width.ts'
@@ -164,8 +164,10 @@ const grants = {
   'packages/ui/src/field.tsx': 'HTMLOrSVGElement.focus Element.matches',
   'packages/ui/src/date-range-picker.tsx':
     'Node.contains HTMLOrSVGElement.focus',
-  [GRID_EDITOR]:
-    'HTMLOrSVGElement.focus HTMLInputElement.select KeyboardEvent.isComposing Element.ownerDocument HTMLInputElement.value Node.contains',
+  'packages/ui/src/grid-editor.tsx':
+    'HTMLOrSVGElement.focus HTMLInputElement.value',
+  [INPUT_FOCUS]:
+    'HTMLInputElement.select KeyboardEvent.isComposing Element.ownerDocument Node.contains',
   'apps/storybook/src/foundation.stories.tsx':
     'Element.closest CSSStyleDeclarationBase.getPropertyValue',
 }
@@ -1550,7 +1552,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
         if (allowed.includes(key)) continue
         if (grid.get(n) === key) continue
         if (
-          file === 'packages/ui/src/pane-focus-ring.tsx' &&
+          file === 'packages/ui/src/pane-focus.ts' &&
           key === 'Element.toggleAttribute' &&
           paneFocusMark(n, checker)
         )
@@ -1578,9 +1580,9 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
           at(n.expression).getSymbol()?.name === 'HTMLDivElement'
         )
           continue
-        // The declaration is shared with shadow roots, but the editor reads only the input's document.
+        // The declaration is shared with shadow roots, but the helpers read only the document of the input.
         if (
-          file === GRID_EDITOR &&
+          file === INPUT_FOCUS &&
           key === 'DocumentOrShadowRoot.activeElement' &&
           ts.isPropertyAccessExpression(n) &&
           at(n.expression)

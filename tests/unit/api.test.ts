@@ -17,11 +17,13 @@ import {
   recordForm,
   recordId,
 } from '../browser/records'
+import { people, workloadPages } from '../browser/workload'
 
 type Schema = {
   $ref?: string
   required?: string[]
   properties?: Record<string, Schema>
+  allOf?: Schema[]
 }
 type Described = {
   operationId: string
@@ -53,6 +55,26 @@ const operations = new Map(
   ),
 )
 
+// The fields of a body, also when it is made of several parts.
+function shapeOf(schema: Schema = {}): {
+  required: string[]
+  properties: string[]
+} {
+  const named = schema.$ref?.split('/').at(-1)
+  if (named !== undefined) return shapeOf(schemas[named])
+  const parts = (schema.allOf ?? []).map(shapeOf)
+  return {
+    required: [
+      ...(schema.required ?? []),
+      ...parts.flatMap((part) => part.required),
+    ],
+    properties: [
+      ...Object.keys(schema.properties ?? {}),
+      ...parts.flatMap((part) => part.properties),
+    ],
+  }
+}
+
 const { signal } = new AbortController()
 
 afterEach(() => {
@@ -65,6 +87,8 @@ const answers = new Map<string, unknown>([
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
   ['listProjects', { items: projects }],
+  ['listSpaceMembers', { items: people }],
+  ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
     { project, role: 'editor', types, modules, views: [] },
@@ -86,6 +110,7 @@ function serve() {
     const found = [...operations].find(
       ([, item]) =>
         item.path
+          .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
           .replace('{recordId}', recordId)
           .replace('{commentId}', 'c1') === path && item.method === init.method,
@@ -99,12 +124,9 @@ function serve() {
         ? (JSON.parse(init.body) as Record<string, unknown>)
         : undefined
     const sent = Object.keys(body ?? {})
-    const named = schema?.$ref?.split('/').at(-1)
-    const shape = named === undefined ? schema : schemas[named]
-    expect(sent, id).toEqual(expect.arrayContaining(shape?.required ?? []))
-    expect(Object.keys(shape?.properties ?? {}), id).toEqual(
-      expect.arrayContaining(sent),
-    )
+    const { required, properties } = shapeOf(schema)
+    expect(sent, id).toEqual(expect.arrayContaining(required))
+    expect(properties, id).toEqual(expect.arrayContaining(sent))
     // Every change with the cookie of a member needs the token.
     expect(headers.has('X-CSRF-Token'), id).toBe(
       init.method !== 'GET' && operation.security?.length !== 0,
@@ -144,6 +166,29 @@ it('sends every listed operation as the contract describes it', async () => {
   await api.setPassword({ token: 'secret', password: 'correct horse' })
   expect(await api.listSpaces(signal)).toEqual(spaces)
   expect(await api.listProjects(signal)).toEqual(projects)
+  expect(await api.listSpaceMembers('design', signal)).toEqual(
+    people.map(({ id, name }) => ({ id, name })),
+  )
+  const work = await api.queryWorkload(
+    'design',
+    {
+      scope: 'team',
+      memberIds: ['maya'],
+      dateRange: { startDate: '2026-12-01', endDate: '2026-12-31' },
+      search: 'plan',
+      includeUnscheduled: true,
+      onlyScheduledMembers: false,
+      memberSort: 'allocated_minutes_desc',
+      limit: 200,
+      cursor: 'next',
+    },
+    signal,
+  )
+  expect(work).toMatchObject({
+    members: [{ memberId: 'maya', allocatedMinutes: '1230' }],
+    items: [{ recordId }, {}, { segments: [] }],
+    nextCursor: 'second',
+  })
   expect(await api.readWorkspace('apollo', signal)).toEqual({
     project,
     role: 'editor',

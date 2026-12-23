@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { AgentAvatar, Avatar } from './avatar'
 import { useRequestedFocus } from './form-control'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './input-focus'
 import { IconButton, ToolbarIcon } from './icon-button'
 import { popupSurface } from './popup-surface'
 import { useScope } from './scope'

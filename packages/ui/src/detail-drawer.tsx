@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { useHandleFocus } from './grid-parts'
+import { useHandleFocus } from './grid-focus'
 import { DrawerCloseIcon } from './icon-button'
 import { PaneHandle, type ResizeHandleProps } from './resize-handle'
 import { useScope } from './scope'
@@ -25,13 +25,34 @@ export type DetailDrawerProps = {
   readonly actions?: ReactNode
   readonly width?: number | undefined
   readonly onWidthChange: (width: number) => void
-  readonly footer?: ReactNode
   readonly returnFocus: RefObject<HTMLElement | null>
   readonly labels: {
     readonly close: string
     readonly resize: string
   }
+  // One `DrawerBody`.
   readonly children: ReactNode
+}
+
+// What the drawer shows below its header. Give it the item as its key, so another item
+// starts at its top.
+export function DrawerBody({
+  children,
+  footer,
+}: {
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  return (
+    <>
+      <PaneScroll>{children}</PaneScroll>
+      {footer != null && footer !== false && (
+        <div data-drawer-footer="" className="shrink-0 border-t">
+          {footer}
+        </div>
+      )}
+    </>
+  )
 }
 
 export function DetailDrawer({
@@ -44,7 +65,6 @@ export function DetailDrawer({
   actions,
   width,
   onWidthChange,
-  footer,
   returnFocus,
   labels,
   children,
@@ -156,12 +176,7 @@ export function DetailDrawer({
                     {actions}
                     <DrawerCloseIcon label={labels.close} />
                   </div>
-                  <PaneScroll key={itemKey}>{children}</PaneScroll>
-                  {footer != null && footer !== false && (
-                    <div data-drawer-footer="" className="shrink-0 border-t">
-                      {footer}
-                    </div>
-                  )}
+                  {children}
                 </div>
                 {!modal && (
                   <PaneHandle

@@ -35,3 +35,13 @@ export function ViewFrame({
     </div>
   )
 }
+
+// What a view shows, above it.
+export function ViewFilters({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-2">{children}</div>
+}
+
+// A field among the filters, as wide as the search beside it.
+export function ViewFilter({ children }: { children: ReactNode }) {
+  return <div className="w-50 max-w-full min-w-0">{children}</div>
+}

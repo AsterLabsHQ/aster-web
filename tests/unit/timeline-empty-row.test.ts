@@ -27,11 +27,6 @@ const bar: TimelineBar = {
     estimate: 'None',
     scheduleLabel: 'Schedule',
     schedule: 'Jun 4 to Jun 6',
-    predecessorsLabel: 'Predecessors',
-    predecessors: [],
-    successorsLabel: 'Successors',
-    successors: [],
-    noLinksText: 'None',
     closeLabel: 'Close',
   },
 }

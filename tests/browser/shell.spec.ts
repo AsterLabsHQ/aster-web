@@ -6,6 +6,7 @@ import {
   type Request,
   type Route,
 } from '@playwright/test'
+import { peopleFlows } from './people-flows'
 import { recordFlows } from './record-flows'
 import {
   invitation,
@@ -254,7 +255,7 @@ test('a place that is not there says so', async ({ page }) => {
   await expect(heading(page)).toHaveAccessibleName('Spaces')
 })
 
-for (const [name, role, run] of recordFlows)
+for (const [name, role, run] of [...recordFlows, ...peopleFlows])
   test(name, async ({ page }) => {
     await prepare(page, { role })
     await run(page)

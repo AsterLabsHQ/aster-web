@@ -15,7 +15,7 @@ import type { WorkItem } from '../types'
 import { useTypeLabel } from '../type-label'
 import { datesOf, datesValue, textOf } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
-import { monthsLater, periodAt, showsDay } from './chart-period'
+import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
@@ -77,11 +77,6 @@ function useBar({ schema, today, saves }: ViewContext) {
           : amount(estimated.type, estimate),
       scheduleLabel: t('timelineCardSchedule'),
       schedule: texts.range(start, due),
-      predecessorsLabel: t('timelinePredecessors'),
-      predecessors: [],
-      successorsLabel: t('timelineSuccessors'),
-      successors: [],
-      noLinksText: t('timelineNoDependencies'),
       closeLabel: t('close'),
     }
     const bar = {

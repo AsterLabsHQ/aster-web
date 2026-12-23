@@ -5,7 +5,7 @@ import { useRef, type KeyboardEvent, type Ref } from 'react'
 import { ChipRemove } from './filter-chip'
 import { cn } from './cn'
 import { controlBox } from './form-control'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './input-focus'
 import { useDelayedValue } from './use-delayed-value'
 
 export type SearchFieldProps = {

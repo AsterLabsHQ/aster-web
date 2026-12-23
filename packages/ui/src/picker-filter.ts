@@ -1,6 +1,6 @@
 import type { Combobox } from '@base-ui/react/combobox'
 import { useState, type KeyboardEvent } from 'react'
-import { isNativeComposing } from './grid-editor'
+import { isNativeComposing } from './input-focus'
 
 type InputKey = Parameters<NonNullable<Combobox.Input.Props['onKeyDown']>>[0]
 type Filter = {

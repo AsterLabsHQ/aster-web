@@ -11,13 +11,13 @@ import {
   StepSlider,
 } from '@aster/ui'
 import { useDateLabels, useDateTexts } from '../dates'
-import type { ViewContext } from '../view-props'
+import type { ChartLook, ViewContext } from '../view-props'
 import {
   chartPeriods,
   fittingScale,
   longestPeriod,
   movePeriod,
-} from './chart-period'
+} from '../chart-period'
 
 const scaleNames: Record<TimelineScale, Message> = {
   day: 'timelineScaleDay',
@@ -43,6 +43,84 @@ const periodNames = {
 // From far away to close by.
 const zoom = timelineScales.toReversed()
 
+type ChartChange = (
+  change: Partial<Pick<ChartLook, 'scale' | 'period'>>,
+) => void
+
+// The dates that the chart shows. A new range brings the scale that fits it.
+export function PeriodControl({
+  locale,
+  today,
+  calendar,
+  period,
+  placeholder,
+  most,
+  onChange,
+}: Pick<ViewContext, 'locale' | 'today' | 'calendar'> &
+  Pick<ChartLook, 'period'> & {
+    placeholder: string
+    // The longest range, and what to say about a longer one.
+    most: { readonly days: number; readonly text: string }
+    onChange: ChartChange
+  }) {
+  const t = useMessages()
+  const dates = useDateLabels(locale)
+  const { range } = useDateTexts(today)
+  return (
+    <RangeControl
+      label={t('chartPeriod')}
+      placeholder={placeholder}
+      previousLabel={t('chartPrevious')}
+      nextLabel={t('chartNext')}
+      clearLabel={t('chartClear')}
+      formatRange={(start, end) =>
+        range(parseCalendarDate(start), parseCalendarDate(end))
+      }
+      dates={{ ...dates, today, calendar }}
+      presets={{
+        label: t('chartPresets'),
+        items: chartPeriods(today, dates.weekStartsOn).map((one) => ({
+          ...one,
+          label: t(periodNames[one.id]),
+        })),
+      }}
+      value={period}
+      onChange={(next) => {
+        onChange(
+          next ? { period: next, scale: fittingScale(next) } : { period: next },
+        )
+      }}
+      onStep={(steps) => {
+        const next = period && movePeriod(period, steps)
+        if (next) onChange({ period: next })
+      }}
+      refuse={(start, end) =>
+        diffDays(start, end) >= most.days ? most.text : undefined
+      }
+    />
+  )
+}
+
+export function ZoomSlider({
+  scale,
+  onChange,
+}: Pick<ChartLook, 'scale'> & { onChange: ChartChange }) {
+  const t = useMessages()
+  return (
+    <StepSlider
+      label={t('itemsScale')}
+      lessLabel={t('chartZoomOut')}
+      moreLabel={t('chartZoomIn')}
+      options={zoom.map((value) => ({ value, label: t(scaleNames[value]) }))}
+      value={scale}
+      onValueChange={(next) => {
+        const chosen = zoom.find((one) => one === next)
+        if (chosen) onChange({ scale: chosen })
+      }}
+    />
+  )
+}
+
 // What the Gantt chart shows: the dates, how close, and in which colors.
 export function ChartToolbar({
   locale,
@@ -55,57 +133,22 @@ export function ChartToolbar({
   'locale' | 'today' | 'calendar' | 'chart' | 'onChartChange'
 >) {
   const t = useMessages()
-  const dates = useDateLabels(locale)
-  const { range } = useDateTexts(today)
   const display = t('chartDisplay')
   return (
     <>
-      <RangeControl
-        label={t('chartPeriod')}
+      <PeriodControl
+        locale={locale}
+        today={today}
+        calendar={calendar}
+        period={period}
         placeholder={t('chartAllDates')}
-        previousLabel={t('chartPrevious')}
-        nextLabel={t('chartNext')}
-        clearLabel={t('chartClear')}
-        formatRange={(start, end) =>
-          range(parseCalendarDate(start), parseCalendarDate(end))
-        }
-        dates={{ ...dates, today, calendar }}
-        presets={{
-          label: t('chartPresets'),
-          items: chartPeriods(today, dates.weekStartsOn).map((one) => ({
-            ...one,
-            label: t(periodNames[one.id]),
-          })),
+        most={{
+          days: longestPeriod.days,
+          text: t('chartTooLong', { count: longestPeriod.years }),
         }}
-        value={period}
-        onChange={(next) => {
-          onChartChange(
-            next
-              ? { period: next, scale: fittingScale(next) }
-              : { period: next },
-          )
-        }}
-        onStep={(steps) => {
-          const next = period && movePeriod(period, steps)
-          if (next) onChartChange({ period: next })
-        }}
-        refuse={(start, end) =>
-          diffDays(start, end) >= longestPeriod.days
-            ? t('chartTooLong', { count: longestPeriod.years })
-            : undefined
-        }
+        onChange={onChartChange}
       />
-      <StepSlider
-        label={t('itemsScale')}
-        lessLabel={t('chartZoomOut')}
-        moreLabel={t('chartZoomIn')}
-        options={zoom.map((value) => ({ value, label: t(scaleNames[value]) }))}
-        value={scale}
-        onValueChange={(next) => {
-          const chosen = zoom.find((one) => one === next)
-          if (chosen) onChartChange({ scale: chosen })
-        }}
-      />
+      <ZoomSlider scale={scale} onChange={onChartChange} />
       <Menu
         label={display}
         trigger={{

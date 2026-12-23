@@ -23,3 +23,8 @@ export function isAmount(value: string, unit: Unit) {
 export function isWebAddress(value: string) {
   return /^https?:\/\/[^\s/?#\\:@[\]]+(?::\d+)?(?:[/?#]\S*)?$/i.test(value)
 }
+
+// Two decimals of an hour are finer than a minute, so no minute is lost.
+export function hoursOf(minutes: number) {
+  return Math.round((minutes * 100) / 60) / 100
+}

@@ -1,29 +1,18 @@
-import type { ComponentType } from 'react'
+import { createPart } from './part'
 import type { WorkItemView } from './types'
-import type { ViewProps } from './view-props'
+import type { ViewContext } from './view-props'
 
-type View = ComponentType<ViewProps>
+const table = createPart<ViewContext>(() => import('./views/table-view'))
+const gantt = createPart<ViewContext>(() => import('./views/gantt-view'))
+const board = createPart<ViewContext>(() => import('./views/board-view'))
 
-function importView(view: WorkItemView): Promise<{ default: View }> {
+export function viewPart(view: WorkItemView) {
   switch (view) {
     case 'table':
-      return import('./views/table-view')
+      return table
     case 'gantt':
-      return import('./views/gantt-view')
+      return gantt
     case 'board':
-      return import('./views/board-view')
+      return board
   }
-}
-
-const loaded = new Map<WorkItemView, View>()
-
-// A view that was shown before is there at once.
-export function loadedView(view: WorkItemView) {
-  return loaded.get(view)
-}
-
-export async function loadView(view: WorkItemView) {
-  const { default: View } = await importView(view)
-  loaded.set(view, View)
-  return View
 }

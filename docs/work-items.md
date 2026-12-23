@@ -65,7 +65,7 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Views
 
-The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline` and `@aster/board`. Other files use only their types. `lazy-views.ts` loads each view with `import()`, and the architecture check refuses a static import of a file in `views/` from outside of it. `ViewLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
+The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline` and `@aster/board`. Other files use only their types. `lazy-views.ts` loads each view with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
 
 - **Table:** title, status, the fields of the type and the key. The title stays at the start while the table scrolls.
 - **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today. Another scale goes on around the same days. An item without dates keeps its row and has no bar. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
@@ -105,16 +105,32 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## The schedule of the people
+
+`PeopleSchedulePage` shows who does what and when, over all projects of a space, at `/s/<space>/schedule`. The sidebar of the space leads there. It reads the members of the space and their work from the public API and changes nothing itself.
+
+- **One lane for each person.** The lane names the person and counts the scheduled items, the hours and what has no dates yet. Bars of the same days stand below each other. An item with several stretches of work has a bar for each.
+- **The color of a bar is its project.** The first six projects of an answer get different colors, and the card of the bar names the project.
+- **A press on a bar opens the item** in the drawer, with everything that the page of one item can do. "Open the full page" leads there. After a change the schedule asks again. Until the answer is there, the old one stays.
+- **Work without dates** has no bar. The menu "To schedule" lists it by person, and an entry opens its item.
+- **Questions.** The toolbar chooses people, searches titles, hides people without scheduled work and orders the lanes by hours or by items. The dates and the zoom are those of the Gantt chart. Without chosen dates the chart begins a little before today and ends some weeks or months later, because the server answers at most a year in one question.
+- **The answer comes in pages.** The next one follows when somebody scrolls near the end. People without any work stand at the end, once everything is there and nothing narrows the question. If a later page fails, the people before stay and the toolbar offers another try.
+- **At most 100 people** fit into one question. In a larger space the page shows the first 100 until somebody chooses.
+- **Working days** come from the calendar of the server, with its holidays.
+
+`people/lanes.ts` turns the answers into lanes. The page, the chart and the drawer load separately: the app loads `apps/web/src/schedule.tsx`, that file loads `work.tsx` with the drawer, and `people/chart-part.ts` loads the chart.
+
 ## Limits
 
 - The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
 - Formatted text, tags, attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
+- Bars in the schedule of the people cannot be dragged, and there is no sum of hours for a day or a week.
 - Undo does not cover the drawer, moved bars, moved cards or bulk changes.
 
 ## Stories and tests
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
-- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, and the way from the public API to the schema and back.
-- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer.
+- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, and the lanes of the people.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.

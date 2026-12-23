@@ -3,7 +3,7 @@ import { Combobox } from '@base-ui/react/combobox'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from './controls'
 import { FormControl, controlBox, useRequestedFocus } from './form-control'
-import { imeConfirmation } from './grid-editor'
+import { imeConfirmation } from './input-focus'
 import { usePickerFilter } from './picker-filter'
 import {
   changedId,

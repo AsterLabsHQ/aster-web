@@ -10,6 +10,13 @@ export type Places = {
     readonly spaces: NavTarget
     readonly space: (spaceId: string) => NavTarget
     readonly project: (spaceId: string, projectId: string) => NavTarget
+    readonly record: (
+      spaceId: string,
+      projectId: string,
+      recordId: string,
+    ) => NavTarget
+    // What everybody in the space does, and when.
+    readonly schedule: (spaceId: string) => NavTarget
   }
   readonly sidebarButton: ReactNode
   readonly onTitle: (title: string) => void

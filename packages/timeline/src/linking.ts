@@ -61,10 +61,9 @@ function canLink(source: TimelineBar, target: TimelineBar, adjacent: Adjacent) {
       ({ from, to }) => from.barId === target.id || to.barId === target.id,
     )
   // The card still lists dependencies when the lines are hidden.
-  const { predecessors, successors } = source.detail
-  return (
-    !predecessors.some((link) => link.target?.barId === target.id) &&
-    !successors.some((link) => link.target?.barId === target.id)
+  const { links } = source.detail
+  return ![...(links?.predecessors ?? []), ...(links?.successors ?? [])].some(
+    (link) => link.target?.barId === target.id,
   )
 }
 

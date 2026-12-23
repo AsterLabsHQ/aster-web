@@ -15,10 +15,11 @@ import { useState } from 'react'
 import { useDateLabels } from './dates'
 import { WorkItemDrawer } from './drawer'
 import { useViewFields } from './fields'
+import { viewPart } from './lazy-views'
+import { PartLoader } from './part-loader'
 import type { WorkItemsPageProps } from './types'
 import { useSaves } from './use-saves'
 import { useViewLabels } from './view-labels'
-import { ViewLoader } from './view-loader'
 import type { ChartLook } from './view-props'
 
 export function WorkItemsPage({
@@ -63,9 +64,9 @@ export function WorkItemsPage({
         />
       }
     >
-      <ViewLoader
+      <PartLoader
         key={view}
-        view={view}
+        part={viewPart(view)}
         context={{
           ...source,
           saves,

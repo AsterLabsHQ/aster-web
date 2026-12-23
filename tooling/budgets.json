@@ -2,7 +2,7 @@
   "shell": {
     "entry": "index.html",
     "onReady": ["src/frame.tsx"],
-    "jsKiB": 280,
+    "jsKiB": 275,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -12,7 +12,7 @@
         "react/compiler-runtime",
         "react-dom/client",
         "@tanstack/react-router",
-        "zod"
+        "zod/mini"
       ],
       "packages/ui": [
         "@base-ui/react/dialog",
@@ -58,6 +58,43 @@
           "micromark-extension-cjk-friendly-gfm-strikethrough",
           "micromark-extension-gfm"
         ]
+      }
+    },
+    "src/schedule.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/work-items"],
+      "entries": { "packages/ui": ["@base-ui/react/combobox"] }
+    },
+    "src/work.tsx": {
+      "parent": "src/schedule.tsx",
+      "jsKiB": 110,
+      "owners": [
+        "domains/work-items",
+        "packages/editor",
+        "packages/markdown",
+        "packages/node-flow"
+      ],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"],
+        "packages/markdown": [
+          "mdast-util-from-markdown",
+          "mdast-util-gfm",
+          "mdast-util-to-markdown",
+          "micromark-extension-cjk-friendly",
+          "micromark-extension-cjk-friendly-gfm-strikethrough",
+          "micromark-extension-gfm"
+        ]
+      }
+    },
+    "../../domains/work-items/src/views/people-chart.tsx": {
+      "parent": "src/schedule.tsx",
+      "jsKiB": 145,
+      "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
+      "heavy": ["packages/timeline", "packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/slider", "@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
       }
     },
     "../../packages/editor/src/composer-editor.tsx": {

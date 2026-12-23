@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { ErrorMessage, FieldStatusContext } from './form-control'
-import { imeConfirmation, isNativeComposing } from './grid-editor'
+import { imeConfirmation, isNativeComposing } from './input-focus'
 import { IconButtonControl } from './icon-button'
 import { Spinner } from './spinner'
 import { TooltipPortal } from './tooltip'
