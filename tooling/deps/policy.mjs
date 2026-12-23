@@ -43,6 +43,7 @@ const matrix = {
     ...ui,
     ...render,
     '@aster/work-items',
+    '@aster/identity',
     '@aster/node-flow',
     '@aster/view-query',
     '@aster/markdown',

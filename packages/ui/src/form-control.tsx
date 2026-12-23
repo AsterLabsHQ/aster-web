@@ -24,25 +24,32 @@ export const FieldStatusContext = createContext<{
 } | null>(null)
 
 const area = 'px-3 py-2 text-body-lg wrap-anywhere whitespace-pre-wrap'
-export const controlBox = cva(
-  'w-full min-w-0 rounded-sm border border-input bg-card text-card-foreground placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-invalid',
-  {
-    variants: {
-      size: {
-        sm: 'h-control-sm px-2 text-body',
-        md: 'h-control-md px-3 text-body',
-        lg: 'h-control-lg px-3',
-        mirror: area,
-        area: [area, 'h-full'],
-      },
-      trigger: {
-        false: '',
-        true: 'flex cursor-pointer items-center gap-2 text-left',
-      },
+const surface =
+  'w-full min-w-0 rounded-sm border border-input bg-card text-card-foreground placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-invalid'
+export const controlBox = cva(surface, {
+  variants: {
+    size: {
+      sm: 'h-control-sm px-2 text-body',
+      md: 'h-control-md px-3 text-body',
+      lg: 'h-control-lg px-3',
+      mirror: area,
+      area: [area, 'h-full'],
     },
-    defaultVariants: { size: 'md' },
+    trigger: {
+      false: '',
+      true: 'flex cursor-pointer items-center gap-2 text-left',
+    },
+  },
+  defaultVariants: { size: 'md' },
+})
+// A secret has a button at the end of its box.
+export const credentialBox = cva(
+  [surface, 'h-control-lg pl-3 aria-readonly:bg-sunken'],
+  {
+    variants: { secret: { true: 'pr-10', false: 'pr-3' } },
   },
 )
+
 export function ErrorMessage({
   children,
   id,

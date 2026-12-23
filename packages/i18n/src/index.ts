@@ -147,6 +147,9 @@ type Variables = {
   panelFieldOperator: { field: string }
   panelRemoveCondition: { field: string }
   panelLimit: { count: number }
+  signInTo: { organization: string }
+  invitationTitle: { name: string }
+  invitationDetail: { organization: string }
 }
 export type Message = Exclude<
   keyof typeof resources.en.translation,

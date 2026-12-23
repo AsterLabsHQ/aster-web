@@ -255,6 +255,7 @@ const dependencies = {
     'view-query',
     'markdown',
     'editor',
+    'identity',
     'work-items',
   ],
   'work-items': [
@@ -275,7 +276,7 @@ const dependencies = {
   markdown: ['ui'],
   editor: ['markdown', 'ui'],
   timeline: ['grid', 'tokens', 'ui'],
-  identity: ['platform'],
+  identity: ['i18n', 'platform', 'ui'],
   ui: ['tokens'],
 }
 function graph(tasks, root, paths = projects) {
@@ -293,6 +294,7 @@ function graph(tasks, root, paths = projects) {
           'view-query',
           'markdown',
           'editor',
+          'identity',
           'work-items',
         ].includes(dep) ||
         paths.some((path) => path.endsWith('/' + dep)),
@@ -340,7 +342,12 @@ if (mode === 'test') {
     'markdown',
     'editor',
     'work-items',
+    'identity',
   ]) {
+    if (owner === 'identity') {
+      paths.push('domains/identity')
+      render.push(task('platform'), task(owner, 'i18n', 'platform', 'ui'))
+    }
     if (owner === 'work-items') {
       paths.push('domains/work-items')
       render.push(

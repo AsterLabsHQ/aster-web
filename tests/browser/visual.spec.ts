@@ -9,6 +9,7 @@ import {
   chartFocus,
 } from './opened'
 import { composerFlows, composerPictures, composerPicture } from './composer'
+import { entryFlows, entryPicture, entryPictures } from './entry'
 import { workItemFlows, workItemPictures, workItemPicture } from './work-items'
 import { markdownFlows, markdownPictures, markdownPicture } from './markdown'
 import { activityFlows, activityPictures, activityPicture } from './activity'
@@ -457,6 +458,11 @@ for (const [name, run] of Object.entries(workItemFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(entryFlows)) {
+  storyTest('entry ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(agentFlows)) {
   storyTest('agent ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -586,6 +592,7 @@ for (const [theme, density, locale] of [
   registerPictures('markdown', markdownPictures, markdownPicture)
   registerPictures('composer', composerPictures, composerPicture)
   registerPictures('work-items', workItemPictures, workItemPicture)
+  registerPictures('entry', entryPictures, entryPicture)
   registerPictures('agent', agentPictures, agentPicture)
   registerPictures('workflow', workflowPictures, workflowPicture)
   registerPictures('app-shell', appPictures, appPicture)

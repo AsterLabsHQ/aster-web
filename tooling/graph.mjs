@@ -145,7 +145,9 @@ const dir = fs.mkdtempSync('.work/graph-')
 try {
   const copy = (path) => fs.copyFileSync(path, dir + '/' + path)
   copy('tsconfig.base.json')
-  for (const path of ['packages/platform', 'domains/identity']) {
+  const upstreams = ['i18n', 'platform', 'tokens', 'ui']
+  const samples = upstreams.map((name) => 'packages/' + name)
+  for (const path of [...samples, 'domains/identity']) {
     fs.cpSync(path + '/src', dir + '/' + path + '/src', { recursive: true })
     for (const file of ['tsconfig.json', 'package.json'])
       copy(path + '/' + file)
@@ -153,10 +155,12 @@ try {
   const kind = process.platform === 'win32' ? 'junction' : 'dir'
   const link = (target, path) =>
     fs.symlinkSync(resolve(target), dir + '/' + path, kind)
-  const modules = 'packages/platform/node_modules'
-  link(modules, modules)
   fs.mkdirSync(dir + '/node_modules/@aster', { recursive: true })
-  link(dir + '/packages/platform', 'node_modules/@aster/platform')
+  for (const name of upstreams) {
+    const modules = 'packages/' + name + '/node_modules'
+    if (fs.existsSync(modules)) link(modules, modules)
+    link(dir + '/packages/' + name, 'node_modules/@aster/' + name)
+  }
   const args = ['exec', 'tsc', '-b', dir + '/domains/identity']
   pnpm(args)
   const emitted = () =>

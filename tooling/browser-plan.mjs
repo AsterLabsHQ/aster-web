@@ -85,6 +85,11 @@ const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
       (name) => 'work-items-' + name + '-' + cell,
     ),
 )
+const entry = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
+  ['start', 'refused', 'invitation', 'gone', 'narrow'].map(
+    (name) => 'entry-' + name + '-' + cell,
+  ),
+)
 const agent = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['running', 'waiting', 'states', 'plan', 'log', 'narrow'].map(
     (name) => 'agent-' + name + '-' + cell,
@@ -204,6 +209,9 @@ const smokeProbes = [
     'numbers',
     'failing',
   ].map((name) => 'work-items ' + name + ' @smoke'),
+  ...['signing', 'refusing', 'revealing', 'inviting', 'retrying'].map(
+    (name) => 'entry ' + name + ' @smoke',
+  ),
   ...[
     'complete',
     'outside',
@@ -555,6 +563,7 @@ const baselines = engines.flatMap((engine) => [
     ...markdown,
     ...composer,
     ...workItems,
+    ...entry,
     ...agent,
     ...workflow,
     ...toast,
@@ -613,6 +622,7 @@ function plan(matrix) {
           ...markdown,
           ...composer,
           ...workItems,
+          ...entry,
           ...agent,
           ...workflow,
           ...toast,
@@ -673,6 +683,7 @@ function comparisons(matrix, engine, spec) {
     markdown.includes(spec.title) ||
     composer.includes(spec.title) ||
     workItems.includes(spec.title) ||
+    entry.includes(spec.title) ||
     agent.includes(spec.title) ||
     workflow.includes(spec.title) ||
     toast.includes(spec.title) ||
@@ -904,6 +915,7 @@ export function fixtures() {
                 markdown.length +
                 composer.length +
                 workItems.length +
+                entry.length +
                 agent.length +
                 workflow.length +
                 viewQuery.length)
@@ -921,6 +933,7 @@ export function fixtures() {
             markdown.length +
             composer.length +
             workItems.length +
+            entry.length +
             agent.length +
             workflow.length +
             viewQuery.length,

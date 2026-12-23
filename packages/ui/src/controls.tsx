@@ -20,7 +20,7 @@ import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
 import type { ButtonSize, ButtonVariant, OverlayTrigger } from './overlay-types'
-import { Spinner } from './spinner'
+import { Spinner, SpinnerArc } from './spinner'
 import { DialogScrim } from './scrim'
 import { useScope } from './scope'
 
@@ -64,6 +64,7 @@ export const button = cva(
         md: 'h-control-md gap-1.5 px-3.5 text-body',
         lg: 'h-control-lg gap-1.5 px-4 text-body-lg',
       },
+      wide: { true: 'w-full', false: '' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },
@@ -215,6 +216,28 @@ export function Button({
         trailingIcon={trailingIcon}
         size={size}
       />
+    </BaseButton>
+  )
+}
+
+// Sends the form that it stands in. It keeps the focus while the form is sent.
+export function SubmitButton({
+  label,
+  busyLabel,
+}: {
+  label: string
+  busyLabel: string | undefined
+}) {
+  const busy = busyLabel !== undefined
+  return (
+    <BaseButton
+      type="submit"
+      disabled={busy}
+      focusableWhenDisabled
+      className={button({ variant: 'primary', size: 'lg', wide: true })}
+    >
+      {busy && <SpinnerArc size="sm" />}
+      <span>{busyLabel ?? label}</span>
     </BaseButton>
   )
 }

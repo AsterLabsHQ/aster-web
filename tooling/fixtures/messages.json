@@ -54,6 +54,16 @@
   "packages/ui/src/text-edit.tsx": {
     "I18N-LITERAL <IconButton icon='Pencil'/>": "<IconButton icon=^'Save'/>"
   },
+  "packages/ui/src/entry-parts.tsx": {
+    "I18N-LITERAL <IconButton icon={shown?'EyeOff':'Eye'}/>": [
+      "<IconButton icon=^'Save'/>",
+      "<IconButton icon={warn(^'Save')?'EyeOff':'Eye'}/>",
+      "<IconButton icon={warn(^'Save')==='shown'?'EyeOff':'Eye'}/>"
+    ]
+  },
+  "domains/identity/src/sign-in-page.tsx": {
+    "I18N-LITERAL <CredentialField kind='login'/>": "<CredentialField kind=^'Save'/>"
+  },
   "domains/work-items/src/drawer-fields.tsx": {
     "I18N-LITERAL <Field status={progress('estimate')}/>": "<Field status={progress(^'Save')}/>"
   },

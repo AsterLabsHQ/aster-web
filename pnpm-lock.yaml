@@ -314,6 +314,9 @@ importers:
       '@aster/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@aster/identity':
+        specifier: workspace:*
+        version: link:../../domains/identity
       '@aster/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
@@ -401,9 +404,18 @@ importers:
 
   domains/identity:
     dependencies:
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
 
   domains/work-items:
     dependencies:
