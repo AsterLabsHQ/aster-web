@@ -33,6 +33,7 @@ type AppShellProps = {
     readonly resize: string
     readonly close: string
   }
+  readonly page?: string // names the page, such as its address
   readonly children: ReactNode // a PageHeader and the content
 }
 
@@ -65,6 +66,10 @@ type SidebarSectionProps = {
   readonly title: string
   readonly action?: ReactNode // one IconButton, such as "Add view"
   readonly emptyText?: string
+  readonly emptyAction?: {
+    readonly label: string
+    readonly onClick: () => void
+  } // "Try again"
   readonly children?: ReactNode // SidebarItems
 } & (
   | { readonly open?: never; readonly onOpenChange?: never }
@@ -153,6 +158,7 @@ type PageHeaderProps = {
 
 - Links and buttons follow page order. Tab moves between links. Arrow keys belong to the tabs, menus and resize handle.
 - `Escape` closes the sidebar when it is a drawer, and the focus returns to its button.
+- When `page` changes and the focus was on something that is gone, it moves to `main`. A link in the rail or the sidebar keeps it.
 
 ## Stories and tests
 

@@ -244,6 +244,7 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 | `AppRail`                                                   | App rail with labelled icons and unread badge               | done   |
 | `Sidebar`, `SidebarSection`, `SidebarItem`, `SpaceSwitcher` | Space navigation                                            | done   |
 | `AccountMenu`                                               | The menu of the signed-in person at the end of the rail     | done   |
+| `SpaceIcon`                                                 | The symbol of a space on its tile                           | done   |
 | `PlaceList`, `Place`, `PlaceSkeleton`                       | Spaces or projects as links, and their loading state        | done   |
 | `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
 | `DetailDrawer`                                              | Floating detail panel with header actions and pinned footer | done   |

@@ -31,6 +31,20 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
     await session.verify()
     return session.read().state === 'authenticated'
   }
+  let leaving: Promise<boolean> | undefined
+  async function signOut() {
+    try {
+      await api.signOut()
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : undefined
+      // Another tab signed in again. The next attempt has the token of that session.
+      if (status === 403 && session.read().state === 'authenticated')
+        await session.renew()
+      if (status !== 401) return false
+    }
+    session.logout()
+    return true
+  }
   return {
     signIn: async (
       credentials: Credentials,
@@ -68,18 +82,12 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
       await enter()
       return
     },
-    // `false`: the session is still open.
-    signOut: async () => {
-      try {
-        await api.signOut()
-      } catch (error) {
-        const status = error instanceof HttpError ? error.status : undefined
-        // Another tab signed in again. The next attempt has the token of that session.
-        if (status === 403) await session.renew()
-        if (status !== 401) return false
-      }
-      session.logout()
-      return true
+    // `false`: the session is still open. Pressing twice asks once.
+    signOut: () => {
+      leaving ??= signOut().finally(() => {
+        leaving = undefined
+      })
+      return leaving
     },
   }
 }
@@ -91,12 +99,15 @@ function createSpacesApi(
 ): SpacesApi {
   // The session ended, or another person signed in. What is on the screen follows.
   async function guard<Value>(answer: Promise<Value>) {
+    const { epoch } = session.read()
     try {
       return await answer
     } catch (error) {
       if (
         error instanceof HttpError &&
         error.status === 401 &&
+        // A late answer says nothing about the session of the next person.
+        session.read().epoch === epoch &&
         session.read().state === 'authenticated'
       )
         await session.renew()

@@ -24,7 +24,7 @@ export const spaces = [
 export const projects = [
   { id: 'apollo', name: 'Apollo', spaceId: 'design' },
   { id: 'voyager', name: 'Voyager', spaceId: 'design' },
-  { id: 'trailer', name: 'Trailer', spaceId: 'studio' },
+  { id: 'trailer.v2', name: 'Trailer', spaceId: 'studio' },
 ]
 export const modules = [
   { id: 'story', typeId: 'story', name: 'Story', icon: 'bookmark' },

@@ -225,6 +225,10 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await page.getByRole('menuitemradio', { name: 'Studio' }).click()
   await expect(heading(page)).toHaveAccessibleName('Studio')
   await expect(main.getByRole('link')).toHaveText(['Trailer'])
+  await main.getByRole('link').click()
+  await expect(heading(page)).toHaveAccessibleName('Trailer')
+  await page.goBack()
+  await expect(heading(page)).toHaveAccessibleName('Studio')
   await page.goBack()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
   expect(requests.documents).toBe(1)
@@ -247,6 +251,78 @@ test('a place that is not there says so', async ({ page }) => {
   await expect(heading(page)).toHaveAccessibleName('Spaces')
 })
 
+test('the focus follows to the next page', async ({ page }) => {
+  await prepare(page)
+  await open(page)
+  const main = page.getByRole('main')
+  await main.getByRole('link', { name: 'Design' }).press('Enter')
+  await expect(heading(page)).toHaveAccessibleName('Design')
+  await expect(main).toBeFocused()
+  const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
+  const link = sidebar.getByRole('link', { name: 'Apollo' })
+  await link.press('Enter')
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+  await expect(link).toBeFocused()
+
+  // On a small screen, the sidebar never comes back on its own.
+  await page.setViewportSize({ width: 700, height: 600 })
+  const button = page.getByRole('button', { name: 'Open sidebar' })
+  const drawer = page.getByRole('dialog')
+  await button.click()
+  await expect(drawer).toBeVisible()
+  await page.goBack()
+  await expect(heading(page)).toHaveAccessibleName('Design')
+  await expect(drawer).toHaveCount(0)
+  await page.goForward()
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+  await expect(drawer).toHaveCount(0)
+  await button.click()
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button).toBeFocused()
+  await page.goBack()
+  await expect(heading(page)).toHaveAccessibleName('Design')
+  await main.getByRole('link', { name: 'Voyager' }).press('Enter')
+  await expect(heading(page)).toHaveAccessibleName('Voyager')
+  await expect(main).toBeFocused()
+})
+
+test('a page that fails leaves the frame around it', async ({ page }) => {
+  await prepare(page)
+  await open(page, '/s/design')
+  await expect(heading(page)).toHaveAccessibleName('Design')
+  await page.evaluate(() => {
+    history.pushState(null, '', '/s/design?ticket=x')
+  })
+  const title = 'Couldn’t load this page'
+  await expect(heading(page)).toHaveAccessibleName(title)
+  await expect(page).toHaveTitle(title)
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Invalid workspace link')
+  await expect(main.getByRole('button')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Voyager' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Voyager')
+})
+
+test('a sidebar without projects can ask again', async ({ page }) => {
+  await prepare(page)
+  let broken = true
+  for (const path of ['/open/v1/spaces', '/open/v1/projects'])
+    await page.route(path, (route) =>
+      broken
+        ? route.fulfill({ status: 503, ...refusal('unavailable') })
+        : route.fallback(),
+    )
+  await open(page, '/s/design/p/apollo')
+  await expect(heading(page)).toHaveAccessibleName('Apollo')
+  const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
+  await expect(sidebar).toContainText('Couldn’t load projects')
+  broken = false
+  await sidebar.getByRole('button', { name: 'Try again' }).click()
+  await expect(sidebar.getByRole('link')).toHaveCount(2)
+  await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
+})
+
 test('a page without an answer can ask again', async ({ page }) => {
   await prepare(page)
   await page.route(
@@ -259,6 +335,15 @@ test('a page without an answer can ask again', async ({ page }) => {
   await expect(main).toContainText('Couldn’t load this page')
   await main.getByRole('button', { name: 'Try again' }).click()
   await expect(main.getByRole('link')).toHaveCount(spaces.length)
+
+  // What it is called is not known either.
+  await page.route('/open/v1/projects/*/workspace', (route) =>
+    route.fulfill({ status: 503, ...refusal('unavailable') }),
+  )
+  await page.goto('/s/design/p/unlisted')
+  await expect(main).toContainText('Couldn’t load this page')
+  await expect(heading(page)).toHaveAccessibleName('Project')
+  await expect(page).toHaveTitle('Project')
 })
 
 test('a session that ended leads to the sign-in', async ({ page }) => {
@@ -475,7 +560,7 @@ for (const failure of [
         (r) => {
           const body =
             failure === 'route render error'
-              ? "export function Home(){throw Error('sensitive-render')}"
+              ? "export function Frame(){throw Error('sensitive-render')}"
               : "throw Error('sensitive-execution')"
           return r.fulfill({ body, contentType: 'text/javascript' })
         },

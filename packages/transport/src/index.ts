@@ -105,15 +105,16 @@ const template =
 function address(path: string, params: Readonly<Record<string, string>> = {}) {
   if (!template.test(path)) throw new Error('TRANSPORT_PATH')
   const values = new Map(Object.entries(params))
+  const used = new Set<string>()
   const target = path.replace(/\{([a-zA-Z]+)\}/g, (_, name: string) => {
     const value = values.get(name)
     // `.` and `..` would lead to another address.
     if (value === undefined || !/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/.test(value))
       throw new Error('TRANSPORT_PATH')
+    used.add(name)
     return value
   })
-  if ([...values.keys()].some((name) => !path.includes('{' + name + '}')))
-    throw new Error('TRANSPORT_PATH')
+  if (used.size !== values.size) throw new Error('TRANSPORT_PATH')
   return target
 }
 

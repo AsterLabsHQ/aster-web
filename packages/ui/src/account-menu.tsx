@@ -22,7 +22,7 @@ export function AccountMenu({ name, memberId, children }: AccountMenuProps) {
           aria-label={name}
           className="flex shrink-0 cursor-pointer items-center justify-center rounded-sm"
         >
-          <Avatar size="lg" memberId={memberId} name={name} />
+          <Avatar size="lg" memberId={memberId} name={name} decorative />
         </BaseMenu.Trigger>
       }
     >

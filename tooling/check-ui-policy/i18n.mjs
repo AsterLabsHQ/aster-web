@@ -170,6 +170,7 @@ const closedProps = new Map([
       'Avatar.size': ['lg'],
     },
   ],
+  ['packages/ui/src/sidebar.tsx', { 'ActionButton.size': ['sm'] }],
   [
     'packages/ui/src/place-list.tsx',
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
@@ -195,7 +196,7 @@ const codeNames = new Map([
       '/s/$spaceId/p/$projectId/v/$viewId',
     ],
   ],
-  ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor']],
+  ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor', '/']],
   [
     'domains/work-items/src/drawer-fields.tsx',
     'status priority owner schedule estimate labels description'.split(' '),

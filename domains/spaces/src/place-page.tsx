@@ -8,13 +8,15 @@ import type { Places } from './places'
 export function PlacePage<Value>({
   places,
   title,
+  kind,
   mark,
   answer,
   children,
 }: {
   places: Places
-  // Without a title, its name is still on the way.
+  // Without a title, its name is still on the way, or did not come.
   title: string | undefined
+  kind: string
   mark?: ReactNode
   answer: Answer<Value>
   children: (value: Value) => ReactNode
@@ -22,7 +24,7 @@ export function PlacePage<Value>({
   const t = useMessages()
   const { onTitle, sidebarButton } = places
   const shown =
-    title ?? t(answer.state === 'loading' ? 'placesLoading' : 'shellSpaces')
+    title ?? (answer.state === 'loading' ? t('placesLoading') : kind)
   useLayoutEffect(() => {
     onTitle(shown)
   }, [onTitle, shown])

@@ -15,7 +15,12 @@ export function SpacesPage({ places }: { places: Places }) {
   const t = useMessages()
   const spaces = useSpaces(places.api)
   return (
-    <PlacePage places={places} title={t('shellSpaces')} answer={spaces}>
+    <PlacePage
+      places={places}
+      title={t('shellSpaces')}
+      kind={t('shellSpaces')}
+      answer={spaces}
+    >
       {(list) =>
         list.length === 0 ? (
           <EmptyState
@@ -60,6 +65,7 @@ export function SpacePage({
       <PlacePage
         places={places}
         title={loaded ? t('spaceGone') : undefined}
+        kind={t('space')}
         answer={spaces}
       >
         {() => <Missing places={places} />}
@@ -69,6 +75,7 @@ export function SpacePage({
     <PlacePage
       places={places}
       title={space.name}
+      kind={t('space')}
       mark={<SpaceIcon icon={spaceIcon(space)} />}
       answer={projects}
     >
@@ -144,6 +151,7 @@ export function ProjectPage({
     <PlacePage
       places={places}
       title={missing ? t('projectGone') : (workspace?.project ?? listed)?.name}
+      kind={t('project')}
       mark={missing ? undefined : <FolderKanban />}
       answer={answer}
     >

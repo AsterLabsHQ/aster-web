@@ -8,11 +8,13 @@ export type EmptyStateProps = {
   title: string
   level?: 2 | 3
   description?: string
-  action?: {
-    readonly label: string
-    readonly icon?: IconName
-    readonly onClick: () => void
-  }
+  action?:
+    | {
+        readonly label: string
+        readonly icon?: IconName
+        readonly onClick: () => void
+      }
+    | undefined
 }
 
 export function EmptyState({

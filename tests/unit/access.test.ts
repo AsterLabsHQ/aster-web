@@ -81,6 +81,17 @@ it('keeps the session until the server ended it', async () => {
   expect(app.session.read().state).toBe('anonymous')
 })
 
+it('asks the server once when a person signs out twice', async () => {
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'DELETE session': done,
+  })
+  await app.session.verify()
+  const both = [app.access.signOut(), app.access.signOut()]
+  expect(await Promise.all(both)).toEqual([true, true])
+  expect(tokens).toEqual([session.csrfToken])
+})
+
 it('can sign out after another tab signed in again', async () => {
   const answers: Record<string, () => Response> = {
     'GET session': () => Response.json(session),
@@ -134,6 +145,22 @@ it('checks the session again when an answer needs a sign-in', async () => {
   await expect(api.listSpaces(signal)).rejects.toThrow()
   expect(current.read()).toMatchObject({ state: 'authenticated', epoch })
   answers['GET spaces'] = () => refuse(401)
+  // The same person has another session, then somebody else has one.
+  await expect(api.listSpaces(signal)).rejects.toThrow()
+  expect(current.read()).toMatchObject({ state: 'authenticated', epoch })
+  answers['GET session'] = () => Response.json({ ...session, memberId: 'liam' })
+  const late = [api.listSpaces(signal), api.listSpaces(signal)]
+  for (const answer of late) await expect(answer).rejects.toThrow()
+  expect(current.read()).toMatchObject({
+    state: 'authenticated',
+    principal: { memberId: 'liam' },
+  })
+  expect(current.read().epoch).toBeGreaterThan(epoch)
+  answers['GET session'] = () => refuse(503)
+  await expect(api.listSpaces(signal)).rejects.toThrow()
+  expect(current.read().state).toBe('locked')
+  answers['GET session'] = () => Response.json(session)
+  await current.verify()
   answers['GET session'] = () => refuse(401)
   await expect(api.listSpaces(signal)).rejects.toThrow()
   expect(current.read().state).toBe('anonymous')

@@ -55,6 +55,7 @@ it('accepts only opaque drawer keys and valid route identifiers', () => {
   expect(validPlace({})).toBe(true)
   expect(validPlace({ spaceId: 'a' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: 'b', viewId: 'c' })).toBe(true)
+  expect(validPlace({ spaceId: 'a', projectId: 'b.v2' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: '..' })).toBe(false)
 })
 

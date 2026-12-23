@@ -1,10 +1,10 @@
 import { useMessages } from '@aster/i18n'
-import { setTitle } from '@aster/platform/browser'
+import { reload, setTitle } from '@aster/platform/browser'
 import {
-  ProjectPage as Project,
-  SpacePage as Space,
+  ProjectPage,
+  SpacePage,
   SpaceSidebar,
-  SpacesPage as Spaces,
+  SpacesPage,
   type Places,
   type SpacesApi,
 } from '@aster/spaces'
@@ -12,17 +12,21 @@ import {
   AccountMenu,
   AppRail,
   AppShell,
+  EmptyState,
   IconButton,
   MenuCheckboxItem,
   MenuItem,
   MenuSeparator,
+  PageHeader,
   Toaster,
   useToast,
   type NavTarget,
 } from '@aster/ui'
 import { Outlet, useParams, useRouter } from '@tanstack/react-router'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { Look } from './look'
+import { errorMessage } from './policy'
+import { usePageTitle } from './title'
 import type { Access } from './composition'
 
 export type FrameProps = {
@@ -73,12 +77,8 @@ function Account({
 }: Omit<FrameProps, 'api'>) {
   const t = useMessages()
   const { show } = useToast()
-  const [leaving, setLeaving] = useState(false)
   async function signOut() {
-    if (leaving) return
-    setLeaving(true)
     if (await onSignOut()) return
-    setLeaving(false)
     show({
       id: 'sign-out',
       tone: 'destructive',
@@ -134,27 +134,28 @@ export function Frame({
   onSignOut,
 }: FrameProps) {
   const t = useMessages()
-  const [open, setOpen] = useState(false)
+  const { spaceId, projectId } = useParams({ strict: false })
+  const page = [spaceId, projectId].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
+  // It belongs to the page that opened it, also when the browser goes back.
+  const [opener, setOpener] = useState<{ page: string; focus: object }>()
   function closeSidebar() {
-    setOpen(false)
+    setOpener(undefined)
   }
   const links = useLinks(closeSidebar)
-  const { spaceId, projectId } = useParams({ strict: false })
+  if (opener && opener.page !== page) closeSidebar()
   const [width, setWidth] = useState<number>()
-  const [focus, setFocus] = useState<object>()
   const places: Places = {
     api,
     links,
     onTitle: setTitle,
     sidebarButton: spaceId !== undefined && (
       <IconButton
-        focusRequest={focus}
+        focusRequest={opener?.focus}
         icon="Rows3"
         label={t('shellOpen')}
         onClick={() => {
-          setFocus({})
-          setOpen(true)
+          setOpener({ page, focus: {} })
         }}
       />
     ),
@@ -197,8 +198,9 @@ export function Frame({
         }
         sidebarWidth={width}
         onSidebarWidthChange={setWidth}
-        sidebarOpen={open}
-        onSidebarOpenChange={setOpen}
+        sidebarOpen={opener !== undefined}
+        onSidebarOpenChange={closeSidebar}
+        page={page}
         labels={{
           sidebar: t('shellSidebar'),
           resize: t('shellResize'),
@@ -213,20 +215,37 @@ export function Frame({
   )
 }
 
-export function SpacesPage() {
-  return <Spaces places={usePlaces()} />
+// The page at the address, inside the frame.
+export function Page(): ReactNode {
+  const places = usePlaces()
+  const { spaceId, projectId } = useParams({ strict: false })
+  if (spaceId === undefined) return <SpacesPage places={places} />
+  return projectId === undefined ? (
+    <SpacePage places={places} spaceId={spaceId} />
+  ) : (
+    <ProjectPage places={places} spaceId={spaceId} projectId={projectId} />
+  )
 }
-export function SpacePage({ spaceId }: { spaceId: string }) {
-  return <Space places={usePlaces()} spaceId={spaceId} />
-}
-export function ProjectPage({
-  spaceId,
-  projectId,
-}: {
-  spaceId: string
-  projectId: string
-}) {
+
+// A page that fails leaves the frame around it.
+export function PageFailure({ error }: { error: unknown }): ReactNode {
+  const { sidebarButton } = usePlaces()
+  const t = useMessages()
+  const message = errorMessage(error)
+  const title = usePageTitle('placesFailed')
   return (
-    <Project places={usePlaces()} spaceId={spaceId} projectId={projectId} />
+    <>
+      <PageHeader title={title} sidebarButton={sidebarButton} />
+      <EmptyState
+        level={2}
+        icon="CircleAlert"
+        title={t(message)}
+        action={
+          message === 'badLink'
+            ? undefined
+            : { label: t('reload'), onClick: reload }
+        }
+      />
+    </>
   )
 }

@@ -56,20 +56,37 @@ function select(contract, ids) {
 }
 
 const groups = ['oneOf', 'anyOf', 'allOf']
-const shape = ['type', 'properties', 'items', 'enum', 'const']
+const shape = [
+  'type',
+  'properties',
+  'additionalProperties',
+  'items',
+  'enum',
+  'const',
+]
 
 // Rules between fields, such as "a formula needs an expression", are no types.
 // The generator would write them as `unknown`, or as one more kind of object.
 function withoutConditions(document) {
   const { schemas } = document.components
   const isCondition = (schema) =>
-    schema.$ref
-      ? isCondition(schemas[schema.$ref.split('/').at(-1)])
-      : !shape.some((key) => key !== 'properties' && key in schema) &&
-        Object.values(schema.properties ?? {}).every(isCondition) &&
-        groups.every((key) => (schema[key] ?? []).every(isCondition))
+    schema === null || typeof schema !== 'object'
+      ? true
+      : schema.$ref
+        ? isCondition(schemas[schema.$ref.split('/').at(-1)])
+        : !shape.some((key) => key !== 'properties' && key in schema) &&
+          Object.values(schema.properties ?? {}).every(isCondition) &&
+          groups.every((key) => (schema[key] ?? []).every(isCondition))
+  // It says more about fields that the object already has.
+  const narrows = (branch, { properties }) =>
+    properties !== undefined &&
+    branch.properties !== undefined &&
+    Object.keys(branch.properties).every((name) =>
+      Object.hasOwn(properties, name),
+    ) &&
+    isCondition({ ...branch, properties: undefined })
   function schema(value) {
-    if (typeof value !== 'object') return value
+    if (value === null || typeof value !== 'object') return value
     const own = shape.some((key) => key in value)
     const result = {}
     for (const [key, part] of Object.entries(value)) {
@@ -81,7 +98,9 @@ function withoutConditions(document) {
       else if (key === 'items' || key === 'additionalProperties')
         result[key] = schema(part)
       else if (groups.includes(key)) {
-        const typed = part.filter((branch) => !isCondition(branch))
+        const typed = part.filter(
+          (branch) => !isCondition(branch) && !narrows(branch, value),
+        )
         if (typed.length || !(own || key === 'allOf'))
           result[key] = (typed.length ? typed : part).map(schema)
       } else result[key] = part

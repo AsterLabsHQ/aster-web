@@ -51,6 +51,10 @@ export function SpaceSidebar({
   const projects = useProjects(api, spaceId)
   const spaces = answer.state === 'ready' ? answer.value : []
   const space = spaces.find(({ id }) => id === spaceId)
+  const failed = [answer, projects].filter(({ state }) => state === 'failed')
+  function retry() {
+    for (const one of failed) if (one.state === 'failed') one.onRetry()
+  }
   return (
     <Sidebar
       label={t('shellSidebar')}
@@ -88,18 +92,24 @@ export function SpaceSidebar({
         )
       }
     >
-      {space && (
+      {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection
           title={t('shellProjects')}
           emptyText={t(
-            projects.state === 'loading'
-              ? 'placesLoading'
-              : projects.state === 'failed'
-                ? 'placesFailed'
+            failed.length > 0
+              ? 'projectsFailed'
+              : projects.state === 'loading'
+                ? 'placesLoading'
                 : 'projectsNone',
           )}
+          emptyAction={
+            failed.length > 0
+              ? { label: t('drawerRetry'), onClick: retry }
+              : undefined
+          }
         >
-          {projects.state === 'ready' &&
+          {space &&
+            projects.state === 'ready' &&
             projects.value.map(({ id, name }) => (
               <ProjectItem
                 key={id}

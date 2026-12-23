@@ -6,7 +6,7 @@ import {
   parseSearch,
 } from '@aster/platform/browser'
 
-const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
+const id = z.string().regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/)
 const drawer = z.strictObject({ record: id.optional() })
 const place = z.strictObject({
   spaceId: id.optional(),

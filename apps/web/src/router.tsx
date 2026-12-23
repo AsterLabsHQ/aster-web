@@ -17,7 +17,7 @@ import { useMessages, type Message } from '@aster/i18n'
 import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
 import type { SpacesApi } from '@aster/spaces'
-import { Button, EmptyState, EntryPage } from '@aster/ui'
+import { Button, EntryPage } from '@aster/ui'
 import type { Access } from './composition'
 import { SignIn, Unverified } from './entry'
 import { LookContext } from './look'
@@ -41,9 +41,8 @@ const load = async () => {
   }
 }
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
-const SpacesPage = lazy(async () => ({ default: (await load()).SpacesPage }))
-const SpacePage = lazy(async () => ({ default: (await load()).SpacePage }))
-const ProjectPage = lazy(async () => ({ default: (await load()).ProjectPage }))
+const Page = lazy(async () => ({ default: (await load()).Page }))
+const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
   const title = usePageTitle('loading')
@@ -113,43 +112,26 @@ function MemberGate() {
     )
   return <Loading />
 }
-// A page that fails leaves the frame around it.
-function PageFailure({ error }: { error: unknown }) {
-  const t = useMessages()
-  const message = errorMessage(error)
-  usePageTitle(message)
-  return (
-    <EmptyState
-      level={2}
-      icon="CircleAlert"
-      title={t(message)}
-      action={{ label: t('reload'), onClick: reload }}
-    />
-  )
-}
 const index = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
   path: '/',
   validateSearch: validateEmpty,
-  component: SpacesPage,
+  component: Page,
 })
 const space = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
   path: '/s/$spaceId',
   validateSearch: validateEmpty,
-  component: () => <SpacePage spaceId={space.useParams().spaceId} />,
+  component: Page,
 })
 const project = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
   path: '/s/$spaceId/p/$projectId',
   validateSearch: validateEmpty,
-  component: () => {
-    const { spaceId, projectId } = project.useParams()
-    return <ProjectPage spaceId={spaceId} projectId={projectId} />
-  },
+  component: Page,
 })
 // Until the pages of views exist, the address of a view shows its project.
 const view = createRoute({
@@ -157,10 +139,7 @@ const view = createRoute({
   errorComponent: PageFailure,
   path: '/s/$spaceId/p/$projectId/v/$viewId',
   validateSearch: validateDrawer,
-  component: () => {
-    const { spaceId, projectId } = view.useParams()
-    return <ProjectPage spaceId={spaceId} projectId={projectId} />
-  },
+  component: Page,
 })
 
 export function createShell(context: Context) {

@@ -405,5 +405,8 @@
   "placeGoneDetail": "It doesn’t exist, or you don’t have access to it.",
   "modules": "Work item types",
   "modulesNone": "No work item types yet",
-  "modulesNoneDetail": "An administrator of the project can add them."
+  "modulesNoneDetail": "An administrator of the project can add them.",
+  "space": "Space",
+  "project": "Project",
+  "projectsFailed": "Couldn’t load projects"
 }
