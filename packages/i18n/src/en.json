@@ -417,5 +417,21 @@
   "modulesNoneDetail": "An administrator of the project can add them.",
   "space": "Space",
   "project": "Project",
-  "projectsFailed": "Couldn’t load projects"
+  "projectsFailed": "Couldn’t load projects",
+  "recordStale": "Somebody else changed this item in the meantime. Check it and try again.",
+  "recordForbidden": "You don’t have permission to change this",
+  "recordIncomplete": "This change needs more details than can be entered here",
+  "recordInvalid": "The server did not accept this value",
+  "recordFailed": "Something went wrong. Try again in a moment.",
+  "recordNotLoaded": "Couldn’t load this work item",
+  "recordGone": "Work item not available",
+  "recordProject": "Go to the project",
+  "recordEarlier": "Show earlier comments",
+  "recordCommentsNone": "No comments yet",
+  "recordCommentsFailed": "Couldn’t load the comments",
+  "recordCommentNotSent": "Couldn’t save the comment",
+  "itemsBothDates": "Choose a start and an end",
+  "recordCommentSending": "Sending…",
+  "recordCommentUnsent": "Not sent",
+  "recordCommentDiscard": "Discard"
 }

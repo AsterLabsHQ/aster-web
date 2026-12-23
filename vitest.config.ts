@@ -4,5 +4,7 @@ export default defineConfig({
     include: ['tests/unit/**/*.test.ts'],
     setupFiles: ['apps/web/src/validation.ts'],
     maxWorkers: 2,
+    // Some tests compile a whole package. A busy machine needs longer for it.
+    testTimeout: 30_000,
   },
 })

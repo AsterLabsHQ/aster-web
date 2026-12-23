@@ -31,6 +31,11 @@ export function clearParameters() {
   history.replaceState(null, '', location.origin + location.pathname)
 }
 
+// Marks one command, so that sending it twice has one effect.
+export function newKey() {
+  return crypto.randomUUID()
+}
+
 export function reload() {
   location.reload()
 }

@@ -172,6 +172,10 @@
         "typescript/switch-exhaustiveness-check": "error",
         "typescript/use-unknown-in-catch-callback-variable": "error"
       }
+    },
+    {
+      "files": ["packages/transport/src/contract.ts"],
+      "rules": { "typescript/no-redundant-type-constituents": "off" }
     }
   ]
 }

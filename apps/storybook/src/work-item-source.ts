@@ -491,6 +491,7 @@ export function useWorkItemSource(
             one.id === comment ? { ...one, text, edited: true } : one,
           ),
         }))
+        return Promise.resolve(undefined)
       },
     }
   }

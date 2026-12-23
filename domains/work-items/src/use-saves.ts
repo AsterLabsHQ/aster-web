@@ -14,11 +14,9 @@ type Saved = { readonly status: NonNullable<GridCellStatus> }
 
 // Waits for the answer and tells the person about a refusal. A request that fails without
 // an answer counts as refused.
-export function useAnswer() {
-  const t = useMessages()
+export function useRefusalToast(title: string) {
   const { show } = useToast()
   return async (request: Promise<string | undefined>) => {
-    const title = t('itemsNotChanged')
     try {
       const detail = await request
       if (detail !== undefined) show({ tone: 'destructive', title, detail })
@@ -33,7 +31,8 @@ export function useAnswer() {
 // Remembers which fields wait for the server and which ones it refused. The views and the drawer
 // share it, so a refusal is still there after the person went to another one.
 export function useSaves(onChange: WorkItemsSource['onChange']) {
-  const answer = useAnswer()
+  const t = useMessages()
+  const answer = useRefusalToast(t('itemsNotChanged'))
   const [states, setStates] = useState<ReadonlyMap<string, Saved>>(new Map())
   async function save(
     fields: readonly SavedField[],

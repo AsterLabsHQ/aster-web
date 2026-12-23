@@ -1,0 +1,372 @@
+import { formatCalendarDate, parseCalendarDate as day } from '@aster/ui'
+import type {
+  WorkItem,
+  WorkItemChange,
+  WorkItemField,
+  WorkItemFieldType,
+  WorkItemStatus,
+  WorkItemValue,
+} from '../types'
+import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
+import type {
+  RecordChange,
+  RecordDetail,
+  RecordField,
+  RecordSnapshot,
+  RecordType,
+} from './api'
+
+export type RecordItem = Omit<WorkItem, 'type'>
+
+// The parts that every task has beside the fields of its type. No ID of the
+// server has a slash, so neither these nor the prefix can meet one.
+const task = {
+  owner: 'task/owner',
+  schedule: 'task/schedule',
+  estimate: 'task/estimate',
+} as const
+export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
+const prefix = 'field/'
+
+const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
+
+// A number without an exponent, digit for digit as the server sent it.
+export function decimalText(value: number) {
+  const [digits = '', power] = String(value).split('e')
+  if (power === undefined) return digits
+  const [whole = '', part = ''] = digits.replace('-', '').split('.')
+  const point = whole.length + Number(power)
+  const all = whole + part
+  const text =
+    point <= 0
+      ? '0.' + '0'.repeat(-point) + all
+      : all.padEnd(point, '0').slice(0, point) +
+        (all.length > point ? '.' + all.slice(point) : '')
+  return (value < 0 ? '-' : '') + text
+}
+
+// Two decimals of an hour are finer than a minute, so no minute is lost.
+function hoursText(minutes: number) {
+  return String(Math.round((minutes * 100) / 60) / 100)
+}
+function minutesOf(hours: string) {
+  return Math.round(Number(hours) * 60)
+}
+
+function isIds(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string')
+}
+function isDays(
+  value: unknown,
+): value is { readonly startDate: string; readonly endDate: string } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'startDate' in value &&
+    typeof value.startDate === 'string' &&
+    'endDate' in value &&
+    typeof value.endDate === 'string'
+  )
+}
+
+type Kind = {
+  readonly type: WorkItemFieldType
+  readonly read: (value: unknown) => WorkItemValue | undefined
+}
+
+function wrong(): never {
+  throw new Error('RECORD_VALUE')
+}
+const read = {
+  text: (raw) => (typeof raw === 'string' ? textValue(raw) : wrong()),
+  number: (raw) =>
+    typeof raw === 'number' ? textValue(decimalText(raw)) : wrong(),
+  hours: (raw) =>
+    typeof raw === 'number' ? textValue(hoursText(raw)) : wrong(),
+  date: (raw) =>
+    typeof raw === 'string' ? datesValue({ start: day(raw) }) : wrong(),
+  dates: (raw) =>
+    isDays(raw)
+      ? datesValue({ start: day(raw.startDate), end: day(raw.endDate) })
+      : wrong(),
+  flag: (raw) =>
+    typeof raw === 'boolean' ? { kind: 'flag', on: raw } : wrong(),
+  id: (raw) => (typeof raw === 'string' ? idsValue([raw]) : wrong()),
+  ids: (raw) => (isIds(raw) ? idsValue(raw) : wrong()),
+} as const satisfies Record<string, Kind['read']>
+
+function formulaKind({ formula }: RecordField): Kind {
+  switch (formula?.resultKind) {
+    // Its numbers come as exact decimals.
+    case 'number':
+      return { type: { kind: 'number' }, read: read.text }
+    case 'text':
+      return { type: { kind: 'text', format: 'line' }, read: read.text }
+    case 'date':
+      return { type: { kind: 'date' }, read: read.date }
+    case 'boolean':
+      return { type: { kind: 'flag' }, read: read.flag }
+    case undefined:
+      throw new Error('RECORD_FIELD')
+  }
+}
+
+// `undefined`: the page has no such field yet.
+function kindOf(
+  field: RecordField,
+  estimate: boolean,
+  value: unknown,
+): Kind | undefined {
+  const { kind } = field
+  const options = (field.options ?? []).map(({ id, label }) => ({
+    id,
+    label,
+    hue: 'gray' as const,
+  }))
+  switch (kind) {
+    case 'text': {
+      // A field of one line would lose the breaks.
+      const lines = typeof value === 'string' && /[\r\n]/.test(value)
+      return {
+        type: { kind, format: lines ? 'paragraphs' : 'line' },
+        read: read.text,
+      }
+    }
+    case 'url':
+      return { type: { kind: 'text', format: 'link' }, read: read.text }
+    case 'number':
+      return estimate
+        ? { type: { kind, unit: 'hours' }, read: read.hours }
+        : { type: { kind }, read: read.number }
+    case 'percentage':
+      return { type: { kind: 'number', unit: 'percent' }, read: read.number }
+    case 'select':
+      return {
+        type: { kind: 'options', multiple: false, options },
+        read: read.id,
+      }
+    case 'multi_select':
+      return {
+        type: { kind: 'options', multiple: true, options },
+        read: read.ids,
+      }
+    case 'member':
+      return { type: { kind: 'person', multiple: false }, read: read.id }
+    case 'multi_member':
+      return { type: { kind: 'person', multiple: true }, read: read.ids }
+    case 'boolean':
+      return { type: { kind: 'flag' }, read: read.flag }
+    case 'date':
+      return { type: { kind }, read: read.date }
+    case 'date_range':
+      return { type: { kind: 'dateRange' }, read: read.dates }
+    case 'formula':
+      return formulaKind(field)
+    case 'rich_text':
+    case 'tags':
+    case 'attachment':
+    case 'compound':
+      return undefined
+  }
+}
+
+function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
+  return [
+    {
+      id: task.owner,
+      name: names.owner,
+      type: { kind: 'person', multiple: true },
+      readOnly,
+    },
+    {
+      id: task.schedule,
+      name: names.schedule,
+      type: { kind: 'dateRange' },
+      readOnly,
+    },
+    {
+      id: task.estimate,
+      name: names.estimate,
+      type: { kind: 'number', unit: 'hours' },
+      readOnly,
+    },
+  ]
+}
+function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
+  const { startDate, dueDate, estimateMinutes } = schedule
+  return [
+    [task.owner, idsValue(assigneeIds)],
+    [
+      task.schedule,
+      datesValue({
+        start: startDate === undefined ? undefined : day(startDate),
+        end: dueDate === undefined ? undefined : day(dueDate),
+      }),
+    ],
+    [
+      task.estimate,
+      estimateMinutes === undefined
+        ? undefined
+        : textValue(hoursText(estimateMinutes)),
+    ],
+  ] as const
+}
+
+// The present status, and the ones that the workflow allows after it.
+function statusesOf({ status, workflow }: RecordSnapshot): WorkItemStatus[] {
+  const next = new Set(
+    workflow?.transitions.flatMap(({ from, to }) =>
+      from === status ? [to] : [],
+    ),
+  )
+  return (workflow?.statuses ?? [])
+    .filter(({ id }) => id === status || next.has(id))
+    .map(({ id, name, category }) => ({
+      id,
+      label: name,
+      hue: hues[category],
+      done: category === 'done',
+    }))
+}
+
+// How the page shows a record: its fields, its values and its statuses.
+export function describeRecord(
+  { record, fields }: RecordDetail,
+  type: RecordType,
+  names: TaskFieldNames,
+  // This person may not change anything in the project.
+  readOnly: boolean,
+) {
+  const values = new Map<string, WorkItemValue>()
+  const shown = type.isTask ? taskFields(names, readOnly) : []
+  if (type.isTask)
+    for (const [id, value] of taskValues(record))
+      if (value) values.set(id, value)
+  const raws = new Map(Object.entries(record.values))
+  for (const field of fields) {
+    const raw = raws.get(field.id)
+    const estimate = type.overallSchedule?.estimateFieldId === field.id
+    const kind = kindOf(field, estimate, raw)
+    if (!kind) continue
+    const id = prefix + field.id
+    shown.push({
+      id,
+      name: field.name,
+      type: kind.type,
+      required: field.required,
+      readOnly: readOnly || field.readOnly || field.kind === 'formula',
+    })
+    const value = raw === undefined ? undefined : kind.read(raw)
+    if (value) values.set(id, value)
+  }
+  const statuses = statusesOf(record)
+  const item: RecordItem = {
+    id: record.id,
+    key: record.displayCode ?? '',
+    title: record.title,
+    status: record.status,
+    values,
+  }
+  return {
+    item,
+    fields: shown,
+    statuses,
+    readOnly: {
+      title: readOnly,
+      status: readOnly || record.hasNodeFlow === true || statuses.length < 2,
+    },
+  }
+}
+
+export function applyPatch(
+  item: RecordItem,
+  { title, status, values }: WorkItemChange['patch'],
+): RecordItem {
+  const next = new Map(item.values)
+  for (const [id, value] of values ?? [])
+    if (value) next.set(id, value)
+    else next.delete(id)
+  return {
+    ...item,
+    title: title ?? item.title,
+    status: status ?? item.status,
+    values: next,
+  }
+}
+
+// What the server gets for a value of a field.
+function rawValue(
+  field: RecordField,
+  estimate: boolean,
+  value: WorkItemValue | undefined,
+) {
+  if (value === undefined) return null
+  switch (value.kind) {
+    case 'text':
+      if (field.kind !== 'number' && field.kind !== 'percentage')
+        return value.text
+      return estimate ? minutesOf(value.text) : Number(value.text)
+    case 'ids':
+      return field.kind === 'select' || field.kind === 'member'
+        ? (value.ids[0] ?? null)
+        : [...value.ids]
+    case 'flag':
+      return value.on
+    case 'dates': {
+      const { start, end } = value
+      if (field.kind === 'date') return start ? formatCalendarDate(start) : null
+      // Both days, or none.
+      return start && end
+        ? {
+            startDate: formatCalendarDate(start),
+            endDate: formatCalendarDate(end),
+          }
+        : undefined
+    }
+  }
+}
+
+// The request for a change. `undefined`: a range of dates lacks one of its days.
+export function toRecordChange(
+  { record, fields }: RecordDetail,
+  type: RecordType,
+  { title, status, values = new Map() }: WorkItemChange['patch'],
+): RecordChange | undefined {
+  const change: RecordChange = {}
+  if (title !== undefined) change.title = title
+  if (status !== undefined) change.status = status
+  const raw: NonNullable<RecordChange['values']> = {}
+  for (const [id, value] of values) {
+    const field = fields.find((one) => prefix + one.id === id)
+    if (!field) continue
+    const estimate = type.overallSchedule?.estimateFieldId === field.id
+    const next = rawValue(field, estimate, value)
+    if (next === undefined) return undefined
+    raw[field.id] = next
+  }
+  if (Object.keys(raw).length > 0) change.values = raw
+  if (values.has(task.owner))
+    change.assigneeIds = [...idsOf({ values }, task.owner)]
+  if (values.has(task.schedule) || values.has(task.estimate)) {
+    // The server replaces the schedule as a whole.
+    const { startDate, dueDate, estimateMinutes } = record.schedule ?? {}
+    const dates = values.has(task.schedule)
+      ? datesOf({ values }, task.schedule)
+      : {
+          start: startDate === undefined ? undefined : day(startDate),
+          end: dueDate === undefined ? undefined : day(dueDate),
+        }
+    const hours = values.get(task.estimate)
+    const minutes = values.has(task.estimate)
+      ? hours?.kind === 'text'
+        ? minutesOf(hours.text)
+        : undefined
+      : estimateMinutes
+    change.schedule = {
+      ...(dates.start && { startDate: formatCalendarDate(dates.start) }),
+      ...(dates.end && { dueDate: formatCalendarDate(dates.end) }),
+      ...(minutes !== undefined && { estimateMinutes: minutes }),
+    }
+  }
+  return change
+}

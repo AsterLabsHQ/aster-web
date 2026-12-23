@@ -4,7 +4,8 @@ type Unit = Extract<WorkItemFieldType, { kind: 'number' }>['unit']
 
 const hours = /^\d{1,4}(?:\.\d{1,2})?$/
 const percent = /^(?:100(?:\.0{1,2})?|\d{1,2}(?:\.\d{1,2})?)$/
-const number = /^-?\d{1,15}(?:\.\d{1,6})?$/
+// A number of the server holds 15 digits without a loss.
+const number = /^-?(?!(?:\.?\d){16})\d{1,15}(?:\.\d{1,6})?$/
 
 export function isAmount(value: string, unit: Unit) {
   switch (unit) {

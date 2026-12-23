@@ -4,6 +4,7 @@ import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
 import type {
   ActivityEntry,
+  ActivityFeed,
   CalendarDate,
   SearchSignal,
   TypeIcon,
@@ -168,11 +169,19 @@ export type WorkItemComment = {
   readonly text: string
   readonly edited: boolean
   readonly time: { readonly text: string; readonly full: string }
+  // The server does not have it yet. With a reason, it refused the comment.
+  readonly unsent?:
+    | {
+        readonly reason: string | undefined
+        readonly onRetry: () => void
+        readonly onDiscard: () => void
+      }
+    | undefined
 }
 
 export type WorkItemDetail = {
   readonly item: WorkItem
-  readonly workflow: {
+  readonly workflow?: {
     readonly nodes: readonly FlowNode[]
     readonly edges: readonly FlowEdge[]
     readonly current: string
@@ -180,13 +189,21 @@ export type WorkItemDetail = {
   }
   readonly following: boolean
   readonly onFollowingChange: (following: boolean) => void
-  readonly activity: readonly ActivityEntry[]
+  // The changes beside the comments.
+  readonly activity?: readonly ActivityEntry[]
   readonly comments: readonly WorkItemComment[]
+  // Loads the comments before the first one.
+  readonly earlier?: ComponentProps<typeof ActivityFeed>['earlier']
+  // In place of the comments while there are none.
+  readonly emptyText?: string
   readonly mentions: readonly MentionCandidate[]
   readonly draft: string
   readonly onDraftChange: (text: string) => void
   readonly onComment: (message: ComposerMessage) => void
-  readonly onCorrect: (id: string, message: ComposerMessage) => void
+  // Resolves to the reason when the server refuses. Without it, nobody may write here.
+  readonly onCorrect?:
+    | ((id: string, message: ComposerMessage) => Promise<string | undefined>)
+    | undefined
 }
 
 export type WorkItemView = 'table' | 'gantt' | 'board'

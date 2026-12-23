@@ -161,7 +161,7 @@ const closedProps = new Map([
     { 'CredentialField.kind': ['login', 'newPassword'] },
   ],
   ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
-  ['domains/work-items/src/drawer.tsx', { 'Feed.part': ['all', 'comments'] }],
+  ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
     'packages/ui/src/account-menu.tsx',
     {
@@ -197,12 +197,11 @@ const codeNames = new Map([
     ],
   ],
   ['apps/web/src/frame.tsx', ['spaces', 'LayoutGrid', 'ancestor', '/']],
+  ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/page.tsx', ['table']],
   ['domains/work-items/src/drawer-fields.tsx', ['status', 'button', 'value']],
-  [
-    'domains/work-items/src/drawer.tsx',
-    'green blue gray space type item title'.split(' '),
-  ],
+  ['domains/work-items/src/content.tsx', 'green blue gray title'.split(' ')],
+  ['domains/work-items/src/drawer.tsx', ['space', 'type', 'item']],
   ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
   [
     'domains/work-items/src/views/gantt-view.tsx',

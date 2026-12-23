@@ -1,6 +1,7 @@
 import { useMessages } from '@aster/i18n'
 import { EmptyState, Place, PlaceList, SpaceIcon } from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
+import type { ReactNode } from 'react'
 import {
   useProjects,
   useSpaces,
@@ -125,6 +126,42 @@ function Modules({ workspace }: { workspace: Workspace }) {
   )
 }
 
+// Shows what belongs to a project, once it is there.
+export function ProjectGate({
+  places,
+  spaceId,
+  projectId,
+  children,
+}: {
+  places: Places
+  spaceId: string
+  projectId: string
+  children: (workspace: Workspace) => ReactNode
+}) {
+  const t = useMessages()
+  const projects = useProjects(places.api, spaceId)
+  const answer = useWorkspace(places.api, projectId)
+  // An address that names another space is as wrong as one that names no project.
+  if (answer.state === 'ready' && answer.value?.project.spaceId === spaceId)
+    return children(answer.value)
+  const missing = answer.state === 'ready'
+  const listed =
+    projects.state === 'ready'
+      ? projects.value.find(({ id }) => id === projectId)
+      : undefined
+  return (
+    <PlacePage
+      places={places}
+      title={missing ? t('projectGone') : listed?.name}
+      kind={t('project')}
+      mark={missing ? undefined : <FolderKanban />}
+      answer={answer}
+    >
+      {() => <Missing places={places} />}
+    </PlacePage>
+  )
+}
+
 export function ProjectPage({
   places,
   spaceId,
@@ -135,33 +172,19 @@ export function ProjectPage({
   projectId: string
 }) {
   const t = useMessages()
-  const projects = useProjects(places.api, spaceId)
-  const answer = useWorkspace(places.api, projectId)
-  // An address that names another space is as wrong as one that names no project.
-  const workspace =
-    answer.state === 'ready' && answer.value?.project.spaceId === spaceId
-      ? answer.value
-      : undefined
-  const listed =
-    projects.state === 'ready'
-      ? projects.value.find(({ id }) => id === projectId)
-      : undefined
-  const missing = answer.state === 'ready' && workspace === undefined
   return (
-    <PlacePage
-      places={places}
-      title={missing ? t('projectGone') : (workspace?.project ?? listed)?.name}
-      kind={t('project')}
-      mark={missing ? undefined : <FolderKanban />}
-      answer={answer}
-    >
-      {() =>
-        workspace ? (
-          <Modules workspace={workspace} />
-        ) : (
-          <Missing places={places} />
-        )
-      }
-    </PlacePage>
+    <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
+      {(workspace) => (
+        <PlacePage
+          places={places}
+          title={workspace.project.name}
+          kind={t('project')}
+          mark={<FolderKanban />}
+          answer={{ state: 'ready', value: workspace }}
+        >
+          {(value) => <Modules workspace={value} />}
+        </PlacePage>
+      )}
+    </ProjectGate>
   )
 }

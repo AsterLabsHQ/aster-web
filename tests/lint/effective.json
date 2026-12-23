@@ -324,6 +324,15 @@
         "typescript/switch-exhaustiveness-check": "deny",
         "typescript/use-unknown-in-catch-callback-variable": "deny"
       }
+    },
+    {
+      "files": ["packages/transport/src/contract.ts"],
+      "env": null,
+      "globals": null,
+      "plugins": null,
+      "rules": {
+        "typescript/no-redundant-type-constituents": "allow"
+      }
     }
   ],
   "options": {

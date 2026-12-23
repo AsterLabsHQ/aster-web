@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { SectionTitle } from './block'
 import { Box } from './layout'
+import { PaneScroll } from './pane-scroll'
 import { Skeleton } from './skeleton'
 
 export function DrawerFooterBar({ children }: { children: ReactNode }) {
@@ -13,6 +14,27 @@ export function DrawerFooterBar({ children }: { children: ReactNode }) {
 
 export function ItemBody({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 gap-4 px-5 py-2">{children}</div>
+}
+// An item that has the whole page. It scrolls above its footer.
+export function ItemPage({
+  children,
+  footer,
+}: {
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-card">
+      <PaneScroll>
+        <div className="mx-auto w-full max-w-224 py-3">{children}</div>
+      </PaneScroll>
+      {footer != null && footer !== false && (
+        <div className="shrink-0 border-t border-border">
+          <div className="mx-auto w-full max-w-224">{footer}</div>
+        </div>
+      )}
+    </div>
+  )
 }
 export function ItemPanel({ children }: { children: ReactNode }) {
   return <div className="grid gap-5 py-4 wrap-anywhere">{children}</div>

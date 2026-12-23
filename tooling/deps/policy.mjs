@@ -35,6 +35,7 @@ const matrix = {
     '@aster/platform',
     '@aster/identity',
     '@aster/spaces',
+    '@aster/work-items',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
@@ -119,6 +120,7 @@ const matrix = {
 }
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
+  ['apps/web/src/frame.tsx', ['./record']],
   ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
   [
     'domains/work-items/src/lazy-views.ts',

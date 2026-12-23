@@ -28,5 +28,6 @@ export function useNames() {
 
 export function useOwnerOf({ roles, people }: WorkItemSchema) {
   const personOf = usePersonOf(people)
-  return (item: WorkItem) => personOf(idsOf(item, roles.owner)[0])
+  return (item: Pick<WorkItem, 'values'>) =>
+    personOf(idsOf(item, roles.owner)[0])
 }

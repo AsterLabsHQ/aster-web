@@ -402,6 +402,9 @@ importers:
       '@aster/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@aster/work-items':
+        specifier: workspace:*
+        version: link:../../domains/work-items
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -465,6 +468,9 @@ importers:
       '@aster/node-flow':
         specifier: workspace:*
         version: link:../../packages/node-flow
+      '@aster/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@aster/timeline':
         specifier: workspace:*
         version: link:../../packages/timeline

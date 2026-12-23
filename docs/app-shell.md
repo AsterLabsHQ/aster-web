@@ -136,19 +136,20 @@ type PageHeaderProps = {
 
 `apps/web/src/frame.tsx` builds the frame from the public API. `@aster/spaces` owns the pages inside it.
 
-| Address                      | Page                                                        |
-| ---------------------------- | ----------------------------------------------------------- |
-| `/`                          | The spaces of the member. It has no sidebar.                |
-| `/s/<space>`                 | The projects of the space                                   |
-| `/s/<space>/p/<project>`     | The work item types of the project, without the hidden ones |
-| `/s/<space>/p/<project>/v/…` | The same page until the pages of views exist                |
+| Address                           | Page                                                        |
+| --------------------------------- | ----------------------------------------------------------- |
+| `/`                               | The spaces of the member. It has no sidebar.                |
+| `/s/<space>`                      | The projects of the space                                   |
+| `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
+| `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
+| `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
 - The rail shows only what exists: the spaces and the account menu with the theme, the density and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.
 - A 401 from any call checks the session again. When it ended, the sign-in takes the place of the frame, and nothing of the old session stays in memory.
-- The frame, the menus and the pages load after the sign-in as one part.
+- The frame, the menus and the pages load after the sign-in as one part. The page of a work item is a part of its own.
 
 ## Motion
 

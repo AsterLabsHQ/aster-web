@@ -16,9 +16,8 @@ import type { Session } from '@aster/identity'
 import { useMessages, type Message } from '@aster/i18n'
 import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
-import type { SpacesApi } from '@aster/spaces'
 import { Button, EntryPage } from '@aster/ui'
-import type { Access } from './composition'
+import type { Access, Api } from './composition'
 import { SignIn, Unverified } from './entry'
 import { LookContext } from './look'
 import { usePageTitle } from './title'
@@ -65,7 +64,7 @@ export function Failure({ messageKey: message }: { messageKey: Message }) {
   )
 }
 
-type Context = { session: Session; access: Access; api: SpacesApi }
+type Context = { session: Session; access: Access; api: Api }
 const root = createRootRouteWithContext<Context>()({
   component: Outlet,
   notFoundComponent: () => <Failure messageKey="notFound" />,
@@ -141,11 +140,18 @@ const view = createRoute({
   validateSearch: validateDrawer,
   component: Page,
 })
+const record = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId/r/$recordId',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 
 export function createShell(context: Context) {
   return createRouter({
     routeTree: root.addChildren([
-      member.addChildren([index, space, project, view]),
+      member.addChildren([index, space, project, view, record]),
     ]),
     context,
     parseSearch,

@@ -217,6 +217,35 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/members": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectMembers",
+        "summary": "List project members and their current roles",
+        "responses": {
+          "200": {
+            "description": "Project members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ProjectMember" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces": {
       "get": {
         "operationId": "listSpaces",
@@ -245,6 +274,125 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/{recordId}/comments": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "listRecordComments",
+        "tags": ["Records"],
+        "summary": "List comments on a visible work item",
+        "description": "Project members can read comments on a visible active or archived work item. The list excludes deleted comments and orders entries by creation time and ID, newest first. Use a cursor from the same work item and caller.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          { "$ref": "#/components/parameters/RecordPageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of comments.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordCommentPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createRecordComment",
+        "tags": ["Records"],
+        "summary": "Add a comment to an active work item",
+        "description": "Project editors and administrators can comment on visible active work items.\nMention recipients must be active project members. Each recipient with current\nwork item read access is notified once. A human's structured mention of a configured\nagent requests a consult run. If the agent cannot read the work item, the mention\nstays, grants no access, sends no notification and the run fails with trigger_denied.\nOther ineligible recipients and malformed lists reject the entire creation.\nCreating a comment leaves the work item revision unchanged. An archived\nwork item returns record_archived (409).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecordCommentInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same comment body and mention set on the same work item under the current permissions. Each work item has a separate key scope."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The created comment.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordComment" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/comments/{commentId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        {
+          "name": "commentId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/RecordCommentId" },
+          "required": true
+        }
+      ],
+      "patch": {
+        "operationId": "updateRecordComment",
+        "tags": ["Records"],
+        "summary": "Edit an authored comment",
+        "description": "The author needs current project write access and visibility of the active\nwork item. Use the current comment revision. A revision mismatch returns\nstale_revision (409). The same eligibility and notification rules as creation\napply to the supplied list. Only newly added mentions, including members added\nback after removal, can trigger notifications or new consult runs. Removing a\nmention cancels active runs from that mention. Omit the list to keep existing mentions.\nThe work item revision stays unchanged.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecordCommentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated comment.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordComment" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/workspace": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -266,6 +414,101 @@
           },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "recordId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getRecord",
+        "tags": ["Records"],
+        "summary": "Read one active work item in the accessible project",
+        "description": "A work item outside the caller's visibility is treated as missing. Field values and work item references use the caller's current permissions.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "operationId": "updateRecord",
+        "tags": ["Records"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "summary": "Update a work item using the current revision",
+        "description": "Supply the scoped revision from the current caller’s work item detail or query output.\nVisible conflicts return 409 stale_revision. An edit outside the caller’s readable state does not stale the token.\nStatus changes follow the record's pinned workflow. Explicit role grants and\nsubmitted form values may be required by the selected transition. A role grant\nchange requires a project administrator and a separate request from status changes.\nBoth ordinary and transition field values submitted during a status change must respect the pinned form rules.\nThe current type policy governs ordinary edits and transitions. A request that does both requires both permissions.\nEntering a pinned status with archiveOnEnter also requires the current archive permission, live tenant administration, and direct administration of this project. The ordinary archive constraints still apply. Without both administration grants, the operation returns record_lifecycle_topology_authority_required (403).\nThe status and archival timestamp are written in one revision. A successful response includes archivedAt and the item appears in the archived list.\nChanges to inputs referenced by the pinned node assignee defaults can fill eligible empty node rosters in the same revision.\nA configured agent directly added by a human requests an execute run. Rejected\nrequests, including shared assignments, record trigger_denied without undoing the\nassignment. Removing the assignment cancels active execute runs for that agent.\nAn enabled cross-space prerequisite on the selected transition returns 409 cross_space_flow_prerequisite_unmet until its related items satisfy the condition.\nEntering a completed task status returns 409 plan_deliverable_incomplete when a required generated deliverable is missing, archived, or outside its completed status category.\nMembers with ordinary edit permission may change appearance for roles that allow overrides in the pinned definition. Deactivating a role clears its assignments and revokes pending confirmations when a member loses node eligibility. Activating the role starts it without assignments. Submit appearance separately from status changes and member assignment changes.\nAn application with an editor grant can edit the title, permitted fields, schedule and business line of project-visible work items.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateRecord" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated record and revision.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemSnapshot" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/detail-form": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "getRecordDetailForm",
+        "tags": ["Records"],
+        "summary": "Read the current detail form for a visible work item",
+        "description": "Returns the first form matching the work item's direct business-line routing key and any configured role assigned to the reader, or the default form. Applications can match selectors without roles. Field reads and writes still use field permissions. A configured detail layout is projected with the readable fields in that form. Members can read archived forms and applications can read active items.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/RecordFormResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
@@ -355,6 +598,19 @@
         }
       },
       "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
+      "ProjectMember": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/ProjectRole" }
+        }
+      },
+      "ProjectRole": {
+        "type": "string",
+        "enum": ["admin", "editor", "viewer"]
+      },
       "Space": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -374,6 +630,94 @@
         "type": "string",
         "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
         "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
+      },
+      "WorkItemId": {
+        "type": "string",
+        "format": "uuid",
+        "minLength": 36,
+        "maxLength": 36,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "description": "Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks."
+      },
+      "RecordCommentPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordComment" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "RecordComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "recordId",
+          "body",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "mentionMemberIds"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/RecordCommentId" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "authorMemberId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Current mention member identifiers in ascending order. An empty list represents zero mentions."
+          }
+        }
+      },
+      "RecordCommentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "not": { "const": "00000000-0000-0000-0000-000000000000" },
+        "description": "Nonzero UUID in canonical lowercase form."
+      },
+      "RecordCommentBody": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed."
+      },
+      "RecordCommentMentionMemberIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "maxItems": 20,
+        "uniqueItems": true
+      },
+      "CreateRecordCommentInput": {
+        "type": "object",
+        "required": ["body"],
+        "properties": {
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateRecordCommentInput": {
+        "type": "object",
+        "required": ["body", "revision"],
+        "properties": {
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation."
+          }
+        },
+        "additionalProperties": false
       },
       "Workspace": {
         "type": "object",
@@ -4255,10 +4599,6 @@
         ],
         "unevaluatedProperties": false
       },
-      "ProjectRole": {
-        "type": "string",
-        "enum": ["admin", "editor", "viewer"]
-      },
       "RecordType": {
         "type": "object",
         "required": ["id", "key", "name", "isTask", "fields"],
@@ -4417,6 +4757,676 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorkItemSnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "hasNewWorkflowVersion"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
+          },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "archivedAt": {
+            "type": "string",
+            "description": "Present while the work item is archived.",
+            "format": "date-time"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The task owner when visible to the caller."
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "predecessorIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Visible work items that precede this task."
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/Workflow",
+            "description": "The workflow pinned to this record at creation or most recent workflow migration."
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Selected workflow from the record's pinned definitions, when applicable."
+          },
+          "hasNodeFlow": {
+            "type": "boolean",
+            "description": "The work item uses node commands to advance its workflow."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments"
+          },
+          "roleDefinitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
+            "description": "Roles active on this work item."
+          },
+          "flowTransitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
+          },
+          "taskTemplateApplication": {
+            "type": "object",
+            "required": ["templateId", "taskIds"],
+            "properties": {
+              "templateId": { "$ref": "#/components/schemas/Id" },
+              "taskIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/WorkItemId" },
+                "description": "Generated IDs in template item order.",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          }
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "RecordStatus": {
+        "$ref": "#/components/schemas/Id",
+        "description": "A stable status ID in the record's workflow."
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
+      "RecordRoleAssignments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Id" },
+          "maxItems": 50
+        },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Project member IDs keyed by an applicable workflow role ID."
+      },
+      "RecordFlowTransition": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "$ref": "#/components/schemas/Id" },
+          "to": { "$ref": "#/components/schemas/Id" },
+          "roleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "An actor must have at least one listed role when present."
+          },
+          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
+        }
+      },
+      "RecordTransitionForm": {
+        "type": "object",
+        "required": ["id", "name", "fields"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Field" }
+          }
+        }
+      },
+      "WorkItemRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "An opaque update precondition scoped to the current caller and work item."
+      },
+      "UpdateRecord": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "expectedConfigRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Optional configuration revision from the detail form to check before updating the work item."
+          },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "businessLineId": {
+            "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "const": "" }],
+            "description": "Assign an effectively active business line from the project's space. An empty string clears the assignment. Omission preserves the existing assignment."
+          },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments",
+            "description": "Full replacement, performed by a project administrator. An empty object clears all grants."
+          },
+          "roleAppearanceOverrides": {
+            "$ref": "#/components/schemas/RoleAppearanceOverrides",
+            "description": "Set appearance for the listed roles on an active work item. Omitted roles retain their current state. Requires a member identity, ordinary edit permission and a pinned role policy allowing overrides.",
+            "minProperties": 1
+          },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Values required by the pinned transition form. Keys identify fields on that form.",
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replaces the schedule. Omit to keep it. An empty object clears it."
+          },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values keyed by stable field ID. Null clears an individual field. Omitted keys retain their current values."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the current assignments. An empty array clears them.",
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          { "required": ["status"] },
+          { "required": ["assigneeIds"] },
+          { "required": ["title"] },
+          { "required": ["values"] },
+          { "required": ["schedule"] },
+          { "required": ["roleAssignments"] },
+          { "required": ["businessLineId"] },
+          { "required": ["roleAppearanceOverrides"] }
+        ],
+        "dependentRequired": { "transitionValues": ["status"] },
+        "allOf": [
+          { "not": { "required": ["status", "roleAssignments"] } },
+          { "not": { "required": ["status", "roleAppearanceOverrides"] } },
+          {
+            "not": {
+              "required": ["roleAssignments", "roleAppearanceOverrides"]
+            }
+          }
+        ]
+      },
+      "RoleAppearanceOverrides": {
+        "type": "object",
+        "additionalProperties": { "type": "boolean" },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
+      },
+      "NullableFieldValue": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FieldValue" },
+          { "type": "null" }
+        ]
+      },
+      "RecordForm": {
+        "type": "object",
+        "required": [
+          "typeId",
+          "context",
+          "configRevision",
+          "fields",
+          "requiredRoleIds",
+          "canAssignRoles"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "context": { "type": "string", "enum": ["create", "detail"] },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "recordRevision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "schedulePlanRootId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Candidate plan root for linking edits to an editable active task. The ownership path and root must be readable and the root must be editable. Preview rechecks the full plan and schedule permissions."
+          },
+          "canAssignRoles": { "type": "boolean" },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "name": { "type": "string" }
+              }
+            },
+            "description": "Allowed workflows for this type in the same configuration revision as the creation form."
+          },
+          "defaultWorkflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The fallback workflow for this type, when configured."
+          },
+          "workflowSelectionRules": {
+            "$ref": "#/components/schemas/WorkflowSelectionRules",
+            "description": "Automatic workflow selection rules in the same configuration revision as the creation form."
+          },
+          "roleDefaultRules": {
+            "$ref": "#/components/schemas/RoleDefaultRules"
+          },
+          "roleDefaultBusinessLineModes": {
+            "$ref": "#/components/schemas/RoleDefaultBusinessLineModes"
+          },
+          "roleAppearancePolicies": {
+            "$ref": "#/components/schemas/RoleAppearancePolicies"
+          },
+          "roleDefaultBindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectRoleDefaultBinding"
+            },
+            "description": "Active project members for binding keys referenced by the creation form's role rules."
+          },
+          "roleDefaultsRevision": {
+            "$ref": "#/components/schemas/RoleDefaultsRevision",
+            "description": "The project people bindings revision used when creating work with role defaults or direct node defaults."
+          },
+          "crossSpaceFieldBindingsRevision": {
+            "$ref": "#/components/schemas/CrossSpaceFieldBindingsRevision",
+            "description": "The project cross-space field mappings revision used by this form."
+          },
+          "crossSpaceFields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordCrossSpaceField" }
+          },
+          "businessLine": {
+            "$ref": "#/components/schemas/RecordBusinessLineCreateForm"
+          },
+          "conditionValues": {
+            "type": "object",
+            "additionalProperties": { "type": ["boolean", "string"] },
+            "description": "Readable values keyed by the field IDs referenced by form conditions, business line requirements, workflow selection rules, role default rules and automatic task-template rules, including fields outside this form's layout. Creation forms use the initial defaults, and detail forms use the current work item values."
+          },
+          "requiredRoleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "roleDefinitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" }
+          },
+          "roleAppearanceOptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["roleId", "name", "active"],
+              "properties": {
+                "roleId": { "$ref": "#/components/schemas/Id" },
+                "name": { "type": "string" },
+                "active": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "description": "Roles whose appearance the requesting member may change on this active work item. Included in detail forms for permitted editors.",
+            "maxItems": 80
+          },
+          "detailLayout": {
+            "$ref": "#/components/schemas/RecordDetailLayout",
+            "description": "Projected detail layout containing only IDs in the caller's readable fields. Empty groups and tabs are omitted. The property is omitted when the form has no configured layout or no tabs remain. Read field definitions and editability from the flat fields array.",
+            "readOnly": true
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/Field" },
+                {
+                  "type": "object",
+                  "required": ["readOnly"],
+                  "properties": {
+                    "readOnly": { "type": "boolean" },
+                    "defaultValue": {
+                      "$ref": "#/components/schemas/FieldValue",
+                      "description": "A readable default for a creation form field."
+                    },
+                    "requiredWhen": {
+                      "$ref": "#/components/schemas/ProjectFormCondition"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "if": { "required": ["detailLayout"] },
+        "then": { "properties": { "context": { "const": "detail" } } }
+      },
+      "ProjectRoleDefaultBinding": {
+        "type": "object",
+        "required": ["key", "memberIds"],
+        "properties": {
+          "key": { "$ref": "#/components/schemas/Id" },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 50,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoleDefaultsRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0
+      },
+      "CrossSpaceFieldBindingsRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0
+      },
+      "RecordCrossSpaceField": {
+        "type": "object",
+        "required": ["id", "name", "required", "readOnly"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "required": { "type": "boolean" },
+          "readOnly": { "type": "boolean" },
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "max": { "type": "integer", "minimum": 1 },
+          "pathSourceFieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Current create field whose selected work items provide the first hop of the path."
+          },
+          "workflowIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          }
+        }
+      },
+      "RecordBusinessLineCreateForm": {
+        "type": "object",
+        "required": ["createMode", "directoryRevision", "options"],
+        "properties": {
+          "createMode": {
+            "type": "string",
+            "enum": ["optional", "required", "hidden"]
+          },
+          "requiredWhen": {
+            "$ref": "#/components/schemas/ProjectFormCondition"
+          },
+          "directoryRevision": {
+            "$ref": "#/components/schemas/BusinessLineDirectoryRevision"
+          },
+          "options": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessLine" },
+            "description": "Effectively active lines available for explicit selection. Empty in hidden mode."
+          },
+          "defaultBusinessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Resolved default line for a visible selector. Omitted in hidden mode."
+          },
+          "effectiveDefaultRoutingKey": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Routing key for the resolved default, including a hidden default. Use it when previewing automatic workflow and role selection."
+          },
+          "effectiveDefaultAncestorRoutingKeys": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Distinct non-empty routing keys of the resolved default's ancestors, nearest first and excluding the default's own key. Used to preview role assignments with a business-line mode.",
+            "maxItems": 31,
+            "uniqueItems": true
+          },
+          "defaultIssue": {
+            "type": "string",
+            "enum": [
+              "business_line_default_unavailable",
+              "business_line_default_ambiguous"
+            ],
+            "description": "A configured default has no active match or multiple active matches."
+          }
+        },
+        "description": "Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory."
+      },
+      "BusinessLineDirectoryRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0
+      },
+      "BusinessLine": {
+        "type": "object",
+        "required": ["id", "name", "position", "active", "effectiveActive"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentId": { "$ref": "#/components/schemas/Id" },
+          "routingKey": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Portable routing key for this exact line. The value is independent of its parents and its local line ID."
+          },
+          "position": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+          "active": { "type": "boolean" },
+          "effectiveActive": {
+            "type": "boolean",
+            "description": "True when this entry and every ancestor are active."
+          }
+        }
+      },
+      "RecordDetailLayout": {
+        "type": "object",
+        "required": ["tabs"],
+        "properties": {
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "groups"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "name": { "type": "string" },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDetailLayoutGroup"
+                  },
+                  "maxItems": 24
+                },
+                "relatedViews": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordDetailRelatedView"
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                { "properties": { "groups": { "minItems": 1 } } },
+                { "required": ["relatedViews"] }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordDetailRelatedView": {
+        "type": "object",
+        "required": ["id", "name", "sources", "columns"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": {
+            "type": "string",
+            "description": "Name resolved for this work item and caller.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "mode": {
+            "type": "string",
+            "description": "Query the configured tree through the related view POST operation.",
+            "const": "tree"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordDetailRelatedViewSource"
+            },
+            "maxItems": 8
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind"],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["title", "status", "type", "project"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 4
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "required": ["mode"],
+          "properties": { "mode": { "const": "tree" } }
+        },
+        "then": {
+          "properties": {
+            "sources": { "maxItems": 0 },
+            "columns": { "maxItems": 0 }
+          }
+        },
+        "else": {
+          "properties": {
+            "sources": { "minItems": 1 },
+            "columns": { "minItems": 1 }
+          }
+        }
+      },
+      "RecordDetailRelatedViewSource": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "direction": { "type": "string", "enum": ["outbound", "inbound"] },
+          "crossSpaceFieldId": { "$ref": "#/components/schemas/Id" },
+          "readOnly": {
+            "type": "boolean",
+            "description": "Present for a type source. Use the merged detail view read or query with the layout's view ID. Relation-specific actions are unavailable for this source. Its target type and filter are available in the authoring configuration.",
+            "const": true
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["relationId", "direction"],
+            "not": {
+              "anyOf": [
+                { "required": ["crossSpaceFieldId"] },
+                { "required": ["readOnly"] }
+              ]
+            }
+          },
+          {
+            "required": ["crossSpaceFieldId"],
+            "not": {
+              "anyOf": [
+                { "required": ["relationId"] },
+                { "required": ["direction"] },
+                { "required": ["readOnly"] }
+              ]
+            }
+          },
+          {
+            "required": ["readOnly"],
+            "not": {
+              "anyOf": [
+                { "required": ["relationId"] },
+                { "required": ["direction"] },
+                { "required": ["crossSpaceFieldId"] }
+              ]
+            }
+          }
+        ]
       }
     },
     "responses": {
@@ -4444,6 +5454,25 @@
             "schema": { "$ref": "#/components/schemas/Error" }
           }
         }
+      },
+      "WorkItemResult": {
+        "description": "Current visible work item and its scoped update revision.",
+        "headers": {
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/WorkItemSnapshot" }
+          }
+        }
+      },
+      "RecordFormResult": {
+        "description": "Ordered field projection for the current caller and project configuration.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordForm" }
+          }
+        }
       }
     },
     "headers": {
@@ -4458,6 +5487,28 @@
         "in": "path",
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
+      },
+      "RecordId": {
+        "name": "recordId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/WorkItemId" },
+        "required": true
+      },
+      "RecordPageLimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "RecordPageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": { "type": "string", "maxLength": 512 },
+        "description": "Opaque nextCursor returned by the previous page of this query."
       }
     }
   }

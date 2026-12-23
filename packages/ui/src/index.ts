@@ -72,6 +72,7 @@ export {
   DateAnchor,
   DrawerFooterBar,
   ItemBody,
+  ItemPage,
   ItemHeading,
   ItemPanel,
   ItemSection,

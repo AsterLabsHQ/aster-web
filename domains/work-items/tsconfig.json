@@ -26,6 +26,9 @@
       "path": "../../packages/node-flow"
     },
     {
+      "path": "../../packages/platform"
+    },
+    {
       "path": "../../packages/timeline"
     },
     {

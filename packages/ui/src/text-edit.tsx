@@ -89,6 +89,8 @@ export type ItemTitleProps = {
   readonly error?: string | undefined
   // While the server answers. The title cannot be edited then.
   readonly savingText?: string | undefined
+  // This person may only read it.
+  readonly readOnly?: boolean | undefined
   readonly onSave: (title: string) => void
 }
 
@@ -99,6 +101,7 @@ export function ItemTitle({
   requiredText,
   error,
   savingText,
+  readOnly = false,
   onSave,
 }: ItemTitleProps) {
   const [editing, setEditing] = useState(false)
@@ -122,14 +125,16 @@ export function ItemTitle({
     <div className="grid gap-1">
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="min-w-0 text-title-lg wrap-anywhere">{title}</h2>
-        <IconButton
-          icon="Pencil"
-          label={editLabel}
-          focusRequest={focusRequest}
-          onClick={() => {
-            if (savingText === undefined) setEditing(true)
-          }}
-        />
+        {!readOnly && (
+          <IconButton
+            icon="Pencil"
+            label={editLabel}
+            focusRequest={focusRequest}
+            onClick={() => {
+              if (savingText === undefined) setEditing(true)
+            }}
+          />
+        )}
         {savingText !== undefined && (
           <span className="inline-flex shrink-0 text-muted-foreground">
             <Spinner label={savingText} />

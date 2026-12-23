@@ -12,6 +12,7 @@ const place = z.strictObject({
   spaceId: id.optional(),
   projectId: id.optional(),
   viewId: id.optional(),
+  recordId: z.uuidv7().optional(),
 })
 const empty = z.strictObject({})
 export const validateDrawer = (value: unknown) => drawer.parse(value)

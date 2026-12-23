@@ -59,7 +59,174 @@ const module: z.ZodType<Module> = z.object({
     .exactOptional(),
   hidden: z.boolean().exactOptional(),
 })
-const workspace = z.object({ project, modules: z.array(module) })
+const recordType: z.ZodType<
+  Pick<Schemas['RecordType'], 'id' | 'name' | 'isTask' | 'overallSchedule'>
+> = z.object({
+  id,
+  name: z.string().min(1),
+  isTask: z.boolean(),
+  overallSchedule: z
+    .object({
+      dateRangeFieldId: id,
+      estimateFieldId: id,
+      roleIds: z.array(id),
+    })
+    .exactOptional(),
+})
+const workspace = z.object({
+  project,
+  role: z.enum(['admin', 'editor', 'viewer']),
+  types: z.array(recordType),
+  modules: z.array(module),
+})
+const projectMember: z.ZodType<Pick<Schemas['ProjectMember'], 'id' | 'name'>> =
+  z.object({ id, name: z.string() })
+const projectMembers = z.object({ items: z.array(projectMember) })
+
+const scalar = z.union([
+  z.string(),
+  z.boolean(),
+  z.number(),
+  z.array(z.string()),
+  z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date() }),
+])
+const fieldValue: z.ZodType<Schemas['FieldValue']> = z.union([
+  scalar,
+  z.array(z.record(id, scalar)),
+])
+const recordId = z.uuidv7()
+const recordRevision = z.string().regex(/^[0-9a-f]{64}$/)
+const transition = z.object({ from: id, to: id })
+const record: z.ZodType<
+  Pick<
+    Schemas['WorkItemSnapshot'],
+    | 'id'
+    | 'displayCode'
+    | 'typeId'
+    | 'title'
+    | 'status'
+    | 'values'
+    | 'schedule'
+    | 'assigneeIds'
+    | 'hasNodeFlow'
+    | 'revision'
+  > & {
+    workflow?: {
+      statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
+      transitions: Schemas['WorkflowTransition'][]
+    }
+  }
+> = z.object({
+  id: recordId,
+  displayCode: z.string().min(1).exactOptional(),
+  typeId: id,
+  title: z.string().min(1),
+  status: id,
+  values: z.record(id, fieldValue),
+  schedule: z
+    .object({
+      startDate: z.iso.date().exactOptional(),
+      dueDate: z.iso.date().exactOptional(),
+      estimateMinutes: z.int().nonnegative().exactOptional(),
+    })
+    .exactOptional(),
+  assigneeIds: z.array(id),
+  hasNodeFlow: z.boolean().exactOptional(),
+  workflow: z
+    .object({
+      statuses: z.array(
+        z.object({
+          id,
+          name: z.string().min(1),
+          category: z.enum(['todo', 'in_progress', 'done']),
+        }),
+      ),
+      transitions: z.array(transition),
+    })
+    .exactOptional(),
+  revision: recordRevision,
+})
+const formField: z.ZodType<
+  Pick<
+    Schemas['Field'],
+    'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
+  > & {
+    readOnly: boolean
+    formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
+  }
+> = z.object({
+  id,
+  name: z.string().min(1),
+  helpText: z.string().exactOptional(),
+  kind: z.enum([
+    'text',
+    'rich_text',
+    'number',
+    'select',
+    'boolean',
+    'multi_select',
+    'tags',
+    'percentage',
+    'date',
+    'date_range',
+    'url',
+    'member',
+    'multi_member',
+    'attachment',
+    'compound',
+    'formula',
+  ]),
+  required: z.boolean().exactOptional(),
+  options: z.array(z.object({ id, label: z.string() })).exactOptional(),
+  readOnly: z.boolean(),
+  formula: z
+    .object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) })
+    .exactOptional(),
+})
+const recordForm = z.object({ typeId: id, fields: z.array(formField) })
+const comment: z.ZodType<Schemas['RecordComment']> = z.object({
+  id: z.uuid(),
+  recordId,
+  body: z.string(),
+  authorMemberId: id.exactOptional(),
+  revision: z.int().positive(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  mentionMemberIds: z.array(id),
+})
+const commentPage = z.object({
+  items: z.array(comment),
+  nextCursor: z.string().min(1).exactOptional(),
+})
+
+const recordChange: z.ZodType<
+  Pick<
+    Body<'updateRecord'>,
+    'revision' | 'title' | 'status' | 'values' | 'schedule' | 'assigneeIds'
+  >
+> = z.strictObject({
+  revision: recordRevision,
+  title: z.string().min(1).max(200).exactOptional(),
+  status: id.exactOptional(),
+  values: z.record(id, fieldValue.nullable()).exactOptional(),
+  schedule: z
+    .strictObject({
+      startDate: z.iso.date().exactOptional(),
+      dueDate: z.iso.date().exactOptional(),
+      estimateMinutes: z.int().min(0).max(525_600).exactOptional(),
+    })
+    .exactOptional(),
+  assigneeIds: z.array(id).max(50).exactOptional(),
+})
+const commentText = {
+  body: z.string().trim().min(1),
+  mentionMemberIds: z.array(id).max(20).exactOptional(),
+}
+const newComment: z.ZodType<Body<'createRecordComment'>> =
+  z.strictObject(commentText)
+const correctedComment: z.ZodType<Body<'updateRecordComment'>> = z.strictObject(
+  { ...commentText, revision: z.int().positive() },
+)
 
 const secret = z.string().min(1)
 const credentials: z.ZodType<Body<'createPasswordSession'>> = z.strictObject({
@@ -105,7 +272,22 @@ const read = (path: string): Operation => ({
   validateBody: nothing,
 })
 
+const send = (
+  method: 'POST' | 'PATCH',
+  path: string,
+  schema: z.ZodType,
+): Operation => ({
+  ...common,
+  ...json,
+  method,
+  path,
+  csrf: true,
+  validateBody: accepts(schema),
+})
+
 const session = '/open/v1/auth/session'
+const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
+const conflicts = { stale_revision: 'diff' } as const
 const registry = new Map<keyof operations, Operation>([
   ['getMemberSession', read(session)],
   [
@@ -152,7 +334,40 @@ const registry = new Map<keyof operations, Operation>([
   ['listSpaces', read('/open/v1/spaces')],
   ['listProjects', read('/open/v1/projects')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
+  ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
+  ['getRecord', read(recordPath)],
+  ['getRecordDetailForm', read(recordPath + '/detail-form')],
+  [
+    'updateRecord',
+    {
+      ...send('PATCH', recordPath, recordChange),
+      preconditions: ['workItemRevision'],
+      conflicts,
+    },
+  ],
+  [
+    'listRecordComments',
+    { ...read(recordPath + '/comments'), query: ['cursor'] },
+  ],
+  [
+    'createRecordComment',
+    {
+      ...send('POST', recordPath + '/comments', newComment),
+      statuses: [201],
+      idempotency: true,
+    },
+  ],
+  [
+    'updateRecordComment',
+    {
+      ...send('PATCH', recordPath + '/comments/{commentId}', correctedComment),
+      preconditions: ['commentRevision'],
+      conflicts,
+    },
+  ],
 ])
+
+type RecordParams = { projectId: string; recordId: string }
 
 // The calls of the public API. The CSRF token of the session stays in here.
 export function createApi() {
@@ -205,6 +420,60 @@ export function createApi() {
         signal,
       })
       return workspace.parse(value)
+    },
+    listMembers: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('listProjectMembers', {
+        params: { projectId },
+        signal,
+      })
+      return projectMembers.parse(value).items
+    },
+    readRecord: async (params: RecordParams, signal: Cancellation) => {
+      const { value } = await request('getRecord', { params, signal })
+      return record.parse(value)
+    },
+    readRecordForm: async (params: RecordParams, signal: Cancellation) => {
+      const { value } = await request('getRecordDetailForm', { params, signal })
+      return recordForm.parse(value)
+    },
+    changeRecord: async (
+      params: RecordParams,
+      body: z.input<typeof recordChange>,
+    ) => {
+      const { value } = await request('updateRecord', { params, body })
+      return record.parse(value)
+    },
+    listComments: async (
+      params: RecordParams,
+      cursor: string | undefined,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('listRecordComments', {
+        params,
+        query: cursor === undefined ? {} : { cursor },
+        signal,
+      })
+      return commentPage.parse(value)
+    },
+    // The same key sends the same comment again without a second one.
+    addComment: async (
+      params: RecordParams,
+      idempotencyKey: string,
+      body: Body<'createRecordComment'>,
+    ) => {
+      const { value } = await request('createRecordComment', {
+        params,
+        idempotencyKey,
+        body,
+      })
+      return comment.parse(value)
+    },
+    correctComment: async (
+      params: RecordParams & { commentId: string },
+      body: Body<'updateRecordComment'>,
+    ) => {
+      const { value } = await request('updateRecordComment', { params, body })
+      return comment.parse(value)
     },
   }
 }

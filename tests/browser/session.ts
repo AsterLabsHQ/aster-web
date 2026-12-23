@@ -32,8 +32,17 @@ export const modules = [
   { id: 'old', typeId: 'old', name: 'Retired', hidden: true },
 ]
 
+export const types = [
+  { id: 'story', name: 'Story', isTask: false },
+  { id: 'task', name: 'Task', isTask: true },
+]
+
 // Answers for the member who is signed in, for as long as `isOpen` says so.
-export async function serveSpaces(page: Page, isOpen = () => true) {
+export async function serveSpaces(
+  page: Page,
+  isOpen = () => true,
+  role = 'editor',
+) {
   const answer = (json: () => unknown) => async (route: Route) => {
     if (isOpen()) await route.fulfill({ json: json() })
     else
@@ -53,13 +62,13 @@ export async function serveSpaces(page: Page, isOpen = () => true) {
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',
-      answer(() => ({ project, modules })),
+      answer(() => ({ project, role, types, modules })),
     )
 }
 
-export async function signedIn(page: Page) {
+export async function signedIn(page: Page, role?: string) {
   await page.route(sessionPath, (route) => route.fulfill({ json: member }))
-  await serveSpaces(page)
+  await serveSpaces(page, undefined, role)
 }
 
 // Chooses the theme and the density in the menu of the account.

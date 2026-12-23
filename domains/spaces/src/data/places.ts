@@ -16,12 +16,27 @@ export type ModuleIconKey =
   'layers' | 'list' | 'board' | 'box' | 'bookmark' | 'clipboard'
 export type Module = {
   readonly id: string
+  // The type of the items in it.
+  readonly typeId: string
   readonly name: string
   readonly icon?: ModuleIconKey
   readonly hidden?: boolean
 }
+// A type of work item, as the project defines it.
+type ItemType = {
+  readonly id: string
+  readonly name: string
+  readonly isTask: boolean
+  readonly overallSchedule?: {
+    readonly dateRangeFieldId: string
+    readonly estimateFieldId: string
+  }
+}
 export type Workspace = {
   readonly project: Project
+  // What this person may do in it.
+  readonly role: 'admin' | 'editor' | 'viewer'
+  readonly types: readonly ItemType[]
   readonly modules: readonly Module[]
 }
 export type SpacesApi = {

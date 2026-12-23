@@ -1,4 +1,6 @@
 import { createCatalog, type Plain } from './catalog'
+
+export type { Locale } from './catalog'
 import en from './en.json'
 import zh from './zh-CN.json'
 
@@ -90,7 +92,7 @@ export type Variables = {
 }
 export type Message = Plain<keyof typeof texts.en, Variables>
 
-export const { LocaleProvider, useMessages } = createCatalog<
+export const { LocaleProvider, useLocale, useMessages } = createCatalog<
   Message,
   Variables
 >(texts)
