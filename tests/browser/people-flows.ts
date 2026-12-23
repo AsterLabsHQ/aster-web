@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { record, recordPath, serveRecord } from './records'
-import { serveWorkload } from './workload'
+import { crowd, serveWorkload } from './workload'
 
 const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
@@ -14,10 +14,10 @@ const bar = (page: Page, name: RegExp) =>
 const plan = /^Export the plan as a spreadsheet, starts/
 const launch = /^Plan the launch, starts/
 
-async function open(page: Page) {
+async function open(page: Page, crowded = false) {
   await page.clock.setFixedTime('2026-12-23T10:00:00')
-  const state = await serveWorkload(page)
-  const { changeBehind } = await serveRecord(page)
+  const state = await serveWorkload(page, crowded)
+  const { state: item } = await serveRecord(page)
   await page.goto('/s/design', { waitUntil: 'commit' })
   await page
     .getByRole('navigation', { name: 'Space navigation' })
@@ -25,7 +25,7 @@ async function open(page: Page) {
     .click({ timeout: 20_000 })
   await expect(page).toHaveURL('/s/design/schedule')
   await expect(page).toHaveTitle('People schedule')
-  return { state, changeBehind }
+  return { state, item }
 }
 
 async function shows(page: Page) {
@@ -114,6 +114,10 @@ async function continues(page: Page) {
   const retry = button(page, 'Couldn’t load more. Try again')
   await expect(retry).toBeVisible()
   await expect(bar(page, plan)).toBeVisible()
+  const asked = state.questions.length
+  await retry.click()
+  await expect.poll(() => state.questions.length).toBe(asked + 2)
+  await expect(retry).toBeVisible()
   state.broken = false
   await retry.click()
   await expect(bar(page, launch)).toBeVisible()
@@ -125,10 +129,53 @@ async function continues(page: Page) {
   state.unread = false
   await button(page, 'Try again').click()
   await expect(bar(page, launch)).toBeVisible()
+  // The page of an item is in the space of its project.
+  await bar(page, launch).click()
+  await expect(gone).toContainText('Studio')
+  await button(gone, 'Open the full page').click()
+  await expect(page).toHaveURL(/^[^?]*\/s\/studio\/p\/voyager\/r\/[^/]+$/)
+}
+
+async function works(page: Page) {
+  const { state, item } = await open(page, true)
+  const own = bar(page, plan)
+  await expect(people(page).first()).toBeVisible()
+  await chart(page).hover()
+  await expect(async () => {
+    await page.mouse.wheel(0, 200)
+    await expect(own).toBeAttached({ timeout: 300 })
+  }).toPass()
+  await own.scrollIntoViewIfNeeded()
+  const top = async () => Math.round((await own.boundingBox())?.y ?? 0)
+  await expect(sums(page, '2 scheduled 16h').first()).toBeVisible()
+  const before = await top()
+  expect(await people(page).count()).toBeLessThan(crowd.length)
+  // The drawer keeps the focus when its button leaves.
+  item.unread = true
+  await own.click()
+  const drawer = page.getByRole('dialog')
+  const retry = button(drawer, 'Try again')
+  await expect(retry).toBeVisible({ timeout: 20_000 })
+  item.unread = false
+  await retry.press('Enter')
+  await expect(button(drawer, /^Edit Status/)).toContainText('Open')
+  await expect(drawer).toBeFocused()
+  // The chart reads again after a change, and nothing in it moves.
+  expect(state.questions).toHaveLength(1)
+  state.minutes = '480'
+  await button(drawer, /^Edit Status/).click()
+  await page.getByRole('option', { name: 'In progress' }).click()
+  await expect.poll(() => state.questions.length).toBe(2)
+  await expect(button(drawer, /^Edit Status/)).toContainText('In progress')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(sums(page, '2 scheduled 8h').first()).toBeVisible()
+  expect(await top()).toBe(before)
 }
 
 export const peopleFlows = [
   ['the schedule shows the work of each person', 'editor', shows],
   ['the schedule asks for people, dates and an order', 'editor', asks],
   ['the schedule goes on after a failure', 'editor', continues],
+  ['the schedule stays at its place after a change', 'editor', works],
 ] as const

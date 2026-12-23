@@ -214,7 +214,8 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await expect(page).toHaveTitle('Design')
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
-  await expect(sidebar.getByRole('link')).toHaveCount(2)
+  // The schedule and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(3)
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
@@ -329,7 +330,8 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   await expect(sidebar).toContainText('Couldn’t load projects')
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
-  await expect(sidebar.getByRole('link')).toHaveCount(2)
+  // The schedule and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(3)
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })
 

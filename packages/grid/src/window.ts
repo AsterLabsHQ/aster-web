@@ -21,6 +21,9 @@ type AxisTarget = Pick<
   Axis,
   | 'measureElement'
   | 'measure'
+  | 'resizeItem'
+  | 'indexFromElement'
+  | 'elementsCache'
   | 'scrollToIndex'
   | 'scrollToOffset'
   | 'scrollOffset'
@@ -71,6 +74,7 @@ export type WindowAxis = {
   readonly indexAt: (offset: number) => number | undefined
   readonly measureElement: (element: HTMLElement | null) => void
   readonly measure: () => void
+  readonly measureMounted: () => void
   readonly scrollToIndex: (
     index: number,
     align?: 'auto' | 'start' | 'center' | 'end',
@@ -396,6 +400,17 @@ export function createWindowAxis(
     measure: () => {
       instance.measure()
     },
+    // For rows. A part that keeps its size does not report it again. After a change of the
+    // rows another one can stand at its place, and core skips it during a scroll.
+    measureMounted: () => {
+      for (const part of [...instance.elementsCache.values()]) {
+        const height = part.offsetHeight
+        // One that is on its way out has no height.
+        if (height === 0) continue
+        instance.measureElement(part)
+        instance.resizeItem(instance.indexFromElement(part), height)
+      }
+    },
     scrollToIndex: (
       index: number,
       align: 'auto' | 'start' | 'center' | 'end' = 'auto',
@@ -531,10 +546,8 @@ export function useWindow(
   }, [size, horizontal, viewport])
   useLayoutEffect(() => {
     axis.measure()
-    // A mounted part that keeps its size and its place would not report it again.
-    for (const part of instance.elementsCache.values())
-      instance.measureElement(part)
-  }, [axis, instance, measurementKey])
+    axis.measureMounted()
+  }, [axis, measurementKey])
   // A change to the retained index or layout can leave the visible range
   // unchanged. Core only notifies for scrolling and measurement changes.
   useLayoutEffect(() => {

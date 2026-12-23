@@ -158,6 +158,9 @@ describe('virtual window snapshots', () => {
     const instance: Parameters<typeof createWindowAxis>[0] = {
       measureElement: vi.fn(),
       measure: vi.fn(),
+      resizeItem: vi.fn(),
+      indexFromElement: () => 0,
+      elementsCache: new Map(),
       scrollToIndex: vi.fn(),
       scrollToOffset,
       scrollOffset: 0,

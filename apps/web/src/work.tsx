@@ -1,4 +1,3 @@
-import { useMessages } from '@aster/i18n'
 import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import type { Api } from './composition'
@@ -15,16 +14,17 @@ export function WorkDrawer({
   places,
   api,
   me,
-  spaceId,
   opened,
 }: Surroundings & { opened: OpenedWork }) {
-  const t = useMessages()
   const { place } = opened
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
+  // People also work in the projects of other spaces.
+  const home =
+    answer.state === 'ready' ? answer.value?.project.spaceId : undefined
   const space =
     spaces.state === 'ready'
-      ? spaces.value.find(({ id }) => id === spaceId)
+      ? spaces.value.find(({ id }) => id === home)
       : undefined
   return (
     <RecordDrawer
@@ -32,7 +32,7 @@ export function WorkDrawer({
       api={api.records}
       me={me}
       place={place}
-      space={space?.name ?? t('shellSpaces')}
+      space={space?.name}
       project={
         answer.state === 'ready'
           ? {
@@ -46,7 +46,9 @@ export function WorkDrawer({
           : answer
       }
       onOpenPage={
-        places.links.record(spaceId, place.projectId, place.recordId).onFollow
+        home === undefined
+          ? undefined
+          : places.links.record(home, place.projectId, place.recordId).onFollow
       }
       onClose={opened.onClose}
       onChanged={opened.onChanged}

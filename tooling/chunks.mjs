@@ -152,6 +152,24 @@ export function inspect(
     seen = new Set(),
     dynamic = new Set()
   let current = rules
+  function checkAssets(key) {
+    for (const file of manifest[key].assets ?? []) {
+      const name = '_worker_' + file
+      const worker = manifest[name]
+      if (
+        worker?.isWorkerEntry === true &&
+        worker.file === file &&
+        current.workers.includes(worker.src)
+      )
+        seen.add(name)
+      else
+        assert(
+          /^assets\/[\w.-]+\.(?:woff2?|png|webp|avif|jpe?g)$/.test(file),
+          'UNREGISTERED_ASSET ' + key + ' ' + file,
+        )
+      files.add(file)
+    }
+  }
   function visit(key) {
     if (seen.has(key)) return
     seen.add(key)
@@ -199,23 +217,7 @@ export function inspect(
       )
       files.add(file)
     }
-    for (const file of item.assets ?? []) {
-      const name = '_worker_' + file
-      const worker = manifest[name]
-      if (
-        worker?.isWorkerEntry === true &&
-        current.workers.includes(worker.src)
-      ) {
-        seen.add(name)
-        files.add(file)
-        continue
-      }
-      assert(
-        /^assets\/[\w.-]+\.(?:woff2?|png|webp|avif|jpe?g)$/.test(file),
-        'UNREGISTERED_ASSET ' + key + ' ' + file,
-      )
-      files.add(file)
-    }
+    checkAssets(key)
     for (const dependency of item.imports ?? []) visit(dependency)
     for (const dependency of item.dynamicImports ?? []) dynamic.add(dependency)
   }
@@ -244,6 +246,7 @@ export function inspect(
       owners[file].forEach((id, index) =>
         checkModule(id, name, file + '[' + index + ']', current),
       )
+      checkAssets(name)
       imports.forEach(collect)
     }
     collect(key)

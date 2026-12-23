@@ -431,6 +431,11 @@ pair(
   'function f(node:HTMLElement,child:HTMLElement){return ^node.contains(child)}',
 )
 pair(
+  'packages/grid/src/window.ts',
+  'function f(node:HTMLElement){return node.offsetHeight}',
+  'function f(node:HTMLElement){return ^node.offsetWidth}',
+)
+pair(
   'packages/ui/src/field.tsx',
   "function f(node:HTMLElement){return node.matches(':focus-within')}",
   "function f(node:HTMLElement){return ^node.closest(':focus-within')}",

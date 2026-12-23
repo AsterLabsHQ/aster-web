@@ -14,7 +14,7 @@ export function useWorkload(
   spaceId: string,
   question: WorkloadQuestion,
 ) {
-  const { answer, more, refresh } = usePages<WorkloadPage>({
+  const { answer, more, refreshing, stale, refresh } = usePages<WorkloadPage>({
     kind: 'window',
     name: ['workload', spaceId, question],
     staleTime: 0,
@@ -28,13 +28,22 @@ export function useWorkload(
       question,
       revision: (result?.revision ?? 0) + 1,
     })
+  const ready = answer.state === 'ready'
+  const failed = ready && (stale || more?.failed === true)
   return {
     result,
     refresh,
-    busy: answer.state === 'loading',
+    // Reading again after a change is quiet.
+    busy: answer.state === 'loading' || (failed && refreshing),
     onRetry: answer.state === 'failed' ? answer.onRetry : undefined,
-    more: answer.state === 'ready' ? more : undefined,
-    complete: answer.state === 'ready' && more === undefined,
+    // Something is missing or old. What is there stays.
+    failed,
+    // The place of the next page is known when nothing is read again.
+    more:
+      ready && more
+        ? { ...more, busy: more.busy || refreshing, failed }
+        : undefined,
+    complete: ready && more === undefined,
   }
 }
 

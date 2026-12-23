@@ -149,6 +149,7 @@ const grants = {
     'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener PageTransitionEvent.persisted Console.error Crypto.randomUUID',
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
+  'packages/grid/src/window.ts': 'HTMLElement.offsetHeight',
   'packages/grid/src/worker/entry.ts': 'MessageEvent.data',
   'packages/ui/src/choice-search.ts':
     'AbortController.signal AbortController.abort',

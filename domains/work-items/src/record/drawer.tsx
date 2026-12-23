@@ -28,10 +28,12 @@ export type RecordDrawerProps = {
   readonly me: string
   // Stays while the drawer slides out.
   readonly place: RecordPlace
-  readonly space: string
+  // Not every person in a project sees its space.
+  readonly space: string | undefined
   // `null`: it does not exist, or this person cannot see it.
   readonly project: Answer<RecordProject | null>
-  readonly onOpenPage: () => void
+  // The address needs the project.
+  readonly onOpenPage: (() => void) | undefined
   readonly onClose: () => void
   // Something of the item is different now.
   readonly onChanged: () => void
@@ -53,6 +55,9 @@ export function RecordDrawer({
 }: RecordDrawerProps) {
   const t = useMessages()
   const [width, setWidth] = useState<number>()
+  const [retried, setRetried] = useState<{
+    readonly after: object | undefined
+  }>()
   const answer: Answer<RecordDetail | null> = useAnswer({
     ...recordReading(api, place),
     select: (value) => value,
@@ -67,6 +72,8 @@ export function RecordDrawer({
     [project, answer].some(({ state }) => state === 'loading')
   function retry() {
     for (const one of failed) if (one.state === 'failed') one.onRetry()
+    // The button leaves with the message, so the drawer takes the focus.
+    setRetried({ after: focusRequest })
   }
   const heading =
     detail && type
@@ -92,7 +99,7 @@ export function RecordDrawer({
       itemKey={place.recordId}
       width={width}
       onWidthChange={setWidth}
-      focusRequest={focusRequest}
+      focusRequest={retried?.after === focusRequest ? retried : focusRequest}
       returnFocus={returnFocus}
       labels={{ close: t('close'), resize: t('drawerResize') }}
       breadcrumb={
@@ -100,7 +107,7 @@ export function RecordDrawer({
           label={t('pathLabel')}
           more={t('pathMore')}
           items={[
-            { id: 'space', text: space },
+            ...(space === undefined ? [] : [{ id: 'space', text: space }]),
             ...(found ? [{ id: 'project', text: found.name }] : []),
             { id: 'item', text: heading },
           ]}
@@ -110,6 +117,7 @@ export function RecordDrawer({
         <IconButton
           icon="Maximize2"
           label={t('drawerOpenPage')}
+          disabled={!onOpenPage}
           onClick={onOpenPage}
         />
       }

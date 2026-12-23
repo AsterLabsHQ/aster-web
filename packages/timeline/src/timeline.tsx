@@ -485,7 +485,6 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     false,
     [
       resultKey,
-      layoutRevision,
       density,
       rowKind,
       headerHeight,
@@ -501,6 +500,10 @@ function useTimeline<Row>(props: TimelineProps<Row>) {
     indices,
     bulkBar ? bulkHeight : 0,
   )
+  // Other rows keep the sizes that are known, so the page stays where it is.
+  useLayoutEffect(() => {
+    vertical.axis.measureMounted()
+  }, [vertical.axis, layoutRevision])
   const { start, end } =
     vertical.view.range === null
       ? { start: 0, end: 0 }

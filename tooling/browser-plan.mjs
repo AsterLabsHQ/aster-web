@@ -16,6 +16,7 @@ const shell = [
   'the schedule shows the work of each person',
   'the schedule asks for people, dates and an order',
   'the schedule goes on after a failure',
+  'the schedule stays at its place after a change',
   'the focus follows to the next page',
   'a page that fails leaves the frame around it',
   'a sidebar without projects can ask again',

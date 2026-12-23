@@ -35,9 +35,9 @@ export default defineConfig({
     .map((browserName) => ({
       name: browserName,
       expect: {
-        // The first paint of a fresh WebKit can block a busy machine for
-        // almost five seconds.
-        timeout: browserName === 'webkit' ? 10_000 : 5_000,
+        // The first page of a fresh Firefox or WebKit can block a busy machine
+        // for more than five seconds.
+        timeout: browserName === 'chromium' ? 5_000 : 10_000,
         toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.012 },
       },
       use: {

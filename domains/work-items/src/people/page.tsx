@@ -119,7 +119,7 @@ function Schedule({
             filter={filter}
             onFilterChange={change}
             busy={busy && result !== undefined}
-            onRetry={more?.failed === true ? retry : undefined}
+            onRetry={workload.failed ? retry : undefined}
             lanes={lanes}
             complete={complete}
             open={listing}
