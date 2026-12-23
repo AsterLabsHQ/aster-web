@@ -236,6 +236,10 @@ it('never authenticates without an adapter, masks on logout and failed verificat
   })
   await session.verify()
   expect(session.read().state).toBe('anonymous')
+  // The sign-in page stays while the session that it opened is read.
+  const again = session.verify()
+  expect(session.read().state).toBe('anonymous')
+  await again
   const failed = new Session({
     verify: () => Promise.reject(new Error('offline')),
     renew: () => Promise.resolve(null),

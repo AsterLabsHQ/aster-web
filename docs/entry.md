@@ -40,10 +40,10 @@ The pages keep their state while they are mounted. Give `InvitationPage` a new `
 ## In the shell
 
 - **The address stays.** The routes of the product sit below one gate. Without a session the gate shows the sign-in page at the requested address, and afterwards the requested page. No address carries a target to return to.
-- **States of the session:** `unknown` shows that the page is loading, `anonymous` the sign-in page, and `locked` a page to check again. `locked` means that the server gave no usable answer, or that the browser brought back a hidden page. The shell checks the session again in the second case.
+- **States of the session:** `unknown` shows that the page is loading, `anonymous` the sign-in page, and `locked` a page to check again. `locked` means that the server gave no usable answer, or that the page of a signed-in person is hidden. When the browser brings a page back, the shell checks the session again. A check that starts from `anonymous` stays `anonymous`, so the sign-in page keeps what was typed.
 - **Signed in** means that the server returned the session after the sign-in, not only that it accepted the password. The form stays busy until then.
-- **Invitation link:** `/#password-setup=<token>`, exactly one value and no search. The shell takes the token out of the address before anything else and keeps it in memory. A reload forgets it, so the person opens the link again.
-- **Signing out** waits for the server. If that fails, the session stays open and the page says so.
+- **Invitation link:** `/#password-setup=<token>`, exactly one value and no search. The shell takes the token out of the address before anything else and keeps it in memory. A reload forgets it, so the person opens the link again. Any other fragment leaves the address too, and the page says that the link is wrong.
+- **Signing out** waits for the server. If that fails, the session stays open and the page says so. After a 403, the shell reads the session again, because another tab may have signed in and changed the token.
 
 What the server refuses becomes a reason in `apps/web/src/composition.ts`:
 

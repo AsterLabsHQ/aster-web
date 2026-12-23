@@ -20,7 +20,9 @@ export function Home({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
   const [compact, setCompact] = useState(false)
   const [leaving, setLeaving] = useState<'busy' | 'failed'>()
   const title = usePageTitle('brand')
+  // The button stays enabled, because a disabled one would lose the focus.
   async function signOut() {
+    if (leaving === 'busy') return
     setLeaving('busy')
     if (!(await onSignOut())) setLeaving('failed')
   }
@@ -55,7 +57,6 @@ export function Home({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
             </Button>
             <Button
               variant="secondary"
-              disabled={leaving === 'busy'}
               onClick={() => {
                 void signOut()
               }}

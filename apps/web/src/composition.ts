@@ -13,7 +13,9 @@ function signInFailure(error: unknown): SignInFailure {
   if (!(error instanceof HttpError)) return 'failed'
   if (error.status === 401) return 'rejected'
   if (error.status === 429) return 'limited'
-  return error.code === 'member_identity_not_bound' ? 'notMember' : 'failed'
+  return error.status === 403 && error.code === 'member_identity_not_bound'
+    ? 'notMember'
+    : 'failed'
 }
 function invitationFailure(error: unknown): InvitationFailure {
   if (!(error instanceof HttpError)) return 'failed'
@@ -70,7 +72,10 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
       try {
         await api.signOut()
       } catch (error) {
-        if (!(error instanceof HttpError && error.status === 401)) return false
+        const status = error instanceof HttpError ? error.status : undefined
+        // Another tab signed in again. The next attempt has the token of that session.
+        if (status === 403) await session.renew()
+        if (status !== 401) return false
       }
       session.logout()
       return true

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
+import { invitation, member as session } from '../browser/session'
 
-const session = { tenantId: 'north', memberId: 'maya', csrfToken: 'token' }
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
   Response.json({ code, message: '' }, { status })
@@ -10,12 +10,16 @@ const done = () => new Response(null, { status: 204 })
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+let tokens: (string | null)[] = []
 async function start(answers: Record<string, () => Response>) {
+  tokens = []
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     if (path === '/runtime-config.json')
       return Promise.resolve(
         Response.json({ deployment: 'private', locale: 'en' }),
       )
+    if (init.method === 'DELETE')
+      tokens.push(new Headers(init.headers).get('x-csrf-token'))
     const key = (init.method ?? '') + ' ' + path.slice('/open/v1/auth/'.length)
     const answer = answers[key]
     return answer
@@ -32,6 +36,7 @@ it('names the reason of a refused sign-in', async () => {
     [() => refuse(403), 'failed'],
     [() => refuse(429), 'limited'],
     [() => refuse(500), 'failed'],
+    [() => refuse(500, 'member_identity_not_bound'), 'failed'],
   ] as const) {
     const { access, session } = await start({ 'POST session': answer })
     expect(await access.signIn({ login: 'a', password: 'b' })).toBe(reason)
@@ -69,15 +74,35 @@ it('keeps the session until the server ended it', async () => {
   expect(app.session.read().state).toBe('anonymous')
 })
 
+it('can sign out after another tab signed in again', async () => {
+  const answers: Record<string, () => Response> = {
+    'GET session': () => Response.json(session),
+    'DELETE session': () => refuse(403),
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  const { epoch } = app.session.read()
+  answers['GET session'] = () =>
+    Response.json({ ...session, csrfToken: 'newer' })
+  expect(await app.access.signOut()).toBe(false)
+  expect(app.session.read()).toMatchObject({ state: 'authenticated', epoch })
+  answers['DELETE session'] = done
+  expect(await app.access.signOut()).toBe(true)
+  expect(tokens).toEqual([session.csrfToken, 'newer'])
+})
+
 it('names the state of an invitation', async () => {
   for (const [answer, state] of [
     [() => refuse(404), 'gone'],
     [() => refuse(429), 'limited'],
     [() => refuse(500), 'failed'],
     [
-      () =>
-        Response.json({ tenantName: 'Orbit', memberName: 'Maya', login: 'm' }),
-      { organization: 'Orbit', name: 'Maya', login: 'm' },
+      () => Response.json(invitation),
+      {
+        organization: 'Orbit Labs',
+        name: 'Maya Patel',
+        login: 'maya.patel',
+      },
     ],
   ] as const) {
     const { access } = await start({ 'POST password-setup:inspect': answer })

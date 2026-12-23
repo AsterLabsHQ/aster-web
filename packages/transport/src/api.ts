@@ -15,18 +15,20 @@ type Body<Id extends keyof operations> = operations[Id] extends {
   : never
 
 const id = z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/)
-const memberSession: z.ZodType<
-  Pick<Schemas['MemberSession'], 'tenantId' | 'memberId' | 'csrfToken'>
-> = z.object({ tenantId: id, memberId: id, csrfToken: z.string().min(1) })
-const invitation: z.ZodType<
-  Pick<
-    Schemas['PasswordSetupInvitation'],
-    'tenantName' | 'memberName' | 'login'
-  >
-> = z.object({
-  tenantName: z.string(),
-  memberName: z.string(),
-  login: z.string(),
+const memberSession: z.ZodType<Schemas['MemberSession']> = z.object({
+  tenantId: id,
+  memberId: id,
+  name: z.string(),
+  tenantAdmin: z.boolean(),
+  expiresAt: z.string(),
+  // It goes into a header.
+  csrfToken: z.string().regex(/^[\x21-\x7e]+$/),
+})
+const invitation: z.ZodType<Schemas['PasswordSetupInvitation']> = z.object({
+  tenantName: z.string().min(1),
+  memberName: z.string().min(1),
+  login: z.string().min(1),
+  expiresAt: z.string(),
 })
 
 const secret = z.string().min(1)
@@ -123,11 +125,12 @@ export function createApi() {
     readSession: async (signal: Cancellation) => {
       try {
         const { value } = await request('getMemberSession', { signal })
-        const { csrfToken, ...principal } = memberSession.parse(value)
-        csrf = csrfToken
-        return principal
+        const { tenantId, memberId, csrfToken } = memberSession.parse(value)
+        // A newer reading owns the token once this one is cancelled.
+        if (!signal.aborted) csrf = csrfToken
+        return { tenantId, memberId }
       } catch (error) {
-        csrf = undefined
+        if (!signal.aborted) csrf = undefined
         if (error instanceof HttpError && error.status === 401) return null
         throw error
       }
@@ -137,6 +140,7 @@ export function createApi() {
     },
     signOut: async () => {
       await request('logoutMemberSession')
+      csrf = undefined
     },
     inspectInvitation: async (
       body: Body<'inspectPasswordSetup'>,

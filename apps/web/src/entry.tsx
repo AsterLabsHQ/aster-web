@@ -42,10 +42,16 @@ export function InvitationEntry({
   onLeave: () => void
   onOpenSignIn: () => void
 }) {
-  usePageTitle('invitationPage')
   const [invitation, setInvitation] = useState<
     Invitation | 'loading' | InvitationFailure
   >('loading')
+  usePageTitle(
+    invitation === 'gone'
+      ? 'invitationGone'
+      : invitation === 'failed' || invitation === 'limited'
+        ? 'invitationFailed'
+        : 'invitationPage',
+  )
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const owner = new ResourceOwner()

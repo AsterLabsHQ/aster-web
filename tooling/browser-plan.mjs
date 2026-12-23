@@ -6,6 +6,7 @@ const shell = [
   'sign-in opens the requested address and sign-out leaves it',
   'a session without an answer can be checked again',
   'an invitation sets the password and signs in',
+  'a wrong link in the open tab leaves no token in the address',
   'deep link /s/a/p/b/v/c?ticket=private',
   'deep link /s/a/p/b/v/c?record=1&record=2',
   'deep link /missing',

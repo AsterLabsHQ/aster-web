@@ -289,7 +289,14 @@ try {
         status: session,
         json:
           session === 200
-            ? { tenantId: 'north', memberId: 'maya', csrfToken: 'token' }
+            ? {
+                tenantId: 'north',
+                memberId: 'maya',
+                name: 'Maya Patel',
+                tenantAdmin: false,
+                expiresAt: '2027-01-01T00:00:00Z',
+                csrfToken: 'token',
+              }
             : { code: 'refused', message: 'refused' },
       })
     if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
@@ -428,7 +435,7 @@ try {
     for (const [status, path, title] of [
       [401, '/', 'signInTitle'],
       [503, '/', 'sessionUnverified'],
-      [401, '/#password-setup=token', 'invitationPage'],
+      [401, '/#password-setup=token', 'invitationGone'],
     ]) {
       session = status
       await visit('about:blank')

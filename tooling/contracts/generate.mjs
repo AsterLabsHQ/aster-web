@@ -20,6 +20,7 @@ const methods = ['get', 'post', 'put', 'patch', 'delete']
 function select(contract, ids) {
   const paths = {}
   const missing = new Set(ids)
+  assert(missing.size > 0 && missing.size === ids.length, 'CONTRACT_OPERATION')
   for (const [path, item] of Object.entries(contract.paths))
     for (const method of methods) {
       if (!missing.delete(item[method]?.operationId)) continue

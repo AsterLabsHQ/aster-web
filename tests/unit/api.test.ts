@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createApi } from '@aster/transport/api'
+import { invitation, member as session } from '../browser/session'
 
 type Schema = {
   $ref?: string
@@ -28,12 +29,6 @@ const operations = new Map(
   ),
 )
 
-const session = { tenantId: 'north', memberId: 'maya', csrfToken: 'token' }
-const invitation = {
-  tenantName: 'Orbit Labs',
-  memberName: 'Maya Patel',
-  login: 'maya.patel',
-}
 const { signal } = new AbortController()
 
 afterEach(() => {
@@ -99,9 +94,36 @@ it('forgets the token of a session that ended', async () => {
   await expect(api.signOut()).rejects.toThrow('TRANSPORT_CSRF')
 })
 
+it('keeps the token of the newest reading', async () => {
+  const answers: ((value: Response) => void)[] = []
+  vi.stubGlobal(
+    'fetch',
+    () =>
+      new Promise<Response>((resolve) => {
+        answers.push(resolve)
+      }),
+  )
+  const api = createApi()
+  const older = new AbortController()
+  const replaced = api.readSession(older.signal)
+  older.abort()
+  const current = api.readSession(signal)
+  answers.at(1)?.(Response.json(session))
+  expect(await current).toEqual({ tenantId: 'north', memberId: 'maya' })
+  answers.at(0)?.(Response.json({ ...session, csrfToken: 'older' }))
+  await expect(replaced).rejects.toThrow()
+  serve()
+  await api.signOut()
+  await expect(api.signOut()).rejects.toThrow('TRANSPORT_CSRF')
+})
+
 it('refuses an answer that is not a session', async () => {
   const api = createApi()
-  for (const value of [{ ...session, memberId: '../x' }, { tenantId: 'a' }]) {
+  for (const value of [
+    { ...session, memberId: '../x' },
+    { ...session, csrfToken: ' ' },
+    { tenantId: 'a' },
+  ]) {
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json(value)))
     await expect(api.readSession(signal)).rejects.toThrow()
   }

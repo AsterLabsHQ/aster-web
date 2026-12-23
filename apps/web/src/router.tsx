@@ -5,10 +5,10 @@ import {
   createRoute,
   Outlet,
 } from '@tanstack/react-router'
-import type { Credentials, Session } from '@aster/identity'
+import type { Session } from '@aster/identity'
 import { useMessages, type Message } from '@aster/i18n'
 import { reload, parseSearch } from '@aster/platform/browser'
-import { Button, ErrorMessage, Heading, Page } from '@aster/ui'
+import { Button, EntryPage, Heading, Page } from '@aster/ui'
 import type { Access } from './composition'
 import { SignIn, Unverified } from './entry'
 import { usePageTitle } from './title'
@@ -38,17 +38,17 @@ export function Loading() {
 export function Failure({ messageKey: message }: { messageKey: Message }) {
   const t = useMessages()
   const title = usePageTitle(message)
+  const [focus] = useState({})
   return (
-    <Page>
-      <ErrorMessage>{title}</ErrorMessage>
+    <EntryPage alert title={title}>
       {(message === 'failure' ||
         message === 'loadFailure' ||
         message === 'config') && (
-        <Button variant="primary" onClick={reload}>
+        <Button size="lg" focusRequest={focus} onClick={reload}>
           {t('reload')}
         </Button>
       )}
-    </Page>
+    </EntryPage>
   )
 }
 
@@ -69,15 +69,6 @@ const member = createRoute({
 function MemberGate() {
   const { session, access } = member.useRouteContext()
   const { state, epoch } = useSyncExternalStore(session.subscribe, session.read)
-  const [entering, setEntering] = useState(false)
-  async function signIn(credentials: Credentials) {
-    setEntering(true)
-    try {
-      return await access.signIn(credentials)
-    } finally {
-      setEntering(false)
-    }
-  }
   if (state === 'authenticated')
     // Nothing on the screen outlives the session that it belongs to.
     return (
@@ -85,8 +76,7 @@ function MemberGate() {
         <Outlet />
       </Fragment>
     )
-  // The form stays while the session that it opened is read.
-  if (entering || state === 'anonymous') return <SignIn onSignIn={signIn} />
+  if (state === 'anonymous') return <SignIn onSignIn={access.signIn} />
   if (state === 'locked')
     return (
       <Unverified

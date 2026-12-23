@@ -80,8 +80,11 @@ export class Session {
     this.#mask('anonymous')
   }
 
+  // Somebody who is signed out has nothing to hide, so the sign-in page stays meanwhile.
   verify() {
-    const epoch = this.#mask('unknown')
+    const epoch = this.#mask(
+      this.#snapshot.state === 'anonymous' ? 'anonymous' : 'unknown',
+    )
     return this.#resolve('verify', epoch)
   }
 

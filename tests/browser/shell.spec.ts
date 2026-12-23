@@ -6,6 +6,7 @@ import {
   type Request,
   type Route,
 } from '@playwright/test'
+import { invitation, member, sessionPath } from './session'
 
 function assetPaths() {
   const { initial, deferred } = JSON.parse(
@@ -21,15 +22,6 @@ function assetPaths() {
   return { entry: script(initial), home: script(deferred) }
 }
 const configPath = '/runtime-config.json'
-const sessionPath = '/open/v1/auth/session'
-const member = {
-  tenantId: 'north',
-  memberId: 'maya',
-  name: 'Maya Patel',
-  tenantAdmin: false,
-  expiresAt: '2027-01-01T00:00:00Z',
-  csrfToken: 'token-of-maya',
-}
 // WebKit adds a content type to an empty answer that a test writes itself.
 const noContent = (route: Route) =>
   route.continue({ url: new URL('/no-content', route.request().url()).href })
@@ -218,12 +210,7 @@ test('an invitation sets the password and signs in', async ({ page }) => {
     used.has(token(route.request()))
       ? route.fulfill({ status: 404, ...refusal('invalid_password_setup') })
       : route.fulfill({
-          json: {
-            tenantName: 'Orbit Labs',
-            memberName: 'Maya Patel',
-            login: 'maya.patel',
-            expiresAt: '2027-01-01T00:00:00Z',
-          },
+          json: invitation,
         }),
   )
   await page.route(setup + 'complete', (route) => {
@@ -248,10 +235,24 @@ test('an invitation sets the password and signs in', async ({ page }) => {
     location.href = next
   }, link)
   await expect(heading(page)).toHaveText('This invitation no longer works')
+  await expect(page).toHaveTitle('This invitation no longer works')
   expect(new URL(page.url()).hash).toBe('')
   await page.getByRole('button', { name: 'Go to sign-in' }).click()
   await expect(heading(page)).toHaveText('Aster')
   expect(logs.join(' ')).not.toContain('secret')
+})
+
+test('a wrong link in the open tab leaves no token in the address', async ({
+  page,
+}) => {
+  await prepare(page)
+  await open(page)
+  await expect(heading(page)).toHaveText('Aster')
+  await page.evaluate(() => {
+    location.href = '/#password-setup=secret&source=mail'
+  })
+  await expect(heading(page)).toContainText('400')
+  expect(new URL(page.url()).hash).toBe('')
 })
 
 async function offline(page: Page) {
@@ -276,7 +277,7 @@ test('missing runtime configuration stops startup', async ({ page }) => {
     'Runtime configuration unavailable.',
   )
   await expect(page).toHaveTitle('Runtime configuration unavailable.')
-  await expect(page.getByRole('heading')).toHaveCount(0)
+  await expect(page.getByRole('heading')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
   expect(requests).toEqual({ documents: 1, configs: 1, home: 0 })
 })
@@ -461,7 +462,7 @@ test('route exit discards pending work', async ({ page }) => {
   expect(response?.ok()).toBe(true)
   await response?.finished()
   await expect(page).toHaveTitle('404 · Page not found.')
-  await expect(page.getByRole('heading')).toHaveCount(0)
+  await expect(page.getByRole('heading')).toHaveCount(1)
   for (let i = 0; i < 10; i++) {
     await navigate('/')
     await expect(page.getByRole('heading', { name: 'Aster' })).toBeVisible()
@@ -469,7 +470,7 @@ test('route exit discards pending work', async ({ page }) => {
     await page.getByRole('button', { name: 'Dark mode' }).click()
     await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible()
     await missing()
-    await expect(page.getByRole('heading')).toHaveCount(0)
+    await expect(page.getByRole('heading')).toHaveCount(1)
   }
 })
 

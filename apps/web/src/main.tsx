@@ -91,7 +91,8 @@ async function start() {
   // The token of an invitation leaves the address before anything else happens.
   if (rejected || invitation !== undefined) clearParameters()
   onFragment(() => {
-    if (invitationToken(address()) !== undefined) reload()
+    // No page has a fragment of its own. Loading again checks it and removes it.
+    if (address().hash) reload()
   })
   render('en', <Loading />)
   let app
@@ -106,7 +107,7 @@ async function start() {
     return
   }
   onPageHide(() => {
-    app.session.lock()
+    if (app.session.read().state === 'authenticated') app.session.lock()
   })
   onPageRestore(() => {
     app.session.verify().catch(reportError)
