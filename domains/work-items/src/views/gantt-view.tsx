@@ -9,7 +9,7 @@ import {
 import { compareDates, Select, type CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
-import { usePersonOf } from '../people'
+import { toPerson, usePersonOf } from '../people'
 import type { WorkItem } from '../types'
 import { useTypeLabel } from '../type-label'
 import type { ViewContext, ViewProps } from '../view-props'
@@ -42,7 +42,7 @@ function reach(scale: TimelineScale): readonly [number, number] {
   }
 }
 
-function useBar({ schema, today }: ViewContext) {
+function useBar({ schema, today, saves }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
   const typeLabel = useTypeLabel()
@@ -66,9 +66,7 @@ function useBar({ schema, today }: ViewContext) {
       typeFieldLabel: t('timelineCardType'),
       nodeFieldLabel: t('gridStatus'),
       ownerLabel: t('timelineCardOwner'),
-      owner: person
-        ? { memberId: person.id, name: person.label, agent: person.agent }
-        : { name: t('boardUnassigned') },
+      owner: person ? toPerson(person) : { name: t('boardUnassigned') },
       estimateLabel: t('timelineCardEstimate'),
       estimate:
         estimate === undefined
@@ -91,7 +89,7 @@ function useBar({ schema, today }: ViewContext) {
       typeHue: 'gray' as const,
       start,
       end: due,
-      editable: true,
+      editable: saves.state(id, 'schedule') !== 'pending',
       accessibleName: t('timelineBarName', { title, start: from, end: to }),
       accessibleDescription: description,
       detail,

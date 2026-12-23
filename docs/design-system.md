@@ -402,7 +402,8 @@ Use a single `h-control-xl` row of small controls. Filter chips use `muted` and 
 
 ### Form controls
 
-Use Switch for an immediate change and Checkbox for a choice saved with a form. RadioGroup presents two to five choices. Cards share a row only when each gets at least `radio-card` of space.
+- A check marks the chosen value of `Select`, `SearchSelect` and the pickers at the end of the row, so the labels share one edge with the text above them. A menu keeps the check at the start, where its other items have an icon.
+  Use Switch for an immediate change and Checkbox for a choice saved with a form. RadioGroup presents two to five choices. Cards share a row only when each gets at least `radio-card` of space.
 
 Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
 

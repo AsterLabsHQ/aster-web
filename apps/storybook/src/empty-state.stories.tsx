@@ -50,7 +50,7 @@ export const InsideBlock: StoryObj<typeof meta> = {
       zh ? '暂无工作项' : 'No work items',
     )
     await userEvent.click(
-      canvas.getByRole('button', { name: zh ? '新建事项' : 'Create item' }),
+      canvas.getByRole('button', { name: zh ? '新建工作项' : 'Create item' }),
     )
     const title = canvas.getByRole('textbox', { name: zh ? '标题' : 'Title' })
     await userEvent.type(title, 'A')

@@ -142,6 +142,7 @@ export function CredentialField({
   const [shown, setShown] = useState(false)
   const { name, complete } = kinds[kind]
   const secret = reveal !== undefined
+  if (busy && shown) setShown(false)
   const fixed = onChange === undefined
   const hinted = hint !== undefined && error === undefined
   return (
@@ -153,7 +154,7 @@ export function CredentialField({
               ref={target}
               id={id}
               name={name}
-              type={!secret || (shown && !busy) ? 'text' : 'password'}
+              type={!secret || shown ? 'text' : 'password'}
               autoComplete={complete}
               autoCapitalize="none"
               spellCheck={false}
@@ -174,6 +175,7 @@ export function CredentialField({
                 <IconButton
                   icon={shown ? 'EyeOff' : 'Eye'}
                   label={shown ? reveal.hide : reveal.show}
+                  disabled={busy}
                   onClick={() => {
                     setShown(!shown)
                   }}

@@ -131,7 +131,7 @@ export function usePickers(
   const statuses: GridOptionChoice[] = [
     { id: 'active', label: t('gridInProgress'), hue: 'blue' },
     { id: 'review', label: t('gridReview'), hue: 'purple' },
-    { id: 'done', label: t('gridDone'), hue: 'green' },
+    { id: 'done', label: t('gridDone'), hue: 'green', variant: 'solid' },
     { id: 'blocked', label: t('gridBlocked'), hue: 'orange', disabled: true },
   ]
   const labels: GridOptionChoice[] = [

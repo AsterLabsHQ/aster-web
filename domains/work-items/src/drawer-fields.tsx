@@ -46,6 +46,49 @@ function matches(people: readonly PersonChoice[]): readonly Choice[] {
   return people
 }
 
+// Closing saves the choices, as in a table cell.
+function LabelsEditor({
+  choices,
+  value,
+  onChange,
+  onOpenChange,
+}: {
+  choices: readonly GridOptionChoice[]
+  value: readonly GridOptionChoice[]
+  onChange: (ids: readonly string[]) => void
+  onOpenChange: (open: boolean) => void
+}) {
+  const t = useMessages()
+  const { labels } = usePickerLabels()
+  const [draft, setDraft] = useState(() => value.map(toChoice))
+  function changeOpen(open: boolean) {
+    const ids = draft.map(({ id }) => id)
+    if (
+      !open &&
+      (ids.length !== value.length || value.some(({ id }) => !ids.includes(id)))
+    )
+      onChange(ids)
+    onOpenChange(open)
+  }
+  return (
+    <SearchSelect
+      defaultOpen
+      onOpenChange={changeOpen}
+      multiple
+      label={t('gridTags')}
+      labelHidden
+      placeholder={t('formEmpty')}
+      items={choices.map(toChoice)}
+      labels={labels}
+      value={draft}
+      onValueChange={(next) => {
+        setDraft([...next])
+      }}
+      allowClear
+    />
+  )
+}
+
 function OwnerEditor({
   people,
   value,
@@ -345,20 +388,13 @@ export function WorkItemFields({ item, page }: { item: WorkItem; page: Page }) {
           edit={edit(
             'labels',
             t('gridTags'),
-            <SearchSelect
-              defaultOpen
+            <LabelsEditor
+              choices={labels}
+              value={tags}
               onOpenChange={close}
-              multiple
-              label={t('gridTags')}
-              labelHidden
-              placeholder={empty}
-              items={labels.map(toChoice)}
-              labels={picker}
-              value={tags.map(toChoice)}
-              onValueChange={(choices) => {
-                send('labels', { labels: choices.map(({ id }) => id) })
+              onChange={(ids) => {
+                send('labels', { labels: ids })
               }}
-              allowClear
             />,
           )}
         >

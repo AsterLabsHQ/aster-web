@@ -380,7 +380,7 @@ function LinkField({
       aria-label={label}
       onKeyDown={key}
       onBlur={leave}
-      className="w-70"
+      className="w-70 max-w-full"
     >
       <div className="flex items-center gap-1">
         <Toolbar.Input

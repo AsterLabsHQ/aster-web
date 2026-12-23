@@ -129,7 +129,10 @@ async function refusing(page: Page, book: string) {
       'This account has no active place in this organization. Ask an administrator.',
     ],
     ['limit', 'Too many attempts. Wait a few minutes, then try again.'],
-    ['offline', 'Couldn’t sign in. Check your connection, then try again.'],
+    [
+      'offline',
+      'Couldn’t sign in. Check your connection, or try again in a moment.',
+    ],
   ] as const) {
     await account(page).fill('maya.patel')
     await password(page).fill(word)
@@ -179,7 +182,7 @@ async function inviting(page: Page, book: string) {
   await password(page).fill('offline-password')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('alert')).toHaveText(
-    'Couldn’t set the password. Check your connection, then try again.',
+    'Couldn’t set the password. Check your connection, or try again in a moment.',
   )
   await expect(password(page)).toBeFocused()
 

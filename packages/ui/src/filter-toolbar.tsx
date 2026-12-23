@@ -398,6 +398,7 @@ export function FilterToolbar({
           title={currentChip ? chipName(currentChip) : current.label}
           anchor={fromMore ? first : undefined}
           finalFocus={fromMore && hidden === 0 ? first : undefined}
+          initialFocus={false}
           titleHidden
           side="bottom"
           align="start"

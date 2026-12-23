@@ -68,6 +68,7 @@ export function itemCardPayload(
     ownerLabel: detail.ownerLabel,
     ownerName: detail.owner.name,
     ownerId: detail.owner.memberId,
+    ownerSrc: detail.owner.src,
     ownerAgent: detail.owner.agent === true,
     estimateLabel: detail.estimateLabel,
     estimate: detail.estimate,

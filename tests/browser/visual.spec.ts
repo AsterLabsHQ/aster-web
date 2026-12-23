@@ -664,7 +664,7 @@ storyTest('component interactions', async ({ page, storybook }) => {
     await target.click({ position: { x: 1, y: 12 } })
   }
   for (const [story, role, last] of [
-    ['menu', 'menu', '删除事项'],
+    ['menu', 'menu', '删除工作项'],
     ['popover', 'dialog', '重置筛选'],
   ] as const) {
     for (const mode of ['initially-open', 'controlled-open']) {

@@ -71,6 +71,7 @@ export function PopoverContent({
   size: kind,
   anchor,
   finalFocus,
+  initialFocus,
   side,
   align,
   titleHidden,
@@ -84,6 +85,8 @@ export function PopoverContent({
 > & {
   anchor?: RefObject<HTMLButtonElement | null> | undefined
   finalFocus?: RefObject<HTMLButtonElement | null> | undefined
+  // The content takes the focus itself.
+  initialFocus?: false | undefined
 }) {
   const { host } = useScope()
   return (
@@ -97,7 +100,7 @@ export function PopoverContent({
       >
         <BasePopover.Popup
           finalFocus={finalFocus}
-          initialFocus={kind !== 'popover' ? false : undefined}
+          initialFocus={initialFocus}
           className={popupSurface({ kind })}
         >
           <BasePopover.Title className={popoverTitle({ titleHidden })}>

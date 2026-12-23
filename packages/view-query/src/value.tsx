@@ -46,7 +46,9 @@ function PeriodValue({ value }: { value: ValueProps }) {
   const { row, labels, label, closed, onChange } = value
   const period = row.period
   const [input, setInput] = useState(
-    period && period.kind !== 'calendar' ? String(period.days) : '',
+    period && period.kind !== 'calendar' && period.days > 0
+      ? String(period.days)
+      : '',
   )
   function change(key: string) {
     const selected = periods.find((p) => periodKey(p) === key)

@@ -112,12 +112,14 @@ export type TimelineBarOwner =
   | {
       readonly memberId: string
       readonly name: string
+      readonly src?: string | undefined
       readonly agent?: boolean | undefined
     }
   // Nobody owns the item. The name says so.
   | {
       readonly memberId?: undefined
       readonly name: string
+      readonly src?: undefined
       readonly agent?: undefined
     }
 
@@ -231,6 +233,7 @@ export type TimelineBar = {
 export type TimelineLaneHeader = {
   readonly memberId: string
   readonly name: string
+  readonly src?: string | undefined
   readonly agent?: boolean | undefined
   readonly stats: readonly string[]
   readonly statsSummary: string

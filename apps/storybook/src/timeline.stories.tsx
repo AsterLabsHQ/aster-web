@@ -1208,10 +1208,11 @@ function Fixture({
   }
   function replay(direction: 'undo' | 'redo') {
     if (proposal) return
-    const entry = direction === 'undo' ? history.undo() : history.redo()
-    if (!entry) return
-    showPlan(direction === 'undo' ? entry.before : entry.after)
-    setLayoutRevision((rev) => rev + 1)
+    void history.replay(direction, (entry) => {
+      showPlan(direction === 'undo' ? entry.before : entry.after)
+      setLayoutRevision((rev) => rev + 1)
+      return true
+    })
   }
   const { links, scheduledBar } = useScheduleRows(
     schedules,

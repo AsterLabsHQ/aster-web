@@ -133,7 +133,6 @@ export {
   GridHeader,
   GridHeaderLabel,
   GridCount,
-  GridOptions,
   GridBody,
   GridRow,
   GridSpacer,

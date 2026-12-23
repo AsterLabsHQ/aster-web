@@ -115,7 +115,7 @@ export const All: StoryObj<typeof meta> = {
     await expect(canvas.queryByRole('img')).toBeNull()
     for (const [follow, disabled, plain] of [
       ['Follow item', 'Locked action', 'Pin view'],
-      ['关注事项', '已锁定操作', '固定视图'],
+      ['关注工作项', '已锁定操作', '固定视图'],
     ] as const) {
       const toggle = canvas.getByRole('button', { name: follow })
       await expect(toggle).toHaveAccessibleName(follow)

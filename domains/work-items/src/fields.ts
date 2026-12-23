@@ -14,6 +14,14 @@ export function useViewFields({
   const once = { ...common, groupable: false }
   return [
     {
+      ...once,
+      filterable: false,
+      id: 'key',
+      label: t('gridId'),
+      icon: 'Hash',
+      type: { kind: 'text' },
+    },
+    {
       ...common,
       id: 'status',
       label: t('gridStatus'),

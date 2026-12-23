@@ -8,7 +8,7 @@ export type NavigableBar = {
   readonly end: CalendarDate
 }
 
-export type BarCursor = {
+type BarCursor = {
   readonly row: number
   readonly barId: string
 }

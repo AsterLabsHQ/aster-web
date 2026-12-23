@@ -54,21 +54,13 @@ export function useEditing({ save, state }: ViewContext['saves']) {
   function send(cells: GridCommit['cells']) {
     return save(cells.map(fieldOf), changesOf(cells))
   }
-  const [replaying, setReplaying] = useState(false)
-  async function replay(direction: 'undo' | 'redo') {
-    if (replaying) return
-    const cells = direction === 'undo' ? history.undo() : history.redo()
-    if (!cells) return
-    setReplaying(true)
-    // A step that cannot run now, or is refused, stays the next one.
-    const done =
-      cells.every((cell) => state(cell.rowId, cell.columnId) !== 'pending') &&
-      (await send(direction === 'undo' ? invertCells(cells) : cells))
-    if (!done) {
-      if (direction === 'undo') history.redo()
-      else history.undo()
-    }
-    setReplaying(false)
+  function replay(direction: 'undo' | 'redo') {
+    return history.replay(
+      direction,
+      (cells) =>
+        cells.every((cell) => state(cell.rowId, cell.columnId) !== 'pending') &&
+        send(direction === 'undo' ? invertCells(cells) : cells),
+    )
   }
   const common = {
     clearLabel: labels.clear,

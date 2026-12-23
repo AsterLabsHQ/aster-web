@@ -1,7 +1,13 @@
 import { ChevronRight } from '@aster/ui/icons'
 import { Button } from '@base-ui/react/button'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  Children,
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   currentPage,
   followLink,
@@ -90,10 +96,12 @@ export function SidebarSection({
         )}
       </div>
       <Folded.Provider value={open === false}>
-        {children ??
-          (open !== false && (
-            <p className="px-2 py-1 text-muted-foreground">{emptyText}</p>
-          ))}
+        {Children.toArray(children).length > 0
+          ? children
+          : open !== false &&
+            emptyText !== undefined && (
+              <p className="px-2 py-1 text-muted-foreground">{emptyText}</p>
+            )}
       </Folded.Provider>
     </section>
   )

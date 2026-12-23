@@ -441,7 +441,8 @@ try {
       await visit('about:blank')
       await visit(path)
       await page.locator('h1').waitFor()
-      assert.equal(await page.title(), mark(title))
+      // The title follows the page a moment later.
+      await page.waitForFunction((name) => document.title === name, mark(title))
       await check(title)
     }
     session = 200

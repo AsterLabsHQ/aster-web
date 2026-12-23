@@ -37,22 +37,34 @@ export function invertCells([
 export function createHistory<Entry>() {
   const entries: Entry[] = []
   let cursor = 0
+  // Entries that arrive during a step. They join once its answer is known.
+  let waiting: Entry[] | undefined
+  function add(entry: Entry) {
+    entries.splice(cursor, entries.length - cursor, entry)
+    if (entries.length > 100) entries.shift()
+    cursor = entries.length
+  }
   return {
     record(entry: Entry) {
-      entries.splice(cursor, entries.length - cursor, entry)
-      if (entries.length > 100) entries.shift()
-      cursor = entries.length
+      if (waiting) waiting.push(entry)
+      else add(entry)
     },
-    undo() {
-      if (cursor === 0) return undefined
-      cursor -= 1
-      return entries.at(cursor)
-    },
-    redo() {
-      if (cursor === entries.length) return undefined
-      const entry = entries.at(cursor)
-      cursor += 1
-      return entry
+    // Runs one step at a time. A step that is refused stays the next one.
+    async replay(
+      direction: 'undo' | 'redo',
+      run: (entry: Entry) => boolean | Promise<boolean>,
+    ) {
+      const index = direction === 'undo' ? cursor - 1 : cursor
+      const entry = index < 0 ? undefined : entries.at(index)
+      if (waiting || entry === undefined) return
+      const late: Entry[] = []
+      waiting = late
+      try {
+        if (await run(entry)) cursor += direction === 'undo' ? -1 : 1
+      } finally {
+        waiting = undefined
+        late.forEach(add)
+      }
     },
   }
 }

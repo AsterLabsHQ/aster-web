@@ -1510,6 +1510,9 @@ async function laneKeys(page: Page, book: string) {
   await expect(
     page.getByRole('button', { name: /^Eve /, expanded: true }),
   ).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await active(cell, /^WEB-17\b/)
+  await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowLeft')
   await expect(cell).toHaveCount(0)
   await page.keyboard.press('ArrowRight')

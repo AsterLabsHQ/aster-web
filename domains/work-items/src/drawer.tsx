@@ -28,6 +28,7 @@ import { useDateTexts } from './dates'
 import { WorkItemFields } from './drawer-fields'
 import { toPerson, usePersonOf } from './people'
 import { useTypeLabel } from './type-label'
+import { useViewLabels } from './view-labels'
 import type {
   WorkItemDetail,
   WorkItemsPageProps,
@@ -42,6 +43,7 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
   const { workflow, item } = detail
+  const { joinValues } = useViewLabels()
   const [chosen, setChosen] = useState(workflow.current)
   const [current, setCurrent] = useState(workflow.current)
   if (current !== workflow.current) {
@@ -59,7 +61,7 @@ function Workflow({ detail, page }: { detail: WorkItemDetail; page: Page }) {
       label={t('flowWorkflow')}
       value={chosen}
       onValueChange={setChosen}
-      follows={(names) => t('flowAfter', { names: names.join(', ') })}
+      follows={(names) => t('flowAfter', { names: joinValues(names) })}
     >
       <NodeCard
         level={3}
@@ -101,12 +103,14 @@ function Title({ detail, page }: { detail: WorkItemDetail; page: Page }) {
   const t = useMessages()
   const { id, title } = detail.item
   const error = page.saves.refusal(id, 'title')
+  const saving = page.saves.state(id, 'title') === 'pending'
   return (
     <ItemTitle
       label={t('gridTitle')}
       editLabel={t('itemsEditTitle')}
       requiredText={t('itemsTitleRequired')}
       error={error}
+      savingText={saving ? t('gridSaving') : undefined}
       onSave={(next) => {
         void page.saves.save(
           [{ id, field: 'title' }],

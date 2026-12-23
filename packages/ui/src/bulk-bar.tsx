@@ -243,6 +243,9 @@ export function BulkBar(value: Props) {
             <MenuParts
               label={moreLabel}
               trigger={moreLabel}
+              side="top"
+              align="end"
+              sideOffset={14}
               open={open && !busy && expanded}
               onOpenChange={setExpanded}
               returnToTrigger={open}
@@ -256,7 +259,9 @@ export function BulkBar(value: Props) {
               }
             >
               {normal.slice(count).map(item)}
-              {destructive.length > 0 && <MenuSeparator />}
+              {normal.length > count && destructive.length > 0 && (
+                <MenuSeparator />
+              )}
               {destructive.map(item)}
             </MenuParts>
           )}

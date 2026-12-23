@@ -270,7 +270,7 @@ export function ViewToolbar({
         label: labels.searchLabel,
         clearLabel: labels.searchClear,
         placeholder: labels.searchPlaceholder,
-        value: query.text,
+        value: current.text,
         onValueChange: changeText,
       }}
       trailing={trailing}

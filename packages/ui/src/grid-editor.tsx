@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  type CompositionEvent,
   type FocusEvent,
   type RefObject,
   type KeyboardEvent,
@@ -129,9 +130,9 @@ export function GridTextEditor({
     setComposing(true)
   }
 
-  function handleCompositionEnd() {
+  function handleCompositionEnd(event: CompositionEvent<HTMLInputElement>) {
     setComposing(false)
-    onValueChange(value, false)
+    onValueChange(event.currentTarget.value, false)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
