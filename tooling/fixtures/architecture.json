@@ -344,6 +344,7 @@
     "ARCH-EDGE import \"@aster/markdown\"": "^import \"mdast-util-from-markdown\""
   },
   "packages/ui/src/icons.tsx": {
+    "ARCH-NETWORK <div/>": "^<div inert/>",
     "ARCH-EDGE import {Bug} from \"lucide-react\"": "^import \"lucide-react/dynamic\""
   },
   "packages/platform/src/session.ts": {
@@ -515,6 +516,28 @@
       "^setTimeout(()=>{},400)"
     ]
   },
+  "packages/editor/src/after-pause.ts": {
+    "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
+      "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,300);return ()=>{^clearTimeout(0)}}",
+      "function afterPause(deliver:()=>void){^setTimeout(deliver,300)}",
+      "^requestAnimationFrame(()=>{})"
+    ]
+  },
+  "packages/editor/src/comment-composer.tsx": {
+    "ARCH-LOADER import(\"./composer-editor\")": "^import(\"./views\")",
+    "ARCH-EDGE import \"@aster/markdown\"": [
+      "^import \"@aster/i18n\"",
+      "^import \"@aster/transport\"",
+      "^import \"@aster/platform\""
+    ]
+  },
+  "packages/editor/src/dom.ts": {
+    "ARCH-NETWORK new DOMRect()": "new ^DOMParser()"
+  },
+  "packages/ui/src/composer-parts.tsx": {
+    "ARCH-NETWORK <div inert/>": "^<div title=\"x\"/>"
+  },
   "packages/grid/src/paste-status.ts": {
     "ARCH-NETWORK function afterPause(deliver:()=>void){const timer=setTimeout(deliver,300);return ()=>{clearTimeout(timer)}}": [
       "function afterPause(deliver:()=>void){const timer=^setTimeout(deliver,500);return ()=>{^clearTimeout(timer)}}",
@@ -627,6 +650,7 @@
     "ARCH-EDGE import \"@aster/ui/icons\"": "^import \"@aster/platform\""
   },
   "packages/markdown/src/index.ts": {
+    "ARCH-HEAVY import \"@aster/ui\"": "^import \"@tiptap/core\"",
     "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
     "ARCH-EDGE import \"@aster/ui\"": [
       "^import \"@aster/platform\"",

@@ -270,12 +270,16 @@ export type MentionProps = { readonly name: string; readonly agent: boolean }
 export function Mention({ name, agent }: MentionProps) {
   return (
     <span className="rounded-xs bg-selected box-decoration-clone px-1 font-medium text-selected-foreground">
-      {agent && (
-        <span className="mr-0.5 inline-block align-text-bottom">
-          <Bot size="sm" />
+      {agent ? (
+        <span className="whitespace-nowrap">
+          <span className="mr-0.5 inline-block align-text-bottom">
+            <Bot size="sm" />
+          </span>
+          <>@</>
         </span>
+      ) : (
+        <>@</>
       )}
-      <>@</>
       {name}
     </span>
   )

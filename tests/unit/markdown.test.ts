@@ -4,7 +4,6 @@ import {
   write,
   type Block,
   type Inline,
-  type ListItem,
 } from '../../packages/markdown/src/index'
 
 import {

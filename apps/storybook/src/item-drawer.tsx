@@ -1,7 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import { NodeFlow, type FlowNode } from '@aster/node-flow'
 import {
-  Avatar,
   Breadcrumb,
   Button,
   DetailDrawer,
@@ -22,17 +21,19 @@ import {
   Tabs,
   Tag,
   TypeIcon,
+  type ActivityEntry,
   type DetailDrawerProps,
 } from '@aster/ui'
 import {
-  CommentBox,
+  DrawerFooterBar,
   ItemPanel,
   ItemBody,
   ItemHeading,
   ItemSection,
   ItemSkeleton,
 } from '@aster/ui/foundations'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
+import { CommentFeed, CommentForm, type StoryComment } from './comments'
 import type { Hue } from './story-locale'
 
 type Props = Pick<
@@ -216,7 +217,7 @@ const initial = {
   active: 2,
   priority: 'high',
   following: false,
-  comments: [] as string[],
+  comments: [] as readonly StoryComment[],
   draft: '',
 }
 type Item = typeof initial
@@ -234,14 +235,40 @@ export function ItemDrawer({
   const [width, setWidth] = useState<number>()
   const [items, setItems] = useState(new Map<string, Item>())
   const item = items.get(record) ?? initial
-  function update(patch: Partial<Item>) {
-    setItems(new Map(items).set(record, { ...item, ...patch }))
+  // The composer hands over its last text while another item opens.
+  function update(change: (item: Item) => Partial<Item>) {
+    setItems((all) => {
+      const old = all.get(record) ?? initial
+      return new Map(all).set(record, { ...old, ...change(old) })
+    })
+  }
+  const started: ActivityEntry = {
+    kind: 'change',
+    id: 'started',
+    icon: 'RefreshCw',
+    actor: { kind: 'member', memberId: 'maya', name: t('gridPersonA') },
+    text: t('drawerActivity'),
+    time: { text: t('activityYesterday'), full: t('activityFull7') },
+  }
+  function feed(before: readonly ActivityEntry[]) {
+    return (
+      <CommentFeed
+        before={before}
+        comments={item.comments}
+        onChange={(id, text) => {
+          update(({ comments }) => ({
+            comments: comments.map((one) =>
+              one.id === id ? { id, text, edited: true } : one,
+            ),
+          }))
+        }}
+      />
+    )
   }
   const [selection, setSelection] = useState<{ record: string; node: string }>()
   const select = (node: string) => {
     setSelection({ record, node })
   }
-  const [posted, setPosted] = useState<object>()
   const [section, setSection] = useState<{
     record: string
     value: string | null
@@ -278,7 +305,7 @@ export function ItemDrawer({
               label={t('iconButtonFollow')}
               pressed={item.following}
               onClick={() => {
-                update({ following: !item.following })
+                update(({ following }) => ({ following: !following }))
               }}
             />
             <Menu
@@ -311,34 +338,24 @@ export function ItemDrawer({
       }
       footer={
         !pending && (
-          <CommentBox
-            avatar={<Avatar memberId="leo" name={t('gridPersonB')} />}
-            send={
-              <IconButton
-                icon="ArrowUp"
-                label={t('drawerSend')}
-                disabled={!item.draft.trim()}
-                onClick={() => {
-                  update({
-                    comments: [...item.comments, item.draft],
-                    draft: '',
-                  })
-                  setSection({ record, value: 'comments' })
-                  setPosted({})
-                }}
-              />
-            }
-            input={{
-              label: t('drawerPrompt'),
-              labelHidden: true,
-              placeholder: t('drawerPrompt'),
-              focusRequest: posted,
-              value: item.draft,
-              onChange: (draft) => {
-                update({ draft })
-              },
-            }}
-          />
+          <DrawerFooterBar>
+            <CommentForm
+              key={record}
+              text={item.draft}
+              onTextChange={(draft) => {
+                update(() => ({ draft }))
+              }}
+              onSend={({ text }) => {
+                update(({ comments }) => ({
+                  comments: [
+                    ...comments,
+                    { id: String(comments.length), text, edited: false },
+                  ],
+                }))
+                setSection({ record, value: 'comments' })
+              }}
+            />
+          </DrawerFooterBar>
         )
       }
     >
@@ -377,7 +394,7 @@ export function ItemDrawer({
                 }
                 select={select}
                 complete={() => {
-                  update({ active: item.active + 1 })
+                  update(({ active }) => ({ active: active + 1 }))
                   setSelection(undefined)
                 }}
               />
@@ -399,23 +416,15 @@ export function ItemDrawer({
                     milestone={milestone}
                     priority={item.priority}
                     change={(priority) => {
-                      update({ priority })
+                      update(() => ({ priority }))
                     }}
                   />
                 </TabPanel>
-                <TabPanel value="activity">
-                  <ItemPanel>{t('drawerActivity')}</ItemPanel>
+                <TabPanel value="activity" focusable={false}>
+                  <ItemPanel>{feed([started])}</ItemPanel>
                 </TabPanel>
-                <TabPanel value="comments">
-                  <ItemPanel>
-                    {item.comments.length
-                      ? item.comments.map((text, i) => (
-                          <Fragment key={String(i)}>
-                            <p>{text}</p>
-                          </Fragment>
-                        ))
-                      : t('drawerEmpty')}
-                  </ItemPanel>
+                <TabPanel value="comments" focusable={false}>
+                  <ItemPanel>{feed([])}</ItemPanel>
                 </TabPanel>
               </Tabs>
             </>

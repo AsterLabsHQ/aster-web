@@ -105,7 +105,8 @@ function plain(inlines: readonly Inline[]): string {
     .join('')
 }
 
-function linked(url: string) {
+// Whether the feed shows this address as a link.
+export function linked(url: string) {
   return !unseen.test(url) && (page.test(url) || mail.test(url))
 }
 

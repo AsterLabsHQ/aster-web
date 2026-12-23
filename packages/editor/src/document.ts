@@ -112,9 +112,7 @@ function leaf(node: JSONContent): Inline[] {
 }
 
 function same(one: Mark, other: Mark) {
-  return (
-    one.type === other.type && one.attrs?.['href'] === other.attrs?.['href']
-  )
+  return one.type === other.type && one.attrs?.href === other.attrs?.href
 }
 
 // The editor keeps marks side by side. The mark that reaches furthest goes
@@ -146,10 +144,7 @@ function inlines(
   const children = inlines(nodes.slice(0, end), [...done, mark])
   const rest = inlines(nodes.slice(end), done)
   if (mark.type === 'link')
-    return [
-      { kind: 'link', href: String(mark.attrs?.['href']), children },
-      ...rest,
-    ]
+    return [{ kind: 'link', href: String(mark.attrs?.href), children }, ...rest]
   return [{ kind: marks[mark.type as keyof typeof marks], children }, ...rest]
 }
 
@@ -161,7 +156,7 @@ function blocks(nodes: readonly JSONContent[] = []): Block[] {
         return { kind: 'quote', children: blocks(content) }
       case 'codeBlock': {
         const text = content?.map((one) => one.text).join('') ?? ''
-        const language: unknown = node.attrs?.['language']
+        const language: unknown = node.attrs?.language
         return typeof language === 'string'
           ? { kind: 'code', language, text }
           : { kind: 'code', text }
@@ -169,14 +164,15 @@ function blocks(nodes: readonly JSONContent[] = []): Block[] {
       case 'orderedList':
         return {
           kind: 'list',
-          start: Number(node.attrs?.['start'] ?? 1),
+          start: Number(node.attrs?.start ?? 1),
           items: items(content),
         }
       case 'bulletList':
       case 'taskList':
         return { kind: 'list', items: items(content) }
       case 'kept':
-        return node.attrs?.['block'] as Block
+        return node.attrs?.block as Block
+      case undefined:
       default:
         return { kind: 'paragraph', children: inlines(content ?? []) }
     }
@@ -186,7 +182,7 @@ function blocks(nodes: readonly JSONContent[] = []): Block[] {
 function items(nodes: readonly JSONContent[] = []): ListItem[] {
   return nodes.map(({ type, attrs, content }) =>
     type === 'taskItem'
-      ? { checked: attrs?.['checked'] === true, children: blocks(content) }
+      ? { checked: attrs?.checked === true, children: blocks(content) }
       : { children: blocks(content) },
   )
 }

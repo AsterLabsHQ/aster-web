@@ -23,6 +23,7 @@ const adapters = new Map([
   ],
 
   ['packages/ui/src/choice-search.ts', ['AbortController']],
+  ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/index.ts', ['AbortController']],
   ['apps/storybook/src/foundation.stories.tsx', ['getComputedStyle']],
 ])
@@ -576,6 +577,7 @@ function schedulerGlobals(file, program, { global, direct }) {
   const board = file === 'packages/ui/src/board-drag.ts'
   const shortDelay =
     file === 'packages/grid/src/paste-status.ts' ||
+    file === 'packages/editor/src/after-pause.ts' ||
     file === 'packages/ui/src/use-delayed-value.ts'
   if (
     !frame &&
@@ -1099,6 +1101,8 @@ export function capabilities(source, owner, receivers) {
     if (tag === undefined) return name !== 'as' && name !== 'asChild'
     if (name === 'lang' && owner === 'storybook') return true
     if (ui && (name === 'translate' || uiHandlers.has(name))) return true
+    if (tag === 'div' && name === 'inert')
+      return source.file === 'packages/ui/src/composer-parts.tsx'
     if (ui && tag === 'table' && name === 'onFocus') return true
     if (ui && tag === 'div' && name === 'onScrollCapture') return true
     if (ui && name === 'tabIndex')

@@ -144,6 +144,15 @@
     "I18N-LITERAL <polygon points='0,0 7,3.5 0,7'/>": "<Other points=^'0,0 7,3.5 0,7'/>",
     "I18N-LITERAL <path strokeDasharray={broken?'4 3':undefined}/>": "<path strokeDasharray={broken?^'Save':undefined}/>"
   },
+  "packages/ui/src/composer-parts.tsx": {
+    "I18N-LITERAL <Floating kind='bar'/>": [
+      "<Floating kind=^'Save'/>",
+      "<Floating label=^'bar'/>"
+    ],
+    "I18N-LITERAL <P.Positioner side={above?'top':'bottom'}/>": "<P.Positioner side={above?^'top':^'Save'}/>",
+    "I18N-LITERAL <T.Input placeholder='https://'/>": "<T.Input placeholder=^'Search'/>",
+    "I18N-LITERAL <div ref={field} aria-labelledby={'a'}/>": "<div ref={field} aria-label=^'a'/>"
+  },
   "packages/ui/src/toast.tsx": {
     "prefix": "import {Toast as T} from '@base-ui/react/toast';import {IconButton as B} from './icon-button';\n",
     "I18N-LITERAL <T.Root swipeDirection='left'/>": [

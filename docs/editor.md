@@ -7,7 +7,7 @@ People write comments in the composer at the end of the detail drawer, and corre
 - **What you see is the comment.** The text in the editor looks like the comment in the feed: same size, same parts. There is no preview and no Markdown mode. Typing Markdown formats at once.
 - **Quiet at rest.** One line with an avatar and a send button. Formats show only for selected text.
 - **No text is ever lost.** Not when the item changes, not when sending fails, not when somebody presses `Escape`. What the editor cannot edit, such as a table of an agent, stays as it is.
-- **Pages that only show comments load no editor.** It loads when the drawer has opened. A press before that is remembered.
+- **Pages that only show comments load no editor.** It loads when the composer is shown. A press before that is remembered.
 - **The caller owns requests and drafts.** The editor knows neither the server nor the item.
 
 ## Interface
@@ -43,7 +43,7 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 
 ## Layout
 
-- **At rest:** the avatar of 24 px, a frame in `input` with `rounded-md` on `card`, and the send button inside the frame at its end. The frame is 36 px high. The placeholder stands in `muted-foreground`.
+- **At rest:** the avatar of 24 px, a frame in `input` with `rounded-md` on `card`, and the send button inside the frame at its end. The frame is 36 px high. The placeholder stands in `placeholder`.
 - **With text:** the frame grows up to 240 px, then the text scrolls inside. The send button stays at the lower end.
 - **Focus:** the frame has the focus ring of a text field.
 - **Text:** `text-body-lg` and the parts of `text-parts.tsx`, with the same distances as in the feed. A block that cannot be edited stands on `sunken` as a whole and can be selected and removed, but not changed.
@@ -52,7 +52,7 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 ## Writing
 
 - **Formats:** bold, italic, strike, code, link, list, numbered list, task list, quote and code block. There are no headings, tables or pictures to insert.
-- **The bar** appears above selected text, 8 px away, with a button for each format that fits there. The pressed ones are marked. It never covers the selection, stays inside the drawer, and goes away with the selection. `Alt+F10` moves the focus into it, the arrows move inside, and `Escape` goes back to the text. It follows the APG toolbar pattern.
+- **The bar** appears above selected text, 10 px away, with a button for each format that fits there. The pressed ones are marked. It never covers the selection, stays inside the drawer, and goes away with the selection. `Alt+F10` moves the focus into it, the arrows move inside, and `Escape` goes back to the text. It follows the APG toolbar pattern.
 - **Links:** `Ctrl+K` or `⌘+K` opens one field in place of the bar. `Enter` sets the link, an empty field removes it. An address without `https://` gets it. An address that the feed would not link is refused with a reason. Pasting an address over selected text links the text.
 - **Pasting** keeps the formats above and drops everything else. Pasted Markdown is read as Markdown, except in a code block.
 - **Keys:** `Enter` starts a paragraph or a list item, `Shift+Enter` a line. `Ctrl+Enter` or `⌘+Enter` sends. `Tab` moves a list item in and `Shift+Tab` out. Outside of a list `Tab` leaves the editor, so nobody is caught in it.
@@ -77,13 +77,13 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 
 ## Loading
 
-`CommentComposer` in `@aster/editor` is small and draws the state at rest: a button that looks like the empty frame. It loads the editor with `import()` once the browser is idle, and at once when it is pressed or when there is a draft. A press during loading is remembered: the send button shows a spinner, and the editor takes the focus when it is there. There is only one place to write, and it is the editor.
+`CommentComposer` in `@aster/editor` is small and draws the state at rest: a button that looks like the empty frame. It loads the editor with `import()` as soon as it is shown. A press during loading is remembered: the send button shows a spinner, and the editor takes the focus when it is there. There is only one place to write, and it is the editor.
 
 When loading fails, the note says so and offers to try again. The draft is with the caller, so nothing is lost.
 
 ## Stories and tests
 
-- **Story `UI/Comment composer`:** `Rest`, `Written` with every format, `Mentions` with the open list, `Selection` with the bar, `Correction`, `Limit`, and `Feed`, where a person can send, correct and lose nothing. The drawer story uses it in place of its placeholder.
-- **Unit tests:** each random tree of the Markdown tests goes through the document of the editor and comes back unchanged. A table of pasted HTML. The position rules of `@`.
+- **Story `UI/Comment composer`:** `Rest`, `Written` with every format, `Selected` with the bar, `Limit`, and `Feed`, where a person can send, correct and lose nothing. The drawer story keeps a draft for each item.
+- **Unit tests:** each random tree of the Markdown tests goes through the document of the editor and comes back unchanged. The rules of `@`, the order of the list, addresses, bytes and pasted text.
 - **Browser flows** in three engines: typing Markdown, every key above, the list and the bar by keyboard, sending while composing, a press before the editor has loaded, a failed load and another try, and a table of an agent that survives a correction.
-- **Pictures** in both themes: each story at 480 px, `Written` and `Mentions` at 320 px.
+- **Pictures** in both themes: each story at 480 px, the open list, the bar, the link field and a correction, and one at 320 px.

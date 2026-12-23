@@ -45,7 +45,7 @@ function keys(en, zh) {
   return names.length
 }
 const metadata = new Set(
-  'className role aria-hidden aria-orientation aria-sort aria-activedescendant aria-describedby id htmlFor autoComplete testId'.split(
+  'className role aria-hidden aria-orientation aria-sort aria-activedescendant aria-describedby aria-labelledby id htmlFor autoComplete testId ref'.split(
     ' ',
   ),
 )
@@ -105,6 +105,37 @@ const privateProps = new Map([
   ['packages/ui/src/type-icon.tsx', ['Glyph', 'size']],
   ['apps/web/src/router.tsx', ['Failure', 'messageKey']],
 ])
+// Props that take one of a few values, which nobody reads.
+const closedProps = new Map([
+  [
+    'packages/editor/src/comment-composer.tsx',
+    { 'ComposerNote.tone': ['problem'] },
+  ],
+  [
+    'packages/editor/src/composer-editor.tsx',
+    { 'ComposerNote.tone': ['quiet', 'problem'] },
+  ],
+  [
+    'packages/ui/src/composer-parts.tsx',
+    {
+      'Floating.kind': ['bar', 'mentions'],
+      'Positioner.side': ['top', 'bottom'],
+      'Positioner.align': ['start', 'center'],
+      'IconButton.icon': ['Check'],
+      'Input.placeholder': ['https://'],
+    },
+  ],
+])
+function closed(file, tag, name, value) {
+  const props = closedProps.get(file) ?? {}
+  const key = (tag.property?.name ?? tag.name) + '.' + name
+  if (!Object.hasOwn(props, key)) return false
+  const values =
+    value?.type === 'ConditionalExpression'
+      ? [value.consequent, value.alternate]
+      : [value]
+  return values.every((n) => props[key].includes(n?.value))
+}
 function literals(file, text) {
   const story = file.startsWith('apps/storybook/')
   const ui = file.startsWith('packages/ui/src/')
@@ -259,6 +290,7 @@ function literals(file, text) {
     }
     if (story || metadata.has(name) || /^data-/.test(name)) return
     const tag = opening.name
+    if (closed(file, tag, name, n)) return
     if (
       file === 'packages/ui/src/timeline-links.tsx' &&
       tag.type === 'JSXIdentifier' &&
@@ -654,7 +686,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 167, literals)
+checkPairs('messages', 172, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

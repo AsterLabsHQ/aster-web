@@ -118,6 +118,19 @@ function Blocks({
   ))
 }
 
+// For a caller that already holds the tree, such as the editor.
+export function MarkdownBlocks({
+  blocks,
+  mention,
+  labels,
+}: Omit<MarkdownTextProps, 'text'> & { readonly blocks: readonly Block[] }) {
+  return (
+    <TextBody>
+      <Blocks list={blocks} mention={mention} labels={labels} />
+    </TextBody>
+  )
+}
+
 export function MarkdownText({ text, mention, labels }: MarkdownTextProps) {
   // The tree goes to a component of its own, so the compiler keeps it while
   // only `mention` or `labels` change.

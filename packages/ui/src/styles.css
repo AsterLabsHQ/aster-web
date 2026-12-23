@@ -39,6 +39,150 @@
   ul[data-text-list] > li[data-text-task] {
     list-style-type: '';
   }
+  /* The text of the editor looks like the text of `text-parts.tsx`. */
+  [data-composer-text],
+  [data-composer-placeholder] {
+    padding: calc(1.5 * var(--spacing)) calc(3 * var(--spacing));
+  }
+  [data-composer-text] {
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    font-variant-ligatures: none;
+    outline-style: none;
+  }
+  [data-composer-frame]:has([data-composer-text]:focus) {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
+  [data-composer-text] {
+    > * + *,
+    blockquote > * + * {
+      margin-top: calc(2 * var(--spacing));
+    }
+    li + li,
+    li > * + *,
+    li > div > * + * {
+      margin-top: var(--spacing);
+    }
+    strong {
+      font-weight: 600;
+    }
+    a {
+      color: var(--link);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    code {
+      border-radius: var(--aster-radius-xs);
+      background-color: var(--sunken);
+      padding: calc(0.5 * var(--spacing)) var(--spacing);
+      font-family: var(--font-mono);
+      font-size: var(--aster-text-caption);
+      line-height: var(--aster-line-caption);
+    }
+    pre {
+      overflow-x: auto;
+      border-radius: var(--aster-radius-sm);
+      background-color: var(--sunken);
+      padding: calc(2 * var(--spacing)) calc(3 * var(--spacing));
+      white-space: pre;
+      font-size: var(--aster-text-caption);
+      line-height: var(--aster-line-caption);
+      scrollbar-width: thin;
+    }
+    pre code {
+      background-color: transparent;
+      padding: 0;
+    }
+    blockquote {
+      border-inline-start: 2px solid var(--border);
+      padding-inline-start: calc(3 * var(--spacing));
+      color: var(--muted-foreground);
+    }
+    ul:not([data-type='taskList']),
+    ol {
+      padding-inline-start: calc(5 * var(--spacing));
+    }
+    ul:not([data-type='taskList']) {
+      list-style: disc;
+    }
+    ol {
+      list-style: decimal;
+    }
+    li::marker {
+      color: var(--muted-foreground);
+    }
+    ul[data-type='taskList'] > li {
+      display: flex;
+      gap: calc(2 * var(--spacing));
+    }
+    ul[data-type='taskList'] > li > div {
+      flex: 1;
+      min-width: 0;
+      margin-top: 0;
+    }
+    ul[data-type='taskList'] > li > label {
+      position: relative;
+      flex-shrink: 0;
+      height: calc(3.5 * var(--spacing));
+      margin-top: var(--spacing);
+      user-select: none;
+    }
+    input[type='checkbox'] {
+      display: block;
+      width: calc(3.5 * var(--spacing));
+      height: calc(3.5 * var(--spacing));
+      appearance: none;
+      cursor: pointer;
+      border: 1px solid var(--input);
+      border-radius: var(--aster-radius-xs);
+      background-color: var(--card);
+    }
+    input[type='checkbox']:checked {
+      border-color: var(--primary);
+      background-color: var(--primary);
+    }
+    /* The shape of the check glyph. */
+    ul[data-type='taskList'] > li > label:has(:checked)::after {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      background-color: var(--primary-foreground);
+      clip-path: polygon(12% 52%, 20% 44%, 38% 62%, 80% 20%, 88% 28%, 38% 78%);
+      pointer-events: none;
+    }
+    .composer-selection {
+      background-color: var(--selected);
+    }
+    [data-composer-kept] {
+      border-radius: var(--aster-radius-sm);
+      cursor: default;
+      white-space: normal;
+    }
+    .ProseMirror-selectednode[data-composer-kept],
+    .ProseMirror-selectednode [data-composer-kept] {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    .ProseMirror-gapcursor {
+      position: relative;
+      display: none;
+      pointer-events: none;
+    }
+    .ProseMirror-gapcursor::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      width: calc(5 * var(--spacing));
+      border-top: 1px solid currentColor;
+    }
+    &:focus .ProseMirror-gapcursor {
+      display: block;
+    }
+    .ProseMirror-hideselection *::selection {
+      background: transparent;
+    }
+  }
   [data-activity-feed] {
     overflow-anchor: none;
   }

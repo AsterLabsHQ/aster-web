@@ -2,7 +2,7 @@ import type { Block, Inline, ListItem } from '../../packages/markdown/src/index'
 
 export const UUID_A = '00000000-0000-4000-8000-000000000001'
 export const UUID_B = '123e4567-e89b-42d3-a456-426614174000'
-export const UUID_C = 'abcdef01-2345-4678-9abc-def012345678'
+const UUID_C = 'abcdef01-2345-4678-9abc-def012345678'
 
 export const text = (value: string): Inline => ({ kind: 'text', text: value })
 export const codeInline = (value: string): Inline => ({

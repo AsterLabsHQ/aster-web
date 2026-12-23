@@ -16,7 +16,6 @@
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "@tiptap/starter-kit": "catalog:",
-    "@tiptap/suggestion": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   }

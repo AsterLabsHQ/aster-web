@@ -1,2 +1,8 @@
-export { fromDocument, toDocument } from './document'
-export { schema } from './schema'
+export { CommentComposer } from './comment-composer'
+export type {
+  CommentComposerProps,
+  ComposerFormatId,
+  ComposerLabels,
+  ComposerMessage,
+  MentionCandidate,
+} from './types'

@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { MenuParts } from './menu'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { cva } from 'class-variance-authority'
 import {
   avatarTints,
@@ -17,7 +17,6 @@ import {
 import { colorReference } from '@aster/tokens/reference'
 import * as Glyphs from '@aster/ui/icons'
 import { cn } from './cn'
-import { InputControl } from './controls'
 import { SectionTitle } from './block'
 import { Box } from './layout'
 import { Skeleton } from './skeleton'
@@ -161,26 +160,6 @@ export function ItemSection({
     </section>
   )
 }
-export function CommentBox({
-  avatar,
-  input,
-  send,
-}: {
-  avatar: ReactNode
-  input: ComponentProps<typeof InputControl>['input']
-  send: ReactNode
-}) {
-  return (
-    <div className="flex items-center gap-3 px-5 py-4">
-      {avatar}
-      <div className="min-w-0 grow">
-        <InputControl input={input} />
-      </div>
-      {send}
-    </div>
-  )
-}
-
 function roleReference(
   theme: Theme,
 ): Record<Color, { value: string; alias: string }> {

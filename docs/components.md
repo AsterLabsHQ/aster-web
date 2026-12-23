@@ -68,26 +68,26 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                                | Purpose                                                                                   | Status  |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `MetricCard`                             | Label plus metric value, optional risk tone                                               | done    |
-| `Block`                                  | Card with title, actions and body, for workbenches and space home                         | done    |
-| `ViewToolbar` (`@aster/view-query`)      | [Filter panel, groups, chips and search](view-query.md)                                   | done    |
-| `FilterChip`, `SearchField`              | Removable filter button and debounced search input                                        | done    |
-| Sort and group controls, `ReorderList`   | Order and group results                                                                   | done    |
-| `EmptyState`                             | Empty view with art, text and action                                                      | done    |
-| `Field`, `FieldList`                     | Label column and inline-editable value                                                    | done    |
-| `@aster/grid` and grid parts             | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done    |
-| `SplitPane`, `SplitPaneMenu`             | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done    |
-| `@aster/timeline` and timeline parts     | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done    |
-| `NodeFlow` (`@aster/node-flow`)          | [Workflow graph and selection](node-flow.md)                                              | done    |
-| `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done    |
-| `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done    |
-| `ActivityFeed`                           | [Activity of a work item](activity.md) with comments, changes and groups                  | done    |
-| `MarkdownText`                           | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done    |
-| `CommentComposer`                        | Comment composer                                                                          | batch 4 |
-| `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done    |
-| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done    |
+| Component                                | Purpose                                                                                   | Status |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
+| `MetricCard`                             | Label plus metric value, optional risk tone                                               | done   |
+| `Block`                                  | Card with title, actions and body, for workbenches and space home                         | done   |
+| `ViewToolbar` (`@aster/view-query`)      | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
+| `FilterChip`, `SearchField`              | Removable filter button and debounced search input                                        | done   |
+| Sort and group controls, `ReorderList`   | Order and group results                                                                   | done   |
+| `EmptyState`                             | Empty view with art, text and action                                                      | done   |
+| `Field`, `FieldList`                     | Label column and inline-editable value                                                    | done   |
+| `@aster/grid` and grid parts             | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done   |
+| `SplitPane`, `SplitPaneMenu`             | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done   |
+| `@aster/timeline` and timeline parts     | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done   |
+| `NodeFlow` (`@aster/node-flow`)          | [Workflow graph and selection](node-flow.md)                                              | done   |
+| `NodeCard`, `NodeOwners`                 | Actions, fields and confirmations                                                         | done   |
+| `Board` (`@aster/board`) and board parts | [Reading, selecting and moving cards](board.md)                                           | done   |
+| `ActivityFeed`                           | [Activity of a work item](activity.md) with comments, changes and groups                  | done   |
+| `MarkdownText`                           | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done   |
+| `CommentComposer` (`@aster/editor`)      | [Writes and corrects a comment](editor.md), with formats, links and mentions              | done   |
+| `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done   |
+| `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done   |
 
 ### View filters
 
@@ -185,6 +185,12 @@ See [the activity contract](activity.md) for props and states. UI/Activity shows
 Show the text of a comment with `MarkdownText` from `@aster/markdown`, for example as the `body` of an `ActivityComment`. Pass the text as it is stored, `mention` to look up a member by id, and the localized `labels`. The text can come from anybody: it never becomes HTML and loads nothing. `parse` and `write` give the editor the same tree and turn it back into Markdown.
 
 The parts with colors, such as `CodeBlock`, `TextTable` and `Mention`, live in `packages/ui/src/text-parts.tsx`. See [the contract](markdown.md) for the dialect and the limits. UI/Markdown text shows a report of an agent, all blocks, and hostile text.
+
+### Comment composer
+
+Put `CommentComposer` from `@aster/editor` in the footer of a detail drawer, and into the `body` of an `ActivityComment` while a person corrects it. Keep the draft with its item and pass the id of the item as `key`. `candidates` are the members and agents that a comment may name. The entry is small and loads Tiptap when it is shown.
+
+Its frame, bar, link field and list of people live in `packages/ui/src/composer-parts.tsx`. See [the contract](editor.md) for the keys and the limits. UI/Comment composer shows it at rest, with every format, at the limit, and in a feed.
 
 ### Board
 

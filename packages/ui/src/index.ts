@@ -334,3 +334,16 @@ export {
   type MentionProps,
   type TextTableProps,
 } from './text-parts'
+export {
+  ComposerBar,
+  ComposerFrame,
+  ComposerKept,
+  ComposerLayout,
+  ComposerLinkField,
+  ComposerNote,
+  ComposerPeople,
+  ComposerStart,
+  type ComposerAnchor,
+  type ComposerFormat,
+  type ComposerPerson,
+} from './composer-parts'

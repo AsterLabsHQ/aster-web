@@ -160,6 +160,7 @@ export function classes(
         'search-select',
         'popover',
         'board-parts',
+        'composer-parts',
         'space-switcher',
       ],
     ],

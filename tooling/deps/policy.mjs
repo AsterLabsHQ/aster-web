@@ -37,6 +37,7 @@ const matrix = {
     '@aster/node-flow',
     '@aster/view-query',
     '@aster/markdown',
+    '@aster/editor',
     '@aster/ui/foundations',
     '@aster/ui/styles.css',
     'storybook/test',
@@ -45,7 +46,13 @@ const matrix = {
     'react-dom',
     'axe-core',
   ],
-  domain: [...ui, ...foundations, '@aster/view-query', '@aster/markdown'],
+  domain: [
+    ...ui,
+    ...foundations,
+    '@aster/view-query',
+    '@aster/markdown',
+    '@aster/editor',
+  ],
   'node-flow': ['react', '@aster/ui', '@aster/tokens'],
   'view-query': ['react', '@aster/ui', '@aster/ui/icons'],
   markdown: [
@@ -57,6 +64,20 @@ const matrix = {
     'micromark-extension-gfm',
     'micromark-extension-cjk-friendly',
     'micromark-extension-cjk-friendly-gfm-strikethrough',
+  ],
+  editor: [
+    'react',
+    '@aster/ui',
+    '@aster/markdown',
+    '@tiptap/core',
+    '@tiptap/extension-code',
+    '@tiptap/extension-list',
+    '@tiptap/extensions',
+    '@tiptap/pm/model',
+    '@tiptap/pm/state',
+    '@tiptap/pm/view',
+    '@tiptap/react',
+    '@tiptap/starter-kit',
   ],
   data: ['@aster/platform', '@tanstack/react-query'],
   platform: ['@tanstack/react-query', 'zod', 'react'],
@@ -88,7 +109,10 @@ const matrix = {
   fields: model,
   'view-model': model,
 }
-const loaders = new Map([['apps/web/src/router.tsx', ['./home', './home.tsx']]])
+const loaders = new Map([
+  ['apps/web/src/router.tsx', ['./home', './home.tsx']],
+  ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
+])
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],

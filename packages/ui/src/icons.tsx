@@ -48,6 +48,14 @@ import {
   GripVertical as LucideGripVertical,
   User as LucideUser,
   Hash as LucideHash,
+  Bold as LucideBold,
+  Italic as LucideItalic,
+  Strikethrough as LucideStrikethrough,
+  Code as LucideCode,
+  List as LucideList,
+  ListOrdered as LucideListOrdered,
+  TextQuote as LucideTextQuote,
+  SquareCode as LucideSquareCode,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -123,6 +131,14 @@ export const TriangleAlert = icon(LucideTriangleAlert)
 export const GripVertical = icon(LucideGripVertical)
 export const User = icon(LucideUser)
 export const Hash = icon(LucideHash)
+export const Bold = icon(LucideBold)
+export const Italic = icon(LucideItalic)
+export const Strikethrough = icon(LucideStrikethrough)
+export const Code = icon(LucideCode)
+export const List = icon(LucideList)
+export const ListOrdered = icon(LucideListOrdered)
+export const TextQuote = icon(LucideTextQuote)
+export const SquareCode = icon(LucideSquareCode)
 
 export type IconName =
   | 'Inbox'
@@ -173,3 +189,11 @@ export type IconName =
   | 'GripVertical'
   | 'User'
   | 'Hash'
+  | 'Bold'
+  | 'Italic'
+  | 'Strikethrough'
+  | 'Code'
+  | 'List'
+  | 'ListOrdered'
+  | 'TextQuote'
+  | 'SquareCode'
