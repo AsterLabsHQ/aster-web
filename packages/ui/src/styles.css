@@ -888,6 +888,25 @@
     }
   }
 
+  /* The panes and what stays in view beside them share one height. */
+  [data-chart-height] {
+    height: calc(120 * theme(--spacing));
+  }
+  [data-chart-fill] {
+    height: 100%;
+    [data-chart-body] {
+      flex: 1;
+      min-height: 0;
+    }
+    [data-timeline-scroll] {
+      flex: 1;
+      min-height: 0;
+      container-type: size;
+    }
+    [data-timeline-scroll] [data-chart-height] {
+      height: 100cqh;
+    }
+  }
   [data-chart-frame][data-pane-focused] [data-lane-header][data-active] {
     @apply bg-table-row-selected;
   }

@@ -15,6 +15,7 @@
     "@aster/timeline": "workspace:*",
     "@aster/ui": "workspace:*",
     "@aster/view-query": "workspace:*",
+    "@aster/work-items": "workspace:*",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-vitest": "catalog:",
     "@storybook/react-vite": "catalog:",

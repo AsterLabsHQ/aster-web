@@ -358,8 +358,8 @@ it('serves exact independent board windows in field order with empty statuses', 
   } as const
   const result = boardResult(source, query, context)
   expect(result.columns).toEqual([
-    { id: 'done', title: 'Done', count: 1 },
-    { id: 'active', title: 'Active', count: 2 },
+    { id: 'done', title: 'Done', blank: false, count: 1 },
+    { id: 'active', title: 'Active', blank: false, count: 2 },
   ])
   const active = { columnId: 'active' }
   const done = { columnId: 'done' }
@@ -402,8 +402,20 @@ it('serves exact independent board windows in field order with empty statuses', 
     ['Ben', 1],
   ])
   expect(owners.lanes).toEqual([
-    { id: 'done', title: 'Done', count: 1, counts: new Map([['leo', 1]]) },
-    { id: 'active', title: 'Active', count: 2, counts: new Map([['maya', 2]]) },
+    {
+      id: 'done',
+      title: 'Done',
+      blank: false,
+      count: 1,
+      counts: new Map([['leo', 1]]),
+    },
+    {
+      id: 'active',
+      title: 'Active',
+      blank: false,
+      count: 2,
+      counts: new Map([['maya', 2]]),
+    },
   ])
   const list = { columnId: 'maya', laneId: 'active' }
   expect(owners.read(list, 0, 1).map((row) => row.id)).toEqual(['4'])

@@ -25,6 +25,7 @@ export type FieldProps = {
   status?:
     | { readonly kind: 'saving'; readonly label: string }
     | { readonly kind: 'error'; readonly text: string }
+    | undefined
   edit?: {
     readonly label: string
     readonly editing: boolean

@@ -17,9 +17,7 @@ import {
 import { colorReference } from '@aster/tokens/reference'
 import * as Glyphs from '@aster/ui/icons'
 import { cn } from './cn'
-import { SectionTitle } from './block'
 import { Box } from './layout'
-import { Skeleton } from './skeleton'
 
 export { optionHues }
 
@@ -50,116 +48,6 @@ export function AccountExample({
   )
 }
 
-export function DrawerFooterBar({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-5 py-3">
-      {children}
-    </div>
-  )
-}
-
-export function ItemBody({ children }: { children: ReactNode }) {
-  return <div className="grid min-w-0 gap-4 px-5 py-2">{children}</div>
-}
-export function ItemPanel({ children }: { children: ReactNode }) {
-  return <div className="grid gap-5 py-4 wrap-anywhere">{children}</div>
-}
-export function ItemHeading({ children }: { children: string }) {
-  return <h2 className="text-title-lg wrap-anywhere">{children}</h2>
-}
-
-function FieldSkeletons({ rows }: { rows: 1 | 3 }) {
-  const fields = rows === 1 ? [1, 2] : [1, 2, 3, 4, 5, 6]
-  return (
-    <div data-drawer-fields="" className="grid gap-2">
-      {fields.map((field) => (
-        <Box key={field} className="flex h-control-md items-center">
-          <div className="w-field-label shrink-0">
-            <div className="w-2/3">
-              <Skeleton shape="text" size="xs" />
-            </div>
-          </div>
-          <div className="grow px-3">
-            <Skeleton shape="text" size="xs" />
-          </div>
-        </Box>
-      ))}
-    </div>
-  )
-}
-
-function ParagraphSkeleton({ short = false }: { short?: boolean }) {
-  return (
-    <div className="grid gap-2">
-      <div className="w-24">
-        <Skeleton shape="text" size="sm" />
-      </div>
-      <Skeleton shape="text" size="xs" />
-      <div className={short ? 'w-2/3' : 'w-11/12'}>
-        <Skeleton shape="text" size="xs" />
-      </div>
-    </div>
-  )
-}
-
-export function ItemSkeleton({ label }: { label: string }) {
-  return (
-    <>
-      <output className="sr-only">{label}</output>
-      <div aria-hidden="true" className="grid gap-3">
-        <div className="grid grid-cols-5 gap-5 rounded-md border border-border-subtle bg-sunken p-3">
-          {[1, 2, 3, 4, 5].map((node) => (
-            <Skeleton key={node} shape="block" size="sm" />
-          ))}
-        </div>
-        <div className="rounded-md border border-border bg-card px-3 pb-3">
-          <div className="flex h-control-xl items-center justify-between">
-            <div className="w-24">
-              <Skeleton shape="text" size="sm" />
-            </div>
-            <div className="w-24">
-              <Skeleton shape="block" size="sm" />
-            </div>
-          </div>
-          <FieldSkeletons rows={1} />
-        </div>
-      </div>
-      <div aria-hidden="true">
-        <div className="flex h-control-lg items-center gap-6 border-b border-border">
-          {[1, 2, 3].map((tab) => (
-            <Box key={tab} className="w-14">
-              <Skeleton shape="text" size="xs" />
-            </Box>
-          ))}
-        </div>
-        <ItemPanel>
-          <div className="grid gap-2">
-            <div className="w-20">
-              <Skeleton shape="text" size="sm" />
-            </div>
-            <FieldSkeletons rows={3} />
-          </div>
-          <ParagraphSkeleton short />
-          <ParagraphSkeleton />
-        </ItemPanel>
-      </div>
-    </>
-  )
-}
-export function ItemSection({
-  title,
-  children,
-}: {
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <section className="grid gap-2">
-      <SectionTitle level={3}>{title}</SectionTitle>
-      {children}
-    </section>
-  )
-}
 function roleReference(
   theme: Theme,
 ): Record<Color, { value: string; alias: string }> {
@@ -173,41 +61,6 @@ export function swatchValues(theme: Theme) {
 
 export function ThemePair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-4">{children}</div>
-}
-
-export function ViewFrame({
-  fill,
-  narrow,
-  edgeToEdge,
-  toolbar,
-  footer,
-  children,
-}: {
-  fill?: boolean
-  narrow?: boolean
-  edgeToEdge?: boolean
-  toolbar?: ReactNode
-  footer?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col gap-3 bg-background',
-        fill === true ? 'h-full' : 'h-dvh',
-        toolbar !== undefined && edgeToEdge !== true && 'p-4',
-        narrow === true && 'max-w-120',
-      )}
-    >
-      {toolbar !== undefined && edgeToEdge === true ? (
-        <div className="px-4 pt-4">{toolbar}</div>
-      ) : (
-        toolbar
-      )}
-      <div className="min-h-0 flex-1">{children}</div>
-      {footer}
-    </div>
-  )
 }
 
 const frame = cva('grid w-full gap-3 p-4', {
@@ -672,22 +525,5 @@ export function IconSamples({
         ))}
       </div>
     </>
-  )
-}
-
-export function FormDateAnchor({
-  attach,
-  children,
-}: {
-  attach: (node: HTMLDivElement | null) => void
-  children: ReactNode
-}) {
-  return (
-    <div
-      ref={attach}
-      className="flex h-control-md items-center rounded-sm border border-input bg-card px-3"
-    >
-      {children}
-    </div>
   )
 }

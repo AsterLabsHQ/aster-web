@@ -38,7 +38,7 @@ export function proposalDates(
       if (!Number.isInteger(row) || row < 0 || row >= rowCount)
         throw Error('TIMELINE_PROPOSAL_ROW')
       const loaded = getRow(row)
-      if (loaded && (loaded.kind !== 'item' || loaded.bar.id !== barId))
+      if (loaded && (loaded.kind !== 'item' || loaded.bar?.id !== barId))
         throw Error('TIMELINE_PROPOSAL_BAR')
     }
     if (dates.has(barId)) throw Error('TIMELINE_PROPOSAL_BAR')

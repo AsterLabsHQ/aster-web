@@ -202,7 +202,8 @@ export function indexDependencies(
     | { kind: 'lane' | 'group' }
     | {
         kind: 'item'
-        bar: Pick<TimelineBar, 'id' | 'start' | 'end' | 'milestone'>
+        bar?:
+          Pick<TimelineBar, 'id' | 'start' | 'end' | 'milestone'> | undefined
       }
     | undefined,
 ) {
@@ -220,7 +221,7 @@ export function indexDependencies(
         if (
           loaded &&
           (loaded.kind !== 'item' ||
-            loaded.bar.id !== barId ||
+            loaded.bar?.id !== barId ||
             compareDates(loaded.bar.start, endpoint.start) !== 0 ||
             compareDates(loaded.bar.end, endpoint.end) !== 0 ||
             (loaded.bar.milestone === true) !== (endpoint.milestone === true))

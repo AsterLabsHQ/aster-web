@@ -77,6 +77,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Sort and group controls, `ReorderList`   | Order and group results                                                                   | done   |
 | `EmptyState`                             | Empty view with art, text and action                                                      | done   |
 | `Field`, `FieldList`                     | Label column and inline-editable value                                                    | done   |
+| `TextEdit`, `ItemTitle`                  | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                    | done   |
+| `ViewFrame`                              | Toolbar, view and optional footer that fill the page                                      | done   |
 | `@aster/grid` and grid parts             | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done   |
 | `SplitPane`, `SplitPaneMenu`             | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done   |
 | `@aster/timeline` and timeline parts     | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done   |
@@ -88,6 +90,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `CommentComposer` (`@aster/editor`)      | [Writes and corrects a comment](editor.md), with formats, links and mentions              | done   |
 | `AgentRunPanel` and its parts            | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done   |
 | `Breadcrumb`                             | Drawer and page breadcrumb                                                                | done   |
+| `WorkItemsPage` (`@aster/work-items`)    | [The work item page](work-items.md) with table, Gantt chart, board and drawer             | done   |
 
 ### View filters
 
@@ -211,11 +214,13 @@ The UI/Board stories show reading, loading and a narrow board. `Moving` uses man
 
 Item rows accept the grid's `opened` and `focusRef`. Both panes mark the same row. The line stays at the start of the visible pane. Focus returns to the grid when visible and to the chart when it stands alone. Lane timelines have no open item.
 
+Set `fill` when the timeline takes the height of its parent. Without it the timeline is 480 px high. With `startAtToday` the first view shows today at one third of the width, and so does each change of the scale or the range. Otherwise the first view starts at `rangeStart`. An item row without a `bar` keeps its place and stays empty, as for an item without dates. An owner without a `memberId` means that nobody has the item: the card shows the name without an avatar.
+
 The UI/Timeline stories exercise the parts together. `@aster/timeline` exports `Timeline`, its contract types, and pure scale/packing/navigation helpers, while shared civil-day calendar helpers (`calendar.ts`, `CalendarDate`, `Weekday`, `WorkCalendar`) live in `@aster/ui`. See [the grid and timeline contract](grid.md) for the calendar math, interval packing, shared vertical virtualizer, and APG keyboard model.
 
-- `SplitPane` and `SplitPaneMenu` (`packages/ui/src/split-pane/`) implement `leading`, `split`, and `trailing` modes using `--pane-width` (`0..8192` px) with `overflow-x-clip overflow-y-visible` on the split root and pane wrappers. The vertical `BaseSeparator` follows the APG window splitter pattern: stable primary-pane `aria-controls`, primary-pane label, 24 px unobstructed hit target (`w-6 sticky top-0 h-120`), lighter resting pill (`bg-border`) that highlights after `delay-intent` on pointer hover-in and immediately on focus, keyboard resize or drag, pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (`Narrow`, `Widen`, `Collapse`/`Restore`, optional `Reset`).
+- `SplitPane` and `SplitPaneMenu` (`packages/ui/src/split-pane/`) implement `leading`, `split`, and `trailing` modes using `--pane-width` (`0..8192` px) with `overflow-x-clip overflow-y-visible` on the split root and pane wrappers. The vertical `BaseSeparator` follows the APG window splitter pattern: stable primary-pane `aria-controls`, primary-pane label, 24 px unobstructed hit target (`w-6 sticky top-0`), lighter resting pill (`bg-border`) that highlights after `delay-intent` on pointer hover-in and immediately on focus, keyboard resize or drag, pointer drag (preview until release, `Escape` cancels), keyboard resize (`ArrowLeft`/`ArrowRight` ±16 px, `Shift` ±64 px, `Home`/`End` bounds), and `Enter` to collapse and restore directly from the clamped controlled `width` while keeping the separator reachable. `SplitPaneMenu` provides the toolbar menu path (`Narrow`, `Widen`, `Collapse`/`Restore`, optional `Reset`).
 - `pan-bridge.ts` (`packages/ui/src/pan-bridge.ts`) owns the sole reviewed passive `wheel` listener and `strip.scrollLeft +=` increment capability, forwarding horizontal `deltaX` (normalized for `deltaMode`) and `Shift+wheel` `deltaY` (when `deltaX === 0`) to each pane's sibling horizontal scrollbar strip while ignoring zoom gestures and vertical deltas. `motion.ts` (`packages/ui/src/motion.ts`) owns the narrow `usePrefersReducedMotion(): boolean` `useSyncExternalStore` hook over `window.matchMedia('(prefers-reduced-motion: reduce)')` so programmatic horizontal navigation ("Today" and cluster chooser picks) selects `'smooth'` or `'auto'` while APG keyboard reveal stays instant.
-- `TimelineFrame`, `TimelineStripRow`, `TimelineStripGroup`, `TimelineHorizontalStrip`, `TimelineStripSpacer`, and `TimelineStripDivider` own the toolbar, CSS measurement probes, single native `h-120 overflow-x-hidden overflow-y-auto` vertical scroll container (with thin themed scrollbars and no outer horizontal scroller), intrinsic-height bottom horizontal scrollbar strips on `bg-card` with a top `border-subtle` only and a `--timeline-strip-min` floor outside the vertical scroller, shared lane `Tooltip` handle, and shared scrollable `BasePopover` bar detail (wrapping `DetailTypeBadge` and exact uncapped count text) and crowded-target cluster chooser card (with lazy detail resolution) inside the `Scope` overlay host.
+- `TimelineFrame`, `TimelineStripRow`, `TimelineStripGroup`, `TimelineHorizontalStrip`, `TimelineStripSpacer`, and `TimelineStripDivider` own the toolbar, CSS measurement probes, single native `overflow-x-hidden overflow-y-auto` vertical scroll container (with thin themed scrollbars and no outer horizontal scroller), intrinsic-height bottom horizontal scrollbar strips on `bg-card` with a top `border-subtle` only and a `--timeline-strip-min` floor outside the vertical scroller, shared lane `Tooltip` handle, and shared scrollable `BasePopover` bar detail (wrapping `DetailTypeBadge` and exact uncapped count text) and crowded-target cluster chooser card (with lazy detail resolution) inside the `Scope` overlay host.
 - `TimelineLaneSidebar` and `TimelineLaneHeaderRow` render sticky lane headers (including one keyboard-operable `TimelineLaneDisclosure` popover button for the active assignee's full name and stats) and normal-flow person rows (`Avatar` / `AgentAvatar`, truncated name and single-line `tabular-nums` `muted-foreground` stats joined by decorative `aria-hidden` `·` separators with shared `Tooltip` hints outside the tab sequence, and pulsing loading skeletons) positioned at `--lane-y` / `--lane-height`.
 - `TimelinePane`, `TimelineUpperTick`, `TimelineLowerTick`, `TimelineNonWorkingColumn`, `TimelineGridColumn`, `TimelineRowSurface`, `TimelineRowPart`, `TimelineRowPlaceholder`, and `TimelineBarPart` own the sticky two-tier header (`--timeline-x` tracks with borderless clipped 1 px partial ticks), non-working shading (preserving 1 px isolated holidays), Today highlight and background vertical rule, single-tab-stop `role="grid"` table (`aria-activedescendant`, `aria-colcount`, `aria-colindex`, `aria-describedby`, narrow `<table>`-only `onFocus` reveal), progressive bar content tiers (reserving title space first, stepping down through `CountBadge`, node, `TypeIcon`, title-only, `empty-bar`, and exact-paint `mark-only` inside a `>= 24 × 24` hit region with a transparent trigger and an outline on focus), `TimelineClusterOverlay` shared crowded-target triggers, opaque AA-contrast dimmed bars, and sharp milestone diamonds with a `border-strong` edge. Hover changes the diamond or mark edge to `foreground`. The trigger stays transparent even when active.
 - `useTimelineFocus()` and `useTimelineCard()` keep focus and Popover open/close state in `@aster/ui` (preserving imperative `Enter` item overrides across `details.reason === 'imperative-action'`). Embedded `Grid` mode (`embedded` discriminated prop branch on `GridProps`, `data-timeline-group=""` on embedded group rows, `onFocus` on `GridRoot`'s `<table>`, and `--grid-x` translation on unpinned columns) aligns its sticky header and normal-flow `tbody` with `TimelinePane` while keeping selection and pinned columns stationary. `TypeIcon` includes `task` (`ListTodo` on `bg-type-task`).
@@ -245,6 +250,8 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 [Detail drawer](detail-drawer.md) defines the props and keyboard behavior. Use the APG dialog pattern with a modal focus trap only below `lg`. The list supplies its focus ref and keeps its own Escape. When the item changes, focus returns to the drawer and the new body starts at the top. Keep drafts by item in the caller.
 
 Tab reaches the left edge, which follows the APG window splitter pattern. Left widens and Right narrows by 8 px, or 32 px with Shift. Home and End set the minimum and maximum. Escape cancels a drag. Enter returns focus to the drawer instead of collapsing it because closing has its own button and restores the list.
+
+Inside the drawer use `ItemBody` for the body, `ItemHeading` or `ItemTitle` for the title, `ItemPanel` for the content of a tab, `ItemSection` for a titled part, `DrawerFooterBar` for the footer and `ItemSkeleton` while the item loads. `DateAnchor` is the box of a date field that a `DateRangePicker` opens from. They live in `packages/ui/src/item-parts.tsx`.
 
 ## App shell
 
@@ -908,3 +915,31 @@ type BreadcrumbProps = {
 - **Play tests** for the names, states and descriptions of every variant.
 - **Browser flows:** a press on the text toggles the switch, `Space` toggles and the focus stays through pending, a second press while pending does nothing, the reason appears by keyboard and by pointer, the arrows in a radio group skip an unavailable choice, the breadcrumb at four widths and its menu by keyboard.
 - **Pictures** in both themes: all switches and radios on one sheet, the settings at 720 px and at 360 px, the breadcrumb at four widths on one sheet.
+
+### Text edit and item title (`text-edit.tsx`)
+
+```ts
+type TextEditProps = {
+  readonly label: string
+  readonly value: string
+  readonly multiline?: boolean
+  readonly validate?: (value: string) => string | undefined
+  readonly onCommit: (value: string) => void
+  readonly onClose: (by: 'key' | 'leaving') => void
+}
+
+type ItemTitleProps = {
+  readonly children: string
+  readonly label: string
+  readonly editLabel: string
+  readonly requiredText: string
+  readonly error?: string
+  readonly onSave: (title: string) => void
+}
+```
+
+- **Use.** `TextEdit` is the editor of a text that people change where they read it, such as in a `Field`. It keeps its own draft. The caller shows it while editing and removes it on `onClose`.
+- **Saving.** `Enter` saves, or `Ctrl+Enter` and `⌘+Enter` with `multiline`. Leaving the editor saves a valid text and drops an invalid one. Switching windows is not leaving. `Escape` keeps the old text. `onCommit` comes only for a changed text without an error, before `onClose`. `Enter` with an invalid text keeps the editor open and shows the reason.
+- **Input methods.** While one is composing, no key saves or closes.
+- **Focus.** After a key, `by` is `key` and the focus goes back to what opened the editor. After `leaving` the focus stays where the person put it.
+- **`ItemTitle`** shows the title of an item as a heading with a pencil button and edits it with `TextEdit`. It removes spaces at both ends and refuses an empty title with `requiredText`. `error` says why the last title was refused.

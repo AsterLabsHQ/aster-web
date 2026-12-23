@@ -13,6 +13,7 @@ import { TooltipPortal } from './tooltip'
 import { cva } from 'class-variance-authority'
 import { cn } from './cn'
 import {
+  type ComponentRef,
   Fragment,
   createContext,
   useCallback,
@@ -584,7 +585,7 @@ export function GridSpacer({
   ref,
   embedded = false,
 }: {
-  ref?: Ref<HTMLTableCellElement>
+  ref?: Ref<ComponentRef<'td'>>
   embedded?: boolean
 }) {
   return (
@@ -709,7 +710,7 @@ export function GridCell({
   filling,
   onFill,
   onRelease,
-}: Part<HTMLTableCellElement> & {
+}: Part<ComponentRef<'td'>> & {
   id: string
   headerLabel?: string | undefined
   rowHeader?: boolean | undefined
@@ -730,10 +731,10 @@ export function GridCell({
   onFill?: ((event: PointerEvent) => void) | undefined
   range?:
     { top: boolean; bottom: boolean; left: boolean; right: boolean } | undefined
-  onActivate: (event: PointerEvent<HTMLTableCellElement>) => boolean
+  onActivate: (event: PointerEvent<ComponentRef<'td'>>) => boolean
   onRelease?: (() => void) | undefined
 }) {
-  function activate(event: PointerEvent<HTMLTableCellElement>) {
+  function activate(event: PointerEvent<ComponentRef<'td'>>) {
     if (
       event.button === 0 &&
       onActivate(event) &&
@@ -742,7 +743,7 @@ export function GridCell({
     )
       event.currentTarget.setPointerCapture(event.pointerId)
   }
-  function release(event: PointerEvent<HTMLTableCellElement>) {
+  function release(event: PointerEvent<ComponentRef<'td'>>) {
     if (event.button === 0 && !event.defaultPrevented) onRelease?.()
   }
   const full = span !== undefined

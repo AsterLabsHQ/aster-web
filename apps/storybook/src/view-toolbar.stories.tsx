@@ -1,4 +1,5 @@
 import { useMessages } from '@aster/i18n'
+import { useViewLabels } from '@aster/work-items'
 import { Scope } from '@aster/ui'
 import {
   ViewToolbar,
@@ -15,7 +16,7 @@ import {
   useLateAnswer,
   type FormArgs,
 } from './form-examples'
-import { useFields, useLabels } from './view-examples'
+import { useFields } from './view-examples'
 import { StoryLocale } from './story-locale'
 import { WorkItemView } from './work-item-view'
 
@@ -274,7 +275,7 @@ function DelayedPanel({
         )}
         query={answer.received}
         onQueryChange={answer.submit}
-        labels={useLabels()}
+        labels={useViewLabels()}
         dates={useDateConfig(locale)}
         maxConditions={8}
       />

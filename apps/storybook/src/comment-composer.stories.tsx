@@ -1,6 +1,5 @@
 import { useMessages } from '@aster/i18n'
-import { Scope } from '@aster/ui'
-import { ItemBody } from '@aster/ui/foundations'
+import { Scope, ItemBody } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { CommentFeed, CommentForm, type StoryComment } from './comments'

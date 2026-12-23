@@ -20,8 +20,10 @@ import {
   type ActivityEntry,
   type ActivityGroup,
   type DetailDrawerProps,
+  DrawerFooterBar,
+  ItemBody,
+  ViewFrame,
 } from '@aster/ui'
-import { DrawerFooterBar, ItemBody, ViewFrame } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { expect, waitFor, within } from 'storybook/test'

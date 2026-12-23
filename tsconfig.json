@@ -47,6 +47,9 @@
       "path": "domains/identity"
     },
     {
+      "path": "domains/work-items"
+    },
+    {
       "path": "tsconfig.node.json"
     },
     {

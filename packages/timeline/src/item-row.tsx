@@ -364,7 +364,9 @@ export const ItemRow = memo(function ItemRow({
       label={row?.label}
       measureElement={measureElement}
     >
-      {row?.kind === 'item' ? renderItemBar(index, row.bar, active) : undefined}
+      {row?.kind === 'item' && row.bar
+        ? renderItemBar(index, row.bar, active)
+        : undefined}
     </RowCells>
   )
 })

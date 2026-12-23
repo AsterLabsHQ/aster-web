@@ -51,7 +51,25 @@
       "function f(IconFace){return <IconFace icon=^'X'/>}"
     ]
   },
-  "packages/ui/src/foundations.tsx": {
+  "packages/ui/src/text-edit.tsx": {
+    "I18N-LITERAL <IconButton icon='Pencil'/>": "<IconButton icon=^'Save'/>"
+  },
+  "domains/work-items/src/drawer-fields.tsx": {
+    "I18N-LITERAL <Field status={progress('estimate')}/>": "<Field status={progress(^'Save')}/>"
+  },
+  "domains/work-items/src/view-loader.tsx": {
+    "I18N-LITERAL <EmptyState icon='CircleAlert' action={{label,onClick:()=>{move()}}}/>": [
+      "<EmptyState action={{label:^'Save'}}/>",
+      "<EmptyState action={{format:()=>{return ^'Save'}}}/>",
+      "<EmptyState {...{action:{label:^'Save'}}}/>"
+    ],
+    "I18N-LITERAL <Editor onCommit={next=>{move(next)}}/>": [
+      "<Editor onCommit={()=>{return ^'Save'}}/>",
+      "<Editor onCommit={()=>{show({tone:'info',detail:^'Save'})}}/>",
+      "<Editor onFocus={()=>^{move()}}/>"
+    ]
+  },
+  "packages/ui/src/item-parts.tsx": {
     "prefix": "import {Skeleton} from './skeleton'\n",
     "I18N-LITERAL <><Skeleton shape='text' size='xs'/><Skeleton shape='block' size='sm'/></>": [
       "<Skeleton shape=^'Save'/>",
@@ -119,7 +137,7 @@
     ],
     "I18N-LITERAL <Menu trigger={{icon:'Ellipsis',label:more}}/>": [
       "<Menu trigger={{icon:'Ellipsis',label:^'More'}}/>",
-      "function f(Menu){return <Menu trigger={^{icon:'Ellipsis'}}/>}"
+      "function f(Menu){return <Menu trigger={{icon:^'Ellipsis'}}/>}"
     ]
   },
   "packages/ui/src/board-parts.tsx": {
@@ -133,7 +151,7 @@
     "I18N-LITERAL <><IconButtonControl action={{icon:'Plus',label}}/><IconButtonControl action={{icon:'FoldHorizontal',label}}/></>": [
       "<IconButtonControl action={{icon:'Plus',label:^'Save'}}/>",
       "<IconButtonControl action={{icon:'FoldHorizontal',label:^'Collapse'}}/>",
-      "<IconButtonControl action={^{icon:'ChevronRight',label}}/>"
+      "<IconButtonControl action={{icon:^'ChevronRight',label}}/>"
     ]
   },
   "packages/ui/src/timeline-links.tsx": {

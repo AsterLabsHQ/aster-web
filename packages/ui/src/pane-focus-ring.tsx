@@ -21,7 +21,10 @@ export function PaneFocusRing({
         !underHeader && 'top-0',
       )}
     >
-      <div className="sticky top-0 h-120 outline-2 -outline-offset-2 outline-ring" />
+      <div
+        data-chart-height=""
+        className="sticky top-0 outline-2 -outline-offset-2 outline-ring"
+      />
     </div>
   )
 }

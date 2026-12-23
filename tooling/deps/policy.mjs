@@ -19,6 +19,14 @@ const renderer = [
   '@aster/tokens',
   '@tanstack/virtual-core',
 ]
+const domain = [
+  ...ui,
+  ...foundations,
+  '@aster/view-query',
+  '@aster/markdown',
+  '@aster/editor',
+  '@aster/node-flow',
+]
 const matrix = {
   web: [
     ...ui,
@@ -34,6 +42,7 @@ const matrix = {
   storybook: [
     ...ui,
     ...render,
+    '@aster/work-items',
     '@aster/node-flow',
     '@aster/view-query',
     '@aster/markdown',
@@ -46,13 +55,9 @@ const matrix = {
     'react-dom',
     'axe-core',
   ],
-  domain: [
-    ...ui,
-    ...foundations,
-    '@aster/view-query',
-    '@aster/markdown',
-    '@aster/editor',
-  ],
+  domain,
+  // The views of a domain draw with the heavy renderers. The page loads each one when it is shown.
+  view: [...domain, ...render],
   'node-flow': ['react', '@aster/ui', '@aster/tokens'],
   'view-query': ['react', '@aster/ui', '@aster/ui/icons'],
   markdown: [
@@ -112,6 +117,10 @@ const matrix = {
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./home', './home.tsx']],
   ['packages/editor/src/comment-composer.tsx', ['./composer-editor']],
+  [
+    'domains/work-items/src/lazy-views.ts',
+    ['./views/table-view', './views/gantt-view', './views/board-view'],
+  ],
 ])
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
@@ -131,6 +140,7 @@ function layer(file) {
   if (area === 'domains') {
     if (file.includes('/data/')) return 'data'
     if (file.includes('/model/')) return 'model'
+    if (file.includes('/views/')) return 'view'
     return 'domain'
   }
   return name
@@ -173,7 +183,8 @@ export function edge(file, spec, dynamic = false, types = false) {
       !dynamic &&
       !types &&
       (/^apps\/web\/src\/home(?:\.|$)/.test(to) ||
-        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to))
+        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
+        (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)

@@ -172,7 +172,16 @@ export function ComposerStart({
 
 export type ComposerAnchor = {
   readonly contextElement: Element
-  readonly getBoundingClientRect: () => DOMRect
+  readonly getBoundingClientRect: () => {
+    readonly x: number
+    readonly y: number
+    readonly top: number
+    readonly right: number
+    readonly bottom: number
+    readonly left: number
+    readonly width: number
+    readonly height: number
+  }
 }
 
 function keepFocus(event: MouseEvent) {

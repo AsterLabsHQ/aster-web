@@ -126,6 +126,45 @@ const closedProps = new Map([
       'Input.placeholder': ['https://'],
     },
   ],
+  [
+    'packages/ui/src/text-edit.tsx',
+    {
+      'Textarea.fit': ['content'],
+      'Input.size': ['md'],
+      'IconButton.icon': ['Pencil'],
+    },
+  ],
+  ['domains/work-items/src/drawer-fields.tsx', { 'GridValue.tone': ['date'] }],
+  ['domains/work-items/src/drawer.tsx', { 'Feed.part': ['all', 'comments'] }],
+  [
+    'domains/work-items/src/view-loader.tsx',
+    { 'EmptyState.icon': ['CircleAlert'] },
+  ],
+  [
+    'domains/work-items/src/views/gantt-view.tsx',
+    {
+      'Timeline.rowKind': ['item'],
+      'Timeline.mode': ['split'],
+      'Select.size': ['sm'],
+    },
+  ],
+])
+const shownKeys = new Set('label text detail description'.split(' '))
+// Names of fields, colors and choices that code compares and nobody reads.
+const codeNames = new Map([
+  [
+    'domains/work-items/src/drawer-fields.tsx',
+    'status priority owner schedule estimate labels description'.split(' '),
+  ],
+  [
+    'domains/work-items/src/drawer.tsx',
+    'green blue gray space type item title'.split(' '),
+  ],
+  ['domains/work-items/src/views/board-view.tsx', ['sorted', 'manual']],
+  [
+    'domains/work-items/src/views/gantt-view.tsx',
+    'day week month quarter'.split(' '),
+  ],
 ])
 function closed(file, tag, name, value) {
   const props = closedProps.get(file) ?? {}
@@ -177,6 +216,10 @@ function literals(file, text) {
     Identifier: (n) => [constant(n)],
     MemberExpression: (n) => [n.object],
     ArrowFunctionExpression: (n) => [n.body],
+    ObjectExpression: (n) =>
+      n.properties.flatMap((p) =>
+        p.type === 'SpreadElement' ? p.argument : (results(p.value) ?? p.value),
+      ),
     CallExpression(n) {
       if (imported(n.callee, translations) === 'usePageTitle') return []
       const init = n.callee.type === 'Identifier' && constant(n.callee)
@@ -188,6 +231,19 @@ function literals(file, text) {
       return [n.callee, ...n.arguments]
     },
   }
+  function results({ type, body }) {
+    if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(type))
+      return
+    if (body.type !== 'BlockStatement') return [body]
+    const returned = []
+    visit(body, (n) => {
+      if (n.type === 'ReturnStatement') returned.push(n.argument)
+      // A message can also be handed on, as in show({ title }).
+      if (n.type === 'Property' && shownKeys.has(n.key.name))
+        returned.push(n.value)
+    })
+    return returned
+  }
   function inspect(node) {
     if (story) return
     const n = unwrap(node)
@@ -195,7 +251,12 @@ function literals(file, text) {
     seen.add(n)
     if (children[n.type]) return children[n.type](n).forEach(inspect)
     if (n.type === 'Literal' || n.type === 'JSXText') {
-      if (typeof n.value === 'string' && n.value.trim()) reject(n)
+      if (
+        typeof n.value === 'string' &&
+        n.value.trim() &&
+        (n.type === 'JSXText' || !codeNames.get(file)?.includes(n.value))
+      )
+        reject(n)
     } else if (n.type === 'TemplateLiteral') {
       if (n.quasis.some((q) => q.value.cooked.trim())) reject(n)
       n.expressions.forEach(inspect)
@@ -223,12 +284,8 @@ function literals(file, text) {
     )
       return children[n.type](n).forEach(next)
     if (slot === 'formatter') {
-      if (['ArrowFunctionExpression', 'FunctionExpression'].includes(n.type)) {
-        if (n.body.type !== 'BlockStatement') return inspect(n.body)
-        return visit(n.body, (part) => {
-          if (part.type === 'ReturnStatement') inspect(part.argument)
-        })
-      }
+      const returned = results(n)
+      if (returned) return returned.forEach(inspect)
     } else {
       const props = fields(n)
       if (props) {
@@ -292,6 +349,14 @@ function literals(file, text) {
     if (story || metadata.has(name) || /^data-/.test(name)) return
     const tag = opening.name
     if (closed(file, tag, name, n)) return
+    // Functions for a component, not events of the page. Only what they return could be shown.
+    if (
+      /^[A-Z]/.test(tag.name) &&
+      !/^on(?:Focus|Blur|Scroll|Key|Pointer|Mouse)/.test(name) &&
+      n &&
+      results(n)
+    )
+      return results(n).forEach(inspect)
     if (
       file === 'packages/ui/src/timeline-links.tsx' &&
       tag.type === 'JSXIdentifier' &&
@@ -391,7 +456,7 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/foundations.tsx' &&
+      file === 'packages/ui/src/item-parts.tsx' &&
       control?.from === './skeleton' &&
       control.name === 'Skeleton' &&
       ((name === 'shape' && ['text', 'block'].includes(n?.value)) ||
@@ -687,7 +752,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 173, literals)
+checkPairs('messages', 181, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

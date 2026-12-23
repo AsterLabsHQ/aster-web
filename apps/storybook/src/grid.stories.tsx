@@ -14,8 +14,14 @@ import {
   type GridCommitErrorContext,
 } from '@aster/grid'
 import { useMessages, type Message } from '@aster/i18n'
-import { Button, Inline, Input, Scope, useListFocus } from '@aster/ui'
-import { ViewFrame } from '@aster/ui/foundations'
+import {
+  Button,
+  Inline,
+  Input,
+  Scope,
+  useListFocus,
+  ViewFrame,
+} from '@aster/ui'
 import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
 import type { Meta, StoryObj } from '@storybook/react-vite'

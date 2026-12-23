@@ -22,6 +22,8 @@ export type WorkItem = {
   readonly title: string
   readonly status: readonly string[]
   readonly owner: readonly string[]
+  readonly priority?: readonly string[] | undefined
+  readonly start?: CalendarDate | undefined
   readonly due?: CalendarDate | undefined
   readonly estimate?: string | undefined
   readonly labels: readonly string[]
@@ -71,6 +73,10 @@ function cell(row: WorkItem, field: string) {
       return row.status
     case 'owner':
       return row.owner
+    case 'priority':
+      return row.priority
+    case 'start':
+      return row.start
     case 'due':
       return row.due
     case 'estimate':
@@ -242,6 +248,7 @@ export function requestPeople(
 type Entry = { readonly id: string; readonly label: string }
 type Ordering = {
   readonly statuses: readonly Entry[]
+  readonly priorities?: readonly Entry[]
   readonly labels: readonly Entry[]
   readonly people: readonly Entry[]
   readonly locale: string
@@ -254,18 +261,25 @@ export type Result = {
   itemCount: number
 }
 
+// The fields whose choices have an order of their own.
+function ranking(id: string, order: Ordering) {
+  switch (id) {
+    case 'status':
+      return order.statuses
+    case 'priority':
+      return order.priorities
+    case 'labels':
+      return order.labels
+  }
+}
+
 function describe(row: WorkItem, id: string, order: Ordering) {
   const value = cell(row, id)
   if (value === undefined) return order.blank
   if (typeof value === 'string') return value === '' ? order.blank : value
   if ('year' in value) return formatCalendarDate(value)
   if (!value.length) return order.blank
-  const choices =
-    id === 'status'
-      ? order.statuses
-      : id === 'labels'
-        ? order.labels
-        : order.people
+  const choices = ranking(id, order) ?? order.people
   return choices
     .filter((c) => value.includes(c.id))
     .map((c) => c.label)
@@ -275,7 +289,7 @@ function describe(row: WorkItem, id: string, order: Ordering) {
 function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
   const collator = new Intl.Collator(order.locale)
   const sign = direction === 'ascending' ? 1 : -1
-  const ranks = fieldId === 'status' ? order.statuses : order.labels
+  const ranks = ranking(fieldId, order)
   function empty(value: ReturnType<typeof cell>) {
     return (
       value === undefined ||
@@ -294,9 +308,8 @@ function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
       const difference = compareDecimals(x, y)
       return difference === 0n ? 0 : difference < 0n ? -sign : sign
     }
-    if (fieldId === 'status' || fieldId === 'labels') {
-      const left = fieldId === 'status' ? a.status : a.labels
-      const right = fieldId === 'status' ? b.status : b.labels
+    if (ranks && Array.isArray(x) && Array.isArray(y)) {
+      const [left, right] = [x, y]
       for (const choice of ranks) {
         const difference =
           Number(right.includes(choice.id)) - Number(left.includes(choice.id))
@@ -304,8 +317,13 @@ function comparator({ fieldId, direction }: ViewSort, order: Ordering) {
       }
       return 0
     }
-    if (fieldId === 'due' && a.due && b.due)
-      return sign * compareDates(a.due, b.due)
+    if (
+      typeof x === 'object' &&
+      'day' in x &&
+      typeof y === 'object' &&
+      'day' in y
+    )
+      return sign * compareDates(x, y)
     return (
       sign *
       collator.compare(describe(a, fieldId, order), describe(b, fieldId, order))
@@ -409,6 +427,7 @@ function changeGroup(
   first: WorkItem | undefined,
 ): WorkItem {
   if (field === 'status') return { ...row, status: [id] }
+  if (field === 'priority') return { ...row, priority: first?.priority ?? [id] }
   if (!first) throw Error('BOARD_GROUP_MISSING')
   switch (field) {
     case 'owner':
@@ -455,17 +474,24 @@ function boardGroups(
 ) {
   const groups = groupRows(items, field, context)
   const values = new Map<string, { title: string; members: WorkItem[] }>()
-  if (field === 'status') {
-    for (const { id, label } of context.statuses)
-      values.set(id, { title: label, members: [] })
-  }
+  // A column stays when it has no items.
+  const fixed =
+    field === 'status'
+      ? context.statuses
+      : field === 'priority'
+        ? context.priorities
+        : []
+  for (const { id, label } of fixed ?? [])
+    values.set(id, { title: label, members: [] })
   for (const [key, { first, members }] of groups) {
     const id =
       field === 'owner'
         ? (first.owner[0] ?? key)
         : field === 'status'
           ? (first.status[0] ?? key)
-          : key
+          : field === 'priority'
+            ? (first.priority?.[0] ?? key)
+            : key
     values.set(id, { title: describe(first, field, context), members })
   }
   return values
@@ -487,7 +513,7 @@ export function boardResult(
   const byRow = new Map<WorkItem, string>()
   const columns = Array.from(groups, ([id, { title, members }]) => {
     for (const row of members) byRow.set(row, id)
-    return { id, title, count: members.length }
+    return { id, title, blank: title === context.blank, count: members.length }
   })
   function add(members: WorkItem[], laneId?: string) {
     const counts = new Map<string, number>()
@@ -508,6 +534,7 @@ export function boardResult(
     Array.from(laneGroups, ([id, { title, members }]) => ({
       id,
       title,
+      blank: title === context.blank,
       count: members.length,
       counts: add(members, id),
     }))

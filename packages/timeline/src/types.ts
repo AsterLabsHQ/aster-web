@@ -108,11 +108,18 @@ export type TimelineScheduling = {
   readonly dates: TimelineGridDatesConfig
 }
 
-export type TimelineBarOwner = {
-  readonly memberId: string
-  readonly name: string
-  readonly agent?: boolean
-}
+export type TimelineBarOwner =
+  | {
+      readonly memberId: string
+      readonly name: string
+      readonly agent?: boolean | undefined
+    }
+  // Nobody owns the item. The name says so.
+  | {
+      readonly memberId?: undefined
+      readonly name: string
+      readonly agent?: undefined
+    }
 
 export type TimelineBarNode = {
   readonly label: string
@@ -234,7 +241,8 @@ export type TimelineItemRow =
       readonly kind: 'item'
       readonly id: string
       readonly label: string
-      readonly bar: TimelineBar
+      // Left out when the item has no dates. The row stays and shows no bar.
+      readonly bar?: TimelineBar | undefined
     }
   | {
       readonly kind: 'group'
@@ -277,6 +285,10 @@ export type TimelineGridConfig<Row> = Omit<
   GridEditingProps<Row, TimelineGridDatesConfig>
 
 type TimelineBaseProps = {
+  // Takes the height of its parent, not a fixed one.
+  readonly fill?: boolean | undefined
+  // Shows today first, and again when the scale changes. Else the range starts at its first day.
+  readonly startAtToday?: boolean | undefined
   readonly label: string
   readonly scale: TimelineScale
   readonly rangeStart: CalendarDate

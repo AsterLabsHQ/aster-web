@@ -6,53 +6,9 @@ import type {
   CellContent,
 } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
-import {
-  Button,
-  isWeekend,
-  formatCalendarDate,
-  parseDateRange,
-} from '@aster/ui'
+import { Button, isWeekend, formatCalendarDate } from '@aster/ui'
+import { useDateLabels } from '@aster/work-items'
 import { useState } from 'react'
-
-export function useDateLabels(
-  locale: 'en' | 'zh-CN',
-): Pick<GridDatesConfig, 'labels' | 'locale' | 'weekStartsOn' | 'parse'> {
-  const t = useMessages()
-  const blank = t('gridBlank')
-  const errors = {
-    invalidDateText: t('dateInvalid'),
-    invalidOrderText: t('dateOrder'),
-  }
-  return {
-    locale,
-    weekStartsOn: locale === 'zh-CN' ? 1 : 0,
-    parse(text) {
-      const parts = text
-        .split('→')
-        .map((part) => (part.trim() === blank ? '' : part.trim()))
-      if (parts.length > 2) return undefined
-      const { start, end, error } = parseDateRange(
-        parts[0] ?? '',
-        parts[1] ?? '',
-        errors,
-      )
-      if (error !== undefined || (!start && !end)) return undefined
-      return { start, end }
-    },
-    labels: {
-      startLabel: t('dateStart'),
-      endLabel: t('dateEnd'),
-      placeholder: t('datePlaceholder'),
-      previousMonthLabel: t('datePrevious'),
-      nextMonthLabel: t('dateNext'),
-      clearLabel: t('dateClear'),
-      ...errors,
-      todayLabel: t('timelineToday'),
-      inRangeLabel: t('dateIncluded'),
-      nonWorkingLabel: t('dateNonWorking'),
-    },
-  }
-}
 
 function december(day: number) {
   return { year: 2026, month: 12, day }
