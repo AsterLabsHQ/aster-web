@@ -60,12 +60,14 @@ function LabelsEditor({
 }) {
   const t = useMessages()
   const { labels } = usePickerLabels()
+  // A change by somebody else is no edit of this person.
+  const [start] = useState(value)
   const [draft, setDraft] = useState(() => value.map(toChoice))
   function changeOpen(open: boolean) {
     const ids = draft.map(({ id }) => id)
     if (
       !open &&
-      (ids.length !== value.length || value.some(({ id }) => !ids.includes(id)))
+      (ids.length !== start.length || start.some(({ id }) => !ids.includes(id)))
     )
       onChange(ids)
     onOpenChange(open)

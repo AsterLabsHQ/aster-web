@@ -391,10 +391,7 @@ export async function checkBulkMenu(page: Page) {
   const menu = page.getByRole('menu')
   const move = menu.getByRole('menuitem', { name: 'Move' })
   await expect(move).toBeDisabled()
-  await move.hover()
-  await expect(page.getByRole('tooltip')).toHaveText(
-    'You cannot move these items',
-  )
+  await expect(move).toContainText('You cannot move these items')
   await menu.getByRole('menuitem', { name: 'Delete' }).click()
   await expect(page.getByText('Delete · IDs: 0', { exact: true })).toBeVisible()
   await expect(toolbar).toBeHidden()

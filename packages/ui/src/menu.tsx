@@ -1,10 +1,7 @@
 import { Check, Ellipsis, type IconName } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { cva } from 'class-variance-authority'
-import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
-import { TooltipPortal } from './tooltip'
 import {
-  useId,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -264,40 +261,19 @@ export function MenuAction({
   disabledReason?: string | undefined
   tone?: 'default' | 'destructive' | undefined
 }) {
-  const reason = useId()
-  if (disabledReason !== undefined)
-    return (
-      <BaseTooltip.Root>
-        <BaseTooltip.Trigger
-          render={
-            <BaseMenu.Item
-              label={children}
-              disabled
-              aria-describedby={reason}
-              className={menuItem({ tone })}
-            >
-              {icon !== undefined && <Glyph name={icon} size="sm" />}
-              <span className="min-w-0">{children}</span>
-            </BaseMenu.Item>
-          }
-        />
-        <span id={reason} className="hidden">
-          {disabledReason}
-        </span>
-        <TooltipPortal content={disabledReason} />
-      </BaseTooltip.Root>
-    )
+  // Neither the focus nor a hint reaches a disabled item, so its reason is always visible.
+  const detail = disabledReason ?? description
   return (
     <BaseMenu.Item
       ref={ref}
       label={children}
       aria-current={current || undefined}
-      disabled={disabled}
+      disabled={disabled || disabledReason !== undefined}
       onClick={onSelect}
       className={menuItem({ tone })}
     >
       {icon !== undefined && <Glyph name={icon} size="sm" />}
-      {mark !== undefined || description !== undefined ? (
+      {mark !== undefined || detail !== undefined ? (
         <span className="flex min-w-0 flex-1 flex-col py-1">
           <span className="flex items-center gap-2">
             {mark}
@@ -308,8 +284,8 @@ export function MenuAction({
               </span>
             )}
           </span>
-          {description !== undefined && (
-            <span className="text-caption">{description}</span>
+          {detail !== undefined && (
+            <span className="text-caption">{detail}</span>
           )}
         </span>
       ) : (

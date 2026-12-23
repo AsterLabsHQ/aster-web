@@ -37,6 +37,7 @@ import {
   imeConfirmation,
   isNativeComposing,
   selectEditorText,
+  holdsFocus,
   stillFocused,
 } from './grid-editor'
 import { useScope } from './scope'
@@ -169,7 +170,10 @@ export function DateField({
   const to = end ? formatCalendarDate(end) : ''
   const [a, setStart] = useState(from)
   const [b, setEnd] = useState(to)
+  // A change by somebody else is no edit of this person.
+  const [opened, setOpened] = useState({ from, to })
   function open(target: HTMLElement) {
+    setOpened({ from, to })
     setStart(from)
     setEnd(to)
     setAnchor(target)
@@ -183,7 +187,8 @@ export function DateField({
   function finish(x: string, y: string) {
     setAnchor(null)
     const { start, end, error } = parseDateRange(x, y, dates.labels)
-    if (error === undefined && (x !== from || y !== to)) onChange(start, end)
+    if (error === undefined && (x !== opened.from || y !== opened.to))
+      onChange(start, end)
   }
   function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
     if (reason === 'escape') setAnchor(null)
@@ -316,7 +321,9 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const chart = props.inChart === true ? frame : null
   useLayoutEffect(
     () => () => {
-      if (chart) markPaneFocus(chart.current, false)
+      const pane = chart?.current
+      // A press in the chart moves the focus there before this picker goes.
+      if (pane && !holdsFocus(pane)) markPaneFocus(pane, false)
     },
     [chart],
   )

@@ -91,6 +91,7 @@ import {
   totalTimelineWidth,
   type TimelineScale,
 } from './scale'
+import { createRevealTracker } from './reveal'
 import {
   indexDependencies,
   selectDependencies,
@@ -227,51 +228,6 @@ function buildLaneDisclosure(
     name: laneRow.header.name,
     statsSummary: laneRow.header.statsSummary,
     closeLabel,
-  }
-}
-
-function createRevealTracker() {
-  let canReveal = false
-  let pending = false
-  let key: string | number = ''
-  return {
-    mark(ready: boolean, handledKey: string | number) {
-      key = handledKey
-      pending = !ready
-      canReveal = ready
-    },
-    sync(
-      showTimeline: boolean,
-      ready: boolean,
-      nextKey: string | number,
-      count: number,
-      onReveal: () => void,
-    ) {
-      if (!showTimeline) {
-        pending = true
-        canReveal = false
-        key = nextKey
-        return
-      }
-      // Shrinking the result clamps the cursor without a navigation request.
-      const clamped =
-        typeof key === 'number' && key >= count && nextKey === count - 1
-      const targetChanged = key !== nextKey && !clamped
-      key = nextKey
-      const becameReady = !canReveal && ready
-      if (targetChanged) {
-        if (ready) {
-          pending = false
-          onReveal()
-        } else {
-          pending = true
-        }
-      } else if (becameReady && pending) {
-        pending = false
-        onReveal()
-      }
-      canReveal = ready
-    },
   }
 }
 
@@ -1371,12 +1327,28 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       ? row
       : resultKey + '|' + String(row) + '|' + barId
   }
+  function revealTarget() {
+    return {
+      key: revealKey(activeRow, activeBar?.id),
+      row: activeRow,
+      loaded: rowKind === 'item' ? activeRow >= 0 : activeBar !== undefined,
+    }
+  }
   const syncReveal = useEffectEvent(() => {
-    const nextKey = revealKey(activeRow, activeBar?.id)
-    revealTracker.sync(showTimeline, revealReady, nextKey, rowCount, () => {
-      if (!linking.session.read() && activeRow >= 0 && activeBar !== undefined)
-        revealBar(activeRow, activeBar)
-    })
+    revealTracker.sync(
+      showTimeline,
+      revealReady,
+      revealTarget(),
+      rowCount,
+      () => {
+        if (
+          !linking.session.read() &&
+          activeRow >= 0 &&
+          activeBar !== undefined
+        )
+          revealBar(activeRow, activeBar)
+      },
+    )
   })
   const activeBarIdKey = activeBar?.id
   useEffect(() => {
@@ -1507,10 +1479,10 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   }
   // Most of the first view shows what comes next.
   const startAtToday = useEffectEvent(() => {
-    if (props.startAtToday !== true) return
+    if (props.startAtToday !== true || todayX === null) return
     showToday(1 / 3, 'auto')
     // The first active bar would scroll the view away again.
-    revealTracker.mark(true, revealKey(activeRow, activeBar?.id))
+    revealTracker.stay(revealTarget())
   })
   const measured = horizontalViewportWidth > 0 && timelineStrip.node !== null
   useLayoutEffect(() => {
