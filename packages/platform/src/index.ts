@@ -4,6 +4,7 @@ export {
   QueryScope,
   useAnswer,
   useKept,
+  useOnScreen,
   usePages,
   useQueue,
   useRefresh,

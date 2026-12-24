@@ -40,11 +40,11 @@ export function ConfirmDialog({
     if (busy) details.cancel()
     else onOpenChange(next)
   }
+  // While it fades out it would still take a second press.
   function close() {
-    onOpenChange(false)
+    if (open) onOpenChange(false)
   }
   function accept() {
-    // While it fades out it would still take a second press.
     if (open) onConfirm()
   }
   function settle(shown: boolean) {

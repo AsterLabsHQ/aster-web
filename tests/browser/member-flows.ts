@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { member as me, noContent } from './session'
+import { member as me, noContent, spaces } from './session'
 
 type Person = { id: string; name: string; role: string }
 const maya: Person = { id: me.memberId, name: me.name, role: 'admin' }
@@ -22,6 +22,10 @@ async function serveMembers(page: Page, place: string, people: Person[]) {
   let list = [...people]
   const sent: string[] = []
   const refusals = new Map<string, { status: number; code: string }>()
+  // They are also in through a department.
+  const staying = new Set<string>()
+  // The server answers a change only after this.
+  const wait: { until?: Promise<void> } = {}
   await page.route(place + '/members', (route) =>
     route.fulfill({ json: { items: list } }),
   )
@@ -42,6 +46,7 @@ async function serveMembers(page: Page, place: string, people: Person[]) {
       : (request.postDataJSON() as { role: string })
     const change = [removes ? 'remove' : 'set', id, role].join(' ').trim()
     sent.push(change)
+    await wait.until
     const refusal = refusals.get(change)
     refusals.delete(change)
     if (refusal) {
@@ -50,7 +55,7 @@ async function serveMembers(page: Page, place: string, people: Person[]) {
       return
     }
     if (removes) {
-      list = list.filter((one) => one.id !== id)
+      if (!staying.has(id)) list = list.filter((one) => one.id !== id)
       await noContent(route)
       return
     }
@@ -61,18 +66,23 @@ async function serveMembers(page: Page, place: string, people: Person[]) {
       : [...list, next]
     await route.fulfill({ json: next })
   })
-  return { sent, refusals }
+  return { sent, refusals, staying, wait }
 }
 
 async function chooseRole(page: Page, name: string, role: string) {
   // The name also says the role that is chosen.
   await page.getByRole('button', { name: 'Role of ' + name }).click()
   await page.getByRole('menuitemradio', { name: role, exact: true }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
 }
 
 async function manage(page: Page) {
   const place = '/open/v1/projects/apollo'
-  const { sent, refusals } = await serveMembers(page, place, [maya, liam, noor])
+  const { sent, refusals, staying, wait } = await serveMembers(page, place, [
+    maya,
+    liam,
+    noor,
+  ])
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await button(page, 'Members').click(firstPage)
   await expect(page).toHaveURL('/s/design/p/apollo/members')
@@ -82,10 +92,31 @@ async function manage(page: Page) {
   )
   await expect(row(page, me.name)).toContainText('You')
 
+  // Two changes at once. Both show at once, and go out one after the other.
+  const waiting: (() => void)[] = []
+  wait.until = new Promise((resolve) => {
+    waiting.push(resolve)
+  })
   await chooseRole(page, liam.name, 'Viewer')
-  await expect(row(page, liam.name)).toContainText('Viewer')
-  await expect(row(page, liam.name)).not.toContainText('Saving')
+  await chooseRole(page, noor.name, 'Editor')
+  for (const [name, role] of [
+    [liam.name, 'Viewer'],
+    [noor.name, 'Editor'],
+  ] as const) {
+    await expect(row(page, name)).toContainText(role)
+    await expect(row(page, name)).toContainText('Saving')
+    await expect(button(page, 'Remove ' + name)).toBeDisabled()
+  }
   expect(sent).toEqual(['set liam viewer'])
+  for (const answer of waiting) answer()
+  for (const [name, role] of [
+    [liam.name, 'Viewer'],
+    [noor.name, 'Editor'],
+  ] as const) {
+    await expect(row(page, name)).not.toContainText('Saving')
+    await expect(row(page, name)).toContainText(role)
+  }
+  expect(sent.splice(0)).toEqual(['set liam viewer', 'set noor editor'])
 
   // Somebody with open work stays, and the row says why.
   refusals.set('remove liam', { status: 409, code: 'member_has_assignments' })
@@ -94,19 +125,34 @@ async function manage(page: Page) {
   await button(question, 'Cancel').click()
   await expect(question).toHaveCount(0)
   await expect(button(page, 'Remove Liam Chen')).toBeFocused()
-  expect(sent).toHaveLength(1)
+  expect(sent).toHaveLength(0)
   await button(page, 'Remove Liam Chen').click()
   await button(question, 'Remove').click()
   await expect(row(page, liam.name).getByRole('alert')).toHaveText(
-    'Work items are still assigned to this person. Give them to somebody else first.',
+    'Work items are still assigned here. Reassign them first.',
   )
   await button(page, 'Remove Liam Chen').click()
   await button(question, 'Remove').click()
   await expect(row(page, liam.name)).toHaveCount(0)
   await expect(button(page, 'Remove Noor Haddad')).toBeFocused()
 
+  // The last one who matches the search.
+  const main = page.getByRole('main')
   await page.getByRole('searchbox', { name: 'Search people' }).fill('noor')
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
+  await expect(main.getByRole('listitem')).toHaveCount(1)
+  staying.add('noor')
+  const noors = page.getByRole('alertdialog', { name: 'Remove Noor Haddad?' })
+  await button(page, 'Remove Noor Haddad').click()
+  await button(noors, 'Remove').click()
+  await expect(row(page, noor.name).getByRole('alert')).toHaveText(
+    'Still a member through a department.',
+  )
+  await expect(button(page, 'Remove Noor Haddad')).toBeFocused()
+  staying.clear()
+  await button(page, 'Remove Noor Haddad').click()
+  await button(noors, 'Remove').click()
+  await expect(main).toContainText('No matches')
+  await expect(main.getByRole('region', { name: 'Members' })).toBeFocused()
 }
 
 async function add(page: Page) {
@@ -150,10 +196,22 @@ async function leave(page: Page) {
   const member = { ...liam, role: 'member' }
   const design = '/open/v1/spaces/design'
   const { sent, refusals } = await serveMembers(page, design, [maya, member])
-  await serveMembers(page, '/open/v1/spaces/studio', [
+  const studio = await serveMembers(page, '/open/v1/spaces/studio', [
     { ...liam, role: 'admin' },
-    { ...maya, role: 'member' },
+    maya,
   ])
+  // The space also says what this person may do there.
+  await page.route('/open/v1/spaces', (route) =>
+    route.fulfill({
+      json: {
+        items: spaces.map((space) =>
+          space.id === 'studio'
+            ? { ...space, role: studio.sent.length > 0 ? 'member' : 'admin' }
+            : space,
+        ),
+      },
+    }),
+  )
   await page.goto('/s/design', { waitUntil: 'commit' })
   const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
   await sidebar.getByRole('link', { name: 'Members' }).click(firstPage)
@@ -169,6 +227,9 @@ async function leave(page: Page) {
     'There must be at least one administrator.',
   )
   await expect(row(page, me.name)).toContainText('Administrator')
+  await expect(
+    page.getByRole('button', { name: 'Role of ' + me.name }),
+  ).toBeFocused()
 
   await button(page, 'Remove ' + me.name).click()
   await expect(question).toHaveAccessibleName('Leave Design?')
@@ -176,12 +237,16 @@ async function leave(page: Page) {
   await expect(page).toHaveURL('/')
   expect(sent).toEqual(['set maya member', 'remove maya'])
 
-  // Everybody else only sees who belongs to a space.
+  // Without the role the page only shows who belongs to the space.
   await page.goto('/s/studio/members', { waitUntil: 'commit' })
-  await expect(row(page, liam.name)).toBeVisible(firstPage)
+  await expect(button(page, 'Remove Liam Chen')).toHaveCount(1, firstPage)
+  await chooseRole(page, me.name, 'Member')
+  await button(question, 'Change role').click()
   await expect(button(page, 'Add members')).toHaveCount(0)
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2)
   await expect(button(page, 'Remove Liam Chen')).toHaveCount(0)
+  const members = page.getByRole('list', { name: 'Members' })
+  await expect(members.getByRole('listitem')).toHaveCount(2)
+  await expect(members).toBeFocused()
 }
 
 export const memberFlows = [

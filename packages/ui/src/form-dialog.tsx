@@ -8,6 +8,8 @@ import { Skeleton } from './skeleton'
 export type FormDialogProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  // It is gone, and the focus is back.
+  readonly onClosed?: (() => void) | undefined
   readonly title: string
   readonly description: string
   // The fields. The first one gets the focus.
@@ -28,6 +30,7 @@ export type FormDialogProps = {
 export function FormDialog({
   open,
   onOpenChange,
+  onClosed,
   title,
   description,
   children,
@@ -47,6 +50,9 @@ export function FormDialog({
     if (busy || details.reason === 'outside-press') details.cancel()
     else onOpenChange(next)
   }
+  function settle(shown: boolean) {
+    if (!shown) onClosed?.()
+  }
   function submit(event: SubmitEvent) {
     event.preventDefault()
     // A form in a portal belongs to the component that opened it.
@@ -55,7 +61,11 @@ export function FormDialog({
     if (open && !busy && !blocked) onSubmit()
   }
   return (
-    <BaseDialog.Root open={open} onOpenChange={change}>
+    <BaseDialog.Root
+      open={open}
+      onOpenChange={change}
+      onOpenChangeComplete={settle}
+    >
       <DialogFrame
         title={title}
         description={description}
