@@ -185,7 +185,7 @@ async function addAndCopyLink(page: Page) {
   await page.goto('/', { waitUntil: 'commit' })
   await page
     .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Organization members' })
+    .getByRole('link', { name: 'Members' })
     .click(firstPage)
   await expect(page).toHaveURL('/members')
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
@@ -366,7 +366,7 @@ async function accessLevels(page: Page) {
   await expect(
     page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Organization members' }),
+      .getByRole('link', { name: 'Members' }),
   ).toHaveCount(0)
 
   await page.goto('/members', { waitUntil: 'commit' })

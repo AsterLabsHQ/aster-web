@@ -693,6 +693,7 @@
   "inboxCount_one": "{{count, number}} 条未读",
   "inboxCount_other": "{{count, number}} 条未读",
   "directory": "组织成员",
+  "directoryRail": "成员",
   "directoryAdd": "添加成员",
   "directoryAddDetail": "添加后会生成一次性链接，对方用它设置密码。",
   "directorySearch": "按名称或登录名搜索",

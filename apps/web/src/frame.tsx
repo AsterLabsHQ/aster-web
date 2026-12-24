@@ -562,7 +562,7 @@ export function Frame({
                       ...links.directory,
                       id: 'directory',
                       icon: 'User' as const,
-                      text: t('directory'),
+                      text: t('directoryRail'),
                       current: inDirectory,
                     },
                   ]

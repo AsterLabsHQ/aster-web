@@ -693,6 +693,7 @@
   "inboxCount_one": "{{count, number}} unread",
   "inboxCount_other": "{{count, number}} unread",
   "directory": "Organization members",
+  "directoryRail": "Members",
   "directoryAdd": "Add member",
   "directoryAddDetail": "You get a one-time link to share, so the person can set a password.",
   "directorySearch": "Search by name or login",

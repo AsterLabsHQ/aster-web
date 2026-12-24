@@ -276,6 +276,20 @@ it('maps organization directory refusals by status and code', async () => {
   })
   await app.session.verify()
   expect(await openDirectory(app.api.server).list(signal)).toBeNull()
+
+  // Somebody took the administration away while the page was open.
+  let tenantAdmin = true
+  const changed = await start({
+    'GET session': () => Response.json({ ...session, tenantAdmin }),
+    'GET tenant/members': () => refuse(403, 'tenant_admin_required'),
+  })
+  await changed.session.verify()
+  tenantAdmin = false
+  expect(await openDirectory(changed.api.server).list(signal)).toBeNull()
+  expect(changed.session.read()).toMatchObject({
+    state: 'authenticated',
+    principal: { tenantAdmin: false },
+  })
 })
 
 it('maps recycle bin refusals and reads latest lifecycle revision before recycling', async () => {
