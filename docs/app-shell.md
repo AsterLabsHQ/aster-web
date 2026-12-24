@@ -35,6 +35,7 @@ type AppShellProps = {
   }
   readonly page?: string // names the page, such as its address
   readonly children: ReactNode // a PageHeader and the content
+  readonly mainRef?: RefObject<HTMLElement | null> // the page, for a dialog that gives it the focus
 }
 
 type AppRailProps = {

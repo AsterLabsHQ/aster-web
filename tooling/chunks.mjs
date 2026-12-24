@@ -233,6 +233,7 @@ export function inspect(
   // What is there already when a part starts to load.
   const loaded = new Map([[undefined, new Set(seen)]])
   const sizes = {}
+  const added = {}
   for (const [key, part] of Object.entries(budget.parts)) {
     assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
     const before = loaded.get(part.parent)
@@ -253,16 +254,16 @@ export function inspect(
     }
     collect(key)
     loaded.set(key, before.union(own))
-    const added = [...own].flatMap((name) => [
+    added[key] = [...own].flatMap((name) => [
       manifest[name].file,
       ...(manifest[name].css ?? []),
       ...(manifest[name].assets ?? []),
     ])
     assert(
-      added.every((file) => /\.m?js$/.test(file)),
+      added[key].every((file) => /\.m?js$/.test(file)),
       'PART_ASSET ' + key,
     )
-    sizes[key] = gzipped(added)
+    sizes[key] = gzipped(added[key])
     assert(sizes[key] <= part.jsKiB * 1024, 'PART_BUDGET ' + key)
   }
   for (const key of dynamic)
@@ -327,6 +328,8 @@ export function inspect(
     js,
     css,
     parts: sizes,
+    // What each part loads that the shell has not.
+    added,
     font: fontBytes.length,
   }
 }

@@ -1,6 +1,13 @@
 import { X } from '@aster/ui/icons'
 import { Drawer } from '@base-ui/react/drawer'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { holdsFocus } from './input-focus'
 import { FollowContext } from './nav-target'
 import { PaneHandle, type ResizeHandleProps } from './resize-handle'
@@ -28,6 +35,8 @@ export type AppShellProps = {
   // Names the page. When it changes, focus that got lost goes to the page.
   readonly page?: string | undefined
   readonly children: ReactNode
+  // Holds the page, for a dialog that gives it the focus.
+  readonly mainRef?: RefObject<HTMLElement | null>
 }
 
 function Dock({
@@ -164,13 +173,14 @@ function SidebarFrame({ shell }: { shell: AppShellProps }) {
 export function AppShell(shell: AppShellProps) {
   const pageId = useId()
   const frame = useRef<HTMLDivElement>(null)
-  const main = useRef<HTMLElement>(null)
+  const ownMain = useRef<HTMLElement>(null)
+  const main = shell.mainRef ?? ownMain
   const [page, setPage] = useState({ name: shell.page, changed: false })
   if (page.name !== shell.page) setPage({ name: shell.page, changed: true })
   useLayoutEffect(() => {
     if (page.changed && frame.current && !holdsFocus(frame.current))
       main.current?.focus()
-  }, [page])
+  }, [page, main])
   return (
     <div ref={frame} className="relative flex h-dvh min-w-0 overflow-hidden">
       <a

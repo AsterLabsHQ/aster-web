@@ -22,6 +22,8 @@ type Lookup = {
 export type GlobalSearchProps = Lookup & {
   readonly open: boolean
   readonly onClose: () => void
+  // The page, which takes the focus after a choice.
+  readonly page: NonNullable<SearchDialogProps['page']>
 } & Pick<SearchDialogProps, 'returnFocus'>
 
 // Finds items and projects wherever the member is.
@@ -29,10 +31,10 @@ export function GlobalSearch({
   open,
   onClose,
   returnFocus,
+  page,
   ...lookup
 }: GlobalSearchProps) {
   const t = useMessages()
-  // The next page takes the focus after a choice.
   const [followed, setFollowed] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
@@ -44,7 +46,8 @@ export function GlobalSearch({
       open={open}
       onClose={onClose}
       label={t('search')}
-      returnFocus={followed ? false : returnFocus}
+      returnFocus={returnFocus}
+      page={followed ? page : undefined}
     >
       <Results
         lookup={lookup}

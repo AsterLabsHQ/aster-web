@@ -8,16 +8,18 @@ export function SearchPart({
   open,
   onClose,
   returnFocus,
+  page,
 }: {
   places: Places
   api: Api
-} & Pick<GlobalSearchProps, 'open' | 'onClose' | 'returnFocus'>) {
+} & Pick<GlobalSearchProps, 'open' | 'onClose' | 'returnFocus' | 'page'>) {
   const projects = useAllProjects(places.api)
   return (
     <GlobalSearch
       open={open}
       onClose={onClose}
       returnFocus={returnFocus}
+      page={page}
       api={api.search}
       projectName={(projectId) =>
         projects.state === 'ready'

@@ -10,12 +10,13 @@
 
 ## Before a text
 
-Without a text the dialog shows the eight work items that the member opened last, in a drawer or on their own page. `useVisit` tells the server about each of them. If that fails, nothing happens.
+Without a text the dialog shows the eight work items that the member opened last, in a drawer or on their own page. `useVisit` tells the server about each of them. If that fails, nothing happens. None of them is highlighted at first, so Enter opens nothing by accident.
 
 ## Results
 
 - The search begins 300 ms after the last letter, and not while an input method composes. It takes ten work items and ten projects, also what is done. Further ones are not loaded: a line says that there are more, because a longer text finds the right one sooner than a longer list.
 - **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. As soon as the results fit the text, the first one is highlighted.
+- Following a hit closes the dialog and moves the focus to the page, also when that page is open already.
 - **A hit** is a link with a real address, for another tab too. It shows the title with what matched, the project, and a mark for what is done. If the text was found in the description or a comment, a line below shows the place.
 - **What matched in the title.** The server compares and returns its own spelling of a text. `match.ts` moves the places to the title as a person wrote it. If the two do not fit letter by letter, the title shows without a mark.
 - The server compares one or two letters only with the start of a title. If they find nothing, the dialog says so.

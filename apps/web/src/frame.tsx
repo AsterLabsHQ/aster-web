@@ -255,6 +255,9 @@ function useSearchDialog(places: Places, api: Api) {
     // It is there before somebody needs it. Opening it says when it failed.
     bringSearch().catch(() => undefined)
   }, [])
+  const [page] = useState<NonNullable<FormDialogProps['returnFocus']>>({
+    current: null,
+  })
   const action: RailAction = {
     icon: 'Search',
     text: t('search'),
@@ -263,6 +266,7 @@ function useSearchDialog(places: Places, api: Api) {
   }
   return {
     action,
+    page,
     dialog: state && (
       <Suspense fallback={null}>
         <SearchPart
@@ -270,6 +274,7 @@ function useSearchDialog(places: Places, api: Api) {
           api={api}
           open={state.open}
           returnFocus={state.returnFocus}
+          page={page}
           onClose={() => {
             setState({ ...state, open: false })
           }}
@@ -326,6 +331,7 @@ export function Frame({
     <Toaster labels={{ region: t('toastRegion'), close: t('toastDismiss') }}>
       <AppShell
         skipLabel={t('shellSkip')}
+        mainRef={search.page}
         rail={
           <AppRail
             label={t('shellMain')}

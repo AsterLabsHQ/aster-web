@@ -16,8 +16,10 @@ export type SearchDialogProps = {
   readonly open: boolean
   readonly onClose: () => void
   readonly label: string
-  // Holds the opener. `false`: the focus goes elsewhere.
-  readonly returnFocus?: RefObject<HTMLElement | null> | false | undefined
+  // Holds the opener. Without it the focus goes back to where it was.
+  readonly returnFocus?: RefObject<HTMLElement | null> | undefined
+  // The page takes the focus instead, once a link was followed.
+  readonly page?: RefObject<HTMLElement | null> | undefined
   // A SearchResults. It starts anew each time.
   readonly children: ReactNode
 }
@@ -28,10 +30,16 @@ export function SearchDialog({
   onClose,
   label,
   returnFocus,
+  page,
   children,
 }: SearchDialogProps) {
   const { host } = useScope()
   const layer = useRef<HTMLDivElement>(null)
+  function focusPage() {
+    // Left to itself, the dialog would look for a control in the page.
+    page?.current?.focus()
+    return false
+  }
   return (
     <BaseDialog.Root open={open} onOpenChange={onClose}>
       <BaseDialog.Portal
@@ -42,7 +50,7 @@ export function SearchDialog({
         <DialogScrim />
         <BaseDialog.Popup
           aria-label={label}
-          finalFocus={returnFocus}
+          finalFocus={page ? focusPage : returnFocus}
           className="fixed top-1/12 left-1/2 flex max-h-5/6 w-11/12 max-w-search -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-popover text-body text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100"
         >
           <OverlayHost host={layer}>{children}</OverlayHost>
@@ -175,7 +183,6 @@ export function SearchResults({
       query: draft.text,
       onQuery: draft.change,
       isImeKey: imeConfirmation,
-      enterOnEmpty: true,
     },
     stale,
     pickFirst,
