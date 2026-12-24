@@ -208,7 +208,8 @@ export function IconButtonControl({
           render={
             <BaseButton
               ref={attach}
-              tabIndex={tabIndex}
+              // Safari gives a button the focus on a click only if it has one.
+              tabIndex={tabIndex ?? 0}
               onFocus={onFocus}
               onBlur={onBlur}
               onKeyDown={onKeyDown}
