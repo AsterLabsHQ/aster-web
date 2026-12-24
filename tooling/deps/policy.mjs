@@ -126,6 +126,7 @@ const loaders = new Map([
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
+  ['packages/i18n/src/index.ts', ['./en.json', './zh-CN.json']],
   [
     'domains/work-items/src/lazy-views.ts',
     ['./views/table-view', './views/gantt-view', './views/board-view'],

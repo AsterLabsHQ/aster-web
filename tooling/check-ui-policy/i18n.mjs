@@ -964,15 +964,19 @@ assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {
   message: 'I18N-EMPTY workspace',
 })
 const base = 'packages/i18n/src/'
-const texts = ['', 'stories/'].map((folder) =>
-  ['en', 'zh-CN'].map((name) => json(base + folder + name + '.json')),
-)
-const count = keys(
-  ...texts[0].map((product, index) => ({ ...product, ...texts[1][index] })),
-)
-for (const pair of texts) keys(...pair)
-for (const name of Object.keys(texts[1][0]))
-  assert(!Object.hasOwn(texts[0][0], name), 'I18N-KEYS #/' + name)
+// Nobody could tell which of two texts with the same name is shown.
+const texts = ['en', 'zh-CN'].map((name) => {
+  const files = ['', 'start/', 'stories/'].map((folder) =>
+    json(base + folder + name + '.json'),
+  )
+  const all = Object.assign({}, ...files)
+  const total = files.reduce((sum, file) => sum + Object.keys(file).length, 0)
+  assert.equal(total, Object.keys(all).length, 'I18N-KEYS ' + name)
+  return { files, all }
+})
+for (const [index, file] of texts[0].files.entries())
+  keys(file, texts[1].files[index])
+const count = keys(texts[0].all, texts[1].all)
 const inputs = inputSet(sources())
 verify(
   inputs.flatMap((f) => literals(f)),

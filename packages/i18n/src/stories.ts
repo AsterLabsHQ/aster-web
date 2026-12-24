@@ -1,12 +1,19 @@
 // The texts of the examples. Only Storybook loads them.
-import { createCatalog, type Plain } from './catalog'
+import { createMessages, createTexts, type Locale, type Plain } from './catalog'
 import en from './en.json'
 import type { Message as ProductMessage, Variables } from './index'
+import startEn from './start/en.json'
+import startZh from './start/zh-CN.json'
 import storiesEn from './stories/en.json'
 import storiesZh from './stories/zh-CN.json'
 import zh from './zh-CN.json'
 
-const texts = { en: storiesEn, 'zh-CN': storiesZh }
+export { LocaleProvider } from './catalog'
+export type { Locale } from './catalog'
+
+const english = createTexts('en', { ...startEn, ...en, ...storiesEn })
+const chinese = createTexts('zh-CN', { ...startZh, ...zh, ...storiesZh })
+export const textsOf = (locale: Locale) => (locale === 'en' ? english : chinese)
 
 type StoryVariables = {
   activityChanges: { count: number }
@@ -73,9 +80,6 @@ type StoryVariables = {
   timelineLinkSource: { title: string }
 }
 export type Message =
-  ProductMessage | Plain<keyof typeof texts.en, StoryVariables>
+  ProductMessage | Plain<keyof typeof storiesEn, StoryVariables>
 
-export const { LocaleProvider, useMessages } = createCatalog<
-  Message,
-  Variables & StoryVariables
->({ en: { ...en, ...texts.en }, 'zh-CN': { ...zh, ...texts['zh-CN'] } })
+export const useMessages = createMessages<Message, Variables & StoryVariables>()

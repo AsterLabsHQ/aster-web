@@ -2,6 +2,10 @@
   "shell": {
     "entry": "index.html",
     "onReady": ["src/frame.tsx"],
+    "languages": {
+      "en": "../../packages/i18n/src/en.json",
+      "zh-CN": "../../packages/i18n/src/zh-CN.json"
+    },
     "jsKiB": 275,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,

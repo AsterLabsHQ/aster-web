@@ -9,7 +9,7 @@ import { json, read } from '../../tooling/run.mjs'
 
 const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
-const messages = ['', 'stories/'].flatMap((folder) =>
+const messages = ['', 'start/', 'stories/'].flatMap((folder) =>
   Object.keys(json('packages/i18n/src/' + folder + 'en.json')).map(mark),
 )
 // Preserve and verify list interpolation, including locale-specific punctuation.
@@ -51,7 +51,9 @@ const { output } = await build({
       load(id) {
         if (id === entry) return read('tests/i18n/entry.tsx.txt')
         if (
-          /\/packages\/i18n\/src\/(?:stories\/)?(?:en|zh-CN)\.json$/.test(id)
+          /\/packages\/i18n\/src\/(?:(?:start|stories)\/)?(?:en|zh-CN)\.json$/.test(
+            id,
+          )
         ) {
           const keys = Object.keys(json(id))
           return JSON.stringify(
