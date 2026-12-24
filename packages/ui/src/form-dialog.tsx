@@ -123,14 +123,24 @@ function SkeletonField() {
 }
 
 // Stands where the fields of a form will be.
-export function FormSkeleton({ label }: { label: string }) {
+export function FormSkeleton({
+  label,
+  single = false,
+}: {
+  label: string
+  single?: boolean
+}) {
   return (
     <>
       <output className="sr-only">{label}</output>
       <div aria-hidden="true" className="flex flex-col gap-4">
         <SkeletonField />
-        <SkeletonField />
-        <SkeletonField />
+        {!single && (
+          <>
+            <SkeletonField />
+            <SkeletonField />
+          </>
+        )}
       </div>
     </>
   )

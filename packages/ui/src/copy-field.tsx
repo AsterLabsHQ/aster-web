@@ -1,6 +1,6 @@
 import { Input as BaseInput } from '@base-ui/react/input'
-import { useId } from 'react'
-import { Button } from './controls'
+import { useId, type KeyboardEvent } from 'react'
+import { Button, ErrorMessage } from './controls'
 import { FormControl } from './form-control'
 
 export type CopyFieldProps = {
@@ -13,6 +13,11 @@ export type CopyFieldProps = {
   readonly error?: string | undefined
   readonly focusRequest?: object | undefined
   readonly onCopy: () => void
+}
+
+// Enter would send the form around it, and the value would be gone.
+function keepForm(event: KeyboardEvent) {
+  if (event.key === 'Enter') event.preventDefault()
 }
 
 // A read-only value meant to be copied and handed to someone else.
@@ -29,8 +34,8 @@ export function CopyField({
 }: CopyFieldProps) {
   const detailId = useId()
   return (
-    <FormControl label={label} error={error}>
-      {({ id, invalid, description }) => (
+    <FormControl label={label}>
+      {({ id }) => (
         <>
           <div className="flex items-center gap-2">
             <BaseInput
@@ -39,13 +44,9 @@ export function CopyField({
               value={value}
               readOnly
               aria-readonly={true}
-              aria-invalid={invalid}
-              aria-describedby={
-                [description, detail !== undefined ? detailId : undefined]
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              }
-              className="h-control-lg w-full min-w-0 rounded-sm border border-input bg-sunken px-3 text-body text-card-foreground aria-invalid:border-invalid"
+              aria-describedby={detail === undefined ? undefined : detailId}
+              onKeyDown={keepForm}
+              className="h-control-lg w-full min-w-0 rounded-sm border border-input bg-sunken px-3 text-body text-card-foreground"
             />
             <Button
               variant="secondary"
@@ -62,6 +63,7 @@ export function CopyField({
               {detail}
             </p>
           )}
+          {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
           <output className="sr-only">{copied ? copiedLabel : ''}</output>
         </>
       )}

@@ -46,10 +46,14 @@ export type MemberListProps<Role extends string> = {
   }[]
   readonly edit?:
     | {
-        readonly roleLabel?: ((name: string) => string) | undefined
-        readonly removeLabel?: ((name: string) => string) | undefined
-        readonly onRoleChange?: ((id: string, role: Role) => void) | undefined
-        readonly onRemove?: ((id: string) => void) | undefined
+        readonly role?: {
+          readonly label: (name: string) => string
+          readonly onChange: (id: string, role: Role) => void
+        }
+        readonly remove?: {
+          readonly label: (name: string) => string
+          readonly onRemove: (id: string) => void
+        }
       }
     | undefined
 }
@@ -95,10 +99,8 @@ function MemberItem<Role extends string>({
     setMenuOpen(next)
   }
 
-  const roleLabel =
-    member.roleEditable !== false && edit?.onRoleChange !== undefined
-      ? edit.roleLabel?.(member.name)
-      : undefined
+  const roleEdit = member.roleEditable === false ? undefined : edit?.role
+  const roleLabel = roleEdit?.label(member.name)
   const roleTrigger =
     roleLabel !== undefined ? (
       <BaseMenu.Trigger
@@ -118,8 +120,7 @@ function MemberItem<Role extends string>({
       </BaseMenu.Trigger>
     ) : undefined
 
-  const removeLabel =
-    edit?.onRemove !== undefined ? edit.removeLabel?.(member.name) : undefined
+  const removeLabel = edit?.remove?.label(member.name)
   const menu = member.menu
   const menuTrigger =
     menu !== undefined ? (
@@ -188,7 +189,7 @@ function MemberItem<Role extends string>({
               <span>{member.pending}</span>
             </output>
           )}
-          {edit?.onRoleChange !== undefined &&
+          {roleEdit !== undefined &&
           roleLabel !== undefined &&
           roleTrigger !== undefined ? (
             <MenuParts
@@ -208,7 +209,7 @@ function MemberItem<Role extends string>({
                     description={option.description}
                     onSelect={() => {
                       if (!busy && option.value !== member.role)
-                        edit.onRoleChange?.(member.id, option.value)
+                        roleEdit.onChange(member.id, option.value)
                     }}
                   >
                     {option.label}
@@ -287,8 +288,6 @@ export function MemberList<Role extends string>({
   edit,
 }: MemberListProps<Role>) {
   const hasMenus = members.some((member) => member.menu !== undefined)
-  const hasRemove =
-    edit?.removeLabel !== undefined && edit.onRemove !== undefined
   const {
     list,
     empty: nobody,
@@ -297,7 +296,7 @@ export function MemberList<Role extends string>({
     leave,
   } = useRowFocus(
     members.map((member) => member.id),
-    edit !== undefined || hasMenus,
+    edit !== undefined,
   )
   if (members.length === 0)
     return (
@@ -325,12 +324,12 @@ export function MemberList<Role extends string>({
           member={member}
           roles={roles}
           edit={edit}
-          reserveTrailing={hasMenus && !hasRemove}
+          reserveTrailing={hasMenus && !edit?.remove}
           attachAction={attach(member.id)}
           onEnter={enter(member.id, index)}
           onLeave={leave(member.id)}
           onRemove={() => {
-            edit?.onRemove?.(member.id)
+            edit?.remove?.onRemove(member.id)
           }}
         />
       ))}

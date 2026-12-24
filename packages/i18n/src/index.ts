@@ -163,6 +163,7 @@ export type Variables = {
   directoryLinkTitle: { name: string }
   directoryLinkExpires: { time: string }
   directoryNotChanged: { name: string }
+  directoryInviteTitle: { name: string }
   directoryAddedLinkFailed: { name: string }
   directoryChangeLoginDetail: { name: string }
   directoryResetTitle: { name: string }

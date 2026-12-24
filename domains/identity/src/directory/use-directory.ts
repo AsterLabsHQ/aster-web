@@ -57,7 +57,7 @@ export function useDirectory(api: DirectoryApi) {
       if (typeof result !== 'string') {
         kept.change(
           (all) =>
-            all && all.map((member) => (member.id === id ? result : member)),
+            all?.map((member) => (member.id === id ? result : member)) ?? null,
         )
         await refresh()
         note(id, {})

@@ -699,7 +699,7 @@
   "directoryRail": "成员",
   "directoryAdd": "添加成员",
   "directoryAddDetail": "添加后会生成一次性链接，对方用它设置密码。",
-  "directorySearch": "按名称或登录名搜索",
+  "directorySearch": "按姓名或登录名搜索",
   "directoryCount_one": "{{count, number}} 位成员",
   "directoryCount_other": "{{count, number}} 位成员",
   "directoryAgent": "智能体",
@@ -711,8 +711,8 @@
   "directoryAdminDetail": "添加成员、生成密码链接、启用或停用成员。",
   "directoryMemberDetail": "受邀后可进入空间和项目。",
   "directoryActionsOf": "“{{name}}”的操作",
-  "directoryInviteLink": "获取邀请链接",
-  "directoryResetLink": "重置密码链接",
+  "directoryInviteLink": "重新生成邀请链接",
+  "directoryResetLink": "重置密码",
   "directoryChangeLogin": "修改登录名",
   "directoryChangeLoginDetail": "“{{name}}”下次登录时使用新的登录名。",
   "directoryDeactivate": "停用",
@@ -755,5 +755,10 @@
   "directoryLoginRequired": "请先为此成员设置登录名。",
   "directoryInactive": "请先启用此成员。",
   "directoryLoginInvalid": "登录名格式不正确。",
-  "directoryNameInvalid": "请输入 1 至 120 个字。"
+  "directoryNameInvalid": "请输入 1 至 120 个字。",
+  "directoryName": "姓名",
+  "directoryInviteTitle": "为“{{name}}”重新生成邀请链接？",
+  "directoryInviteDetail": "之前发出的邀请链接随即失效。",
+  "directoryDeactivateAgentDetail": "它会立即失去访问权限，所在的空间和项目会保留。",
+  "directorySelfPlainDetail": "你将不能再管理组织成员，只有其他所有者才能为你恢复。"
 }

@@ -15,6 +15,12 @@ export function openDirectory({
       ? directoryRefusal(error.status, error.code)
       : 'failed',
   )
+  async function change<Value>(answer: Promise<Value>) {
+    const result = await settled(answer)
+    // Somebody took the rights away since the page opened.
+    if (result === 'forbidden') await checkRights()
+    return result
+  }
   return {
     list: async (signal) => {
       try {
@@ -27,14 +33,18 @@ export function openDirectory({
       }
     },
     create: ({ name, login }) =>
-      settled(api.createTenantMember({ kind: 'human', name, login })),
+      change(api.createTenantMember({ kind: 'human', name, login })),
     setActive: (memberId, active) =>
-      settled(api.setTenantMemberActive(memberId, { active })),
-    setRole: (memberId, role) =>
-      settled(api.setTenantMemberRole(memberId, { role })),
+      change(api.setTenantMemberActive(memberId, { active })),
+    setRole: async (memberId, role) => {
+      const result = await change(api.setTenantMemberRole(memberId, { role }))
+      // Owners can take their own rights away.
+      if (typeof result !== 'string' && role === 'member') await checkRights()
+      return result
+    },
     setLogin: (memberId, login) =>
-      settled(api.setTenantMemberLogin(memberId, { login })),
-    issuePasswordSetup: (memberId) => settled(api.issuePasswordSetup(memberId)),
+      change(api.setTenantMemberLogin(memberId, { login })),
+    issuePasswordSetup: (memberId) => change(api.issuePasswordSetup(memberId)),
     copy: copyText,
   }
 }

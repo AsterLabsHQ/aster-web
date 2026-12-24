@@ -4,62 +4,40 @@ import {
   CopyField,
   EmptyState,
   FormDialog,
+  FormSkeleton,
   Input,
-  Spinner,
+  useToast,
   type FormDialogProps,
 } from '@aster/ui'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   directoryReading,
   type DirectoryApi,
   type DirectoryMember,
   type DirectoryRefusal,
-  type SetupLink,
 } from '../data/directory'
 import { loginFault, nameFault, normalizeLogin } from './login'
 import { loginFaultText, nameFaultText, refusalText } from './texts'
+import { useSetupLink } from './use-setup-link'
 
-type LinkState =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly link: SetupLink }
-  | { readonly kind: 'failed'; readonly reason: DirectoryRefusal }
+type SetupLinkState = ReturnType<typeof useSetupLink>['state']
 
-// Secret setup link lives only in local state and clears when the dialog unmounts.
 function SetupLinkBody({
   api,
-  memberId,
-  name,
-  added,
+  state,
+  failedTitle,
 }: {
   readonly api: DirectoryApi
-  readonly memberId: string
-  readonly name: string
-  readonly added: boolean
+  readonly state: SetupLinkState
+  readonly failedTitle: string
 }) {
   const t = useMessages()
   const momentOf = useMomentTexts(currentDay())
   const isOnScreen = useOnScreen()
-  const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState<LinkState>({ kind: 'loading' })
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
-  const [focus, setFocus] = useState<object>()
-
-  useEffect(() => {
-    let active = true
-    void api.issuePasswordSetup(memberId).then((result) => {
-      if (!active) return
-      if (typeof result === 'string') {
-        setState({ kind: 'failed', reason: result })
-      } else {
-        setState({ kind: 'ready', link: result })
-        setFocus({})
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [api, memberId, attempt])
+  // The button takes the focus when it comes.
+  const [focus] = useState({})
 
   async function copy(url: string) {
     const ok = await api.copy(url)
@@ -69,27 +47,14 @@ function SetupLinkBody({
   }
 
   if (state.kind === 'loading')
-    return <Spinner label={t('directoryLinkLoading')} />
+    return <FormSkeleton single label={t('directoryLinkLoading')} />
   if (state.kind === 'failed')
     return (
       <EmptyState
         icon="CircleAlert"
         alert
-        title={
-          added
-            ? t('directoryAddedLinkFailed', { name })
-            : t('directoryLinkFailed')
-        }
+        title={failedTitle}
         description={refusalText(t, state.reason)}
-        action={{
-          label: t('drawerRetry'),
-          onClick: () => {
-            setCopied(false)
-            setCopyFailed(false)
-            setState({ kind: 'loading' })
-            setAttempt((count) => count + 1)
-          },
-        }}
       />
     )
   return (
@@ -124,6 +89,8 @@ export function SetupLinkDialog({
   readonly onClose: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
+  const { state, retry } = useSetupLink(api, member.id)
+  const failed = state.kind === 'failed'
   return (
     <FormDialog
       open={open}
@@ -132,14 +99,16 @@ export function SetupLinkDialog({
       returnFocus={returnFocus}
       title={t('directoryLinkTitle', { name: member.name })}
       description={t('directoryLinkNote')}
-      submitLabel={t('directoryDone')}
-      onSubmit={onClose}
+      submitLabel={failed ? t('drawerRetry') : t('directoryDone')}
+      cancelLabel={failed ? t('close') : undefined}
+      // The link before does not work any more, so nobody may leave without this one.
+      pending={state.kind === 'loading' ? t('directoryLinkLoading') : undefined}
+      onSubmit={failed ? retry : onClose}
     >
       <SetupLinkBody
         api={api}
-        memberId={member.id}
-        name={member.name}
-        added={false}
+        state={state}
+        failedTitle={t('directoryLinkFailed')}
       />
     </FormDialog>
   )
@@ -159,6 +128,7 @@ export function AddMemberDialog({
   const kept = useKept(directoryReading(api))
   const refresh = useRefresh()
   const isOnScreen = useOnScreen()
+  const { show } = useToast()
   const [name, setName] = useState('')
   const [login, setLogin] = useState('')
   const [checked, setChecked] = useState(false)
@@ -166,6 +136,7 @@ export function AddMemberDialog({
   const [refusal, setRefusal] = useState<DirectoryRefusal>()
   const [focus, setFocus] = useState<{ readonly field: 'name' | 'login' }>()
   const [created, setCreated] = useState<DirectoryMember>()
+  const { state, retry } = useSetupLink(api, created?.id)
 
   const nFault = nameFault(name)
   const lFault = loginFault(login)
@@ -206,8 +177,14 @@ export function AddMemberDialog({
       name: name.trim(),
       login: normalizeLogin(login),
     })
-    if (!isOnScreen()) return
     if (typeof result === 'string') {
+      const reason = refusalText(t, result)
+      if (!isOnScreen())
+        show({
+          tone: 'destructive',
+          title: t('memberNotAdded', { name: name.trim(), reason }),
+        })
+      if (result === 'forbidden') void refresh()
       setPending(false)
       setChecked(false)
       setRefusal(result)
@@ -226,7 +203,8 @@ export function AddMemberDialog({
     setCreated(result)
   }
 
-  if (created !== undefined)
+  if (created !== undefined) {
+    const failed = state.kind === 'failed'
     return (
       <FormDialog
         open={open}
@@ -235,17 +213,21 @@ export function AddMemberDialog({
         returnFocus={returnFocus}
         title={t('directoryLinkTitle', { name: created.name })}
         description={t('directoryLinkNote')}
-        submitLabel={t('directoryDone')}
-        onSubmit={onClose}
+        submitLabel={failed ? t('drawerRetry') : t('directoryDone')}
+        cancelLabel={failed ? t('close') : undefined}
+        pending={
+          state.kind === 'loading' ? t('directoryLinkLoading') : undefined
+        }
+        onSubmit={failed ? retry : onClose}
       >
         <SetupLinkBody
           api={api}
-          memberId={created.id}
-          name={created.name}
-          added={true}
+          state={state}
+          failedTitle={t('directoryAddedLinkFailed', { name: created.name })}
         />
       </FormDialog>
     )
+  }
 
   return (
     <FormDialog
@@ -264,7 +246,7 @@ export function AddMemberDialog({
       }}
     >
       <Input
-        label={t('placeName')}
+        label={t('directoryName')}
         value={name}
         onChange={(value) => {
           setName(value)
@@ -304,6 +286,7 @@ export function ChangeLoginDialog({
   const kept = useKept(directoryReading(api))
   const refresh = useRefresh()
   const isOnScreen = useOnScreen()
+  const { show } = useToast()
   const [login, setLogin] = useState(member.login ?? '')
   const [checked, setChecked] = useState(false)
   const [pending, setPending] = useState(false)
@@ -334,8 +317,15 @@ export function ChangeLoginDialog({
     }
     setPending(true)
     const result = await api.setLogin(member.id, normalizeLogin(login))
-    if (!isOnScreen()) return
     if (typeof result === 'string') {
+      if (!isOnScreen())
+        show({
+          tone: 'destructive',
+          title: t('directoryNotChanged', { name: member.name }),
+          detail: refusalText(t, result),
+        })
+      // The list may show the member as they were.
+      if (result !== 'loginTaken' && result !== 'loginInvalid') void refresh()
       setPending(false)
       setChecked(false)
       setRefusal(result)
