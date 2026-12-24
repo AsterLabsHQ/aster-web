@@ -10,6 +10,7 @@ import { createFlows } from './create-flows'
 import { inboxFlows } from './inbox-flows'
 import { peopleFlows } from './people-flows'
 import { recordFlows } from './record-flows'
+import { searchFlows } from './search-flows'
 import {
   invitation,
   member,
@@ -263,6 +264,7 @@ for (const [name, role, run] of [
   ...peopleFlows,
   ...createFlows,
   ...inboxFlows,
+  ...searchFlows,
 ])
   test(name, async ({ page }) => {
     await prepare(page, { role })

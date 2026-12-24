@@ -56,6 +56,30 @@ export function onFragment(change: () => void) {
   window.addEventListener('hashchange', change)
 }
 
+// Ctrl+K or ⌘K, wherever the focus is, unless something there has used the key itself.
+// The keys do what the button that names them does, so not while a dialog covers it.
+export function onSearchKeys(open: () => void) {
+  function press(event: KeyboardEvent) {
+    const { key, ctrlKey, metaKey, altKey, shiftKey } = event
+    const meant = key.toLowerCase() === 'k' && ctrlKey !== metaKey
+    if (!meant || altKey || shiftKey || event.defaultPrevented) return
+    // The browser would go to its own search.
+    event.preventDefault()
+    const button = document.querySelector('[aria-keyshortcuts~="Control+K"]')
+    if (
+      !button ||
+      button.closest('[aria-hidden="true"]') ||
+      button.closest('[inert]')
+    )
+      return
+    if (!event.repeat) open()
+  }
+  window.addEventListener('keydown', press)
+  return () => {
+    window.removeEventListener('keydown', press)
+  }
+}
+
 export function fragmentValues(hash: string) {
   return [...new URLSearchParams(hash.slice(1))]
 }

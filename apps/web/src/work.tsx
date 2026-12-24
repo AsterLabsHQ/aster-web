@@ -1,3 +1,4 @@
+import { useVisit } from '@aster/search'
 import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import type { Api } from './composition'
@@ -16,6 +17,7 @@ export function WorkDrawer({
   opened,
 }: Surroundings & { opened: OpenedWork }) {
   const { place } = opened
+  useVisit(api.search, opened.open ? place : undefined)
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
   // People also work in the projects of other spaces.

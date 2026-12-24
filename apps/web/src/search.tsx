@@ -1,0 +1,33 @@
+import { GlobalSearch, type GlobalSearchProps } from '@aster/search'
+import { useAllProjects, type Places } from '@aster/spaces'
+import type { Api } from './composition'
+
+export function SearchPart({
+  places,
+  api,
+  open,
+  onClose,
+  returnFocus,
+}: {
+  places: Places
+  api: Api
+} & Pick<GlobalSearchProps, 'open' | 'onClose' | 'returnFocus'>) {
+  const projects = useAllProjects(places.api)
+  return (
+    <GlobalSearch
+      open={open}
+      onClose={onClose}
+      returnFocus={returnFocus}
+      api={api.search}
+      projectName={(projectId) =>
+        projects.state === 'ready'
+          ? projects.value.find(({ id }) => id === projectId)?.name
+          : undefined
+      }
+      linkToItem={({ spaceId, projectId, id }) =>
+        places.links.record(spaceId, projectId, id)
+      }
+      linkToProject={({ spaceId, id }) => places.links.project(spaceId, id)}
+    />
+  )
+}

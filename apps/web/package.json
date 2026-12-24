@@ -10,6 +10,7 @@
     "@aster/identity": "workspace:*",
     "@aster/inbox": "workspace:*",
     "@aster/platform": "workspace:*",
+    "@aster/search": "workspace:*",
     "@aster/spaces": "workspace:*",
     "@aster/transport": "workspace:*",
     "@aster/ui": "workspace:*",

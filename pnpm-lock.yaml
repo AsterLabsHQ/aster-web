@@ -396,6 +396,9 @@ importers:
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@aster/search':
+        specifier: workspace:*
+        version: link:../../domains/search
       '@aster/spaces':
         specifier: workspace:*
         version: link:../../domains/spaces
@@ -437,6 +440,21 @@ importers:
         version: 19.3.1
 
   domains/inbox:
+    dependencies:
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@aster/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
+  domains/search:
     dependencies:
       '@aster/i18n':
         specifier: workspace:*

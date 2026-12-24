@@ -333,6 +333,59 @@ export interface components {
     FormulaFieldMetadataRule: unknown
     /** @enum {string} */
     FormulaResultKind: 'number' | 'boolean' | 'text' | 'date'
+    GlobalSearchInput: {
+      /** @description An omitted or empty selection uses all supported categories. */
+      categories?: components['schemas']['SearchCategory'][]
+      /**
+       * Format: date-time
+       * @description Inclusive creation time lower bound.
+       */
+      createdFrom?: string
+      /**
+       * Format: date-time
+       * @description Inclusive creation time upper bound.
+       */
+      createdTo?: string
+      creatorIds?: components['schemas']['SearchFilterIds']
+      /** @description Pass a selected category's nextCursor with the same caller, keyword and filters. */
+      cursors?: Record<string, string>
+      /**
+       * @description Include readable archived work items for a member caller. Application searches use active work items.
+       * @default false
+       */
+      includeArchived: boolean
+      /**
+       * @description Include work items whose pinned status has category done.
+       * @default false
+       */
+      includeCompleted: boolean
+      /** @default 20 */
+      limit: number
+      /** @description An omitted or empty selection uses title, description and comment where applicable. */
+      matchScopes?: components['schemas']['SearchMatchScope'][]
+      participantIds?: components['schemas']['SearchFilterIds']
+      /** @description Limits results to resources owned by one of these projects. */
+      projectIds?: components['schemas']['SearchFilterIds']
+      query: string
+      /** @description Limits results to resources owned by one of these spaces. */
+      spaceIds?: components['schemas']['SearchFilterIds']
+      typeIds?: components['schemas']['SearchFilterIds']
+      /**
+       * Format: date-time
+       * @description Inclusive update time lower bound.
+       */
+      updatedFrom?: string
+      /**
+       * Format: date-time
+       * @description Inclusive update time upper bound.
+       */
+      updatedTo?: string
+    }
+    GlobalSearchResult: {
+      groups: components['schemas']['SearchGroup'][]
+      /** @description Present on a member's suggestions request with no keyword, even when empty. */
+      recentItems?: components['schemas']['RecentSearchItem'][]
+    }
     Id: string
     MemberAgentNotification: {
       /** @constant */
@@ -1807,6 +1860,22 @@ export interface components {
       workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    RecentSearchItem: components['schemas']['SearchItemFields'] & {
+      /** Format: date-time */
+      accessedAt: string
+      /** @enum {string} */
+      kind?: 'work_item' | 'view' | 'dashboard'
+    }
+    RecentSearchItemRef: {
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      kind: 'work_item' | 'view' | 'dashboard'
+      /** @description Supply for a work item or project view. Omit for a panorama view. */
+      projectId?: components['schemas']['Id']
+    }
+    RecentSearchItemsResult: {
+      items: components['schemas']['RecentSearchItem'][]
+    }
     /** @description Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory. */
     RecordBusinessLineCreateForm: {
       /** @enum {string} */
@@ -2265,6 +2334,68 @@ export interface components {
       /** Format: date */
       startDate?: string
     }
+    /**
+     * @description The charts category includes saved charts and metric boards.
+     * @enum {string}
+     */
+    SearchCategory: 'work_items' | 'views' | 'charts' | 'projects'
+    SearchFilterIds: components['schemas']['Id'][]
+    SearchGroup: {
+      category: components['schemas']['SearchCategory']
+      items: components['schemas']['SearchItem'][]
+      /** @description Opaque continuation for additional visible matches in this category. */
+      nextCursor?: string
+      /** @description Number of visible matches, capped at 1000. Omitted for suggestions. */
+      total?: number
+      /** @description True when total represents a lower bound of 1000 visible matches. */
+      totalIsLowerBound?: boolean
+    }
+    SearchItem: components['schemas']['SearchItemFields']
+    SearchItemFields: {
+      /**
+       * Format: uri-reference
+       * @description Relative GET path for this result. Project results link to the project workspace for
+       *     members and to the projects catalog for applications. Use id to identify the project
+       *     in that catalog. Archived work items link to the project's archive collection.
+       */
+      apiPath: string
+      archived?: boolean
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      kind: 'work_item' | 'view' | 'chart' | 'dashboard' | 'project'
+      matchedScopes: components['schemas']['SearchMatchScope'][]
+      /** @description Stable identifier of the parent resource for a nested result. */
+      ownerId?: components['schemas']['Id']
+      /** @description Kind of the parent resource for a nested result. */
+      ownerKind?: string
+      /** @description Present when the resource belongs to a project. */
+      projectId?: components['schemas']['Id']
+      snippet: {
+        /** @description Zero-based Unicode code point ranges in text, with an exclusive end. */
+        highlights: {
+          end: number
+          start: number
+        }[]
+        /** @description A normalized plain-text excerpt of a readable matching fragment. */
+        text: string
+      }
+      spaceId: components['schemas']['Id']
+      status?: components['schemas']['Id']
+      statusCategory?: string
+      title: string
+      typeId?: components['schemas']['Id']
+      /**
+       * Format: date-time
+       * @description For work items, the latest change visible to the caller.
+       *     For catalog results, the latest change to the name, direct ownership or lifecycle,
+       *     or the creation time if those details have stayed the same.
+       */
+      updatedAt: string
+    }
+    /** @enum {string} */
+    SearchMatchScope: 'title' | 'description' | 'comment'
     Space: {
       iconKey?: components['schemas']['SpaceIconKey']
       id: components['schemas']['Id']
@@ -2654,6 +2785,8 @@ export interface components {
     /** @description Opaque nextCursor returned by the previous page of this query. */
     RecordPageCursor: string
     RecordPageLimit: number
+    /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+    SessionCSRF: string
     SpaceId: components['schemas']['Id']
   }
   requestBodies: never
@@ -2938,6 +3071,65 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecentSearchItems: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Up to 100 recent work items, views and dashboards. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecentSearchItemsResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  recordRecentSearchItem: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path?: never
+      cookie?: never
+    }
+    /** @description One JSON object, up to 4 KiB. */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecentSearchItemRef']
+      }
+    }
+    responses: {
+      /** @description Visit recorded. */
+      204: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -3280,6 +3472,52 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  globalSearch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description One JSON object, up to 64 KiB. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "query": "jkps",
+         *       "categories": [
+         *         "work_items",
+         *         "charts"
+         *       ],
+         *       "matchScopes": [
+         *         "title"
+         *       ],
+         *       "limit": 20
+         *     }
+         */
+        'application/json': components['schemas']['GlobalSearchInput']
+      }
+    }
+    responses: {
+      /** @description A page for each selected and authorized category. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GlobalSearchResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      503: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

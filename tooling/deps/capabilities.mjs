@@ -206,6 +206,7 @@ function shellLink(file, opening, bindings) {
     file !== 'packages/ui/src/app-rail.tsx' &&
     file !== 'packages/ui/src/place-list.tsx' &&
     file !== 'packages/ui/src/notice-list.tsx' &&
+    file !== 'packages/ui/src/search-dialog.tsx' &&
     file !== 'packages/ui/src/sidebar.tsx'
   )
     return false

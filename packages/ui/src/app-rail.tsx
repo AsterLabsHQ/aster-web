@@ -1,6 +1,11 @@
 import type { IconName } from '@aster/ui/icons'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { useContext, type ReactNode } from 'react'
+import {
+  useContext,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { CountBadge, type CountBadgeProps } from './badge'
 import { Brand } from './controls'
 import { Glyph } from './glyph'
@@ -25,13 +30,27 @@ export type RailItem = NavTarget & {
   }
 }
 
+// Opens something above the page.
+export type RailAction = {
+  readonly icon: IconName
+  readonly text: string
+  // Names the keys that do the same, in the hint and for assistive technology.
+  readonly keys: { readonly text: string; readonly shortcut: string }
+  readonly onPress: (opener: RefObject<HTMLElement | null>) => void
+}
+
 export type AppRailProps = {
   readonly label: string
   readonly home: NavTarget & { readonly label: string }
+  // Stands above the items.
+  readonly action?: RailAction
   readonly items: readonly RailItem[]
   readonly endItems?: readonly RailItem[]
   readonly account: ReactNode
 }
+
+const entry =
+  'relative flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-sm text-micro text-muted-foreground hover:bg-shell-hover data-active:bg-card data-active:text-foreground data-active:shadow-raised motion-safe:transition-colors motion-safe:duration-fast'
 
 function RailLink({ item }: { item: RailItem }) {
   const { room, clipped, probe } = useClippedText(item.text)
@@ -48,7 +67,7 @@ function RailLink({ item }: { item: RailItem }) {
             data-active={
               currentPage(item.current) !== undefined ? '' : undefined
             }
-            className="relative flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-sm text-micro text-muted-foreground hover:bg-shell-hover data-active:bg-card data-active:text-foreground data-active:shadow-raised motion-safe:transition-colors motion-safe:duration-fast"
+            className={entry}
           >
             <Glyph name={item.icon} size="lg" />
             {probe}
@@ -75,9 +94,31 @@ function RailLink({ item }: { item: RailItem }) {
   )
 }
 
+function RailButton({ action }: { action: RailAction }) {
+  const { icon, text, keys, onPress } = action
+  function press({ currentTarget }: MouseEvent<HTMLElement>) {
+    onPress({ current: currentTarget })
+  }
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        type="button"
+        aria-keyshortcuts={keys.shortcut}
+        onClick={press}
+        className={entry}
+      >
+        <Glyph name={icon} size="lg" />
+        <span className="w-14 truncate text-center">{text}</span>
+      </Tooltip.Trigger>
+      <TooltipPortal content={keys.text} side="right" />
+    </Tooltip.Root>
+  )
+}
+
 export function AppRail({
   label,
   home,
+  action,
   items,
   endItems,
   account,
@@ -100,6 +141,7 @@ export function AppRail({
       </a>
       <PaneScroll>
         <div className="flex flex-col items-center gap-2 py-2">
+          {action && <RailButton action={action} />}
           {items.map((item) => (
             <RailLink key={item.id} item={item} />
           ))}

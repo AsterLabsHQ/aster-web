@@ -126,6 +126,7 @@
     "filter-panel": 480,
     "toolbar": 720,
     "field-list": 560,
+    "search": 640,
     "sm": 384,
     "md": 448
   },

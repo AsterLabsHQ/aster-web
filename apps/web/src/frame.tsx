@@ -1,6 +1,6 @@
 import { useUnread } from '@aster/inbox'
 import { useMessages } from '@aster/i18n'
-import { reload, setTitle } from '@aster/platform/browser'
+import { onSearchKeys, reload, setTitle } from '@aster/platform/browser'
 import {
   ProjectPage,
   SpacePage,
@@ -21,7 +21,9 @@ import {
   PlaceSkeleton,
   Toaster,
   useToast,
+  type FormDialogProps,
   type NavTarget,
+  type RailAction,
   type RailItem,
 } from '@aster/ui'
 import { Outlet, useMatch, useParams, useRouter } from '@tanstack/react-router'
@@ -29,6 +31,8 @@ import {
   Suspense,
   createContext,
   useContext,
+  useEffect,
+  useEffectEvent,
   useState,
   type ReactNode,
 } from 'react'
@@ -68,6 +72,14 @@ function inboxPart() {
   )
 }
 let InboxRoute = inboxPart()
+
+const bringSearch = async () => (await import('./search')).SearchPart
+function searchPart() {
+  return part(bringSearch, () => {
+    SearchPart = searchPart()
+  })
+}
+let SearchPart = searchPart()
 
 const schedule = '/member/s/$spaceId/schedule'
 const inbox = '/member/inbox'
@@ -222,6 +234,51 @@ function useInboxItem(
   }
 }
 
+// The search over everything, from the rail or with the keys.
+function useSearchDialog(places: Places, api: Api) {
+  const t = useMessages()
+  // It stays there after the first time, so that it can close smoothly.
+  const [state, setState] = useState<{
+    open: boolean
+    returnFocus: FormDialogProps['returnFocus']
+  }>()
+  function open(returnFocus?: FormDialogProps['returnFocus']) {
+    setState((current) =>
+      current?.open === true ? current : { open: true, returnFocus },
+    )
+  }
+  const press = useEffectEvent(() => {
+    open()
+  })
+  useEffect(() => onSearchKeys(press), [])
+  useEffect(() => {
+    // It is there before somebody needs it. Opening it says when it failed.
+    bringSearch().catch(() => undefined)
+  }, [])
+  const action: RailAction = {
+    icon: 'Search',
+    text: t('search'),
+    keys: { text: t('searchKeys'), shortcut: 'Control+K Meta+K' },
+    onPress: open,
+  }
+  return {
+    action,
+    dialog: state && (
+      <Suspense fallback={null}>
+        <SearchPart
+          places={places}
+          api={api}
+          open={state.open}
+          returnFocus={state.returnFocus}
+          onClose={() => {
+            setState({ ...state, open: false })
+          }}
+        />
+      </Suspense>
+    ),
+  }
+}
+
 // Everything around the pages of the product. It stays while the page changes.
 export function Frame({
   api,
@@ -263,6 +320,7 @@ export function Frame({
       />
     ),
   }
+  const search = useSearchDialog(places, api)
   return (
     <Toaster labels={{ region: t('toastRegion'), close: t('toastDismiss') }}>
       <AppShell
@@ -271,6 +329,7 @@ export function Frame({
           <AppRail
             label={t('shellMain')}
             home={{ ...links.spaces, label: t('home') }}
+            action={search.action}
             items={[
               inboxItem,
               {
@@ -316,6 +375,7 @@ export function Frame({
           <Outlet />
         </FrameContext>
       </AppShell>
+      {search.dialog}
     </Toaster>
   )
 }
@@ -363,7 +423,7 @@ export function Page(): ReactNode {
         <RecordRoute
           key={recordId}
           places={places}
-          records={api.records}
+          api={api}
           me={me}
           spaceId={spaceId}
           projectId={projectId}

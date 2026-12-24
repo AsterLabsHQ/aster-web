@@ -70,6 +70,7 @@ const rules = {
   owners: [
     'domains/identity',
     'domains/inbox',
+    'domains/search',
     'domains/spaces',
     ...['platform', 'transport', 'i18n', 'ui', 'tokens'].map(
       (name) => 'packages/' + name,

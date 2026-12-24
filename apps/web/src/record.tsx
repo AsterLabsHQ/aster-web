@@ -1,27 +1,30 @@
+import { useVisit } from '@aster/search'
 import { ProjectGate, moduleIcon, type Places } from '@aster/spaces'
-import { RecordPage, type RecordsApi } from '@aster/work-items'
+import { RecordPage } from '@aster/work-items'
+import type { Api } from './composition'
 
 // The page of one work item, with the part of its project that it needs.
 export function RecordRoute({
   places,
-  records,
+  api,
   me,
   spaceId,
   projectId,
   recordId,
 }: {
   places: Places
-  records: RecordsApi
+  api: Api
   me: string
   spaceId: string
   projectId: string
   recordId: string
 }) {
+  useVisit(api.search, { projectId, recordId })
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
       {({ role, types, modules }) => (
         <RecordPage
-          api={records}
+          api={api.records}
           place={{ projectId, recordId }}
           types={types}
           readOnly={role === 'viewer'}

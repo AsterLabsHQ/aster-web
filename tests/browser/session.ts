@@ -63,6 +63,12 @@ export async function serveSpaces(
     '/open/v1/me/notifications/unread-count',
     answer(() => ({ unreadCount: 0 })),
   )
+  // Opening an item is reported there.
+  await page.route('/open/v1/me/recent-items', async (route) => {
+    if (route.request().method() === 'POST')
+      await route.fulfill({ status: 204 })
+    else await route.fulfill({ json: { items: [] } })
+  })
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',

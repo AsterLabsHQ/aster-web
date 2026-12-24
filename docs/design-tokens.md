@@ -309,6 +309,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | --container-filter-panel (max-w-filter-panel) | 480px  | 30rem   |
 | --container-toolbar (max-w-toolbar)           | 720px  | 45rem   |
 | --container-field-list (max-w-field-list)     | 560px  | 35rem   |
+| --container-search (max-w-search)             | 640px  | 40rem   |
 | --container-sm (max-w-sm)                     | 384px  | 24rem   |
 | --container-md (max-w-md)                     | 448px  | 28rem   |
 

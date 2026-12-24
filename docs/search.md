@@ -1,0 +1,28 @@
+# The search
+
+`GlobalSearch` of `@aster/search` finds work items and projects from every page. "Search" in the rail opens it, and so do Ctrl+K and ⌘K. It asks the public API for everything and knows only what the member may see.
+
+## Opening
+
+- **The keys** work wherever the focus is. An element that uses them itself keeps them, such as the comment editor, where they set a link. They do nothing while another dialog covers the rail.
+- The dialog starts empty each time. Escape closes it, and the focus goes back to where it was.
+- The first page loads the dialog after itself, so it is there at the first press.
+
+## Before a text
+
+Without a text the dialog shows the eight work items that the member opened last, in a drawer or on their own page. `useVisit` tells the server about each of them. If that fails, nothing happens.
+
+## Results
+
+- The search begins 300 ms after the last letter, and not while an input method composes. It takes ten work items and ten projects, also what is done. Further ones are not loaded: a line says that there are more, because a longer text finds the right one sooner than a longer list.
+- **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. As soon as the results fit the text, the first one is highlighted.
+- **A hit** is a link with a real address, for another tab too. It shows the title with what matched, the project, and a mark for what is done. If the text was found in the description or a comment, a line below shows the place.
+- **What matched in the title.** The server compares and returns its own spelling of a text. `match.ts` moves the places to the title as a person wrote it. If the two do not fit letter by letter, the title shows without a mark.
+- The server compares one or two letters only with the start of a title. If they find nothing, the dialog says so.
+- After a failure the dialog offers to try again.
+
+## Verification
+
+- **Unit tests:** the places of a match in the title, and the pieces of a marked text.
+- **Browser tests** of the app over a simulated server: opening by key and by button, the arrow keys, following a hit, where the focus goes, the items opened last, late answers, a failure, and the keys while a dialog is open.
+- **Story `UI/SearchDialog`:** the groups, the keyboard and the line in place of results.
