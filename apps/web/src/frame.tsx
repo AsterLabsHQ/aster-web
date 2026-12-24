@@ -267,7 +267,7 @@ function Account({
           {t('compact')}
         </MenuCheckboxItem>
         <MenuSeparator />
-        <MenuItem onSelect={changePassword}>
+        <MenuItem icon="Pencil" onSelect={changePassword}>
           {t('passwordChangeTitle')}
         </MenuItem>
         <MenuItem
