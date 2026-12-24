@@ -10,6 +10,7 @@ type StoredEntry = {
   workDate: string
   minutes: number
   description?: string
+  nodeId?: string
   revision: number
   createdAt: string
   updatedAt: string
@@ -269,7 +270,7 @@ async function logEntryFlow(page: Page) {
   await expect(hours).toHaveAttribute('aria-invalid', 'true')
   await expect(hours).toBeFocused()
   await expect(dialog).toContainText(
-    'Enter up to 24 hours (at least 1 minute), such as 1.5',
+    'Enter 24 hours or less and at least 1 minute, with up to two decimals, such as 1.5',
   )
   expect(keys).toHaveLength(0)
 
@@ -324,7 +325,7 @@ async function editStaleAndVoidFlow(page: Page) {
   await expect(panel).not.toContainText('Team total')
   await expect(panel).toContainText('Initial work')
 
-  await button(panel, 'Actions for 2026-12-20').click()
+  await button(panel, 'Actions for 2026-12-20, 1h 30m').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit work time' })
   const hours = dialog.getByRole('textbox', { name: 'Hours' })
@@ -345,8 +346,22 @@ async function editStaleAndVoidFlow(page: Page) {
   await expect(panel).toContainText('My total 2h')
   await expect(panel).toContainText('Revised work')
 
+  // The focus goes back to the row, also after a choice in the calendar.
+  const actions = button(panel, 'Actions for 2026-12-20, 2h')
+  await expect(actions).toBeFocused()
+  await actions.click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await dialog.getByRole('button', { name: /^Date/ }).click()
+  const calendar = page.getByRole('dialog', { name: 'Date', exact: true })
+  await calendar.getByRole('button', { name: /December 18, 2026/ }).click()
+  await expect(calendar).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const moved = button(panel, 'Actions for 2026-12-18, 2h')
+  await expect(moved).toBeFocused()
+
   // Voiding asks for confirmation first and removes the entry.
-  await button(panel, 'Actions for 2026-12-20').click()
+  await moved.click()
   await page.getByRole('menuitem', { name: 'Void' }).click()
   const confirm = page.getByRole('alertdialog', {
     name: 'Void this work time entry?',
@@ -378,6 +393,18 @@ async function readOnlyAndDisabledFlow(page: Page) {
         createdAt: '2026-12-19T09:00:00Z',
         updatedAt: '2026-12-19T09:00:00Z',
       },
+      {
+        id: '01981f3e-0000-7d3a-9c41-000000000003',
+        projectId: 'apollo',
+        recordId,
+        memberId: member.memberId,
+        nodeId: 'plan',
+        workDate: '2026-12-18',
+        minutes: 30,
+        revision: 1,
+        createdAt: '2026-12-18T09:00:00Z',
+        updatedAt: '2026-12-18T09:00:00Z',
+      },
     ],
   })
   await page.goto(recordPath, { waitUntil: 'commit' })
@@ -387,6 +414,7 @@ async function readOnlyAndDisabledFlow(page: Page) {
   await expect(panel).toContainText('My total 1h')
   await expect(panel).not.toContainText('Team total')
   await expect(panel).toContainText('Reviewed release plan')
+  await expect(panel).toContainText('Logged on a node')
   await expect(button(panel, 'Log work time')).toHaveCount(0)
   await expect(button(panel, /^Actions for/)).toHaveCount(0)
 

@@ -17,8 +17,9 @@ import { useState } from 'react'
 import type { RecordPlace } from '../record/api'
 import type { WorkTimeApi, WorkTimeEntry } from './api'
 import { WorkTimeDialog } from './dialog'
+import { entriesOf, minutesOf } from './duration'
 import { formatDuration } from './texts'
-import { useWorkTime } from './use-work-time'
+import { isOutdated, useWorkTime } from './use-work-time'
 
 export type WorkTimePanelProps = {
   readonly api: WorkTimeApi
@@ -38,6 +39,7 @@ type DialogState = {
   readonly entry?: WorkTimeEntry | undefined
   readonly fromEmpty?: boolean
   readonly saved?: boolean
+  readonly outdated?: boolean
   readonly returnFocus?: FormDialogProps['returnFocus']
 }
 
@@ -75,8 +77,16 @@ export function WorkTimePanel({
   teamSummary,
 }: WorkTimePanelProps) {
   const t = useMessages()
-  const { pages, summary, noteOf, create, update, voidEntry, refreshSummary } =
-    useWorkTime(api, place, teamSummary)
+  const {
+    pages,
+    summary,
+    noteOf,
+    create,
+    update,
+    voidEntry,
+    refreshAll,
+    refreshSummary,
+  } = useWorkTime(api, place, me, teamSummary)
   const [dialog, setDialog] = useState<DialogState>()
   const [addFocus, setAddFocus] = useState<object>()
   const [voiding, setVoiding] = useState<WorkTimeEntry>()
@@ -102,6 +112,7 @@ export function WorkTimePanel({
     return (
       <EmptyState
         icon="CircleAlert"
+        alert
         title={t('workTimeFailed')}
         description={t('invitationFailedDetail')}
         action={{
@@ -115,7 +126,7 @@ export function WorkTimePanel({
       />
     )
 
-  const items = pages.answer.value.flatMap((page) => page.items)
+  const items = entriesOf(pages.answer.value)
   const summaryData =
     teamSummary && summary.state === 'ready' ? summary.value : undefined
   const summaryResolved = !teamSummary || summary.state === 'ready'
@@ -126,7 +137,7 @@ export function WorkTimePanel({
       ? (summaryData.groups.find(({ memberId }) => memberId === me)
           ?.totalMinutes ?? 0)
       : summaryResolved && pages.more === undefined
-        ? items.reduce((sum, entry) => sum + entry.minutes, 0)
+        ? items.reduce((sum, entry) => sum + minutesOf(entry), 0)
         : undefined
   const teamTotal =
     summaryData !== undefined && summaryData !== null
@@ -137,6 +148,7 @@ export function WorkTimePanel({
     id: entry.id,
     name: t('viewDate', { date: entry.workDate }),
     meta: formatDuration(t, entry.minutes),
+    ...(entry.nodeId !== undefined && { detail: t('workTimeOnNode') }),
     ...(entry.description !== undefined &&
       entry.description !== '' && {
         body: {
@@ -150,6 +162,7 @@ export function WorkTimePanel({
       menu: {
         label: t('workTimeActionsOf', {
           date: t('viewDate', { date: entry.workDate }),
+          duration: formatDuration(t, entry.minutes),
         }),
         items: (
           <>
@@ -265,6 +278,12 @@ export function WorkTimePanel({
           onSaved={() => {
             setDialog((current) => current && { ...current, saved: true })
           }}
+          onRefused={(refusal) => {
+            setDialog(
+              (current) =>
+                current && { ...current, outdated: isOutdated(refusal) },
+            )
+          }}
           onClose={() => {
             setDialog((current) => current && { ...current, open: false })
           }}
@@ -272,6 +291,8 @@ export function WorkTimePanel({
             // The empty-state button unmounts once the first entry is logged.
             if (dialog.fromEmpty === true && dialog.saved === true)
               setAddFocus({})
+            // Not earlier: the tab can go, and with it what the person wrote.
+            if (dialog.outdated === true) void refreshAll()
             setDialog(undefined)
           }}
         />

@@ -188,7 +188,7 @@ export type Variables = {
   workTimeHoursMinutes: { hours: number; minutes: number }
   workTimeHours: { hours: number }
   workTimeMinutes: { minutes: number }
-  workTimeActionsOf: { date: string }
+  workTimeActionsOf: { date: string; duration: string }
   spaceAuditOf: { name: string }
   spaceAuditPeopleMore: { names: string; count: number }
   spaceAuditChange: { before: string; after: string }

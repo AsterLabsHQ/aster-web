@@ -7,6 +7,7 @@ export type WorkTimeEntry = {
   readonly minutes: number
   readonly description?: string
   readonly revision: number
+  // Logged on a node of the item, not on the item itself.
   readonly nodeId?: string
 }
 
@@ -18,12 +19,10 @@ export type WorkTimePage = {
 export type WorkTimeSummaryGroup = {
   readonly memberId?: string
   readonly totalMinutes: number
-  readonly entryCount: number
 }
 
 export type WorkTimeSummary = {
   readonly totalMinutes: number
-  readonly entryCount: number
   readonly groups: readonly WorkTimeSummaryGroup[]
 }
 
@@ -59,10 +58,12 @@ export function workTimeRefusal(status: number, code: string): WorkTimeRefusal {
         return 'dailyLimit'
       case 'work_time_entry_voided':
         return 'voided'
-      case 'idempotency_conflict':
-        return 'failed'
-      default:
+      case 'stale_work_time_entry_revision':
         return 'stale'
+      case 'record_archived':
+        return 'gone'
+      default:
+        return 'failed'
     }
   }
   return 'failed'

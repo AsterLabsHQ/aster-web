@@ -12,8 +12,14 @@ export function formatDuration(t: Translate, totalMinutes: number): string {
   return t('workTimeMinutes', { minutes })
 }
 
-export function refusalText(t: Translate, refusal: WorkTimeRefusal): string {
+export function refusalText(
+  t: Translate,
+  // `moved`: somebody changed the entry, and it is not in the list that is open.
+  refusal: WorkTimeRefusal | 'moved',
+): string {
   switch (refusal) {
+    case 'moved':
+      return t('workTimeMoved')
     case 'disabled':
       return t('workTimeDisabled')
     case 'forbidden':

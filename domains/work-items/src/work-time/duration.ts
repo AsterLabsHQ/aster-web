@@ -1,5 +1,5 @@
 import { hoursOf, isAmount } from '../numbers'
-import type { WorkTimeEntry } from './api'
+import type { WorkTimeEntry, WorkTimePage, WorkTimeSummary } from './api'
 
 export const maxDescriptionLength = 2000
 
@@ -22,15 +22,41 @@ export function splitMinutes(total: number) {
   return { hours: Math.floor(total / 60), minutes: total % 60 }
 }
 
-// Keeps newest-first order matching the server: workDate descending, then id descending.
-export function insertEntry(
-  items: readonly WorkTimeEntry[],
-  added: WorkTimeEntry,
+// The entries of all pages in the order of the server: the newest day first. One that moved
+// to another day can stand on two pages until both are read again.
+export function entriesOf(
+  pages: readonly WorkTimePage[],
 ): readonly WorkTimeEntry[] {
-  const rest = items.filter(({ id }) => id !== added.id)
-  const next = [...rest, added]
-  next.sort(
+  const byId = new Map<string, WorkTimeEntry>()
+  for (const { items } of pages)
+    for (const entry of items) {
+      const other = byId.get(entry.id)
+      if (!other || other.revision < entry.revision) byId.set(entry.id, entry)
+    }
+  const entries = [...byId.values()]
+  entries.sort(
     (a, b) => b.workDate.localeCompare(a.workDate) || b.id.localeCompare(a.id),
   )
-  return next
+  return entries
+}
+
+// The totals of an item count what was logged on the item itself, not on its nodes.
+export function minutesOf(entry: WorkTimeEntry | undefined): number {
+  return entry === undefined || entry.nodeId !== undefined ? 0 : entry.minutes
+}
+
+export function addMinutes(
+  summary: WorkTimeSummary | null,
+  me: string,
+  minutes: number,
+): WorkTimeSummary | null {
+  if (summary === null) return null
+  const own = summary.groups.find(({ memberId }) => memberId === me)
+  return {
+    totalMinutes: summary.totalMinutes + minutes,
+    groups: [
+      ...summary.groups.filter((group) => group !== own),
+      { memberId: me, totalMinutes: (own?.totalMinutes ?? 0) + minutes },
+    ],
+  }
 }
