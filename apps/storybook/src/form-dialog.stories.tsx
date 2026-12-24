@@ -269,9 +269,12 @@ export const SingleActionCopy: StoryObj<typeof meta> = {
     await userEvent.click(
       dialog.getByRole('button', { name: zh ? '复制' : 'Copy' }),
     )
-    await expect(
-      dialog.getByRole('button', { name: zh ? '已复制' : 'Copied' }),
-    ).toBeVisible()
+    // The dialog can still be fading in.
+    await waitFor(async () => {
+      await expect(
+        dialog.getByRole('button', { name: zh ? '已复制' : 'Copied' }),
+      ).toBeVisible()
+    })
     await userEvent.click(
       dialog.getByRole('button', { name: zh ? '完成' : 'Done' }),
     )
