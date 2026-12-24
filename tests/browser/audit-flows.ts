@@ -64,7 +64,7 @@ async function serveAudit(
   await page.route('/open/v1/spaces/design/members', (route) =>
     route.fulfill({ json: { items: people } }),
   )
-  await page.route(/\/open\/v1\/spaces\/[^/]+\/audit(?:\/[^/]+)?$/, (route) => {
+  await page.route(/\/open\/v1\/spaces\/[^/]+\/audit(?:\/[^/?]+)?(?:\?|$)/, (route) => {
     const url = new URL(route.request().url())
     const parts = url.pathname.split('/')
     const eventId = parts[6]
@@ -361,7 +361,7 @@ async function losesAuditAccess(page: Page) {
   await expect(row).toContainText('Liam Chen')
 
   // Somebody takes the rights away while the page is open.
-  await page.route(/\/spaces\/design\/audit(?:\/[^/]+)?$/, (route) =>
+  await page.route(/\/spaces\/design\/audit(?:\/[^/?]+)?(?:\?|$)/, (route) =>
     route.fulfill({ status: 403, json: { code: 'forbidden', message: '' } }),
   )
   await page.route('/open/v1/spaces', (route) =>
