@@ -71,10 +71,13 @@ export function useFieldTexts() {
           : undefined
       if (isFormatted(type))
         return bytes(value) > maxTextBytes ? t('textTooLong') : undefined
-      if (type.kind === 'text')
-        return type.format === 'link' && !isWebAddress(value.trim())
+      if (type.kind === 'text') {
+        const { format, most = Infinity } = type
+        if (value.trim().length > most) return t('textMost', { most })
+        return format === 'link' && !isWebAddress(value.trim())
           ? t('itemsLinkInvalid')
           : undefined
+      }
       if (type.kind !== 'number' || isAmount(value.trim(), type.unit))
         return undefined
       switch (type.unit) {

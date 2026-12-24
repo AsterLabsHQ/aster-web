@@ -121,10 +121,16 @@ const closedProps = new Map([
     'packages/ui/src/date-range-picker.tsx',
     { 'DateRangeButton.look': ['plain', 'field'] },
   ],
-  ['domains/work-items/src/step-form.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/form-fields.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   [
     'packages/ui/src/form-dialog.tsx',
-    { 'DialogFrame.size': ['form'], 'DialogAction.variant': ['primary'] },
+    {
+      'DialogFrame.size': ['form'],
+      'DialogAction.variant': ['primary'],
+      'Skeleton.shape': ['block', 'text'],
+      'Skeleton.size': ['md', 'xs'],
+    },
   ],
   [
     'domains/work-items/src/views/chart-toolbar.tsx',

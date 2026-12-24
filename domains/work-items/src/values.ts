@@ -9,9 +9,8 @@ export function idsValue(ids: readonly string[]): WorkItemValue | undefined {
   return ids.length === 0 ? undefined : { kind: 'ids', ids }
 }
 
-type Values = {
-  readonly values: ReadonlyMap<string, WorkItemValue | undefined>
-}
+export type FieldValues = ReadonlyMap<string, WorkItemValue | undefined>
+type Values = { readonly values: FieldValues }
 type Dates = Omit<Extract<WorkItemValue, { kind: 'dates' }>, 'kind'>
 
 export function datesValue({ start, end }: Dates): WorkItemValue | undefined {
@@ -82,8 +81,8 @@ function tidy({ type }: WorkItemField, value: WorkItemValue | undefined) {
 // The edits with one more. A value that is back where it was is no edit, so it follows
 // what the server says from then on.
 export function withEdit(
-  before: Values['values'],
-  edits: Values['values'],
+  before: FieldValues,
+  edits: FieldValues,
   id: string,
   value: WorkItemValue | undefined,
 ) {
@@ -94,16 +93,14 @@ export function withEdit(
 }
 
 // The values with the edits of a person over them.
-export const editedValues = (
-  before: Values['values'],
-  edits: Values['values'],
-) => new Map([...before, ...edits])
+export const editedValues = (before: FieldValues, edits: FieldValues) =>
+  new Map([...before, ...edits])
 
 // What a person really changed. The rest may have changed on the server meanwhile.
 export function changedValues(
   fields: readonly WorkItemField[],
-  before: Values['values'],
-  edits: Values['values'],
+  before: FieldValues,
+  edits: FieldValues,
 ) {
   return new Map(
     fields.flatMap((field) => {

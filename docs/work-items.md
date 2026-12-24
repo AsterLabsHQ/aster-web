@@ -109,6 +109,20 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## A new item
+
+`NewItemDialog` asks for a new item on the page of a project, with "New item" at the top. The app loads it as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.
+
+- **The title comes first.** A person can start to write while the fields of the type load. Another type changes the fields and keeps the title, and values of the fields that both have.
+- **The project defines the fields** in the form for creating, in its order, with the values that it suggests. A field can be required because of what another one holds, such as a reason for an urgent item. That changes while a person writes.
+- **Only what differs from the suggestions is sent.** The project fills in the rest. A suggested value that a person cleared is sent as empty.
+- **What nobody can enter here** is left out. If the project requires such a field, the dialog names it and cannot be sent.
+- **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and says so.
+- **There are never two of an item.** Another try after a failure has the key of the first one, as long as the content is the same.
+- **After creating** a toast names the item and offers to open it. The focus goes back to the button.
+
+`create/definition.ts` turns the form of the server into fields and what a person wrote into a request.
+
 ## The schedule of the people
 
 `PeopleSchedulePage` shows who does what and when, over all projects of a space, at `/s/<space>/schedule`. The sidebar of the space leads there. It reads the members of the space and their work from the public API and changes nothing itself.
@@ -137,5 +151,5 @@ It stands beside every view and shows the title, the type and status, the [workf
 ## Stories and tests
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
-- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, and the lanes of the people.
-- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.
+- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the form for a new item, and the lanes of the people.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.

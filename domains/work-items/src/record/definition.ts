@@ -29,7 +29,7 @@ const task = {
   estimate: 'task/estimate',
 } as const
 export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
-const prefix = 'field/'
+export const fieldPrefix = 'field/'
 
 const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
 
@@ -175,7 +175,10 @@ function kindOf(
   }
 }
 
-function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
+export function taskFields(
+  names: TaskFieldNames,
+  readOnly: boolean,
+): WorkItemField[] {
   return [
     {
       id: task.owner,
@@ -186,7 +189,7 @@ function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
     {
       id: task.schedule,
       name: names.schedule,
-      type: { kind: 'dateRange' },
+      type: { kind: 'dateRange', open: true },
       readOnly,
     },
     {
@@ -235,16 +238,16 @@ function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
   return overallSchedule?.estimateFieldId === id
 }
 
-function describeField(
+export function describeField(
   field: StepField,
   type: RecordType,
-  { values }: RecordSnapshot,
+  { values }: Pick<RecordSnapshot, 'values'>,
 ) {
   const raw = new Map(Object.entries(values)).get(field.id)
   const kind = kindOf(field, isEstimate(type, field), raw)
   if (!kind) return
   const shown: WorkItemField = {
-    id: prefix + field.id,
+    id: fieldPrefix + field.id,
     name: field.name,
     type: kind.type,
     required: field.required,
@@ -252,7 +255,10 @@ function describeField(
   return { shown, value: raw === undefined ? undefined : kind.read(raw) }
 }
 
-function formTo(status: string, record: RecordSnapshot) {
+function formTo(
+  status: string,
+  record: Pick<RecordSnapshot, 'status' | 'flowTransitions'>,
+) {
   return record.flowTransitions?.find(
     ({ from, to }) => from === record.status && to === status,
   )?.form
@@ -407,7 +413,16 @@ function rawValue(
 // The request for a change. `moved`: the values belong to a step that is no longer there.
 // `undefined`: a range of dates lacks one of its days.
 export function toRecordChange(
-  { record, fields }: RecordDetail,
+  {
+    record,
+    fields,
+  }: {
+    readonly record: Pick<
+      RecordSnapshot,
+      'status' | 'schedule' | 'flowTransitions'
+    >
+    readonly fields: readonly StepField[]
+  },
   type: RecordType,
   { title, status, from, values = new Map() }: WorkItemChange['patch'],
 ): RecordChange | 'moved' | undefined {
@@ -422,7 +437,7 @@ export function toRecordChange(
   const known: readonly StepField[] = form?.fields ?? fields
   const raw: NonNullable<RecordChange['values']> = {}
   for (const [id, value] of values) {
-    const field = known.find((one) => prefix + one.id === id)
+    const field = known.find((one) => fieldPrefix + one.id === id)
     if (!field) continue
     const next = rawValue(field, isEstimate(type, field), value)
     if (next === undefined) return undefined

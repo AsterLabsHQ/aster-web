@@ -4,6 +4,7 @@ import {
   Button,
   DateField,
   FormDialog,
+  FormSkeleton,
   Input,
   SearchSelect,
   Textarea,
@@ -108,6 +109,43 @@ function Handover({ locale }: Pick<FormArgs, 'locale'>) {
   )
 }
 
+function Loading() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        {t('formHandOver')}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('formHandOver')}
+        description={t('formHandOverDetail')}
+        submitLabel={t('formHandOverSend')}
+        cancelLabel={t('confirmDraft')}
+        blocked
+        onSubmit={() => {
+          setOpen(false)
+        }}
+      >
+        <Input
+          size="md"
+          label={t('formNote')}
+          value={title}
+          onChange={setTitle}
+        />
+        <FormSkeleton label={t('createLoading')} />
+      </FormDialog>
+    </>
+  )
+}
+
 function Example(settings: FormArgs) {
   return (
     <FormExample settings={settings}>
@@ -166,5 +204,30 @@ export const Fields: StoryObj<typeof meta> = {
     await waitFor(async () => {
       await expect(trigger).toHaveFocus()
     })
+  },
+}
+
+export const FieldsLoading: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <Loading />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button'))
+    const dialog = within(await canvas.findByRole('dialog'))
+    const note = dialog.getByRole('textbox', { name: 'Note' })
+    await waitFor(async () => {
+      await expect(note).toHaveFocus()
+    })
+    await expect(dialog.getByRole('status')).toHaveTextContent(/fields/)
+    // A person can write already. Nothing goes before the fields are there.
+    await userEvent.type(note, 'Texts are done{Enter}')
+    await expect(note).toHaveValue('Texts are done')
+    await expect(
+      dialog.getByRole('button', { name: 'Hand over' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
+    await popupGone(canvas)
   },
 }

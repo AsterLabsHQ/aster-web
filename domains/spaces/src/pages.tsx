@@ -166,10 +166,13 @@ export function ProjectPage({
   places,
   spaceId,
   projectId,
+  actions,
 }: {
   places: Places
   spaceId: string
   projectId: string
+  // What a person can do in the project.
+  actions: (workspace: Workspace) => ReactNode
 }) {
   const t = useMessages()
   return (
@@ -180,6 +183,7 @@ export function ProjectPage({
           title={workspace.project.name}
           kind={t('project')}
           mark={<FolderKanban />}
+          actions={actions(workspace)}
           answer={{ state: 'ready', value: workspace }}
         >
           {(value) => <Modules workspace={value} />}

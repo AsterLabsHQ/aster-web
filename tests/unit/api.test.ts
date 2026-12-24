@@ -18,6 +18,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
+import { createForms } from '../browser/creates'
 
 type Schema = {
   $ref?: string
@@ -100,6 +101,8 @@ const answers = new Map<string, unknown>([
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: comments, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
+  ['getCreateRecordForm', createForms.story],
+  ['createRecord', record],
   ['updateRecordComment', comments[0]],
 ])
 // Answers the way the contract describes the success of each operation.
@@ -113,6 +116,7 @@ function serve() {
           .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
           .replace('{recordId}', recordId)
+          .replace('{typeId}', 'story')
           .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
@@ -222,6 +226,21 @@ it('sends every listed operation as the contract describes it', async () => {
     { ...place, commentId: 'c1' },
     { body: 'Hello', revision: 1 },
   )
+  const empty = await api.readCreateForm(
+    { projectId: 'apollo', typeId: 'story' },
+    signal,
+  )
+  expect(empty).toMatchObject({
+    configRevision: 7,
+    conditionValues: { urgent: false },
+    fields: createForms.story.fields.map(({ id }) => ({ id })),
+  })
+  await api.createRecord('apollo', 'key', {
+    typeId: 'story',
+    expectedConfigRevision: 7,
+    title: 'Plan the launch',
+    values: { effort: null },
+  })
   await api.signOut()
   expect(seen.toSorted()).toEqual([...operations.keys()].sort())
 })

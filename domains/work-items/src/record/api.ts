@@ -96,6 +96,37 @@ export type RecordDetail = {
   readonly members: readonly RecordMember[]
 }
 
+// What a person fills in for a new item, with what the project suggests.
+export type RecordCreateForm = {
+  // The version of the project's types that the form knows.
+  readonly configRevision: number
+  readonly fields: readonly (RecordField & {
+    readonly defaultValue?: unknown
+    // Another field asks for this one once it has the value.
+    readonly requiredWhen?: {
+      readonly fieldId: string
+      readonly equals: boolean | string
+    }
+  })[]
+  // Values of fields that conditions name, also of those that are not in the form.
+  readonly conditionValues?: Readonly<Record<string, boolean | string>>
+  readonly crossSpaceFields?: readonly {
+    readonly name: string
+    readonly required: boolean
+  }[]
+  readonly businessLine?: {
+    readonly createMode: 'optional' | 'required' | 'hidden'
+    readonly defaultBusinessLineId?: string
+  }
+}
+export type NewRecord = {
+  readonly typeId: string
+  readonly configRevision: number
+  readonly title: string
+  // `null` keeps a field empty that the project would fill.
+  readonly change: Pick<RecordChange, 'values' | 'schedule' | 'assigneeIds'>
+}
+
 export type RecordChange = {
   title?: string
   status?: string
@@ -161,6 +192,21 @@ export type RecordRefusal =
   | 'failed'
 
 export type RecordsApi = {
+  readonly members: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly RecordMember[]>
+  readonly readCreateForm: (
+    projectId: string,
+    typeId: string,
+    signal: CancellationSignal,
+  ) => Promise<RecordCreateForm>
+  // The same key with the same item never creates a second one.
+  readonly create: (
+    projectId: string,
+    key: string,
+    item: NewRecord,
+  ) => Promise<RecordSnapshot | RecordRefusal>
   // `null`: it does not exist, is in the archive, or this person cannot see it.
   readonly read: (
     place: RecordPlace,
@@ -181,7 +227,7 @@ export type RecordsApi = {
     cursor: string | undefined,
     signal: CancellationSignal,
   ) => Promise<RecordComments>
-  // A key of its own for each comment. Sending it again adds no second one.
+  // A key of its own for each new thing. Sending it again adds no second one.
   readonly newKey: () => string
   readonly addComment: (
     place: RecordPlace,

@@ -283,6 +283,13 @@
       "^import type {A} from \"@aster/work-items\""
     ]
   },
+  "apps/web/src/new-item.tsx": {
+    "ARCH-LOADER import(\"./create\")": "^import(\"./record\")",
+    "ARCH-HEAVY import type {A} from \"./create\"": [
+      "^import {A} from \"./create\"",
+      "^import {A} from \"@aster/work-items\""
+    ]
+  },
   "apps/web/src/record.tsx": {
     "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import \"@aster/board\""
   },

@@ -1,0 +1,195 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { createForms, serveCreating } from './creates'
+import { serveRecord } from './records'
+
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('button', { name, exact: typeof name === 'string' })
+// A toast is a dialog too.
+const form = (page: Page) => page.getByRole('dialog', { name: /^New / })
+const text = (page: Page, name: string) =>
+  form(page).getByRole('textbox', { name, exact: true })
+const pick = (page: Page, name: string) =>
+  form(page).getByRole('combobox', { name, exact: true })
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const toast = (page: Page) => page.locator('[data-toast]')
+const send = (page: Page) => button(form(page), 'Create')
+
+// WebKit can need longer for the first page of a new browser on a busy machine.
+const firstPage = { timeout: 20_000 }
+async function open(page: Page) {
+  await serveRecord(page)
+  const state = await serveCreating(page)
+  await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
+  await button(page, 'New item').click(firstPage)
+  await expect(text(page, 'Title')).toBeFocused(firstPage)
+  return state
+}
+
+async function creates(page: Page) {
+  const state = await open(page)
+  await expect(form(page)).toHaveAccessibleName('New Story')
+  // What the project suggests is there. What nobody can write is not.
+  await expect(pick(page, 'Area')).toContainText('Web')
+  await expect(text(page, 'Effort (optional)')).toHaveValue('3')
+  await expect(form(page).getByText('Score')).toHaveCount(0)
+
+  await page.keyboard.press('Enter')
+  await expect(form(page)).toContainText('Title cannot be empty')
+  await expect(text(page, 'Title')).toBeFocused()
+  await text(page, 'Title').fill('  Plan the launch ')
+  // One field asks for another one.
+  await expect(text(page, 'Reason (optional)')).toBeVisible()
+  await pick(page, 'Urgent (optional)').click()
+  await page.getByRole('option', { name: 'Yes' }).click()
+  await send(page).click()
+  await expect(text(page, 'Reason')).toBeFocused()
+  expect(state.seen).toEqual([])
+  await text(page, 'Reason').fill('The fair is in May')
+  await text(page, 'Effort (optional)').fill('')
+  await send(page).click()
+
+  await expect(form(page)).toHaveCount(0)
+  await expect(button(page, 'New item')).toBeFocused()
+  expect(state.seen).toHaveLength(1)
+  // The rest keeps what the project suggests. An empty field says so.
+  expect(state.seen[0]?.body).toEqual({
+    typeId: 'story',
+    expectedConfigRevision: 7,
+    title: 'Plan the launch',
+    values: { urgent: true, reason: 'The fair is in May', effort: null },
+  })
+  await expect(toast(page)).toContainText('“STORY-42 Plan the launch” created')
+  // The next one starts empty.
+  await button(page, 'New item').click()
+  await expect(text(page, 'Title')).toHaveValue('')
+  await expect(text(page, 'Effort (optional)')).toHaveValue('3')
+  await page.keyboard.press('Escape')
+  await button(toast(page), 'Open').click()
+  await expect(heading(page)).toHaveAccessibleName('STORY-42')
+}
+
+async function refuses(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Plan the launch')
+  const problem = form(page).getByRole('alert')
+  state.refuse = { status: 503, code: 'unavailable' }
+  await send(page).click()
+  await expect(problem).toHaveText(
+    'Something went wrong. Try again in a moment.',
+  )
+  state.refuse = { status: 403, code: 'forbidden' }
+  await send(page).click()
+  await expect(problem).toHaveText(
+    'You don’t have permission to create items here',
+  )
+  // The project changed the form meanwhile.
+  state.forms.story = {
+    ...createForms.story,
+    configRevision: 8,
+    fields: [
+      ...createForms.story.fields,
+      {
+        id: 'link',
+        key: 'link',
+        name: 'Link',
+        kind: 'url',
+        readOnly: false,
+        required: true,
+      },
+    ],
+  }
+  state.refuse = { status: 409, code: 'stale_config_revision' }
+  await send(page).click()
+  const changed = problem.filter({ hasText: 'were just changed' })
+  await expect(changed).toBeVisible()
+  await expect(text(page, 'Link')).toBeVisible()
+  // What the person wrote stays, also when the dialog closes meanwhile.
+  await button(form(page), 'Cancel').click()
+  await expect(form(page)).toHaveCount(0)
+  await button(page, 'New item').click()
+  await expect(text(page, 'Title')).toHaveValue('Plan the launch')
+  await expect(changed).toHaveCount(0)
+  await text(page, 'Link').fill('https://example.com/launch')
+  await text(page, 'Link').press('Enter')
+  await expect(form(page)).toHaveCount(0)
+  expect(state.seen.at(-1)?.body).toMatchObject({
+    expectedConfigRevision: 8,
+    values: { link: 'https://example.com/launch' },
+  })
+  // The same item keeps its key, so there are never two of it. Another item gets another one.
+  const keys = state.seen.map(({ key }) => key)
+  expect(keys[0]).toBeTruthy()
+  expect(keys.slice(0, 3)).toEqual([keys[0], keys[0], keys[0]])
+  expect(keys[3]).not.toBe(keys[0])
+}
+
+async function chooses(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Book the room')
+  state.unread = true
+  await pick(page, 'Type').click()
+  await page.getByRole('option', { name: 'Task' }).click()
+  await expect(form(page)).toHaveAccessibleName('New Task')
+  await expect(form(page)).toContainText('Couldn’t load the fields')
+  await expect(send(page)).toBeDisabled()
+  state.unread = false
+  await button(form(page), 'Try again').click()
+  await pick(page, 'Assignee (optional)').click()
+  await page.getByRole('option', { name: 'Liam Chen' }).click()
+  await page.keyboard.press('Escape')
+  await text(page, 'Estimate (optional)').fill('1.5')
+  await expect(text(page, 'Title')).toHaveValue('Book the room')
+  await send(page).click()
+  await expect(form(page)).toHaveCount(0)
+  expect(state.seen[0]?.body).toEqual({
+    typeId: 'task',
+    expectedConfigRevision: 7,
+    title: 'Book the room',
+    assigneeIds: ['liam'],
+    schedule: { estimateMinutes: 90 },
+  })
+}
+
+async function lacks(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Plan the launch')
+  state.forms.task = {
+    ...createForms.story,
+    typeId: 'task',
+    fields: [
+      {
+        id: 'files',
+        key: 'files',
+        name: 'Files',
+        kind: 'attachment',
+        readOnly: false,
+        required: true,
+      },
+    ],
+  }
+  await pick(page, 'Type').click()
+  await page.getByRole('option', { name: 'Task' }).click()
+  await expect(form(page).getByRole('alert')).toHaveText(
+    'This type also needs Files, which can’t be entered here yet.',
+  )
+  await text(page, 'Title').press('Enter')
+  await expect(send(page)).toBeDisabled()
+  expect(state.seen).toEqual([])
+}
+
+async function reads(page: Page) {
+  await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(
+    2,
+    firstPage,
+  )
+  await expect(button(page, 'New item')).toHaveCount(0)
+}
+
+export const createFlows = [
+  ['a project makes a new item', 'editor', creates],
+  ['a new item keeps what a person wrote', 'editor', refuses],
+  ['a new item asks for the fields of its type', 'editor', chooses],
+  ['a new item says what it cannot take', 'editor', lacks],
+  ['a viewer makes no items', 'viewer', reads],
+] as const
