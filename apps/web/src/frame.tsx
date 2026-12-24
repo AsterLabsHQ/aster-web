@@ -70,6 +70,13 @@ let InboxRoute = inboxPart()
 
 const schedule = '/member/s/$spaceId/schedule'
 const inbox = '/member/inbox'
+// The pages whose address names no place.
+function useSpecialPage() {
+  return {
+    planning: useMatch({ from: schedule, shouldThrow: false }) !== undefined,
+    reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
+  }
+}
 
 export type FrameProps = {
   api: Api
@@ -224,9 +231,7 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const planning =
-    useMatch({ from: schedule, shouldThrow: false }) !== undefined
-  const reading = useMatch({ from: inbox, shouldThrow: false }) !== undefined
+  const { reading, planning } = useSpecialPage()
   const page = [
     reading ? 'inbox' : spaceId,
     planning ? 'schedule' : projectId,
@@ -331,7 +336,26 @@ function PlaceLoading() {
 export function Page(): ReactNode {
   const { places, api, me } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
+  const { reading, planning } = useSpecialPage()
+  if (reading)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <InboxRoute places={places} api={api} me={me} />
+      </Suspense>
+    )
   if (spaceId === undefined) return <SpacesPage places={places} />
+  if (planning)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <ScheduleRoute
+          key={spaceId}
+          places={places}
+          api={api}
+          me={me}
+          spaceId={spaceId}
+        />
+      </Suspense>
+    )
   if (projectId !== undefined && recordId !== undefined)
     return (
       <Suspense fallback={<PlaceLoading />}>
@@ -350,31 +374,6 @@ export function Page(): ReactNode {
     <SpacePage places={places} spaceId={spaceId} />
   ) : (
     <ProjectPage places={places} spaceId={spaceId} projectId={projectId} />
-  )
-}
-
-export function Schedule(): ReactNode {
-  const { places, api, me } = useFrame()
-  const { spaceId } = useParams({ from: schedule })
-  return (
-    <Suspense fallback={<PlaceLoading />}>
-      <ScheduleRoute
-        key={spaceId}
-        places={places}
-        api={api}
-        me={me}
-        spaceId={spaceId}
-      />
-    </Suspense>
-  )
-}
-
-export function Inbox(): ReactNode {
-  const { places, api, me } = useFrame()
-  return (
-    <Suspense fallback={<PlaceLoading />}>
-      <InboxRoute places={places} api={api} me={me} />
-    </Suspense>
   )
 }
 

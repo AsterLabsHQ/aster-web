@@ -19,9 +19,19 @@ async function open(page: Page, first?: typeof messages) {
   const state = await serveInbox(page, first)
   await serveRecord(page)
   await page.goto('/', { waitUntil: 'commit' })
-  await entry(page).click({ timeout: 20_000 })
+  await expect(entry(page)).toBeVisible({ timeout: 20_000 })
+  const titles = await page.evaluateHandle(() => {
+    const seen: string[] = []
+    new MutationObserver(() => {
+      seen.push(document.title)
+    }).observe(document.head, { subtree: true, childList: true })
+    return seen
+  })
+  await entry(page).click()
   await expect(page).toHaveURL('/inbox')
   await expect(page).toHaveTitle('Inbox')
+  // The frame stays while the page loads.
+  expect(await titles.jsonValue()).not.toContain('Loading workspace…')
   return state
 }
 
@@ -84,7 +94,7 @@ async function marks(page: Page) {
   await expect(button(main(page), 'Mark all as read')).toBeDisabled()
   await main(page).getByRole('tab', { name: 'All' }).click()
   await main(page).getByRole('tab', { name: 'Unread' }).click()
-  await expect(days(page)).toHaveText('You’re all caught up')
+  await expect(days(page)).toHaveText(['You’re all caught up'])
 }
 
 async function fails(page: Page) {
@@ -104,7 +114,7 @@ async function fails(page: Page) {
 
 async function grows(page: Page) {
   const state = await open(page, [])
-  await expect(days(page)).toHaveText('No messages yet')
+  await expect(days(page)).toHaveText(['No messages yet'])
   await expect(entry(page)).toHaveAccessibleName('Inbox')
   state.messages = [mention(1)]
   await page.clock.runFor(61_000)

@@ -40,9 +40,8 @@ const load = async () => {
   }
 }
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
+// One component for every page. Another one would hide the frame when it is first shown.
 const Page = lazy(async () => ({ default: (await load()).Page }))
-const Schedule = lazy(async () => ({ default: (await load()).Schedule }))
-const Inbox = lazy(async () => ({ default: (await load()).Inbox }))
 const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
@@ -125,7 +124,7 @@ const inbox = createRoute({
   errorComponent: PageFailure,
   path: '/inbox',
   validateSearch: validateEmpty,
-  component: Inbox,
+  component: Page,
 })
 const space = createRoute({
   getParentRoute: () => member,
@@ -139,7 +138,7 @@ const schedule = createRoute({
   errorComponent: PageFailure,
   path: '/s/$spaceId/schedule',
   validateSearch: validateEmpty,
-  component: Schedule,
+  component: Page,
 })
 const project = createRoute({
   getParentRoute: () => member,
