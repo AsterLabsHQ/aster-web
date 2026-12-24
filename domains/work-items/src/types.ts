@@ -111,7 +111,7 @@ export type WorkItemPeople = {
   ) => Promise<ReadonlyMap<string, PersonChoice>>
 }
 
-export type FieldAbilities = Pick<
+type FieldAbilities = Pick<
   ViewField,
   'filterable' | 'sortable' | 'groupable'
 >

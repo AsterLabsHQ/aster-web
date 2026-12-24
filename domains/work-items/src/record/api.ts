@@ -141,7 +141,7 @@ export type RecordSortKey =
       readonly property:
         'title' | 'number' | 'status' | 'start_date' | 'due_date'
     }
-export type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
+type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
 
 // The items of a type that a list shows, and their order.
 export type RecordQuestion = {

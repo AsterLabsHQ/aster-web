@@ -366,6 +366,7 @@ try {
         },
       ],
       total: 1,
+      configRevision: 1,
     },
     '/open/v1/projects/test/members': {
       items: [{ id: 'maya', name: mark('brand') }],
