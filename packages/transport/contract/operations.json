@@ -54,5 +54,7 @@
   "recordRecentSearchItem",
   "listRecordLinks",
   "createLink",
-  "deleteLink"
+  "deleteLink",
+  "getRecordNodeFlow",
+  "actOnRecordNode"
 ]

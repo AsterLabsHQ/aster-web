@@ -2,7 +2,12 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
 // Brings the focus back to the button that opened an editor. The buttons below a refused
 // text go away with a press too.
-export function useEditFocus(editing: boolean, refused = false) {
+export function useEditFocus(
+  editing: boolean,
+  refused = false,
+  // Another button takes the place of the first one, and the focus goes with it.
+  button = '',
+) {
   const action = useRef<HTMLButtonElement>(null)
   const [focused, setFocused] = useState(false)
   const [byKeyboard, setByKeyboard] = useState(false)
@@ -13,7 +18,7 @@ export function useEditFocus(editing: boolean, refused = false) {
   })
   useLayoutEffect(() => {
     if (!editing && !refused) restore()
-  }, [editing, refused])
+  }, [editing, refused, button])
   return {
     action,
     focused,

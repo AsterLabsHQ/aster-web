@@ -37,9 +37,9 @@ export type NodeOwnersProps = {
   readonly owners: readonly {
     readonly id: string
     readonly person: GridPerson
-    readonly confirmed?: string
+    readonly confirmed?: string | undefined
   }[]
-  readonly progress?: string
+  readonly progress?: string | undefined
   readonly emptyText: string
 }
 
@@ -115,13 +115,34 @@ export function CardHeader({
   id?: string
   target?: RefObject<HTMLHeadingElement | null>
 }) {
+  const trailing = (
+    <>
+      {action !== undefined &&
+        (secondaryAction ? (
+          <CardAction action={action} variant="secondary" />
+        ) : (
+          <CardAction action={action} />
+        ))}
+      {menu}
+    </>
+  )
   return (
     <div
       data-agent-header={agentHeader ? '' : undefined}
-      className="flex h-control-xl items-center gap-2"
+      className={
+        agentHeader
+          ? 'flex h-control-xl items-center gap-2'
+          : 'flex min-h-control-xl flex-wrap items-center gap-2 py-1.5'
+      }
     >
       {avatar}
-      <div className="flex min-w-0 grow items-center gap-2">
+      <div
+        className={
+          agentHeader
+            ? 'flex min-w-0 grow items-center gap-2'
+            : 'flex min-w-0 grow basis-48 items-center gap-2'
+        }
+      >
         <SectionTitle level={level} id={id} target={target}>
           <span className="block truncate">{name}</span>
         </SectionTitle>
@@ -133,13 +154,13 @@ export function CardHeader({
           <Tag hue={state.hue}>{state.text}</Tag>
         </span>
       </div>
-      {action !== undefined &&
-        (secondaryAction ? (
-          <CardAction action={action} variant="secondary" />
-        ) : (
-          <CardAction action={action} />
-        ))}
-      {menu}
+      {agentHeader
+        ? trailing
+        : (action !== undefined || (menu != null && menu !== false)) && (
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              {trailing}
+            </div>
+          )}
     </div>
   )
 }
@@ -168,10 +189,10 @@ export function NodeCard({
         </p>
       )}
       {blocked !== undefined && (
-        <p className="flex items-center gap-1.5 pb-2 text-caption wrap-anywhere text-muted-foreground">
+        <output className="flex items-center gap-1.5 pb-2 text-caption wrap-anywhere text-muted-foreground">
           <Clock size="sm" />
           {blocked}
-        </p>
+        </output>
       )}
       {children != null && children !== false && (
         <div className="pb-3">{children}</div>

@@ -154,12 +154,15 @@ export function WorkItemContent({
   detail,
   page,
   kind,
+  flow,
   tabs = [],
 }: {
   detail: ItemDetail
   page: FieldsPage
   // The type of the item, as the caller shows it.
   kind: ReactNode
+  // The nodes that it passes, from another part of the app.
+  flow?: ReactNode
   tabs?: readonly ItemTab[] | undefined
 }) {
   const t = useMessages()
@@ -189,6 +192,7 @@ export function WorkItemContent({
       {detail.workflow && (
         <Workflow item={item} workflow={detail.workflow} page={page} />
       )}
+      {flow}
       <Tabs variant="section" value={section} onValueChange={setSection}>
         <TabList label={t('tabsSectionList')}>
           <Tab value="details">{t('tabDetails')}</Tab>

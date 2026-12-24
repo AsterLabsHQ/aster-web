@@ -34,6 +34,8 @@ const shell = [
   'admins see read-only roles and members have no directory access',
   'an item gets links and loses them again',
   'a viewer reads the links of an item',
+  'an item passes its nodes and goes back',
+  'a viewer reads the nodes of an item',
   'a space administrator recycles a space and undoes it',
   'a project administrator recycles and restores a project',
   'the recycle bin loads more pages and keeps focus on keyboard restore',

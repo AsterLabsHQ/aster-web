@@ -163,6 +163,16 @@ export type Variables = {
   directoryLinkTitle: { name: string }
   directoryLinkExpires: { time: string }
   directoryNotChanged: { name: string }
+  nodeProgress: { done: number; count: number }
+  nodeConfirmedOn: { time: string }
+  nodeCompletedOn: { time: string }
+  nodeReturned: { name: string; node: string; reason: string }
+  nodeCompleteTitle: { name: string }
+  nodeConfirmTitle: { name: string }
+  nodeLacking: { fields: string }
+  nodeOverrideTitle: { name: string }
+  nodeReturnTitle: { name: string }
+  nodeTextLong: { count: number }
   linksRemoveOne: { title: string }
   linksRemoved: { title: string }
   linksNotRemoved: { title: string }

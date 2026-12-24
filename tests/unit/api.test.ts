@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
+import { connectNodes } from '@aster/transport/nodes'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
@@ -136,6 +137,24 @@ const businessLine = {
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
 const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+const nodeFlow = {
+  nodeFlow: {
+    nodes: [{ id: 'plan', name: 'Plan', completion: 'any', formId: 'effort' }],
+    edges: [{ from: 'plan', to: 'build' }],
+  },
+  forms: { effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }] } },
+  nodes: [
+    {
+      nodeId: 'plan',
+      attempt: 1,
+      state: 'active',
+      confirmedMemberIds: [],
+      submissionRevision: '1'.repeat(64),
+      canSubmit: true,
+    },
+  ],
+  attempts: [{ nodeId: 'plan', attempt: 1, votes: [] }],
+}
 const linkedItem = {
   ...link,
   direction: 'outbound' as const,
@@ -211,6 +230,8 @@ const answers = new Map<string, unknown>([
     { items: [linkedItem], configRevision: 1, nextCursor: 'more' },
   ],
   ['createLink', link],
+  ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
+  ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
   ['listProjectMembers', { items: members }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
@@ -257,6 +278,7 @@ function serve() {
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
           .replace('{commentId}', 'c1')
+          .replace('{nodeId}', 'plan')
           .replace('{relationId}', 'blocks')
           .replace('{sourceId}', recordId)
           .replace('{targetId}', recordId) === path &&
@@ -308,7 +330,11 @@ function serve() {
       operation.responses['204']
         ? new Response(null, { status: 204 })
         : Response.json(answers.get(id), {
-            status: operation.responses['201'] ? 201 : 200,
+            status: operation.responses['201']
+              ? 201
+              : operation.responses['202']
+                ? 202
+                : 200,
           }),
     )
   })
@@ -324,6 +350,7 @@ function createApi() {
     ...connectDirectory(token),
     ...connectInbox(token),
     ...connectLinks(token),
+    ...connectNodes(token),
     ...connectMembers(token),
     ...connectPeople(token),
     ...connectPlaces(token),
@@ -463,6 +490,14 @@ it('sends every listed operation as the contract describes it', async () => {
   })
   await api.createLink('apollo', link)
   await api.deleteLink('apollo', link)
+  expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
+  await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
+    action: 'return',
+    revision: '1'.repeat(64),
+    attempt: 1,
+    targetNodeId: 'plan',
+    reason: 'Wrong file',
+  })
   expect(await api.listMembers('apollo', signal)).toEqual(members)
   expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
   const inProject = { projectId: 'apollo', memberId: 'maya' }

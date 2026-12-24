@@ -1,8 +1,19 @@
 import { ChevronDown, Search } from '@aster/ui/icons'
 import { Combobox } from '@base-ui/react/combobox'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Button } from './controls'
-import { FormControl, controlBox, useRequestedFocus } from './form-control'
+import {
+  FormBusyContext,
+  FormControl,
+  controlBox,
+  useRequestedFocus,
+} from './form-control'
 import { imeConfirmation } from './input-focus'
 import { usePickerFilter } from './picker-filter'
 import {
@@ -87,6 +98,7 @@ function SearchPicker({
   const inline = !props
   const trigger = useRequestedFocus<HTMLButtonElement>(props?.focusRequest)
   const { host } = useScope()
+  const busy = useContext(FormBusyContext)
   const { items, labels, label } = source
   const search = props?.search
   const inputRef = useRef<HTMLInputElement>(null)
@@ -251,6 +263,7 @@ function SearchPicker({
         multiple={multiple}
         open={inline || open}
         disabled={props?.disabled}
+        readOnly={busy}
         onOpenChange={toggle}
         onOpenChangeComplete={finish}
         value={multiple ? ids : (first?.id ?? null)}

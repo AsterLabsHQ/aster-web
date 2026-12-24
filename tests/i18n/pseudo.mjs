@@ -499,6 +499,7 @@ try {
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
+      hasNodeFlow: true,
       workflow: {
         initialStatusId: 'open',
         statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
@@ -517,6 +518,40 @@ try {
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
+    [recordPath + '/node-flow']: {
+      nodeFlow: {
+        nodes: ['plan', 'build'].map((id) => ({
+          id,
+          name: mark('modules'),
+          completion: 'all',
+          conclusion: {
+            options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
+          },
+        })),
+        edges: [{ from: 'plan', to: 'build' }],
+      },
+      forms: {},
+      nodes: [
+        {
+          nodeId: 'plan',
+          attempt: 1,
+          state: 'completed',
+          confirmedMemberIds: ['maya'],
+          assigneeIds: ['maya'],
+        },
+        {
+          nodeId: 'build',
+          attempt: 1,
+          state: 'active',
+          confirmedMemberIds: [],
+          assigneeIds: ['maya'],
+          submissionRevision: '1'.repeat(64),
+          canSubmit: true,
+          returnTargetNodeIds: ['plan'],
+        },
+      ],
+      attempts: [],
+    },
     [recordPath + '/links']: {
       configRevision: 1,
       items: [
@@ -816,6 +851,23 @@ try {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('button', { name: mark('flowComplete'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('complete a node')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('nodeMenu'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('nodeReturn'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('send an item back')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.getByRole('tab', { name: mark('linksTab'), exact: true }).click()
     await page
       .getByRole('button', { name: mark('linksRemoveOne'), exact: true })

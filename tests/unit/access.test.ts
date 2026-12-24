@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
 import { openLinks } from '../../apps/web/src/server/links'
+import { openNodes } from '../../apps/web/src/server/nodes'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
@@ -400,5 +401,36 @@ it('names the reason why a link was refused', async () => {
     expect(await openLinks(app.api.server).add('apollo', link), code).toBe(
       expected,
     )
+  }
+})
+
+it('names the reason why a node was not completed', async () => {
+  for (const [status, code, expected] of [
+    [400, 'invalid_node_action', 'invalid'],
+    [409, 'node_work_time_required', 'workTime'],
+    [400, 'node_work_time_required', 'workTime'],
+    [409, 'node_assignee_required', 'owners'],
+    [409, 'node_already_confirmed', 'confirmed'],
+    [409, 'node_conclusion_unchanged', 'unchanged'],
+    [409, 'stale_revision', 'stale'],
+    [409, 'idempotency_key_reused', 'failed'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [503, 'unavailable', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      [`POST projects/apollo/records/${recordId}/node-flow/nodes/plan:act`]:
+        () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openNodes(app.api.server).act(
+        { projectId: 'apollo', recordId, nodeId: 'plan' },
+        'key-of-the-action',
+        { action: 'confirm', revision: '1'.repeat(64), attempt: 1 },
+      ),
+      code,
+    ).toBe(expected)
   }
 })

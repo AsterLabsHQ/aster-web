@@ -104,6 +104,7 @@ export {
   ItemHeading,
   ItemPanel,
   ItemSection,
+  FlowSkeleton,
   ItemSkeleton,
 } from './item-parts'
 export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'

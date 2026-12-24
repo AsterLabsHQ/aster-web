@@ -2245,6 +2245,147 @@ export interface components {
         kind: 'title' | 'status' | 'type' | 'project' | 'field'
       }[]
     }
+    RecordNodeAction: {
+      /** @enum {string} */
+      action: 'confirm' | 'return' | 'override_confirm'
+      attempt: number
+      /** @description Completion comment under the node's comment mode. */
+      comment?: string
+      /** @description Required on an ordinary confirmation of a node with conclusions. Confirming again after a blocked overall conclusion uses the submitted personal conclusion and current element evidence. */
+      conclusionId?: components['schemas']['Id']
+      /** @description Required by override_confirm on a node with conclusions, and by the confirmation that completes an independent countersigned review. */
+      overallConclusionId?: components['schemas']['Id']
+      reason?: string
+      revision: components['schemas']['RecordNodeRevision']
+      targetNodeId?: components['schemas']['Id']
+      /** @description Completion form values, accepted when an ordinary confirmation or an authorized override completes the node. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordNodeAttempt: {
+      archivedByWorkflowMigration?: boolean
+      attempt: number
+      /** Format: date-time */
+      closedAt?: string
+      conclusion?: components['schemas']['RecordNodeConclusion']
+      /** Format: date-time */
+      invalidatedAt?: string
+      migratedFrom?: {
+        attempt: number
+        nodeId: components['schemas']['Id']
+      }
+      migrationDisposition?: components['schemas']['RecordWorkflowMigrationNodeDisposition']
+      nodeId: components['schemas']['Id']
+      /** Format: date-time */
+      openedAt: string
+      returningMemberId?: components['schemas']['Id']
+      returnReason?: string
+      returnTargetNodeId?: components['schemas']['Id']
+      selectedSuccessorIds: components['schemas']['Id'][]
+      /** @enum {string} */
+      state: 'active' | 'completed' | 'skipped'
+      votes: {
+        comment?: string
+        conclusionId?: components['schemas']['Id']
+        /** Format: date-time */
+        confirmedAt: string
+        memberId: components['schemas']['Id']
+        /** Format: date-time */
+        revokedAt?: string
+      }[]
+    }
+    RecordNodeConclusion: {
+      /** @description A failed overall conclusion that keeps a requirePass node active. */
+      blocked?: boolean
+      /** Format: date-time */
+      decidedAt: string
+      decidedByMemberId: components['schemas']['Id']
+      optionId: components['schemas']['Id']
+      /** @enum {string} */
+      outcome: 'passed' | 'failed' | 'neutral'
+      /** @enum {string} */
+      source: 'single' | 'rule' | 'independent' | 'override'
+    }
+    RecordNodeFlow: components['schemas']['RecordNodeFlowSnapshot'] & {
+      recordId?: components['schemas']['WorkItemId']
+      /**
+       * @description Declared authority required by the current work item type. The profile is independent of live workflow prerequisites.
+       * @enum {string}
+       */
+      submissionProfile?: 'standard' | 'direct_project_administrator'
+    }
+    RecordNodeFlowSnapshot: {
+      attempts: components['schemas']['RecordNodeAttempt'][]
+      forms: Record<string, components['schemas']['RecordTransitionForm']>
+      hasOlderAttempts: boolean
+      /** @description Pinned definition, or the draft definition in simulation. Authored defaults remain here after instance edits. Read the plan for the instance's effective dependencies. */
+      nodeFlow: components['schemas']['ProjectNodeFlow']
+      nodes: {
+        addReviewElementRevision?: components['schemas']['RecordNodeRevision']
+        /** @description Current candidate members, available to callers who can edit this assignment. */
+        assignableMemberIds?: components['schemas']['Id'][]
+        /** @description Eligible node owners under the current pinned assignment policy. */
+        assigneeIds?: components['schemas']['Id'][]
+        /** @enum {string} */
+        assigneeMode?: 'role_linked' | 'direct' | 'role_scope'
+        assigneeRevision?: components['schemas']['RecordNodeRevision']
+        attempt: number
+        /** @description Advisory text when the node is waiting to start. */
+        blockingReason?: string
+        /** @description Whether the caller may edit this node's assignees or an enabled linked role. */
+        canEditAssignees?: boolean
+        /** @description Advisory task access for a milestone node, independent from personal planning. */
+        canReadNodeTasks?: boolean
+        /** @description Advisory member access to this human node's personal planning details. */
+        canReadPersonalPlan?: boolean
+        /** @description Whether the caller is authorized to submit a confirmation. */
+        canSubmit?: boolean
+        /** @description Whether the caller is authorized to submit a delegated override. */
+        canSubmitOverride?: boolean
+        /** @description Overall conclusion of the current attempt, from a committed workflow transition. */
+        conclusion?: components['schemas']['RecordNodeConclusion']
+        /** @description Whether the caller's confirmation must include conclusionId. */
+        conclusionRequired?: boolean
+        confirmedMemberIds: components['schemas']['Id'][]
+        /** @description Enabled linked roles a caller with work item role assignment permissions may target from this node. */
+        editableAssigneeRoleIds?: components['schemas']['Id'][]
+        /** @description True when lateness markers are enabled and the current valid completed attempt finished on a date after the node's planned due date in the space base time zone. */
+        finishedLate?: boolean
+        linkedRoleRevisions?: Record<
+          string,
+          components['schemas']['RecordNodeRevision']
+        >
+        /** @description Whether the pinned workflow node records a due date only. */
+        milestone?: boolean
+        nodeId: components['schemas']['Id']
+        raiseReviewIssueRevision?: components['schemas']['RecordNodeRevision']
+        /** @description Current return targets allowed by the workflow graph and the caller's node permissions. */
+        returnTargetNodeIds?: components['schemas']['Id'][]
+        /**
+         * @description A waiting node is ready in the workflow graph and held by a start dependency. It has no current attempt until activation.
+         * @enum {string}
+         */
+        state: 'inactive' | 'waiting' | 'active' | 'completed' | 'skipped'
+        submissionRevision?: components['schemas']['RecordNodeRevision']
+        /** @description Current completion form fields visible and writable by the caller. */
+        submitFieldIds?: components['schemas']['Id'][]
+        trimReviewElementRevision?: components['schemas']['RecordNodeRevision']
+      }[]
+      recordId: components['schemas']['Id']
+      /** @enum {string} */
+      state: 'active' | 'completed'
+      status: components['schemas']['RecordStatus']
+      workflowId: components['schemas']['Id']
+    }
+    RecordNodeIntentReceipt: {
+      /** Format: date-time */
+      acceptedAt: string
+      /**
+       * Format: date-time
+       * @description The processing deadline for an expiring submission. Round-bound countersignatures omit this field.
+       */
+      expiresAt?: string
+      id: components['schemas']['WorkItemId']
+    }
     /** @description Opaque revision scoped to the caller, the pinned work item and one operation on the current node round. */
     RecordNodeRevision: string
     /**
@@ -2368,6 +2509,9 @@ export interface components {
       /** @description On direct project publication, omission preserves the existing policy. Changes to managed types are published from their definitions. */
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    /** @enum {string} */
+    RecordWorkflowMigrationNodeDisposition:
+      'carried' | 'restarted' | 'confirmed_by_migration'
     RecycleSpaceInput: {
       /** @description Exact current space name, entered to confirm recycling. */
       confirmName: string
@@ -2960,6 +3104,23 @@ export interface components {
       headers: Record<string, unknown>
       content: {
         'application/json': components['schemas']['RecordForm']
+      }
+    }
+    /** @description Pinned node definition, active state and recent attempts. */
+    RecordNodeFlowResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['RecordNodeFlow']
+      }
+    }
+    /** @description The member's immutable submission receipt. */
+    RecordNodeIntentAccepted: {
+      headers: {
+        'Cache-Control'?: 'no-store'
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['RecordNodeIntentReceipt']
       }
     }
     /** @description The bearer credential is required or invalid. */
@@ -3977,6 +4138,53 @@ export interface operations {
           'application/json': components['schemas']['RecordLinkPage']
         }
       }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordNodeFlow: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['RecordNodeFlowResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  actOnRecordNode: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        nodeId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordNodeAction']
+      }
+    }
+    responses: {
+      202: components['responses']['RecordNodeIntentAccepted']
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
