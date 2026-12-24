@@ -131,6 +131,7 @@ export function Menu({
 export function MenuParts({
   toolbarTrigger,
   returnToTrigger = true,
+  wide = false,
   trigger,
   triggerRef,
   inGrid = false,
@@ -146,6 +147,7 @@ export function MenuParts({
 }: MenuProps & {
   toolbarTrigger?: ReactElement
   returnToTrigger?: boolean
+  wide?: boolean
   sideOffset?: number
 }) {
   const { host } = useScope()
@@ -198,7 +200,11 @@ export function MenuParts({
             finalFocus={returnToTrigger ? gridRef : false}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
-            className={popupSurface({ kind: 'menu' })}
+            className={
+              wide
+                ? popupSurface({ kind: 'mentions' })
+                : popupSurface({ kind: 'menu' })
+            }
           >
             {children}
           </BaseMenu.Popup>

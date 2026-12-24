@@ -218,6 +218,17 @@ const closedProps = new Map([
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
   [
+    'packages/ui/src/member-list.tsx',
+    {
+      'Avatar.size': ['md'],
+      'Tag.hue': ['gray'],
+      'SpinnerArc.size': ['sm'],
+      'MenuParts.align': ['end'],
+      'Skeleton.shape': ['circle', 'text'],
+      'Skeleton.size': ['md', 'xs'],
+    },
+  ],
+  [
     'domains/work-items/src/people/toolbar.tsx',
     { 'SearchSelect.size': ['sm'] },
   ],
@@ -776,6 +787,14 @@ function literals(file, text) {
       control.name === 'IconButtonControl' &&
       name === 'action' &&
       fields(n)?.get('icon')?.value === 'Pencil'
+    )
+      return inspectSlot(n, ['icon', 'onClick'])
+    if (
+      file === 'packages/ui/src/member-list.tsx' &&
+      control?.from === './icon-button' &&
+      control.name === 'IconButtonControl' &&
+      name === 'action' &&
+      fields(n)?.get('icon')?.value === 'X'
     )
       return inspectSlot(n, ['icon', 'onClick'])
     if (

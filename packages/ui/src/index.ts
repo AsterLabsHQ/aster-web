@@ -53,6 +53,12 @@ export {
   type NoticeGroupProps,
   type NoticeProps,
 } from './notice-list'
+export {
+  MemberList,
+  MemberListSkeleton,
+  type MemberListProps,
+  type MemberRow,
+} from './member-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {
