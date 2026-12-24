@@ -33,6 +33,7 @@ export {
 export {
   Sidebar,
   SidebarSection,
+  SidebarGroup,
   SidebarItem,
   type SidebarProps,
   type SidebarSectionProps,

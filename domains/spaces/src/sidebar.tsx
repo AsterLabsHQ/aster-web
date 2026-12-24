@@ -5,12 +5,12 @@ import {
   MenuRadioItem,
   MenuSeparator,
   Sidebar,
+  SidebarGroup,
   SidebarItem,
   SidebarSection,
   Skeleton,
   SpaceIcon,
   SpaceSwitcher,
-  Stack,
   type NavTarget,
 } from '@aster/ui'
 import { Calendar, FolderKanban, User } from '@aster/ui/icons'
@@ -98,7 +98,7 @@ export function SpaceSidebar({
       }
     >
       {space && (
-        <Stack>
+        <SidebarGroup>
           <SidebarItem
             href={links.schedule(spaceId).href}
             onFollow={links.schedule(spaceId).onFollow}
@@ -113,7 +113,7 @@ export function SpaceSidebar({
             mark={<User size="sm" />}
             text={t('members')}
           />
-        </Stack>
+        </SidebarGroup>
       )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection

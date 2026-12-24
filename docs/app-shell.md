@@ -128,6 +128,7 @@ type PageHeaderProps = {
 
 - The head stays in place. The sections scroll below it with equal padding on both sides.
 - **Section:** the title at 28 px in `text-caption` and `muted-foreground`, with its action at the end. The action shows on hover, on focus, and always on touch. A foldable title is a button with a chevron. A folded section still shows its current item, so nobody loses the place.
+- **Links without a title** stand in a `SidebarGroup` above the sections.
 - **Item:** `control-md` high, `rounded-sm`, 8 px of padding, the mark in a column of 16 px, the text, the count in `muted-foreground` with `tabular-nums`. A long text is cut and gets the hint. Hover is `accent`. The current item is `selected` with `selected-foreground` at weight 500.
 - **Menu of an item:** it takes the place of the count on hover, on focus and while it is open, so that the text never moves. The link and the menu button are two elements side by side, not one in the other.
 - The current item is brought into view once when the sidebar appears, without an animation, and not again while a person scrolls.
