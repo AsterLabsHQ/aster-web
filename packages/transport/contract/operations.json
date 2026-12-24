@@ -51,5 +51,10 @@
   "createRecord",
   "globalSearch",
   "listRecentSearchItems",
-  "recordRecentSearchItem"
+  "recordRecentSearchItem",
+  "workTimeSummary",
+  "listWorkTimeEntries",
+  "createWorkTimeEntry",
+  "updateWorkTimeEntry",
+  "voidWorkTimeEntry"
 ]

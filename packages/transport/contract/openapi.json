@@ -605,6 +605,229 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/{recordId}/time-entries/summary": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "workTimeSummary",
+        "tags": ["Records"],
+        "summary": "Read aggregate team work time for a work item or node",
+        "description": "Members need current access to the work item and the type's teamWorkTime rule. Without that rule, the request returns HTTP 403 with code work_time_summary_forbidden even for project administrators. Archived work items are supported when readable.\nOmitting nodeId summarizes entries logged directly against the specified work item, including a subtask requested through its own ID. A node summary requires current visibility of an eligible manual, non-milestone node and uses this work item's exact workflow pin and epoch. Earlier assignments in that epoch remain in the totals.\nVoided entries are excluded. Only totals and optional grouping keys are returned. A request producing more than 500 groups returns HTTP 400 with code work_time_summary_group_limit.\n",
+        "parameters": [
+          {
+            "name": "nodeId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Selects a node in the work item's pinned workflow."
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "description": "Optional inclusive lower bound for the work date."
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "description": "Optional inclusive upper bound for the work date. When both dates are supplied, this must be on or after the start date."
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["member", "work_date", "member_date"]
+            },
+            "description": "Groups by member, date, or both. Omission returns overall totals with an empty groups array."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized aggregate minutes and entry counts.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkTimeSummary" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/time-entries": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "listWorkTimeEntries",
+        "tags": ["Records"],
+        "summary": "List the current member's active daily time entries for a work item",
+        "description": "A member can read their own entries while the work item remains accessible, including after the work item is archived, a node is reassigned, or its workflow changes. Lists exclude voided entries.\nEither date bound may be supplied independently. When both are supplied, the start date must be on or before the end date.\n",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "description": "Inclusive lower bound for the work date."
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "description": "Inclusive upper bound for the work date."
+          },
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor from this member's previous page of the same record and date filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the caller's non-voided entries, ordered by work date then entry ID, both descending.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkTimeEntryPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createWorkTimeEntry",
+        "tags": ["Records"],
+        "summary": "Record the current member's actual minutes for one work date",
+        "description": "Requires project editor or administrator access and permission to edit the active work item. To record time on a subtask, use its work item ID.\nSupply nodeId only to log against a current manual, non-milestone node assigned to the caller. A node entry keeps its original workflow pin.\nWhen registration occurs during an active node attempt, the response also includes the server-assigned nodeAttempt. An entry attached to an earlier attempt cannot satisfy a later attempt's confirmation requirement.\nNew entries must be enabled by the work item's current published workTimeTracking mode. Node entries must also be enabled by the record's pinned node definition. A disabled tracking policy returns HTTP 403 with code work_time_tracking_disabled.\nIf the tenant calendar enables a daily limit, exceeding it returns HTTP 409 with code work_time_daily_limit_exceeded. The check counts the member's non-voided entries on that work date across all tenant projects, including historical entries on records that are no longer visible. It applies on working and nonworking dates.\nAn authorized retry with the same Idempotency-Key and matching input returns the original accepted response after a tracking policy or daily limit change. Reusing the key with different input conflicts. Tracking policy changes leave existing entry read, edit and void permissions in effect.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkTimeEntryInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The original accepted daily time entry.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkTimeEntry" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/time-entries/{entryId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        {
+          "name": "entryId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkTimeEntryId" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "updateWorkTimeEntry",
+        "tags": ["Records"],
+        "summary": "Replace the caller's time entry at its current entry revision",
+        "description": "The entry owner needs current permission to edit the active work item as a project editor or administrator. The work item and node workflow pin are fixed. Omit description to clear it.\nIncreasing minutes on the same date or moving an entry to a different date must fit the tenant's enabled daily limit for the target work date. Exceeding the cap returns HTTP 409 with code work_time_daily_limit_exceeded. The error contains no entry identifiers or minute totals. Same-date changes that keep or reduce minutes can proceed under the usual permissions.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkTimeEntryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The resulting time entry.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkTimeEntry" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "voidWorkTimeEntry",
+        "tags": ["Records"],
+        "summary": "Void the caller's time entry at its current entry revision",
+        "description": "The entry owner needs current permission to edit the active work item as a project editor or administrator. The resulting entry records when it was voided and is excluded from lists and daily limit checks.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Revision" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The voided time entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/WorkTimeEntry" },
+                    { "required": ["voidedAt"] }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/me/notifications": {
       "get": {
         "operationId": "listMemberNotifications",
@@ -2872,6 +3095,160 @@
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
         "description": "Canonical lowercase UUIDv7 of a metric board."
       },
+      "WorkTimeDate": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+        "description": "Valid calendar date in YYYY-MM-DD form, within years 0001 through 9999."
+      },
+      "WorkTimeSummary": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "recordId",
+          "totalMinutes",
+          "entryCount",
+          "groups"
+        ],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "workflowConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "workflowEpoch": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Current workflow epoch used for the aggregation. Epoch zero is omitted."
+          },
+          "totalMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "entryCount": { "type": "integer", "format": "int64", "minimum": 0 },
+          "groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkTimeSummaryGroup" },
+            "maxItems": 500
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "nodeId": ["workflowId", "workflowConfigRevision"],
+          "workflowId": ["nodeId"],
+          "workflowConfigRevision": ["nodeId"],
+          "workflowEpoch": ["nodeId"]
+        }
+      },
+      "WorkTimeSummaryGroup": {
+        "type": "object",
+        "required": ["totalMinutes", "entryCount"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "workDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "totalMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "entryCount": { "type": "integer", "format": "int64", "minimum": 1 }
+        },
+        "additionalProperties": false
+      },
+      "WorkTimeEntryPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkTimeEntry" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "WorkTimeEntry": {
+        "$ref": "#/components/schemas/WorkTimeEntryFields",
+        "unevaluatedProperties": false
+      },
+      "WorkTimeEntryFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "projectId",
+          "recordId",
+          "memberId",
+          "workDate",
+          "minutes",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkTimeEntryId" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Member identity from the authenticated session or bearer credential."
+          },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "workflowConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "workflowEpoch": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Original workflow epoch of a node entry. Epoch zero is omitted."
+          },
+          "nodeAttempt": {
+            "type": "integer",
+            "description": "Server-assigned active attempt at registration. Omitted for direct entries and node entries registered without an active attempt.",
+            "minimum": 1
+          },
+          "workDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "voidedAt": { "type": "string", "format": "date-time" }
+        },
+        "dependentRequired": {
+          "nodeId": ["workflowId", "workflowConfigRevision"],
+          "workflowId": ["nodeId"],
+          "workflowConfigRevision": ["nodeId"],
+          "workflowEpoch": ["nodeId"],
+          "nodeAttempt": ["nodeId"]
+        }
+      },
+      "WorkTimeEntryId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "Nonzero UUID in canonical lowercase form."
+      },
+      "CreateWorkTimeEntryInput": {
+        "type": "object",
+        "required": ["workDate", "minutes"],
+        "properties": {
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "workDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "description": { "type": "string", "maxLength": 2000 }
+        },
+        "additionalProperties": false
+      },
+      "UpdateWorkTimeEntryInput": {
+        "type": "object",
+        "required": ["revision", "workDate", "minutes"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "workDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "description": { "type": "string", "maxLength": 2000 }
+        },
+        "additionalProperties": false
+      },
       "MemberNotificationPage": {
         "type": "object",
         "required": ["items", "unreadCount"],
@@ -5119,12 +5496,6 @@
         },
         "description": "Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.\nOmission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.\n",
         "additionalProperties": false
-      },
-      "WorkTimeDate": {
-        "type": "string",
-        "format": "date",
-        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-        "description": "Valid calendar date in YYYY-MM-DD form, within years 0001 through 9999."
       },
       "PanoramaQueryFilter": {
         "type": "object",
@@ -9129,6 +9500,18 @@
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
       },
+      "ProjectId": {
+        "name": "projectId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
+      "RecordId": {
+        "name": "recordId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/WorkItemId" },
+        "required": true
+      },
       "RecordPageLimit": {
         "name": "limit",
         "in": "query",
@@ -9166,18 +9549,6 @@
           ]
         },
         "description": "Scope notifications to one kind."
-      },
-      "ProjectId": {
-        "name": "projectId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/Id" },
-        "required": true
-      },
-      "RecordId": {
-        "name": "recordId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/WorkItemId" },
-        "required": true
       },
       "RecordPageCursor": {
         "name": "cursor",

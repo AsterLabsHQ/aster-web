@@ -196,6 +196,12 @@ export interface components {
        */
       skip: boolean
     }
+    CreateWorkTimeEntryInput: {
+      description?: string
+      minutes: number
+      nodeId?: components['schemas']['Id']
+      workDate: components['schemas']['WorkTimeDate']
+    }
     /** Format: int64 */
     CrossSpaceFieldBindingsRevision: number
     CrossSpaceFieldTarget: {
@@ -2664,6 +2670,12 @@ export interface components {
       name: string
       showLateNodes: boolean
     }
+    UpdateWorkTimeEntryInput: {
+      description?: string
+      minutes: number
+      revision: components['schemas']['Revision']
+      workDate: components['schemas']['WorkTimeDate']
+    }
     /** @description Typed field values keyed by stable field ID. */
     Values: Record<string, components['schemas']['FieldValue']>
     /**
@@ -2896,6 +2908,62 @@ export interface components {
      * @description Valid calendar date in YYYY-MM-DD form, within years 0001 through 9999.
      */
     WorkTimeDate: string
+    WorkTimeEntry: components['schemas']['WorkTimeEntryFields']
+    WorkTimeEntryFields: {
+      /** Format: date-time */
+      createdAt: string
+      description?: string
+      id: components['schemas']['WorkTimeEntryId']
+      /** @description Member identity from the authenticated session or bearer credential. */
+      memberId: components['schemas']['Id']
+      minutes: number
+      /** @description Server-assigned active attempt at registration. Omitted for direct entries and node entries registered without an active attempt. */
+      nodeAttempt?: number
+      nodeId?: components['schemas']['Id']
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+      revision: components['schemas']['Revision']
+      /** Format: date-time */
+      updatedAt: string
+      /** Format: date-time */
+      voidedAt?: string
+      workDate: components['schemas']['WorkTimeDate']
+      workflowConfigRevision?: components['schemas']['Revision']
+      /** @description Original workflow epoch of a node entry. Epoch zero is omitted. */
+      workflowEpoch?: components['schemas']['Revision']
+      workflowId?: components['schemas']['Id']
+    }
+    /**
+     * Format: uuid
+     * @description Nonzero UUID in canonical lowercase form.
+     */
+    WorkTimeEntryId: string
+    WorkTimeEntryPage: {
+      items: components['schemas']['WorkTimeEntry'][]
+      nextCursor?: string
+    }
+    WorkTimeSummary: {
+      /** Format: int64 */
+      entryCount: number
+      groups: components['schemas']['WorkTimeSummaryGroup'][]
+      nodeId?: components['schemas']['Id']
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+      /** Format: int64 */
+      totalMinutes: number
+      workflowConfigRevision?: components['schemas']['Revision']
+      /** @description Current workflow epoch used for the aggregation. Epoch zero is omitted. */
+      workflowEpoch?: components['schemas']['Revision']
+      workflowId?: components['schemas']['Id']
+    }
+    WorkTimeSummaryGroup: {
+      /** Format: int64 */
+      entryCount: number
+      memberId?: components['schemas']['Id']
+      /** Format: int64 */
+      totalMinutes: number
+      workDate?: components['schemas']['WorkTimeDate']
+    }
     /**
      * @description Controls new member time entries. An unconfigured type uses all.
      *     disabled allows neither work item nor node entries. work_item allows logging against the work item itself, including a subtask with this policy on its own type. node allows entries against eligible workflow nodes. all allows both.
@@ -3839,6 +3907,170 @@ export interface operations {
       }
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkTimeEntries: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor from this member's previous page of the same record and date filter. */
+        cursor?: string
+        /** @description Inclusive upper bound for the work date. */
+        endDate?: components['schemas']['WorkTimeDate']
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Inclusive lower bound for the work date. */
+        startDate?: components['schemas']['WorkTimeDate']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of the caller's non-voided entries, ordered by work date then entry ID, both descending. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkTimeEntryPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createWorkTimeEntry: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateWorkTimeEntryInput']
+      }
+    }
+    responses: {
+      /** @description The original accepted daily time entry. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkTimeEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateWorkTimeEntry: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        entryId: components['schemas']['WorkTimeEntryId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateWorkTimeEntryInput']
+      }
+    }
+    responses: {
+      /** @description The resulting time entry. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkTimeEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  voidWorkTimeEntry: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        entryId: components['schemas']['WorkTimeEntryId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The voided time entry. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkTimeEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  workTimeSummary: {
+    parameters: {
+      query?: {
+        /** @description Optional inclusive upper bound for the work date. When both dates are supplied, this must be on or after the start date. */
+        endDate?: components['schemas']['WorkTimeDate']
+        /** @description Groups by member, date, or both. Omission returns overall totals with an empty groups array. */
+        groupBy?: 'member' | 'work_date' | 'member_date'
+        /** @description Selects a node in the work item's pinned workflow. */
+        nodeId?: components['schemas']['Id']
+        /** @description Optional inclusive lower bound for the work date. */
+        startDate?: components['schemas']['WorkTimeDate']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Authorized aggregate minutes and entry counts. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkTimeSummary']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
       404: components['responses']['Error']
       default: components['responses']['Error']
     }
