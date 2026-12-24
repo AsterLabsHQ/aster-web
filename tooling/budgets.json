@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 155,
+      "jsKiB": 160,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -65,20 +65,17 @@
       }
     },
     "src/links.tsx": {
-      "jsKiB": 30,
+      "parent": "src/record.tsx",
+      "jsKiB": 20,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
     "src/nodes.tsx": {
-      "jsKiB": 125,
-      "owners": [
-        "domains/work-items",
-        "packages/editor",
-        "packages/markdown",
-        "packages/node-flow"
-      ],
+      "parent": "src/record.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
@@ -172,7 +169,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 150,
+      "jsKiB": 157,
       "owners": [
         "domains/work-items",
         "packages/editor",

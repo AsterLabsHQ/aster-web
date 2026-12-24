@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { recordId, recordPath, serveRecord } from './records'
-import { member } from './session'
+import { member, noContent } from './session'
 
 const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
@@ -78,11 +78,12 @@ async function serveLinks(page: Page, initial: Link[]) {
       links = links.filter(
         (link) => link.targetId !== targetId || link.sourceId !== sourceId,
       )
-    await route.fulfill(
-      refusal
-        ? { status: refusal.status, json: { code: refusal.code, message: '' } }
-        : { status: 204 },
-    )
+    if (refusal)
+      await route.fulfill({
+        status: refusal.status,
+        json: { code: refusal.code, message: '' },
+      })
+    else await noContent(route)
   })
   await page.route('/open/v1/search', async (route) => {
     const { query, typeIds, projectIds } = route.request().postDataJSON() as {
@@ -128,7 +129,7 @@ async function choose(
   field: string,
   names: string[],
 ) {
-  await dialog.getByRole('button', { name: field }).click()
+  await dialog.getByRole('combobox', { name: field }).click()
   await page.getByRole('combobox', { name: 'Search by title' }).fill('trailer')
   for (const name of names)
     await page.getByRole('option', { name, exact: true }).click()
@@ -190,6 +191,8 @@ async function addsAndRemoves(page: Page) {
   await expect(blocks.getByRole('listitem')).toHaveCount(1)
   await expect(button(blocks, 'Unlink Show the trailer')).toBeFocused()
   await button(page, 'Undo').click()
+  // The link comes back at the end of the list.
+  await button(page, 'Load more').click()
   await expect(blocks).toContainText('Plan the trailer')
 
   await blocks.getByRole('link', { name: 'Show the trailer' }).click()
