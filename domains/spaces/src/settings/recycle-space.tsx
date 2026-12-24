@@ -5,13 +5,13 @@ import {
   Button,
   FormDialog,
   Input,
-  useToast,
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
 import type { RecycleBinApi, RecycleRefusal } from '../data/recycle-bin'
 import type { Places } from '../places'
-import { recycleRefusalText, showMovedToast } from '../recycle-texts'
+import { recycleRefusalText } from '../recycle-texts'
+import { useRecycled } from '../use-recycled'
 
 type Subject = {
   readonly places: Places
@@ -37,18 +37,22 @@ function RecycleSpaceDialog({
   const t = useMessages()
   const refresh = useRefresh()
   const isOnScreen = useOnScreen()
-  const { show } = useToast()
+  const { announceMoved, announceNotMoved } = useRecycled(places.api)
   const [typed, setTyped] = useState('')
   const [tried, setTried] = useState(false)
   const [focus, setFocus] = useState<object>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<RecycleRefusal>()
   const mismatch = typed.trim() !== spaceName
+  const wrongName = tried && mismatch
+  // The field says it already when the new name of the space has come.
+  const shown = refusal === 'nameMismatch' && wrongName ? undefined : refusal
   async function confirm() {
     setPending(true)
     setRefusal(undefined)
     const result = await api.recycleSpace(spaceId, spaceName)
     if (typeof result === 'string') {
+      if (!isOnScreen()) announceNotMoved(spaceName, result)
       setRefusal(result)
       setPending(false)
       if (
@@ -59,12 +63,7 @@ function RecycleSpaceDialog({
         void refresh()
       return
     }
-    void refresh()
-    showMovedToast({
-      t,
-      show,
-      refresh,
-      name: result.name,
+    announceMoved(result, {
       restore: () => api.restoreSpace(result.id, result.revision),
       open: (item) => {
         places.links.space(item.id).onFollow()
@@ -86,7 +85,7 @@ function RecycleSpaceDialog({
       submitLabel={t('recycleMove')}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('recycleMoving') : undefined}
-      error={refusal && recycleRefusalText(t, refusal)}
+      error={shown && recycleRefusalText(t, shown)}
       onSubmit={() => {
         setTried(true)
         if (mismatch) {
@@ -103,7 +102,7 @@ function RecycleSpaceDialog({
           setTyped(next)
           setRefusal(undefined)
         }}
-        error={tried && mismatch ? t('recycleNameMismatch') : undefined}
+        error={wrongName ? t('recycleNameMismatch') : undefined}
         focusRequest={focus}
       />
     </FormDialog>

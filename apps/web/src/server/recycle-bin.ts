@@ -34,11 +34,11 @@ export function openRecycleBin({ token, guard }: Server): RecycleBinApi {
   const settled = settle(guard, recycleRefusal)
   // An old list never decides, so the revision is read right before.
   async function recycleSpace(spaceId: string, confirmName: string) {
-    const { revision } = await api.readSpaceLifecycle(spaceId)
+    const { revision } = await guard(api.readSpaceLifecycle(spaceId))
     return api.recycleSpace(spaceId, { revision, confirmName })
   }
   async function recycleProject(projectId: string) {
-    const { revision } = await api.readProjectLifecycle(projectId)
+    const { revision } = await guard(api.readProjectLifecycle(projectId))
     return api.deleteProject(projectId, revision)
   }
   return {

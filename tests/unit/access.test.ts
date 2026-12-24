@@ -20,7 +20,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 let tokens: (string | null)[] = []
-async function start(answers: Record<string, () => Response>) {
+async function start(
+  answers: Record<string, () => Response | Promise<Response>>,
+) {
   tokens = []
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     if (path === '/runtime-config.json')
@@ -351,4 +353,21 @@ it('maps recycle bin refusals and reads latest lifecycle revision before recycli
   expect(await openRecycleBin(app.api.server).recycleProject('apollo')).toEqual(
     recycledProject,
   )
+})
+
+it('does not finish a move for the person who signed in meanwhile', async () => {
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET spaces/design/lifecycle': async () => {
+      await Promise.resolve()
+      app.session.logout()
+      await app.session.verify()
+      return Response.json({ id: 'design', name: 'Design', revision: 7 })
+    },
+  })
+  await app.session.verify()
+  expect(
+    await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+  ).toBe('failed')
+  expect(tokens).toEqual([])
 })

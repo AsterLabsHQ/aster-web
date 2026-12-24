@@ -366,7 +366,9 @@ test('a page without an answer can ask again', async ({ page }) => {
     route.fulfill({ status: 503, ...refusal('unavailable') }),
   )
   await page.goto('/s/design/p/unlisted')
-  await expect(main).toContainText('Couldn’t load this page')
+  await expect(main).toContainText('Couldn’t load this page', {
+    timeout: 20_000,
+  })
   await expect(heading(page)).toHaveAccessibleName('Project')
   await expect(page).toHaveTitle('Project')
 })

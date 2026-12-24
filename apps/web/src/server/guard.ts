@@ -6,7 +6,10 @@ export function createGuard(session: Session) {
   return async function guard<Value>(answer: Promise<Value>) {
     const { epoch } = session.read()
     try {
-      return await answer
+      const value = await answer
+      // Nothing goes on in the name of the person who signed in meanwhile.
+      if (session.read().epoch !== epoch) throw new Error('SESSION_OUTDATED')
+      return value
     } catch (error) {
       if (!(error instanceof HttpError)) throw error
       // Another tab signed in again. The next try has the new token.
