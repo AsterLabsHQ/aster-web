@@ -97,7 +97,7 @@ export {
   ItemSection,
   ItemSkeleton,
 } from './item-parts'
-export { ViewFilter, ViewFilters, ViewFrame } from './view-frame'
+export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'
 export {
   FilterToolbar,
   type FilterToolbarTarget,

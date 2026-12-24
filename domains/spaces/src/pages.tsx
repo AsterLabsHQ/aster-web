@@ -68,6 +68,35 @@ export function SpacesPage({
   return actions ? actions(content) : content()
 }
 
+// Shows what belongs to a space, once it is there.
+export function SpaceGate({
+  places,
+  spaceId,
+  children,
+}: {
+  places: Places
+  spaceId: string
+  children: (space: Space, mark: ReactNode) => ReactNode
+}) {
+  const t = useMessages()
+  const spaces = useSpaces(places.api)
+  const loaded = spaces.state === 'ready'
+  const space = loaded
+    ? spaces.value.find(({ id }) => id === spaceId)
+    : undefined
+  if (space) return children(space, <SpaceIcon icon={spaceIcon(space)} />)
+  return (
+    <PlacePage
+      places={places}
+      title={loaded ? t('spaceGone') : undefined}
+      kind={t('space')}
+      answer={spaces}
+    >
+      {() => <Missing places={places} />}
+    </PlacePage>
+  )
+}
+
 export function SpacePage({
   places,
   spaceId,
@@ -81,57 +110,47 @@ export function SpacePage({
   ) => ReactNode
 }) {
   const t = useMessages()
-  const spaces = useSpaces(places.api)
   const projects = useProjects(places.api, spaceId)
-  const loaded = spaces.state === 'ready'
-  const space = loaded
-    ? spaces.value.find(({ id }) => id === spaceId)
-    : undefined
-  if (!space)
-    return (
-      <PlacePage
-        places={places}
-        title={loaded ? t('spaceGone') : undefined}
-        kind={t('space')}
-        answer={spaces}
-      >
-        {() => <Missing places={places} />}
-      </PlacePage>
-    )
-  const content = (placeActions?: PlaceActions) => (
-    <PlacePage
-      places={places}
-      title={space.name}
-      kind={t('space')}
-      mark={<SpaceIcon icon={spaceIcon(space)} />}
-      actions={placeActions?.header}
-      answer={projects}
-    >
-      {(list) =>
-        list.length === 0 ? (
-          <EmptyState
-            level={2}
-            icon="FolderKanban"
-            title={t('projectsNone')}
-            description={t('projectsNoneDetail')}
-            action={placeActions?.empty}
-          />
-        ) : (
-          <PlaceList label={t('shellProjects')}>
-            {list.map(({ id, name }) => (
-              <Place
-                key={id}
-                to={places.links.project(spaceId, id)}
-                mark={<FolderKanban />}
-                text={name}
-              />
-            ))}
-          </PlaceList>
+  return (
+    <SpaceGate places={places} spaceId={spaceId}>
+      {(space, mark) => {
+        const content = (placeActions?: PlaceActions) => (
+          <PlacePage
+            places={places}
+            title={space.name}
+            kind={t('space')}
+            mark={mark}
+            actions={placeActions?.header}
+            answer={projects}
+          >
+            {(list) =>
+              list.length === 0 ? (
+                <EmptyState
+                  level={2}
+                  icon="FolderKanban"
+                  title={t('projectsNone')}
+                  description={t('projectsNoneDetail')}
+                  action={placeActions?.empty}
+                />
+              ) : (
+                <PlaceList label={t('shellProjects')}>
+                  {list.map(({ id, name }) => (
+                    <Place
+                      key={id}
+                      to={places.links.project(spaceId, id)}
+                      mark={<FolderKanban />}
+                      text={name}
+                    />
+                  ))}
+                </PlaceList>
+              )
+            }
+          </PlacePage>
         )
-      }
-    </PlacePage>
+        return actions ? actions(space, content) : content()
+      }}
+    </SpaceGate>
   )
-  return actions ? actions(space, content) : content()
 }
 
 function Modules({ workspace }: { workspace: Workspace }) {
@@ -165,14 +184,14 @@ export function ProjectGate({
   places: Places
   spaceId: string
   projectId: string
-  children: (workspace: Workspace) => ReactNode
+  children: (workspace: Workspace, mark: ReactNode) => ReactNode
 }) {
   const t = useMessages()
   const projects = useProjects(places.api, spaceId)
   const answer = useWorkspace(places.api, projectId)
   // An address that names another space is as wrong as one that names no project.
   if (answer.state === 'ready' && answer.value?.project.spaceId === spaceId)
-    return children(answer.value)
+    return children(answer.value, <FolderKanban />)
   const missing = answer.state === 'ready'
   const listed =
     projects.state === 'ready'
@@ -206,12 +225,12 @@ export function ProjectPage({
   const t = useMessages()
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {(workspace) => (
+      {(workspace, mark) => (
         <PlacePage
           places={places}
           title={workspace.project.name}
           kind={t('project')}
-          mark={<FolderKanban />}
+          mark={mark}
           actions={actions(workspace)}
           answer={{ state: 'ready', value: workspace }}
         >

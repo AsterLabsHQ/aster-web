@@ -85,6 +85,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const candidate = { id: 'noah', name: 'Noah Kim' }
 const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
@@ -100,12 +101,16 @@ const answers = new Map<string, unknown>([
   ['createProject', project],
   ['listProjectTemplates', { items: templates }],
   ['listSpaceMembers', { items: people }],
+  ['listSpaceMemberCandidates', { items: [candidate] }],
+  ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
     { project, role: 'editor', types, modules, views: [] },
   ],
   ['listProjectMembers', { items: members }],
+  ['listProjectMemberCandidates', { items: [candidate] }],
+  ['setProjectMember', members[0]],
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
@@ -216,9 +221,13 @@ it('sends every listed operation as the contract describes it', async () => {
       includeSampleData: true,
     }),
   ).toEqual(project)
-  expect(await api.listSpaceMembers('design', signal)).toEqual(
-    people.map(({ id, name }) => ({ id, name })),
+  expect(await api.listSpaceMembers('design', signal)).toEqual(people)
+  expect(await api.listSpaceCandidates('design', signal)).toEqual([candidate])
+  const inSpace = { spaceId: 'design', memberId: 'maya' }
+  expect(await api.setSpaceMember(inSpace, { role: 'admin' })).toEqual(
+    people[0],
   )
+  await api.removeSpaceMember(inSpace)
   const work = await api.queryWorkload(
     'design',
     {
@@ -246,9 +255,13 @@ it('sends every listed operation as the contract describes it', async () => {
     modules,
   })
   const place = { projectId: 'apollo', recordId }
-  expect(await api.listMembers('apollo', signal)).toEqual(
-    members.map(({ id, name }) => ({ id, name })),
+  expect(await api.listMembers('apollo', signal)).toEqual(members)
+  expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
+  const inProject = { projectId: 'apollo', memberId: 'maya' }
+  expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
+    members[0],
   )
+  await api.removeProjectMember(inProject)
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,

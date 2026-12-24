@@ -140,10 +140,24 @@ const schedule = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const spaceMembers = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/members',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 const project = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
   path: '/s/$spaceId/p/$projectId',
+  validateSearch: validateEmpty,
+  component: Page,
+})
+const projectMembers = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId/members',
   validateSearch: validateEmpty,
   component: Page,
 })
@@ -171,7 +185,9 @@ export function createShell(context: Context) {
         inbox,
         space,
         schedule,
+        spaceMembers,
         project,
+        projectMembers,
         view,
         record,
       ]),

@@ -112,6 +112,12 @@ export function useKept<Value>({
   }
 }
 
+// Reads everything again: at once what is on the screen, the rest when it is shown.
+export function useRefresh() {
+  const { client } = useScope()
+  return () => client.invalidateQueries()
+}
+
 type Page = { readonly nextCursor?: string }
 
 // A list that the server gives in pages, the newest first.

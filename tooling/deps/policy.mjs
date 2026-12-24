@@ -38,6 +38,7 @@ const matrix = {
     '@aster/search',
     '@aster/spaces',
     '@aster/spaces/create',
+    '@aster/spaces/members',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
@@ -122,7 +123,10 @@ const matrix = {
 }
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
-  ['apps/web/src/frame.tsx', ['./inbox', './record', './schedule', './search']],
+  [
+    'apps/web/src/frame.tsx',
+    ['./inbox', './members', './record', './schedule', './search'],
+  ],
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
@@ -195,7 +199,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|frame|inbox|record|schedule|search|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|create-place|frame|inbox|members|record|schedule|search|work)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||

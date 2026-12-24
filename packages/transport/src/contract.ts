@@ -414,6 +414,10 @@ export interface components {
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
     Id: string
+    Member: {
+      id: components['schemas']['Id']
+      name: string
+    }
     MemberAgentNotification: {
       /** @constant */
       actionable: false
@@ -3250,6 +3254,32 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listProjectMemberCandidates: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Eligible tenant members */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['Member'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectMembers: {
     parameters: {
       query?: never
@@ -3272,6 +3302,63 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  setProjectMember: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          role: components['schemas']['ProjectRole']
+        }
+      }
+    }
+    responses: {
+      /** @description Member and role after the change */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectMember']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  removeProjectMember: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Member is no longer in the project. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -3664,6 +3751,32 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listSpaceMemberCandidates: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Candidates for a space grant */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['Member'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listSpaceMembers: {
     parameters: {
       query?: never
@@ -3686,6 +3799,63 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  setSpaceMember: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          role: components['schemas']['SpaceRole']
+        }
+      }
+    }
+    responses: {
+      /** @description The resulting direct space membership */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceMember']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  removeSpaceMember: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The direct space membership is absent. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

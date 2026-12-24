@@ -86,6 +86,17 @@
         "packages/ui": ["@base-ui/react/radio", "@base-ui/react/radio-group"]
       }
     },
+    "src/members.tsx": {
+      "jsKiB": 40,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
