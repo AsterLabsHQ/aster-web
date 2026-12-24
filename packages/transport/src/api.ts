@@ -240,6 +240,9 @@ const recordPage = z.object({
 })
 const recordForm = z.object({ typeId: id, fields: z.array(formField) })
 // The form of an item that does not exist yet.
+const requiredWhen = z.exactOptional(
+  z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
+)
 const createForm: z.ZodMiniType<
   Pick<Schemas['RecordForm'], 'configRevision' | 'conditionValues'> & {
     fields: (FormField & {
@@ -253,7 +256,7 @@ const createForm: z.ZodMiniType<
     >[]
     businessLine?: Pick<
       Schemas['RecordBusinessLineCreateForm'],
-      'createMode' | 'defaultBusinessLineId'
+      'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
     >
   }
 > = z.object({
@@ -265,9 +268,7 @@ const createForm: z.ZodMiniType<
     z.extend(field, {
       readOnly: z.boolean(),
       defaultValue: z.exactOptional(fieldValue),
-      requiredWhen: z.exactOptional(
-        z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
-      ),
+      requiredWhen,
     }),
   ),
   crossSpaceFields: z.exactOptional(
@@ -277,6 +278,7 @@ const createForm: z.ZodMiniType<
     z.object({
       createMode: z.enum(['optional', 'required', 'hidden']),
       defaultBusinessLineId: z.exactOptional(id),
+      requiredWhen,
     }),
   ),
 })

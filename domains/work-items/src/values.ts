@@ -68,8 +68,16 @@ function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
   }
 }
 
-// Only a long text may begin with a space. Nothing but spaces is no text.
-function tidy({ type }: WorkItemField, value: WorkItemValue | undefined) {
+// Only a long text may begin with a space. Nothing but spaces is no text. An option that
+// the field no longer has is no choice.
+export function tidy(
+  { type }: WorkItemField,
+  value: WorkItemValue | undefined,
+) {
+  if (value?.kind === 'ids' && type.kind === 'options')
+    return idsValue(
+      value.ids.filter((id) => type.options.some((option) => option.id === id)),
+    )
   if (value?.kind !== 'text') return value
   const text = value.text.trim()
   const long =

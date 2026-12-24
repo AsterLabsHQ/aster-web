@@ -109,8 +109,8 @@ export function ItemViews({
               size="sm"
               variant="primary"
               icon="Plus"
-              onClick={() => {
-                onCreate({})
+              onClick={(event) => {
+                onCreate({}, { current: event.currentTarget })
               }}
             >
               {t('itemsNew')}

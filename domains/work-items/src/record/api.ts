@@ -181,17 +181,19 @@ export type RecordDetail = {
   readonly members: readonly RecordMember[]
 }
 
+// Another field asks for something once it has the value.
+type RequiredWhen = {
+  readonly fieldId: string
+  readonly equals: boolean | string
+}
+
 // What a person fills in for a new item, with what the project suggests.
 export type RecordCreateForm = {
   // The version of the project's types that the form knows.
   readonly configRevision: number
   readonly fields: readonly (RecordField & {
     readonly defaultValue?: unknown
-    // Another field asks for this one once it has the value.
-    readonly requiredWhen?: {
-      readonly fieldId: string
-      readonly equals: boolean | string
-    }
+    readonly requiredWhen?: RequiredWhen
   })[]
   // Values of fields that conditions name, also of those that are not in the form.
   readonly conditionValues?: Readonly<Record<string, boolean | string>>
@@ -202,6 +204,7 @@ export type RecordCreateForm = {
   readonly businessLine?: {
     readonly createMode: 'optional' | 'required' | 'hidden'
     readonly defaultBusinessLineId?: string
+    readonly requiredWhen?: RequiredWhen
   }
 }
 export type NewRecord = {

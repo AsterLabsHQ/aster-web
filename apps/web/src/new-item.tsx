@@ -42,6 +42,7 @@ export function NewItemPart({
         types={item.types}
         me={item.me}
         open={item.open}
+        returnFocus={item.returnFocus}
         onClose={item.onClose}
         onCreated={({ id, displayCode, title }) => {
           onCreated?.()
@@ -77,6 +78,8 @@ export function NewItem({
 }) {
   const t = useMessages()
   const [open, setOpen] = useState(false)
+  // Not every browser gives a button the focus when somebody clicks on it.
+  const [opener, setOpener] = useState<NewItemProps['returnFocus']>()
   // Nobody would find an item of a type that has no module.
   const [first, ...others] = types.filter(({ id }) =>
     modules.some(({ typeId, hidden }) => typeId === id && hidden !== true),
@@ -87,7 +90,8 @@ export function NewItem({
       <Button
         icon="Plus"
         variant="primary"
-        onClick={() => {
+        onClick={(event) => {
+          setOpener({ current: event.currentTarget })
           setOpen(true)
         }}
       >
@@ -99,6 +103,7 @@ export function NewItem({
         types={[first, ...others]}
         me={me}
         open={open}
+        returnFocus={opener}
         onClose={() => {
           setOpen(false)
         }}

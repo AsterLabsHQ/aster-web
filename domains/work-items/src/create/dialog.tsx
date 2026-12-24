@@ -7,6 +7,7 @@ import {
   Input,
   Select,
   isWeekend,
+  type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
 import { FormField } from '../form-fields'
@@ -35,7 +36,7 @@ export type NewItemProps = {
   readonly open: boolean
   readonly onClose: () => void
   readonly onCreated: (record: RecordSnapshot) => void
-}
+} & Pick<FormDialogProps, 'returnFocus'>
 
 type Needed = {
   readonly form: RecordCreateForm
@@ -90,6 +91,7 @@ export function NewItemDialog({
   open,
   onClose,
   onCreated,
+  returnFocus,
 }: NewItemProps) {
   const t = useMessages()
   const locale = useLocale()
@@ -126,7 +128,9 @@ export function NewItemDialog({
   }
   const lacking = [
     ...(described?.missingFor(entry.values) ?? []),
-    ...(described?.lacksBusinessLine === true ? [t('createLine')] : []),
+    ...(described?.lacksBusinessLine(entry.values) === true
+      ? [t('createLine')]
+      : []),
   ]
   const problem =
     lacking.length > 0
@@ -136,6 +140,9 @@ export function NewItemDialog({
       : typeof request === 'object'
         ? request.refusal
         : undefined
+  function forgetRefusal() {
+    if (typeof request === 'object') setRequest('idle')
+  }
   async function submit(form: RecordCreateForm) {
     if (!entry.accept()) return
     const item = toNewRecord(form, type, entry.changed())
@@ -147,7 +154,7 @@ export function NewItemDialog({
     const result = await api.create(projectId, key, item)
     if (typeof result === 'string') {
       // The fields that the project has now. What the person wrote stays.
-      if (result === 'stale') void kept.refresh()
+      if (result === 'stale') await kept.refresh()
       setRequest({ refusal: refusalText(result) })
       return
     }
@@ -161,9 +168,10 @@ export function NewItemDialog({
     <FormDialog
       open={open}
       onOpenChange={() => {
-        if (typeof request === 'object') setRequest('idle')
+        forgetRefusal()
         onClose()
       }}
+      returnFocus={returnFocus}
       title={t('createTitle', { type: type.name })}
       description={t('createDetail')}
       submitLabel={t('createSubmit')}
@@ -190,7 +198,13 @@ export function NewItemDialog({
           label={t('createType')}
           options={types.map(({ id, name }) => ({ value: id, label: name }))}
           value={type.id}
-          onValueChange={setTypeId}
+          disabled={request === 'pending'}
+          onValueChange={(next) => {
+            // What was wrong belongs to the other type. What the person wrote stays.
+            forgetRefusal()
+            entry.restart()
+            setTypeId(next)
+          }}
         />
       )}
       {answer.state === 'failed' ? (

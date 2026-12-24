@@ -8,6 +8,7 @@ import type {
   ActivityGroup,
   ActivityFeed,
   CalendarDate,
+  FormDialogProps,
   SearchSignal,
   TypeIcon,
   WorkCalendar,
@@ -276,7 +277,13 @@ export type WorkItemsSource = {
         patch: WorkItemChange['patch'],
       ) => Promise<string | undefined>)
     | undefined
-  readonly onCreate?: ((list: Partial<BoardList>) => void) | undefined
+  // `opener` gets the focus back afterwards.
+  readonly onCreate?:
+    | ((
+        list: Partial<BoardList>,
+        opener?: FormDialogProps['returnFocus'],
+      ) => void)
+    | undefined
   readonly detail?: WorkItemDetail | undefined
   readonly onOpen: (id: string | undefined) => void
 }

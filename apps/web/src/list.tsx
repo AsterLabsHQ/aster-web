@@ -132,6 +132,7 @@ function ModuleItems({
           types={[type]}
           me={me}
           open={state.open}
+          returnFocus={state.returnFocus}
           onClose={state.onClose}
           onCreated={state.onCreated}
           onOpenItem={onOpen}

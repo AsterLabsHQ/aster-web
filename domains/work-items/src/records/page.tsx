@@ -1,6 +1,12 @@
 import { useLocale, useMessages } from '@aster/i18n'
 import { useAnswer } from '@aster/platform'
-import { EmptyState, isWeekend, PlaceSkeleton, useListFocus } from '@aster/ui'
+import {
+  EmptyState,
+  isWeekend,
+  PlaceSkeleton,
+  useListFocus,
+  type FormDialogProps,
+} from '@aster/ui'
 import type { ViewQuery } from '@aster/view-query'
 import {
   useEffect,
@@ -44,6 +50,7 @@ export type RecordListPageProps = {
     open: boolean
     onClose: () => void
     onCreated: () => void
+    returnFocus: FormDialogProps['returnFocus']
   }) => ReactNode
   // The drawer of an item, with what it needs of its project.
   readonly renderItem: (opened: OpenedWork) => ReactNode
@@ -80,6 +87,7 @@ export function RecordListPage({
   const [view, setView] = useState<WorkItemView>('table')
   const [query, setQuery] = useState(everything)
   const [creating, setCreating] = useState(false)
+  const [opener, setOpener] = useState<FormDialogProps['returnFocus']>()
   const [focusRequest, setFocusRequest] = useState<object>()
   // The drawer still shows its item while it slides out.
   const [last, setLast] = useState(opened)
@@ -135,7 +143,8 @@ export function RecordListPage({
     for (const again of failed) again()
   }
   const ready = list.answered && members.state === 'ready'
-  function create() {
+  function create(_list: object, button: FormDialogProps['returnFocus']) {
+    setOpener(button)
     setCreating(true)
   }
   function notice() {
@@ -185,6 +194,7 @@ export function RecordListPage({
       {!readOnly &&
         renderNewItem({
           open: creating,
+          returnFocus: opener,
           onClose: () => {
             setCreating(false)
           },
