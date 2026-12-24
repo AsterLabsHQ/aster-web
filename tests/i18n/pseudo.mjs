@@ -306,6 +306,32 @@ try {
     latestAt: moment,
   }
   const places = {
+    '/open/v1/tenant/members': {
+      items: [
+        {
+          id: 'maya',
+          kind: 'human',
+          name: mark('brand'),
+          active: true,
+          status: 'active',
+          tenantRole: 'owner',
+          login: mark('directoryLogin'),
+          loginActivated: true,
+          lastLoginAt: null,
+        },
+        {
+          id: 'bot',
+          kind: 'agent',
+          name: mark('project'),
+          active: true,
+          status: 'active',
+          tenantRole: 'member',
+          login: null,
+          loginActivated: false,
+          lastLoginAt: null,
+        },
+      ],
+    },
     '/open/v1/spaces': {
       items: [{ id: 'demo', name: mark('brand'), role: 'admin' }],
     },
@@ -498,11 +524,42 @@ try {
                 tenantId: 'north',
                 memberId: 'maya',
                 name: mark('brand'),
-                tenantAdmin: false,
+                tenantAdmin: true,
                 expiresAt: '2027-01-01T00:00:00Z',
                 csrfToken: 'token',
               }
             : { code: 'refused', message: 'refused' },
+      })
+    if (
+      url.pathname === '/open/v1/tenant/members' &&
+      route.request().method() === 'POST'
+    )
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: 'noor',
+          kind: 'human',
+          name: mark('project'),
+          active: true,
+          status: 'active',
+          tenantRole: 'member',
+          login: mark('directoryLogin'),
+          loginActivated: false,
+          lastLoginAt: null,
+        },
+      })
+    if (
+      /^\/open\/v1\/tenant\/members\/[^/]+\/password-setup$/.test(url.pathname)
+    )
+      return route.fulfill({
+        status: 201,
+        json: {
+          memberId: 'noor',
+          login: mark('directoryLogin'),
+          token: 'secret',
+          url: mark('directoryLinkLabel'),
+          expiresAt: moment,
+        },
       })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
@@ -600,6 +657,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/inbox': ['/inbox', 'inbox'],
+    '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
@@ -716,6 +774,27 @@ try {
     await check('remove a member')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/members')
+    await page
+      .getByRole('button', { name: mark('directoryAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add organization member')
+    await page
+      .getByRole('textbox', { name: mark('directoryName'), exact: true })
+      .fill(mark('project'))
+    await page
+      .getByRole('textbox', { name: mark('directoryLogin'), exact: true })
+      .fill('noor.haddad')
+    await page
+      .getByRole('button', { name: mark('membersAddSubmit'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('directoryCopy'), exact: true })
+      .waitFor()
+    await check('share organization member setup link')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/settings')
     await page.getByRole('radiogroup').waitFor()
     await page

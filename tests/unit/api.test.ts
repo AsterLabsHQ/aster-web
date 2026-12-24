@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
+import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
@@ -132,9 +133,47 @@ const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
+const tenantMemberRow = {
+  id: 'maya',
+  kind: 'human' as const,
+  name: 'Maya Patel',
+  active: true,
+  status: 'active' as const,
+  tenantRole: 'owner' as const,
+  login: 'maya.patel',
+  loginActivated: true,
+  lastLoginAt: '2026-12-01T10:00:00Z',
+}
+const tenantMemberRaw = {
+  ...tenantMemberRow,
+  tenantId: 'north',
+  tenantAdmin: true,
+  revision: 1,
+  createdAt: null,
+  updatedAt: null,
+  joinedAt: null,
+  disabledAt: null,
+  leftAt: null,
+}
+const passwordSetupRaw = {
+  memberId: 'maya',
+  login: 'maya.patel',
+  token: 'secret-setup-token',
+  url: 'https://aster.example/#password-setup=secret-setup-token',
+  expiresAt: '2027-01-01T00:00:00Z',
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
+  ['listTenantMembers', { items: [tenantMemberRaw] }],
+  ['createTenantMember', tenantMemberRaw],
+  [
+    'setTenantMemberActive',
+    { ...tenantMemberRaw, active: false, status: 'suspended' },
+  ],
+  ['setTenantMemberRole', { ...tenantMemberRaw, tenantRole: 'admin' }],
+  ['setTenantMemberLogin', { ...tenantMemberRaw, login: 'maya.p' }],
+  ['issuePasswordSetup', passwordSetupRaw],
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
   ['createSpace', { ...spaces[0], revision: 1 }],
@@ -260,6 +299,7 @@ function createApi() {
   const { token } = session
   return {
     ...session,
+    ...connectDirectory(token),
     ...connectInbox(token),
     ...connectMembers(token),
     ...connectPeople(token),
@@ -281,6 +321,7 @@ it('sends every listed operation as the contract describes it', async () => {
     tenantId: 'north',
     memberId: 'maya',
     name: 'Maya Patel',
+    tenantAdmin: false,
   })
   expect(await api.inspectInvitation({ token: 'secret' }, signal)).toEqual(
     invitation,
@@ -289,6 +330,31 @@ it('sends every listed operation as the contract describes it', async () => {
   await api.changePassword({
     currentPassword: 'correct horse',
     newPassword: 'battery staple',
+  })
+  expect(await api.listTenantMembers(signal)).toEqual([tenantMemberRow])
+  expect(
+    await api.createTenantMember({
+      kind: 'human',
+      name: 'Maya Patel',
+      login: 'maya.patel',
+    }),
+  ).toEqual(tenantMemberRow)
+  expect(await api.setTenantMemberActive('maya', { active: false })).toEqual({
+    ...tenantMemberRow,
+    active: false,
+    status: 'suspended',
+  })
+  expect(await api.setTenantMemberRole('maya', { role: 'admin' })).toEqual({
+    ...tenantMemberRow,
+    tenantRole: 'admin',
+  })
+  expect(await api.setTenantMemberLogin('maya', { login: 'maya.p' })).toEqual({
+    ...tenantMemberRow,
+    login: 'maya.p',
+  })
+  expect(await api.issuePasswordSetup('maya')).toEqual({
+    url: passwordSetupRaw.url,
+    expiresAt: passwordSetupRaw.expiresAt,
   })
   expect(await api.listSpaces(signal)).toEqual(spaces)
   expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])

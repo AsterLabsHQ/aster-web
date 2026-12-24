@@ -15,7 +15,8 @@ export type FormDialogProps = {
   // The fields. The first one gets the focus.
   readonly children: ReactNode
   readonly submitLabel: string
-  readonly cancelLabel: string
+  // Without it the form has one button, which closes it.
+  readonly cancelLabel?: string | undefined
   readonly tone?: 'primary' | 'destructive'
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
@@ -85,14 +86,16 @@ export function FormDialog({
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
           <output className="sr-only">{pending}</output>
           <div className="flex shrink-0 justify-end gap-2">
-            <DialogAction
-              target={cancel}
-              label={cancelLabel}
-              disabled={busy}
-              onClick={() => {
-                onOpenChange(false)
-              }}
-            />
+            {cancelLabel !== undefined && (
+              <DialogAction
+                target={cancel}
+                label={cancelLabel}
+                disabled={busy}
+                onClick={() => {
+                  onOpenChange(false)
+                }}
+              />
+            )}
             <DialogAction
               submit
               target={confirm}
@@ -120,14 +123,24 @@ function SkeletonField() {
 }
 
 // Stands where the fields of a form will be.
-export function FormSkeleton({ label }: { label: string }) {
+export function FormSkeleton({
+  label,
+  single = false,
+}: {
+  label: string
+  single?: boolean
+}) {
   return (
     <>
       <output className="sr-only">{label}</output>
       <div aria-hidden="true" className="flex flex-col gap-4">
         <SkeletonField />
-        <SkeletonField />
-        <SkeletonField />
+        {!single && (
+          <>
+            <SkeletonField />
+            <SkeletonField />
+          </>
+        )}
       </div>
     </>
   )

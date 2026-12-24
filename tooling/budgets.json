@@ -144,6 +144,13 @@
         "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
       }
     },
+    "src/directory.tsx": {
+      "jsKiB": 35,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
       "jsKiB": 150,

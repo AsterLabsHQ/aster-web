@@ -101,11 +101,11 @@ export function connectSession() {
     readSession: async (signal: Cancellation) => {
       try {
         const { value } = await request('getMemberSession', { signal })
-        const { tenantId, memberId, name, csrfToken } =
+        const { tenantId, memberId, name, tenantAdmin, csrfToken } =
           memberSession.parse(value)
         // A newer reading owns the token once this one is cancelled.
         if (!signal.aborted) csrf = csrfToken
-        return { tenantId, memberId, name }
+        return { tenantId, memberId, name, tenantAdmin }
       } catch (error) {
         if (!signal.aborted) csrf = undefined
         if (error instanceof HttpError && error.status === 401) return null

@@ -158,6 +158,16 @@ export type Variables = {
   signInTo: { organization: string }
   invitationTitle: { name: string }
   invitationDetail: { organization: string }
+  directoryCount: { count: number }
+  directoryActionsOf: { name: string }
+  directoryLinkTitle: { name: string }
+  directoryLinkExpires: { time: string }
+  directoryNotChanged: { name: string }
+  directoryInviteTitle: { name: string }
+  directoryAddedLinkFailed: { name: string }
+  directoryChangeLoginDetail: { name: string }
+  directoryResetTitle: { name: string }
+  directoryDeactivateTitle: { name: string }
 }
 export type Message = Plain<
   keyof typeof start.en | keyof Awaited<ReturnType<typeof readEnglish>>,

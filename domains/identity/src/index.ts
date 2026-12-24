@@ -120,7 +120,8 @@ export class Session {
     if (current.state === 'authenticated') {
       if (
         current.principal.tenantId === principal.tenantId &&
-        current.principal.memberId === principal.memberId
+        current.principal.memberId === principal.memberId &&
+        current.principal.tenantAdmin === principal.tenantAdmin
       )
         return
       epoch = this.#mask('unknown')

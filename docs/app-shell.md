@@ -147,18 +147,19 @@ type PageHeaderProps = {
 
 `apps/web/src/frame.tsx` builds the frame from the public API. `@aster/spaces` owns the pages inside it.
 
-| Address                           | Page                                                        |
-| --------------------------------- | ----------------------------------------------------------- |
-| `/`                               | The spaces of the member. It has no sidebar.                |
-| `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.  |
-| `/recycle-bin`                    | [Recycled spaces and projects](#recycle-bin). No sidebar.   |
-| `/s/<space>`                      | The projects of the space                                   |
-| `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
-| `/s/<space>/p/<project>/members`  | [The members of the project](#members)                      |
-| `/s/<space>/members`              | [The members of the space](#members)                        |
-| `/s/<space>/settings`             | [The settings of the space](#space-settings)                |
-| `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
-| `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
+| Address                           | Page                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `/`                               | The spaces of the member. It has no sidebar.                                 |
+| `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.                   |
+| `/members`                        | [The members of the organization](#members-of-the-organization). No sidebar. |
+| `/recycle-bin`                    | [Recycled spaces and projects](#recycle-bin). No sidebar.                    |
+| `/s/<space>`                      | The projects of the space                                                    |
+| `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones                  |
+| `/s/<space>/p/<project>/members`  | [The members of the project](#members)                                       |
+| `/s/<space>/members`              | [The members of the space](#members)                                         |
+| `/s/<space>/settings`             | [The settings of the space](#space-settings)                                 |
+| `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                                 |
+| `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)                          |
 
 - The rail shows only what exists: [the search](search.md), the inbox with its unread messages, the spaces and the account menu with the theme, the density, "Change password" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
@@ -183,6 +184,13 @@ type PageHeaderProps = {
 - **Adding people:** one form takes several people and one role. It sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason.
 - **Departments:** removing takes away only the direct membership. When a department still holds one, the row stays and says so.
 - After each change the app reads everything on the screen again, because rights decide what every other answer holds.
+
+## Members of the organization
+
+- **Access:** "Organization members" appears in the rail only when `tenantAdmin` is true on the session. Opening `/members` without permission shows the unavailable state.
+- **List:** `domains/identity/src/directory` loads on demand through `apps/web/src/directory.tsx`. It reuses `MemberList` with agent avatars, status tags ("Not activated", "Deactivated", "Left") and row action menus. Active members come first, then deactivated, then departed; each group sorts by name with `Intl.Collator`. The search filters by name or login.
+- **Roles and actions:** only an organization owner (determined from the caller's own `tenantRole` in the list) can change roles; administrators see roles as read-only text. Changing one's own role, deactivating a member, or making a new link asks with `ConfirmDialog` first, because a new link ends the one before. Only active members can get another login. Agents have no login or password-link actions; departed members have no actions. Mutations run through `useQueue`, revert on refusal, and show the reason inline. A refusal for missing rights reads the session again, so the entry in the rail goes too.
+- **Adding members and setup links:** `AddMemberDialog` validates name and login (`3–254` characters, starting with an ASCII letter, containing only ASCII letters, digits and `. _ + -`, trimmed and lowercased). On creation, the same dialog switches to the read-only one-time setup link with copy and expiry time, or offers a retry while noting the member was already added. Invite and password-reset actions reuse the same link view. Every opening is a new dialog, so a link never shows up for the next member, and nobody can close it while the link is on its way. The link stays in dialog component state only, never enters the query cache, URL, logs or toasts, and clears when the dialog unmounts.
 
 ## Space settings
 

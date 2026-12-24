@@ -3,7 +3,12 @@ import { keptPages } from '../../packages/platform/src/pages'
 import { queryScope } from '@aster/platform'
 
 type Page = { readonly items: readonly string[] }
-const person = { tenantId: 'north', memberId: 'maya', name: 'Maya' }
+const person = {
+  tenantId: 'north',
+  memberId: 'maya',
+  name: 'Maya',
+  tenantAdmin: false,
+}
 
 function open() {
   const { client, key, retire } = queryScope(person, 1)

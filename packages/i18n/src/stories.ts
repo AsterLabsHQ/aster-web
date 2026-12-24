@@ -81,6 +81,7 @@ type StoryVariables = {
   timelineLinkSource: { title: string }
   memberListRoleLabel: { name: string }
   memberListRemoveLabel: { name: string }
+  memberListMenuLabel: { name: string }
   actionListRestoreOne: { name: string }
 }
 export type Message =

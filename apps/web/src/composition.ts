@@ -26,7 +26,13 @@ export async function bootstrap() {
     renew: calls.readSession,
   })
   const guard = createGuard(session)
-  const server: Server = { token: calls.token, guard }
+  const server: Server = {
+    token: calls.token,
+    guard,
+    checkRights: async () => {
+      if (session.read().state === 'authenticated') await session.renew()
+    },
+  }
   const { countUnread } = connectUnread(calls.token)
   return {
     config,

@@ -10,6 +10,7 @@ export type Principal = {
   readonly tenantId: string
   readonly memberId: string
   readonly name: string
+  readonly tenantAdmin: boolean
 }
 
 const gc = { metadata: 600_000, detail: 120_000, window: 30_000, preview: 0 }

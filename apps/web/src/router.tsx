@@ -127,6 +127,13 @@ const inbox = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const directory = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/members',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 const recycleBin = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -198,6 +205,7 @@ export function createShell(context: Context) {
       member.addChildren([
         index,
         inbox,
+        directory,
         recycleBin,
         space,
         schedule,
