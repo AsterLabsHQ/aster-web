@@ -151,6 +151,8 @@ export type ButtonProps = {
   trailingIcon?: IconName | undefined
   type?: 'button' | 'submit'
   disabled?: boolean
+  // For a button that is disabled only while its own work goes on.
+  keepsFocus?: boolean
   onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   testId?: string | undefined
 }
@@ -210,6 +212,7 @@ export function Button({
   trailingIcon,
   type = 'button',
   disabled = false,
+  keepsFocus = false,
   onClick,
   testId,
 }: ButtonProps) {
@@ -220,6 +223,7 @@ export function Button({
       type={type}
       className={button({ variant, size })}
       disabled={disabled}
+      focusableWhenDisabled={keepsFocus}
       onClick={onClick}
       data-testid={testId}
     >

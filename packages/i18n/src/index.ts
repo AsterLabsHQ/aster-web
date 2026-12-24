@@ -120,6 +120,7 @@ export type Variables = {
   recycleSpaceConfirm: { name: string }
   recycleProjectTitle: { name: string }
   recycleMoved: { name: string }
+  recycleMoveFailed: { name: string }
   recycleRestoreOne: { name: string }
   recycleRestored: { name: string }
   recycleRestoreFailed: { name: string }

@@ -1,11 +1,12 @@
 import { useMessages } from '@aster/i18n'
 import { useOnScreen, useRefresh } from '@aster/platform'
-import { ConfirmDialog, useToast, type ConfirmDialogProps } from '@aster/ui'
+import { ConfirmDialog, type ConfirmDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import type { Project } from '../data/places'
 import type { RecycleBinApi, RecycleRefusal } from '../data/recycle-bin'
 import type { Places } from '../places'
-import { recycleRefusalText, showMovedToast } from '../recycle-texts'
+import { recycleRefusalText } from '../recycle-texts'
+import { useRecycled } from '../use-recycled'
 
 export function RecycleProjectDialog({
   places,
@@ -24,7 +25,7 @@ export function RecycleProjectDialog({
   const t = useMessages()
   const refresh = useRefresh()
   const isOnScreen = useOnScreen()
-  const { show } = useToast()
+  const { announceMoved, announceNotMoved } = useRecycled(places.api)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<RecycleRefusal>()
   async function confirm() {
@@ -32,17 +33,13 @@ export function RecycleProjectDialog({
     setRefusal(undefined)
     const result = await api.recycleProject(project.id)
     if (typeof result === 'string') {
+      if (!isOnScreen()) announceNotMoved(project.name, result)
       setRefusal(result)
       setPending(false)
       if (result === 'forbidden' || result === 'gone') void refresh()
       return
     }
-    void refresh()
-    showMovedToast({
-      t,
-      show,
-      refresh,
-      name: result.name,
+    announceMoved(result, {
       restore: () => api.restoreProject(result.id, result.revision),
       open: (item) => {
         places.links.project(item.spaceId, item.id).onFollow()
