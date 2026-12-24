@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { recordId, record } from './records'
-import { member, modules, types } from './session'
+import { member, modules, relations, types } from './session'
 
 const other = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91'
 const third = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92'
@@ -169,6 +169,7 @@ export async function serveWorkload(page: Page, crowded = false) {
         role: 'editor',
         types,
         modules,
+        relations,
       },
     }),
   )

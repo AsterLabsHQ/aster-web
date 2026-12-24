@@ -7,7 +7,7 @@ import {
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
-import { WorkItemContent } from '../content'
+import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'
@@ -24,13 +24,14 @@ export type RecordContext = {
   readonly me: string
   // The item has another value now.
   readonly onChanged?: (() => void) | undefined
+  readonly tabsOf?: ((typeId: string) => readonly ItemTab[]) | undefined
 }
 
 // What a page and a drawer show of one item. Give it the item as its key.
 export function RecordContent({
   detail,
   type,
-  context: { api, place, readOnly, me, onChanged },
+  context: { api, place, readOnly, me, onChanged, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -97,6 +98,7 @@ export function RecordContent({
     content: (
       <WorkItemContent
         kind={type.name}
+        tabs={tabsOf?.(type.id)}
         detail={{
           item,
           mentions,

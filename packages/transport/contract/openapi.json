@@ -1940,6 +1940,165 @@
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/links": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "listRecordLinks",
+        "tags": ["Relations"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "summary": "Read incoming and outgoing links for a visible active work item",
+        "description": "Both endpoints and the target selector field are subject to current access checks before pagination. An application needs a project grant and work_items:read. A view ID selects the relationship, direction, columns and saved filter of the caller's current detail form. Saved filter conditions apply before pagination and each condition can match only when the caller can read its field on the opposite endpoint. Custom column metadata is returned when the caller may read that field on at least one result on this page.",
+        "parameters": [
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["both", "outbound", "inbound"],
+              "default": "both"
+            }
+          },
+          {
+            "name": "relationId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          {
+            "name": "viewId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "A related view in the published detail form. Supply sourceId as well and omit the direct relation and direction."
+          },
+          {
+            "name": "sourceId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Required with viewId. The selected ordinary source supplies its own relation and direction."
+          },
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 2048 },
+            "description": "Opaque cursor bound to the current actor, record, direction, relation filter, detail form view when used, and project configuration revision."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Links with a summary of the opposite endpoint.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordLinkPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/links": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "createLink",
+        "tags": ["Relations"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "summary": "Connect two records under a configured relation",
+        "description": "Applications need an editor grant. Both endpoints must be visible and active,\nand the target selector field must be readable.\nDirect creation of a new ordinary link with a source or target maximum requires a direct\nproject administrator. Repeating an exact authorized ordinary link under a maximum is allowed.\nAdding a hierarchy parent to an existing child requires a direct project administrator.\nA scoped caller can repeat an exact active and readable hierarchy link.\nAn installation also needs work_items:read for either kind of repeat.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Link" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The link, which is unique for the relation and pair of records.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Link" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/links/{relationId}/{sourceId}/{targetId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "relationId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        },
+        {
+          "name": "sourceId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "targetId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "delete": {
+        "operationId": "deleteLink",
+        "tags": ["Relations"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "summary": "Remove a relationship between two records",
+        "description": "Restore both endpoints before removing an existing relationship.\nProject editors and authorized applications must be able to read both\nendpoints and the configured target selector, including on a repeated\nremoval. Applications need an editor grant and active endpoints.\nAuthorized removal is available even when the target's current value no longer matches the selector.\n",
+        "responses": {
+          "204": {
+            "description": "The relationship is absent. Repeated removal returns the same result while authorization is retained.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
     }
   },
   "components": {
@@ -9053,6 +9212,105 @@
         "properties": {
           "conclusionId": { "$ref": "#/components/schemas/Id" },
           "comment": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      },
+      "RecordLinkPage": {
+        "type": "object",
+        "required": ["items", "configRevision"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordLinkItem" },
+            "maxItems": 100
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "sourceId": { "$ref": "#/components/schemas/Id" },
+          "nextCursor": { "type": "string", "maxLength": 2048 },
+          "viewColumns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind"],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["title", "status", "type", "project", "field"]
+                },
+                "field": {
+                  "type": "object",
+                  "required": ["id", "name", "kind"],
+                  "properties": {
+                    "id": { "$ref": "#/components/schemas/Id" },
+                    "name": { "type": "string" },
+                    "kind": { "$ref": "#/components/schemas/FieldKind" },
+                    "options": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/FieldOption" }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "if": { "properties": { "kind": { "const": "field" } } },
+              "then": { "required": ["field"] },
+              "else": { "not": { "required": ["field"] } }
+            },
+            "description": "Column definitions projected for the selected source and page. The configured column ID keys both field metadata and record values.",
+            "minItems": 1,
+            "maxItems": 8
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordLinkItem": {
+        "type": "object",
+        "required": [
+          "relationId",
+          "sourceId",
+          "targetId",
+          "direction",
+          "record"
+        ],
+        "properties": {
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "sourceId": { "$ref": "#/components/schemas/WorkItemId" },
+          "targetId": { "$ref": "#/components/schemas/WorkItemId" },
+          "direction": { "type": "string", "enum": ["outbound", "inbound"] },
+          "record": {
+            "type": "object",
+            "required": ["id", "typeId", "title", "status", "revision"],
+            "properties": {
+              "id": { "$ref": "#/components/schemas/WorkItemId" },
+              "typeId": { "$ref": "#/components/schemas/Id" },
+              "title": { "type": "string" },
+              "status": { "$ref": "#/components/schemas/Id" },
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+              "statusLabel": {
+                "type": "string",
+                "description": "Status name from the counterpart's pinned workflow when the view includes a status column."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/FieldValue"
+                },
+                "description": "Readable populated custom column values keyed by field ID when a view was requested."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Link": {
+        "type": "object",
+        "required": ["relationId", "sourceId", "targetId"],
+        "properties": {
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "sourceId": { "$ref": "#/components/schemas/WorkItemId" },
+          "targetId": { "$ref": "#/components/schemas/WorkItemId" }
         },
         "additionalProperties": false
       }

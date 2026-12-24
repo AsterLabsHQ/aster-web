@@ -1,6 +1,7 @@
 import { CircleAlert } from '@aster/ui/icons'
 import { useId, type ReactNode } from 'react'
 import { RowActionButton } from './controls'
+import { followLink, type NavTarget } from './nav-target'
 import { useRowFocus } from './row-focus'
 import { SpinnerArc } from './spinner'
 
@@ -9,11 +10,14 @@ export type ActionRow = {
   readonly mark?: ReactNode
   readonly name: string
   readonly detail?: string | undefined
-  readonly actionLabel: string
+  // The name leads there.
+  readonly to?: NavTarget | undefined
+  // Without an action, the row only shows something.
+  readonly actionLabel?: string | undefined
   readonly actionAriaLabel?: string | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
-  readonly onAction: () => void
+  readonly onAction?: (() => void) | undefined
 }
 
 export type ActionListProps = {
@@ -39,6 +43,7 @@ function ActionItem({
   readonly onLeave: () => void
 }) {
   const errorId = useId()
+  const { to } = row
   const busy = row.pending !== undefined
   const hasError = row.error !== undefined
   return (
@@ -50,7 +55,17 @@ function ActionItem({
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-h-control-sm items-center text-body font-medium wrap-anywhere text-foreground">
-          {row.name}
+          {to ? (
+            <a
+              href={to.href}
+              onClick={followLink(to, null)}
+              className="rounded-sm hover:underline"
+            >
+              {row.name}
+            </a>
+          ) : (
+            row.name
+          )}
         </span>
         {row.detail !== undefined && (
           <span className="min-w-0 text-caption wrap-anywhere text-muted-foreground tabular-nums">
@@ -77,18 +92,20 @@ function ActionItem({
             <span>{row.pending}</span>
           </output>
         )}
-        <RowActionButton
-          attach={attach}
-          label={row.actionLabel}
-          ariaLabel={row.actionAriaLabel}
-          description={hasError ? errorId : undefined}
-          busy={busy}
-          onFocus={onEnter}
-          onBlur={onLeave}
-          onClick={() => {
-            if (!busy) row.onAction()
-          }}
-        />
+        {row.actionLabel !== undefined && (
+          <RowActionButton
+            attach={attach}
+            label={row.actionLabel}
+            ariaLabel={row.actionAriaLabel}
+            description={hasError ? errorId : undefined}
+            busy={busy}
+            onFocus={onEnter}
+            onBlur={onLeave}
+            onClick={() => {
+              if (!busy) row.onAction?.()
+            }}
+          />
+        )}
       </div>
     </li>
   )

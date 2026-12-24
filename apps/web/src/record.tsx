@@ -3,6 +3,7 @@ import { ProjectGate, moduleIcon, type Places } from '@aster/spaces'
 import { RecordPage } from '@aster/work-items'
 import { useState } from 'react'
 import type { Api } from './composition'
+import { useRecordTabs } from './record-tabs'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
 
@@ -25,18 +26,22 @@ export function RecordRoute({
   const [records] = useState(() => openRecords(api.server))
   const [search] = useState(() => openSearch(api.server))
   useVisit(search, { projectId, recordId })
+  const tabsOf = useRecordTabs(places, api, recordId)
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {({ role, types, modules }) => (
+      {(workspace) => (
         <RecordPage
           api={records}
           place={{ projectId, recordId }}
-          types={types}
-          readOnly={role === 'viewer'}
+          types={workspace.types}
+          readOnly={workspace.role === 'viewer'}
           me={me}
           mark={(typeId) =>
-            moduleIcon(modules.find((one) => one.typeId === typeId)?.icon)
+            moduleIcon(
+              workspace.modules.find((one) => one.typeId === typeId)?.icon,
+            )
           }
+          tabsOf={tabsOf(workspace)}
           sidebarButton={places.sidebarButton}
           onTitle={places.onTitle}
           onLeave={places.links.project(spaceId, projectId).onFollow}

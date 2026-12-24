@@ -1,15 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
+import { openLinks } from '../../apps/web/src/server/links'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
   member as session,
   modules,
   projects,
+  relations,
   spaces,
   types,
 } from '../browser/session'
+import { recordId } from '../browser/records'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -175,7 +178,7 @@ it('tells a project that is not there from a failure', async () => {
   const [project] = projects
   const answers = {
     'GET projects/apollo/workspace': () =>
-      Response.json({ project, role: 'viewer', types, modules }),
+      Response.json({ project, role: 'viewer', types, modules, relations }),
   }
   const { api } = await start(answers)
   expect(await api.spaces.readWorkspace('apollo', signal)).toEqual({
@@ -183,6 +186,7 @@ it('tells a project that is not there from a failure', async () => {
     role: 'viewer',
     types,
     modules,
+    relations,
   })
   answers['GET projects/apollo/workspace'] = () => refuse(404)
   expect(await api.spaces.readWorkspace('apollo', signal)).toBeNull()
@@ -370,4 +374,31 @@ it('does not finish a move for the person who signed in meanwhile', async () => 
     await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
   ).toBe('failed')
   expect(tokens).toEqual([])
+})
+
+it('names the reason why a link was refused', async () => {
+  const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+  for (const [status, code, expected] of [
+    [403, 'record_link_capacity_forbidden', 'adminOnly'],
+    [403, 'record_hierarchy_write_forbidden', 'adminOnly'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [409, 'relation_limit', 'limit'],
+    [409, 'record_hierarchy_parent_exists', 'hasParent'],
+    [409, 'record_hierarchy_cycle', 'cycle'],
+    [409, 'record_hierarchy_too_deep', 'tooDeep'],
+    [409, 'record_link_archived', 'archived'],
+    [400, 'invalid_link_category', 'category'],
+    [400, 'invalid_link', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'POST projects/apollo/links': () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(await openLinks(app.api.server).add('apollo', link), code).toBe(
+      expected,
+    )
+  }
 })

@@ -56,11 +56,20 @@ const recentItems = z.object({ items: z.array(found) })
 const searchQuestion: z.ZodMiniType<
   Pick<
     Body<'globalSearch'>,
-    'query' | 'categories' | 'includeCompleted' | 'limit'
+    | 'query'
+    | 'categories'
+    | 'projectIds'
+    | 'typeIds'
+    | 'matchScopes'
+    | 'includeCompleted'
+    | 'limit'
   >
 > = z.strictObject({
   query: z.string().check(z.minLength(1), z.maxLength(200)),
   categories: z.array(z.enum(['work_items', 'projects'])),
+  projectIds: z.exactOptional(z.array(id)),
+  typeIds: z.exactOptional(z.array(id)),
+  matchScopes: z.exactOptional(z.array(z.enum(['title']))),
   includeCompleted: z.boolean(),
   limit: z.int().check(z.gte(1), z.lte(100)),
 })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
+import { connectLinks } from '@aster/transport/links'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
@@ -17,6 +18,7 @@ import {
   member as session,
   modules,
   projects,
+  relations,
   spaces,
   templates,
   types,
@@ -133,6 +135,12 @@ const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
+const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+const linkedItem = {
+  ...link,
+  direction: 'outbound' as const,
+  record: { id: recordId, typeId: 'story', title: 'Cut the trailer' },
+}
 const tenantMemberRow = {
   id: 'maya',
   kind: 'human' as const,
@@ -196,8 +204,13 @@ const answers = new Map<string, unknown>([
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
-    { project, role: 'editor', types, modules, views: [] },
+    { project, role: 'editor', types, modules, relations, views: [] },
   ],
+  [
+    'listRecordLinks',
+    { items: [linkedItem], configRevision: 1, nextCursor: 'more' },
+  ],
+  ['createLink', link],
   ['listProjectMembers', { items: members }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
@@ -243,7 +256,11 @@ function serve() {
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
-          .replace('{commentId}', 'c1') === path && item.method === init.method,
+          .replace('{commentId}', 'c1')
+          .replace('{relationId}', 'blocks')
+          .replace('{sourceId}', recordId)
+          .replace('{targetId}', recordId) === path &&
+        item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
@@ -277,9 +294,14 @@ function serve() {
             ]
           : id === 'deleteProject'
             ? [['revision', '2']]
-            : id === 'listRecordComments' || id === 'listRecordHistory'
-              ? [['cursor', 'a+b']]
-              : [],
+            : id === 'listRecordLinks'
+              ? [
+                  ['limit', '50'],
+                  ['cursor', 'a+b'],
+                ]
+              : id === 'listRecordComments' || id === 'listRecordHistory'
+                ? [['cursor', 'a+b']]
+                : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -301,6 +323,7 @@ function createApi() {
     ...session,
     ...connectDirectory(token),
     ...connectInbox(token),
+    ...connectLinks(token),
     ...connectMembers(token),
     ...connectPeople(token),
     ...connectPlaces(token),
@@ -431,8 +454,15 @@ it('sends every listed operation as the contract describes it', async () => {
     role: 'editor',
     types,
     modules,
+    relations,
   })
   const place = { projectId: 'apollo', recordId }
+  expect(await api.listLinks(place, 'a+b', signal)).toEqual({
+    items: [linkedItem],
+    nextCursor: 'more',
+  })
+  await api.createLink('apollo', link)
+  await api.deleteLink('apollo', link)
   expect(await api.listMembers('apollo', signal)).toEqual(members)
   expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
   const inProject = { projectId: 'apollo', memberId: 'maya' }

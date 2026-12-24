@@ -53,12 +53,22 @@ type ItemType = {
     readonly estimateFieldId: string
   }
 }
+// How items of one type belong to those of another, or of the same.
+type Relation = {
+  readonly id: string
+  // As the source sees the target, and the other way round.
+  readonly name: string
+  readonly reverseName: string
+  readonly sourceTypeId: string
+  readonly targetTypeId: string
+}
 export type Workspace = {
   readonly project: Project
   // What this person may do in it.
   readonly role: 'admin' | 'editor' | 'viewer'
   readonly types: readonly ItemType[]
   readonly modules: readonly Module[]
+  readonly relations: readonly Relation[]
 }
 export type SpacesApi = {
   readonly listSpaces: (signal: CancellationSignal) => Promise<readonly Space[]>
