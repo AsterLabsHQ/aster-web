@@ -4,6 +4,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  ErrorMessage,
   Inline,
   MenuItem,
   PlaceSkeleton,
@@ -175,8 +176,12 @@ export function WorkTimePanel({
   }))
 
   const showTopAdd = !readOnly && items.length > 0
+  const totalFailed = teamSummary && summary.state === 'failed'
   const showHeader =
-    myTotal !== undefined || teamTotal !== undefined || showTopAdd
+    myTotal !== undefined ||
+    teamTotal !== undefined ||
+    totalFailed ||
+    showTopAdd
 
   return (
     <Stack className="gap-4">
@@ -196,6 +201,14 @@ export function WorkTimePanel({
                   duration: formatDuration(t, teamTotal),
                 })}
               </Tag>
+            )}
+            {totalFailed && (
+              <>
+                <ErrorMessage>{t('workTimeTotalFailed')}</ErrorMessage>
+                <Button size="sm" variant="ghost" onClick={summary.onRetry}>
+                  {t('drawerRetry')}
+                </Button>
+              </>
             )}
           </Inline>
           {showTopAdd && (

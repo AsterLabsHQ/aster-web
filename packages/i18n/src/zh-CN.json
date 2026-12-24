@@ -872,6 +872,7 @@
   "workTimeEmpty": "还没有登记工时",
   "workTimeEmptyDetail": "你在这个工作项上登记的工时会显示在这里。",
   "workTimeFailed": "无法加载工时记录",
+  "workTimeTotalFailed": "无法加载合计",
   "workTimeNotSaved": "工时未能保存",
   "workTimeNotVoided": "工时未能作废",
   "workTimeDisabled": "此类型已关闭工时登记。",
