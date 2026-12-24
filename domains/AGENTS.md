@@ -5,6 +5,7 @@
 Compile domains with the ES library only. Pass `ResourceOwner.signal` to adapters. The platform type `CancellationSignal` exposes the aborted flag and abort listeners without DOM types. Use UI components for interaction.
 
 - `identity` is the session boundary. It imports platform and accepts an optional session adapter through its constructor. The shell passes one that reads the session of the public API. It also owns the [sign-in and invitation pages](../docs/entry.md), which take their requests as callbacks.
+- `inbox` is [the page of the messages](../docs/inbox.md) and the number of unread ones for the rail. The shell passes the calls, the names of projects and spaces, and the drawer of an item.
 - `spaces` holds the pages and the sidebar of [spaces and projects](../docs/app-shell.md). Its `data/` reads through `useAnswer` of the platform, which keeps answers for the current session only. The shell passes the calls and the addresses.
 - `work-items` is the [work item page](../docs/work-items.md). It takes all data and callbacks through one `source` prop and has no `data/` layer. The shell does not use it yet.
 

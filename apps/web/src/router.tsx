@@ -40,8 +40,8 @@ const load = async () => {
   }
 }
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
+// One component for every page. Another one would hide the frame when it is first shown.
 const Page = lazy(async () => ({ default: (await load()).Page }))
-const Schedule = lazy(async () => ({ default: (await load()).Schedule }))
 const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
@@ -119,6 +119,13 @@ const index = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const inbox = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/inbox',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 const space = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -131,7 +138,7 @@ const schedule = createRoute({
   errorComponent: PageFailure,
   path: '/s/$spaceId/schedule',
   validateSearch: validateEmpty,
-  component: Schedule,
+  component: Page,
 })
 const project = createRoute({
   getParentRoute: () => member,
@@ -159,7 +166,15 @@ const record = createRoute({
 export function createShell(context: Context) {
   return createRouter({
     routeTree: root.addChildren([
-      member.addChildren([index, space, schedule, project, view, record]),
+      member.addChildren([
+        index,
+        inbox,
+        space,
+        schedule,
+        project,
+        view,
+        record,
+      ]),
     ]),
     context,
     parseSearch,

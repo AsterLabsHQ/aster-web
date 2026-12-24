@@ -47,6 +47,9 @@
       "path": "domains/identity"
     },
     {
+      "path": "domains/inbox"
+    },
+    {
       "path": "domains/spaces"
     },
     {

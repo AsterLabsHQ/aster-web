@@ -501,7 +501,6 @@
   "digits": "0123456789",
   "initial": "A",
   "agent": "Agent",
-  "inbox": "Inbox",
   "tags": "Tags",
   "tagSubtle": "Subtle",
   "tagSolid": "Solid",

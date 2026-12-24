@@ -19,6 +19,7 @@ import {
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
 import { createForms } from '../browser/creates'
+import { messages as someMessages, otherMessages } from '../browser/inbox'
 
 type Schema = {
   $ref?: string
@@ -82,6 +83,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
@@ -117,6 +119,13 @@ const answers = new Map<string, unknown>([
   ],
   ['createRecord', record],
   ['updateRecordComment', comments[0]],
+  [
+    'listMemberNotifications',
+    { items: messages, nextCursor: 'next', unreadCount: 3 },
+  ],
+  ['countUnreadMemberNotifications', { unreadCount: 3 }],
+  ['markMemberNotificationRead', messages[0]],
+  ['markMemberNotificationsRead', { markedCount: 2 }],
 ])
 // Answers the way the contract describes the success of each operation.
 function serve() {
@@ -129,6 +138,7 @@ function serve() {
           .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
           .replace('{recordId}', recordId)
+          .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
@@ -152,9 +162,14 @@ function serve() {
       operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
     )
     expect([...searchParams], id).toEqual(
-      id === 'listRecordComments' || id === 'listRecordHistory'
-        ? [['cursor', 'a+b']]
-        : [],
+      id === 'listMemberNotifications'
+        ? [
+            ['limit', '30'],
+            ['cursor', 'a+b'],
+          ]
+        : id === 'listRecordComments' || id === 'listRecordHistory'
+          ? [['cursor', 'a+b']]
+          : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -238,6 +253,21 @@ it('sends every listed operation as the contract describes it', async () => {
   await api.correctComment(
     { ...place, commentId: 'c1' },
     { body: 'Hello', revision: 1 },
+  )
+  const inbox = await api.listNotifications(
+    { cursor: 'a+b', unreadOnly: false },
+    signal,
+  )
+  // Every kind of message, with what the page shows of it.
+  expect(inbox).toMatchObject({
+    items: messages.map(({ id, kind }) => ({ id, kind })),
+    nextCursor: 'next',
+    unreadCount: 3,
+  })
+  expect(await api.countUnread(signal)).toBe(3)
+  await api.markRead('n1', { mergeCount: 1 })
+  expect(await api.markAllRead({ items: [{ id: 'n1', mergeCount: 1 }] })).toBe(
+    2,
   )
   const empty = await api.readCreateForm(
     { projectId: 'apollo', typeId: 'story' },

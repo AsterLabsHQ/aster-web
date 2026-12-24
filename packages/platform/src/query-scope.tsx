@@ -55,6 +55,8 @@ export type Reading<Value> = {
   readonly name: readonly unknown[]
   readonly staleTime: number
   readonly read: (signal: CancellationSignal) => Promise<Value>
+  // Reads again after this time, in milliseconds, while the page is in front.
+  readonly every?: number
 }
 
 // Reads from the server, for as long as the component is on the screen.
@@ -63,6 +65,7 @@ export function useAnswer<Value, Shown = Value>({
   name,
   staleTime,
   read,
+  every = 0,
   select,
 }: Reading<Value> & {
   readonly select: (value: Value) => Shown
@@ -73,6 +76,7 @@ export function useAnswer<Value, Shown = Value>({
     queryFn: ({ signal }) => read(signal),
     select,
     staleTime,
+    refetchInterval: every > 0 && every,
   })
   // A later reading that fails leaves the last answer on the screen.
   if (data !== undefined) return { state: 'ready', value: data }

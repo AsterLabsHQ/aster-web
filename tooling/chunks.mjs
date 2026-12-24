@@ -69,6 +69,7 @@ const rules = {
   workers: [],
   owners: [
     'domains/identity',
+    'domains/inbox',
     'domains/spaces',
     ...['platform', 'transport', 'i18n', 'ui', 'tokens'].map(
       (name) => 'packages/' + name,

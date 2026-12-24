@@ -1,4 +1,5 @@
 import { createCatalog, type Plain } from './catalog'
+import { currentDay, momentTexts } from './moments'
 
 export type { Locale } from './catalog'
 import en from './en.json'
@@ -8,6 +9,14 @@ const texts = { en, 'zh-CN': zh }
 
 export type Variables = {
   itemsChanged: { count: number }
+  inboxCount: { count: number }
+  inboxAsks: { name: string; space: string }
+  inboxAsksUnknown: { space: string }
+  inboxApproved: { space: string }
+  inboxRejected: { space: string }
+  inboxSuperseded: { space: string }
+  inboxField: { label: string; value: string }
+  inboxMerged: { events: string }
   chartTooLong: { count: number }
   historyChanged: { field: string }
   historyChanges: { count: number }
@@ -113,3 +122,8 @@ export const { LocaleProvider, useLocale, useMessages } = createCatalog<
   Message,
   Variables
 >(texts)
+
+export { currentDay }
+export function useMomentTexts(today: ReturnType<typeof currentDay>) {
+  return momentTexts(useLocale(), today)
+}

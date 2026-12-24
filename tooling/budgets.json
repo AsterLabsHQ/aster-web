@@ -80,9 +80,14 @@
       "owners": ["domains/work-items"],
       "entries": { "packages/ui": ["@base-ui/react/combobox"] }
     },
+    "src/inbox.tsx": {
+      "jsKiB": 15,
+      "owners": ["domains/inbox"],
+      "entries": { "packages/ui": ["@base-ui/react/tabs"] }
+    },
     "src/work.tsx": {
-      "parent": "src/schedule.tsx",
-      "jsKiB": 120,
+      "parent": "src/inbox.tsx",
+      "jsKiB": 150,
       "owners": [
         "domains/work-items",
         "packages/editor",

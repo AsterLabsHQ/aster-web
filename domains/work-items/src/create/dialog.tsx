@@ -1,4 +1,4 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale, useMessages } from '@aster/i18n'
 import { useAnswer, useKept, type Reading } from '@aster/platform'
 import {
   EmptyState,
@@ -11,7 +11,6 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import { FormField } from '../form-fields'
-import { currentDay } from '../moments'
 import type {
   RecordCreateForm,
   RecordMember,

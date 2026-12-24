@@ -8,6 +8,7 @@
   "dependencies": {
     "@aster/i18n": "workspace:*",
     "@aster/identity": "workspace:*",
+    "@aster/inbox": "workspace:*",
     "@aster/platform": "workspace:*",
     "@aster/spaces": "workspace:*",
     "@aster/transport": "workspace:*",

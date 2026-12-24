@@ -7,6 +7,7 @@ import {
   type Route,
 } from '@playwright/test'
 import { createFlows } from './create-flows'
+import { inboxFlows } from './inbox-flows'
 import { peopleFlows } from './people-flows'
 import { recordFlows } from './record-flows'
 import {
@@ -261,6 +262,7 @@ for (const [name, role, run] of [
   ...recordFlows,
   ...peopleFlows,
   ...createFlows,
+  ...inboxFlows,
 ])
   test(name, async ({ page }) => {
     await prepare(page, { role })

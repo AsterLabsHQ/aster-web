@@ -41,6 +41,13 @@ export {
   type PlaceListProps,
   type PlaceProps,
 } from './place-list'
+export {
+  Notice,
+  NoticeGroup,
+  NoticeList,
+  type NoticeGroupProps,
+  type NoticeProps,
+} from './notice-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {

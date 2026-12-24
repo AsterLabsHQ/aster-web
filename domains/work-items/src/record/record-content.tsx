@@ -1,4 +1,4 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale, useMessages } from '@aster/i18n'
 import {
   DrawerFooterBar,
   EmptyState,
@@ -8,7 +8,6 @@ import {
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent } from '../content'
-import { currentDay } from '../moments'
 import { useSaves } from '../use-saves'
 import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'

@@ -1,3 +1,4 @@
+import { useUnread } from '@aster/inbox'
 import { useMessages } from '@aster/i18n'
 import { reload, setTitle } from '@aster/platform/browser'
 import {
@@ -21,6 +22,7 @@ import {
   Toaster,
   useToast,
   type NavTarget,
+  type RailItem,
 } from '@aster/ui'
 import { Outlet, useMatch, useParams, useRouter } from '@tanstack/react-router'
 import {
@@ -56,8 +58,26 @@ function schedulePart() {
   )
 }
 let ScheduleRoute = schedulePart()
+// The rail shows only how many messages wait.
+function inboxPart() {
+  return part(
+    async () => (await import('./inbox')).InboxRoute,
+    () => {
+      InboxRoute = inboxPart()
+    },
+  )
+}
+let InboxRoute = inboxPart()
 
 const schedule = '/member/s/$spaceId/schedule'
+const inbox = '/member/inbox'
+// The pages whose address names no place.
+function useSpecialPage() {
+  return {
+    planning: useMatch({ from: schedule, shouldThrow: false }) !== undefined,
+    reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
+  }
+}
 
 export type FrameProps = {
   api: Api
@@ -79,7 +99,9 @@ function useFrame() {
   return frame
 }
 
-function useLinks(onFollowed: () => void): Places['links'] {
+function useLinks(
+  onFollowed: () => void,
+): Places['links'] & { readonly inbox: NavTarget } {
   const router = useRouter()
   function link({ href }: { href: string }): NavTarget {
     return {
@@ -91,6 +113,7 @@ function useLinks(onFollowed: () => void): Places['links'] {
     }
   }
   return {
+    inbox: link(router.buildLocation({ to: '/inbox' })),
     spaces: link(router.buildLocation({ to: '/' })),
     space: (spaceId) =>
       link(router.buildLocation({ to: '/s/$spaceId', params: { spaceId } })),
@@ -174,6 +197,31 @@ function Account({
   )
 }
 
+// The entry of the inbox in the rail, with how many messages wait.
+function useInboxItem(
+  { inbox: api }: Api,
+  to: NavTarget,
+  current: boolean,
+): RailItem {
+  const t = useMessages()
+  const count = useUnread(api) ?? 0
+  return {
+    ...to,
+    id: 'inbox',
+    icon: 'Inbox',
+    text: t('inbox'),
+    current,
+    unread: {
+      count,
+      label: t('inboxCount', { count }),
+      format: (shown, capped) =>
+        capped
+          ? t('badgeOverflow', { count: shown })
+          : t('badgeCount', { count: shown }),
+    },
+  }
+}
+
 // Everything around the pages of the product. It stays while the page changes.
 export function Frame({
   api,
@@ -184,9 +232,13 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const planning =
-    useMatch({ from: schedule, shouldThrow: false }) !== undefined
-  const page = [spaceId, planning ? 'schedule' : projectId, recordId].join('/')
+  const { reading, planning } = useSpecialPage()
+  const page = [
+    // No place has a name with a slash.
+    reading ? '/inbox' : spaceId,
+    planning ? '/schedule' : projectId,
+    recordId,
+  ].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
   const [opener, setOpener] = useState<{ page: string; focus: object }>()
@@ -195,6 +247,7 @@ export function Frame({
   }
   const links = useLinks(closeSidebar)
   if (opener && opener.page !== page) closeSidebar()
+  const inboxItem = useInboxItem(api, links.inbox, reading)
   const [width, setWidth] = useState<number>()
   const places: Places = {
     api: api.spaces,
@@ -220,12 +273,13 @@ export function Frame({
             label={t('shellMain')}
             home={{ ...links.spaces, label: t('home') }}
             items={[
+              inboxItem,
               {
                 ...links.spaces,
                 id: 'spaces',
                 icon: 'LayoutGrid',
                 text: t('shellSpaces'),
-                current: spaceId === undefined || 'ancestor',
+                current: !reading && (spaceId === undefined || 'ancestor'),
               },
             ]}
             account={
@@ -284,7 +338,26 @@ function PlaceLoading() {
 export function Page(): ReactNode {
   const { places, api, me } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
+  const { reading, planning } = useSpecialPage()
+  if (reading)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <InboxRoute places={places} api={api} me={me} />
+      </Suspense>
+    )
   if (spaceId === undefined) return <SpacesPage places={places} />
+  if (planning)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <ScheduleRoute
+          key={spaceId}
+          places={places}
+          api={api}
+          me={me}
+          spaceId={spaceId}
+        />
+      </Suspense>
+    )
   if (projectId !== undefined && recordId !== undefined)
     return (
       <Suspense fallback={<PlaceLoading />}>
@@ -316,22 +389,6 @@ export function Page(): ReactNode {
         />
       )}
     />
-  )
-}
-
-export function Schedule(): ReactNode {
-  const { places, api, me } = useFrame()
-  const { spaceId } = useParams({ from: schedule })
-  return (
-    <Suspense fallback={<PlaceLoading />}>
-      <ScheduleRoute
-        key={spaceId}
-        places={places}
-        api={api}
-        me={me}
-        spaceId={spaceId}
-      />
-    </Suspense>
   )
 }
 

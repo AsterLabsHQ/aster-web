@@ -17,6 +17,10 @@
   "listProjectMembers",
   "listSpaceMembers",
   "querySpaceWorkloadTimeline",
+  "listMemberNotifications",
+  "countUnreadMemberNotifications",
+  "markMemberNotificationRead",
+  "markMemberNotificationsRead",
   "getCreateRecordForm",
   "createRecord"
 ]

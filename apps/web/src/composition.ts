@@ -7,6 +7,7 @@ import {
 } from '@aster/identity'
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
+import type { InboxApi } from '@aster/inbox'
 import type { SpacesApi } from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
@@ -260,7 +261,49 @@ function createWorkloadApi(
   }
 }
 
+function createInboxApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): InboxApi {
+  return {
+    list: (question, signal) => guard(api.listNotifications(question, signal)),
+    countUnread: (signal) => guard(api.countUnread(signal)),
+    read: async ({ id, mergeCount }) => {
+      try {
+        const { readAt } = await guard(api.markRead(id, { mergeCount }))
+        return readAt === undefined ? 'newer' : 'read'
+      } catch (error) {
+        // A message that is gone needs nobody to read it.
+        return error instanceof HttpError && error.status === 404
+          ? 'read'
+          : 'failed'
+      }
+    },
+    listUnread: async (cursor) => {
+      try {
+        return await guard(
+          api.listNotifications({
+            unreadOnly: true,
+            ...(cursor !== undefined && { cursor }),
+          }),
+        )
+      } catch {
+        return undefined
+      }
+    },
+    readMany: async (seen) => {
+      try {
+        await guard(api.markAllRead({ items: [...seen] }))
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
 export type Api = {
+  readonly inbox: InboxApi
   readonly spaces: SpacesApi
   readonly records: RecordsApi
   readonly workload: WorkloadApi
@@ -281,6 +324,7 @@ export async function bootstrap() {
     session,
     access: createAccess(api, session),
     api: {
+      inbox: createInboxApi(api, guard),
       spaces: createSpacesApi(api, guard),
       records: createRecordsApi(api, guard),
       workload: createWorkloadApi(api, guard),

@@ -6,7 +6,6 @@ export type Surroundings = {
   readonly places: Places
   readonly api: Api
   readonly me: string
-  readonly spaceId: string
 }
 
 // The drawer of an item, with the part of its project that it needs.
