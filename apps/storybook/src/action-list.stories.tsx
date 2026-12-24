@@ -216,6 +216,29 @@ function LinksDemo() {
   )
 }
 
+function PanelDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  return (
+    <ActionList
+      label={t('actionListHeading')}
+      rows={[
+        {
+          id: 'detail',
+          name: t('actionListItemOne'),
+          detail: t('actionListDetailOne'),
+          actionLabel: t('actionListExpand'),
+          actionExpanded: open,
+          onAction: () => {
+            setOpen((current) => !current)
+          },
+          panel: open ? <p>{t('actionListShortBody')}</p> : undefined,
+        },
+      ]}
+    />
+  )
+}
+
 const meta: Meta<FormArgs> = {
   title: 'UI/ActionList',
   args: formArgs,
@@ -369,5 +392,28 @@ export const Links: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(name)
     // Without an action, a row has no button.
     await expect(canvas.queryByRole('button')).toBeNull()
+  },
+}
+
+export const Panel: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <PanelDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    const toggle = canvas.getByRole('button', {
+      name: zh ? '展开' : 'Show more',
+    })
+    const bodyText = zh ? '核对焦点顺序。' : 'Checked focus order.'
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText(bodyText)).toBeNull()
+    await userEvent.click(toggle)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getByText(bodyText)).toBeVisible()
+    await userEvent.click(toggle)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText(bodyText)).toBeNull()
   },
 }

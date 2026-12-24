@@ -189,6 +189,9 @@ export type Variables = {
   workTimeHours: { hours: number }
   workTimeMinutes: { minutes: number }
   workTimeActionsOf: { date: string }
+  spaceAuditOf: { name: string }
+  spaceAuditPeopleMore: { names: string; count: number }
+  spaceAuditChange: { before: string; after: string }
 }
 export type Message = Plain<
   keyof typeof start.en | keyof Awaited<ReturnType<typeof readEnglish>>,

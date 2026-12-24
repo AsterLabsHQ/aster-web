@@ -12,6 +12,7 @@ import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
 import { connectSession } from '@aster/transport/session'
 import { connectSettings } from '@aster/transport/settings'
+import { connectSpaceAudit } from '@aster/transport/space-audit'
 import { connectUnread } from '@aster/transport/unread'
 import { connectWorkTime } from '@aster/transport/work-time'
 import { connectWorkload } from '@aster/transport/workload'
@@ -108,6 +109,23 @@ const spaceSettings = {
   baseTimeZone: 'UTC',
   showLateNodes: false,
   revision: 1,
+}
+const spaceAuditEntry = {
+  id: 'e1',
+  type: 'space.membership_updated',
+  occurredAt: '2026-12-20T10:00:00Z',
+  actor: { kind: 'member' as const, memberId: 'maya', name: 'Maya Patel' },
+  resource: { type: 'space_member', id: 'liam' },
+}
+const spaceAuditEntryRaw = {
+  ...spaceAuditEntry,
+  resource: { ...spaceAuditEntry.resource, revision: 2 },
+}
+const spaceAuditDetails = {
+  memberId: 'liam',
+  action: 'added' as const,
+  previousRole: '' as const,
+  role: 'admin' as const,
 }
 const spaceLifecycle = {
   id: 'design',
@@ -236,6 +254,14 @@ const answers = new Map<string, unknown>([
   ['createSpace', { ...spaces[0], revision: 1 }],
   ['getSpaceSettings', spaceSettings],
   ['updateSpaceSettings', { ...spaceSettings, revision: 2 }],
+  ['listSpaceAudit', { items: [spaceAuditEntryRaw], nextCursor: 'next' }],
+  [
+    'getSpaceAuditEvent',
+    {
+      ...spaceAuditEntryRaw,
+      details: { ...spaceAuditDetails, ignored: 'extra' },
+    },
+  ],
   ['getSpaceLifecycle', spaceLifecycle],
   ['recycleSpace', recycledSpace],
   ['listSpaceRecycleBin', { items: [recycledSpace], nextCursor: 'next' }],
@@ -321,6 +347,7 @@ function serve() {
           .replace('{memberId}', 'maya')
           .replace('{commentId}', 'c1')
           .replace('{entryId}', workTimeEntryId)
+          .replace('{eventId}', 'e1')
           .replace('{nodeId}', 'plan')
           .replace('{relationId}', 'blocks')
           .replace('{sourceId}', recordId)
@@ -352,25 +379,34 @@ function serve() {
             ['limit', '30'],
             ['cursor', 'a+b'],
           ]
-        : id === 'listSpaceRecycleBin' ||
-            id === 'listProjectRecycleBin' ||
-            id === 'listWorkTimeEntries'
+        : id === 'listSpaceAudit'
           ? [
               ['limit', '20'],
               ['cursor', 'a+b'],
+              ['eventType', 'space.membership_updated'],
+              ['actorMemberId', 'maya'],
+              ['from', '2026-12-20T00:00:00.000Z'],
+              ['to', '2026-12-21T00:00:00.000Z'],
             ]
-          : id === 'deleteProject' || id === 'voidWorkTimeEntry'
-            ? [['revision', '2']]
-            : id === 'workTimeSummary'
-              ? [['groupBy', 'member']]
-              : id === 'listRecordLinks'
-                ? [
-                    ['limit', '50'],
-                    ['cursor', 'a+b'],
-                  ]
-                : id === 'listRecordComments' || id === 'listRecordHistory'
-                  ? [['cursor', 'a+b']]
-                  : [],
+          : id === 'listSpaceRecycleBin' ||
+              id === 'listProjectRecycleBin' ||
+              id === 'listWorkTimeEntries'
+            ? [
+                ['limit', '20'],
+                ['cursor', 'a+b'],
+              ]
+            : id === 'deleteProject' || id === 'voidWorkTimeEntry'
+              ? [['revision', '2']]
+              : id === 'workTimeSummary'
+                ? [['groupBy', 'member']]
+                : id === 'listRecordLinks'
+                  ? [
+                      ['limit', '50'],
+                      ['cursor', 'a+b'],
+                    ]
+                  : id === 'listRecordComments' || id === 'listRecordHistory'
+                    ? [['cursor', 'a+b']]
+                    : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -405,6 +441,7 @@ function createApi() {
     ...connectRecycleBin(token),
     ...connectSearch(token),
     ...connectSettings(token),
+    ...connectSpaceAudit(token),
     ...connectUnread(token),
     ...connectWorkTime(token),
     ...connectWorkload(token),
@@ -457,6 +494,22 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.listSpaces(signal)).toEqual(spaces)
   expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
   expect(await api.readSpaceSettings('design', signal)).toEqual(spaceSettings)
+  expect(
+    await api.listSpaceAudit(
+      'design',
+      {
+        cursor: 'a+b',
+        eventType: 'space.membership_updated',
+        actorMemberId: 'maya',
+        from: '2026-12-20T00:00:00.000Z',
+        to: '2026-12-21T00:00:00.000Z',
+      },
+      signal,
+    ),
+  ).toEqual({ items: [spaceAuditEntry], nextCursor: 'next' })
+  expect(
+    await api.getSpaceAuditEvent({ spaceId: 'design', eventId: 'e1' }, signal),
+  ).toEqual({ ...spaceAuditEntry, details: spaceAuditDetails })
   expect(
     await api.changeSpaceSettings('design', {
       name: 'Design',

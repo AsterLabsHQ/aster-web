@@ -21,6 +21,7 @@ export type Places = {
     // Without a project, those of the space.
     readonly members: (spaceId: string, projectId?: string) => NavTarget
     readonly settings: (spaceId: string) => NavTarget
+    readonly audit: (spaceId: string) => NavTarget
   }
   readonly sidebarButton: ReactNode
   readonly onTitle: (title: string) => void

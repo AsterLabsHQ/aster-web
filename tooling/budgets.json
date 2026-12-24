@@ -126,6 +126,13 @@
         ]
       }
     },
+    "src/audit.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
+    },
     "src/recycle-bin.tsx": {
       "jsKiB": 30,
       "owners": ["domains/spaces"],

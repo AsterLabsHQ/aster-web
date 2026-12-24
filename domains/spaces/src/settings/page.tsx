@@ -1,6 +1,8 @@
 import { useMessages } from '@aster/i18n'
 import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
+  Block,
+  Button,
   EmptyState,
   PageForm,
   SearchSelect,
@@ -198,12 +200,27 @@ function SettingsContent({
           api={api}
           settings={settings}
           after={
-            <RecycleSpace
-              places={places}
-              api={recycle}
-              spaceId={space.id}
-              spaceName={settings.name}
-            />
+            <>
+              <Block
+                title={t('spaceAudit')}
+                description={t('spaceAuditSettingsHint')}
+              >
+                <div className="flex">
+                  <Button
+                    variant="secondary"
+                    onClick={places.links.audit(space.id).onFollow}
+                  >
+                    {t('spaceAuditOpen')}
+                  </Button>
+                </div>
+              </Block>
+              <RecycleSpace
+                places={places}
+                api={recycle}
+                spaceId={space.id}
+                spaceName={settings.name}
+              />
+            </>
           }
         />
       )}

@@ -169,6 +169,13 @@ const spaceSettings = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const spaceAudit = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/audit',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 const project = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -211,6 +218,7 @@ export function createShell(context: Context) {
         schedule,
         spaceMembers,
         spaceSettings,
+        spaceAudit,
         project,
         projectMembers,
         view,

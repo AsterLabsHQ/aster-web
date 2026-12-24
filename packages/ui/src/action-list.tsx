@@ -31,11 +31,14 @@ export type ActionRow = {
   readonly detail?: string | undefined
   // A longer text below the others. After three lines it can be opened.
   readonly body?: ActionRowBody | undefined
+  // What the action of the row opens below its texts, with `actionExpanded`.
+  readonly panel?: ReactNode
   // The name leads there.
   readonly to?: NavTarget | undefined
   // Without an action and a menu, the row only shows something.
   readonly actionLabel?: string | undefined
   readonly actionAriaLabel?: string | undefined
+  readonly actionExpanded?: boolean | undefined
   readonly onAction?: (() => void) | undefined
   readonly menu?: ActionRowMenu | undefined
   readonly pending?: string | undefined
@@ -181,6 +184,9 @@ function ActionItem({
         {row.body !== undefined && (
           <ExpandableBody body={row.body} watch={watch} />
         )}
+        {row.panel != null && row.panel !== false && (
+          <div className="min-w-0 pt-2">{row.panel}</div>
+        )}
         {hasError && (
           <p
             id={errorId}
@@ -208,6 +214,7 @@ function ActionItem({
               label={row.actionLabel}
               ariaLabel={row.actionAriaLabel}
               description={description}
+              expanded={row.actionExpanded}
               busy={busy}
               onFocus={onEnter}
               onBlur={onLeave}
