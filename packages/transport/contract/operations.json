@@ -61,5 +61,7 @@
   "createLink",
   "deleteLink",
   "getRecordNodeFlow",
-  "actOnRecordNode"
+  "actOnRecordNode",
+  "listSpaceAudit",
+  "getSpaceAuditEvent"
 ]
