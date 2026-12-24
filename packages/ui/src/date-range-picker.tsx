@@ -468,7 +468,10 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const invalid = error !== undefined
   const described =
     invalid || props.conflictHint !== undefined ? messageId : undefined
-  const [editingStart, setEditingStart] = useState(true)
+  // Goes on with the date that is missing.
+  const [editingStart, setEditingStart] = useState(
+    props.whole !== true || startText === '' || endText !== '',
+  )
   const [composing, setComposing] = useState(false)
   const [cursor, setCursor] = useState(start ?? end ?? today)
   const [hover, setHover] = useState<CalendarDate>()
@@ -834,7 +837,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
         >
           <Popover.Popup
             aria-label={props.label}
-            initialFocus={startRef}
+            initialFocus={editingStart ? startRef : endRef}
             finalFocus={returnFocus ? () => anchor : false}
             onPointerDown={popupPointer}
             onFocus={focusEditor}

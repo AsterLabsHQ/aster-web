@@ -15,6 +15,7 @@ import {
   itemCardPayload,
   resolveBarTier,
   RowCells,
+  draftLabel,
   tickRect,
   todayPositionRef,
   triggerDomId,
@@ -27,6 +28,7 @@ import {
   type LayoutBar,
   type Preview,
 } from './bar-layout'
+import { EmptyRow, type PickEmpty, type PressEmpty } from './empty-row'
 import { itemBarY } from './packing'
 import { hitRegion } from './scale'
 import { scheduleZones } from './schedule'
@@ -102,6 +104,10 @@ type Props = {
   session: ScheduleSession
   scheduling: TimelineScheduling | undefined
   picker: boolean
+  // The day of the open picker, in the row of an item without dates.
+  picked: CalendarDate | undefined
+  pressEmpty: PressEmpty
+  pickEmpty: PickEmpty
   calendar: WorkCalendar
   proposed: Preview['proposed']
   viewport: HTMLElement | null
@@ -148,6 +154,9 @@ export const ItemRow = memo(function ItemRow({
   session,
   scheduling,
   picker,
+  picked,
+  pressEmpty,
+  pickEmpty,
   calendar,
   proposed,
   viewport,
@@ -236,11 +245,13 @@ export const ItemRow = memo(function ItemRow({
     if (paint === null || !barVisible)
       return outline ?? <TimelineRowPlaceholder />
     const left = snapshot?.pointer?.offset ?? 0
-    const right = left + horizontalViewportWidth
-    const draftRight = cellX + cellWidth / 2 > (left + right) / 2
-    const labelOffset = draftRight
-      ? Math.min(0, right - cellX - cellWidth)
-      : Math.max(0, left - cellX)
+    const label = draft
+      ? draftLabel(
+          { x: cellX, width: cellWidth },
+          left,
+          left + horizontalViewportWidth,
+        )
+      : undefined
     function startLink(pointerId: number, x: number, y: number) {
       press({ bar, row: index }, pointerId, x, y)
     }
@@ -310,8 +321,8 @@ export const ItemRow = memo(function ItemRow({
           )}
           schedule={interactions(paint.width)}
           proposalPosition={proposalPosition()}
-          draftRight={draftRight}
-          labelRef={draft ? tickRect(labelOffset, cellWidth) : undefined}
+          draftRight={label?.right === true}
+          labelRef={label?.ref}
           draftAbove={
             snapshot?.pointer && snapshot.drag
               ? snapshot.pointer.y > snapshot.drag.y
@@ -361,6 +372,35 @@ export const ItemRow = memo(function ItemRow({
       </>
     )
   }
+  function renderEmpty(id: string, accessibleName: string) {
+    if (!scheduling) return undefined
+    return (
+      <EmptyRow
+        row={index}
+        id={id}
+        accessibleName={accessibleName}
+        prefix={prefix}
+        active={active}
+        picked={picked}
+        enabled={!proposal && !picker}
+        session={session}
+        scheduling={scheduling}
+        rangeStart={rangeStart}
+        rangeEnd={rangeEnd}
+        dayWidth={dayWidth}
+        rowHeight={rowHeight}
+        barHeight={barHeight}
+        canvasWidth={canvasWidth}
+        viewport={viewport}
+        viewportWidth={horizontalViewportWidth}
+        anchorRef={anchorRef}
+        press={pressEmpty}
+        pick={pickEmpty}
+        movePointer={movePointer}
+        scroll={scrollDraft}
+      />
+    )
+  }
   return (
     <RowCells
       opened={opened}
@@ -375,7 +415,9 @@ export const ItemRow = memo(function ItemRow({
     >
       {row?.kind === 'item' && row.bar
         ? renderItemBar(index, row.bar, active)
-        : undefined}
+        : row?.kind === 'item' && row.unscheduled
+          ? renderEmpty(row.id, row.unscheduled.accessibleName)
+          : undefined}
     </RowCells>
   )
 })

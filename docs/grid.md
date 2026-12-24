@@ -1090,7 +1090,7 @@ The grid only selects. Every bulk action belongs to the caller: it asks the serv
 - **Geometry registry (`tooling/check-ui-policy/geometry.json`):**
   - `packages/grid/src/geometry.ts`: `--grid-x` (`-65536..0`);
   - `packages/ui/src/split-pane/geometry.ts`: `--pane-width` (`0..8192`);
-  - `packages/timeline/src/geometry.ts`: `--lane-y` (`0..16777216`), `--lane-height` (`24..65536`), `--timeline-height` (`0..16777216`), `--timeline-width` (`0..16777216`), `--timeline-x` (`-16777216..0`), `--bar-x` (`0..16777216`), `--bar-width` (`1..16777216`). (`--scroll-y` deleted.)
+  - `packages/timeline/src/geometry.ts`: `--lane-y` (`0..16777216`), `--lane-height` (`24..65536`), `--timeline-height` (`0..16777216`), `--timeline-width` (`0..16777216`), `--timeline-x` (`-16777216..0`), `--bar-x` (`0..16777216`), `--label-x` (`-16777216..16777216`), `--bar-width` (`1..16777216`). (`--scroll-y` deleted.)
 
 ### Stories, tests and contract adjustments
 
@@ -1315,6 +1315,14 @@ readonly scheduling?: TimelineScheduling | undefined
 - The result stays inside `rangeStart..rangeEnd` on the side that moves.
 
 The draft is an estimate for the person who drags. The proposal decides, and can differ.
+
+**First dates.** An item row without a bar can have `unscheduled` with its accessible name. The caller leaves it out when this person may not give the item dates.
+
+- A drag across the row draws a bar from the pressed day to the day below the pointer, in either direction. Both ends move inward to working days. Without a working day between them the days count as they are.
+- A drop always is a change, with the ID of the row in `barId` and the part `bar`. A pointer that only moves to another row draws nothing.
+- A press without a drag opens the date picker with that day as the start and waits for the end. F2 opens it without dates, at today or in the middle of the visible days. Leaving with one date alone changes nothing.
+- While the picker or a proposal is open, a press on an empty row only does what a press anywhere else in the chart does. It closes the picker and starts nothing.
+- A finger scrolls the chart. Its tap counts as a press.
 
 ### Dragging
 

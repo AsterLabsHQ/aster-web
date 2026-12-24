@@ -113,6 +113,14 @@
   },
   {
     "file": "packages/timeline/src/geometry.ts",
+    "variable": "--label-x",
+    "type": "number",
+    "unit": "px",
+    "min": -16777216,
+    "max": 16777216
+  },
+  {
+    "file": "packages/timeline/src/geometry.ts",
     "variable": "--bar-width",
     "type": "number",
     "unit": "px",
