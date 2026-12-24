@@ -7,7 +7,7 @@ import {
   type Reading,
 } from '@aster/platform'
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { InboxApi, Notification, NotificationPage } from './api'
+import type { InboxApi, Notification, NotificationPage, Seen } from './api'
 
 const pages = 'inbox'
 function unreadReading(api: InboxApi): Reading<number> {
@@ -35,9 +35,27 @@ export function useUnread(api: InboxApi) {
 type ReadPage = NotificationPage & { readonly at: number }
 
 // The version of each message that the person has read, as far as this page knows.
-type Seen = ReadonlyMap<string, number>
-export function isUnread({ id, mergeCount, readAt }: Notification, seen: Seen) {
+type Versions = ReadonlyMap<string, number>
+export function isUnread(
+  { id, mergeCount, readAt }: Notification,
+  seen: Versions,
+) {
   return readAt === undefined && (seen.get(id) ?? 0) < mergeCount
+}
+
+// The readings on their way. They go on when the person leaves the page.
+function countReadings() {
+  let waiting = 0
+  return {
+    start: () => {
+      waiting += 1
+    },
+    // Whether it was the last one.
+    end: () => {
+      waiting -= 1
+      return waiting === 0
+    },
+  }
 }
 
 // The messages of the member. `onRefused` hears about it when the server takes no reading.
@@ -66,79 +84,76 @@ export function useInbox({
   })
   const enqueue = useQueue()
   // The list keeps what the server said. This lies above it until the server confirms.
-  const [seen, setSeen] = useState<Seen>(new Map())
+  const [seen, setSeen] = useState<Versions>(new Map())
   const [busy, setBusy] = useState(false)
+  const [readings] = useState(countReadings)
   const [sending, setSending] = useState(0)
-  // How often the list and the number were found to be out of date.
-  const [old, setOld] = useState({ list: 0, count: 0 })
+  // How often the list was found to be out of date.
+  const [old, setOld] = useState(0)
 
   const first =
     list.answer.state === 'ready' ? list.answer.value.at(0) : undefined
   const unread =
     number.state === 'ready' ? number.value : (first?.unreadCount ?? 0)
-  // More are waiting than a moment ago, and the list has not heard of them.
+  // More are waiting than a moment ago, and the list has not heard of them. While
+  // readings are on their way the number says nothing about that.
   const [known, setKnown] = useState(unread)
-  if (unread !== known) {
+  if (unread < known || (unread > known && sending === 0)) {
     setKnown(unread)
-    if (first && unread > known && unread !== first.unreadCount)
-      setOld({ ...old, list: old.list + 1 })
+    if (first && unread > known && unread !== first.unreadCount) setOld(old + 1)
   }
   const refreshList = useEffectEvent(() => {
     void list.refresh()
   })
   useEffect(() => {
-    if (old.list > 0) refreshList()
-  }, [old.list])
-  const refreshCount = useEffectEvent(() => {
-    void count.refresh()
-  })
-  useEffect(() => {
-    if (old.count > 0 && sending === 0) refreshCount()
-  }, [old.count, sending])
-  // An answer to the list also says how many wait.
-  const agree = useEffectEvent(() => {
+    if (old > 0) refreshList()
+  }, [old])
+  // The list also says how many wait. It can be older than the number, so the
+  // server decides.
+  const compare = useEffectEvent(() => {
     const kept = count.get()
     if (!first || sending > 0 || kept === undefined) return
-    if (kept !== first.unreadCount) count.change(() => first.unreadCount)
+    if (kept !== first.unreadCount) void count.refresh()
   })
   useEffect(() => {
-    agree()
+    compare()
   }, [first?.at])
 
-  function remember(read: readonly Notification[]) {
-    setSeen(
-      (all) =>
-        new Map([
-          ...all,
-          ...read.map((one) => [one.id, one.mergeCount] as const),
-        ]),
-    )
-  }
-  function forget(read: readonly Notification[]) {
+  function remember(read: readonly Seen[]) {
     setSeen((all) => {
-      const ids = new Set(read.map(({ id }) => id))
-      return new Map([...all].filter(([id]) => !ids.has(id)))
+      const next = new Map(all)
+      for (const { id, mergeCount } of read)
+        next.set(id, Math.max(next.get(id) ?? 0, mergeCount))
+      return next
+    })
+  }
+  // A later version that the person has read stays read.
+  function forget(read: readonly Seen[]) {
+    setSeen((all) => {
+      const next = new Map(all)
+      for (const { id, mergeCount } of read)
+        if ((next.get(id) ?? 0) <= mergeCount) next.delete(id)
+      return next
     })
   }
   // The number is asked for once, after the last of several readings.
   async function send(step: () => Promise<void>) {
+    readings.start()
     setSending((waiting) => waiting + 1)
     await step()
     setSending((waiting) => waiting - 1)
-    setOld((times) => ({ ...times, count: times.count + 1 }))
+    if (readings.end()) void count.refresh()
   }
   function askListAgain() {
-    setOld((times) => ({ ...times, list: times.list + 1 }))
+    setOld((times) => times + 1)
   }
   async function readOne(one: Notification) {
     const { id, mergeCount } = one
     const outcome = await enqueue(() => api.read({ id, mergeCount }))
-    if (outcome === 'failed') {
+    if (outcome !== 'read') {
       forget([one])
       count.change((current) => current + 1)
-      onRefused()
-    }
-    if (outcome !== 'read') {
+      if (outcome === 'failed') onRefused()
       askListAgain()
       return
     }
@@ -146,6 +161,7 @@ export function useInbox({
     const readAt = new Date().toISOString()
     list.change((page) => ({
       ...page,
+      unreadCount: Math.max(0, page.unreadCount - 1),
       items: page.items.map((item) =>
         item.id === id && item.mergeCount === mergeCount
           ? { ...item, readAt }
@@ -153,18 +169,28 @@ export function useInbox({
       ),
     }))
   }
-  async function readAll(shown: readonly Notification[]) {
+  // Also what the person has not loaded. Each step runs only while the session of
+  // this person goes on.
+  async function readAll(shown: readonly Seen[]) {
+    const versions = new Map(shown.map((one) => [one.id, one.mergeCount]))
     let cursor: string | undefined
     do {
       const from = cursor
-      // Each step runs only while the session of this person goes on.
-      const taken = await enqueue(() => api.readMany(from))
+      const page = await enqueue(() => api.listUnread(from))
+      // What is new in a message on the screen stays unread.
+      const items = page?.items.map(({ id, mergeCount }) => ({
+        id,
+        mergeCount: versions.get(id) ?? mergeCount,
+      }))
+      const taken =
+        items !== undefined &&
+        (items.length === 0 || (await enqueue(() => api.readMany(items))))
       if (!taken) {
         forget(shown)
         onRefused()
         break
       }
-      cursor = taken.nextCursor
+      cursor = page?.nextCursor
     } while (cursor !== undefined)
     // It also knows what happened meanwhile, and what was loaded.
     askListAgain()
@@ -176,8 +202,8 @@ export function useInbox({
     today: currentDay(new Date(first?.at ?? 0)),
     seen,
     unread,
-    // All of them are on the way to be read.
-    busy,
+    // All of them are on the way to be read, or nobody has seen them yet.
+    busy: busy || !first,
     read: (one: Notification) => {
       if (!isUnread(one, seen)) return
       remember([one])
@@ -185,7 +211,7 @@ export function useInbox({
       void send(() => readOne(one))
     },
     readAll: () => {
-      if (busy) return
+      if (busy || !first) return
       const shown = list
         .get()
         .flatMap(({ items }) => items)

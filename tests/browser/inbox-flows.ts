@@ -143,6 +143,31 @@ async function overlaps(page: Page) {
   expect(state.marked).toHaveLength(3)
 }
 
+async function leaves(page: Page) {
+  const state = await open(page)
+  await expect(rows(page)).toHaveCount(messages.length)
+  await button(row(page, mentioned), 'Mark as read').click()
+  await expect(entry(page)).toHaveAccessibleName('Inbox 2 unread')
+  await expect.poll(() => state.marked.length).toBe(1)
+  // As many as before, and still something new.
+  state.messages = [mention(1), ...state.messages]
+  await page.clock.runFor(61_000)
+  await expect(entry(page)).toHaveAccessibleName('Inbox 3 unread')
+  await expect(row(page, 'Message 1')).toHaveCount(1)
+  // What is new in a message on the screen stays unread.
+  state.messages = state.messages.map((one) =>
+    one.id === messages[1]?.id ? { ...one, mergeCount: 4 } : one,
+  )
+  await button(main(page), 'Mark all as read').click()
+  // The readings go on without the page.
+  await page
+    .getByRole('navigation', { name: 'Main', exact: true })
+    .getByRole('link', { name: 'Spaces', exact: true })
+    .click()
+  await expect(page).toHaveURL('/')
+  await expect(entry(page)).toHaveAccessibleName('Inbox 1 unread')
+}
+
 async function words(page: Page) {
   await open(
     page,
@@ -169,6 +194,7 @@ export const inboxFlows = [
   ['the inbox marks messages as read', 'editor', marks],
   ['the inbox keeps what is new unread', 'editor', overlaps],
   ['the inbox words every kind of message', 'editor', words],
+  ['the inbox goes on without its page', 'editor', leaves],
   ['the inbox goes on after a failure', 'editor', fails],
   ['the inbox notices new messages', 'editor', grows],
 ] as const

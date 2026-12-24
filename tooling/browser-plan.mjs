@@ -29,6 +29,7 @@ const shell = [
   'the inbox marks messages as read',
   'the inbox keeps what is new unread',
   'the inbox words every kind of message',
+  'the inbox goes on without its page',
   'the inbox goes on after a failure',
   'the inbox notices new messages',
   'the focus follows to the next page',

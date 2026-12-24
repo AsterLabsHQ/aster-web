@@ -279,20 +279,24 @@ function createInboxApi(
           : 'failed'
       }
     },
-    readMany: async (cursor) => {
+    listUnread: async (cursor) => {
       try {
-        const { items, nextCursor } = await guard(
+        return await guard(
           api.listNotifications({
             unreadOnly: true,
             ...(cursor !== undefined && { cursor }),
           }),
         )
-        // What happens meanwhile stays unread.
-        const seen = items.map(({ id, mergeCount }) => ({ id, mergeCount }))
-        if (seen.length > 0) await guard(api.markAllRead({ items: seen }))
-        return nextCursor === undefined ? {} : { nextCursor }
       } catch {
         return undefined
+      }
+    },
+    readMany: async (seen) => {
+      try {
+        await guard(api.markAllRead({ items: [...seen] }))
+        return true
+      } catch {
+        return false
       }
     },
   }

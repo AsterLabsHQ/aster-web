@@ -52,7 +52,7 @@ export type Notification = Subject & {
 }
 
 // The version of a message that a person saw. A newer one stays unread.
-type Seen = Pick<Notification, 'id' | 'mergeCount'>
+export type Seen = Pick<Notification, 'id' | 'mergeCount'>
 
 export type NotificationPage = {
   readonly items: readonly Notification[]
@@ -69,9 +69,10 @@ export type InboxApi = {
   readonly countUnread: (signal: CancellationSignal) => Promise<number>
   // `newer`: something happened since, so the message stays unread.
   readonly read: (seen: Seen) => Promise<'read' | 'newer' | 'failed'>
-  // Marks a page of the unread messages, also what the person has not loaded.
-  // `undefined`: the server did not take it.
-  readonly readMany: (
+  // A page of the unread messages, to mark them. `undefined`: it could not be read.
+  readonly listUnread: (
     cursor: string | undefined,
-  ) => Promise<{ readonly nextCursor?: string } | undefined>
+  ) => Promise<NotificationPage | undefined>
+  // `false`: the server did not take it.
+  readonly readMany: (seen: readonly Seen[]) => Promise<boolean>
 }
