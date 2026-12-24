@@ -743,6 +743,7 @@
   "directoryDeactivateDetail": "They will be signed out right away. Their spaces and projects stay as they are.",
   "directoryDeactivateSelfTitle": "Deactivate your own account?",
   "directoryDeactivateSelfDetail": "You will be signed out right away. Your spaces and projects stay as they are.",
+  "directoryNotChanged": "Couldn’t change {{name}}",
   "directoryOwnerOnly": "Only organization owners can change roles.",
   "directorySignInAgain": "Sign out and sign in again before making this change.",
   "directoryForbidden": "You don’t have permission to manage organization members.",

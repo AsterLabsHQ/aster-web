@@ -1,9 +1,17 @@
 import { useMessages } from '@aster/i18n'
-import { useAnswer, useKept, useQueue, useRefresh } from '@aster/platform'
+import {
+  useAnswer,
+  useKept,
+  useOnScreen,
+  useQueue,
+  useRefresh,
+} from '@aster/platform'
+import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import {
   directoryReading,
   type DirectoryApi,
+  type DirectoryMember,
   type DirectoryRefusal,
   type TenantRole,
 } from '../data/directory'
@@ -21,6 +29,8 @@ export function useDirectory(api: DirectoryApi) {
   const reading = directoryReading(api)
   const kept = useKept(reading)
   const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
+  const { show } = useToast()
   // One change after the other so an older response never hides a newer one.
   const enqueue = useQueue()
   const [notes, setNotes] = useState<ReadonlyMap<string, DirectoryNote>>(
@@ -35,52 +45,45 @@ export function useDirectory(api: DirectoryApi) {
     setNotes((all) => new Map(all).set(id, next))
   }
 
-  async function refuse(id: string, refusal: DirectoryRefusal) {
-    note(id, { error: refusalText(t, refusal) })
-    if (
-      refusal === 'forbidden' ||
-      refusal === 'ownerOnly' ||
-      refusal === 'gone'
-    )
-      await refresh()
+  // Sends one change of a member and shows how it goes in the row.
+  function change(
+    { id, name }: DirectoryMember,
+    going: DirectoryNote,
+    send: () => Promise<DirectoryMember | DirectoryRefusal>,
+  ) {
+    note(id, { ...going, pending: t('memberSaving') })
+    void enqueue(async () => {
+      const result = await send()
+      if (typeof result !== 'string') {
+        kept.change(
+          (all) =>
+            all && all.map((member) => (member.id === id ? result : member)),
+        )
+        await refresh()
+        note(id, {})
+        return
+      }
+      const reason = refusalText(t, result)
+      note(id, { error: reason })
+      if (!isOnScreen())
+        show({
+          tone: 'destructive',
+          title: t('directoryNotChanged', { name }),
+          detail: reason,
+        })
+      if (result === 'forbidden' || result === 'ownerOnly' || result === 'gone')
+        await refresh()
+    })
   }
 
   return {
     answer,
     noteOf: (id: string) => notes.get(id) ?? {},
-    changeRole: (id: string, role: TenantRole) => {
-      note(id, { role, pending: t('memberSaving') })
-      void enqueue(async () => {
-        const result = await api.setRole(id, role)
-        if (typeof result === 'string') {
-          await refuse(id, result)
-          return
-        }
-        kept.change((all) =>
-          all === null
-            ? null
-            : all.map((member) => (member.id === id ? result : member)),
-        )
-        await refresh()
-        note(id, {})
-      })
+    changeRole: (member: DirectoryMember, role: TenantRole) => {
+      change(member, { role }, () => api.setRole(member.id, role))
     },
-    setActive: (id: string, active: boolean) => {
-      note(id, { pending: t('memberSaving') })
-      void enqueue(async () => {
-        const result = await api.setActive(id, active)
-        if (typeof result === 'string') {
-          await refuse(id, result)
-          return
-        }
-        kept.change((all) =>
-          all === null
-            ? null
-            : all.map((member) => (member.id === id ? result : member)),
-        )
-        await refresh()
-        note(id, {})
-      })
+    setActive: (member: DirectoryMember, active: boolean) => {
+      change(member, {}, () => api.setActive(member.id, active))
     },
   }
 }

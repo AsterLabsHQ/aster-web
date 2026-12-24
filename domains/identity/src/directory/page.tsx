@@ -253,8 +253,8 @@ function DirectoryContent({
   }
 
   function act(current: Question) {
-    if (current.kind === 'role') changeRole(current.member.id, current.role)
-    else if (current.kind === 'deactivate') setActive(current.member.id, false)
+    if (current.kind === 'role') changeRole(current.member, current.role)
+    else if (current.kind === 'deactivate') setActive(current.member, false)
     else setLinkDialog({ member: current.member, open: true })
   }
 
@@ -333,7 +333,7 @@ function DirectoryContent({
           noteOf={noteOf}
           onRoleChange={(member, role) => {
             if (member.id === me) ask({ kind: 'role', member, role })
-            else changeRole(member.id, role)
+            else changeRole(member, role)
           }}
           onGetLink={(member) => {
             setLinkDialog({ member, open: true })
@@ -348,7 +348,7 @@ function DirectoryContent({
             ask({ kind: 'deactivate', member })
           }}
           onActivate={(member) => {
-            setActive(member.id, true)
+            setActive(member, true)
           }}
         />
       )}

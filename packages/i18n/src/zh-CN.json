@@ -743,6 +743,7 @@
   "directoryDeactivateDetail": "此人会立即退出登录，所在的空间和项目会保留。",
   "directoryDeactivateSelfTitle": "停用自己的账号？",
   "directoryDeactivateSelfDetail": "你会立即退出登录，所在的空间和项目会保留。",
+  "directoryNotChanged": "未能修改“{{name}}”",
   "directoryOwnerOnly": "只有组织所有者可以修改角色。",
   "directorySignInAgain": "请退出后重新登录，再执行此操作。",
   "directoryForbidden": "你没有管理组织成员的权限。",

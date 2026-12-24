@@ -162,6 +162,7 @@ export type Variables = {
   directoryActionsOf: { name: string }
   directoryLinkTitle: { name: string }
   directoryLinkExpires: { time: string }
+  directoryNotChanged: { name: string }
   directoryAddedLinkFailed: { name: string }
   directoryChangeLoginDetail: { name: string }
   directoryResetTitle: { name: string }
