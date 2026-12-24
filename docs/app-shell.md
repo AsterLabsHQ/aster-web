@@ -162,6 +162,13 @@ type PageHeaderProps = {
 - A 401 from any call checks the session again. When it ended, the sign-in takes the place of the frame, and nothing of the old session stays in memory.
 - The frame, the menus and the pages load after the sign-in as one part. The page of a work item is a part of its own.
 
+## Creating spaces and projects
+
+- **Triggers:** `SpacesPage` puts a primary "New space" button at the end of its page header and offers the same action in its empty state. `SpacePage` puts a primary "New project" button at the end of its header and in its empty state once the space has loaded. Both pages receive these actions from `apps/web/src/frame.tsx`.
+- **New space:** `NewSpaceDialog` uses `FormDialog` with one name input (1–120 characters after trimming). Submitting stays non-dismissible until settled. On refusal, the error appears inline and the typed name stays. On success, the spaces query refreshes before navigating to `/s/<space>`, and the next opening starts empty.
+- **New project:** `NewProjectDialog` asks for a name (1–120 characters after trimming) and a template via card `RadioGroup`. It lists built-in templates (without `spaceId`) plus custom templates of the current space when the member is a space `admin`, followed by a "Blank project" choice. The first template is selected by default. When the chosen template has `sampleDataAvailable`, an unchecked "Include sample data" `Checkbox` appears below the cards. While templates load, `FormSkeleton` shows and submission is blocked; on failure, `EmptyState` offers a retry and submission stays blocked. Retries of the same payload reuse one `Idempotency-Key`. On success, the projects query refreshes before navigating to `/s/<space>/p/<project>`.
+- **Lazy loading:** Both dialogs load on demand through `apps/web/src/create-place.tsx` so neither the dialogs nor the card radio group enter the initial shell bundle.
+
 ## Motion
 
 - Hover uses `duration-fast`. A section folds at once, like the groups of the table. The sidebar drawer slides in from the start edge. Its `scrim` fades like the one of Dialog. Everything follows the rules for reduced motion.

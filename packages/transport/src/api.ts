@@ -37,19 +37,35 @@ const invitation: z.ZodMiniType<Schemas['PasswordSetupInvitation']> = z.object({
 })
 
 // The answers below hold more than the app reads.
-const space: z.ZodMiniType<Pick<Schemas['Space'], 'id' | 'name' | 'iconKey'>> =
-  z.object({
-    id,
-    name: z.string(),
-    iconKey: z.exactOptional(
-      z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
-    ),
-  })
+const space: z.ZodMiniType<
+  Pick<Schemas['Space'], 'id' | 'name' | 'role' | 'iconKey'>
+> = z.object({
+  id,
+  name: z.string(),
+  role: z.enum(['admin', 'member']),
+  iconKey: z.exactOptional(
+    z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
+  ),
+})
 const project: z.ZodMiniType<
   Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
 > = z.object({ id, name: z.string(), spaceId: id })
+type Template = Pick<
+  Schemas['ProjectTemplate'],
+  'id' | 'name' | 'description' | 'spaceId' | 'revision'
+> &
+  Partial<Pick<Schemas['ProjectTemplate'], 'sampleDataAvailable'>>
+const projectTemplate: z.ZodMiniType<Template> = z.object({
+  id,
+  name: z.string(),
+  description: z.exactOptional(z.string()),
+  spaceId: z.exactOptional(id),
+  revision: z.exactOptional(z.int().check(z.positive())),
+  sampleDataAvailable: z.exactOptional(z.boolean()),
+})
 const spaces = z.object({ items: z.array(space) })
 const projects = z.object({ items: z.array(project) })
+const projectTemplates = z.object({ items: z.array(projectTemplate) })
 // The server leaves out a default value, which the generated type does not say.
 type Module = Pick<
   Schemas['ProjectModule'],
@@ -579,6 +595,23 @@ const newComment: z.ZodMiniType<Body<'createRecordComment'>> =
 const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
 
+const placeName = z.string().check(z.trim(), z.minLength(1), z.maxLength(120))
+const newSpace: z.ZodMiniType<Body<'createSpace'>> = z.strictObject({
+  name: placeName,
+})
+type NewProject = Pick<
+  Body<'createProject'>,
+  'name' | 'spaceId' | 'templateId' | 'templateRevision'
+> &
+  Partial<Pick<Body<'createProject'>, 'includeSampleData'>>
+const newProject: z.ZodMiniType<NewProject> = z.strictObject({
+  name: placeName,
+  spaceId: id,
+  templateId: z.exactOptional(id),
+  templateRevision: z.exactOptional(z.int().check(z.nonnegative())),
+  includeSampleData: z.exactOptional(z.boolean()),
+})
+
 const secret = z.string().check(z.minLength(1))
 const credentials: z.ZodMiniType<Body<'createPasswordSession'>> =
   z.strictObject({
@@ -686,6 +719,10 @@ const registry = new Map<keyof operations, Operation>([
     },
   ],
   ['listSpaces', read('/open/v1/spaces')],
+  [
+    'createSpace',
+    { ...send('POST', '/open/v1/spaces', newSpace), statuses: [201] },
+  ],
   ['listSpaceMembers', read('/open/v1/spaces/{spaceId}/members')],
   [
     'querySpaceWorkloadTimeline',
@@ -717,6 +754,15 @@ const registry = new Map<keyof operations, Operation>([
     { ...send('POST', '/open/v1/me/recent-items', visited), ...empty },
   ],
   ['listProjects', read('/open/v1/projects')],
+  [
+    'createProject',
+    {
+      ...send('POST', '/open/v1/projects', newProject),
+      statuses: [201],
+      idempotency: true,
+    },
+  ],
+  ['listProjectTemplates', read('/open/v1/templates')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
   ['getRecord', read(recordPath)],
@@ -812,6 +858,10 @@ export function createApi() {
       const { value } = await request('listSpaces', { signal })
       return spaces.parse(value).items
     },
+    createSpace: async (body: Body<'createSpace'>) => {
+      const { value } = await request('createSpace', { body })
+      return space.parse(value)
+    },
     listNotifications: async (
       { cursor, unreadOnly }: { cursor?: string; unreadOnly: boolean },
       signal?: Cancellation,
@@ -883,6 +933,20 @@ export function createApi() {
     listProjects: async (signal: Cancellation) => {
       const { value } = await request('listProjects', { signal })
       return projects.parse(value).items
+    },
+    listProjectTemplates: async (signal: Cancellation) => {
+      const { value } = await request('listProjectTemplates', { signal })
+      return projectTemplates.parse(value).items
+    },
+    createProject: async (
+      idempotencyKey: string,
+      body: z.input<typeof newProject>,
+    ) => {
+      const { value } = await request('createProject', {
+        idempotencyKey,
+        body,
+      })
+      return project.parse(value)
     },
     readWorkspace: async (projectId: string, signal: Cancellation) => {
       const { value } = await request('getProjectWorkspace', {

@@ -9,6 +9,7 @@ import {
 import { createFlows } from './create-flows'
 import { inboxFlows } from './inbox-flows'
 import { peopleFlows } from './people-flows'
+import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
 import { searchFlows } from './search-flows'
 import {
@@ -263,6 +264,7 @@ for (const [name, role, run] of [
   ...recordFlows,
   ...peopleFlows,
   ...createFlows,
+  ...placeFlows,
   ...inboxFlows,
   ...searchFlows,
 ])

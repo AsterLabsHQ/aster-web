@@ -78,6 +78,33 @@ export interface components {
       string,
       components['schemas']['ScalarFieldValue']
     >[]
+    CreateProject: {
+      /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
+      crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
+      /** @description Map each selected source permission-group ID to an active group in the same tenant. Available for a space-scoped custom template. Omitted entries retain the source ID. Nonidentity mappings apply when the project materializes source definitions and template modules. */
+      groupMappings?: Record<string, components['schemas']['Id']>
+      /**
+       * @description Populate synthetic work items and links from a supported built-in template. Check sampleDataAvailable in the template catalog. Source project records are separate from sample data.
+       * @default false
+       */
+      includeSampleData: boolean
+      name: string
+      /** @description Confirmation digest from previewProjectCreation. Changes to the request, resolved source, related permission-group revisions, or bound peer work item revisions require a fresh preview. */
+      previewHash?: string
+      /** @description Space the project is created in and belongs to. The caller must be a member or administrator of the space. */
+      spaceId: components['schemas']['Id']
+      /** @description Project template, either built-in or a template of the same space. The new project receives its own copy of that template revision's definitions. Omit for an empty project. */
+      templateId?: components['schemas']['Id']
+      /** @description Omission copies all portable sections. Automation presets require separate activation in the destination project. An empty array copies only the base work item configuration. If shared views are left out, copied modules start without a default view. Ordering is immaterial. */
+      templateParts?: (
+        'modules' | 'taskTemplates' | 'sharedViews' | 'automationTemplates'
+      )[]
+      /**
+       * Format: int64
+       * @description Pin a specific published template revision. Omit or pass zero for the latest published revision. Built-in templates accept revision 1.
+       */
+      templateRevision?: number
+    }
     CreateRecord: {
       /** @description Project members assigned to the work item. */
       assigneeIds?: components['schemas']['Id'][]
@@ -1069,6 +1096,8 @@ export interface components {
     /** @description Opaque one-time password setup token. Treat it as a secret. */
     PasswordSetupToken: string
     PermissionGroupIds: components['schemas']['Id'][]
+    /** @description A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node. */
+    PlanActivityId: string
     /** Format: uuid */
     PlanningTeamUUID: string
     /** @enum {string} */
@@ -1120,6 +1149,16 @@ export interface components {
       /** @description Require a line when this publicly readable bound boolean or single-select field matches its effective value. Applies only to optional mode. */
       requiredWhen?: components['schemas']['ProjectFormCondition']
     }
+    ProjectCrossProjectDateRuleBinding: {
+      activityId: components['schemas']['PlanActivityId']
+      key: components['schemas']['Id']
+      /** @description Different project in the caller's tenant. */
+      projectId: components['schemas']['Id']
+      rootRecordId: components['schemas']['WorkItemId']
+      workflowId: components['schemas']['Id']
+    }
+    /** @description The workflowId and key pair must be unique across bindings. */
+    ProjectCrossProjectDateRuleBindingList: components['schemas']['ProjectCrossProjectDateRuleBinding'][]
     ProjectCrossProjectDateRulePreset: {
       /** @enum {string} */
       direction: 'peer_to_local' | 'local_to_peer'
@@ -1699,6 +1738,22 @@ export interface components {
       values?: components['schemas']['Values']
       /** @description Optional workflow bound to the child task type. When omitted, normal child creation workflow selection applies. */
       workflowId?: components['schemas']['Id']
+    }
+    ProjectTemplate: {
+      description?: string
+      id: components['schemas']['Id']
+      /** @description Revision for deleting a custom template. Built-in templates omit this value. */
+      lifecycleRevision?: components['schemas']['Revision']
+      name: string
+      /** @description Published revision. An initial draft has no published revision. */
+      revision?: components['schemas']['Revision']
+      /**
+       * @description Supports includeSampleData when creating a project.
+       * @default false
+       */
+      sampleDataAvailable: boolean
+      /** @description Home space of a custom template. Built-in templates omit it. */
+      spaceId?: components['schemas']['Id']
     }
     ProjectTreeViewLevel: {
       columns?: components['schemas']['Id'][]
@@ -3159,6 +3214,42 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createProject: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Reuse the same request and key after a timeout. Scoped to the tenant and member. Different request parameters for the same successful key return idempotency_conflict. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateProject']
+      }
+    }
+    responses: {
+      /** @description The new project or the previously created project when a retry has the same parameters and current project access. The original creator receives the project administrator role. */
+      201: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Project']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectMembers: {
     parameters: {
       query?: never
@@ -3543,6 +3634,36 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createSpace: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          name: string
+        }
+      }
+    }
+    responses: {
+      /** @description The new space. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Space']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listSpaceMembers: {
     parameters: {
       query?: never
@@ -3595,6 +3716,32 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectTemplates: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Visible templates. Creating a project from a space-scoped template requires administration of that space. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            items: components['schemas']['ProjectTemplate'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

@@ -124,6 +124,10 @@ const closedProps = new Map([
   ['domains/work-items/src/form-fields.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   [
+    'domains/spaces/src/create/project-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
     'packages/ui/src/form-dialog.tsx',
     {
       'DialogFrame.size': ['form'],
@@ -887,7 +891,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 188, literals)
+checkPairs('messages', 189, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

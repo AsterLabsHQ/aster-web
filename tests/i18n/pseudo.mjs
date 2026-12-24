@@ -306,8 +306,21 @@ try {
     latestAt: moment,
   }
   const places = {
-    '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
+    '/open/v1/spaces': {
+      items: [{ id: 'demo', name: mark('brand'), role: 'admin' }],
+    },
     '/open/v1/projects': { items: [project] },
+    '/open/v1/templates': {
+      items: [
+        {
+          id: 'content',
+          name: mark('project'),
+          description: mark('modules'),
+          revision: 1,
+          sampleDataAvailable: true,
+        },
+      ],
+    },
     '/open/v1/me/notifications/unread-count': { unreadCount: 0 },
     '/open/v1/me/recent-items': { items: [] },
     '/open/v1/search': {
@@ -621,7 +634,22 @@ try {
     await page.getByRole('button', { name: mark('brand'), exact: true }).click()
     await page.getByRole('menu').waitFor()
     await check('account menu')
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('button', { name: mark('projectNew'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('new project')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/')
+    await page
+      .getByRole('button', { name: mark('spaceNew'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('new space')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: mark('search') }).click()
     await page.getByText(mark('searchStart'), { exact: true }).waitFor()
     await check('empty search')

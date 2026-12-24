@@ -71,6 +71,9 @@
   "domains/identity/src/sign-in-page.tsx": {
     "I18N-LITERAL <CredentialField kind='login'/>": "<CredentialField kind=^'Save'/>"
   },
+  "domains/spaces/src/create/project-dialog.tsx": {
+    "I18N-LITERAL <RadioGroup layout='cards'/>": "<RadioGroup layout=^'list'/>"
+  },
   "domains/work-items/src/drawer-fields.tsx": {
     "I18N-LITERAL <Field status={progress('status')}/>": "<Field status={progress(^'Save')}/>"
   },

@@ -1,25 +1,44 @@
 import { useMessages } from '@aster/i18n'
-import { EmptyState, Place, PlaceList, SpaceIcon } from '@aster/ui'
+import {
+  EmptyState,
+  Place,
+  PlaceList,
+  SpaceIcon,
+  type EmptyStateProps,
+} from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
 import {
   useProjects,
   useSpaces,
   useWorkspace,
+  type Space,
   type Workspace,
 } from './data/places'
 import { Missing, PlacePage } from './place-page'
 import { moduleIcon } from './module-icon'
 import { spaceIcon, type Places } from './places'
 
-export function SpacesPage({ places }: { places: Places }) {
+export type PlaceActions = {
+  readonly header?: ReactNode
+  readonly empty?: EmptyStateProps['action']
+}
+
+export function SpacesPage({
+  places,
+  actions,
+}: {
+  places: Places
+  actions?: (render: (placeActions: PlaceActions) => ReactNode) => ReactNode
+}) {
   const t = useMessages()
   const spaces = useSpaces(places.api)
-  return (
+  const content = (placeActions?: PlaceActions) => (
     <PlacePage
       places={places}
       title={t('shellSpaces')}
       kind={t('shellSpaces')}
+      actions={spaces.state === 'ready' ? placeActions?.header : undefined}
       answer={spaces}
     >
       {(list) =>
@@ -29,6 +48,7 @@ export function SpacesPage({ places }: { places: Places }) {
             icon="LayoutGrid"
             title={t('spacesNone')}
             description={t('spacesNoneDetail')}
+            action={placeActions?.empty}
           />
         ) : (
           <PlaceList label={t('shellSpaces')}>
@@ -45,14 +65,20 @@ export function SpacesPage({ places }: { places: Places }) {
       }
     </PlacePage>
   )
+  return actions ? actions(content) : content()
 }
 
 export function SpacePage({
   places,
   spaceId,
+  actions,
 }: {
   places: Places
   spaceId: string
+  actions?: (
+    space: Space,
+    render: (placeActions: PlaceActions) => ReactNode,
+  ) => ReactNode
 }) {
   const t = useMessages()
   const spaces = useSpaces(places.api)
@@ -72,12 +98,13 @@ export function SpacePage({
         {() => <Missing places={places} />}
       </PlacePage>
     )
-  return (
+  const content = (placeActions?: PlaceActions) => (
     <PlacePage
       places={places}
       title={space.name}
       kind={t('space')}
       mark={<SpaceIcon icon={spaceIcon(space)} />}
+      actions={placeActions?.header}
       answer={projects}
     >
       {(list) =>
@@ -87,6 +114,7 @@ export function SpacePage({
             icon="FolderKanban"
             title={t('projectsNone')}
             description={t('projectsNoneDetail')}
+            action={placeActions?.empty}
           />
         ) : (
           <PlaceList label={t('shellProjects')}>
@@ -103,6 +131,7 @@ export function SpacePage({
       }
     </PlacePage>
   )
+  return actions ? actions(space, content) : content()
 }
 
 function Modules({ workspace }: { workspace: Workspace }) {

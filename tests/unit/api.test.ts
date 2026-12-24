@@ -7,6 +7,7 @@ import {
   modules,
   projects,
   spaces,
+  templates,
   types,
 } from '../browser/session'
 import {
@@ -94,7 +95,10 @@ const answers = new Map<string, unknown>([
   ['inspectPasswordSetup', invitation],
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
+  ['createSpace', { ...spaces[0], revision: 1 }],
   ['listProjects', { items: projects }],
+  ['createProject', project],
+  ['listProjectTemplates', { items: templates }],
   ['listSpaceMembers', { items: people }],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
@@ -200,7 +204,18 @@ it('sends every listed operation as the contract describes it', async () => {
   )
   await api.setPassword({ token: 'secret', password: 'correct horse' })
   expect(await api.listSpaces(signal)).toEqual(spaces)
+  expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
   expect(await api.listProjects(signal)).toEqual(projects)
+  expect(await api.listProjectTemplates(signal)).toEqual(templates)
+  expect(
+    await api.createProject('project-key', {
+      name: 'Apollo',
+      spaceId: 'design',
+      templateId: 'content',
+      templateRevision: 1,
+      includeSampleData: true,
+    }),
+  ).toEqual(project)
   expect(await api.listSpaceMembers('design', signal)).toEqual(
     people.map(({ id, name }) => ({ id, name })),
   )

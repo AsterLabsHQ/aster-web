@@ -38,6 +38,7 @@ import {
 } from 'react'
 import type { Look } from './look'
 import { NewItem } from './new-item'
+import { NewProject, NewSpace } from './new-place'
 import { part } from './part'
 import { errorMessage } from './policy'
 import { usePageTitle } from './title'
@@ -450,7 +451,17 @@ export function Page(): ReactNode {
         <InboxRoute places={places} api={api} me={me} />
       </Suspense>
     )
-  if (spaceId === undefined) return <SpacesPage places={places} />
+  if (spaceId === undefined)
+    return (
+      <SpacesPage
+        places={places}
+        actions={(render) => (
+          <NewSpace places={places} api={api}>
+            {render}
+          </NewSpace>
+        )}
+      />
+    )
   if (planning)
     return (
       <Suspense fallback={<PlaceLoading />}>
@@ -478,7 +489,15 @@ export function Page(): ReactNode {
       </Suspense>
     )
   return projectId === undefined ? (
-    <SpacePage places={places} spaceId={spaceId} />
+    <SpacePage
+      places={places}
+      spaceId={spaceId}
+      actions={(space, render) => (
+        <NewProject key={space.id} places={places} api={api} space={space}>
+          {render}
+        </NewProject>
+      )}
+    />
   ) : (
     <ProjectPage
       places={places}

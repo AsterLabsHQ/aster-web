@@ -9,7 +9,7 @@ import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { InboxApi } from '@aster/inbox'
 import type { FoundItem, SearchApi } from '@aster/search'
-import type { SpacesApi } from '@aster/spaces'
+import type { PlaceRefusal, SpacesApi } from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
@@ -128,15 +128,44 @@ async function orNull<Value>(answer: Promise<Value>) {
   }
 }
 
+function placeRefusal(error: unknown): PlaceRefusal {
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'invalid'
+      : 'failed'
+  switch (error.status) {
+    case 400:
+      return 'invalid'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'gone'
+    default:
+      return 'failed'
+  }
+}
+
 function createSpacesApi(
   api: ReturnType<typeof createApi>,
   guard: Guard,
 ): SpacesApi {
+  async function settled<Value>(answer: Promise<Value>) {
+    try {
+      return await guard(answer)
+    } catch (error) {
+      return placeRefusal(error)
+    }
+  }
   return {
     listSpaces: (signal) => guard(api.listSpaces(signal)),
     listProjects: (signal) => guard(api.listProjects(signal)),
     readWorkspace: (projectId, signal) =>
       orNull(guard(api.readWorkspace(projectId, signal))),
+    createSpace: (name) => settled(api.createSpace({ name })),
+    listTemplates: (signal) => guard(api.listProjectTemplates(signal)),
+    createProject: (key, project) => settled(api.createProject(key, project)),
+    newKey,
   }
 }
 
