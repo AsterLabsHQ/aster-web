@@ -152,6 +152,7 @@ function serve() {
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
+          .replace('{memberId}', 'maya')
           .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)

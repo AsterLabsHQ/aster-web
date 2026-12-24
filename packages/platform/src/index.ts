@@ -6,6 +6,7 @@ export {
   useKept,
   usePages,
   useQueue,
+  useRefresh,
   type Answer,
   type Reading,
 } from './query-scope'

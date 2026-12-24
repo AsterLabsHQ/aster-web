@@ -17,6 +17,9 @@ type Chosen = {
   readonly id: string
   readonly label: string
 }
+function toChosen({ id, label }: Pick<Chosen, 'id' | 'label'>): Chosen {
+  return { kind: 'person', id, label }
+}
 
 export function AddMembersDialog<Some extends Role>({
   group,
@@ -33,14 +36,10 @@ export function AddMembersDialog<Some extends Role>({
   const candidates = useAnswer({
     ...candidatesReading(group),
     select: (people) =>
-      people.map(({ id, name }): Chosen => ({
-        kind: 'person',
-        id,
-        label: name,
-      })),
+      people.map(({ id, name }) => toChosen({ id, label: name })),
   })
   const [people, setPeople] = useState<readonly Chosen[]>([])
-  const [role, setRole] = useState(group.usual)
+  const [role, setRole] = useState(group.roles.usual)
   const [pending, setPending] = useState(false)
   // Why the form was not sent, or how far it came.
   const [problem, setProblem] = useState<{
@@ -122,9 +121,7 @@ export function AddMembersDialog<Some extends Role>({
             value={people}
             onValueChange={(next) => {
               setProblem({})
-              setPeople(
-                next.map(({ id, label }) => ({ kind: 'person', id, label })),
-              )
+              setPeople(next.map(toChosen))
             }}
             error={problem.field}
             focusRequest={problem.focus}
@@ -135,7 +132,7 @@ export function AddMembersDialog<Some extends Role>({
             value={role}
             disabled={pending}
             onValueChange={setRole}
-            options={group.roles.map((value) => ({
+            options={group.roles.all.map((value) => ({
               value,
               ...roleText(t, group.kind, value),
             }))}

@@ -152,6 +152,8 @@ type PageHeaderProps = {
 | `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.  |
 | `/s/<space>`                      | The projects of the space                                   |
 | `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
+| `/s/<space>/p/<project>/members`  | [The members of the project](#members)                      |
+| `/s/<space>/members`              | [The members of the space](#members)                        |
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
@@ -168,6 +170,16 @@ type PageHeaderProps = {
 - **New space:** `NewSpaceDialog` uses `FormDialog` with one name input (1–120 characters after trimming). Submitting stays non-dismissible until settled. On refusal, the error appears inline and the typed name stays. On success, the spaces query refreshes before navigating to `/s/<space>`, and the next opening starts empty.
 - **New project:** `NewProjectDialog` asks for a name (1–120 characters after trimming) and a template via card `RadioGroup`. It lists built-in templates (without `spaceId`) plus custom templates of the current space when the member is a space `admin`, followed by a "Blank project" choice. The first template is selected by default. When the chosen template has `sampleDataAvailable`, an unchecked "Include sample data" `Checkbox` appears below the cards. While templates load, `FormSkeleton` shows and submission is blocked; on failure, `EmptyState` offers a retry and submission stays blocked. Retries of the same payload reuse one `Idempotency-Key`. On success, the projects query refreshes before navigating to `/s/<space>/p/<project>`.
 - **Lazy loading:** Both dialogs load on demand through `apps/web/src/create-place.tsx` so neither the dialogs nor the card radio group enter the initial shell bundle.
+
+## Members
+
+- **Ways in:** "Members" in the sidebar opens those of the space, the button in the header of a project those of the project. Both are the same page, `domains/spaces/src/members`, which loads on demand.
+- **Who changes what:** an administrator of the place adds people, changes roles and removes members. Everybody else sees the list without controls. The search above the list filters by name.
+- **A change** shows in the row at once and says "Saving…" until the server answers. A refusal puts the old role back and stands below the name: the last administrator stays, and so does a person whom work items still name.
+- **Questions:** removing somebody, leaving, and giving up the own administrator role ask first. The request goes out when the question is closed, so the focus is in the row and moves on to the next one.
+- **Adding people:** one form takes several people and one role. It sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason.
+- **Departments:** removing takes away only the direct membership. When a department still holds one, the row stays and says so.
+- After each change the app reads everything on the screen again, because rights decide what every other answer holds.
 
 ## Motion
 

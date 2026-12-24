@@ -1,13 +1,8 @@
 import { readFileSync } from 'node:fs'
-import {
-  expect,
-  test,
-  type Page,
-  type Request,
-  type Route,
-} from '@playwright/test'
+import { expect, test, type Page, type Request } from '@playwright/test'
 import { createFlows } from './create-flows'
 import { inboxFlows } from './inbox-flows'
+import { memberFlows } from './member-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
@@ -16,6 +11,7 @@ import {
   invitation,
   member,
   serveSpaces,
+  noContent,
   sessionPath,
   setLook,
   spaces,
@@ -38,9 +34,6 @@ function assetPaths() {
   return { entry: script(initial), frame: script(deferred) }
 }
 const configPath = '/runtime-config.json'
-// WebKit adds a content type to an empty answer that a test writes itself.
-const noContent = (route: Route) =>
-  route.continue({ url: new URL('/no-content', route.request().url()).href })
 const refusal = (code: string) => ({ json: { code, message: code } })
 
 async function response(page: Page, path: string, status: number) {
@@ -265,6 +258,7 @@ for (const [name, role, run] of [
   ...peopleFlows,
   ...createFlows,
   ...placeFlows,
+  ...memberFlows,
   ...inboxFlows,
   ...searchFlows,
 ])

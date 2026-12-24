@@ -97,6 +97,60 @@ export function SpaceGate({
   )
 }
 
+type SpaceActions = (
+  space: Space,
+  render: (placeActions: PlaceActions) => ReactNode,
+) => ReactNode
+
+function SpaceContent({
+  places,
+  space,
+  mark,
+  actions,
+}: {
+  places: Places
+  space: Space
+  mark: ReactNode
+  actions: SpaceActions | undefined
+}) {
+  const t = useMessages()
+  const projects = useProjects(places.api, space.id)
+  const content = (placeActions?: PlaceActions) => (
+    <PlacePage
+      places={places}
+      title={space.name}
+      kind={t('space')}
+      mark={mark}
+      actions={placeActions?.header}
+      answer={projects}
+    >
+      {(list) =>
+        list.length === 0 ? (
+          <EmptyState
+            level={2}
+            icon="FolderKanban"
+            title={t('projectsNone')}
+            description={t('projectsNoneDetail')}
+            action={placeActions?.empty}
+          />
+        ) : (
+          <PlaceList label={t('shellProjects')}>
+            {list.map(({ id, name }) => (
+              <Place
+                key={id}
+                to={places.links.project(space.id, id)}
+                mark={<FolderKanban />}
+                text={name}
+              />
+            ))}
+          </PlaceList>
+        )
+      }
+    </PlacePage>
+  )
+  return actions ? actions(space, content) : content()
+}
+
 export function SpacePage({
   places,
   spaceId,
@@ -104,51 +158,18 @@ export function SpacePage({
 }: {
   places: Places
   spaceId: string
-  actions?: (
-    space: Space,
-    render: (placeActions: PlaceActions) => ReactNode,
-  ) => ReactNode
+  actions?: SpaceActions
 }) {
-  const t = useMessages()
-  const projects = useProjects(places.api, spaceId)
   return (
     <SpaceGate places={places} spaceId={spaceId}>
-      {(space, mark) => {
-        const content = (placeActions?: PlaceActions) => (
-          <PlacePage
-            places={places}
-            title={space.name}
-            kind={t('space')}
-            mark={mark}
-            actions={placeActions?.header}
-            answer={projects}
-          >
-            {(list) =>
-              list.length === 0 ? (
-                <EmptyState
-                  level={2}
-                  icon="FolderKanban"
-                  title={t('projectsNone')}
-                  description={t('projectsNoneDetail')}
-                  action={placeActions?.empty}
-                />
-              ) : (
-                <PlaceList label={t('shellProjects')}>
-                  {list.map(({ id, name }) => (
-                    <Place
-                      key={id}
-                      to={places.links.project(spaceId, id)}
-                      mark={<FolderKanban />}
-                      text={name}
-                    />
-                  ))}
-                </PlaceList>
-              )
-            }
-          </PlacePage>
-        )
-        return actions ? actions(space, content) : content()
-      }}
+      {(space, mark) => (
+        <SpaceContent
+          places={places}
+          space={space}
+          mark={mark}
+          actions={actions}
+        />
+      )}
     </SpaceGate>
   )
 }

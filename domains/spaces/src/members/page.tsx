@@ -10,13 +10,19 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
-import type { Group, Member, MembersApi } from '../data/members'
+import {
+  projectGroup,
+  spaceGroup,
+  type Group,
+  type Member,
+  type MembersApi,
+} from '../data/members'
 import { ProjectGate, SpaceGate } from '../pages'
 import { PlacePage } from '../place-page'
 import type { Places } from '../places'
 import { AddMembersDialog } from './add-dialog'
 import { roleText, type Role } from './texts'
-import { useMembers } from './use-members'
+import { useMembers, type Note } from './use-members'
 
 type Frame = {
   readonly places: Places
@@ -28,6 +34,87 @@ type Frame = {
 
 // What needs a second thought. Without a role, the person goes.
 type Question<Some> = { readonly member: Member<Some>; readonly role?: Some }
+
+function Members<Some extends Role>({
+  me,
+  group,
+  members,
+  noteOf,
+  onRoleChange,
+  onRemove,
+}: {
+  readonly me: string
+  readonly group: Group<Some>
+  readonly members: readonly Member<Some>[]
+  readonly noteOf: (id: string) => Note<Some>
+  readonly onRoleChange: (member: Member<Some>, role: Some) => void
+  readonly onRemove: (member: Member<Some>) => void
+}) {
+  const t = useMessages()
+  const [query, setQuery] = useState('')
+  const part = query.trim().toLocaleLowerCase()
+  const found = members.filter(({ name }) =>
+    name.toLocaleLowerCase().includes(part),
+  )
+  const you = t('memberYou')
+  const rows = found.map(({ id, name, role }) => ({
+    id,
+    name,
+    role,
+    note: id === me ? you : undefined,
+    // What happens to the member goes first.
+    ...noteOf(id),
+  }))
+  function of(id: string, act: (member: Member<Some>) => void) {
+    const member = members.find((one) => one.id === id)
+    if (member) act(member)
+  }
+  return (
+    <PageBody>
+      <ViewFilters>
+        <SearchField
+          label={t('gridFilterPeople')}
+          placeholder={t('gridFilterPeople')}
+          clearLabel={t('viewClearSearch')}
+          value={query}
+          onValueChange={setQuery}
+        />
+      </ViewFilters>
+      {rows.length === 0 ? (
+        <EmptyState
+          level={2}
+          icon="User"
+          title={t(members.length === 0 ? 'membersNone' : 'gridNoMatches')}
+        />
+      ) : (
+        <MemberList
+          label={t('members')}
+          members={rows}
+          roles={group.roles.all.map((value) => ({
+            value,
+            ...roleText(t, group.kind, value),
+          }))}
+          edit={
+            group.managed
+              ? {
+                  roleLabel: (name) => t('memberRoleOf', { name }),
+                  removeLabel: (name) => t('memberRemoveOne', { name }),
+                  onRoleChange: (id, role) => {
+                    of(id, (member) => {
+                      onRoleChange(member, role)
+                    })
+                  },
+                  onRemove: (id) => {
+                    of(id, onRemove)
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
+    </PageBody>
+  )
+}
 
 function MembersPage<Some extends Role>({
   places,
@@ -42,15 +129,20 @@ function MembersPage<Some extends Role>({
 }) {
   const t = useMessages()
   const { answer, noteOf, change, remove } = useMembers(group)
-  const [query, setQuery] = useState('')
   const [adding, setAdding] = useState<
     Pick<FormDialogProps, 'open' | 'returnFocus'> & { readonly time: number }
   >()
   const [question, setQuestion] = useState<Question<Some>>()
-  const [asked, setAsked] = useState(false)
+  // The text stays while the dialog fades out.
+  const [answered, setAnswered] = useState<'no' | 'yes'>()
   function ask(next: Question<Some>) {
     setQuestion(next)
-    setAsked(true)
+    setAnswered(undefined)
+  }
+  function act({ member: { id }, role }: Question<Some>) {
+    if (role !== undefined) void change(id, role)
+    // Without its member, this page would only say that it is gone.
+    else void remove(id, id === me ? onLeft : undefined)
   }
   function questionText({ member: { id, name }, role }: Question<Some>) {
     const place = { name: group.name }
@@ -104,70 +196,23 @@ function MembersPage<Some extends Role>({
         }
         answer={answer}
       >
-        {(members) => {
-          const part = query.trim().toLocaleLowerCase()
-          const found = members.filter(({ name }) =>
-            name.toLocaleLowerCase().includes(part),
-          )
-          return (
-            <PageBody>
-              <ViewFilters>
-                <SearchField
-                  label={t('gridFilterPeople')}
-                  placeholder={t('gridFilterPeople')}
-                  clearLabel={t('viewClearSearch')}
-                  value={query}
-                  onValueChange={setQuery}
-                />
-              </ViewFilters>
-              {found.length === 0 ? (
-                <EmptyState
-                  level={2}
-                  icon="User"
-                  title={t(part === '' ? 'membersNone' : 'gridNoMatches')}
-                />
-              ) : (
-                <MemberList
-                  label={t('members')}
-                  members={found.map((member) => {
-                    const { role, pending, error } = noteOf(member.id)
-                    return {
-                      id: member.id,
-                      name: member.name,
-                      role: role ?? member.role,
-                      note: member.id === me ? t('memberYou') : undefined,
-                      pending,
-                      error,
-                    }
-                  })}
-                  roles={group.roles.map((value) => ({
-                    value,
-                    ...roleText(t, group.kind, value),
-                  }))}
-                  edit={
-                    group.managed
-                      ? {
-                          roleLabel: (name) => t('memberRoleOf', { name }),
-                          removeLabel: (name) => t('memberRemoveOne', { name }),
-                          onRoleChange: (id, role) => {
-                            const member = members.find((one) => one.id === id)
-                            // Nobody gives up the rights by accident.
-                            if (member && id === me && member.role === 'admin')
-                              ask({ member, role })
-                            else void change(id, role)
-                          },
-                          onRemove: (id) => {
-                            const member = members.find((one) => one.id === id)
-                            if (member) ask({ member })
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              )}
-            </PageBody>
-          )
-        }}
+        {(members) => (
+          <Members
+            me={me}
+            group={group}
+            members={members}
+            noteOf={noteOf}
+            onRoleChange={(member, role) => {
+              // Nobody gives up the rights by accident.
+              if (member.id === me && member.role === 'admin')
+                ask({ member, role })
+              else void change(member.id, role)
+            }}
+            onRemove={(member) => {
+              ask({ member })
+            }}
+          />
+        )}
       </PlacePage>
       {adding && (
         <AddMembersDialog
@@ -183,18 +228,21 @@ function MembersPage<Some extends Role>({
       {question && text && (
         <ConfirmDialog
           tone="destructive"
-          open={asked}
-          onOpenChange={setAsked}
+          open={answered === undefined}
+          onOpenChange={() => {
+            setAnswered('no')
+          }}
           title={text.title}
           description={text.description}
           confirmLabel={text.confirmLabel}
           cancelLabel={t('stepCancel')}
           onConfirm={() => {
-            setAsked(false)
-            const { member, role } = question
-            if (role !== undefined) void change(member.id, role)
-            // Without its member, this page would only say that it is gone.
-            else void remove(member.id, member.id === me ? onLeft : undefined)
+            setAnswered('yes')
+          }}
+          // Not earlier, so that the focus is in the row when the row goes.
+          onClosed={() => {
+            setQuestion(undefined)
+            if (answered === 'yes') act(question)
           }}
         />
       )}
@@ -205,21 +253,13 @@ function MembersPage<Some extends Role>({
 export function SpaceMembersPage({ places, api, me, spaceId }: Frame) {
   return (
     <SpaceGate places={places} spaceId={spaceId}>
-      {({ id, name, role }, mark) => (
+      {(space, mark) => (
         <MembersPage
-          key={id}
+          key={spaceId}
           places={places}
           me={me}
           mark={mark}
-          group={{
-            kind: 'space',
-            id,
-            name,
-            api: api.space,
-            roles: ['admin', 'member'],
-            usual: 'member',
-            managed: role === 'admin',
-          }}
+          group={spaceGroup(api, space)}
           onLeft={places.links.spaces.onFollow}
         />
       )}
@@ -236,21 +276,13 @@ export function ProjectMembersPage({
 }: Frame & { readonly projectId: string }) {
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {({ project: { id, name }, role }, mark) => (
+      {(workspace, mark) => (
         <MembersPage
-          key={id}
+          key={projectId}
           places={places}
           me={me}
           mark={mark}
-          group={{
-            kind: 'project',
-            id,
-            name,
-            api: api.project,
-            roles: ['admin', 'editor', 'viewer'],
-            usual: 'editor',
-            managed: role === 'admin',
-          }}
+          group={projectGroup(api, workspace)}
           onLeft={places.links.space(spaceId).onFollow}
         />
       )}

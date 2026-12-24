@@ -9,6 +9,10 @@ export const member = {
   expiresAt: '2027-01-01T00:00:00Z',
   csrfToken: 'token-of-maya',
 }
+// WebKit adds a content type to an empty answer that a test writes itself.
+export const noContent = (route: Route) =>
+  route.continue({ url: new URL('/no-content', route.request().url()).href })
+
 export const invitation = {
   tenantName: 'Orbit Labs',
   memberName: 'Maya Patel',

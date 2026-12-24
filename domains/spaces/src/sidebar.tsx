@@ -10,6 +10,7 @@ import {
   Skeleton,
   SpaceIcon,
   SpaceSwitcher,
+  Stack,
   type NavTarget,
 } from '@aster/ui'
 import { Calendar, FolderKanban, User } from '@aster/ui/icons'
@@ -22,7 +23,7 @@ function ProjectItem({
   name,
 }: {
   to: NavTarget
-  current: NavTarget['current']
+  current: boolean | 'ancestor'
   name: string
 }) {
   return (
@@ -55,6 +56,7 @@ export function SpaceSidebar({
   const spaces = answer.state === 'ready' ? answer.value : []
   const space = spaces.find(({ id }) => id === spaceId)
   const failed = [answer, projects].filter(({ state }) => state === 'failed')
+  const place = page ? 'ancestor' : true
   function retry() {
     for (const one of failed) if (one.state === 'failed') one.onRetry()
   }
@@ -96,7 +98,7 @@ export function SpaceSidebar({
       }
     >
       {space && (
-        <>
+        <Stack>
           <SidebarItem
             href={links.schedule(spaceId).href}
             onFollow={links.schedule(spaceId).onFollow}
@@ -111,7 +113,7 @@ export function SpaceSidebar({
             mark={<User size="sm" />}
             text={t('members')}
           />
-        </>
+        </Stack>
       )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection
@@ -135,7 +137,7 @@ export function SpaceSidebar({
               <ProjectItem
                 key={id}
                 to={links.project(spaceId, id)}
-                current={id === projectId && (page ? 'ancestor' : true)}
+                current={id === projectId && place}
                 name={name}
               />
             ))}

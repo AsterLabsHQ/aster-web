@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { membersReading, type Group, type MemberRefusal } from '../data/members'
 import { refusalText, type Role } from './texts'
 
-type Note<Some> = {
+export type Note<Some> = {
   // The new role shows at once.
   readonly role?: Some
   readonly pending?: string

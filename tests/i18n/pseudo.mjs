@@ -375,7 +375,10 @@ try {
       unreadCount: 0,
     },
     '/open/v1/spaces/demo/members': {
-      items: [{ id: 'maya', name: mark('brand') }],
+      items: [{ id: 'maya', name: mark('brand'), role: 'admin' }],
+    },
+    '/open/v1/spaces/demo/member-candidates': {
+      items: [{ id: 'noor', name: mark('project') }],
     },
     '/open/v1/spaces/demo/workload-timeline:query': {
       members: [
@@ -412,7 +415,7 @@ try {
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
     },
     '/open/v1/projects/test/members': {
-      items: [{ id: 'maya', name: mark('brand') }],
+      items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
     },
     [recordPath]: {
       id: recordId,
@@ -559,6 +562,11 @@ try {
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
+    '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/p/$projectId/members': [
+      '/s/demo/p/test/members',
+      'membersOf',
+    ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
@@ -642,6 +650,21 @@ try {
     await check('new project')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/members')
+    await page
+      .getByRole('button', { name: mark('membersAdd'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('add members')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('memberRemoveOne'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove a member')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await visit('/')
     await page
       .getByRole('button', { name: mark('spaceNew'), exact: true })

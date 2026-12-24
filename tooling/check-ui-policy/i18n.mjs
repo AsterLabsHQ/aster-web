@@ -128,6 +128,14 @@ const closedProps = new Map([
     { 'RadioGroup.layout': ['cards'] },
   ],
   [
+    'domains/spaces/src/members/add-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
+    'domains/spaces/src/members/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
     'packages/ui/src/form-dialog.tsx',
     {
       'DialogFrame.size': ['form'],
@@ -255,6 +263,7 @@ const closedProps = new Map([
 const shownKeys = new Set('label text detail description'.split(' '))
 // Names of fields, colors, choices and routes that code compares and nobody reads.
 const codeNames = new Map([
+  ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   [
     'apps/web/src/router.tsx',
     [
@@ -910,7 +919,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 189, literals)
+checkPairs('messages', 191, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
