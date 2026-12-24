@@ -7,12 +7,15 @@ test('production shell requests only its closure', async ({
   context,
   baseURL,
 }) => {
-  const { initial, deferred } = JSON.parse(
+  const { initial, deferred, added } = JSON.parse(
     readFileSync('artifacts/shell.json', 'utf8'),
   ) as {
     initial: string[]
     deferred: string[]
+    added: Record<string, string[]>
   }
+  // The keys of the search work at once, so its part follows the frame.
+  const soon = added['src/search.tsx'] ?? []
   const absolute = (file: string) => new URL(file, baseURL).href
   const runtime = absolute('runtime-config.json')
   const session = absolute('open/v1/auth/session')
@@ -24,7 +27,7 @@ test('production shell requests only its closure', async ({
     session,
     spaces,
     unread,
-    ...deferred.map(absolute),
+    ...[...deferred, ...soon].map(absolute),
   ])
   const requests = new Map<string, number>()
   const pendingEarly = new Set(early)
@@ -110,6 +113,7 @@ test('production shell requests only its closure', async ({
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
   expect(configured).toBe(true)
+  await expect.poll(() => requests.size).toBe(ready.size)
   expect([...requests.keys()].sort()).toEqual([...ready].sort())
   expect(violations).toEqual([])
 

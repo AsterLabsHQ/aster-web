@@ -27,6 +27,8 @@ for (const locale of ['en', 'zh-CN']) {
     )
   }
 }
+// Assistive technology reads the names of keys in one spelling for every language.
+messages.unshift('Control+K Meta+K')
 const stories = Object.values(
   json('apps/storybook/storybook-static/index.json').entries,
 ).filter((entry) => entry.type === 'story')
@@ -305,6 +307,33 @@ try {
     '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
     '/open/v1/projects': { items: [project] },
     '/open/v1/me/notifications/unread-count': { unreadCount: 0 },
+    '/open/v1/me/recent-items': { items: [] },
+    '/open/v1/search': {
+      groups: [
+        {
+          category: 'work_items',
+          items: [],
+          nextCursor: 'next',
+        },
+        {
+          category: 'projects',
+          items: [
+            {
+              id: 'test',
+              kind: 'project',
+              projectId: 'test',
+              spaceId: 'demo',
+              apiPath: '/open/v1/projects/test/workspace',
+              title: mark('title'),
+              createdAt: moment,
+              updatedAt: moment,
+              matchedScopes: [],
+              snippet: { text: '', highlights: [] },
+            },
+          ],
+        },
+      ],
+    },
     '/open/v1/me/notifications': {
       items: [
         {
@@ -590,6 +619,13 @@ try {
     await page.getByRole('button', { name: mark('brand'), exact: true }).click()
     await page.getByRole('menu').waitFor()
     await check('account menu')
+    await visit('/')
+    await page.getByRole('button', { name: mark('search') }).click()
+    await page.getByText(mark('searchStart'), { exact: true }).waitFor()
+    await check('empty search')
+    await page.getByRole('combobox').fill(mark('title'))
+    await page.getByText(mark('searchPartial'), { exact: true }).waitFor()
+    await check('search')
     await visit('/s/other')
     await page.getByText(mark('placeGone'), { exact: true }).waitFor()
     await check('missing space')

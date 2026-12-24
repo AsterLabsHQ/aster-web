@@ -8,6 +8,7 @@ import {
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { InboxApi } from '@aster/inbox'
+import type { FoundItem, SearchApi } from '@aster/search'
 import type { SpacesApi } from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
@@ -302,8 +303,70 @@ function createInboxApi(
   }
 }
 
+type Hit = Awaited<
+  ReturnType<ReturnType<typeof createApi>['listRecent']>
+>[number]
+function toFound({ id, spaceId, title, matchedScopes, snippet }: Hit) {
+  const [scope] = matchedScopes
+  return {
+    id,
+    spaceId,
+    title,
+    ...(scope !== undefined && {
+      match: {
+        place: scope === 'title' ? ('title' as const) : ('body' as const),
+        text: snippet.text,
+        ranges: snippet.highlights,
+      },
+    }),
+  }
+}
+function toItems(hits: readonly Hit[]): FoundItem[] {
+  return hits.flatMap((hit) =>
+    hit.kind === 'work_item' && hit.projectId !== undefined
+      ? {
+          ...toFound(hit),
+          projectId: hit.projectId,
+          done: hit.statusCategory === 'done',
+        }
+      : [],
+  )
+}
+function createSearchApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): SearchApi {
+  return {
+    find: async (query, signal) => {
+      const groups = await guard(
+        api.search(
+          {
+            query,
+            // Only what has a page to go to.
+            categories: ['work_items', 'projects'],
+            includeCompleted: true,
+            limit: 10,
+          },
+          signal,
+        ),
+      )
+      const of = (category: 'work_items' | 'projects') =>
+        groups.find((group) => group.category === category)?.items ?? []
+      return {
+        items: toItems(of('work_items')),
+        projects: of('projects').map(toFound),
+        partial: groups.some(({ nextCursor }) => nextCursor !== undefined),
+      }
+    },
+    recent: async (signal) => toItems(await guard(api.listRecent(signal))),
+    visit: ({ projectId, recordId }) =>
+      guard(api.recordVisit({ kind: 'work_item', projectId, id: recordId })),
+  }
+}
+
 export type Api = {
   readonly inbox: InboxApi
+  readonly search: SearchApi
   readonly spaces: SpacesApi
   readonly records: RecordsApi
   readonly workload: WorkloadApi
@@ -325,6 +388,7 @@ export async function bootstrap() {
     access: createAccess(api, session),
     api: {
       inbox: createInboxApi(api, guard),
+      search: createSearchApi(api, guard),
       spaces: createSpacesApi(api, guard),
       records: createRecordsApi(api, guard),
       workload: createWorkloadApi(api, guard),

@@ -430,6 +430,65 @@ const seenTogether = z.strictObject({
     .check(z.minLength(1), z.maxLength(100)),
 })
 
+type FoundItem = Schemas['SearchItemFields']
+const found = z.object({
+  id,
+  kind: z.enum(['work_item', 'view', 'chart', 'dashboard', 'project']),
+  projectId: z.exactOptional(id),
+  spaceId: id,
+  title: z.string(),
+  statusCategory: z.exactOptional(z.string()),
+  matchedScopes: z.array(z.enum(['title', 'description', 'comment'])),
+  // The ranges count code points of the text, the end excluded.
+  snippet: z.object({
+    text: z.string(),
+    highlights: z.array(
+      z.object({
+        start: z.int().check(z.nonnegative()),
+        end: z.int().check(z.positive()),
+      }),
+    ),
+  }),
+}) satisfies z.ZodMiniType<
+  Pick<
+    FoundItem,
+    | 'id'
+    | 'kind'
+    | 'projectId'
+    | 'spaceId'
+    | 'title'
+    | 'statusCategory'
+    | 'matchedScopes'
+    | 'snippet'
+  >
+>
+const searchResult = z.object({
+  groups: z.array(
+    z.object({
+      category: z.enum(['work_items', 'views', 'charts', 'projects']),
+      items: z.array(found),
+      nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+    }),
+  ),
+})
+const recentItems = z.object({ items: z.array(found) })
+const searchQuestion: z.ZodMiniType<
+  Pick<
+    Body<'globalSearch'>,
+    'query' | 'categories' | 'includeCompleted' | 'limit'
+  >
+> = z.strictObject({
+  query: z.string().check(z.minLength(1), z.maxLength(200)),
+  categories: z.array(z.enum(['work_items', 'projects'])),
+  includeCompleted: z.boolean(),
+  limit: z.int().check(z.gte(1), z.lte(100)),
+})
+const visited: z.ZodMiniType<Body<'recordRecentSearchItem'>> = z.strictObject({
+  kind: z.literal('work_item'),
+  projectId: id,
+  id: recordId,
+})
+
 const workloadQuery: z.ZodMiniType<
   Pick<
     Body<'querySpaceWorkloadTimeline'>,
@@ -650,6 +709,13 @@ const registry = new Map<keyof operations, Operation>([
     'markMemberNotificationsRead',
     send('POST', inbox + ':mark-all-read', seenTogether),
   ],
+  // It only reads, but the question is too long for an address.
+  ['globalSearch', send('POST', '/open/v1/search', searchQuestion)],
+  ['listRecentSearchItems', read('/open/v1/me/recent-items')],
+  [
+    'recordRecentSearchItem',
+    { ...send('POST', '/open/v1/me/recent-items', visited), ...empty },
+  ],
   ['listProjects', read('/open/v1/projects')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
@@ -780,6 +846,20 @@ export function createApi() {
     markAllRead: async (body: Body<'markMemberNotificationsRead'>) => {
       const { value } = await request('markMemberNotificationsRead', { body })
       return marked.parse(value).markedCount
+    },
+    search: async (
+      body: z.input<typeof searchQuestion>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('globalSearch', { body, signal })
+      return searchResult.parse(value).groups
+    },
+    listRecent: async (signal: Cancellation) => {
+      const { value } = await request('listRecentSearchItems', { signal })
+      return recentItems.parse(value).items
+    },
+    recordVisit: async (body: z.input<typeof visited>) => {
+      await request('recordRecentSearchItem', { body })
     },
     listSpaceMembers: async (spaceId: string, signal: Cancellation) => {
       const { value } = await request('listSpaceMembers', {

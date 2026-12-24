@@ -19,6 +19,10 @@
         "$type": "dimension",
         "$value": { "value": 560, "unit": "px" }
       },
+      "search": {
+        "$type": "dimension",
+        "$value": { "value": 640, "unit": "px" }
+      },
       "sm": { "$type": "dimension", "$value": { "value": 384, "unit": "px" } },
       "md": { "$type": "dimension", "$value": { "value": 448, "unit": "px" } }
     },

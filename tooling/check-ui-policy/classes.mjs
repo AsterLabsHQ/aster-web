@@ -469,6 +469,13 @@ export function classes(
         part.name === 'a' &&
         !value.openingElement.selfClosing
       )
+    if (file === 'packages/ui/src/search-dialog.tsx')
+      return (
+        basePart(receiver, 'Combobox', 'Item') &&
+        part.type === 'JSXIdentifier' &&
+        part.name === 'a' &&
+        !value.openingElement.selfClosing
+      )
     if (
       file === 'packages/ui/src/activity-feed.tsx' ||
       file === 'packages/ui/src/board-parts.tsx' ||

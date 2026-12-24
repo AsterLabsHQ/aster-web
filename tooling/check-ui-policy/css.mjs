@@ -668,6 +668,9 @@ const defaults = {
   'min-w-0': 'min-width:0',
   'w-full': 'width:100%',
   'w-11/12': 'width:91.6667%',
+  'max-w-1/3': 'max-width:33.3333%',
+  'max-h-5/6': 'max-height:83.3333%',
+  'top-1/12': 'top:8.33333%',
   'max-h-11/12': 'max-height:91.6667%',
   'w-2/3': 'width:66.666667%',
   'max-w-full': 'max-width:100%',
@@ -1483,6 +1486,7 @@ assert.deepEqual(inventory.container, {
   'field-list': 560,
   'filter-panel': 480,
   toolbar: 720,
+  search: 640,
   sm: 384,
   md: 448,
 })

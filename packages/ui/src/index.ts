@@ -24,7 +24,12 @@ export { AgentQuestion, type AgentQuestionProps } from './agent-question'
 export { AgentLog, type AgentLogProps } from './agent-log'
 export { AppShell, type AppShellProps } from './app-shell'
 export type { NavTarget } from './nav-target'
-export { AppRail, type AppRailProps, type RailItem } from './app-rail'
+export {
+  AppRail,
+  type AppRailProps,
+  type RailAction,
+  type RailItem,
+} from './app-rail'
 export {
   Sidebar,
   SidebarSection,
@@ -105,6 +110,13 @@ export {
   type ReorderListProps,
 } from './reorder-list'
 export { SearchField, type SearchFieldProps } from './search-field'
+export {
+  SearchDialog,
+  SearchResults,
+  type SearchDialogProps,
+  type SearchHit,
+  type SearchResultsProps,
+} from './search-dialog'
 export { usePendingValue } from './use-delayed-value'
 export { Textarea, type TextareaProps } from './textarea'
 export {

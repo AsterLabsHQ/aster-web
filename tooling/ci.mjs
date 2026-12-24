@@ -257,6 +257,7 @@ const dependencies = {
     'identity',
     'inbox',
     'platform',
+    'search',
     'spaces',
     'transport',
     'ui',
@@ -296,6 +297,7 @@ const dependencies = {
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['i18n', 'platform', 'ui'],
   inbox: ['i18n', 'platform', 'ui'],
+  search: ['i18n', 'platform', 'ui'],
   spaces: ['i18n', 'platform', 'ui'],
   ui: ['tokens'],
 }

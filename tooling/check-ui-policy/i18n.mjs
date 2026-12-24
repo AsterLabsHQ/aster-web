@@ -201,6 +201,15 @@ const closedProps = new Map([
   ],
   ['packages/ui/src/sidebar.tsx', { 'ActionButton.size': ['sm'] }],
   [
+    'packages/ui/src/search-dialog.tsx',
+    {
+      'Button.variant': ['secondary'],
+      'Button.size': ['sm'],
+      'Root.mode': ['none'],
+      'Root.autoHighlight': ['always'],
+    },
+  ],
+  [
     'packages/ui/src/notice-list.tsx',
     { 'IconButton.icon': ['Check'], 'IconButton.size': ['xs'] },
   ],

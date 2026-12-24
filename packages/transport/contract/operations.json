@@ -22,5 +22,8 @@
   "markMemberNotificationRead",
   "markMemberNotificationsRead",
   "getCreateRecordForm",
-  "createRecord"
+  "createRecord",
+  "globalSearch",
+  "listRecentSearchItems",
+  "recordRecentSearchItem"
 ]

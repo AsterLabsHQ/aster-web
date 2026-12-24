@@ -278,6 +278,7 @@
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
     "ARCH-HEAVY import type {A} from \"./inbox\"": "^import {A} from \"./inbox\"",
+    "ARCH-LOADER import(\"./search\")": "^import(\"./create\")",
     "ARCH-HEAVY import type {A} from \"./record\"": [
       "^import {A} from \"./record\"",
       "^import {A} from \"@aster/work-items\"",

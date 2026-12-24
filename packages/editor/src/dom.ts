@@ -46,6 +46,10 @@ export type KeyPress = KeyboardEvent
 export function readKey(event: KeyPress) {
   return {
     name: event.key,
+    // A keyboard without Latin letters has K at the same place.
+    linking: /^[a-z]$/i.test(event.key)
+      ? event.key.toLowerCase() === 'k'
+      : event.code === 'KeyK',
     control: event.ctrlKey || event.metaKey,
     alt: event.altKey,
     shift: event.shiftKey,

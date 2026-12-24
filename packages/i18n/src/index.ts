@@ -32,6 +32,7 @@ export type Variables = {
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
   activityLatest: { count: number }
+  searchCount: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }
   composerAgentNote: { names: string }

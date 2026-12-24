@@ -35,14 +35,24 @@ type AppShellProps = {
   }
   readonly page?: string // names the page, such as its address
   readonly children: ReactNode // a PageHeader and the content
+  readonly mainRef?: RefObject<HTMLElement | null> // the page, for a dialog that gives it the focus
 }
 
 type AppRailProps = {
   readonly label: string // "Main"
   readonly home: NavTarget & { readonly label: string } // the brand mark
+  readonly action?: RailAction // the search, above the items
   readonly items: readonly RailItem[]
   readonly endItems?: readonly RailItem[] // help
   readonly account: ReactNode // the avatar with its menu
+}
+
+// It opens something above the page, so it is a button and no link.
+type RailAction = {
+  readonly icon: IconName
+  readonly text: string
+  readonly keys: { readonly text: string; readonly shortcut: string }
+  readonly onPress: (opener: RefObject<HTMLElement | null>) => void
 }
 
 type RailItem = NavTarget & {
@@ -109,7 +119,7 @@ type PageHeaderProps = {
 
 ## Rail
 
-- The brand mark, the items, a free space, the end items, the account. Each item is at least 48 px high with an `lg` glyph above its `text-micro` label. The label can use the width of the rail less 2 px on each side. Show a hint only when the label is cut.
+- The brand mark, the action, the items, a free space, the end items, the account. Each item is at least 48 px high with an `lg` glyph above its `text-micro` label. The label can use the width of the rail less 2 px on each side. Show a hint only when the label is cut. The hint of the action names its keys.
 - **States:** `muted-foreground` at rest, `shell-hover` on hover, `card` with `shadow-raised` and `foreground` for the current one. The current item has `aria-current="page"`, or `"true"` when a page below it is open.
 - **Unread:** a destructive `CountBadge` at the upper end corner of the glyph, `99+` above 99. It belongs to the name of the link: "Inbox, 12 unread". It never changes the size of the item.
 - When the window is low, only the items between the brand mark and the end items scroll.
@@ -145,7 +155,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
-- The rail shows only what exists: the inbox with its unread messages, the spaces and the account menu with the theme, the density and "Sign out".
+- The rail shows only what exists: [the search](search.md), the inbox with its unread messages, the spaces and the account menu with the theme, the density and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.
