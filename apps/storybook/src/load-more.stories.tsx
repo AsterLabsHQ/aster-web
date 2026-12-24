@@ -41,18 +41,12 @@ function InteractiveDemo() {
   )
 }
 
-const meta = {
+const meta: Meta<FormArgs> = {
   title: 'UI/LoadMore',
   args: formArgs,
-  argTypes: {
-    locale: { control: 'inline-radio', options: ['en', 'zh-CN'] },
-    theme: { control: 'inline-radio', options: ['light', 'dark'] },
-    density: { control: 'inline-radio', options: ['comfortable', 'compact'] },
-  },
-} satisfies Meta<FormArgs>
-
+}
 export default meta
-type Story = StoryObj<typeof meta>
+type Story = StoryObj<FormArgs>
 
 export const Interactive: Story = {
   render: (args) => (
