@@ -13,7 +13,9 @@ export function DrawerFooterBar({ children }: { children: ReactNode }) {
 }
 
 export function ItemBody({ children }: { children: ReactNode }) {
-  return <div className="grid min-w-0 gap-4 px-5 py-2">{children}</div>
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4 px-5 py-2">{children}</div>
+  )
 }
 // An item that has the whole page. It scrolls above its footer.
 export function ItemPage({

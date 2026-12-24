@@ -9,6 +9,7 @@ export {
   usePages,
   useQueue,
   useRefresh,
+  useRefreshOf,
   type Answer,
   type Reading,
 } from './query-scope'

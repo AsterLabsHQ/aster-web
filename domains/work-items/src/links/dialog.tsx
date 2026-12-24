@@ -8,9 +8,8 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import type { RecordPlace, RecordType } from '../record/api'
-import type { FoundItem, LinkedItem, LinksApi } from './api'
-import { linkTo, type End } from './ends'
-import { linkRefusalText } from './texts'
+import type { FoundItem, Link, LinkedItem, LinksApi } from './api'
+import { isAt, linkTo, type End } from './ends'
 import { useFoundItems } from './use-found-items'
 
 type Chosen = {
@@ -30,6 +29,7 @@ export function AddLinksDialog({
   types,
   linked,
   open,
+  onAdd,
   onAdded,
   onClose,
   onClosed,
@@ -41,6 +41,8 @@ export function AddLinksDialog({
   readonly types: readonly RecordType[]
   // Those that hang on the item already.
   readonly linked: readonly LinkedItem[]
+  // Resolves to the reason when the server refuses.
+  readonly onAdd: (link: Link, title: string) => Promise<string | undefined>
   readonly onAdded: () => Promise<void>
   readonly onClose: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
@@ -50,6 +52,8 @@ export function AddLinksDialog({
   const end = ends.find(({ key }) => key === endKey) ?? ends[0]
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<readonly Chosen[]>([])
+  // Everything that was chosen in this form, also what was taken out again.
+  const [picked, setPicked] = useState<readonly Chosen[]>([])
   const [pending, setPending] = useState(false)
   // Why the form was not sent, or how far it came.
   const [problem, setProblem] = useState<{
@@ -66,14 +70,12 @@ export function AddLinksDialog({
   )
   const taken = new Set([
     place.recordId,
-    ...linked
-      .filter(
-        ({ relationId, direction }) =>
-          relationId === end.relationId && direction === end.direction,
-      )
-      .map(({ record }) => record.id),
+    ...linked.filter((item) => isAt(end, item)).map(({ record }) => record.id),
   ])
-  const items = found.filter(({ id }) => !taken.has(id)).map(toChosen)
+  // Before a search, the list shows what was chosen, so somebody can take it out again.
+  const items = (text === '' ? picked : found.items.map(toChosen)).filter(
+    ({ id }) => !taken.has(id),
+  )
   const otherType =
     types.find(({ id }) => id === end.otherTypeId)?.name ?? end.name
 
@@ -81,16 +83,13 @@ export function AddLinksDialog({
     setPending(true)
     // One after the other: those that are in stay in, also when the next one fails.
     for (const [index, { id, label }] of chosen.entries()) {
-      const refusal = await api.add(
-        place.projectId,
-        linkTo(end, place.recordId, id),
-      )
-      if (refusal !== undefined) {
+      const reason = await onAdd(linkTo(end, place.recordId, id), label)
+      if (reason !== undefined) {
         setChosen(chosen.slice(index))
         setProblem({
           form: t('linksNotAddedWhy', {
             title: label,
-            reason: linkRefusalText(t, refusal),
+            reason,
           }),
         })
         await onAdded()
@@ -131,12 +130,14 @@ export function AddLinksDialog({
             setProblem({})
             // Another relation leads to other items.
             setChosen([])
+            setPicked([])
             setQuery('')
           }}
         />
       )}
       <SearchSelect
         multiple
+        allowClear
         label={otherType}
         placeholder={t('linksChoose')}
         disabled={pending}
@@ -145,21 +146,33 @@ export function AddLinksDialog({
           query,
           onQueryChange: setQuery,
           phase,
-          note: text === '' ? t('linksSearchStart') : undefined,
+          note:
+            text === ''
+              ? t('linksSearchStart')
+              : found.partial
+                ? t('linksSearchMore')
+                : undefined,
         }}
         labels={{
           search: t('linksSearch'),
           empty: t('gridNoMatches'),
           searching: t('gridSearching'),
-          failed: t('gridSearchFailed'),
+          failed: t('searchFailed'),
           clear: t('gridClearSelection'),
           overflowText: (count) => t('gridMore', { count }),
-          overflowLabel: (count) => t('avatarOverflow', { count }),
+          overflowLabel: (count) => t('gridMoreLabel', { count }),
         }}
         value={chosen}
         onValueChange={(next) => {
           setProblem({})
-          setChosen(next.map(({ id, label }) => toChosen({ id, title: label })))
+          const now = next.map(({ id, label }) =>
+            toChosen({ id, title: label }),
+          )
+          setChosen(now)
+          setPicked([
+            ...picked,
+            ...now.filter(({ id }) => !picked.some((one) => one.id === id)),
+          ])
         }}
         error={problem.field}
         focusRequest={problem.focus}

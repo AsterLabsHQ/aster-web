@@ -111,10 +111,10 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 ## Links between items
 
-The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it.
+The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it. When it does not load, the page stays and the tab offers another try.
 
-- **The project defines the relations.** A relation has a name for each side. The tab has one list for each side that has items, such as "Blocks" and "Blocked by".
-- **Adding** asks for the relation, if there is more than one, and searches the items of the other type by title. It takes several items and sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason. Only the text tells the server what to look for, so the list is empty until a person writes something.
+- **The project defines the relations.** A relation has a name for each side. The tab has one list for each side that has items, such as "Blocks" and "Blocked by". A relation with one name for both sides has one list. A list that lost its last item stays until the tab is closed.
+- **Adding** asks for the relation, if there is more than one, and searches the items of the other type by title. It takes several items and sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason. Before a search, the list shows what was chosen, so a person can take out the one that was refused. Only the text tells the server what to look for, so the list is empty until a person writes something.
 - **Removing** needs no question, because the message about it can undo it. A refusal stands in the row.
 - **The server decides** who may change a link and how many there can be. The reason names the rule, such as a relation that only project administrators change.
 - Every change reads the item again, because its computed fields can depend on its links.

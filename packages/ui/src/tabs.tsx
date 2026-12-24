@@ -43,7 +43,8 @@ const tabList = cva('', {
   variants: {
     variant: {
       view: 'flex gap-1',
-      section: 'flex gap-6 border-b border-border',
+      section:
+        '-mb-px flex gap-6 overflow-x-auto overflow-y-hidden pb-px whitespace-nowrap',
       segmented: 'relative inline-flex items-center rounded-sm bg-muted p-0.5',
     },
   },
@@ -56,7 +57,7 @@ const tab = cva(
       variant: {
         view: 'h-control-sm rounded-sm px-3 text-body hover:bg-accent data-active:bg-muted data-active:hover:bg-muted-hover',
         section:
-          'relative h-control-lg min-w-6 justify-center text-body hover:text-foreground data-active:after:absolute data-active:after:inset-x-0 data-active:after:-bottom-px data-active:after:h-0.5 data-active:after:bg-selected-foreground',
+          'relative h-control-lg min-w-6 shrink-0 justify-center text-body hover:text-foreground data-active:after:absolute data-active:after:inset-x-0 data-active:after:-bottom-px data-active:after:h-0.5 data-active:after:bg-selected-foreground',
         segmented:
           'relative h-6 min-w-6 justify-center rounded-xs px-2.5 text-caption hover:text-foreground',
       },
@@ -93,8 +94,12 @@ export function Tabs({
 
 export function TabList({ label, children }: TabListProps) {
   const variant = useContext(TabsVariantContext)
-  return (
-    <BaseTabs.List aria-label={label} className={tabList({ variant })}>
+  const list = (
+    <BaseTabs.List
+      aria-label={label}
+      className={tabList({ variant })}
+      data-tab-strip={variant === 'section' ? '' : undefined}
+    >
       {variant === 'segmented' && (
         <BaseTabs.Indicator
           data-testid="tabs-indicator"
@@ -104,6 +109,12 @@ export function TabList({ label, children }: TabListProps) {
       )}
       {children}
     </BaseTabs.List>
+  )
+  // The mark of the selected tab lies on the line, which does not scroll.
+  return variant === 'section' ? (
+    <div className="border-b border-border">{list}</div>
+  ) : (
+    list
   )
 }
 
