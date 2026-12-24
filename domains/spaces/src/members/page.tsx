@@ -90,15 +90,19 @@ function Members<Some extends Role>({
         edit={
           group.managed
             ? {
-                roleLabel: (name) => t('memberRoleOf', { name }),
-                removeLabel: (name) => t('memberRemoveOne', { name }),
-                onRoleChange: (id, role) => {
-                  of(id, (member) => {
-                    onRoleChange(member, role)
-                  })
+                role: {
+                  label: (name) => t('memberRoleOf', { name }),
+                  onChange: (id, role) => {
+                    of(id, (member) => {
+                      onRoleChange(member, role)
+                    })
+                  },
                 },
-                onRemove: (id) => {
-                  of(id, onRemove)
+                remove: {
+                  label: (name) => t('memberRemoveOne', { name }),
+                  onRemove: (id) => {
+                    of(id, onRemove)
+                  },
                 },
               }
             : undefined

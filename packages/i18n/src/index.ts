@@ -168,6 +168,7 @@ export type Variables = {
   linksNotRemoved: { title: string }
   linksNotAdded: { title: string }
   linksNotAddedWhy: { title: string; reason: string }
+  directoryInviteTitle: { name: string }
   directoryAddedLinkFailed: { name: string }
   directoryChangeLoginDetail: { name: string }
   directoryResetTitle: { name: string }

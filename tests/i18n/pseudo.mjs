@@ -801,7 +801,7 @@ try {
     await page.getByRole('dialog').waitFor()
     await check('add organization member')
     await page
-      .getByRole('textbox', { name: mark('placeName'), exact: true })
+      .getByRole('textbox', { name: mark('directoryName'), exact: true })
       .fill(mark('project'))
     await page
       .getByRole('textbox', { name: mark('directoryLogin'), exact: true })

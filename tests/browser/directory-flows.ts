@@ -43,6 +43,7 @@ async function serveDirectory(
   const refusals = new Map<string, { status: number; code: string }>()
   const created: { kind: string; name: string; login: string }[] = []
   let issued = 0
+  let linksMayGo: Promise<unknown> = Promise.resolve()
 
   await page.route(sessionPath, (route) =>
     route.fulfill({ json: { ...me, tenantAdmin: options.tenantAdmin } }),
@@ -112,6 +113,7 @@ async function serveDirectory(
       return
     }
     if (action === 'password-setup') {
+      await linksMayGo
       issued++
       await route.fulfill({
         status: 201,
@@ -155,7 +157,20 @@ async function serveDirectory(
     }
   })
 
-  return { refusals, created }
+  return {
+    refusals,
+    created,
+    // Holds the links back until somebody calls the answer.
+    answerLinks: () => {
+      let answer: () => void = () => undefined
+      linksMayGo = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      return () => {
+        answer()
+      }
+    },
+  }
 }
 
 async function addAndCopyLink(page: Page) {
@@ -324,6 +339,124 @@ async function rolesAndActivation(page: Page) {
   await button(page, 'Actions for Rosa Lind').click()
   await page.getByRole('menuitem', { name: 'Activate' }).click()
   await expect(row(page, 'Rosa Lind')).not.toContainText('Deactivated')
+  // The row moved up with the focus.
+  await expect(button(page, 'Actions for Rosa Lind')).toBeFocused()
+
+  // An owner who steps down keeps the place in the list.
+  const ownRole = page.getByRole('button', { name: 'Role of Maya Patel' })
+  await ownRole.click()
+  await page.getByRole('menuitemradio', { name: 'Administrator' }).click()
+  const confirmSelf = page.getByRole('alertdialog', {
+    name: 'Change your own role?',
+  })
+  await button(confirmSelf, 'Change role').click()
+  await expect(ownRole).toHaveCount(0)
+  await expect(button(page, 'Actions for Maya Patel')).toBeFocused()
+}
+
+async function linksAndLogins(page: Page) {
+  const { refusals, answerLinks } = await serveDirectory(page, [
+    memberRecord({
+      id: me.memberId,
+      name: me.name,
+      tenantRole: 'admin',
+      login: 'maya.patel',
+    }),
+    memberRecord({ id: 'liam', name: 'Liam Chen', loginActivated: false }),
+    memberRecord({ id: 'rosa', name: 'Rosa Lind' }),
+    memberRecord({
+      id: 'sam',
+      name: 'Sam Ortiz',
+      active: false,
+      status: 'suspended',
+    }),
+  ])
+  await page.goto('/members', { waitUntil: 'commit' })
+  const actions = (name: string) => button(page, 'Actions for ' + name)
+  const item = (name: string) =>
+    page.getByRole('menuitem', { name, exact: true })
+
+  // The server changes the login of active members only.
+  await actions('Sam Ortiz').click(firstPage)
+  await expect(item('Activate')).toBeVisible()
+  await expect(item('Change login')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // A new link ends the one before, so it asks first. The first try fails.
+  refusals.set('password-setup liam', { status: 500, code: 'internal' })
+  await actions('Liam Chen').click()
+  await item('New invite link').click()
+  await button(
+    page.getByRole('alertdialog', {
+      name: 'Create a new invite link for Liam Chen?',
+    }),
+    'Create link',
+  ).click()
+  const liam = page.getByRole('dialog', { name: 'Send link to Liam Chen' })
+  await expect(liam.getByRole('alert')).toContainText(
+    'Couldn’t create the link',
+  )
+  const link = liam.getByRole('textbox', { name: 'Password setup link' })
+  // Nobody can leave while the link is on its way.
+  const answer = answerLinks()
+  await button(liam, 'Try again').click()
+  await expect(button(liam, 'Creating link…')).toBeVisible()
+  await page.keyboard.press('Escape')
+  answer()
+  await expect(link).toHaveValue(/secret-token-1$/)
+  await expect(button(liam, 'Copy')).toBeFocused()
+  await link.press('Enter')
+  await expect(link).toBeVisible()
+
+  // The next member never sees it, however fast the other dialog comes.
+  await button(liam, 'Done').click()
+  await expect(actions('Liam Chen')).toBeFocused()
+  const next = answerLinks()
+  await actions('Rosa Lind').click()
+  await item('Reset password').click()
+  await button(
+    page.getByRole('alertdialog', { name: 'Reset the password of Rosa Lind?' }),
+    'Create link',
+  ).click()
+  const rosa = page.getByRole('dialog', { name: 'Send link to Rosa Lind' })
+  await expect(rosa).toBeVisible()
+  await expect(rosa.getByRole('textbox')).toHaveCount(0)
+  next()
+  await expect(rosa.getByRole('textbox')).toHaveValue(/secret-token-2$/)
+  await button(rosa, 'Done').click()
+
+  await actions('Rosa Lind').click()
+  await item('Change login').click()
+  const login = page.getByRole('dialog', { name: 'Change login' })
+  await login.getByRole('textbox', { name: 'Login' }).fill('rosa')
+  await button(login, 'Save').click()
+  await expect(login).toHaveCount(0)
+  await expect(row(page, 'Rosa Lind')).toContainText('rosa')
+  await expect(row(page, 'Rosa Lind')).not.toContainText('rosa.user')
+  await expect(actions('Rosa Lind')).toBeFocused()
+
+  // Somebody took the rights away. The entry goes with the page.
+  await page.route('/open/v1/tenant/members', (route) =>
+    route.fulfill({
+      status: 403,
+      json: { code: 'tenant_admin_required', message: '' },
+    }),
+  )
+  await page.route(sessionPath, (route) =>
+    route.fulfill({ json: { ...me, tenantAdmin: false } }),
+  )
+  refusals.set('active rosa', { status: 403, code: 'tenant_admin_required' })
+  await actions('Rosa Lind').click()
+  await item('Deactivate').click()
+  await button(page.getByRole('alertdialog'), 'Deactivate').click()
+  await expect(page.getByRole('main')).toContainText(
+    'This page isn’t available',
+  )
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Members' }),
+  ).toHaveCount(0)
 }
 
 async function accessLevels(page: Page) {
@@ -388,6 +521,7 @@ export const directoryFlows = [
     'admin',
     rolesAndActivation,
   ],
+  ['each member gets a link and a login of their own', 'admin', linksAndLogins],
   [
     'admins see read-only roles and members have no directory access',
     'admin',

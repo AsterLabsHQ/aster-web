@@ -36,14 +36,28 @@ export type DirectoryPageProps = {
   readonly onBack: () => void
 }
 
-type Question =
+type Shown =
+  | {
+      readonly kind: 'add'
+      readonly returnFocus: FormDialogProps['returnFocus']
+    }
   | {
       readonly kind: 'role'
       readonly member: DirectoryMember
       readonly role: TenantRole
     }
-  | { readonly kind: 'deactivate'; readonly member: DirectoryMember }
-  | { readonly kind: 'resetLink'; readonly member: DirectoryMember }
+  | {
+      // `newLink` asks first, `link` makes it.
+      readonly kind: 'deactivate' | 'newLink' | 'link' | 'login'
+      readonly member: DirectoryMember
+    }
+// Each opening is a new one: a link or a login must never show up for another member.
+type Opening = Shown & {
+  readonly number: number
+  readonly open: boolean
+  // Somebody said yes to what waits until the question is gone and the focus is back.
+  readonly next?: boolean
+}
 
 function NoAccess({ onBack }: { readonly onBack: () => void }) {
   const t = useMessages()
@@ -63,8 +77,7 @@ function DirectoryList({
   members,
   noteOf,
   onRoleChange,
-  onGetLink,
-  onResetLink,
+  onNewLink,
   onChangeLogin,
   onDeactivate,
   onActivate,
@@ -73,8 +86,7 @@ function DirectoryList({
   readonly members: readonly DirectoryMember[]
   readonly noteOf: (id: string) => DirectoryNote
   readonly onRoleChange: (member: DirectoryMember, role: TenantRole) => void
-  readonly onGetLink: (member: DirectoryMember) => void
-  readonly onResetLink: (member: DirectoryMember) => void
+  readonly onNewLink: (member: DirectoryMember) => void
   readonly onChangeLogin: (member: DirectoryMember) => void
   readonly onDeactivate: (member: DirectoryMember) => void
   readonly onActivate: (member: DirectoryMember) => void
@@ -119,8 +131,7 @@ function DirectoryList({
             <MenuItem
               icon="Link"
               onSelect={() => {
-                if (member.loginActivated) onResetLink(member)
-                else onGetLink(member)
+                onNewLink(member)
               }}
             >
               {t(
@@ -130,7 +141,7 @@ function DirectoryList({
               )}
             </MenuItem>
           )}
-          {human && (
+          {human && member.active && (
             <MenuItem
               icon="Pencil"
               onSelect={() => {
@@ -140,7 +151,7 @@ function DirectoryList({
               {t('directoryChangeLogin')}
             </MenuItem>
           )}
-          {human && <MenuSeparator />}
+          {human && member.active && <MenuSeparator />}
           {member.active ? (
             <MenuItem
               tone="destructive"
@@ -204,11 +215,13 @@ function DirectoryList({
         edit={
           isOwner
             ? {
-                roleLabel: (name) => t('memberRoleOf', { name }),
-                onRoleChange: (id, role) => {
-                  of(id, (member) => {
-                    onRoleChange(member, role)
-                  })
+                role: {
+                  label: (name) => t('memberRoleOf', { name }),
+                  onChange: (id, role) => {
+                    of(id, (member) => {
+                      onRoleChange(member, role)
+                    })
+                  },
                 },
               }
             : undefined
@@ -233,58 +246,87 @@ function DirectoryContent({
   const t = useMessages()
   const refresh = useRefresh()
   const { answer, noteOf, changeRole, setActive } = useDirectory(api)
-  const [adding, setAdding] =
-    useState<Pick<FormDialogProps, 'open' | 'returnFocus'>>()
-  const [linkDialog, setLinkDialog] = useState<{
-    readonly member: DirectoryMember
-    readonly open: boolean
-  }>()
-  const [loginDialog, setLoginDialog] = useState<{
-    readonly member: DirectoryMember
-    readonly open: boolean
-  }>()
-  const [question, setQuestion] = useState<Question>()
-  const [answered, setAnswered] = useState<'no' | 'yes'>()
+  const [opening, setOpening] = useState<Opening>()
 
-  function ask(next: Question) {
-    if (question && answered === 'yes') act(question)
-    setQuestion(next)
-    setAnswered(undefined)
+  function show(next: Shown) {
+    // What somebody said yes to comes first.
+    if (opening?.next === true) return
+    setOpening({ ...next, number: (opening?.number ?? 0) + 1, open: true })
   }
-
-  function act(current: Question) {
-    if (current.kind === 'role') changeRole(current.member, current.role)
-    else if (current.kind === 'deactivate') setActive(current.member, false)
-    else setLinkDialog({ member: current.member, open: true })
+  function close() {
+    if (opening) setOpening({ ...opening, open: false })
   }
-
-  function questionText(current: Question) {
-    if (current.kind === 'role')
-      return {
-        title: t('directorySelfRoleTitle'),
-        description: t('directorySelfRoleDetail'),
-        confirmLabel: t('memberStepDownSubmit'),
-      }
-    if (current.kind === 'resetLink')
-      return {
-        title: t('directoryResetTitle', { name: current.member.name }),
-        description: t('directoryResetDetail'),
-        confirmLabel: t('directoryResetConfirm'),
-      }
-    if (current.member.id === me)
-      return {
-        title: t('directoryDeactivateSelfTitle'),
-        description: t('directoryDeactivateSelfDetail'),
-        confirmLabel: t('directoryDeactivate'),
-      }
-    return {
-      title: t('directoryDeactivateTitle', { name: current.member.name }),
-      description: t('directoryDeactivateDetail'),
-      confirmLabel: t('directoryDeactivate'),
+  function closed() {
+    if (opening?.kind === 'newLink' && opening.next === true)
+      setOpening({
+        kind: 'link',
+        member: opening.member,
+        number: opening.number + 1,
+        open: true,
+      })
+    else {
+      if (opening?.kind === 'role' && opening.next === true)
+        changeRole(opening.member, opening.role)
+      setOpening(undefined)
     }
   }
 
-  const text = question && questionText(question)
+  function questionOf(current: Opening) {
+    switch (current.kind) {
+      case 'role':
+        return {
+          title: t('directorySelfRoleTitle'),
+          description: t(
+            current.role === 'member'
+              ? 'directorySelfPlainDetail'
+              : 'directorySelfRoleDetail',
+          ),
+          confirmLabel: t('memberStepDownSubmit'),
+        }
+      case 'newLink': {
+        const { name, loginActivated } = current.member
+        return {
+          title: t(
+            loginActivated ? 'directoryResetTitle' : 'directoryInviteTitle',
+            { name },
+          ),
+          description: t(
+            loginActivated ? 'directoryResetDetail' : 'directoryInviteDetail',
+          ),
+          confirmLabel: t('directoryResetConfirm'),
+        }
+      }
+      case 'deactivate': {
+        const { id, kind, name } = current.member
+        if (id === me)
+          return {
+            title: t('directoryDeactivateSelfTitle'),
+            description: t('directoryDeactivateSelfDetail'),
+            confirmLabel: t('directoryDeactivate'),
+          }
+        return {
+          title: t('directoryDeactivateTitle', { name }),
+          description: t(
+            kind === 'agent'
+              ? 'directoryDeactivateAgentDetail'
+              : 'directoryDeactivateDetail',
+          ),
+          confirmLabel: t('directoryDeactivate'),
+        }
+      }
+      case 'add':
+      case 'link':
+      case 'login':
+        return undefined
+    }
+  }
+  function confirm(current: Opening) {
+    const now = current.kind === 'deactivate'
+    if (now) setActive(current.member, false)
+    setOpening({ ...current, open: false, next: !now })
+  }
+
+  const question = opening && questionOf(opening)
   const readyMembers = answer.state === 'ready' ? answer.value : undefined
 
   return (
@@ -298,10 +340,7 @@ function DirectoryContent({
               icon="Plus"
               variant="primary"
               onClick={({ currentTarget }) => {
-                setAdding({
-                  open: true,
-                  returnFocus: { current: currentTarget },
-                })
+                show({ kind: 'add', returnFocus: { current: currentTarget } })
               }}
             >
               {t('directoryAdd')}
@@ -332,83 +371,67 @@ function DirectoryContent({
           members={answer.value}
           noteOf={noteOf}
           onRoleChange={(member, role) => {
-            if (member.id === me) ask({ kind: 'role', member, role })
+            if (member.id === me) show({ kind: 'role', member, role })
             else changeRole(member, role)
           }}
-          onGetLink={(member) => {
-            setLinkDialog({ member, open: true })
-          }}
-          onResetLink={(member) => {
-            ask({ kind: 'resetLink', member })
+          onNewLink={(member) => {
+            show({ kind: 'newLink', member })
           }}
           onChangeLogin={(member) => {
-            setLoginDialog({ member, open: true })
+            show({ kind: 'login', member })
           }}
           onDeactivate={(member) => {
-            ask({ kind: 'deactivate', member })
+            show({ kind: 'deactivate', member })
           }}
           onActivate={(member) => {
             setActive(member, true)
           }}
         />
       )}
-      {adding && (
+      {opening?.kind === 'add' && (
         <AddMemberDialog
+          key={opening.number}
           api={api}
-          open={adding.open}
-          returnFocus={adding.returnFocus}
-          onClose={() => {
-            setAdding({ ...adding, open: false })
-          }}
-          onClosed={() => {
-            setAdding(undefined)
-          }}
+          open={opening.open}
+          returnFocus={opening.returnFocus}
+          onClose={close}
+          onClosed={closed}
         />
       )}
-      {linkDialog && (
+      {opening?.kind === 'link' && (
         <SetupLinkDialog
+          key={opening.number}
           api={api}
-          member={linkDialog.member}
-          open={linkDialog.open}
-          onClose={() => {
-            setLinkDialog({ ...linkDialog, open: false })
-          }}
-          onClosed={() => {
-            setLinkDialog(undefined)
-          }}
+          member={opening.member}
+          open={opening.open}
+          onClose={close}
+          onClosed={closed}
         />
       )}
-      {loginDialog && (
+      {opening?.kind === 'login' && (
         <ChangeLoginDialog
+          key={opening.number}
           api={api}
-          member={loginDialog.member}
-          open={loginDialog.open}
-          onClose={() => {
-            setLoginDialog({ ...loginDialog, open: false })
-          }}
-          onClosed={() => {
-            setLoginDialog(undefined)
-          }}
+          member={opening.member}
+          open={opening.open}
+          onClose={close}
+          onClosed={closed}
         />
       )}
-      {question && text && (
+      {question && (
         <ConfirmDialog
+          key={opening.number}
           tone="destructive"
-          open={answered === undefined}
-          onOpenChange={() => {
-            setAnswered('no')
-          }}
-          title={text.title}
-          description={text.description}
-          confirmLabel={text.confirmLabel}
+          open={opening.open}
+          onOpenChange={close}
+          title={question.title}
+          description={question.description}
+          confirmLabel={question.confirmLabel}
           cancelLabel={t('stepCancel')}
           onConfirm={() => {
-            setAnswered('yes')
+            confirm(opening)
           }}
-          onClosed={() => {
-            setQuestion(undefined)
-            if (answered === 'yes') act(question)
-          }}
+          onClosed={closed}
         />
       )}
     </>

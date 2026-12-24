@@ -30,6 +30,7 @@ const shell = [
   'stale space settings keep local edits and non-admins have no entry',
   'an administrator adds a member and copies the setup link',
   'an owner changes roles and toggles member activation',
+  'each member gets a link and a login of their own',
   'admins see read-only roles and members have no directory access',
   'an item gets links and loses them again',
   'a viewer reads the links of an item',

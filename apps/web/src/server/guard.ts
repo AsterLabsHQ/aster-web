@@ -12,12 +12,12 @@ export function createGuard(session: Session) {
       return value
     } catch (error) {
       if (!(error instanceof HttpError)) throw error
+      // A late refusal says nothing about the next person.
+      if (session.read().epoch !== epoch) throw new Error('SESSION_OUTDATED')
       // Another tab signed in again. The next try has the new token.
       const outdated = error.code === 'csrf_token_required'
       if (
         (error.status === 401 || outdated) &&
-        // A late answer says nothing about the session of the next person.
-        session.read().epoch === epoch &&
         session.read().state === 'authenticated'
       )
         await session.renew()
