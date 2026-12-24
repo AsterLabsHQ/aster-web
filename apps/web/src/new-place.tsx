@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import type { PlaceActions, Places, Space } from '@aster/spaces'
-import { Button, type FormDialogProps } from '@aster/ui'
+import { Button, type ButtonProps, type FormDialogProps } from '@aster/ui'
 import { Suspense, useState, type ReactNode } from 'react'
 import type { Api } from './composition'
 import { part } from './part'
@@ -25,8 +25,10 @@ function projectPart() {
 }
 let NewProjectDialog = projectPart()
 
+type Press = Parameters<NonNullable<ButtonProps['onClick']>>[0]
 type Opened = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
   readonly onClose: () => void
+  readonly onClosed: () => void
 }
 
 // A page offers the same thing in its header and where its list is empty.
@@ -39,30 +41,21 @@ function Offer({
   dialog: (opened: Opened) => ReactNode
   children: (actions: PlaceActions) => ReactNode
 }) {
-  // It stays there after the first time, so that it can close smoothly.
   const [state, setState] =
     useState<Pick<FormDialogProps, 'open' | 'returnFocus'>>()
+  function open({ currentTarget }: Press) {
+    // Not every browser gives a button the focus when somebody clicks on it.
+    setState({ open: true, returnFocus: { current: currentTarget } })
+  }
   return (
     <>
       {children({
         header: (
-          <Button
-            icon="Plus"
-            variant="primary"
-            onClick={({ currentTarget }) => {
-              // Not every browser gives a button the focus when somebody clicks on it.
-              setState({ open: true, returnFocus: { current: currentTarget } })
-            }}
-          >
+          <Button icon="Plus" variant="primary" onClick={open}>
             {label}
           </Button>
         ),
-        empty: {
-          label,
-          onClick: () => {
-            setState({ open: true })
-          },
-        },
+        empty: { label, onClick: open },
       })}
       {state && (
         <Suspense fallback={null}>
@@ -70,6 +63,10 @@ function Offer({
             ...state,
             onClose: () => {
               setState({ ...state, open: false })
+            },
+            // The next opening starts with an empty form.
+            onClosed: () => {
+              setState(undefined)
             },
           })}
         </Suspense>
@@ -91,12 +88,13 @@ export function NewSpace({
   return (
     <Offer
       label={t('spaceNew')}
-      dialog={({ open, returnFocus, onClose }) => (
+      dialog={({ open, returnFocus, onClose, onClosed }) => (
         <NewSpaceDialog
           api={api.spaces}
           open={open}
           returnFocus={returnFocus}
           onClose={onClose}
+          onClosed={onClosed}
           onCreated={({ id }) => {
             links.space(id).onFollow()
           }}
@@ -123,13 +121,14 @@ export function NewProject({
   return (
     <Offer
       label={t('projectNew')}
-      dialog={({ open, returnFocus, onClose }) => (
+      dialog={({ open, returnFocus, onClose, onClosed }) => (
         <NewProjectDialog
           api={api.spaces}
           space={space}
           open={open}
           returnFocus={returnFocus}
           onClose={onClose}
+          onClosed={onClosed}
           onCreated={({ id, spaceId }) => {
             links.project(spaceId, id).onFollow()
           }}

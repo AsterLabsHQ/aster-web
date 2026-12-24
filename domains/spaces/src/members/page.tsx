@@ -80,38 +80,37 @@ function Members<Some extends Role>({
           onValueChange={setQuery}
         />
       </ViewFilters>
-      {rows.length === 0 ? (
-        <EmptyState
-          level={2}
-          icon="User"
-          title={t(members.length === 0 ? 'membersNone' : 'gridNoMatches')}
-        />
-      ) : (
-        <MemberList
-          label={t('members')}
-          members={rows}
-          roles={group.roles.all.map((value) => ({
-            value,
-            ...roleText(t, group.kind, value),
-          }))}
-          edit={
-            group.managed
-              ? {
-                  roleLabel: (name) => t('memberRoleOf', { name }),
-                  removeLabel: (name) => t('memberRemoveOne', { name }),
-                  onRoleChange: (id, role) => {
-                    of(id, (member) => {
-                      onRoleChange(member, role)
-                    })
-                  },
-                  onRemove: (id) => {
-                    of(id, onRemove)
-                  },
-                }
-              : undefined
-          }
-        />
-      )}
+      <MemberList
+        label={t('members')}
+        members={rows}
+        roles={group.roles.all.map((value) => ({
+          value,
+          ...roleText(t, group.kind, value),
+        }))}
+        edit={
+          group.managed
+            ? {
+                roleLabel: (name) => t('memberRoleOf', { name }),
+                removeLabel: (name) => t('memberRemoveOne', { name }),
+                onRoleChange: (id, role) => {
+                  of(id, (member) => {
+                    onRoleChange(member, role)
+                  })
+                },
+                onRemove: (id) => {
+                  of(id, onRemove)
+                },
+              }
+            : undefined
+        }
+        empty={
+          <EmptyState
+            level={2}
+            icon="User"
+            title={t(members.length === 0 ? 'membersNone' : 'gridNoMatches')}
+          />
+        }
+      />
     </PageBody>
   )
 }
@@ -129,20 +128,21 @@ function MembersPage<Some extends Role>({
 }) {
   const t = useMessages()
   const { answer, noteOf, change, remove } = useMembers(group)
-  const [adding, setAdding] = useState<
-    Pick<FormDialogProps, 'open' | 'returnFocus'> & { readonly time: number }
-  >()
+  const [adding, setAdding] =
+    useState<Pick<FormDialogProps, 'open' | 'returnFocus'>>()
   const [question, setQuestion] = useState<Question<Some>>()
   // The text stays while the dialog fades out.
   const [answered, setAnswered] = useState<'no' | 'yes'>()
   function ask(next: Question<Some>) {
+    // The last one still fades out.
+    if (question && answered === 'yes') act(question)
     setQuestion(next)
     setAnswered(undefined)
   }
   function act({ member: { id }, role }: Question<Some>) {
-    if (role !== undefined) void change(id, role)
+    if (role !== undefined) change(id, role)
     // Without its member, this page would only say that it is gone.
-    else void remove(id, id === me ? onLeft : undefined)
+    else remove(id, id === me ? onLeft : undefined)
   }
   function questionText({ member: { id, name }, role }: Question<Some>) {
     const place = { name: group.name }
@@ -184,8 +184,6 @@ function MembersPage<Some extends Role>({
               onClick={({ currentTarget }) => {
                 setAdding({
                   open: true,
-                  // Each opening starts with an empty form.
-                  time: (adding?.time ?? 0) + 1,
                   returnFocus: { current: currentTarget },
                 })
               }}
@@ -206,7 +204,7 @@ function MembersPage<Some extends Role>({
               // Nobody gives up the rights by accident.
               if (member.id === me && member.role === 'admin')
                 ask({ member, role })
-              else void change(member.id, role)
+              else change(member.id, role)
             }}
             onRemove={(member) => {
               ask({ member })
@@ -216,12 +214,15 @@ function MembersPage<Some extends Role>({
       </PlacePage>
       {adding && (
         <AddMembersDialog
-          key={adding.time}
           group={group}
           open={adding.open}
           returnFocus={adding.returnFocus}
           onClose={() => {
             setAdding({ ...adding, open: false })
+          }}
+          // The next opening starts with an empty form.
+          onClosed={() => {
+            setAdding(undefined)
           }}
         />
       )}

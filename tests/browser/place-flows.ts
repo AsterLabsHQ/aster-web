@@ -17,6 +17,13 @@ async function createSpace(page: Page) {
   await page.keyboard.press('Enter')
   await expect(dialog).toContainText('Enter a name')
   await expect(name).toBeFocused()
+  // The next opening starts again.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New space')).toBeFocused()
+  await button(page, 'New space').click()
+  await expect(name).toBeFocused()
+  await expect(dialog).not.toContainText('Enter a name')
   await name.fill('  Operations  ')
   await button(dialog, 'Create').click()
 
@@ -70,6 +77,12 @@ async function createProject(page: Page) {
   await expect(name).toHaveValue('Nova')
   await expect(sampleData).toBeChecked()
 
+  // The list of projects cannot be read, and the new one is still there.
+  await page.route('/open/v1/projects', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 503, json: { code: '', message: '' } })
+      : route.fallback(),
+  )
   await button(dialog, 'Create').click()
   await expect(dialog).toHaveCount(0)
   await expect(heading(page)).toHaveAccessibleName('Nova')

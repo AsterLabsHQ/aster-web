@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n'
-import { useKept } from '@aster/platform'
-import { FormDialog, Input, type FormDialogProps } from '@aster/ui'
+import { useKept, useOnScreen } from '@aster/platform'
+import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import {
   spacesReading,
@@ -8,103 +8,82 @@ import {
   type Space,
   type SpacesApi,
 } from '../data/places'
-
-const maxNameLength = 120
+import { NameField, useName } from '../name-field'
 
 type NewSpaceProps = {
   readonly api: SpacesApi
-  readonly open: boolean
   readonly onClose: () => void
   readonly onCreated: (space: Space) => void
-} & Pick<FormDialogProps, 'returnFocus'>
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>
 
 export function NewSpaceDialog({
   api,
   open,
   onClose,
+  onClosed,
   onCreated,
   returnFocus,
 }: NewSpaceProps) {
   const t = useMessages()
   const spaces = useKept(spacesReading(api))
-  const [name, setName] = useState('')
-  const [tried, setTried] = useState(false)
-  const [focus, setFocus] = useState<object>()
-  const [request, setRequest] = useState<
-    'idle' | 'pending' | 'done' | { readonly refusal: string }
-  >('idle')
-  if (open && request === 'done') {
-    // Keep what was typed while the dialog fades out; the next opening starts empty.
-    setName('')
-    setTried(false)
-    setFocus(undefined)
-    setRequest('idle')
-  }
-  function validate(value: string) {
-    const trimmed = value.trim()
-    if (trimmed === '') return t('spaceNewNameRequired')
-    if (trimmed.length > maxNameLength)
-      return t('textMost', { most: maxNameLength })
-    return undefined
-  }
-  function refusalText(refusal: PlaceRefusal) {
-    switch (refusal) {
+  const isOnScreen = useOnScreen()
+  const [text, setText] = useState('')
+  const name = useName(text)
+  const [pending, setPending] = useState(false)
+  const [refusal, setRefusal] = useState<PlaceRefusal>()
+  function refusalText(reason: PlaceRefusal) {
+    switch (reason) {
       case 'forbidden':
         return t('spaceNewForbidden')
       case 'invalid':
         return t('recordInvalid')
       case 'gone':
-        return t('placeGone')
       case 'failed':
         return t('recordFailed')
     }
   }
-  async function submit() {
-    setTried(true)
-    if (validate(name) !== undefined) {
-      setFocus({})
-      return
-    }
-    setRequest('pending')
-    const result = await api.createSpace(name.trim())
+  async function create() {
+    setPending(true)
+    setRefusal(undefined)
+    const result = await api.createSpace(name.name)
     if (typeof result === 'string') {
-      setRequest({ refusal: refusalText(result) })
+      setRefusal(result)
+      setPending(false)
       return
     }
-    await spaces.refresh()
-    setRequest('done')
+    // The next page needs it, also when the list cannot be read right now.
+    spaces.change((all) => [
+      ...all.filter(({ id }) => id !== result.id),
+      result,
+    ])
+    void spaces.refresh()
+    if (!isOnScreen()) return
     onCreated(result)
     onClose()
   }
   return (
     <FormDialog
       open={open}
-      onOpenChange={() => {
-        if (typeof request === 'object') setRequest('idle')
-        onClose()
-      }}
+      onOpenChange={onClose}
+      onClosed={onClosed}
       returnFocus={returnFocus}
       title={t('spaceNew')}
       description={t('spaceNewDetail')}
       submitLabel={t('createSubmit')}
       cancelLabel={t('stepCancel')}
-      pending={request === 'pending' ? t('createPending') : undefined}
-      error={
-        request === 'pending' || typeof request !== 'object'
-          ? undefined
-          : request.refusal
-      }
+      pending={pending ? t('createPending') : undefined}
+      error={refusal && refusalText(refusal)}
       onSubmit={() => {
-        void submit()
+        if (name.check()) void create()
       }}
     >
-      <Input
-        label={t('spaceNewName')}
-        value={name}
-        disabled={request === 'pending'}
-        onChange={setName}
-        error={tried ? validate(name) : undefined}
-        focusRequest={focus}
+      <NameField
+        name={name}
+        disabled={pending}
+        onChange={(next) => {
+          setText(next)
+          setRefusal(undefined)
+        }}
       />
     </FormDialog>
   )

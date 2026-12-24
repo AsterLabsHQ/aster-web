@@ -185,9 +185,10 @@ type PageHeaderProps = {
 
 ## Space settings
 
-- **Ways in:** "Settings" appears below "Members" in `SpaceSidebar` only when the member has the `admin` role in the space. The page (`domains/spaces/src/settings`) loads on demand through `apps/web/src/settings.tsx`. Opening `/s/<space>/settings` without `admin` access shows an `EmptyState` stating that only space administrators can change settings.
-- **Fields:** Name (1–120 characters after trimming), space icon (`SpaceIconPicker` with the seven `SpaceIconKey` choices, empty string for default), base time zone (`SearchSelect` populated from `Intl.supportedValuesOf('timeZone')` plus `UTC`, keeping the current value if absent), and "Mark late nodes" (`Switch`, explaining that completed nodes finished after their planned date are marked using dates in the chosen time zone).
-- **Saving and conflicts:** The Save button stays disabled until a field changes, shows a busy indicator while locking all fields during the PUT request, displays a success toast and refreshes cached queries so the sidebar and switcher update immediately. On `409 stale_space_settings_revision`, settings reload from the server, locally edited fields stay intact, unedited fields adopt the latest values, and a conflict notice appears above the form without retrying automatically. Other refusals appear inline without discarding input.
+- "Settings" stands below "Members" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
+- The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
+- The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
+- After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
 
 ## Motion
 

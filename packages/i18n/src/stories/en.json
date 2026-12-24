@@ -702,6 +702,7 @@
   "textPlan": "Test plan",
   "textRefused": "This text was not saved. The server does not answer.",
   "textExample": "People export a view and find columns in the file that they had hidden.\n\n## What to do\n\n1. Leave hidden columns out of the file\n2. Say in the dialog how many are left out\n\n- [x] Headers in Excel\n- [ ] Hidden columns\n\n> Large files must not block the page.",
+  "memberListNobody": "Nobody here",
   "memberListLabel": "Space members",
   "memberListYou": "You",
   "memberListRoleAdmin": "Admin",

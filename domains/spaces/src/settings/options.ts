@@ -6,21 +6,26 @@ import { spaceIcons } from '../places'
 
 type Translate = ReturnType<typeof useMessages>
 
-const supportedZones = (() => {
-  const list = Intl.supportedValuesOf('timeZone')
-  return list.includes('UTC') ? list : ['UTC', ...list]
-})()
-
-export function timeZoneChoices(current: string): readonly Choice[] {
-  const zones =
-    current !== '' && !supportedZones.includes(current)
-      ? [current, ...supportedZones]
-      : supportedZones
-  return zones.map((id) => ({ kind: 'option', id, label: id }))
+// Such as "Asia/Shanghai (GMT+08:00)".
+function toZone(id: string): Choice {
+  const offset = new Intl.DateTimeFormat('en', {
+    timeZone: id,
+    timeZoneName: 'longOffset',
+  })
+    .formatToParts()
+    .find(({ type }) => type === 'timeZoneName')?.value
+  return { kind: 'option', id, label: `${id} (${offset ?? ''})` }
 }
-
-export function timeZoneChoice(id: string): Choice {
-  return { kind: 'option', id, label: id }
+const zones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])].map(
+  toZone,
+)
+export function timeZone(id: string) {
+  return zones.find((zone) => zone.id === id) ?? toZone(id)
+}
+// The server can know a zone that this browser does not list.
+export function timeZones(current: string) {
+  const known = zones.some(({ id }) => id === current)
+  return known ? zones : [timeZone(current), ...zones]
 }
 
 const iconLabelKey: Record<

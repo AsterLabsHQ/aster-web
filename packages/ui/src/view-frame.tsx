@@ -47,18 +47,6 @@ export function ViewFilter({ children }: { children: ReactNode }) {
 }
 
 // What a page shows below its header when the page itself scrolls.
-export function PageBody({
-  narrow,
-  children,
-}: {
-  narrow?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div
-      className={cn('flex flex-col gap-3 p-4', narrow === true && 'max-w-120')}
-    >
-      {children}
-    </div>
-  )
+export function PageBody({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-3 p-4">{children}</div>
 }

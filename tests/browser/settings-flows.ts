@@ -110,7 +110,7 @@ async function saveSettings(page: Page) {
   await page
     .getByRole('combobox', { name: 'Search time zones' })
     .fill('Shanghai')
-  await page.getByRole('option', { name: 'Asia/Shanghai', exact: true }).click()
+  await page.getByRole('option', { name: 'Asia/Shanghai (GMT+08:00)' }).click()
   await expect(save).toBeEnabled()
 
   await save.click()
@@ -147,7 +147,7 @@ async function conflictAndAccess(page: Page) {
   await expect(name).toHaveValue('Design', firstPage)
 
   await name.fill('Brand')
-  await save.click()
+  await name.press('Enter')
 
   await expect(main.getByRole('alert')).toHaveText(
     'Somebody else just changed the settings. Review them before saving again.',

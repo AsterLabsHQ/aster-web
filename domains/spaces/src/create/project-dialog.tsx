@@ -1,11 +1,10 @@
 import { useMessages } from '@aster/i18n'
-import { useAnswer, useKept } from '@aster/platform'
+import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
   Checkbox,
   EmptyState,
   FormDialog,
   FormSkeleton,
-  Input,
   RadioGroup,
   type FormDialogProps,
 } from '@aster/ui'
@@ -19,24 +18,24 @@ import {
   type Space,
   type SpacesApi,
 } from '../data/places'
+import { NameField, useName } from '../name-field'
 
-const maxNameLength = 120
 // Template ids are non-empty, so an empty string identifies a blank project.
 const blank = ''
 
 type NewProjectProps = {
   readonly api: SpacesApi
   readonly space: Space
-  readonly open: boolean
   readonly onClose: () => void
   readonly onCreated: (project: Project) => void
-} & Pick<FormDialogProps, 'returnFocus'>
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>
 
 export function NewProjectDialog({
   api,
   space,
   open,
   onClose,
+  onClosed,
   onCreated,
   returnFocus,
 }: NewProjectProps) {
@@ -52,26 +51,16 @@ export function NewProjectDialog({
       ),
   })
   const templates = answer.state === 'ready' ? answer.value : undefined
-  const [name, setName] = useState('')
-  const [tried, setTried] = useState(false)
-  const [focus, setFocus] = useState<object>()
+  const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
+  const [text, setText] = useState('')
+  const name = useName(text)
   const [choice, setChoice] = useState<string>()
   const [includeSampleData, setIncludeSampleData] = useState(false)
-  const [request, setRequest] = useState<
-    'idle' | 'pending' | 'done' | { readonly refusal: string }
-  >('idle')
+  const [pending, setPending] = useState(false)
+  const [refusal, setRefusal] = useState<PlaceRefusal>()
   // The same payload keeps its key, so retrying never creates two projects.
   const [sent, setSent] = useState<{ item: string; key: string }>()
-  if (open && request === 'done') {
-    // Keep what was typed while the dialog fades out; the next opening starts empty.
-    setName('')
-    setTried(false)
-    setFocus(undefined)
-    setChoice(undefined)
-    setIncludeSampleData(false)
-    setSent(undefined)
-    setRequest('idle')
-  }
   const selected =
     templates === undefined
       ? undefined
@@ -83,15 +72,8 @@ export function NewProjectDialog({
     selected !== undefined && selected !== blank
       ? templates?.find(({ id }) => id === selected)
       : undefined
-  function validate(value: string) {
-    const trimmed = value.trim()
-    if (trimmed === '') return t('projectNewNameRequired')
-    if (trimmed.length > maxNameLength)
-      return t('textMost', { most: maxNameLength })
-    return undefined
-  }
-  function refusalText(refusal: PlaceRefusal) {
-    switch (refusal) {
+  function refusalText(reason: PlaceRefusal) {
+    switch (reason) {
       case 'forbidden':
         return t('projectNewForbidden')
       case 'invalid':
@@ -102,15 +84,9 @@ export function NewProjectDialog({
         return t('recordFailed')
     }
   }
-  async function submit() {
-    setTried(true)
-    if (validate(name) !== undefined) {
-      setFocus({})
-      return
-    }
-    if (!templates) return
+  async function create() {
     const payload: NewProject = {
-      name: name.trim(),
+      name: name.name,
       spaceId: space.id,
       ...(chosen && {
         templateId: chosen.id,
@@ -124,47 +100,50 @@ export function NewProjectDialog({
     const content = JSON.stringify(payload)
     const key = sent?.item === content ? sent.key : api.newKey()
     setSent({ item: content, key })
-    setRequest('pending')
+    setPending(true)
+    setRefusal(undefined)
     const result = await api.createProject(key, payload)
     if (typeof result === 'string') {
-      setRequest({ refusal: refusalText(result) })
+      setRefusal(result)
+      // The form offered something that is not there any more.
+      if (result === 'forbidden' || result === 'gone') await refresh()
+      setPending(false)
       return
     }
-    await projects.refresh()
-    setRequest('done')
+    // The next page needs it, also when the list cannot be read right now.
+    projects.change((all) => [
+      ...all.filter(({ id }) => id !== result.id),
+      result,
+    ])
+    void projects.refresh()
+    if (!isOnScreen()) return
     onCreated(result)
     onClose()
   }
   return (
     <FormDialog
       open={open}
-      onOpenChange={() => {
-        if (typeof request === 'object') setRequest('idle')
-        onClose()
-      }}
+      onOpenChange={onClose}
+      onClosed={onClosed}
       returnFocus={returnFocus}
       title={t('projectNew')}
       description={t('projectNewDetail')}
       submitLabel={t('createSubmit')}
       cancelLabel={t('stepCancel')}
-      pending={request === 'pending' ? t('createPending') : undefined}
+      pending={pending ? t('createPending') : undefined}
       blocked={!templates}
-      error={
-        request === 'pending' || typeof request !== 'object'
-          ? undefined
-          : request.refusal
-      }
+      error={refusal && refusalText(refusal)}
       onSubmit={() => {
-        void submit()
+        if (name.check()) void create()
       }}
     >
-      <Input
-        label={t('projectNewName')}
-        value={name}
-        disabled={request === 'pending'}
-        onChange={setName}
-        error={tried ? validate(name) : undefined}
-        focusRequest={focus}
+      <NameField
+        name={name}
+        disabled={pending}
+        onChange={(next) => {
+          setText(next)
+          setRefusal(undefined)
+        }}
       />
       {answer.state === 'failed' ? (
         <EmptyState
@@ -179,8 +158,9 @@ export function NewProjectDialog({
             layout="cards"
             label={t('projectNewTemplate')}
             value={selected}
-            disabled={request === 'pending'}
+            disabled={pending}
             onValueChange={(next) => {
+              setRefusal(undefined)
               setChoice(next)
               setIncludeSampleData(false)
             }}
@@ -204,7 +184,7 @@ export function NewProjectDialog({
             <Checkbox
               label={t('projectNewSampleData')}
               checked={includeSampleData}
-              disabled={request === 'pending'}
+              disabled={pending}
               onCheckedChange={setIncludeSampleData}
             />
           )}

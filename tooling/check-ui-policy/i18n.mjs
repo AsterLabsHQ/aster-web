@@ -135,6 +135,7 @@ const closedProps = new Map([
     'domains/spaces/src/members/page.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
+  ['packages/ui/src/page-form.tsx', { 'DialogAction.variant': ['primary'] }],
   [
     'packages/ui/src/form-dialog.tsx',
     {

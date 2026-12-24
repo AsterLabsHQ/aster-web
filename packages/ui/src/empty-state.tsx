@@ -1,6 +1,6 @@
 import type { IconName } from '@aster/ui/icons'
 import { SectionTitle } from './block'
-import { Button } from './controls'
+import { Button, type ButtonProps } from './controls'
 import { Glyph } from './glyph'
 
 export type EmptyStateProps = {
@@ -14,7 +14,7 @@ export type EmptyStateProps = {
     | {
         readonly label: string
         readonly icon?: IconName
-        readonly onClick: () => void
+        readonly onClick: NonNullable<ButtonProps['onClick']>
         // Each new object brings the focus here.
         readonly focusRequest?: object | undefined
       }

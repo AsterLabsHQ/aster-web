@@ -145,7 +145,6 @@ export type ButtonProps = {
   trailingIcon?: IconName | undefined
   type?: 'button' | 'submit'
   disabled?: boolean
-  pending?: string | undefined
   onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   testId?: string | undefined
 }
@@ -205,36 +204,25 @@ export function Button({
   trailingIcon,
   type = 'button',
   disabled = false,
-  pending,
   onClick,
   testId,
 }: ButtonProps) {
   const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
-  const busy = pending !== undefined
   return (
     <BaseButton
       ref={target}
       type={type}
       className={button({ variant, size })}
-      disabled={disabled || busy}
-      focusableWhenDisabled={busy}
-      aria-busy={busy || undefined}
+      disabled={disabled}
       onClick={onClick}
       data-testid={testId}
     >
-      {busy ? (
-        <>
-          <SpinnerArc size="sm" />
-          <span>{pending}</span>
-        </>
-      ) : (
-        <ActionContent
-          label={children}
-          icon={icon}
-          trailingIcon={trailingIcon}
-          size={size}
-        />
-      )}
+      <ActionContent
+        label={children}
+        icon={icon}
+        trailingIcon={trailingIcon}
+        size={size}
+      />
     </BaseButton>
   )
 }

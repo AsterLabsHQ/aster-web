@@ -44,6 +44,7 @@ function EditableDemo() {
   return (
     <MemberList
       label={t('memberListLabel')}
+      empty={t('memberListNobody')}
       members={rows}
       roles={roles}
       edit={{
@@ -76,7 +77,12 @@ function ReadOnlyDemo() {
     { id: 'sam', name: t('avatarSam'), role: 'viewer' },
   ]
   return (
-    <MemberList label={t('memberListLabel')} members={rows} roles={roles} />
+    <MemberList
+      label={t('memberListLabel')}
+      empty={t('memberListNobody')}
+      members={rows}
+      roles={roles}
+    />
   )
 }
 
@@ -102,6 +108,7 @@ function SavingAndFailedDemo() {
   return (
     <MemberList
       label={t('memberListLabel')}
+      empty={t('memberListNobody')}
       members={rows}
       roles={roles}
       edit={{
@@ -148,6 +155,7 @@ function LongNamesNarrowDemo() {
   return (
     <MemberList
       label={t('memberListLabel')}
+      empty={t('memberListNobody')}
       members={rows}
       roles={roles}
       edit={{
@@ -183,6 +191,7 @@ function ExternalRemovalDemo() {
     <Stack className="gap-3">
       <MemberList
         label={t('memberListLabel')}
+        empty={t('memberListNobody')}
         members={rows}
         roles={roles}
         edit={{
@@ -269,11 +278,11 @@ export const Editable: Story = {
     await expect(mayaRemove).toHaveFocus()
     await userEvent.keyboard('{Enter}')
 
-    const list = canvas.getByRole('list', {
+    const nobody = canvas.getByRole('region', {
       name: zh ? '空间成员' : 'Space members',
     })
-    await expect(list).toHaveFocus()
-    await expect(canvas.queryAllByRole('listitem')).toHaveLength(0)
+    await expect(nobody).toHaveFocus()
+    await expect(nobody).toHaveTextContent(zh ? '没有人' : 'Nobody here')
   },
 }
 
