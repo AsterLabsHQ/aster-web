@@ -34,6 +34,7 @@ import {
   eventChoices,
   eventHasDetails,
   eventMessage,
+  namesOf,
   subjectOf,
 } from './events'
 
@@ -69,11 +70,9 @@ function AuditContent({
   const projectsAnswer = useProjects(places.api, space.id)
   const members = membersAnswer.state === 'ready' ? membersAnswer.value : []
   const projects = projectsAnswer.state === 'ready' ? projectsAnswer.value : []
-  const memberNames = new Map(members.map((member) => [member.id, member.name]))
+  const memberNames = namesOf(members)
   const memberName = (memberId: string) => memberNames.get(memberId)
-  const projectNames = new Map(
-    projects.map((project) => [project.id, project.name]),
-  )
+  const projectNames = namesOf(projects)
 
   const bounds = dateRangeToBounds(filter.start, filter.end)
   const query: SpaceAuditQuery = {

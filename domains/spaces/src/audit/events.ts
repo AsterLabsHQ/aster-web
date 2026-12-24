@@ -121,6 +121,12 @@ export function eventHasDetails(type: string): boolean {
   }
 }
 
+export function namesOf(
+  known: readonly { readonly id: string; readonly name: string }[],
+): ReadonlyMap<string, string> {
+  return new Map(known.map(({ id, name }) => [id, name]))
+}
+
 // Whom or what an entry is about, where this space knows the name.
 export function subjectOf(
   { resource }: SpaceAuditEntry,
