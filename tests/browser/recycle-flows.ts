@@ -40,14 +40,19 @@ async function serveRecycle(
   const pageSize = initial.pageSize ?? 20
   const role = initial.role ?? 'admin'
 
-  function paginate<Item>(items: Item[], cursor: string | null) {
-    const start = cursor === null ? 0 : Number(cursor)
-    const slice = items.slice(start, start + pageSize)
-    const next =
-      start + pageSize < items.length ? String(start + pageSize) : undefined
-    return next === undefined
-      ? { items: slice }
-      : { items: slice, nextCursor: next }
+  // The next page starts after an item, also when others left the list meanwhile.
+  function paginate<Item extends { deletedAt: string }>(
+    items: Item[],
+    cursor: string | null,
+  ) {
+    const left = items.filter(
+      ({ deletedAt }) => cursor === null || deletedAt < cursor,
+    )
+    const slice = left.slice(0, pageSize)
+    const last = slice.at(-1)
+    return left.length > pageSize && last
+      ? { items: slice, nextCursor: last.deletedAt }
+      : { items: slice }
   }
 
   await page.route('/open/v1/spaces', (route) =>
@@ -346,8 +351,7 @@ async function recycleProjectAndRestore(page: Page) {
   await expect(projectList.getByRole('listitem')).toContainText('Design')
 
   await button(projectList, 'Restore Apollo').click()
-  const nothing = main.getByRole('heading', { name: 'Recycle bin is empty' })
-  await expect(nothing).toBeFocused()
+  await expect(main.getByRole('region', { name: 'Projects' })).toBeFocused()
   const notice = page.getByRole('region', { name: 'Notifications' })
   await expect(notice).toContainText('Apollo restored')
   await notice.getByRole('button', { name: 'Open' }).click()
@@ -384,27 +388,38 @@ async function restoreTwoPagesByKeyboard(page: Page) {
       revision: 2,
       deletedAt: '2026-12-20T10:00:00Z',
     },
+    {
+      id: 'delta',
+      name: 'Delta',
+      revision: 2,
+      deletedAt: '2026-12-19T10:00:00Z',
+    },
   ]
-  await serveRecycle(page, { spaces: deletedSpaces, pageSize: 2 })
+  await serveRecycle(page, { spaces: deletedSpaces, pageSize: 1 })
   await page.goto('/recycle-bin', { waitUntil: 'commit' })
   const main = page.getByRole('main')
   const list = main.getByRole('list', { name: 'Spaces' })
-  await expect(list.getByRole('listitem')).toHaveCount(2, firstPage)
-  await button(main, 'Load more').click()
-  await expect(list.getByRole('listitem')).toHaveCount(3)
+  await expect(list.getByRole('listitem')).toHaveCount(1, firstPage)
 
-  const restoreAlpha = button(list, 'Restore Alpha')
-  await restoreAlpha.focus()
-  await expect(restoreAlpha).toBeFocused()
-  await page.keyboard.press('Enter')
-  const restoreBeta = button(list, 'Restore Beta')
-  await expect(list.getByRole('listitem')).toHaveCount(2)
-  await expect(restoreBeta).toBeFocused()
-
-  await page.keyboard.press('Enter')
-  const restoreGamma = button(list, 'Restore Gamma')
+  // The first page is empty now, but the bin is not.
+  await button(list, 'Restore Alpha').press('Enter')
+  await expect(main.getByRole('region', { name: 'Spaces' })).toBeFocused()
+  const more = button(main, 'Load more')
+  await more.press('Enter')
   await expect(list.getByRole('listitem')).toHaveCount(1)
-  await expect(restoreGamma).toBeFocused()
+  await expect(more).toBeFocused()
+  await more.press('Enter')
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await more.press('Enter')
+  await expect(list.getByRole('listitem')).toHaveCount(3)
+  await expect(more).toHaveCount(0)
+
+  await button(list, 'Restore Beta').press('Enter')
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(button(list, 'Restore Gamma')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(list.getByRole('listitem')).toHaveCount(1)
+  await expect(button(list, 'Restore Delta')).toBeFocused()
 }
 
 export const recycleFlows = [

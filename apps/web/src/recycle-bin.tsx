@@ -4,11 +4,14 @@ import {
   RecycleProjectDialog as ProjectRecycleDialog,
 } from '@aster/spaces/recycle-bin'
 import type { ConfirmDialogProps } from '@aster/ui'
+import { useState } from 'react'
+import { openRecycleBin } from './server/recycle-bin'
 import type { Surroundings } from './work'
 
 // Spaces and projects in the recycle bin, for their administrators.
 export function RecycleBinRoute({ places, api }: Surroundings) {
-  return <RecycleBinPage places={places} api={api.recycleBin} />
+  const [bin] = useState(() => openRecycleBin(api.server))
+  return <RecycleBinPage places={places} api={bin} />
 }
 
 export function RecycleProjectDialog({
@@ -23,10 +26,11 @@ export function RecycleProjectDialog({
   readonly project: Project
   readonly onClose: () => void
 } & Pick<ConfirmDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
+  const [bin] = useState(() => openRecycleBin(api.server))
   return (
     <ProjectRecycleDialog
       places={places}
-      api={api.recycleBin}
+      api={bin}
       project={project}
       open={open}
       returnFocus={returnFocus}

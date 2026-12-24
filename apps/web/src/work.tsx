@@ -1,7 +1,10 @@
 import { useVisit } from '@aster/search'
 import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
+import { useState } from 'react'
 import type { Api } from './composition'
+import { openRecords } from './server/records'
+import { openSearch } from './server/search'
 
 export type Surroundings = {
   readonly places: Places
@@ -17,7 +20,9 @@ export function WorkDrawer({
   opened,
 }: Surroundings & { opened: OpenedWork }) {
   const { place } = opened
-  useVisit(api.search, opened.open ? place : undefined)
+  const [records] = useState(() => openRecords(api.server))
+  const [search] = useState(() => openSearch(api.server))
+  useVisit(search, opened.open ? place : undefined)
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
   // People also work in the projects of other spaces.
@@ -30,7 +35,7 @@ export function WorkDrawer({
   return (
     <RecordDrawer
       open={opened.open}
-      api={api.records}
+      api={records}
       me={me}
       place={place}
       space={space?.name}

@@ -1,5 +1,5 @@
 import { useLocale, useMessages } from '@aster/i18n'
-import { usePages, useQueue, useRefresh } from '@aster/platform'
+import { useOnScreen, usePages, useQueue } from '@aster/platform'
 import {
   ActionList,
   Button,
@@ -8,7 +8,6 @@ import {
   PageHeader,
   PlaceSkeleton,
   SpaceIcon,
-  useToast,
   type ActionRow,
 } from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
@@ -25,14 +24,18 @@ import {
 } from '../data/recycle-bin'
 import { spaceIcon, type Places } from '../places'
 import { recycleRefusalText } from '../recycle-texts'
+import { useRecycled } from '../use-recycled'
 
 type Note = { readonly pending?: string; readonly error?: string }
 
 function SectionBody({
   state,
+  failure,
   onRetry,
   children,
 }: {
+  // Says which of the two lists is missing.
+  readonly failure: string
   readonly state: 'loading' | 'failed' | 'ready'
   readonly onRetry?: (() => void) | undefined
   readonly children: ReactNode
@@ -44,7 +47,7 @@ function SectionBody({
       <EmptyState
         level={2}
         icon="CircleAlert"
-        title={t('placesFailed')}
+        title={failure}
         description={t('invitationFailedDetail')}
         action={
           onRetry ? { label: t('drawerRetry'), onClick: onRetry } : undefined
@@ -68,7 +71,12 @@ function MoreButton({
   const t = useMessages()
   return (
     more && (
-      <Button variant="ghost" disabled={more.busy} onClick={more.onLoad}>
+      <Button
+        variant="ghost"
+        disabled={more.busy}
+        keepsFocus
+        onClick={more.onLoad}
+      >
         {more.failed ? t('inboxMoreFailed') : t('inboxMore')}
       </Button>
     )
@@ -84,9 +92,9 @@ export function RecycleBinPage({
 }) {
   const t = useMessages()
   const locale = useLocale()
-  const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
   const enqueue = useQueue()
-  const { show } = useToast()
+  const { announceRestored, announceRefused } = useRecycled(places.api)
   const title = t('recycleBin')
   const { onTitle, sidebarButton } = places
   useLayoutEffect(() => {
@@ -102,7 +110,8 @@ export function RecycleBinPage({
   const [projectNotes, setProjectNotes] = useState<ReadonlyMap<string, Note>>(
     new Map(),
   )
-  const [emptyFocus, setEmptyFocus] = useState<object>()
+  // Both lists stay after that, so the focus stays where the last row was.
+  const [restored, setRestored] = useState(false)
 
   const dateFormatter = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -129,6 +138,7 @@ export function RecycleBinPage({
       readonly change: (
         update: (page: BinPage<Item>, index: number) => BinPage<Item>,
       ) => void
+      readonly refresh: () => Promise<void>
     },
     send: () => Promise<Item | RecycleRefusal>,
     open: (restored: Item) => void,
@@ -138,30 +148,19 @@ export function RecycleBinPage({
       const result = await send()
       if (typeof result === 'string') {
         updateNotes(setNote, item.id, { error: recycleRefusalText(t, result) })
+        if (!isOnScreen()) announceRefused(item.name, result)
         if (result === 'stale' || result === 'gone' || result === 'forbidden')
-          void refresh()
+          void pages.refresh()
         return
       }
+      setRestored(true)
       pages.change((page) => ({
         ...page,
         items: page.items.filter((one) => one.id !== item.id),
       }))
       updateNotes(setNote, item.id, undefined)
-      const remaining =
-        spacesPages.get().reduce((n, p) => n + p.items.length, 0) +
-        projectsPages.get().reduce((n, p) => n + p.items.length, 0)
-      if (remaining === 0) setEmptyFocus({})
-      void refresh()
-      show({
-        tone: 'success',
-        title: t('recycleRestored', { name: result.name }),
-        action: {
-          label: t('createOpen'),
-          onSelect: () => {
-            open(result)
-          },
-        },
-      })
+      // The next one does not wait for the lists.
+      void announceRestored(result, open)
     })
   }
 
@@ -177,7 +176,10 @@ export function RecycleBinPage({
   const bothLoading =
     spacesPages.answer.state === 'loading' &&
     projectsPages.answer.state === 'loading'
-  const bothEmpty =
+  const nothing =
+    !restored &&
+    !spacesPages.more &&
+    !projectsPages.more &&
     spacesPages.answer.state === 'ready' &&
     projectsPages.answer.state === 'ready' &&
     spaceItems.length === 0 &&
@@ -246,19 +248,19 @@ export function RecycleBinPage({
       <PageHeader title={title} sidebarButton={sidebarButton} />
       {bothLoading ? (
         <PlaceSkeleton label={t('placesLoading')} />
-      ) : bothEmpty ? (
+      ) : nothing ? (
         <EmptyState
           level={2}
           icon="RefreshCw"
           title={t('recycleEmpty')}
           description={t('recycleEmptyDetail')}
-          focusRequest={emptyFocus}
         />
       ) : (
         <PageBody>
           <div className="flex flex-col gap-6">
             <SectionBody
               state={spacesPages.answer.state}
+              failure={t('recycleSpacesFailed')}
               onRetry={
                 spacesPages.answer.state === 'failed'
                   ? spacesPages.answer.onRetry
@@ -275,6 +277,7 @@ export function RecycleBinPage({
             </SectionBody>
             <SectionBody
               state={projectsPages.answer.state}
+              failure={t('recycleProjectsFailed')}
               onRetry={
                 projectsPages.answer.state === 'failed'
                   ? projectsPages.answer.onRetry

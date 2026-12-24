@@ -1,7 +1,8 @@
 import { InboxPage } from '@aster/inbox'
 import { useAllProjects, useSpaces } from '@aster/spaces'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { part } from './part'
+import { openInbox } from './server/inbox'
 import type { Surroundings } from './work'
 
 // The messages need no reader of Markdown, so the item loads by itself.
@@ -18,6 +19,7 @@ export function InboxRoute({ places, api, me }: Surroundings) {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
   }, [])
+  const [inbox] = useState(() => openInbox(api.server, api.unread))
   const spaces = useSpaces(places.api)
   const projects = useAllProjects(places.api)
   function projectOf(projectId: string) {
@@ -27,7 +29,7 @@ export function InboxRoute({ places, api, me }: Surroundings) {
   }
   return (
     <InboxPage
-      api={api.inbox}
+      api={inbox}
       onTitle={places.onTitle}
       names={{
         project: (projectId) => projectOf(projectId)?.name,

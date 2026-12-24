@@ -23,7 +23,7 @@ The nearest scoped `AGENTS.md` for the files you change applies on top of this o
 
 ## Layout and dependency direction
 
-Read [the architecture](docs/architecture.md). The web composition root injects capabilities. Domains never import each other. The matrix lives in `tooling/deps/`. Only identity has a session boundary today. Add product packages together with their implementations.
+Read [the architecture](docs/architecture.md). The web composition root injects capabilities. A page that loads on demand opens its own calls from `apps/web/src/server/`. Domains never import each other. The matrix lives in `tooling/deps/`. Only identity has a session boundary today. Add product packages together with their implementations.
 
 ## Commands
 

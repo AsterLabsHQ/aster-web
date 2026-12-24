@@ -7,10 +7,16 @@ import {
   type Reading,
 } from '@aster/platform'
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { InboxApi, Notification, NotificationPage, Seen } from './api'
+import type {
+  InboxApi,
+  Notification,
+  NotificationPage,
+  Seen,
+  UnreadApi,
+} from './api'
 
 const pages = 'inbox'
-function unreadReading(api: InboxApi): Reading<number> {
+function unreadReading(api: UnreadApi): Reading<number> {
   return {
     kind: 'metadata',
     name: [pages, 'unread'],
@@ -22,7 +28,7 @@ const same = (count: number) => count
 
 // How many messages wait, for as long as the member is here. `undefined`: nobody
 // knows yet.
-export function useUnread(api: InboxApi) {
+export function useUnread(api: UnreadApi) {
   const answer = useAnswer({
     ...unreadReading(api),
     every: 60_000,

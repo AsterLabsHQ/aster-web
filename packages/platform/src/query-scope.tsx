@@ -139,6 +139,15 @@ export function useRefresh() {
   return () => client.invalidateQueries()
 }
 
+// Drops what is not on the screen. The page that shows it next waits for a new answer
+// instead of showing one that is known to be wrong.
+export function useForget() {
+  const { client } = useScope()
+  return () => {
+    client.removeQueries({ type: 'inactive' })
+  }
+}
+
 type Page = { readonly nextCursor?: string }
 
 // A list that the server gives in pages, the newest first.
