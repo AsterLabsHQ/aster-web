@@ -26,7 +26,7 @@ export function recordReading(
   }
 }
 
-function useRefusals() {
+export function useRefusals() {
   const t = useMessages()
   return (refusal: RecordRefusal) => {
     switch (refusal) {
@@ -106,10 +106,14 @@ export function useRecordChanges(
   return { waiting, save }
 }
 
+export function historyName({ projectId, recordId }: RecordPlace) {
+  return ['history', projectId, recordId]
+}
+
 export function useRecordHistory(api: RecordsApi, place: RecordPlace) {
   return usePages({
     kind: 'detail',
-    name: ['history', place.projectId, place.recordId],
+    name: historyName(place),
     staleTime: 0,
     read: (cursor, signal) => api.listHistory(place, cursor, signal),
   })

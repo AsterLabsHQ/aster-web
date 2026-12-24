@@ -461,6 +461,7 @@
   "recordCommentsNone": "No comments yet",
   "recordCommentsFailed": "Couldn’t load the comments",
   "recordCommentNotSent": "Couldn’t save the comment",
+  "itemsNoStep": "The workflow doesn’t allow this status for “{{title}}”",
   "itemsBothDates": "Choose a start and an end",
   "recordCommentSending": "Sending…",
   "recordCommentUnsent": "Not sent",

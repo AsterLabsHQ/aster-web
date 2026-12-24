@@ -1424,6 +1424,70 @@ export interface components {
       workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    RecordBatchFieldError: {
+      code: string
+      fieldId?: components['schemas']['Id']
+      message: string
+      /** @enum {string} */
+      property?: 'title' | 'assignees' | 'schedule'
+    }
+    RecordBatchTransitionInput: {
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['RecordBatchTransitionItem'][]
+      /** @description Also moves the items, in the order given here, to this place in the project's saved order. The status and the order change together or not at all. */
+      placement?: components['schemas']['RecordPlacement']
+      previewHash?: string
+    }
+    RecordBatchTransitionItem: {
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+      status: components['schemas']['RecordStatus']
+      /** @description Field values for this item's pinned transition form. */
+      transitionValues?: Record<
+        string,
+        components['schemas']['NullableFieldValue']
+      >
+    }
+    RecordBatchUpdateInput: {
+      /** @description Replace assignees on each record. An empty array clears assignees. Applications may not change assignees. */
+      assigneeIds?: components['schemas']['Id'][]
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each record ID may occur only once. */
+      items: components['schemas']['RecordBatchUpdateItem'][]
+      previewHash?: string
+      /** @description Replace the schedule on each record. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description Shared field assignments. A null field value clears an optional field. Attachment updates can only clear existing attachments. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchUpdateItem: {
+      /** @description Replace the assignees. An empty array clears them. Applications may not change assignees. */
+      assigneeIds?: components['schemas']['Id'][]
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+      /** @description Replace the schedule. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description 1 to 200 characters after trimming. The preview reports an invalid title on this item. */
+      title?: string
+      /** @description Field assignments of this item. A null field value clears an optional field. Attachment updates can only clear existing attachments. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchUpdatePreview: {
+      canApply: boolean
+      configRevision: components['schemas']['Revision']
+      items: {
+        allowed: boolean
+        code?: string
+        /** @description The rejected changes of this item that fail on their own. Absent when the item is rejected as a whole, for example because it changed or is not writable, or when only a combination of changes fails. */
+        fieldErrors?: components['schemas']['RecordBatchFieldError'][]
+        id: components['schemas']['WorkItemId']
+        message?: string
+        /** @description Present when an allowed status transition will archive the work item on entry. */
+        willArchive?: boolean
+      }[]
+      previewHash?: string
+    }
     /** @description Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory. */
     RecordBusinessLineCreateForm: {
       /** @enum {string} */
@@ -1670,6 +1734,11 @@ export interface components {
     RecordHistoryReviewOpinion: {
       comment?: string
       conclusionId: components['schemas']['Id']
+    }
+    /** @description A place next to another work item in the project's saved order. The order covers all items of the project, so the anchor can be in another status or outside the current filter. */
+    RecordPlacement: {
+      afterId?: components['schemas']['WorkItemId']
+      beforeId?: components['schemas']['WorkItemId']
     }
     /**
      * @description One sort key: a custom field or a built-in property. Custom fields need one
@@ -2174,6 +2243,14 @@ export interface components {
       projectEditors: boolean
       /** @description Allow members assigned any of these roles on the record. The roles must be bound to the type. */
       roleIds?: components['schemas']['Id'][]
+    }
+    WorkItemBatchItem: {
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+    }
+    WorkItemBatchResult: {
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemBatchItem'][]
     }
     /**
      * Format: uuid
@@ -2811,6 +2888,144 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchTransition: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch and receive its original result if still authorized. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchTransitionInput']
+      }
+    }
+    responses: {
+      /** @description Resulting revisions for the selected items. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkItemBatchResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or item revision, an idempotency conflict, or a transition conflict. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchTransition: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchTransitionInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions, archive-on-enter effects when applicable, and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchUpdate: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch without applying it again. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchUpdateInput']
+      }
+    }
+    responses: {
+      /** @description Committed revisions of the selected records. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkItemBatchResult']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchUpdate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchUpdateInput']
+      }
+    }
+    responses: {
+      /** @description Per-record decisions and a confirmation digest when every record passed. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
       default: components['responses']['Error']
     }
   }

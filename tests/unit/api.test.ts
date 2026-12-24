@@ -81,6 +81,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const saved = { id: recordId, revision: record.revision }
+const allowed = {
+  configRevision: 1,
+  canApply: true,
+  previewHash: 'a'.repeat(64),
+  items: [{ id: recordId, allowed: true }],
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
@@ -94,6 +101,14 @@ const answers = new Map<string, unknown>([
     { project, role: 'editor', types, modules, views: [] },
   ],
   ['listProjectMembers', { items: members }],
+  [
+    'queryRecords',
+    { configRevision: 1, items: [{ ...record, canEdit: true }], total: 1 },
+  ],
+  ['previewRecordBatchUpdate', allowed],
+  ['applyRecordBatchUpdate', { configRevision: 1, items: [saved] }],
+  ['previewRecordBatchTransition', allowed],
+  ['applyRecordBatchTransition', { configRevision: 1, items: [saved] }],
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
@@ -199,6 +214,28 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.listMembers('apollo', signal)).toEqual(
     members.map(({ id, name }) => ({ id, name })),
   )
+  const list = await api.queryRecords(
+    'apollo',
+    {
+      typeIds: ['story'],
+      search: 'plan',
+      filter: {
+        any: [
+          { fieldId: 'area', operator: 'any_of', value: ['web'] },
+          { all: [{ fieldId: 'goal', operator: 'is_empty' }] },
+        ],
+      },
+      fieldSorts: [{ property: 'title', direction: 'asc' }],
+      offset: 100,
+      limit: 100,
+      includeTotal: true,
+    },
+    signal,
+  )
+  expect(list).toMatchObject({
+    items: [{ id: recordId, canEdit: true }],
+    total: 1,
+  })
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,
@@ -209,6 +246,19 @@ it('sends every listed operation as the contract describes it', async () => {
   )
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
+  const batch = { expectedConfigRevision: 1 }
+  expect(
+    await api.changeRecords('apollo', 'key', {
+      ...batch,
+      items: [{ ...saved, title: 'New', values: { effort: null } }],
+    }),
+  ).toEqual({ changed: [saved] })
+  expect(
+    await api.moveRecords('apollo', 'key', {
+      ...batch,
+      items: [{ ...saved, status: 'doing' }],
+    }),
+  ).toEqual({ changed: [saved] })
   expect(await api.listHistory(place, 'a+b', signal)).toMatchObject({
     items: history.map(({ id }) => ({ id })),
     nextCursor: 'next',

@@ -1,5 +1,9 @@
 import { ProjectGate, moduleIcon, type Places } from '@aster/spaces'
-import { RecordPage, type RecordsApi } from '@aster/work-items'
+import {
+  RecordPage,
+  type RecordType,
+  type RecordsApi,
+} from '@aster/work-items'
 
 // The page of one work item, with the part of its project that it needs.
 export function RecordRoute({
@@ -10,7 +14,7 @@ export function RecordRoute({
   projectId,
   recordId,
 }: {
-  places: Places
+  places: Places<RecordType>
   records: RecordsApi
   me: string
   spaceId: string

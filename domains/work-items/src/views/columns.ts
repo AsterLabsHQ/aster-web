@@ -9,7 +9,7 @@ import { formatCalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
 import { isFormatted, toTag, useFieldTexts } from '../field-kinds'
-import { rangeFields } from '../fields'
+import { rangeFields, useViewFields } from '../fields'
 import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField } from '../types'
 import { datesOf, flagOf, idsOf, textOf } from '../values'
@@ -53,6 +53,9 @@ export function useColumns({
   const { flags, amount, validate } = useFieldTexts()
   const { statuses, fields, roles, people } = schema
   const personOf = usePersonOf(people)
+  const sortable = new Set(
+    useViewFields(schema).flatMap(({ id, sortable }) => (sortable ? [id] : [])),
+  )
   const names = useNames()
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
   const [primary] = query.sort
@@ -73,8 +76,8 @@ export function useColumns({
     id: string,
     header: string,
     width: number,
-    // Without it nobody can sort by the column.
-    sorted: string | undefined,
+    // The field of a query that sorts by the column.
+    sorted: string,
     rest: Content,
   ): Column {
     const shape = {
@@ -85,7 +88,7 @@ export function useColumns({
       minWidth: 96,
       maxWidth: 560,
     }
-    if (sorted === undefined) return shape
+    if (!sortable.has(sorted)) return shape
     const direction =
       primary?.fieldId === sorted ? primary.direction : undefined
     return {
@@ -299,7 +302,7 @@ export function useColumns({
         id,
         name,
         widthOf(field),
-        type.kind === 'tags' ? undefined : sorted,
+        sorted,
         readOnly === true || !edit ? shown : { ...shown, edit },
       ),
     ]

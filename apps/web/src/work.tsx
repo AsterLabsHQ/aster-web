@@ -1,9 +1,13 @@
 import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
-import { RecordDrawer, type OpenedWork } from '@aster/work-items'
+import {
+  RecordDrawer,
+  type OpenedWork,
+  type RecordType,
+} from '@aster/work-items'
 import type { Api } from './composition'
 
 export type Surroundings = {
-  readonly places: Places
+  readonly places: Places<RecordType>
   readonly api: Api
   readonly me: string
   readonly spaceId: string

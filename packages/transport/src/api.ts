@@ -230,6 +230,7 @@ const recordRow: z.ZodMiniType<
   revision: recordRevision,
 })
 const recordPage = z.object({
+  configRevision: z.int(),
   items: z.array(recordRow),
   total: z.exactOptional(count),
   position: z.exactOptional(count),
@@ -435,6 +436,14 @@ const recordQuery: z.ZodMiniType<
   positionOf: z.exactOptional(recordId),
 })
 
+const schedule = z.strictObject({
+  startDate: z.exactOptional(z.iso.date()),
+  dueDate: z.exactOptional(z.iso.date()),
+  estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
+})
+const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
+const changedValues = z.record(id, z.nullable(fieldValue))
+const owners = z.array(id).check(z.maxLength(50))
 const recordChange: z.ZodMiniType<
   Pick<
     Body<'updateRecord'>,
@@ -448,18 +457,61 @@ const recordChange: z.ZodMiniType<
   >
 > = z.strictObject({
   revision: recordRevision,
-  title: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  title: z.exactOptional(changedTitle),
   status: z.exactOptional(id),
-  values: z.exactOptional(z.record(id, z.nullable(fieldValue))),
-  transitionValues: z.exactOptional(z.record(id, z.nullable(fieldValue))),
-  schedule: z.exactOptional(
-    z.strictObject({
-      startDate: z.exactOptional(z.iso.date()),
-      dueDate: z.exactOptional(z.iso.date()),
-      estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
+  values: z.exactOptional(changedValues),
+  transitionValues: z.exactOptional(changedValues),
+  schedule: z.exactOptional(schedule),
+  assigneeIds: z.exactOptional(owners),
+})
+
+// Several items change together or not at all. The server first says whether they can.
+const previewHash = z.exactOptional(z.string().check(z.regex(/^[0-9a-f]{64}$/)))
+const batch = { expectedConfigRevision: z.int(), previewHash }
+type Batch<Item> = {
+  expectedConfigRevision: number
+  previewHash?: string
+  items: Item[]
+}
+const recordUpdates: z.ZodMiniType<Batch<Schemas['RecordBatchUpdateItem']>> =
+  z.strictObject({
+    ...batch,
+    items: z
+      .array(
+        z.strictObject({
+          id: recordId,
+          revision: recordRevision,
+          title: z.exactOptional(changedTitle),
+          values: z.exactOptional(changedValues),
+          schedule: z.exactOptional(schedule),
+          assigneeIds: z.exactOptional(owners),
+        }),
+      )
+      .check(z.minLength(1), z.maxLength(500)),
+  })
+const recordTransitions: z.ZodMiniType<
+  Batch<
+    Pick<Schemas['RecordBatchTransitionItem'], 'id' | 'revision' | 'status'>
+  >
+> = z.strictObject({
+  ...batch,
+  items: z
+    .array(
+      z.strictObject({ id: recordId, revision: recordRevision, status: id }),
+    )
+    .check(z.minLength(1), z.maxLength(50)),
+})
+const batchPreview = z.object({
+  previewHash,
+  items: z.array(
+    z.object({
+      allowed: z.boolean(),
+      code: z.exactOptional(z.string()),
     }),
   ),
-  assigneeIds: z.exactOptional(z.array(id).check(z.maxLength(50))),
+})
+const batchResult = z.object({
+  items: z.array(z.object({ id: recordId, revision: recordRevision })),
 })
 const commentText = {
   body: z.string().check(z.trim(), z.minLength(1)),
@@ -531,7 +583,13 @@ const send = (
 
 const session = '/open/v1/auth/session'
 const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
+const batchPath = '/open/v1/projects/{projectId}/records/batch-'
 const conflicts = { stale_revision: 'diff' } as const
+const together = (action: string, schema: z.ZodMiniType): Operation => ({
+  ...send('POST', batchPath + action, schema),
+  preconditions: ['expectedConfigRevision'],
+  conflicts,
+})
 const registry = new Map<keyof operations, Operation>([
   ['getMemberSession', read(session)],
   [
@@ -595,6 +653,19 @@ const registry = new Map<keyof operations, Operation>([
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
   ['getRecord', read(recordPath)],
   ['getRecordDetailForm', read(recordPath + '/detail-form')],
+  ['previewRecordBatchUpdate', together('update:preview', recordUpdates)],
+  [
+    'applyRecordBatchUpdate',
+    { ...together('update:apply', recordUpdates), idempotency: true },
+  ],
+  [
+    'previewRecordBatchTransition',
+    together('transition:preview', recordTransitions),
+  ],
+  [
+    'applyRecordBatchTransition',
+    { ...together('transition:apply', recordTransitions), idempotency: true },
+  ],
   [
     'updateRecord',
     {
@@ -635,6 +706,29 @@ type RecordParams = { projectId: string; recordId: string }
 export function createApi() {
   let csrf: string | undefined
   const request = createTransport(registry, () => csrf)
+  // Nothing changes when the server refuses one of the items.
+  async function changeTogether<Item>(
+    [preview, apply]: readonly [keyof operations, keyof operations],
+    projectId: string,
+    idempotencyKey: string,
+    batch: { expectedConfigRevision: number; items: Item[] },
+  ) {
+    const params = { projectId }
+    const checked = await request(preview, { params, body: batch })
+    const { previewHash, items } = batchPreview.parse(checked.value)
+    if (previewHash === undefined)
+      return {
+        refused: items.flatMap(({ allowed, code }) =>
+          allowed ? [] : [code ?? 'refused'],
+        ),
+      }
+    const { value } = await request(apply, {
+      params,
+      idempotencyKey,
+      body: { ...batch, previewHash },
+    })
+    return { changed: batchResult.parse(value).items }
+  }
   return {
     // `null`: nobody is signed in.
     readSession: async (signal: Cancellation) => {
@@ -736,6 +830,30 @@ export function createApi() {
       const { value } = await request('updateRecord', { params, body })
       return record.parse(value)
     },
+    changeRecords: (
+      projectId: string,
+      key: string,
+      batch: Batch<Schemas['RecordBatchUpdateItem']>,
+    ) =>
+      changeTogether(
+        ['previewRecordBatchUpdate', 'applyRecordBatchUpdate'],
+        projectId,
+        key,
+        batch,
+      ),
+    moveRecords: (
+      projectId: string,
+      key: string,
+      batch: Batch<
+        Pick<Schemas['RecordBatchTransitionItem'], 'id' | 'revision' | 'status'>
+      >,
+    ) =>
+      changeTogether(
+        ['previewRecordBatchTransition', 'applyRecordBatchTransition'],
+        projectId,
+        key,
+        batch,
+      ),
     listHistory: async (
       params: RecordParams,
       cursor: string | undefined,

@@ -8,7 +8,13 @@ import {
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { SpacesApi } from '@aster/spaces'
-import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
+import type {
+  RecordQuestion,
+  RecordRefusal,
+  RecordType,
+  RecordsApi,
+  WorkloadApi,
+} from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
 
@@ -129,7 +135,7 @@ async function orNull<Value>(answer: Promise<Value>) {
 function createSpacesApi(
   api: ReturnType<typeof createApi>,
   guard: Guard,
-): SpacesApi {
+): SpacesApi<RecordType> {
   return {
     listSpaces: (signal) => guard(api.listSpaces(signal)),
     listProjects: (signal) => guard(api.listProjects(signal)),
@@ -139,6 +145,21 @@ function createSpacesApi(
 }
 
 const incomplete = new Set(['required_field', 'transition_required_field'])
+// The reason of the server for one of several items.
+function itemRefusal(code: string): RecordRefusal {
+  if (incomplete.has(code)) return 'incomplete'
+  switch (code) {
+    case 'stale_revision':
+      return 'stale'
+    case 'record_archived':
+    case 'not_found':
+      return 'gone'
+    case 'forbidden':
+      return 'forbidden'
+    default:
+      return 'invalid'
+  }
+}
 function recordRefusal(error: unknown): RecordRefusal {
   if (!(error instanceof HttpError))
     // The contract does not allow it, so it was not even sent.
@@ -171,7 +192,43 @@ function createRecordsApi(
       return recordRefusal(error)
     }
   }
+  // The answer in the words of the server.
+  function recordQuery({ typeId, search, filter, sorts }: RecordQuestion) {
+    return {
+      typeIds: [typeId],
+      ...(search !== '' && { search }),
+      ...(filter && { filter }),
+      ...(sorts.length > 0 && { fieldSorts: sorts }),
+    }
+  }
   return {
+    members: (projectId, signal) => guard(api.listMembers(projectId, signal)),
+    query: async (question, window, signal) => {
+      const { items, total, configRevision } = await guard(
+        api.queryRecords(
+          question.projectId,
+          { ...recordQuery(question), ...window, includeTotal: true },
+          signal,
+        ),
+      )
+      if (total === undefined) throw new Error('RECORDS_TOTAL')
+      return { items, total, configRevision }
+    },
+    locate: async (question, recordId, signal) => {
+      const { position } = await guard(
+        api.queryRecords(
+          question.projectId,
+          {
+            ...recordQuery(question),
+            limit: 1,
+            includeTotal: false,
+            positionOf: recordId,
+          },
+          signal,
+        ),
+      )
+      return position ?? null
+    },
     read: (place, signal) =>
       orNull(
         guard(
@@ -188,6 +245,29 @@ function createRecordsApi(
       ),
     change: (place, revision, change) =>
       settled(api.changeRecord(place, { ...change, revision })),
+    changeAll: async (projectId, configRevision, edits) => {
+      const batch = { expectedConfigRevision: configRevision }
+      const moved = edits.flatMap(({ recordId: id, revision, change }) =>
+        change.status === undefined
+          ? []
+          : [{ id, revision, status: change.status }],
+      )
+      // The server moves items on their own, apart from all other changes.
+      if (moved.length > 0 && moved.length < edits.length) return 'invalid'
+      const answer = await settled(
+        moved.length > 0
+          ? api.moveRecords(projectId, newKey(), { ...batch, items: moved })
+          : api.changeRecords(projectId, newKey(), {
+              ...batch,
+              items: edits.map(({ recordId: id, revision, change }) => {
+                const { status: _, ...rest } = change
+                return { id, revision, ...rest }
+              }),
+            }),
+      )
+      if (typeof answer === 'string') return answer
+      return answer.changed ?? itemRefusal(answer.refused[0] ?? '')
+    },
     listHistory: (place, cursor, signal) =>
       guard(api.listHistory(place, cursor, signal)),
     listComments: (place, cursor, signal) =>
@@ -243,7 +323,7 @@ function createWorkloadApi(
 }
 
 export type Api = {
-  readonly spaces: SpacesApi
+  readonly spaces: SpacesApi<RecordType>
   readonly records: RecordsApi
   readonly workload: WorkloadApi
 }

@@ -7,6 +7,7 @@ import {
   SpacesPage,
   type Places,
 } from '@aster/spaces'
+import type { RecordType } from '@aster/work-items'
 import {
   AccountMenu,
   AppRail,
@@ -22,7 +23,14 @@ import {
   useToast,
   type NavTarget,
 } from '@aster/ui'
-import { Outlet, useMatch, useParams, useRouter } from '@tanstack/react-router'
+import {
+  Outlet,
+  useMatch,
+  useNavigate,
+  useParams,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router'
 import {
   Suspense,
   createContext,
@@ -56,7 +64,18 @@ function schedulePart() {
 }
 let ScheduleRoute = schedulePart()
 
+function listPart() {
+  return part(
+    async () => (await import('./list')).ListRoute,
+    () => {
+      ListRoute = listPart()
+    },
+  )
+}
+let ListRoute = listPart()
+
 const schedule = '/member/s/$spaceId/schedule'
+const module = '/member/s/$spaceId/p/$projectId/m/$moduleId'
 
 export type FrameProps = {
   api: Api
@@ -67,7 +86,7 @@ export type FrameProps = {
 }
 
 type Surroundings = {
-  readonly places: Places
+  readonly places: Places<RecordType>
   readonly api: Api
   readonly me: string
 }
@@ -98,6 +117,13 @@ function useLinks(onFollowed: () => void): Places['links'] {
         router.buildLocation({
           to: '/s/$spaceId/p/$projectId',
           params: { spaceId, projectId },
+        }),
+      ),
+    module: (spaceId, projectId, moduleId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/m/$moduleId',
+          params: { spaceId, projectId, moduleId },
         }),
       ),
     record: (spaceId, projectId, recordId) =>
@@ -182,10 +208,17 @@ export function Frame({
   onSignOut,
 }: FrameProps) {
   const t = useMessages()
-  const { spaceId, projectId, recordId } = useParams({ strict: false })
+  const { spaceId, projectId, moduleId, recordId } = useParams({
+    strict: false,
+  })
   const planning =
     useMatch({ from: schedule, shouldThrow: false }) !== undefined
-  const page = [spaceId, planning ? 'schedule' : projectId, recordId].join('/')
+  const page = [
+    spaceId,
+    planning ? 'schedule' : projectId,
+    moduleId,
+    recordId,
+  ].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
   const [opener, setOpener] = useState<{ page: string; focus: object }>()
@@ -195,7 +228,7 @@ export function Frame({
   const links = useLinks(closeSidebar)
   if (opener && opener.page !== page) closeSidebar()
   const [width, setWidth] = useState<number>()
-  const places: Places = {
+  const places: Places<RecordType> = {
     api: api.spaces,
     links,
     onTitle: setTitle,
@@ -316,6 +349,33 @@ export function Schedule(): ReactNode {
         api={api}
         me={me}
         spaceId={spaceId}
+      />
+    </Suspense>
+  )
+}
+
+export function List(): ReactNode {
+  const { places, api, me } = useFrame()
+  const { spaceId, projectId, moduleId } = useParams({ from: module })
+  const { record } = useSearch({ from: module })
+  const navigate = useNavigate({ from: '/s/$spaceId/p/$projectId/m/$moduleId' })
+  return (
+    <Suspense fallback={<PlaceLoading />}>
+      <ListRoute
+        places={places}
+        api={api}
+        me={me}
+        spaceId={spaceId}
+        projectId={projectId}
+        moduleId={moduleId}
+        opened={record}
+        onOpen={(next) => {
+          void navigate({
+            search: next === undefined ? {} : { record: next },
+            // Going back leaves the drawer at once, however many items it showed.
+            replace: record !== undefined,
+          })
+        }}
       />
     </Suspense>
   )

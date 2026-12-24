@@ -133,9 +133,7 @@ export type RecordCondition = {
   }
 }
 export type RecordFilter =
-  | { all: RecordFilter[] }
-  | { any: RecordFilter[] }
-  | RecordCondition
+  { all: RecordFilter[] } | { any: RecordFilter[] } | RecordCondition
 
 export type RecordSortKey =
   | { readonly fieldId: string }
@@ -160,6 +158,15 @@ export type RecordPart = {
   readonly items: readonly RecordRow[]
   // How many items the whole answer has.
   readonly total: number
+  // The version of the project's types that the answer knows.
+  readonly configRevision: number
+}
+
+// What a list changes in one of several items.
+export type RecordEdit = {
+  readonly recordId: string
+  readonly revision: string
+  readonly change: Omit<RecordChange, 'transitionValues'>
 }
 
 export type RecordMember = { readonly id: string; readonly name: string }
@@ -240,12 +247,31 @@ export type RecordsApi = {
     place: RecordPlace,
     signal: CancellationSignal,
   ) => Promise<RecordDetail | null>
+  readonly members: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly RecordMember[]>
   // A part of a long answer, from the item at `offset`.
   readonly query: (
     question: RecordQuestion,
     window: { readonly offset: number; readonly limit: number },
     signal: CancellationSignal,
   ) => Promise<RecordPart>
+  // Where the item stands in the answer, from 0. `null`: it does not belong to it.
+  readonly locate: (
+    question: RecordQuestion,
+    recordId: string,
+    signal: CancellationSignal,
+  ) => Promise<number | null>
+  // Changes all of them or none. The answer has the new revisions.
+  readonly changeAll: (
+    projectId: string,
+    configRevision: number,
+    edits: readonly RecordEdit[],
+  ) => Promise<
+    | readonly { readonly id: string; readonly revision: string }[]
+    | RecordRefusal
+  >
   readonly change: (
     place: RecordPlace,
     revision: string,

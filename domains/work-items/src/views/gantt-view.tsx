@@ -12,7 +12,6 @@ import { useDateLabels, useDateTexts } from '../dates'
 import { fieldOf, useFieldTexts } from '../field-kinds'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
-import { useTypeLabel } from '../type-label'
 import { datesOf, datesValue, textOf } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
 import { monthsLater, periodAt, showsDay } from '../chart-period'
@@ -43,7 +42,6 @@ function reach(scale: TimelineScale): readonly [number, number] {
 function useBar({ schema, today, saves }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
-  const typeLabel = useTypeLabel()
   const schedule = fieldOf(schema, schema.roles.schedule)
   const editable = schedule !== undefined && schedule.readOnly !== true
   const { amount } = useFieldTexts()
@@ -59,10 +57,9 @@ function useBar({ schema, today, saves }: ViewContext) {
     const estimate = textOf(item, estimated?.id)
     const status = schema.statuses.find(({ id }) => id === item.status)
     const [from, to] = [texts.date(start), texts.date(due)]
-    const label = typeLabel(type)
     const node = status && { label: status.label, hue: status.hue }
     const description = t('timelineLinkSummary', {
-      value: label,
+      value: schema.kind,
       summary: status?.label ?? t('panelUnknownValue'),
     })
     const detail = {
@@ -83,11 +80,14 @@ function useBar({ schema, today, saves }: ViewContext) {
       id,
       title,
       type,
-      typeLabel: label,
+      typeLabel: schema.kind,
       typeHue: 'gray' as const,
       start,
       end: due,
-      editable: editable && saves.state(id, schedule.id) !== 'pending',
+      editable:
+        editable &&
+        item.readOnly !== true &&
+        saves.state(id, schedule.id) !== 'pending',
       accessibleName: t('timelineBarName', { title, start: from, end: to }),
       accessibleDescription: description,
       detail,

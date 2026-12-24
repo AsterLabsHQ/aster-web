@@ -17,5 +17,9 @@
   "listProjectMembers",
   "listSpaceMembers",
   "querySpaceWorkloadTimeline",
-  "queryRecords"
+  "queryRecords",
+  "previewRecordBatchUpdate",
+  "applyRecordBatchUpdate",
+  "previewRecordBatchTransition",
+  "applyRecordBatchTransition"
 ]

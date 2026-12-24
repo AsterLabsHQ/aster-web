@@ -26,7 +26,7 @@ export function validAddress({
 }: ReturnType<typeof address>) {
   if (hash) return false
   const query = parseSearch(search)
-  return /^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/.test(pathname)
+  return /^\/s\/[^/]+\/p\/[^/]+\/[mv]\/[^/]+\/?$/.test(pathname)
     ? drawer.safeParse(query).success
     : Object.keys(query).length === 0
 }

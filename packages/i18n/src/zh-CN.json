@@ -461,6 +461,7 @@
   "recordCommentsNone": "暂无评论",
   "recordCommentsFailed": "评论加载失败",
   "recordCommentNotSent": "评论保存失败",
+  "itemsNoStep": "流程不允许把“{{title}}”改成这个状态",
   "itemsBothDates": "请选择开始和结束日期",
   "recordCommentSending": "正在发送…",
   "recordCommentUnsent": "未发送",

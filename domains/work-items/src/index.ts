@@ -5,16 +5,16 @@ export {
   type RecordProject,
 } from './record/drawer'
 export { RecordPage, type RecordPageProps } from './record/page'
-export {
-  PeopleSchedulePage,
-  type OpenedWork,
-  type PeopleSchedulePageProps,
-} from './people/page'
+export { RecordListPage, type RecordListPageProps } from './records/page'
+export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
+export type { OpenedWork } from './record/opened'
 export type { WorkloadApi } from './people/api'
 export type {
   RecordComment,
   RecordDetail,
+  RecordQuestion,
   RecordRefusal,
+  RecordType,
   RecordsApi,
 } from './record/api'
 export { useViewLabels } from './view-labels'

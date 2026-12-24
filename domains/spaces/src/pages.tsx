@@ -6,6 +6,7 @@ import {
   useProjects,
   useSpaces,
   useWorkspace,
+  type ItemType,
   type Workspace,
 } from './data/places'
 import { Missing, PlacePage } from './place-page'
@@ -105,9 +106,15 @@ export function SpacePage({
   )
 }
 
-function Modules({ workspace }: { workspace: Workspace }) {
+function Modules({
+  places,
+  workspace: { project, modules: all },
+}: {
+  places: Places
+  workspace: Workspace
+}) {
   const t = useMessages()
-  const modules = workspace.modules.filter(({ hidden }) => hidden !== true)
+  const modules = all.filter(({ hidden }) => hidden !== true)
   if (modules.length === 0)
     return (
       <EmptyState
@@ -120,23 +127,28 @@ function Modules({ workspace }: { workspace: Workspace }) {
   return (
     <PlaceList label={t('modules')}>
       {modules.map(({ id, name, icon }) => (
-        <Place key={id} mark={moduleIcon(icon)} text={name} />
+        <Place
+          key={id}
+          to={places.links.module(project.spaceId, project.id, id)}
+          mark={moduleIcon(icon)}
+          text={name}
+        />
       ))}
     </PlaceList>
   )
 }
 
 // Shows what belongs to a project, once it is there.
-export function ProjectGate({
+export function ProjectGate<Type extends ItemType>({
   places,
   spaceId,
   projectId,
   children,
 }: {
-  places: Places
+  places: Places<Type>
   spaceId: string
   projectId: string
-  children: (workspace: Workspace) => ReactNode
+  children: (workspace: Workspace<Type>) => ReactNode
 }) {
   const t = useMessages()
   const projects = useProjects(places.api, spaceId)
@@ -182,7 +194,7 @@ export function ProjectPage({
           mark={<FolderKanban />}
           answer={{ state: 'ready', value: workspace }}
         >
-          {(value) => <Modules workspace={value} />}
+          {(value) => <Modules places={places} workspace={value} />}
         </PlacePage>
       )}
     </ProjectGate>

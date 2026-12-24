@@ -34,7 +34,7 @@ export type Answer<Value> =
   | { readonly state: 'failed'; readonly onRetry: () => void }
   | { readonly state: 'ready'; readonly value: Value }
 
-function useScope() {
+export function useScope() {
   const queries = useContext(Scope)
   if (!queries) throw new Error('QUERY_SCOPE')
   return queries
@@ -106,6 +106,13 @@ export function useKept<Value>({
     // Reads again. What is on the screen stays there meanwhile.
     refresh: () => client.invalidateQueries({ queryKey }),
   }
+}
+
+// Reads other answers again, after something changed that they show too.
+export function useRefresh() {
+  const { client, key } = useScope()
+  return ({ kind, name }: Pick<Reading<unknown>, 'kind' | 'name'>) =>
+    client.invalidateQueries({ queryKey: key(kind, ...name) })
 }
 
 type Page = { readonly nextCursor?: string }

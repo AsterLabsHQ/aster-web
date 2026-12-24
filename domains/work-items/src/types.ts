@@ -12,7 +12,7 @@ import type {
   TypeIcon,
   WorkCalendar,
 } from '@aster/ui'
-import type { PersonChoice, ViewQuery } from '@aster/view-query'
+import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
@@ -66,6 +66,8 @@ export type WorkItem = {
   readonly title: string
   readonly status: string
   readonly values: ReadonlyMap<string, WorkItemValue>
+  // This person may not change it.
+  readonly readOnly?: boolean | undefined
 }
 
 export type WorkItemChange = {
@@ -109,6 +111,11 @@ export type WorkItemPeople = {
   ) => Promise<ReadonlyMap<string, PersonChoice>>
 }
 
+export type FieldAbilities = Pick<
+  ViewField,
+  'filterable' | 'sortable' | 'groupable'
+>
+
 export type WorkItemSchema = {
   readonly statuses: readonly WorkItemStatus[]
   // The fields of the type, in its order.
@@ -122,6 +129,10 @@ export type WorkItemSchema = {
   }
   // The other fields that a card on the board shows.
   readonly card: readonly string[]
+  // What the type is called.
+  readonly kind: string
+  // What the server can do with a field of a query. Without it, all that its kind allows.
+  readonly abilities?: ((id: string) => FieldAbilities) | undefined
   readonly people: WorkItemPeople
 }
 
@@ -244,17 +255,20 @@ export type WorkItemsSource = {
   readonly onQueryChange: (query: ViewQuery) => void
   readonly busy: boolean
   readonly rows: WorkItemRows
-  readonly board: WorkItemBoard
+  // Without it there is no board to show.
+  readonly board?: WorkItemBoard | undefined
   // Resolves to the reason when the server refuses. The caller restores the old values.
   readonly onChange: (
     changes: readonly WorkItemChange[],
   ) => Promise<string | undefined>
   // A selection of all rows holds for the answered query. Only the server knows every item in it.
-  readonly onBulkChange: (
-    selection: GridSelection,
-    patch: WorkItemChange['patch'],
-  ) => Promise<string | undefined>
-  readonly onCreate: (list: Partial<BoardList>) => void
+  readonly onBulkChange?:
+    | ((
+        selection: GridSelection,
+        patch: WorkItemChange['patch'],
+      ) => Promise<string | undefined>)
+    | undefined
+  readonly onCreate?: ((list: Partial<BoardList>) => void) | undefined
   readonly detail?: WorkItemDetail | undefined
   readonly onOpen: (id: string | undefined) => void
 }

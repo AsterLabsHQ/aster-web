@@ -42,6 +42,7 @@ export function useSelection(
   }
   const count = selectedCount(selection, itemCount)
   async function change(patch: WorkItemChange['patch']) {
+    if (!onBulkChange) return
     setBusy(true)
     const error = await answer(onBulkChange(selection, patch))
     setBusy(false)
@@ -71,11 +72,11 @@ export function useSelection(
   const done = schema.statuses.find((status) => status.done)
   const owner = fieldOf(schema, schema.roles.owner)
   const actions: BulkAction[] = []
-  if (done)
+  if (onBulkChange && done)
     actions.push(
       action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),
     )
-  if (owner && owner.readOnly !== true)
+  if (onBulkChange && owner && owner.readOnly !== true)
     actions.push(
       action('mine', t('itemsAssignMe'), 'User', {
         values: new Map([[owner.id, idsValue([schema.people.me])]]),

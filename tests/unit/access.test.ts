@@ -185,3 +185,85 @@ it('tells a project that is not there from a failure', async () => {
   answers['GET projects/apollo/workspace'] = () => refuse(500)
   await expect(api.spaces.readWorkspace('apollo', signal)).rejects.toThrow()
 })
+
+it('finds the place of an item in a list', async () => {
+  const question = {
+    projectId: 'apollo',
+    typeId: 'story',
+    search: '',
+    filter: undefined,
+    sorts: [],
+  }
+  const query = 'POST projects/apollo/records:query'
+  const answers = {
+    'GET session': () => Response.json(session),
+    [query]: () =>
+      Response.json({ configRevision: 7, items: [], total: 240, position: 31 }),
+  }
+  const { api, session: current } = await start(answers)
+  await current.verify()
+  const id = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
+  expect(await api.records.locate(question, id, signal)).toBe(31)
+  const first = { offset: 0, limit: 100 }
+  expect(await api.records.query(question, first, signal)).toEqual({
+    items: [],
+    total: 240,
+    configRevision: 7,
+  })
+  // The item does not belong to the answer, and the count is missing.
+  answers[query] = () => Response.json({ configRevision: 7, items: [] })
+  expect(await api.records.locate(question, id, signal)).toBeNull()
+  await expect(api.records.query(question, first, signal)).rejects.toThrow(
+    'RECORDS_TOTAL',
+  )
+})
+
+it('changes several items together or none of them', async () => {
+  const id = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
+  const revision = '1'.repeat(64)
+  const next = '2'.repeat(64)
+  const batch = 'POST projects/apollo/records/batch-'
+  const sent: string[] = []
+  const answer = (name: string, value: unknown) => () => {
+    sent.push(name)
+    return Response.json(value)
+  }
+  const allowed = {
+    previewHash: 'a'.repeat(64),
+    items: [{ allowed: true }, { allowed: true }],
+  }
+  const done = { items: [{ id, revision: next }] }
+  const answers = {
+    'GET session': () => Response.json(session),
+    [batch + 'update:preview']: answer('check', allowed),
+    [batch + 'update:apply']: answer('change', done),
+    [batch + 'transition:preview']: answer('check move', allowed),
+    [batch + 'transition:apply']: answer('move', done),
+  }
+  const { api, session: current } = await start(answers)
+  await current.verify()
+  const edit = { recordId: id, revision, change: { title: 'New' } }
+  const move = { recordId: id, revision, change: { status: 'doing' } }
+  const change = (edits: (typeof edit | typeof move)[]) =>
+    api.records.changeAll('apollo', 1, edits)
+  expect(await change([edit])).toEqual(done.items)
+  expect(await change([move])).toEqual(done.items)
+  expect(sent.splice(0)).toEqual(['check', 'change', 'check move', 'move'])
+  // One request holds only one of the two.
+  expect(await change([edit, move])).toBe('invalid')
+  expect(sent).toEqual([])
+  for (const [code, refusal] of [
+    ['stale_revision', 'stale'],
+    ['record_archived', 'gone'],
+    ['forbidden', 'forbidden'],
+    ['transition_required_field', 'incomplete'],
+    ['invalid_value', 'invalid'],
+  ] as const) {
+    answers[batch + 'update:preview'] = answer('check', {
+      items: [{ allowed: true }, { allowed: false, code }],
+    })
+    expect(await change([edit]), code).toBe(refusal)
+  }
+  // A refused check sends no change.
+  expect(new Set(sent)).toEqual(new Set(['check']))
+})

@@ -22,24 +22,16 @@ export type Module = {
   readonly icon?: ModuleIconKey
   readonly hidden?: boolean
 }
-// A type of work item, as the project defines it.
-type ItemType = {
-  readonly id: string
-  readonly name: string
-  readonly isTask: boolean
-  readonly overallSchedule?: {
-    readonly dateRangeFieldId: string
-    readonly estimateFieldId: string
-  }
-}
-export type Workspace = {
+// A type of work item. The pages of a space only name it. The application knows more.
+export type ItemType = { readonly id: string; readonly name: string }
+export type Workspace<Type extends ItemType = ItemType> = {
   readonly project: Project
   // What this person may do in it.
   readonly role: 'admin' | 'editor' | 'viewer'
-  readonly types: readonly ItemType[]
+  readonly types: readonly Type[]
   readonly modules: readonly Module[]
 }
-export type SpacesApi = {
+export type SpacesApi<Type extends ItemType = ItemType> = {
   readonly listSpaces: (signal: CancellationSignal) => Promise<readonly Space[]>
   readonly listProjects: (
     signal: CancellationSignal,
@@ -48,7 +40,7 @@ export type SpacesApi = {
   readonly readWorkspace: (
     projectId: string,
     signal: CancellationSignal,
-  ) => Promise<Workspace | null>
+  ) => Promise<Workspace<Type> | null>
 }
 
 // Names change seldom. Going from page to page does not ask for them again.
@@ -76,7 +68,10 @@ export function useProjects(api: SpacesApi, spaceId: string) {
   })
 }
 
-export function useWorkspace(api: SpacesApi, projectId: string) {
+export function useWorkspace<Type extends ItemType>(
+  api: SpacesApi<Type>,
+  projectId: string,
+) {
   return useAnswer({
     kind: kept.kind,
     staleTime: kept.staleTime,

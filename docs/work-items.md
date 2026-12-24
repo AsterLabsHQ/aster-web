@@ -24,18 +24,20 @@ type WorkItemsPageProps = {
 
 `source` holds everything that the page shows and changes:
 
-| Part                             | Meaning                                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                 |
-| `schema`                         | Statuses, [fields](#fields), roles and people. `done` marks the statuses that end an item.                     |
-| `view`, `onViewChange`           | The shown view                                                                                                 |
-| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                   |
-| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                       |
-| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself            |
-| `onChange(changes)`              | Saves fields of one or more items. It resolves to the reason when the server refuses, otherwise to `undefined` |
-| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                       |
-| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                            |
-| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.          |
+| Part                             | Meaning                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                   |
+| `schema`                         | Statuses, [fields](#fields), roles, people and the name of the type. `done` marks the statuses that end an item. |
+| `view`, `onViewChange`           | The shown view                                                                                                   |
+| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                     |
+| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                         |
+| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself              |
+| `onChange(changes)`              | Saves fields of one or more items. It resolves to the reason when the server refuses, otherwise to `undefined`   |
+| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                         |
+| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                              |
+| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.            |
+
+Without `board` the page has no board, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
 
 An owner that `schema.people.find` does not know shows as an unknown value, not as nobody. In a group of the board, `blank` marks the items without a value.
 
@@ -109,6 +111,17 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## The list of a project
+
+`RecordListPage` shows the items of one type at `/s/<space>/p/<project>/m/<module>`. The page of a project leads there. `ItemViews` holds the views, the toolbar and the tabs, for this page and for the stories. `records/use-list.ts` is the source of its rows.
+
+- **The answer comes in windows** of 100 items. The table asks for the windows around what a person sees, so the far end opens without what lies between. `useWindows` in `packages/platform` keeps up to 20 of them and reads again only those that are in view.
+- **A new question** leaves the old rows on the screen until its first window is here. Then the table starts at the top.
+- **The query goes to the server.** `records/question.ts` puts it into the words of the public API. An item without a value differs from every value, so "is not" also finds the empty ones. A condition of a field that is gone drops out.
+- **A cell saves like a field on the page of one item:** one after the other, with the revision of the row. The new value shows at once. After the answer the windows in view are read again, because the item can have another place now. A text with several lines is only read here, because a cell has one line.
+- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer.
+- **When an answer fails,** a message stands in place of the rows and offers another try. Rows that are there stay.
+
 ## The schedule of the people
 
 `PeopleSchedulePage` shows who does what and when, over all projects of a space, at `/s/<space>/schedule`. The sidebar of the space leads there. It reads the members of the space and their work from the public API and changes nothing itself.
@@ -126,7 +139,8 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 ## Limits
 
-- The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
+- The list of a project has no groups, no board, no changes of a selection and no new items yet. It does not keep the query after the page is left.
+- The rows of a type of tasks have their owners, but neither the schedule nor the estimate. The query knows the status, the title and the owners only in the search and in the order.
 - Attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
@@ -137,5 +151,5 @@ It stands beside every view and shows the title, the type and status, the [workf
 ## Stories and tests
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
-- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, and the lanes of the people.
-- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.
+- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, and the lanes of the people.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The list of a project opens at its end, asks for what the query says, saves a cell and opens an item.

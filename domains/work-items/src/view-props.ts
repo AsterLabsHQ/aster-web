@@ -1,6 +1,6 @@
 import type { TimelineScale } from '@aster/timeline'
 import type { useListFocus } from '@aster/ui'
-import type { WorkItemsSource } from './types'
+import type { WorkItemBoard, WorkItemsSource } from './types'
 import type { Saves } from './use-saves'
 import type { ChartPeriod } from './chart-period'
 
@@ -14,7 +14,7 @@ export type ChartLook = {
 
 export type ViewContext = Omit<
   WorkItemsSource,
-  'view' | 'onViewChange' | 'busy' | 'detail' | 'onOpen' | 'onChange'
+  'view' | 'onViewChange' | 'busy' | 'board' | 'detail' | 'onOpen' | 'onChange'
 > & {
   readonly saves: Saves
   readonly opened: string | undefined
@@ -25,3 +25,4 @@ export type ViewContext = Omit<
 }
 
 export type ViewProps = { readonly context: ViewContext }
+export type BoardContext = ViewContext & { readonly board: WorkItemBoard }

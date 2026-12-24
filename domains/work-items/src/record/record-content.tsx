@@ -5,62 +5,19 @@ import {
   isWeekend,
   type EmptyStateProps,
 } from '@aster/ui'
-import type { PersonChoice } from '@aster/view-query'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent } from '../content'
 import { currentDay } from '../moments'
-import type { WorkItemPeople } from '../types'
 import { useSaves } from '../use-saves'
-import type {
-  RecordDetail,
-  RecordMember,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-} from './api'
+import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'
 import { useRecordFeed } from './feed'
+import { peopleOf } from './members'
 import { useRecordChanges } from './use-record'
 
 function toMention({ id, name }: RecordDetail['members'][number]) {
   return { id, name, kind: 'member' as const }
-}
-
-function same(first: string, second: string) {
-  return first.toLocaleLowerCase() === second.toLocaleLowerCase()
-}
-
-function peopleOf(
-  members: readonly RecordMember[],
-  me: string,
-): WorkItemPeople {
-  const people = members.map(({ id, name }): PersonChoice => ({
-    kind: 'person',
-    id,
-    label: name,
-  }))
-  return {
-    me,
-    find: (id) => people.find((person) => person.id === id),
-    search: (query) => {
-      const part = query.trim().toLocaleLowerCase()
-      return Promise.resolve(
-        people.filter(({ label }) => label.toLocaleLowerCase().includes(part)),
-      )
-    },
-    resolve: (names) =>
-      Promise.resolve(
-        new Map(
-          names.flatMap((name) => {
-            const [person, other] = people.filter(({ label }) =>
-              same(label, name),
-            )
-            return person && !other ? [[name, person] as const] : []
-          }),
-        ),
-      ),
-  }
 }
 
 export type RecordContext = {
@@ -159,6 +116,7 @@ export function RecordContent({
             fields: described.fields,
             roles: {},
             card: [],
+            kind: type.name,
             people,
           },
           saves,

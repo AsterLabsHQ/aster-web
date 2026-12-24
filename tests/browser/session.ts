@@ -33,8 +33,8 @@ export const modules = [
 ]
 
 export const types = [
-  { id: 'story', name: 'Story', isTask: false },
-  { id: 'task', name: 'Task', isTask: true },
+  { id: 'story', name: 'Story', isTask: false, fields: [] },
+  { id: 'task', name: 'Task', isTask: true, fields: [] },
 ]
 
 // Answers for the member who is signed in, for as long as `isOpen` says so.

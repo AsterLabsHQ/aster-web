@@ -4,6 +4,7 @@ import type {
   WorkItemChange,
   WorkItemField,
   WorkItemFieldType,
+  WorkItemSchema,
   WorkItemStatus,
   WorkItemStepForm,
   WorkItemValue,
@@ -14,6 +15,7 @@ import type {
   RecordChange,
   RecordDetail,
   RecordField,
+  RecordRow,
   RecordSchedule,
   RecordSnapshot,
   RecordType,
@@ -222,7 +224,9 @@ function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
   ] as const
 }
 
-export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
+export function statusOptions({
+  workflow,
+}: Pick<RecordSnapshot, 'workflow'>): WorkItemStatus[] {
   return (workflow?.statuses ?? []).map(({ id, name, category }) => ({
     id,
     label: name,
@@ -238,7 +242,7 @@ export function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
 function describeField(
   field: StepField,
   type: RecordType,
-  { values }: RecordSnapshot,
+  { values }: Pick<RecordSnapshot, 'values'>,
 ) {
   const raw = new Map(Object.entries(values)).get(field.id)
   const kind = kindOf(field, isEstimate(type, field), raw)
@@ -252,7 +256,10 @@ function describeField(
   return { shown, value: raw === undefined ? undefined : kind.read(raw) }
 }
 
-function formTo(status: string, record: RecordSnapshot) {
+function formTo(
+  status: string,
+  record: Pick<RecordSnapshot, 'status' | 'flowTransitions'>,
+) {
   return record.flowTransitions?.find(
     ({ from, to }) => from === record.status && to === status,
   )?.form
@@ -372,6 +379,64 @@ export function applyPatch(
   }
 }
 
+// How a list shows the items of a type.
+export function describeType(
+  type: RecordType,
+  names: TaskFieldNames,
+  // This person may not change anything in the project.
+  readOnly: boolean,
+): Pick<WorkItemSchema, 'fields' | 'statuses' | 'roles' | 'card'> {
+  const { overallSchedule: overall } = type
+  return {
+    statuses: statusOptions(type),
+    fields: [
+      // The rows of a list have no schedule of a task yet.
+      ...(type.isTask ? taskFields(names, readOnly) : []).filter(
+        ({ id }) => id === task.owner,
+      ),
+      ...type.fields.flatMap((field): WorkItemField[] => {
+        const kind = kindOf(field, isEstimate(type, field), undefined)
+        return kind
+          ? [
+              {
+                id: fieldPrefix + field.id,
+                name: field.name,
+                type: kind.type,
+                required: field.required,
+                readOnly: readOnly || field.kind === 'formula',
+              },
+            ]
+          : []
+      }),
+    ],
+    roles: {
+      owner: type.isTask ? task.owner : undefined,
+      schedule: overall && fieldPrefix + overall.dateRangeFieldId,
+      estimate: overall && fieldPrefix + overall.estimateFieldId,
+    },
+    card: [],
+  }
+}
+
+// A row of a list as an item.
+export function describeRow(row: RecordRow, type: RecordType): RecordItem {
+  const values = new Map<string, WorkItemValue>()
+  const owner = type.isTask ? idsValue(row.assigneeIds) : undefined
+  if (owner) values.set(task.owner, owner)
+  for (const field of type.fields) {
+    const described = describeField(field, type, row)
+    if (described?.value) values.set(described.shown.id, described.value)
+  }
+  return {
+    id: row.id,
+    key: row.displayCode ?? '',
+    title: row.title,
+    status: row.status,
+    values,
+    readOnly: !row.canEdit,
+  }
+}
+
 // What the server gets for a value of a field.
 function rawValue(
   field: StepField,
@@ -407,7 +472,16 @@ function rawValue(
 // The request for a change. `moved`: the values belong to a step that is no longer there.
 // `undefined`: a range of dates lacks one of its days.
 export function toRecordChange(
-  { record, fields }: RecordDetail,
+  {
+    record,
+    fields,
+  }: {
+    readonly record: Pick<
+      RecordSnapshot,
+      'status' | 'schedule' | 'flowTransitions'
+    >
+    readonly fields: readonly StepField[]
+  },
   type: RecordType,
   { title, status, from, values = new Map() }: WorkItemChange['patch'],
 ): RecordChange | 'moved' | undefined {

@@ -18,7 +18,7 @@ import type {
   WorkItemSchema,
   WorkItemValue,
 } from '../types'
-import { datesValue, idsValue, textValue } from '../values'
+import { datesValue, idsValue, textOf, textValue } from '../values'
 import type { ViewContext } from '../view-props'
 
 function valueOf(
@@ -105,7 +105,9 @@ export function useEditing({
     emptyResultsText: labels.empty,
   }
   return {
-    canEdit: () => true,
+    // A cell of one line would lose the breaks of a longer text.
+    canEdit: (row: WorkItem, columnId: string) =>
+      row.readOnly !== true && !/[\r\n]/.test(textOf(row, columnId)),
     onCommit: async ({ cells }: GridCommit) => {
       if (await send(cells)) history.record(cells)
     },

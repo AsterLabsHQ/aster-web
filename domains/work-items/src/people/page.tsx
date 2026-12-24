@@ -7,7 +7,6 @@ import {
   PlaceSkeleton,
   useListFocus,
   ViewFrame,
-  type DetailDrawerProps,
 } from '@aster/ui'
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { aroundToday } from '../chart-period'
@@ -15,6 +14,7 @@ import { useDateLabels } from '../dates'
 import { currentDay } from '../moments'
 import { PartLoader } from '../part-loader'
 import type { RecordPlace } from '../record/api'
+import type { OpenedWork } from '../record/opened'
 import {
   mostPeople,
   mostText,
@@ -28,14 +28,6 @@ import { peopleChart } from './chart-part'
 import { calendarOf, lanesOf } from './lanes'
 import { PeopleToolbar, type PeopleFilter } from './toolbar'
 import { useMore, useWorkload } from './use-workload'
-
-export type OpenedWork = {
-  // The place stays while the drawer slides out.
-  readonly open: boolean
-  readonly place: RecordPlace
-  readonly onClose: () => void
-  readonly onChanged: () => void
-} & Pick<DetailDrawerProps, 'focusRequest' | 'returnFocus'>
 
 export type PeopleSchedulePageProps = {
   readonly api: WorkloadApi

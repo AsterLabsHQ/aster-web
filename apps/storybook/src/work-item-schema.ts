@@ -15,7 +15,7 @@ import { requestPeople } from './view-query-server'
 function fieldsOf(
   type: WorkItemType,
   t: ReturnType<typeof useMessages>,
-): Pick<WorkItemSchema, 'fields' | 'roles' | 'card'> {
+): Pick<WorkItemSchema, 'fields' | 'roles' | 'card' | 'kind'> {
   const owner: WorkItemField = {
     id: 'owner',
     name: t('gridOwner'),
@@ -89,6 +89,7 @@ function fieldsOf(
       ],
       roles: { owner: 'owner', priority: 'priority' },
       card: ['labels', 'regression', 'confidence'],
+      kind: t(type),
     }
   return {
     fields: [
@@ -110,6 +111,7 @@ function fieldsOf(
       priority: 'priority',
     },
     card: ['labels', 'estimate'],
+    kind: t(type),
   }
 }
 

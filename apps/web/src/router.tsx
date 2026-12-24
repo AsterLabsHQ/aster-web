@@ -42,6 +42,7 @@ const load = async () => {
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
 const Page = lazy(async () => ({ default: (await load()).Page }))
 const Schedule = lazy(async () => ({ default: (await load()).Schedule }))
+const List = lazy(async () => ({ default: (await load()).List }))
 const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
@@ -140,6 +141,13 @@ const project = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const module = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId/m/$moduleId',
+  validateSearch: validateDrawer,
+  component: List,
+})
 // Until the pages of views exist, the address of a view shows its project.
 const view = createRoute({
   getParentRoute: () => member,
@@ -159,7 +167,15 @@ const record = createRoute({
 export function createShell(context: Context) {
   return createRouter({
     routeTree: root.addChildren([
-      member.addChildren([index, space, schedule, project, view, record]),
+      member.addChildren([
+        index,
+        space,
+        schedule,
+        project,
+        module,
+        view,
+        record,
+      ]),
     ]),
     context,
     parseSearch,

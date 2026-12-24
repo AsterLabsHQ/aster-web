@@ -342,6 +342,208 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/batch-update:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchUpdate",
+        "tags": ["Records"],
+        "summary": "Preflight edits to selected work items",
+        "description": "A read-only check of revisions, visibility, the ordinary edit and batch edit grants, and the requested data. All items take the same changes, or each item brings its own. A blocked item prevents the batch from being confirmed and names the changes that fail on their own.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchUpdateInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-record decisions and a confirmation digest when every record passed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-update:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchUpdate",
+        "tags": ["Records"],
+        "summary": "Confirm and commit a batch edit",
+        "description": "Uses the same input and its previewHash. The project transaction rechecks permissions and revisions. Any rejected item rolls back the whole batch and its events.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchUpdateInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch without applying it again."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Committed revisions of the selected records.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemBatchResult" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-transition:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchTransition",
+        "tags": ["Records"],
+        "summary": "Preview status transitions for selected work items",
+        "description": "Checks each item against the project's current configuration and the original state of the work items and their dependencies. Each item requires visibility, BatchUpdate permission, and permission for the requested transition on its pinned status workflow. Each transition must change the item's status through a configured edge. Node workflows use their own node commands. The preview checks any transition form and upload references, including archive-on-enter permissions and dependencies where applicable. A transition into an automatic archive status needs live tenant administration and direct administration of the named project. One upload cannot be used on multiple items in the same request. The preview makes no changes, claims no uploads, and returns no form answers. The confirmation hash is available when every item passes. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchTransitionInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions, archive-on-enter effects when applicable, and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-transition:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchTransition",
+        "tags": ["Records"],
+        "summary": "Confirm and commit a batch of status transitions",
+        "description": "Send the same work item IDs, revisions, target statuses, and transition form answers as the preview, along with the returned hash. The order of items does not affect confirmation or idempotent retries. The project transaction rechecks the transitions, including complete lifecycle topology authority for automatic archive, and commits their changes, upload claims, and events together. Any failure rolls back the batch. The result contains the resulting item revisions and no form answers. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchTransitionInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch and receive its original result if still authorized."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resulting revisions for the selected items.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemBatchResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or item revision, an idempotency conflict, or a transition conflict.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/comments": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -1229,6 +1431,268 @@
           "role": { "$ref": "#/components/schemas/SpaceRole" }
         }
       },
+      "RecordBatchUpdateInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordBatchUpdateItem" },
+            "description": "Each record ID may occur only once.",
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Shared field assignments. A null field value clears an optional field. Attachment updates can only clear existing attachments.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace assignees on each record. An empty array clears assignees. Applications may not change assignees."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule on each record. An empty object clears it."
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          { "required": ["values"] },
+          { "required": ["assigneeIds"] },
+          { "required": ["schedule"] },
+          { "properties": { "items": { "items": { "minProperties": 3 } } } }
+        ]
+      },
+      "RecordBatchUpdateItem": {
+        "type": "object",
+        "required": ["id", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "title": {
+            "type": "string",
+            "description": "1 to 200 characters after trimming. The preview reports an invalid title on this item."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field assignments of this item. A null field value clears an optional field. Attachment updates can only clear existing attachments.",
+            "minProperties": 1,
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the assignees. An empty array clears them. Applications may not change assignees."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule. An empty object clears it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NullableFieldValue": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FieldValue" },
+          { "type": "null" }
+        ]
+      },
+      "FieldValue": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/ScalarFieldValue" },
+          { "$ref": "#/components/schemas/CompoundFieldValue" }
+        ],
+        "description": "Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes.\nA tags value is an ordered array of up to 50 distinct, case-sensitive labels. Each label has 1 to 64 Unicode code points, no control characters, and no leading or trailing whitespace.\nAn attachment value is an ordered array of up to 20 distinct file IDs. Each new ID must be a verified upload created by this caller in the same project. Reusing a consumed upload under a different command key returns 409 upload_consumed to its original uploader. A bound ID belongs to its original record and field. Removing it schedules the file for recycling. Attachment fields do not accept configuration defaults or task template presets.\nA compound value is an ordered list of groups. Each group is an object with cells keyed by the configured child IDs. Reading or replacing the whole value requires the parent's field permission.\nA formula value is computed on read for work item detail, workspaces, queries, panorama views, and CSV exports. It cannot be written. Numeric results use decimal strings rounded to at most 24 fractional digits. Boolean results are JSON booleans, and text and dates are strings. The result is absent when computation cannot produce a value, or when access to any dependency is missing.\nA rollup input includes only accessible, active work items at every hop and counts each terminal record once. A count or status count returns zero when no visible records match. Formula sums require a readable measure on every visible terminal record. An authorized sum with no numeric values is empty and can be handled by coalesce. An unavailable rollup input, including a missing definition, an unreadable measure, or a hop exceeding 10000 visible records, omits dependent formula values.\nUse configured option IDs for choices, active project member IDs for new member references, YYYY-MM-DD for dates, HTTP or HTTPS URLs for links, and a number from 0 to 100 for percentages.\n"
+      },
+      "ScalarFieldValue": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "boolean" },
+          { "type": "number" },
+          {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "uniqueItems": true,
+            "maxItems": 100
+          },
+          { "$ref": "#/components/schemas/FieldDateRange" }
+        ]
+      },
+      "FieldDateRange": {
+        "type": "object",
+        "required": ["startDate", "endDate"],
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": { "type": "string", "format": "date" }
+        },
+        "description": "Inclusive calendar dates, with startDate on or before endDate.",
+        "additionalProperties": false
+      },
+      "CompoundFieldValue": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ScalarFieldValue"
+          },
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": { "$ref": "#/components/schemas/Id" }
+        },
+        "maxItems": 50,
+        "description": "Only supplied children appear in each group. Child IDs, required cells and types follow the field definition. An empty array is valid for an optional compound field. Replacing the field replaces the full ordered list."
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "RecordBatchUpdatePreview": {
+        "type": "object",
+        "required": ["configRevision", "canApply", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "canApply": { "type": "boolean" },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "allowed"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/WorkItemId" },
+                "allowed": { "type": "boolean" },
+                "willArchive": {
+                  "type": "boolean",
+                  "description": "Present when an allowed status transition will archive the work item on entry."
+                },
+                "code": { "type": "string" },
+                "message": { "type": "string" },
+                "fieldErrors": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordBatchFieldError"
+                  },
+                  "description": "The rejected changes of this item that fail on their own. Absent when the item is rejected as a whole, for example because it changed or is not writable, or when only a combination of changes fails."
+                }
+              }
+            }
+          }
+        },
+        "if": { "properties": { "canApply": { "const": true } } },
+        "then": { "required": ["previewHash"] }
+      },
+      "RecordBatchFieldError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": ["title", "assignees", "schedule"]
+          },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "WorkItemBatchResult": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" }
+          }
+        }
+      },
+      "WorkItemBatchItem": {
+        "type": "object",
+        "required": ["id", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchTransitionInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchTransitionItem"
+            },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "placement": {
+            "$ref": "#/components/schemas/RecordPlacement",
+            "description": "Also moves the items, in the order given here, to this place in the project's saved order. The status and the order change together or not at all."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchTransitionItem": {
+        "type": "object",
+        "required": ["id", "revision", "status"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for this item's pinned transition form.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordStatus": {
+        "$ref": "#/components/schemas/Id",
+        "description": "A stable status ID in the record's workflow."
+      },
+      "RecordPlacement": {
+        "type": "object",
+        "properties": {
+          "beforeId": { "$ref": "#/components/schemas/WorkItemId" },
+          "afterId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "description": "A place next to another work item in the project's saved order. The order covers all items of the project, so the anchor can be in another status or outside the current filter.",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["beforeId"] }, { "required": ["afterId"] }]
+      },
       "RecordCommentPage": {
         "type": "object",
         "required": ["items"],
@@ -1677,51 +2141,6 @@
           "conclusionNodeId": ["workflowId"],
           "requireConclusion": ["requireCompletion", "conclusionNodeId"]
         }
-      },
-      "FieldValue": {
-        "anyOf": [
-          { "$ref": "#/components/schemas/ScalarFieldValue" },
-          { "$ref": "#/components/schemas/CompoundFieldValue" }
-        ],
-        "description": "Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes.\nA tags value is an ordered array of up to 50 distinct, case-sensitive labels. Each label has 1 to 64 Unicode code points, no control characters, and no leading or trailing whitespace.\nAn attachment value is an ordered array of up to 20 distinct file IDs. Each new ID must be a verified upload created by this caller in the same project. Reusing a consumed upload under a different command key returns 409 upload_consumed to its original uploader. A bound ID belongs to its original record and field. Removing it schedules the file for recycling. Attachment fields do not accept configuration defaults or task template presets.\nA compound value is an ordered list of groups. Each group is an object with cells keyed by the configured child IDs. Reading or replacing the whole value requires the parent's field permission.\nA formula value is computed on read for work item detail, workspaces, queries, panorama views, and CSV exports. It cannot be written. Numeric results use decimal strings rounded to at most 24 fractional digits. Boolean results are JSON booleans, and text and dates are strings. The result is absent when computation cannot produce a value, or when access to any dependency is missing.\nA rollup input includes only accessible, active work items at every hop and counts each terminal record once. A count or status count returns zero when no visible records match. Formula sums require a readable measure on every visible terminal record. An authorized sum with no numeric values is empty and can be handled by coalesce. An unavailable rollup input, including a missing definition, an unreadable measure, or a hop exceeding 10000 visible records, omits dependent formula values.\nUse configured option IDs for choices, active project member IDs for new member references, YYYY-MM-DD for dates, HTTP or HTTPS URLs for links, and a number from 0 to 100 for percentages.\n"
-      },
-      "ScalarFieldValue": {
-        "oneOf": [
-          { "type": "string" },
-          { "type": "boolean" },
-          { "type": "number" },
-          {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1, "maxLength": 128 },
-            "uniqueItems": true,
-            "maxItems": 100
-          },
-          { "$ref": "#/components/schemas/FieldDateRange" }
-        ]
-      },
-      "FieldDateRange": {
-        "type": "object",
-        "required": ["startDate", "endDate"],
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "endDate": { "type": "string", "format": "date" }
-        },
-        "description": "Inclusive calendar dates, with startDate on or before endDate.",
-        "additionalProperties": false
-      },
-      "CompoundFieldValue": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/components/schemas/ScalarFieldValue"
-          },
-          "minProperties": 1,
-          "maxProperties": 16,
-          "propertyNames": { "$ref": "#/components/schemas/Id" }
-        },
-        "maxItems": 50,
-        "description": "Only supplied children appear in each group. Child IDs, required cells and types follow the field definition. An empty array is valid for an optional compound field. Replacing the field replaces the full ordered list."
       },
       "ProjectReviewElementGenerationConditions": {
         "type": "array",
@@ -5695,10 +6114,6 @@
           }
         }
       },
-      "RecordStatus": {
-        "$ref": "#/components/schemas/Id",
-        "description": "A stable status ID in the record's workflow."
-      },
       "RecordHierarchyParent": {
         "type": "object",
         "required": ["id", "title", "relationId"],
@@ -5827,20 +6242,6 @@
           }
         }
       },
-      "Schedule": {
-        "type": "object",
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "dueDate": { "type": "string", "format": "date" },
-          "estimateMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 525600
-          }
-        },
-        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
-        "additionalProperties": false
-      },
       "RecordRoleAssignments": {
         "type": "object",
         "additionalProperties": {
@@ -5956,12 +6357,6 @@
         "maxProperties": 80,
         "propertyNames": { "$ref": "#/components/schemas/Id" },
         "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
-      },
-      "NullableFieldValue": {
-        "oneOf": [
-          { "$ref": "#/components/schemas/FieldValue" },
-          { "type": "null" }
-        ]
       },
       "RecordForm": {
         "type": "object",

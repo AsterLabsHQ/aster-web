@@ -293,6 +293,11 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const workflow = {
+    initialStatusId: 'open',
+    statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+    transitions: [],
+  }
   const today = new Date().toISOString().slice(0, 10)
   const places = {
     '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
@@ -331,8 +336,36 @@ try {
     '/open/v1/projects/test/workspace': {
       project,
       role: 'editor',
-      types: [{ id: 'story', name: mark('modules'), isTask: false }],
-      modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+      types: [
+        {
+          id: 'story',
+          name: mark('modules'),
+          isTask: false,
+          fields: [
+            { id: 'reviewer', name: mark('brand'), kind: 'member' },
+            { id: 'effort', name: mark('space'), kind: 'number' },
+            { id: 'urgent', name: mark('project'), kind: 'boolean' },
+          ],
+          workflow,
+        },
+      ],
+      modules: [{ id: 'story', typeId: 'story', name: mark('requirement') }],
+    },
+    '/open/v1/projects/test/records:query': {
+      items: [
+        {
+          id: recordId,
+          displayCode: mark('shellProjects'),
+          typeId: 'story',
+          title: mark('modules'),
+          status: 'open',
+          values: { reviewer: 'maya', urgent: true },
+          assigneeIds: [],
+          canEdit: true,
+          revision: '1'.repeat(64),
+        },
+      ],
+      total: 1,
     },
     '/open/v1/projects/test/members': {
       items: [{ id: 'maya', name: mark('brand') }],
@@ -345,11 +378,7 @@ try {
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
-      workflow: {
-        initialStatusId: 'open',
-        statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
-        transitions: [],
-      },
+      workflow,
       revision: '1'.repeat(64),
     },
     [recordPath + '/detail-form']: {
@@ -482,6 +511,10 @@ try {
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
+    '/member/s/$spaceId/p/$projectId/m/$moduleId': [
+      '/s/demo/p/test/m/story',
+      'requirement',
+    ],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
       'shellProjects',
@@ -528,6 +561,11 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('requirement')) {
+        await page
+          .getByRole('grid')
+          .getByRole('button', { name: mark('modules'), exact: true })
+          .waitFor()
       } else if (keys.includes('timelinePeopleTitle')) {
         await page
           .getByRole('grid')

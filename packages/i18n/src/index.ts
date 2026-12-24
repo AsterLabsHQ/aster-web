@@ -18,6 +18,7 @@ export type Variables = {
   stepOptional: { field: string }
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
+  itemsNoStep: { title: string }
   activityLatest: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }
