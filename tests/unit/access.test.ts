@@ -25,7 +25,7 @@ async function start(answers: Record<string, () => Response>) {
       return Promise.resolve(
         Response.json({ deployment: 'private', locale: 'en' }),
       )
-    if (init.method === 'DELETE' || init.method === 'PUT')
+    if (init.method !== 'GET')
       tokens.push(new Headers(init.headers).get('x-csrf-token'))
     const key =
       (init.method ?? '') + ' ' + path.replace(/^\/open\/v1\/(?:auth\/)?/, '')
@@ -195,7 +195,7 @@ it('maps password change refusals and renews on 401', async () => {
     [done, undefined],
     [() => refuse(403, 'invalid_current_password'), 'rejected'],
     [() => refuse(429, 'login_temporarily_locked'), 'limited'],
-    [() => refuse(429, 'other'), 'failed'],
+    [() => refuse(429, 'other'), 'limited'],
     [() => refuse(409, 'password_login_not_configured'), 'none'],
     [() => refuse(409, 'other'), 'failed'],
     [() => refuse(403, 'account_password_required'), 'none'],
@@ -220,4 +220,20 @@ it('maps password change refusals and renews on 401', async () => {
   answers['GET session'] = () => refuse(401, 'unauthenticated')
   expect(await app.access.changePassword(change)).toBe('failed')
   expect(app.session.read().state).toBe('anonymous')
+})
+
+it('can go on writing after another tab signed in again', async () => {
+  const answers: Record<string, () => Response> = {
+    'GET session': () => Response.json(session),
+    'POST spaces': () => refuse(403, 'csrf_token_required'),
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  answers['GET session'] = () =>
+    Response.json({ ...session, csrfToken: 'newer' })
+  // Not a matter of rights.
+  expect(await app.api.spaces.createSpace('Design')).toBe('failed')
+  answers['POST spaces'] = () => refuse(403)
+  expect(await app.api.spaces.createSpace('Design')).toBe('forbidden')
+  expect(tokens).toEqual([session.csrfToken, 'newer'])
 })

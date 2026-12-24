@@ -44,9 +44,7 @@ function passwordRefusal(error: unknown): PasswordRefusal {
   }
   if (error.status === 409 && error.code === 'password_login_not_configured')
     return 'none'
-  if (error.status === 429 && error.code === 'login_temporarily_locked')
-    return 'limited'
-  return 'failed'
+  return error.status === 429 ? 'limited' : 'failed'
 }
 
 // What a person can do in front of the product, and the way out of it.
@@ -139,15 +137,18 @@ function createGuard(session: Session) {
     try {
       return await answer
     } catch (error) {
+      if (!(error instanceof HttpError)) throw error
+      // Another tab signed in again. The next try has the new token.
+      const outdated = error.code === 'csrf_token_required'
       if (
-        error instanceof HttpError &&
-        error.status === 401 &&
+        (error.status === 401 || outdated) &&
         // A late answer says nothing about the session of the next person.
         session.read().epoch === epoch &&
         session.read().state === 'authenticated'
       )
         await session.renew()
-      throw error
+      // It says nothing about the rights of this person.
+      throw outdated ? new Error('SESSION_OUTDATED') : error
     }
   }
 }

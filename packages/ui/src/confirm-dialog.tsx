@@ -63,6 +63,7 @@ export function ConfirmDialog({
         finalFocus={returnFocus}
       >
         {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+        <output className="sr-only">{pending}</output>
         <div className="flex justify-end gap-2">
           <DialogAction
             target={cancel}

@@ -422,7 +422,7 @@
   "passwordChangeFailed": "密码未能修改，请检查网络，或稍后重试。",
   "passwordChangeDone": "密码已修改",
   "passwordChangeDoneDetail": "其他设备上的登录已退出。",
-  "passwordChangeLoadFailed": "无法打开修改密码",
+  "passwordChangeLoadFailed": "无法打开修改密码的窗口",
   "invitationTitle": "{{name}}，欢迎加入",
   "invitationDetail": "设置密码后即可进入{{organization}}。",
   "invitationSubmit": "设置密码并登录",

@@ -70,10 +70,11 @@ async function createProject(page: Page) {
   await expect(sampleData).toBeChecked()
 
   state.refuse = { status: 503, code: 'unavailable' }
-  await button(dialog, 'Create').click()
+  await name.press('Enter')
   await expect(dialog.getByRole('alert')).toHaveText(
     'Something went wrong. Try again in a moment.',
   )
+  await expect(name).toBeFocused()
   await expect(name).toHaveValue('Nova')
   await expect(sampleData).toBeChecked()
 

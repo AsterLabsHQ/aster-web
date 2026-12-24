@@ -195,7 +195,6 @@ function Account({
   const [avatar] = useState<NonNullable<AccountMenuProps['triggerRef']>>({
     current: null,
   })
-  // It stays there after the first time, so that it can close smoothly.
   const [password, setPassword] = useState<{
     ChangePasswordDialog: Awaited<ReturnType<typeof bringPassword>>
     open: boolean
@@ -225,6 +224,10 @@ function Account({
   }
   function closePassword() {
     setPassword((current) => current && { ...current, open: false })
+  }
+  // Nothing that somebody typed stays in memory.
+  function forgetPassword() {
+    setPassword(undefined)
   }
   async function signOut() {
     if (await onSignOut()) return
@@ -286,6 +289,7 @@ function Account({
           onSubmit={onChangePassword}
           onChanged={confirmPassword}
           onClose={closePassword}
+          onClosed={forgetPassword}
         />
       )}
     </>

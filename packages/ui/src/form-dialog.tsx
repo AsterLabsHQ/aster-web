@@ -81,6 +81,7 @@ export function FormDialog({
             <FormBusyContext value={busy}>{children}</FormBusyContext>
           </div>
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+          <output className="sr-only">{pending}</output>
           <div className="flex shrink-0 justify-end gap-2">
             <DialogAction
               target={cancel}

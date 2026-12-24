@@ -422,7 +422,7 @@
   "passwordChangeFailed": "Couldn’t change the password. Check your connection, or try again in a moment.",
   "passwordChangeDone": "Password changed",
   "passwordChangeDoneDetail": "Other devices have been signed out.",
-  "passwordChangeLoadFailed": "Couldn’t open password change",
+  "passwordChangeLoadFailed": "Couldn’t open the form",
   "invitationTitle": "Welcome, {{name}}",
   "invitationDetail": "Set a password to join {{organization}}.",
   "invitationSubmit": "Set password and sign in",

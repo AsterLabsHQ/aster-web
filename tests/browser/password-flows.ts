@@ -49,6 +49,33 @@ async function changes(page: Page) {
   )
   await expect(nextField(page)).toHaveAttribute('autocomplete', 'new-password')
 
+  // Closing throws away what was typed, and hides it the next time.
+  await currentField(page).fill('correct horse')
+  await dialog(page)
+    .getByRole('button', { name: 'Show password' })
+    .first()
+    .click()
+  await expect(currentField(page)).toHaveAttribute('type', 'text')
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await openDialog(page)
+  await expect(currentField(page)).toHaveValue('')
+  await expect(currentField(page)).toHaveAttribute('type', 'password')
+
+  // Nothing goes out before both fields can be right.
+  await page.keyboard.press('Enter')
+  await expect(currentField(page)).toHaveAccessibleDescription(
+    'Enter your current password',
+  )
+  await currentField(page).fill('battery staple')
+  await nextField(page).fill('battery staple')
+  await page.keyboard.press('Enter')
+  await expect(nextField(page)).toBeFocused()
+  await expect(nextField(page)).toHaveAccessibleDescription(
+    'Choose a password different from your current one',
+  )
+  expect(seen).toHaveLength(0)
+
   await currentField(page).fill('wrong password')
   await nextField(page).fill('battery staple')
   await submit(page).click()
@@ -60,8 +87,10 @@ async function changes(page: Page) {
   await expect(currentField(page)).toHaveValue('wrong password')
   await expect(nextField(page)).toHaveValue('battery staple')
 
-  await currentField(page).fill('correct horse')
+  // The field stays quiet while somebody writes it again.
+  await currentField(page).fill('')
   await expect(currentField(page)).toHaveAttribute('aria-invalid', 'false')
+  await currentField(page).fill('correct horse')
   await submit(page).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(avatar(page)).toBeFocused()

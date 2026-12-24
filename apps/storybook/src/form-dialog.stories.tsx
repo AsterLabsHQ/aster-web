@@ -220,7 +220,7 @@ export const FieldsLoading: StoryObj<typeof meta> = {
     await waitFor(async () => {
       await expect(note).toHaveFocus()
     })
-    await expect(dialog.getByRole('status')).toHaveTextContent(/fields/)
+    await expect(dialog.getByText(/fields/)).toHaveRole('status')
     // A person can write already. Nothing goes before the fields are there.
     await userEvent.type(note, 'Texts are done{Enter}')
     await expect(note).toHaveValue('Texts are done')

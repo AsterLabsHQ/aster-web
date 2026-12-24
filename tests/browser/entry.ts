@@ -18,7 +18,7 @@ type Story =
 
 // Each story starts with the focus in its first field.
 const account = (page: Page) => page.locator('input[name=username]')
-const password = (page: Page) => page.locator('input[name=password]')
+const password = (page: Page) => page.locator('input[name$=password]')
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true })
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })

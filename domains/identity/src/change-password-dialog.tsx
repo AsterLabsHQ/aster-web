@@ -14,17 +14,17 @@ export type PasswordRefusal =
   'rejected' | 'limited' | 'none' | 'signInAgain' | 'failed'
 
 export type ChangePasswordDialogProps = {
-  readonly open: boolean
   readonly onClose: () => void
   readonly onChanged: () => void
   readonly onSubmit: (
     change: PasswordChange,
   ) => Promise<PasswordRefusal | undefined>
-} & Pick<FormDialogProps, 'returnFocus'>
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>
 
 export function ChangePasswordDialog({
   open,
   onClose,
+  onClosed,
   onChanged,
   onSubmit,
   returnFocus,
@@ -35,22 +35,6 @@ export function ChangePasswordDialog({
   const [checked, setChecked] = useState(false)
   const [focus, setFocus] = useState<{ readonly field: 'current' | 'next' }>()
   const { busy, failure, submit, clear } = useSubmit<PasswordRefusal>()
-
-  function reset() {
-    setCurrent('')
-    setNext('')
-    setChecked(false)
-    setFocus(undefined)
-    clear()
-  }
-
-  // Clear secrets immediately even if the caller closes the dialog directly.
-  if (
-    !open &&
-    !busy &&
-    (current !== '' || next !== '' || checked || failure !== undefined)
-  )
-    reset()
 
   const nextFault = passwordFault(next)
   const currentError =
@@ -96,23 +80,20 @@ export function ChangePasswordDialog({
       onSubmit({ currentPassword: current, newPassword: next }),
     )
     if (refused === undefined) {
-      reset()
       onChanged()
       onClose()
       return
     }
+    // The server has the word now, until the next try.
+    setChecked(false)
     if (refused === 'rejected') setFocus({ field: 'current' })
   }
 
   return (
     <FormDialog
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && !busy) {
-          reset()
-          onClose()
-        }
-      }}
+      onOpenChange={onClose}
+      onClosed={onClosed}
       returnFocus={returnFocus}
       title={t('passwordChangeTitle')}
       description={t('passwordChangeDetail')}

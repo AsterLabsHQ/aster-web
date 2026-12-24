@@ -15,6 +15,7 @@ import {
 } from './form-control'
 import { Glyph } from './glyph'
 import { IconButton } from './icon-button'
+import { keepComposition } from './input-focus'
 
 export type EntryPageProps = {
   title: string
@@ -99,7 +100,7 @@ export function EntryForm({
 const kinds = {
   login: { name: 'username', complete: 'username' },
   password: { name: 'password', complete: 'current-password' },
-  newPassword: { name: 'password', complete: 'new-password' },
+  newPassword: { name: 'new-password', complete: 'new-password' },
 } as const
 
 type FieldBase = {
@@ -161,6 +162,7 @@ export function CredentialField({
               spellCheck={false}
               value={value}
               readOnly={fixed || busy}
+              onKeyDown={keepComposition}
               aria-readonly={fixed || undefined}
               onValueChange={onChange}
               aria-invalid={invalid}

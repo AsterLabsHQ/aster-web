@@ -29,3 +29,12 @@ export function leftEditor({ currentTarget }: FocusEvent<HTMLInputElement>) {
 export function focusedBeyond(layer: HTMLElement | null, page: HTMLElement) {
   return !stillFocused(page.ownerDocument.body) && !(layer && holdsFocus(layer))
 }
+
+// Whether the key belongs to a composition. Then nobody else hears of it.
+export function keepComposition(event: KeyboardEvent<HTMLElement>) {
+  if (!isNativeComposing(event) && !imeConfirmation(event)) return false
+  event.stopPropagation()
+  // Safari sends the form for the Enter that ends a composition.
+  if (event.key === 'Enter') event.preventDefault()
+  return true
+}

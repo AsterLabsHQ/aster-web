@@ -7,6 +7,7 @@ import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
 import {
+  useContext,
   useId,
   type ComponentType,
   type KeyboardEvent,
@@ -14,8 +15,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { FormControl, controlBox, useRequestedFocus } from './form-control'
-import { imeConfirmation, isNativeComposing } from './input-focus'
+import {
+  FormBusyContext,
+  FormControl,
+  controlBox,
+  useRequestedFocus,
+} from './form-control'
+import { keepComposition } from './input-focus'
 import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
@@ -325,6 +331,7 @@ function InputControl({
   validate?: ((value: string) => string | undefined) | undefined
 }) {
   const target = useRequestedFocus<HTMLInputElement>(input.focusRequest)
+  const busy = useContext(FormBusyContext)
   const {
     label,
     labelHidden,
@@ -335,18 +342,11 @@ function InputControl({
     disabled,
   } = input
   function key(event: KeyboardEvent<HTMLInputElement>) {
-    if (
-      edit?.composing === true ||
-      isNativeComposing(event) ||
-      imeConfirmation(event)
-    ) {
-      event.stopPropagation()
-      // Safari sends the form for the Enter that ends a composition.
-      if (event.key === 'Enter') event.preventDefault()
-    } else if (edit && event.key === 'Enter') {
-      event.preventDefault()
-      edit.flush()
-    }
+    if (keepComposition(event) || !edit) return
+    // The delayed value still waits for the end of the composition.
+    if (edit.composing) event.stopPropagation()
+    else if (event.key === 'Enter') edit.flush()
+    if (event.key === 'Enter') event.preventDefault()
   }
   return (
     <FormControl
@@ -371,6 +371,8 @@ function InputControl({
           placeholder={input.placeholder}
           value={edit?.text ?? value}
           disabled={disabled}
+          // Unlike a disabled field, it keeps the focus.
+          readOnly={busy}
           onValueChange={edit?.change ?? onChange}
           aria-invalid={invalid}
           aria-describedby={description}

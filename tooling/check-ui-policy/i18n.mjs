@@ -183,7 +183,13 @@ const closedProps = new Map([
     'packages/ui/src/controls.tsx',
     { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit'] },
   ],
-  ['packages/ui/src/dialog.tsx', { 'BaseButton.type': ['submit', 'button'] }],
+  [
+    'packages/ui/src/dialog.tsx',
+    {
+      'BaseButton.type': ['submit', 'button'],
+      'SpinnerArc.size': ['sm'],
+    },
+  ],
   [
     'packages/ui/src/entry-parts.tsx',
     {
