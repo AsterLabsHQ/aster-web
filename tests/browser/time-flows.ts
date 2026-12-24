@@ -102,7 +102,8 @@ async function serveWorkTime(
     })
   })
 
-  await page.route(base + '*', async (route) => {
+  const entriesPath = (url: URL) => url.pathname.startsWith(base)
+  await page.route(entriesPath, async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.pathname.endsWith('/summary')) {
