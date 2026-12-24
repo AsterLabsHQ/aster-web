@@ -118,6 +118,13 @@
       "owners": ["domains/inbox"],
       "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
+    "src/password.tsx": {
+      "jsKiB": 10,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
+      }
+    },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
       "jsKiB": 150,

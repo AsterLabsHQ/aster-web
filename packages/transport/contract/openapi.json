@@ -180,6 +180,49 @@
         }
       }
     },
+    "/open/v1/me/password": {
+      "put": {
+        "operationId": "changeOwnPassword",
+        "tags": ["Member Identity"],
+        "summary": "Change the signed-in account's local password",
+        "description": "Supply the current password. A successful change revokes the account's other browser sessions and retains the current session.",
+        "security": [{ "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currentPassword", "newPassword"],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "description": "The account's current password, at most 256 bytes in UTF-8.",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "newPassword": {
+                    "$ref": "#/components/schemas/NewMemberPassword"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
+        "responses": {
+          "204": { "description": "The password was changed." },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces/{spaceId}/workload-timeline:query": {
       "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
       "post": {
@@ -8238,18 +8281,18 @@
       }
     },
     "parameters": {
-      "SpaceId": {
-        "name": "spaceId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/Id" },
-        "required": true
-      },
       "SessionCSRF": {
         "name": "X-CSRF-Token",
         "in": "header",
         "schema": { "type": "string", "minLength": 1 },
         "required": true,
         "description": "Current CSRF token returned by GET /open/v1/auth/session for the same browser session."
+      },
+      "SpaceId": {
+        "name": "spaceId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
       },
       "RecordPageLimit": {
         "name": "limit",

@@ -105,7 +105,10 @@ export function NewProjectDialog({
     if (typeof result === 'string') {
       setRefusal(result)
       // The form offered something that is not there any more.
-      if (result === 'forbidden' || result === 'gone') await refresh()
+      if (result === 'forbidden' || result === 'gone') {
+        setIncludeSampleData(false)
+        await refresh()
+      }
       setPending(false)
       return
     }
@@ -138,7 +141,6 @@ export function NewProjectDialog({
     >
       <NameField
         name={name}
-        disabled={pending}
         onChange={() => {
           setRefusal(undefined)
         }}
@@ -148,7 +150,14 @@ export function NewProjectDialog({
           icon="CircleAlert"
           alert
           title={t('projectNewTemplatesFailed')}
-          action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
+          action={{
+            label: t('drawerRetry'),
+            onClick: () => {
+              // The button goes.
+              name.ask()
+              answer.onRetry()
+            },
+          }}
         />
       ) : templates ? (
         <>

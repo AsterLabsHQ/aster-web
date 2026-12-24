@@ -1,6 +1,5 @@
 import { Input as BaseInput } from '@base-ui/react/input'
 import {
-  createContext,
   useContext,
   useId,
   useState,
@@ -8,9 +7,15 @@ import {
   type SubmitEvent,
 } from 'react'
 import { Brand, SubmitButton } from './controls'
-import { credentialBox, FormControl, useRequestedFocus } from './form-control'
+import {
+  credentialBox,
+  FormBusyContext,
+  FormControl,
+  useRequestedFocus,
+} from './form-control'
 import { Glyph } from './glyph'
 import { IconButton } from './icon-button'
+import { keepComposition } from './input-focus'
 
 export type EntryPageProps = {
   title: string
@@ -60,9 +65,6 @@ export type EntryFormProps = {
   onSubmit: () => void
 }
 
-// While the form is sent, its fields keep their values and hide the password.
-const BusyContext = createContext(false)
-
 export function EntryForm({
   children,
   error,
@@ -88,7 +90,7 @@ export function EntryForm({
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       )}
-      <BusyContext.Provider value={busy}>{children}</BusyContext.Provider>
+      <FormBusyContext value={busy}>{children}</FormBusyContext>
       <output className="sr-only">{busyLabel}</output>
       <SubmitButton label={submitLabel} busyLabel={busyLabel} />
     </form>
@@ -98,7 +100,7 @@ export function EntryForm({
 const kinds = {
   login: { name: 'username', complete: 'username' },
   password: { name: 'password', complete: 'current-password' },
-  newPassword: { name: 'password', complete: 'new-password' },
+  newPassword: { name: 'new-password', complete: 'new-password' },
 } as const
 
 type FieldBase = {
@@ -138,7 +140,7 @@ export function CredentialField({
 }: CredentialFieldProps) {
   const target = useRequestedFocus<HTMLInputElement>(focusRequest)
   const hintId = useId()
-  const busy = useContext(BusyContext)
+  const busy = useContext(FormBusyContext)
   const [shown, setShown] = useState(false)
   const { name, complete } = kinds[kind]
   const secret = reveal !== undefined
@@ -160,6 +162,7 @@ export function CredentialField({
               spellCheck={false}
               value={value}
               readOnly={fixed || busy}
+              onKeyDown={keepComposition}
               aria-readonly={fixed || undefined}
               onValueChange={onChange}
               aria-invalid={invalid}

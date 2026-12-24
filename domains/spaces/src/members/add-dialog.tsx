@@ -101,7 +101,14 @@ export function AddMembersDialog<Some extends Role>({
           icon="CircleAlert"
           alert
           title={t('membersFailed')}
-          action={{ label: t('drawerRetry'), onClick: candidates.onRetry }}
+          action={{
+            label: t('drawerRetry'),
+            onClick: () => {
+              // The button goes, and the field takes the focus when it comes.
+              setProblem({ focus: {} })
+              candidates.onRetry()
+            },
+          }}
         />
       ) : candidates.state === 'loading' ? (
         <FormSkeleton label={t('placesLoading')} />

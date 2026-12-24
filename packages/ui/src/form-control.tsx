@@ -18,6 +18,9 @@ export function useRequestedFocus<T extends HTMLElement>(
   return target
 }
 
+// A form is on its way. Its text fields keep the focus and take no changes.
+export const FormBusyContext = createContext(false)
+
 export const FieldStatusContext = createContext<{
   invalid: boolean
   description: string | undefined

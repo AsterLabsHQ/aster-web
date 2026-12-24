@@ -2,6 +2,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject, type SubmitEvent } from 'react'
 import { ErrorMessage } from './controls'
 import { DialogAction, DialogFrame } from './dialog'
+import { FormBusyContext } from './form-control'
 import { Skeleton } from './skeleton'
 
 export type FormDialogProps = {
@@ -77,9 +78,10 @@ export function FormDialog({
             // The space inside keeps the focus rings of the fields whole.
             className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-1"
           >
-            {children}
+            <FormBusyContext value={busy}>{children}</FormBusyContext>
           </div>
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+          <output className="sr-only">{pending}</output>
           <div className="flex shrink-0 justify-end gap-2">
             <DialogAction
               target={cancel}

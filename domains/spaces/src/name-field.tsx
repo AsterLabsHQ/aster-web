@@ -25,21 +25,21 @@ export function useName() {
     change: setText,
     // Whether the form can go. If not, the field says why.
     check: () => {
-      setTried(true)
-      if (problem === undefined) return true
+      setTried(problem !== undefined)
+      if (problem !== undefined) setFocus({})
+      return problem === undefined
+    },
+    ask: () => {
       setFocus({})
-      return false
     },
   }
 }
 
 export function NameField({
   name,
-  disabled,
   onChange,
 }: {
   readonly name: ReturnType<typeof useName>
-  readonly disabled: boolean
   readonly onChange: () => void
 }) {
   const t = useMessages()
@@ -47,7 +47,6 @@ export function NameField({
     <Input
       label={t('placeName')}
       value={name.text}
-      disabled={disabled}
       onChange={(text) => {
         name.change(text)
         onChange()

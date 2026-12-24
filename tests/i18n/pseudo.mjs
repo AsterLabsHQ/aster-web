@@ -642,7 +642,14 @@ try {
     await page.getByRole('button', { name: mark('brand'), exact: true }).click()
     await page.getByRole('menu').waitFor()
     await check('account menu')
+    await page
+      .getByRole('menuitem', { name: mark('passwordChangeTitle'), exact: true })
+      .click()
+    const passwordDialog = page.getByRole('dialog')
+    await passwordDialog.waitFor()
+    await check('change password dialog')
     await page.keyboard.press('Escape')
+    await passwordDialog.waitFor({ state: 'hidden' })
     await page
       .getByRole('button', { name: mark('projectNew'), exact: true })
       .click()

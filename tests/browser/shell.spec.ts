@@ -3,6 +3,7 @@ import { expect, test, type Page, type Request } from '@playwright/test'
 import { createFlows } from './create-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
+import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
@@ -261,6 +262,7 @@ for (const [name, role, run] of [
   ...memberFlows,
   ...inboxFlows,
   ...searchFlows,
+  ...passwordFlows,
 ])
   test(name, async ({ page }) => {
     await prepare(page, { role })
