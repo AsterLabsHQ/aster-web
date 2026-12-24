@@ -65,7 +65,8 @@
       }
     },
     "src/links.tsx": {
-      "jsKiB": 30,
+      "parent": "src/record.tsx",
+      "jsKiB": 20,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
