@@ -47,11 +47,14 @@ export function useLocale(): Locale {
 }
 
 export function createMessages<Message extends string, Variables>() {
-  return function useMessages() {
+  // Declared first: the compiler keeps the result only for a hook that it can name.
+  // Without it, every text on the screen would be new on each render.
+  function useMessages() {
     const { t } = useTranslation()
     return (...[key, values]: Args<Message, Variables>) =>
       values === undefined
         ? t(key as string)
         : t(key as string, values as Record<string, unknown>)
   }
+  return useMessages
 }
