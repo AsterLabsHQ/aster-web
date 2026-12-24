@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { spaces } from './session'
 import { people } from './workload'
 
 type AuditEntry = {
@@ -17,6 +18,8 @@ type AuditEntry = {
 const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
+const details = (scope: Locator) =>
+  scope.getByRole('button', { name: /^Details of / })
 
 function daysAgo(days: number, hour: number, minute = 0) {
   const now = new Date()
@@ -198,7 +201,7 @@ async function readAndExpandAudit(page: Page) {
   await expect(yesterdayList.getByRole('listitem')).toHaveCount(1)
   await expect(yesterdayList).toContainText('Updated department access')
   await expect(yesterdayList).toContainText('System')
-  await expect(button(yesterdayList, 'Details')).toHaveCount(0)
+  await expect(details(yesterdayList)).toHaveCount(0)
 
   // Load the next page to reveal an older day group.
   const more = button(main, 'Load more')
@@ -212,7 +215,10 @@ async function readAndExpandAudit(page: Page) {
   await expect(main).toContainText('Member from another space')
 
   // Expand membership detail: first attempt fails, retry succeeds.
-  const toggle = button(todayList, 'Details')
+  const toggle = details(todayList)
+  await expect(toggle).toHaveAccessibleName(
+    /^Details of Updated space membership · Liam Chen, /,
+  )
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -231,14 +237,14 @@ async function readAndExpandAudit(page: Page) {
     .filter({ hasText: 'Updated space membership' })
     .last()
   await expect(added).toContainText('Liam Chen')
-  await button(added, 'Details').click()
+  await details(added).click()
   await expect(added).toContainText('Added')
 
   // Only what changed, with the values before and after.
   const settings = main
     .getByRole('listitem')
     .filter({ hasText: 'Updated space settings' })
-  await button(settings, 'Details').click()
+  await details(settings).click()
   await expect(settings).toContainText('Drawing → Design')
   await expect(settings).toContainText('No → Yes')
   await expect(settings).not.toContainText('UTC')
@@ -312,11 +318,64 @@ async function filterAndClearAudit(page: Page) {
 
   // Empty filtered state offers Clear filters and restores the list.
   await expect(main).toContainText('No matching entries')
-  await button(main, 'Clear filters').click()
+  await button(main, 'Clear filters').press('Enter')
+  await expect(main.getByRole('combobox', { name: 'Actor' })).toBeFocused()
   await expect(main).toContainText('Updated space membership')
   await expect(main).toContainText('Updated space settings')
   const latest = queries.at(-1)
   expect(latest?.params).toEqual({ limit: '20' })
+}
+
+async function losesAuditAccess(page: Page) {
+  const entries: AuditEntry[] = [
+    {
+      id: 'e1',
+      type: 'space.membership_updated',
+      occurredAt: daysAgo(0, 0, 1),
+      actor: { kind: 'member', memberId: 'maya', name: 'Maya Patel' },
+      resource: { type: 'space_member', id: 'liam' },
+      details: { memberId: 'liam', action: 'added', role: 'member' },
+    },
+  ]
+  await serveAudit(page, { entries })
+  let withoutPeople = true
+  await page.route('/open/v1/spaces/design/members', (route) =>
+    withoutPeople
+      ? route.fulfill({
+          status: 503,
+          json: { code: 'unavailable', message: '' },
+        })
+      : route.fulfill({ json: { items: people } }),
+  )
+  await page.goto('/s/design/audit', { waitUntil: 'commit' })
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Updated space membership', firstPage)
+
+  // Without the members nobody is called unknown, and trying again brings the names.
+  const row = main.getByRole('listitem')
+  await details(row).click()
+  await expect(row).toContainText('Couldn’t load details', firstPage)
+  await expect(row).not.toContainText('Unknown member')
+  withoutPeople = false
+  await button(row, 'Try again').click()
+  await expect(row).toContainText('Liam Chen')
+
+  // Somebody takes the rights away while the page is open.
+  await page.route(/\/spaces\/design\/audit(?:\/[^/]+)?$/, (route) =>
+    route.fulfill({ status: 403, json: { code: 'forbidden', message: '' } }),
+  )
+  await page.route('/open/v1/spaces', (route) =>
+    route.fulfill({
+      json: { items: spaces.map((space) => ({ ...space, role: 'member' })) },
+    }),
+  )
+  await main.getByRole('combobox', { name: 'Action' }).click()
+  await page.getByRole('option', { name: 'Updated space settings' }).click()
+  await expect(main).toContainText(
+    'Only space administrators can view the audit log',
+  )
+  await expect(main.getByRole('listitem')).toHaveCount(0)
+  await expect(main.getByRole('combobox')).toHaveCount(0)
 }
 
 async function nonAdminAuditAccess(page: Page) {
@@ -335,6 +394,11 @@ async function nonAdminAuditAccess(page: Page) {
 }
 
 export const auditFlows = [
+  [
+    'a space audit log goes away with the rights to it',
+    'admin',
+    losesAuditAccess,
+  ],
   [
     'a space administrator reads the audit log and opens event details',
     'admin',

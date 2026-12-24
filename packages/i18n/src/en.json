@@ -900,6 +900,7 @@
   "spaceAuditActorCrossSpace": "Member from another space",
   "spaceAuditActorUnknown": "Unknown member",
   "spaceAuditDetails": "Details",
+  "spaceAuditDetailsOf": "Details of {{event}}, {{time}}",
   "spaceAuditDetailFailed": "Couldn’t load details",
   "spaceAuditNoDetails": "No additional details.",
   "spaceAuditEmpty": "No audit entries yet",

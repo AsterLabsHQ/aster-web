@@ -1,13 +1,6 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
-import {
-  id,
-  moment,
-  read,
-  spaceRole,
-  type Registry,
-  type Schemas,
-} from './operations'
+import { id, moment, read, type Registry, type Schemas } from './operations'
 
 const spaceAuditActor: z.ZodMiniType<Schemas['SpaceAuditActor']> = z.object({
   kind: z.enum(['member', 'system', 'cross_space']),
@@ -38,8 +31,6 @@ const spaceAuditPage = z.object({
     z.string().check(z.minLength(1), z.maxLength(512)),
   ),
 })
-// An added member had no role before, a removed one has none after: ''.
-const auditRole = z.union([spaceRole, z.literal('')])
 const ids = z.exactOptional(z.array(id))
 const snapshot = z.exactOptional(
   z.object({
@@ -52,14 +43,15 @@ const snapshot = z.exactOptional(
     departmentIds: ids,
   }),
 )
+// The contract leaves the details open, so a word that is new here is no mistake.
 const spaceAuditDetails = z.object({
   changedFields: z.exactOptional(z.array(z.string())),
   before: snapshot,
   after: snapshot,
   memberId: z.exactOptional(id),
-  action: z.exactOptional(z.enum(['added', 'removed', 'role_changed'])),
-  previousRole: z.exactOptional(auditRole),
-  role: z.exactOptional(auditRole),
+  action: z.exactOptional(z.string()),
+  previousRole: z.exactOptional(z.string()),
+  role: z.exactOptional(z.string()),
   status: z.exactOptional(z.string()),
 })
 const spaceAuditDetail = z.object({

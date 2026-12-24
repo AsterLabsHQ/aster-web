@@ -35,10 +35,10 @@ type SpaceAuditDetails = {
   readonly before?: SpaceAuditSnapshot
   readonly after?: SpaceAuditSnapshot
   readonly memberId?: string
-  readonly action?: 'added' | 'removed' | 'role_changed'
+  readonly action?: string
   // An added member had no role before, a removed one has none after: ''.
-  readonly previousRole?: SpaceRole | ''
-  readonly role?: SpaceRole | ''
+  readonly previousRole?: string
+  readonly role?: string
   readonly status?: string
 }
 
@@ -63,17 +63,18 @@ export type SpaceAuditApi = {
     spaceId: string,
     signal: CancellationSignal,
   ) => Promise<readonly Member<SpaceRole>[]>
+  // Null: this person may not read the log any more.
   readonly list: (
     spaceId: string,
     query: SpaceAuditQuery,
     cursor: string | undefined,
     signal: CancellationSignal,
-  ) => Promise<SpaceAuditPage>
+  ) => Promise<SpaceAuditPage | null>
   readonly read: (
     spaceId: string,
     eventId: string,
     signal: CancellationSignal,
-  ) => Promise<SpaceAuditDetail>
+  ) => Promise<SpaceAuditDetail | null>
 }
 
 export function auditMembersReading(
@@ -92,13 +93,20 @@ export function auditListReading(
   api: SpaceAuditApi,
   spaceId: string,
   query: SpaceAuditQuery,
+  onLost: () => void,
 ) {
   return {
     kind: 'window' as const,
     staleTime: 0,
     name: ['space-audit', spaceId, query] as const,
-    read: (cursor: string | undefined, signal: CancellationSignal) =>
-      api.list(spaceId, query, cursor, signal),
+    read: async (
+      cursor: string | undefined,
+      signal: CancellationSignal,
+    ): Promise<SpaceAuditPage & { readonly at: number }> => {
+      const page = await api.list(spaceId, query, cursor, signal)
+      if (page === null) onLost()
+      return { ...(page ?? { items: [] }), at: Date.now() }
+    },
   }
 }
 
@@ -106,11 +114,16 @@ export function auditEventReading(
   api: SpaceAuditApi,
   spaceId: string,
   eventId: string,
-): Reading<SpaceAuditDetail> {
+  onLost: () => void,
+): Reading<SpaceAuditDetail | null> {
   return {
     kind: 'detail',
     staleTime: 120_000,
     name: ['space-audit-event', spaceId, eventId],
-    read: (signal) => api.read(spaceId, eventId, signal),
+    read: async (signal) => {
+      const event = await api.read(spaceId, eventId, signal)
+      if (event === null) onLost()
+      return event
+    },
   }
 }
