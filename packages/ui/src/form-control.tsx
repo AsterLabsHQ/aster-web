@@ -18,6 +18,9 @@ export function useRequestedFocus<T extends HTMLElement>(
   return target
 }
 
+// While a form is sent, the fields for credentials keep their values and hide the password.
+export const FormBusyContext = createContext(false)
+
 export const FieldStatusContext = createContext<{
   invalid: boolean
   description: string | undefined

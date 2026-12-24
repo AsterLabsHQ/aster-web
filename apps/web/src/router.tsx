@@ -94,6 +94,7 @@ function MemberGate() {
               person={snapshot.principal}
               look={settings.look}
               onLookChange={settings.onLookChange}
+              onChangePassword={access.changePassword}
               onSignOut={access.signOut}
             />
           )}

@@ -189,6 +189,10 @@ const closedProps = new Map([
     'domains/identity/src/invitation-page.tsx',
     { 'CredentialField.kind': ['login', 'newPassword'] },
   ],
+  [
+    'domains/identity/src/change-password-dialog.tsx',
+    { 'CredentialField.kind': ['password', 'newPassword'] },
+  ],
   ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],
   [

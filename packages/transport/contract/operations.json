@@ -4,6 +4,7 @@
   "logoutMemberSession",
   "inspectPasswordSetup",
   "completePasswordSetup",
+  "changeOwnPassword",
   "listSpaces",
   "listProjects",
   "getProjectWorkspace",

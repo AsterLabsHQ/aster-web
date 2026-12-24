@@ -21,6 +21,7 @@ import {
   PlaceSkeleton,
   Toaster,
   useToast,
+  type AccountMenuProps,
   type FormDialogProps,
   type NavTarget,
   type RailAction,
@@ -74,6 +75,8 @@ function inboxPart() {
 let InboxRoute = inboxPart()
 
 const bringSearch = async () => (await import('./search')).SearchPart
+const bringPassword = async () =>
+  (await import('./password')).ChangePasswordDialog
 
 const schedule = '/member/s/$spaceId/schedule'
 const inbox = '/member/inbox'
@@ -90,6 +93,7 @@ export type FrameProps = {
   person: { readonly memberId: string; readonly name: string }
   look: Look
   onLookChange: (look: Look) => void
+  onChangePassword: Access['changePassword']
   onSignOut: Access['signOut']
 }
 
@@ -151,10 +155,45 @@ function Account({
   person,
   look,
   onLookChange,
+  onChangePassword,
   onSignOut,
 }: Omit<FrameProps, 'api'>) {
   const t = useMessages()
   const { show } = useToast()
+  const [avatar] = useState<NonNullable<AccountMenuProps['triggerRef']>>({
+    current: null,
+  })
+  // It stays there after the first time, so that it can close smoothly.
+  const [password, setPassword] = useState<{
+    ChangePasswordDialog: Awaited<ReturnType<typeof bringPassword>>
+    open: boolean
+  }>()
+  function changePassword() {
+    bringPassword().then(
+      (ChangePasswordDialog) => {
+        setPassword({ ChangePasswordDialog, open: true })
+      },
+      () => {
+        show({
+          id: 'password',
+          tone: 'destructive',
+          title: t('passwordChangeLoadFailed'),
+          action: { label: t('reload'), onSelect: reload },
+        })
+      },
+    )
+  }
+  function confirmPassword() {
+    show({
+      id: 'password',
+      tone: 'success',
+      title: t('passwordChangeDone'),
+      detail: t('passwordChangeDoneDetail'),
+    })
+  }
+  function closePassword() {
+    setPassword((current) => current && { ...current, open: false })
+  }
   async function signOut() {
     if (await onSignOut()) return
     show({
@@ -170,36 +209,54 @@ function Account({
     })
   }
   return (
-    <AccountMenu name={person.name} memberId={person.memberId}>
-      <MenuCheckboxItem
-        checked={look.theme === 'dark'}
-        onCheckedChange={(dark) => {
-          onLookChange({ ...look, theme: dark ? 'dark' : 'light' })
-        }}
+    <>
+      <AccountMenu
+        name={person.name}
+        memberId={person.memberId}
+        triggerRef={avatar}
       >
-        {t('dark')}
-      </MenuCheckboxItem>
-      <MenuCheckboxItem
-        checked={look.density === 'compact'}
-        onCheckedChange={(compact) => {
-          onLookChange({
-            ...look,
-            density: compact ? 'compact' : 'comfortable',
-          })
-        }}
-      >
-        {t('compact')}
-      </MenuCheckboxItem>
-      <MenuSeparator />
-      <MenuItem
-        icon="LogOut"
-        onSelect={() => {
-          void signOut()
-        }}
-      >
-        {t('signOut')}
-      </MenuItem>
-    </AccountMenu>
+        <MenuCheckboxItem
+          checked={look.theme === 'dark'}
+          onCheckedChange={(dark) => {
+            onLookChange({ ...look, theme: dark ? 'dark' : 'light' })
+          }}
+        >
+          {t('dark')}
+        </MenuCheckboxItem>
+        <MenuCheckboxItem
+          checked={look.density === 'compact'}
+          onCheckedChange={(compact) => {
+            onLookChange({
+              ...look,
+              density: compact ? 'compact' : 'comfortable',
+            })
+          }}
+        >
+          {t('compact')}
+        </MenuCheckboxItem>
+        <MenuSeparator />
+        <MenuItem onSelect={changePassword}>
+          {t('passwordChangeTitle')}
+        </MenuItem>
+        <MenuItem
+          icon="LogOut"
+          onSelect={() => {
+            void signOut()
+          }}
+        >
+          {t('signOut')}
+        </MenuItem>
+      </AccountMenu>
+      {password && (
+        <password.ChangePasswordDialog
+          open={password.open}
+          returnFocus={avatar}
+          onSubmit={onChangePassword}
+          onChanged={confirmPassword}
+          onClose={closePassword}
+        />
+      )}
+    </>
   )
 }
 
@@ -334,6 +391,7 @@ export function Frame({
   person,
   look,
   onLookChange,
+  onChangePassword,
   onSignOut,
 }: FrameProps) {
   const t = useMessages()
@@ -396,6 +454,7 @@ export function Frame({
                 person={person}
                 look={look}
                 onLookChange={onLookChange}
+                onChangePassword={onChangePassword}
                 onSignOut={onSignOut}
               />
             }
