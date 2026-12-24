@@ -37,19 +37,35 @@ const invitation: z.ZodMiniType<Schemas['PasswordSetupInvitation']> = z.object({
 })
 
 // The answers below hold more than the app reads.
-const space: z.ZodMiniType<Pick<Schemas['Space'], 'id' | 'name' | 'iconKey'>> =
-  z.object({
-    id,
-    name: z.string(),
-    iconKey: z.exactOptional(
-      z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
-    ),
-  })
+const space: z.ZodMiniType<
+  Pick<Schemas['Space'], 'id' | 'name' | 'role' | 'iconKey'>
+> = z.object({
+  id,
+  name: z.string(),
+  role: z.enum(['admin', 'member']),
+  iconKey: z.exactOptional(
+    z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
+  ),
+})
 const project: z.ZodMiniType<
   Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
 > = z.object({ id, name: z.string(), spaceId: id })
+type Template = Pick<
+  Schemas['ProjectTemplate'],
+  'id' | 'name' | 'description' | 'spaceId' | 'revision'
+> &
+  Partial<Pick<Schemas['ProjectTemplate'], 'sampleDataAvailable'>>
+const projectTemplate: z.ZodMiniType<Template> = z.object({
+  id,
+  name: z.string(),
+  description: z.exactOptional(z.string()),
+  spaceId: z.exactOptional(id),
+  revision: z.exactOptional(z.int().check(z.positive())),
+  sampleDataAvailable: z.exactOptional(z.boolean()),
+})
 const spaces = z.object({ items: z.array(space) })
 const projects = z.object({ items: z.array(project) })
+const projectTemplates = z.object({ items: z.array(projectTemplate) })
 // The server leaves out a default value, which the generated type does not say.
 type Module = Pick<
   Schemas['ProjectModule'],
@@ -79,16 +95,31 @@ const recordType: z.ZodMiniType<
     }),
   ),
 })
+const projectRole = z.enum(['admin', 'editor', 'viewer'])
 const workspace = z.object({
   project,
-  role: z.enum(['admin', 'editor', 'viewer']),
+  role: projectRole,
   types: z.array(recordType),
   modules: z.array(module),
 })
-const projectMember: z.ZodMiniType<
-  Pick<Schemas['ProjectMember'], 'id' | 'name'>
-> = z.object({ id, name: z.string() })
+const spaceRole = z.enum(['admin', 'member'])
+const candidate: z.ZodMiniType<Schemas['Member']> = z.object({
+  id,
+  name: z.string(),
+})
+const projectMember: z.ZodMiniType<Schemas['ProjectMember']> = z.object({
+  id,
+  name: z.string(),
+  role: projectRole,
+})
+const spaceMember: z.ZodMiniType<Schemas['SpaceMember']> = z.object({
+  id,
+  name: z.string(),
+  role: spaceRole,
+})
+const candidates = z.object({ items: z.array(candidate) })
 const projectMembers = z.object({ items: z.array(projectMember) })
+const spaceMembers = z.object({ items: z.array(spaceMember) })
 
 const scalar = z.union([
   z.string(),
@@ -291,7 +322,6 @@ const historyPage = z.object({
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 
-const spaceMembers = z.object({ items: z.array(projectMember) })
 // Minutes as a decimal number.
 const minutes = z.string().check(z.regex(/^\d+(?:\.\d+)?$/))
 const count = z.int().check(z.nonnegative())
@@ -579,6 +609,28 @@ const newComment: z.ZodMiniType<Body<'createRecordComment'>> =
 const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
 
+const projectRoleChange: z.ZodMiniType<Body<'setProjectMember'>> =
+  z.strictObject({ role: projectRole })
+const spaceRoleChange: z.ZodMiniType<Body<'setSpaceMember'>> = z.strictObject({
+  role: spaceRole,
+})
+const placeName = z.string().check(z.trim(), z.minLength(1), z.maxLength(120))
+const newSpace: z.ZodMiniType<Body<'createSpace'>> = z.strictObject({
+  name: placeName,
+})
+type NewProject = Pick<
+  Body<'createProject'>,
+  'name' | 'spaceId' | 'templateId' | 'templateRevision'
+> &
+  Partial<Pick<Body<'createProject'>, 'includeSampleData'>>
+const newProject: z.ZodMiniType<NewProject> = z.strictObject({
+  name: placeName,
+  spaceId: id,
+  templateId: z.exactOptional(id),
+  templateRevision: z.exactOptional(z.int().check(z.nonnegative())),
+  includeSampleData: z.exactOptional(z.boolean()),
+})
+
 const secret = z.string().check(z.minLength(1))
 const credentials: z.ZodMiniType<Body<'createPasswordSession'>> =
   z.strictObject({
@@ -632,7 +684,7 @@ const read = (path: string): Operation => ({
 })
 
 const send = (
-  method: 'POST' | 'PUT' | 'PATCH',
+  method: 'POST' | 'PATCH' | 'PUT',
   path: string,
   schema: z.ZodMiniType,
 ): Operation => ({
@@ -642,6 +694,15 @@ const send = (
   path,
   csrf: true,
   validateBody: accepts(schema),
+})
+
+const remove = (path: string): Operation => ({
+  ...common,
+  ...empty,
+  method: 'DELETE',
+  path,
+  csrf: true,
+  validateBody: nothing,
 })
 
 const session = '/open/v1/auth/session'
@@ -660,17 +721,7 @@ const registry = new Map<keyof operations, Operation>([
       validateBody: accepts(credentials),
     },
   ],
-  [
-    'logoutMemberSession',
-    {
-      ...common,
-      ...empty,
-      method: 'DELETE',
-      path: session,
-      csrf: true,
-      validateBody: nothing,
-    },
-  ],
+  ['logoutMemberSession', remove(session)],
   [
     'inspectPasswordSetup',
     {
@@ -696,7 +747,24 @@ const registry = new Map<keyof operations, Operation>([
     { ...send('PUT', '/open/v1/me/password', passwordChange), ...empty },
   ],
   ['listSpaces', read('/open/v1/spaces')],
+  [
+    'createSpace',
+    { ...send('POST', '/open/v1/spaces', newSpace), statuses: [201] },
+  ],
   ['listSpaceMembers', read('/open/v1/spaces/{spaceId}/members')],
+  [
+    'listSpaceMemberCandidates',
+    read('/open/v1/spaces/{spaceId}/member-candidates'),
+  ],
+  [
+    'setSpaceMember',
+    send(
+      'PUT',
+      '/open/v1/spaces/{spaceId}/members/{memberId}',
+      spaceRoleChange,
+    ),
+  ],
+  ['removeSpaceMember', remove('/open/v1/spaces/{spaceId}/members/{memberId}')],
   [
     'querySpaceWorkloadTimeline',
     // It only reads, but the question is too long for an address.
@@ -727,8 +795,33 @@ const registry = new Map<keyof operations, Operation>([
     { ...send('POST', '/open/v1/me/recent-items', visited), ...empty },
   ],
   ['listProjects', read('/open/v1/projects')],
+  [
+    'createProject',
+    {
+      ...send('POST', '/open/v1/projects', newProject),
+      statuses: [201],
+      idempotency: true,
+    },
+  ],
+  ['listProjectTemplates', read('/open/v1/templates')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
   ['listProjectMembers', read('/open/v1/projects/{projectId}/members')],
+  [
+    'listProjectMemberCandidates',
+    read('/open/v1/projects/{projectId}/member-candidates'),
+  ],
+  [
+    'setProjectMember',
+    send(
+      'PUT',
+      '/open/v1/projects/{projectId}/members/{memberId}',
+      projectRoleChange,
+    ),
+  ],
+  [
+    'removeProjectMember',
+    remove('/open/v1/projects/{projectId}/members/{memberId}'),
+  ],
   ['getRecord', read(recordPath)],
   ['getRecordDetailForm', read(recordPath + '/detail-form')],
   [
@@ -825,6 +918,10 @@ export function createApi() {
       const { value } = await request('listSpaces', { signal })
       return spaces.parse(value).items
     },
+    createSpace: async (body: Body<'createSpace'>) => {
+      const { value } = await request('createSpace', { body })
+      return space.parse(value)
+    },
     listNotifications: async (
       { cursor, unreadOnly }: { cursor?: string; unreadOnly: boolean },
       signal?: Cancellation,
@@ -881,6 +978,26 @@ export function createApi() {
       })
       return spaceMembers.parse(value).items
     },
+    listSpaceCandidates: async (spaceId: string, signal: Cancellation) => {
+      const { value } = await request('listSpaceMemberCandidates', {
+        params: { spaceId },
+        signal,
+      })
+      return candidates.parse(value).items
+    },
+    setSpaceMember: async (
+      params: { spaceId: string; memberId: string },
+      body: Body<'setSpaceMember'>,
+    ) => {
+      const { value } = await request('setSpaceMember', { params, body })
+      return spaceMember.parse(value)
+    },
+    removeSpaceMember: async (params: {
+      spaceId: string
+      memberId: string
+    }) => {
+      await request('removeSpaceMember', { params })
+    },
     queryWorkload: async (
       spaceId: string,
       body: z.input<typeof workloadQuery>,
@@ -897,6 +1014,20 @@ export function createApi() {
       const { value } = await request('listProjects', { signal })
       return projects.parse(value).items
     },
+    listProjectTemplates: async (signal: Cancellation) => {
+      const { value } = await request('listProjectTemplates', { signal })
+      return projectTemplates.parse(value).items
+    },
+    createProject: async (
+      idempotencyKey: string,
+      body: z.input<typeof newProject>,
+    ) => {
+      const { value } = await request('createProject', {
+        idempotencyKey,
+        body,
+      })
+      return project.parse(value)
+    },
     readWorkspace: async (projectId: string, signal: Cancellation) => {
       const { value } = await request('getProjectWorkspace', {
         params: { projectId },
@@ -910,6 +1041,26 @@ export function createApi() {
         signal,
       })
       return projectMembers.parse(value).items
+    },
+    listProjectCandidates: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('listProjectMemberCandidates', {
+        params: { projectId },
+        signal,
+      })
+      return candidates.parse(value).items
+    },
+    setProjectMember: async (
+      params: { projectId: string; memberId: string },
+      body: Body<'setProjectMember'>,
+    ) => {
+      const { value } = await request('setProjectMember', { params, body })
+      return projectMember.parse(value)
+    },
+    removeProjectMember: async (params: {
+      projectId: string
+      memberId: string
+    }) => {
+      await request('removeProjectMember', { params })
     },
     readRecord: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecord', { params, signal })

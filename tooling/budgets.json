@@ -79,6 +79,25 @@
         ]
       }
     },
+    "src/create-place.tsx": {
+      "jsKiB": 20,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/radio", "@base-ui/react/radio-group"]
+      }
+    },
+    "src/members.tsx": {
+      "jsKiB": 50,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
@@ -129,7 +148,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 145,
+      "jsKiB": 146,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],

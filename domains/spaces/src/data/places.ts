@@ -1,10 +1,15 @@
-import { useAnswer, type CancellationSignal } from '@aster/platform'
+import {
+  useAnswer,
+  type CancellationSignal,
+  type Reading,
+} from '@aster/platform'
 
 export type SpaceIconKey =
   '' | 'building' | 'code' | 'film' | 'layers' | 'rocket' | 'shapes'
 export type Space = {
   readonly id: string
   readonly name: string
+  readonly role: 'admin' | 'member'
   readonly iconKey?: SpaceIconKey
 }
 export type Project = {
@@ -12,6 +17,22 @@ export type Project = {
   readonly name: string
   readonly spaceId: string
 }
+export type ProjectTemplate = {
+  readonly id: string
+  readonly name: string
+  readonly description?: string
+  readonly spaceId?: string
+  readonly revision?: number
+  readonly sampleDataAvailable?: boolean
+}
+export type NewProject = {
+  readonly name: string
+  readonly spaceId: string
+  readonly templateId?: string
+  readonly templateRevision?: number
+  readonly includeSampleData?: boolean
+}
+export type PlaceRefusal = 'forbidden' | 'invalid' | 'gone' | 'failed'
 export type ModuleIconKey =
   'layers' | 'list' | 'board' | 'box' | 'bookmark' | 'clipboard'
 export type Module = {
@@ -49,39 +70,65 @@ export type SpacesApi = {
     projectId: string,
     signal: CancellationSignal,
   ) => Promise<Workspace | null>
+  readonly createSpace: (name: string) => Promise<Space | PlaceRefusal>
+  readonly listTemplates: (
+    signal: CancellationSignal,
+  ) => Promise<readonly ProjectTemplate[]>
+  readonly createProject: (
+    key: string,
+    project: NewProject,
+  ) => Promise<Project | PlaceRefusal>
+  readonly newKey: () => string
 }
 
 // Names change seldom. Going from page to page does not ask for them again.
 const kept = { kind: 'metadata', staleTime: 60_000 } as const
 const all = <Value>(value: Value) => value
 
-export function useSpaces(api: SpacesApi) {
-  return useAnswer({
+export function spacesReading(api: SpacesApi): Reading<readonly Space[]> {
+  return {
     kind: kept.kind,
     staleTime: kept.staleTime,
     name: ['spaces'],
     read: api.listSpaces,
-    select: all,
-  })
+  }
+}
+
+export function projectsReading(api: SpacesApi): Reading<readonly Project[]> {
+  return {
+    kind: kept.kind,
+    staleTime: kept.staleTime,
+    name: ['projects'],
+    read: api.listProjects,
+  }
+}
+
+export function templatesReading(
+  api: SpacesApi,
+): Reading<readonly ProjectTemplate[]> {
+  return {
+    kind: 'detail',
+    staleTime: 0,
+    name: ['templates'],
+    read: api.listTemplates,
+  }
+}
+
+export function useSpaces(api: SpacesApi) {
+  return useAnswer({ ...spacesReading(api), select: all })
 }
 
 // Those of every space.
 export function useAllProjects(api: SpacesApi) {
   return useAnswer({
-    kind: kept.kind,
-    staleTime: kept.staleTime,
-    name: ['projects'],
-    read: api.listProjects,
+    ...projectsReading(api),
     select: all<readonly Project[]>,
   })
 }
 
 export function useProjects(api: SpacesApi, spaceId: string) {
   return useAnswer({
-    kind: kept.kind,
-    staleTime: kept.staleTime,
-    name: ['projects'],
-    read: api.listProjects,
+    ...projectsReading(api),
     select: (projects) =>
       projects.filter((project) => project.spaceId === spaceId),
   })

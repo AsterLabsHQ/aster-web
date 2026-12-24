@@ -11,8 +11,9 @@ import zh from './zh-CN.json'
 export { LocaleProvider } from './catalog'
 export type { Locale } from './catalog'
 
-const english = createTexts('en', { ...startEn, ...en, ...storiesEn })
-const chinese = createTexts('zh-CN', { ...startZh, ...zh, ...storiesZh })
+const own = { en: storiesEn, zh: storiesZh }
+const english = createTexts('en', { ...startEn, ...en, ...own.en })
+const chinese = createTexts('zh-CN', { ...startZh, ...zh, ...own.zh })
 export const textsOf = (locale: Locale) => (locale === 'en' ? english : chinese)
 
 type StoryVariables = {
@@ -78,8 +79,10 @@ type StoryVariables = {
   timelineFollows: { title: string }
   timelineLinkDraft: { from: string; to: string; kind: string }
   timelineLinkSource: { title: string }
+  memberListRoleLabel: { name: string }
+  memberListRemoveLabel: { name: string }
 }
 export type Message =
-  ProductMessage | Plain<keyof typeof storiesEn, StoryVariables>
+  ProductMessage | Plain<keyof typeof own.en, StoryVariables>
 
 export const useMessages = createMessages<Message, Variables & StoryVariables>()

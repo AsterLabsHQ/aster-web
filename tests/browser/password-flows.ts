@@ -1,9 +1,5 @@
-import { expect, type Page, type Route } from '@playwright/test'
-import { member } from './session'
-
-// WebKit adds a content type to an empty answer that a test writes itself.
-const noContent = (route: Route) =>
-  route.continue({ url: new URL('/no-content', route.request().url()).href })
+import { expect, type Page } from '@playwright/test'
+import { member, noContent } from './session'
 
 // WebKit can need longer for the first page of a new browser on a busy machine.
 const firstPage = { timeout: 20_000 }

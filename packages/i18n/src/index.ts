@@ -5,7 +5,6 @@ import {
   type Locale,
   type Plain,
 } from './catalog'
-import type en from './en.json'
 import { currentDay, momentTexts } from './moments'
 import startEn from './start/en.json'
 import startZh from './start/zh-CN.json'
@@ -13,20 +12,20 @@ import startZh from './start/zh-CN.json'
 export { LocaleProvider, useLocale } from './catalog'
 export type { Locale, Texts } from './catalog'
 
-const english = createTexts('en', startEn)
-const chinese = createTexts('zh-CN', startZh)
+const start = { en: startEn, zh: startZh }
+const english = createTexts('en', start.en)
+const chinese = createTexts('zh-CN', start.zh)
 // Enough to say that the app is starting, or why it cannot.
 export const startTexts = (locale: Locale) =>
   locale === 'en' ? english : chinese
 
 // Everything else. A person loads only their own language.
+const readEnglish = async () => (await import('./en.json')).default
+const readChinese = async () => (await import('./zh-CN.json')).default
 export async function loadTexts(locale: Locale) {
-  if (locale === 'en') {
-    const { default: texts } = await import('./en.json')
-    return createTexts(locale, { ...startEn, ...texts })
-  }
-  const { default: texts } = await import('./zh-CN.json')
-  return createTexts(locale, { ...startZh, ...texts })
+  return locale === 'en'
+    ? createTexts(locale, { ...start.en, ...(await readEnglish()) })
+    : createTexts(locale, { ...start.zh, ...(await readChinese()) })
 }
 
 export type Variables = {
@@ -106,6 +105,14 @@ export type Variables = {
   gridLate: { count: number }
   tagRemove: { label: string }
   avatarOverflow: { count: number }
+  membersOf: { name: string }
+  membersAddTo: { name: string }
+  memberNotAdded: { name: string; reason: string }
+  memberRoleOf: { name: string }
+  memberRemoveOne: { name: string }
+  memberRemove: { name: string }
+  memberLeave: { name: string }
+  memberStepDown: { name: string }
   badgeCount: { count: number }
   badgeOverflow: { count: number }
   metricNumber: { value: number }
@@ -139,7 +146,10 @@ export type Variables = {
   invitationTitle: { name: string }
   invitationDetail: { organization: string }
 }
-export type Message = Plain<keyof typeof en | keyof typeof startEn, Variables>
+export type Message = Plain<
+  keyof typeof start.en | keyof Awaited<ReturnType<typeof readEnglish>>,
+  Variables
+>
 
 export const useMessages = createMessages<Message, Variables>()
 

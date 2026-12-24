@@ -11,7 +11,12 @@ import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { InboxApi } from '@aster/inbox'
 import type { FoundItem, SearchApi } from '@aster/search'
-import type { SpacesApi } from '@aster/spaces'
+import type {
+  MemberRefusal,
+  MembersApi,
+  PlaceRefusal,
+  SpacesApi,
+} from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
 import { newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
@@ -158,15 +163,91 @@ async function orNull<Value>(answer: Promise<Value>) {
   }
 }
 
+function placeRefusal(error: unknown): PlaceRefusal {
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'invalid'
+      : 'failed'
+  switch (error.status) {
+    case 400:
+      return 'invalid'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'gone'
+    default:
+      return 'failed'
+  }
+}
+
 function createSpacesApi(
   api: ReturnType<typeof createApi>,
   guard: Guard,
 ): SpacesApi {
+  async function settled<Value>(answer: Promise<Value>) {
+    try {
+      return await guard(answer)
+    } catch (error) {
+      return placeRefusal(error)
+    }
+  }
   return {
     listSpaces: (signal) => guard(api.listSpaces(signal)),
     listProjects: (signal) => guard(api.listProjects(signal)),
     readWorkspace: (projectId, signal) =>
       orNull(guard(api.readWorkspace(projectId, signal))),
+    createSpace: (name) => settled(api.createSpace({ name })),
+    listTemplates: (signal) => guard(api.listProjectTemplates(signal)),
+    createProject: (key, project) => settled(api.createProject(key, project)),
+    newKey,
+  }
+}
+
+function memberRefusal(error: unknown): MemberRefusal {
+  if (!(error instanceof HttpError)) return 'failed'
+  switch (error.code) {
+    case 'last_project_admin':
+    case 'last_space_admin':
+      return 'lastAdmin'
+    case 'member_has_assignments':
+      return 'assigned'
+  }
+  if (error.status === 403) return 'forbidden'
+  return error.status === 404 ? 'gone' : 'failed'
+}
+function createMembersApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): MembersApi {
+  async function settled<Value>(answer: Promise<Value>) {
+    try {
+      return await guard(answer)
+    } catch (error) {
+      return memberRefusal(error)
+    }
+  }
+  return {
+    space: {
+      list: (spaceId, signal) => guard(api.listSpaceMembers(spaceId, signal)),
+      candidates: (spaceId, signal) =>
+        guard(api.listSpaceCandidates(spaceId, signal)),
+      set: (spaceId, memberId, role) =>
+        settled(api.setSpaceMember({ spaceId, memberId }, { role })),
+      remove: async (spaceId, memberId) =>
+        (await settled(api.removeSpaceMember({ spaceId, memberId }))) ??
+        undefined,
+    },
+    project: {
+      list: (projectId, signal) => guard(api.listMembers(projectId, signal)),
+      candidates: (projectId, signal) =>
+        guard(api.listProjectCandidates(projectId, signal)),
+      set: (projectId, memberId, role) =>
+        settled(api.setProjectMember({ projectId, memberId }, { role })),
+      remove: async (projectId, memberId) =>
+        (await settled(api.removeProjectMember({ projectId, memberId }))) ??
+        undefined,
+    },
   }
 }
 
@@ -400,6 +481,7 @@ export type Api = {
   readonly spaces: SpacesApi
   readonly records: RecordsApi
   readonly workload: WorkloadApi
+  readonly members: MembersApi
 }
 
 export async function bootstrap() {
@@ -422,6 +504,7 @@ export async function bootstrap() {
       spaces: createSpacesApi(api, guard),
       records: createRecordsApi(api, guard),
       workload: createWorkloadApi(api, guard),
+      members: createMembersApi(api, guard),
     },
   }
 }

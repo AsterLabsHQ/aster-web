@@ -1,25 +1,44 @@
 import { useMessages } from '@aster/i18n'
-import { EmptyState, Place, PlaceList, SpaceIcon } from '@aster/ui'
+import {
+  EmptyState,
+  Place,
+  PlaceList,
+  SpaceIcon,
+  type EmptyStateProps,
+} from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
 import {
   useProjects,
   useSpaces,
   useWorkspace,
+  type Space,
   type Workspace,
 } from './data/places'
 import { Missing, PlacePage } from './place-page'
 import { moduleIcon } from './module-icon'
 import { spaceIcon, type Places } from './places'
 
-export function SpacesPage({ places }: { places: Places }) {
+export type PlaceActions = {
+  readonly header?: ReactNode
+  readonly empty?: EmptyStateProps['action']
+}
+
+export function SpacesPage({
+  places,
+  actions,
+}: {
+  places: Places
+  actions?: (render: (placeActions: PlaceActions) => ReactNode) => ReactNode
+}) {
   const t = useMessages()
   const spaces = useSpaces(places.api)
-  return (
+  const content = (placeActions?: PlaceActions) => (
     <PlacePage
       places={places}
       title={t('shellSpaces')}
       kind={t('shellSpaces')}
+      actions={spaces.state === 'ready' ? placeActions?.header : undefined}
       answer={spaces}
     >
       {(list) =>
@@ -29,6 +48,7 @@ export function SpacesPage({ places }: { places: Places }) {
             icon="LayoutGrid"
             title={t('spacesNone')}
             description={t('spacesNoneDetail')}
+            action={placeActions?.empty}
           />
         ) : (
           <PlaceList label={t('shellSpaces')}>
@@ -45,39 +65,63 @@ export function SpacesPage({ places }: { places: Places }) {
       }
     </PlacePage>
   )
+  return actions ? actions(content) : content()
 }
 
-export function SpacePage({
+// Shows what belongs to a space, once it is there.
+export function SpaceGate({
   places,
   spaceId,
+  children,
 }: {
   places: Places
   spaceId: string
+  children: (space: Space, mark: ReactNode) => ReactNode
 }) {
   const t = useMessages()
   const spaces = useSpaces(places.api)
-  const projects = useProjects(places.api, spaceId)
   const loaded = spaces.state === 'ready'
   const space = loaded
     ? spaces.value.find(({ id }) => id === spaceId)
     : undefined
-  if (!space)
-    return (
-      <PlacePage
-        places={places}
-        title={loaded ? t('spaceGone') : undefined}
-        kind={t('space')}
-        answer={spaces}
-      >
-        {() => <Missing places={places} />}
-      </PlacePage>
-    )
+  if (space) return children(space, <SpaceIcon icon={spaceIcon(space)} />)
   return (
+    <PlacePage
+      places={places}
+      title={loaded ? t('spaceGone') : undefined}
+      kind={t('space')}
+      answer={spaces}
+    >
+      {() => <Missing places={places} />}
+    </PlacePage>
+  )
+}
+
+type SpaceActions = (
+  space: Space,
+  render: (placeActions: PlaceActions) => ReactNode,
+) => ReactNode
+
+function SpaceContent({
+  places,
+  space,
+  mark,
+  actions,
+}: {
+  places: Places
+  space: Space
+  mark: ReactNode
+  actions: SpaceActions | undefined
+}) {
+  const t = useMessages()
+  const projects = useProjects(places.api, space.id)
+  const content = (placeActions?: PlaceActions) => (
     <PlacePage
       places={places}
       title={space.name}
       kind={t('space')}
-      mark={<SpaceIcon icon={spaceIcon(space)} />}
+      mark={mark}
+      actions={placeActions?.header}
       answer={projects}
     >
       {(list) =>
@@ -87,13 +131,14 @@ export function SpacePage({
             icon="FolderKanban"
             title={t('projectsNone')}
             description={t('projectsNoneDetail')}
+            action={placeActions?.empty}
           />
         ) : (
           <PlaceList label={t('shellProjects')}>
             {list.map(({ id, name }) => (
               <Place
                 key={id}
-                to={places.links.project(spaceId, id)}
+                to={places.links.project(space.id, id)}
                 mark={<FolderKanban />}
                 text={name}
               />
@@ -102,6 +147,30 @@ export function SpacePage({
         )
       }
     </PlacePage>
+  )
+  return actions ? actions(space, content) : content()
+}
+
+export function SpacePage({
+  places,
+  spaceId,
+  actions,
+}: {
+  places: Places
+  spaceId: string
+  actions?: SpaceActions
+}) {
+  return (
+    <SpaceGate places={places} spaceId={spaceId}>
+      {(space, mark) => (
+        <SpaceContent
+          places={places}
+          space={space}
+          mark={mark}
+          actions={actions}
+        />
+      )}
+    </SpaceGate>
   )
 }
 
@@ -136,14 +205,14 @@ export function ProjectGate({
   places: Places
   spaceId: string
   projectId: string
-  children: (workspace: Workspace) => ReactNode
+  children: (workspace: Workspace, mark: ReactNode) => ReactNode
 }) {
   const t = useMessages()
   const projects = useProjects(places.api, spaceId)
   const answer = useWorkspace(places.api, projectId)
   // An address that names another space is as wrong as one that names no project.
   if (answer.state === 'ready' && answer.value?.project.spaceId === spaceId)
-    return children(answer.value)
+    return children(answer.value, <FolderKanban />)
   const missing = answer.state === 'ready'
   const listed =
     projects.state === 'ready'
@@ -177,12 +246,12 @@ export function ProjectPage({
   const t = useMessages()
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {(workspace) => (
+      {(workspace, mark) => (
         <PlacePage
           places={places}
           title={workspace.project.name}
           kind={t('project')}
-          mark={<FolderKanban />}
+          mark={mark}
           actions={actions(workspace)}
           answer={{ state: 'ready', value: workspace }}
         >

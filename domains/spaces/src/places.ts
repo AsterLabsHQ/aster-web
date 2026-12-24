@@ -17,6 +17,8 @@ export type Places = {
     ) => NavTarget
     // What everybody in the space does, and when.
     readonly schedule: (spaceId: string) => NavTarget
+    // Without a project, those of the space.
+    readonly members: (spaceId: string, projectId?: string) => NavTarget
   }
   readonly sidebarButton: ReactNode
   readonly onTitle: (title: string) => void

@@ -7,6 +7,7 @@ import {
   modules,
   projects,
   spaces,
+  templates,
   types,
 } from '../browser/session'
 import {
@@ -84,6 +85,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const candidate = { id: 'noah', name: 'Noah Kim' }
 const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
@@ -94,14 +96,21 @@ const answers = new Map<string, unknown>([
   ['inspectPasswordSetup', invitation],
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
+  ['createSpace', { ...spaces[0], revision: 1 }],
   ['listProjects', { items: projects }],
+  ['createProject', project],
+  ['listProjectTemplates', { items: templates }],
   ['listSpaceMembers', { items: people }],
+  ['listSpaceMemberCandidates', { items: [candidate] }],
+  ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
     { project, role: 'editor', types, modules, views: [] },
   ],
   ['listProjectMembers', { items: members }],
+  ['listProjectMemberCandidates', { items: [candidate] }],
+  ['setProjectMember', members[0]],
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
@@ -143,6 +152,7 @@ function serve() {
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
+          .replace('{memberId}', 'maya')
           .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
@@ -204,10 +214,25 @@ it('sends every listed operation as the contract describes it', async () => {
     newPassword: 'battery staple',
   })
   expect(await api.listSpaces(signal)).toEqual(spaces)
+  expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
   expect(await api.listProjects(signal)).toEqual(projects)
-  expect(await api.listSpaceMembers('design', signal)).toEqual(
-    people.map(({ id, name }) => ({ id, name })),
+  expect(await api.listProjectTemplates(signal)).toEqual(templates)
+  expect(
+    await api.createProject('project-key', {
+      name: 'Apollo',
+      spaceId: 'design',
+      templateId: 'content',
+      templateRevision: 1,
+      includeSampleData: true,
+    }),
+  ).toEqual(project)
+  expect(await api.listSpaceMembers('design', signal)).toEqual(people)
+  expect(await api.listSpaceCandidates('design', signal)).toEqual([candidate])
+  const inSpace = { spaceId: 'design', memberId: 'maya' }
+  expect(await api.setSpaceMember(inSpace, { role: 'admin' })).toEqual(
+    people[0],
   )
+  await api.removeSpaceMember(inSpace)
   const work = await api.queryWorkload(
     'design',
     {
@@ -235,9 +260,13 @@ it('sends every listed operation as the contract describes it', async () => {
     modules,
   })
   const place = { projectId: 'apollo', recordId }
-  expect(await api.listMembers('apollo', signal)).toEqual(
-    members.map(({ id, name }) => ({ id, name })),
+  expect(await api.listMembers('apollo', signal)).toEqual(members)
+  expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
+  const inProject = { projectId: 'apollo', memberId: 'maya' }
+  expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
+    members[0],
   )
+  await api.removeProjectMember(inProject)
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,

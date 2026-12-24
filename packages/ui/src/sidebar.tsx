@@ -59,6 +59,11 @@ export function Sidebar({ label, head, children }: SidebarProps) {
   )
 }
 
+// Links that need no title, close together.
+export function SidebarGroup({ children }: { children: ReactNode }) {
+  return <div className="shrink-0">{children}</div>
+}
+
 export function SidebarSection({
   title,
   open,

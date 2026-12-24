@@ -5,6 +5,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
   Sidebar,
+  SidebarGroup,
   SidebarItem,
   SidebarSection,
   Skeleton,
@@ -12,7 +13,7 @@ import {
   SpaceSwitcher,
   type NavTarget,
 } from '@aster/ui'
-import { Calendar, FolderKanban } from '@aster/ui/icons'
+import { Calendar, FolderKanban, User } from '@aster/ui/icons'
 import { useProjects, useSpaces } from './data/places'
 import { spaceIcon, type Places } from './places'
 
@@ -22,7 +23,7 @@ function ProjectItem({
   name,
 }: {
   to: NavTarget
-  current: boolean
+  current: boolean | 'ancestor'
   name: string
 }) {
   return (
@@ -41,13 +42,13 @@ export function SpaceSidebar({
   places: { api, links },
   spaceId,
   projectId,
-  planning,
+  page,
 }: {
   places: Places
   spaceId: string
   projectId?: string | undefined
-  // The schedule of the people is on the screen.
-  planning: boolean
+  // A page of the space, or of the project, beside its first one.
+  page: 'schedule' | 'members' | undefined
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -55,6 +56,7 @@ export function SpaceSidebar({
   const spaces = answer.state === 'ready' ? answer.value : []
   const space = spaces.find(({ id }) => id === spaceId)
   const failed = [answer, projects].filter(({ state }) => state === 'failed')
+  const place = page ? 'ancestor' : true
   function retry() {
     for (const one of failed) if (one.state === 'failed') one.onRetry()
   }
@@ -96,13 +98,22 @@ export function SpaceSidebar({
       }
     >
       {space && (
-        <SidebarItem
-          href={links.schedule(spaceId).href}
-          onFollow={links.schedule(spaceId).onFollow}
-          current={planning}
-          mark={<Calendar size="sm" />}
-          text={t('timelinePeopleTitle')}
-        />
+        <SidebarGroup>
+          <SidebarItem
+            href={links.schedule(spaceId).href}
+            onFollow={links.schedule(spaceId).onFollow}
+            current={page === 'schedule'}
+            mark={<Calendar size="sm" />}
+            text={t('timelinePeopleTitle')}
+          />
+          <SidebarItem
+            href={links.members(spaceId).href}
+            onFollow={links.members(spaceId).onFollow}
+            current={page === 'members' && projectId === undefined}
+            mark={<User size="sm" />}
+            text={t('members')}
+          />
+        </SidebarGroup>
       )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection
@@ -126,7 +137,7 @@ export function SpaceSidebar({
               <ProjectItem
                 key={id}
                 to={links.project(spaceId, id)}
-                current={id === projectId}
+                current={id === projectId && place}
                 name={name}
               />
             ))}

@@ -354,8 +354,33 @@
   .base-ui-disable-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  [data-place-list] > * + * {
+  [data-place-list] > * + *,
+  [data-member-list] > * + * {
     border-top: 1px solid var(--border-subtle);
+  }
+  [data-member-list] {
+    container-type: inline-size;
+  }
+  @container (width >= theme(--container-sm)) {
+    [data-member-main] {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    [data-member-role] {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-member-row]:not(
+        :hover,
+        :focus-within,
+        :has([data-popup-open]),
+        [data-pending]
+      )
+      [data-member-remove] {
+      opacity: 0;
+    }
   }
   [data-page-header] {
     height: var(--shell-header);
