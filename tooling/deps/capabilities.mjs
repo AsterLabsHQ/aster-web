@@ -19,7 +19,7 @@ const adapters = new Map([
   ],
   [
     'packages/platform/src/browser.ts',
-    'document location history window console crypto URLSearchParams'.split(
+    'document location history window console crypto navigator URLSearchParams'.split(
       ' ',
     ),
   ],

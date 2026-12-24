@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/stories'
 import {
   boardHold,
   Button,
+  CopyField,
   DateField,
   FormDialog,
   FormSkeleton,
@@ -203,6 +204,80 @@ export const Fields: StoryObj<typeof meta> = {
     await popupGone(canvas)
     await waitFor(async () => {
       await expect(trigger).toHaveFocus()
+    })
+  },
+}
+
+function SingleActionCopyDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setCopied(false)
+          setOpen(true)
+        }}
+      >
+        {t('copyFieldOpen')}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('copyFieldTitle')}
+        description={t('copyFieldDescription')}
+        submitLabel={t('copyFieldDone')}
+        onSubmit={() => {
+          setOpen(false)
+        }}
+      >
+        <CopyField
+          label={t('copyFieldLabel')}
+          value={t('copyFieldValue')}
+          copyLabel={t('copyFieldCopy')}
+          copiedLabel={t('copyFieldCopied')}
+          copied={copied}
+          detail={t('copyFieldDetail')}
+          onCopy={() => {
+            setCopied(true)
+          }}
+        />
+      </FormDialog>
+    </>
+  )
+}
+
+export const SingleActionCopy: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <SingleActionCopyDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    const opener = canvas.getByRole('button', {
+      name: zh ? '分享链接' : 'Share link',
+    })
+    await userEvent.click(opener)
+    const dialog = within(await canvas.findByRole('dialog'))
+    const field = dialog.getByRole('textbox', {
+      name: zh ? '设置链接' : 'Setup link',
+    })
+    await expect(field).toHaveAttribute('readonly')
+    await expect(field).toHaveValue('https://aster.example/setup')
+    await userEvent.click(
+      dialog.getByRole('button', { name: zh ? '复制' : 'Copy' }),
+    )
+    await expect(
+      dialog.getByRole('button', { name: zh ? '已复制' : 'Copied' }),
+    ).toBeVisible()
+    await userEvent.click(
+      dialog.getByRole('button', { name: zh ? '完成' : 'Done' }),
+    )
+    await popupGone(canvas)
+    await waitFor(async () => {
+      await expect(opener).toHaveFocus()
     })
   },
 }

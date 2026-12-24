@@ -237,3 +237,40 @@ it('can go on writing after another tab signed in again', async () => {
   expect(await app.api.spaces.createSpace('Design')).toBe('forbidden')
   expect(tokens).toEqual([session.csrfToken, 'newer'])
 })
+
+it('maps organization directory refusals by status and code', async () => {
+  for (const [status, code, expected] of [
+    [403, 'tenant_owner_required', 'ownerOnly'],
+    [403, 'recent_authentication_required', 'signInAgain'],
+    [403, 'tenant_admin_required', 'forbidden'],
+    [404, 'tenant_member_not_found', 'gone'],
+    [409, 'login_taken', 'loginTaken'],
+    [409, 'last_tenant_owner', 'lastOwner'],
+    [409, 'last_space_admin', 'lastSpaceAdmin'],
+    [409, 'last_project_admin', 'lastProjectAdmin'],
+    [409, 'member_login_required', 'loginRequired'],
+    [409, 'tenant_member_inactive', 'inactive'],
+    [409, 'other_conflict', 'failed'],
+    [400, 'invalid_login', 'loginInvalid'],
+    [400, 'invalid_tenant_member_name', 'nameInvalid'],
+    [400, 'other_bad_request', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'PUT tenant/members/liam/role': () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await app.api.directory.setRole('liam', 'admin'),
+      `${String(status)} ${code}`,
+    ).toBe(expected)
+    expect(tokens).toEqual([session.csrfToken])
+  }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET tenant/members': () => refuse(403, 'tenant_admin_required'),
+  })
+  await app.session.verify()
+  expect(await app.api.directory.list(signal)).toBeNull()
+})

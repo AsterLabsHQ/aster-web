@@ -12,6 +12,7 @@ export {
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
+export { CopyField, type CopyFieldProps } from './copy-field'
 export { FormDialog, FormSkeleton, type FormDialogProps } from './form-dialog'
 export {
   AgentRunPanel,
@@ -54,7 +55,12 @@ export {
   type NoticeGroupProps,
   type NoticeProps,
 } from './notice-list'
-export { MemberList, type MemberListProps, type MemberRow } from './member-list'
+export {
+  MemberList,
+  type MemberListProps,
+  type MemberRow,
+  type MemberTag,
+} from './member-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {

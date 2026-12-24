@@ -2,6 +2,216 @@
   "openapi": "3.1.0",
   "info": { "title": "Ones Project API", "version": "0.2.0" },
   "paths": {
+    "/open/v1/tenant/members": {
+      "get": {
+        "operationId": "listTenantMembers",
+        "tags": ["Member Identity"],
+        "summary": "List the current tenant directory as a tenant administrator",
+        "responses": {
+          "200": {
+            "description": "Active and disabled members of the caller's tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/TenantMember" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createTenantMember",
+        "tags": ["Member Identity"],
+        "summary": "Provision a human or agent membership as a tenant administrator",
+        "description": "Human provisioning creates a managed account with an organization login. Agents use member access tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["kind", "name"],
+                "properties": {
+                  "kind": { "$ref": "#/components/schemas/TenantMemberKind" },
+                  "name": {
+                    "type": "string",
+                    "description": "The name of a new human account or the agent's name within the tenant.",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "nickname": {
+                    "type": ["string", "null"],
+                    "description": "Optional nickname for a new human account. Leading and trailing whitespace is trimmed. Omit it or send null or a blank string to leave it unset.",
+                    "maxLength": 120
+                  },
+                  "login": { "$ref": "#/components/schemas/MemberLoginName" }
+                },
+                "additionalProperties": false,
+                "if": { "properties": { "kind": { "const": "human" } } },
+                "then": { "required": ["login"] },
+                "else": { "not": { "required": ["login"] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The tenant membership was provisioned.",
+            "headers": {
+              "Location": {
+                "description": "Relative URI of the provisioned tenant membership.",
+                "schema": { "type": "string", "format": "uri-reference" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantMember" }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Invalid member input. A nonblank nickname for an agent or a nickname exceeding the length limit returns invalid_member_nickname."
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "The managed login is already used in this organization."
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/active": {
+      "parameters": [
+        {
+          "name": "memberId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "setTenantMemberActive",
+        "tags": ["Member Identity"],
+        "summary": "Enable or disable a member of the current tenant as a tenant administrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["active"],
+                "properties": { "active": { "type": "boolean" } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The resulting membership. Deactivation revokes member sessions.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantMember" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/role": {
+      "parameters": [{ "$ref": "#/components/parameters/TenantMemberId" }],
+      "put": {
+        "operationId": "setTenantMemberRole",
+        "summary": "Change an organization's role as a recently authenticated owner",
+        "security": [{ "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": ["member", "admin", "owner"]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
+        "responses": {
+          "200": {
+            "description": "Updated membership role",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantMember" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/login": {
+      "parameters": [{ "$ref": "#/components/parameters/TenantMemberId" }],
+      "put": {
+        "operationId": "setTenantMemberLogin",
+        "tags": ["Member Identity"],
+        "summary": "Set the local login name of a human account as a tenant administrator",
+        "description": "The member must be active and the account must belong exclusively to the current tenant. Renaming the login preserves its current password.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["login"],
+                "properties": {
+                  "login": { "$ref": "#/components/schemas/MemberLoginName" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The membership with its updated login information.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantMember" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/auth/session": {
       "get": {
         "operationId": "getMemberSession",
@@ -176,6 +386,32 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/password-setup": {
+      "parameters": [{ "$ref": "#/components/parameters/TenantMemberId" }],
+      "post": {
+        "operationId": "issuePasswordSetup",
+        "tags": ["Member Identity"],
+        "summary": "Issue a one-time password setup invitation as a tenant administrator",
+        "description": "Requires an active human membership with a local login and an account exclusive to the current tenant. A new invitation supersedes any outstanding one for the account.",
+        "security": [{ "memberSessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
+        "responses": {
+          "201": {
+            "description": "A password setup invitation that expires after 72 hours. Keep the token confidential.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PasswordSetup" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -1420,6 +1656,148 @@
   },
   "components": {
     "schemas": {
+      "TenantMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenantId",
+          "kind",
+          "name",
+          "active",
+          "status",
+          "revision",
+          "tenantAdmin",
+          "tenantRole",
+          "createdAt",
+          "updatedAt",
+          "joinedAt",
+          "disabledAt",
+          "leftAt",
+          "lastLoginAt",
+          "login",
+          "loginActivated"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "tenantId": { "$ref": "#/components/schemas/Id" },
+          "kind": { "$ref": "#/components/schemas/TenantMemberKind" },
+          "name": {
+            "type": "string",
+            "description": "Name shown in the tenant. For humans the tenant-specific name takes precedence over the account nickname and account name, in that order."
+          },
+          "active": { "type": "boolean" },
+          "status": {
+            "type": "string",
+            "enum": ["active", "suspended", "left"]
+          },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "tenantAdmin": { "type": "boolean" },
+          "tenantRole": {
+            "type": "string",
+            "enum": ["member", "admin", "owner"]
+          },
+          "createdAt": {
+            "type": ["string", "null"],
+            "description": "Membership creation time. Legacy memberships whose original creation time is unavailable return null.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "description": "Time of provisioning or the latest membership profile or state change, when known.",
+            "format": "date-time"
+          },
+          "joinedAt": {
+            "type": ["string", "null"],
+            "description": "Admission time when known.",
+            "format": "date-time"
+          },
+          "disabledAt": {
+            "type": ["string", "null"],
+            "description": "Time at which the membership entered its current disabled state. Active memberships return null.",
+            "format": "date-time"
+          },
+          "leftAt": {
+            "type": ["string", "null"],
+            "description": "Departure time for a member who left.",
+            "format": "date-time"
+          },
+          "lastLoginAt": {
+            "type": ["string", "null"],
+            "description": "Latest successful login to this tenant when observed.",
+            "format": "date-time"
+          },
+          "login": {
+            "type": ["string", "null"],
+            "description": "Local account login when configured. Agent members return null."
+          },
+          "loginActivated": {
+            "type": "boolean",
+            "description": "Whether a local password has been set for this account."
+          },
+          "profile": {
+            "allOf": [{ "$ref": "#/components/schemas/TenantMemberProfile" }],
+            "description": "Private tenant directory fields returned by the single-member detail and profile update operations."
+          }
+        }
+      },
+      "Id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,128}$" },
+      "TenantMemberKind": { "type": "string", "enum": ["human", "agent"] },
+      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
+      "TenantMemberProfile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": ["string", "null"],
+            "description": "Tenant-specific name. Required when updating an agent profile.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "employeeNo": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "jobTitle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "employmentType": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "workEmail": {
+            "type": ["string", "null"],
+            "format": "email",
+            "minLength": 1,
+            "maxLength": 254
+          },
+          "workPhone": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "description": "Tenant-managed details. For fields that can be cleared, a replacement clears values that are null or omitted.",
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "requestId": { "type": "string" },
+          "details": { "type": "object" }
+        }
+      },
+      "MemberLoginName": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 254,
+        "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
+      },
       "MemberSession": {
         "type": "object",
         "required": [
@@ -1439,17 +1817,6 @@
           "csrfToken": { "type": "string" }
         }
       },
-      "Id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,128}$" },
-      "Error": {
-        "type": "object",
-        "required": ["code", "message"],
-        "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" },
-          "requestId": { "type": "string" },
-          "details": { "type": "object" }
-        }
-      },
       "PasswordSetupToken": {
         "type": "string",
         "description": "Opaque one-time password setup token. Treat it as a secret."
@@ -1464,12 +1831,6 @@
           "expiresAt": { "type": "string", "format": "date-time" }
         }
       },
-      "MemberLoginName": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 254,
-        "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
-      },
       "NewMemberPassword": {
         "type": "string",
         "format": "password",
@@ -1477,6 +1838,20 @@
         "minLength": 10,
         "maxLength": 256,
         "description": "At least ten characters and at most 256 bytes in UTF-8."
+      },
+      "PasswordSetup": {
+        "type": "object",
+        "required": ["memberId", "login", "token", "expiresAt", "url"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "login": { "$ref": "#/components/schemas/MemberLoginName" },
+          "token": {
+            "$ref": "#/components/schemas/PasswordSetupToken",
+            "readOnly": true
+          },
+          "url": { "type": "string", "format": "uri" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
       },
       "SpaceWorkloadTimelineInput": {
         "allOf": [
@@ -2584,7 +2959,6 @@
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       },
-      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
       "NotificationAction": {
         "type": "object",
         "required": [
@@ -8380,6 +8754,12 @@
       }
     },
     "parameters": {
+      "TenantMemberId": {
+        "name": "memberId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
       "SessionCSRF": {
         "name": "X-CSRF-Token",
         "in": "header",

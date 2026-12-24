@@ -676,6 +676,61 @@ const passwordChange: z.ZodMiniType<Body<'changeOwnPassword'>> = z.strictObject(
   },
 )
 
+const tenantRole = z.enum(['member', 'admin', 'owner'])
+const tenantMemberKind = z.enum(['human', 'agent'])
+const tenantMemberStatus = z.enum(['active', 'suspended', 'left'])
+const memberLogin = z
+  .string()
+  .check(z.regex(/^[a-zA-Z][a-zA-Z0-9._+-]{2,253}$/))
+const tenantMember: z.ZodMiniType<
+  Pick<
+    Schemas['TenantMember'],
+    | 'id'
+    | 'kind'
+    | 'name'
+    | 'active'
+    | 'status'
+    | 'tenantRole'
+    | 'login'
+    | 'loginActivated'
+    | 'lastLoginAt'
+  >
+> = z.object({
+  id,
+  kind: tenantMemberKind,
+  name: z.string(),
+  active: z.boolean(),
+  status: tenantMemberStatus,
+  tenantRole,
+  login: z.nullable(z.string()),
+  loginActivated: z.boolean(),
+  lastLoginAt: z.nullable(moment),
+})
+const tenantMembers = z.object({ items: z.array(tenantMember) })
+const passwordSetup: z.ZodMiniType<
+  Pick<Schemas['PasswordSetup'], 'url' | 'expiresAt' | 'login' | 'token'>
+> = z.object({
+  url: z.string().check(z.minLength(1)),
+  expiresAt: moment,
+  login: z.string().check(z.minLength(1)),
+  token: secret,
+})
+const newTenantMember: z.ZodMiniType<{
+  kind: 'human'
+  name: string
+  login: string
+}> = z.strictObject({
+  kind: z.literal('human'),
+  name: placeName,
+  login: memberLogin,
+})
+const tenantMemberActive: z.ZodMiniType<Body<'setTenantMemberActive'>> =
+  z.strictObject({ active: z.boolean() })
+const tenantMemberRole: z.ZodMiniType<Body<'setTenantMemberRole'>> =
+  z.strictObject({ role: tenantRole })
+const tenantMemberLogin: z.ZodMiniType<Body<'setTenantMemberLogin'>> =
+  z.strictObject({ login: memberLogin })
+
 const common = {
   browser: true,
   csrf: false,
@@ -730,6 +785,8 @@ const remove = (path: string): Operation => ({
 })
 
 const session = '/open/v1/auth/session'
+const tenantMembersPath = '/open/v1/tenant/members'
+const tenantMemberPath = tenantMembersPath + '/{memberId}'
 const spaceSettingsPath = '/open/v1/spaces/{spaceId}/settings'
 const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
 const inbox = '/open/v1/me/notifications'
@@ -770,6 +827,35 @@ const registry = new Map<keyof operations, Operation>([
   [
     'changeOwnPassword',
     { ...send('PUT', '/open/v1/me/password', passwordChange), ...empty },
+  ],
+  ['listTenantMembers', read(tenantMembersPath)],
+  [
+    'createTenantMember',
+    { ...send('POST', tenantMembersPath, newTenantMember), statuses: [201] },
+  ],
+  [
+    'setTenantMemberActive',
+    send('PUT', tenantMemberPath + '/active', tenantMemberActive),
+  ],
+  [
+    'setTenantMemberRole',
+    send('PUT', tenantMemberPath + '/role', tenantMemberRole),
+  ],
+  [
+    'setTenantMemberLogin',
+    send('PUT', tenantMemberPath + '/login', tenantMemberLogin),
+  ],
+  [
+    'issuePasswordSetup',
+    {
+      ...common,
+      ...json,
+      method: 'POST',
+      path: tenantMemberPath + '/password-setup',
+      csrf: true,
+      statuses: [201],
+      validateBody: nothing,
+    },
   ],
   ['listSpaces', read('/open/v1/spaces')],
   [
@@ -916,11 +1002,11 @@ export function createApi() {
     readSession: async (signal: Cancellation) => {
       try {
         const { value } = await request('getMemberSession', { signal })
-        const { tenantId, memberId, name, csrfToken } =
+        const { tenantId, memberId, name, tenantAdmin, csrfToken } =
           memberSession.parse(value)
         // A newer reading owns the token once this one is cancelled.
         if (!signal.aborted) csrf = csrfToken
-        return { tenantId, memberId, name }
+        return { tenantId, memberId, name, tenantAdmin }
       } catch (error) {
         if (!signal.aborted) csrf = undefined
         if (error instanceof HttpError && error.status === 401) return null
@@ -946,6 +1032,52 @@ export function createApi() {
     },
     changePassword: async (body: Body<'changeOwnPassword'>) => {
       await request('changeOwnPassword', { body })
+    },
+    listTenantMembers: async (signal: Cancellation) => {
+      const { value } = await request('listTenantMembers', { signal })
+      return tenantMembers.parse(value).items
+    },
+    createTenantMember: async (body: z.input<typeof newTenantMember>) => {
+      const { value } = await request('createTenantMember', { body })
+      return tenantMember.parse(value)
+    },
+    setTenantMemberActive: async (
+      memberId: string,
+      body: Body<'setTenantMemberActive'>,
+    ) => {
+      const { value } = await request('setTenantMemberActive', {
+        params: { memberId },
+        body,
+      })
+      return tenantMember.parse(value)
+    },
+    setTenantMemberRole: async (
+      memberId: string,
+      body: Body<'setTenantMemberRole'>,
+    ) => {
+      const { value } = await request('setTenantMemberRole', {
+        params: { memberId },
+        body,
+      })
+      return tenantMember.parse(value)
+    },
+    setTenantMemberLogin: async (
+      memberId: string,
+      body: Body<'setTenantMemberLogin'>,
+    ) => {
+      const { value } = await request('setTenantMemberLogin', {
+        params: { memberId },
+        body,
+      })
+      return tenantMember.parse(value)
+    },
+    issuePasswordSetup: async (memberId: string) => {
+      const { value } = await request('issuePasswordSetup', {
+        params: { memberId },
+      })
+      // Keep the raw token out of page state.
+      const { url, expiresAt } = passwordSetup.parse(value)
+      return { url, expiresAt }
     },
     listSpaces: async (signal: Cancellation) => {
       const { value } = await request('listSpaces', { signal })

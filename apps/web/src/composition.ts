@@ -1,6 +1,8 @@
 import {
+  directoryRefusal,
   Session,
   type Credentials,
+  type DirectoryApi,
   type Invitation,
   type InvitationFailure,
   type PasswordChange,
@@ -20,7 +22,7 @@ import type {
   SpacesApi,
 } from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
-import { newKey } from '@aster/platform/browser'
+import { copyText, newKey } from '@aster/platform/browser'
 import { createApi } from '@aster/transport/api'
 
 function signInFailure(error: unknown): SignInFailure {
@@ -513,6 +515,41 @@ function createSearchApi(
   }
 }
 
+function createDirectoryApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): DirectoryApi {
+  async function settled<Value>(answer: Promise<Value>) {
+    try {
+      return await guard(answer)
+    } catch (error) {
+      return error instanceof HttpError
+        ? directoryRefusal(error.status, error.code)
+        : 'failed'
+    }
+  }
+  return {
+    list: async (signal) => {
+      try {
+        return await guard(api.listTenantMembers(signal))
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 403) return null
+        throw error
+      }
+    },
+    create: ({ name, login }) =>
+      settled(api.createTenantMember({ kind: 'human', name, login })),
+    setActive: (memberId, active) =>
+      settled(api.setTenantMemberActive(memberId, { active })),
+    setRole: (memberId, role) =>
+      settled(api.setTenantMemberRole(memberId, { role })),
+    setLogin: (memberId, login) =>
+      settled(api.setTenantMemberLogin(memberId, { login })),
+    issuePasswordSetup: (memberId) => settled(api.issuePasswordSetup(memberId)),
+    copy: copyText,
+  }
+}
+
 export type Api = {
   readonly inbox: InboxApi
   readonly search: SearchApi
@@ -521,6 +558,7 @@ export type Api = {
   readonly workload: WorkloadApi
   readonly members: MembersApi
   readonly settings: SettingsApi
+  readonly directory: DirectoryApi
 }
 
 export async function bootstrap() {
@@ -545,6 +583,7 @@ export async function bootstrap() {
       workload: createWorkloadApi(api, guard),
       members: createMembersApi(api, guard),
       settings: createSettingsApi(api, guard),
+      directory: createDirectoryApi(api, guard),
     },
   }
 }

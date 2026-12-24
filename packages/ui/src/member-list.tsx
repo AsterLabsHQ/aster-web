@@ -1,3 +1,4 @@
+import type { OptionHue } from '@aster/tokens'
 import { ChevronDown, CircleAlert } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import {
@@ -8,17 +9,33 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { Avatar } from './avatar'
-import { IconButtonControl } from './icon-button'
+import { AgentAvatar, Avatar } from './avatar'
+import { IconButtonControl, IconFace } from './icon-button'
 import { MenuParts, MenuRadioGroup, MenuRadioItem } from './menu'
 import { SpinnerArc } from './spinner'
 import { Tag } from './tag'
 
+export type MemberTag = {
+  readonly label: string
+  readonly hue: OptionHue
+  readonly agent?: boolean | undefined
+}
+
 export type MemberRow<Role extends string> = {
   readonly id: string
   readonly name: string
+  readonly agent?: boolean | undefined
+  readonly detail?: string | undefined
   readonly role: Role
+  readonly roleEditable?: boolean | undefined
   readonly note?: string | undefined
+  readonly tags?: readonly MemberTag[] | undefined
+  readonly menu?:
+    | {
+        readonly label: string
+        readonly items: ReactNode
+      }
+    | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
 }
@@ -35,10 +52,10 @@ export type MemberListProps<Role extends string> = {
   }[]
   readonly edit?:
     | {
-        readonly roleLabel: (name: string) => string
-        readonly removeLabel: (name: string) => string
-        readonly onRoleChange: (id: string, role: Role) => void
-        readonly onRemove: (id: string) => void
+        readonly roleLabel?: ((name: string) => string) | undefined
+        readonly removeLabel?: ((name: string) => string) | undefined
+        readonly onRoleChange?: ((id: string, role: Role) => void) | undefined
+        readonly onRemove?: ((id: string) => void) | undefined
       }
     | undefined
 }
@@ -81,7 +98,8 @@ function MemberItem<Role extends string>({
   member,
   roles,
   edit,
-  attachRemove,
+  reserveTrailing,
+  attachAction,
   onEnter,
   onLeave,
   onRemove,
@@ -89,12 +107,14 @@ function MemberItem<Role extends string>({
   readonly member: MemberRow<Role>
   readonly roles: MemberListProps<Role>['roles']
   readonly edit: MemberListProps<Role>['edit']
-  readonly attachRemove: (element: HTMLButtonElement | null) => void
+  readonly reserveTrailing: boolean
+  readonly attachAction: (element: HTMLButtonElement | null) => void
   readonly onEnter: () => void
   readonly onLeave: () => void
   readonly onRemove: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [roleOpen, setRoleOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const errorId = useId()
   const busy = member.pending !== undefined
   const hasError = member.error !== undefined
@@ -102,12 +122,20 @@ function MemberItem<Role extends string>({
     roles.find((option) => option.value === member.role)?.label ?? member.role
   const description = hasError ? errorId : undefined
 
-  function toggle(next: boolean) {
+  function toggleRole(next: boolean) {
     if (busy && next) return
-    setOpen(next)
+    setRoleOpen(next)
   }
 
-  const roleLabel = edit ? edit.roleLabel(member.name) : undefined
+  function toggleMenu(next: boolean) {
+    if (busy && next) return
+    setMenuOpen(next)
+  }
+
+  const roleLabel =
+    member.roleEditable !== false && edit?.onRoleChange !== undefined
+      ? edit.roleLabel?.(member.name)
+      : undefined
   const roleTrigger =
     roleLabel !== undefined ? (
       <BaseMenu.Trigger
@@ -127,6 +155,26 @@ function MemberItem<Role extends string>({
       </BaseMenu.Trigger>
     ) : undefined
 
+  const removeLabel =
+    edit?.onRemove !== undefined ? edit.removeLabel?.(member.name) : undefined
+  const menu = member.menu
+  const menuTrigger =
+    menu !== undefined ? (
+      <BaseMenu.Trigger
+        ref={attachAction}
+        aria-label={menu.label}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
+        aria-describedby={description}
+        data-disabled={busy ? '' : undefined}
+        onFocus={onEnter}
+        onBlur={onLeave}
+        className="group inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm data-disabled:cursor-not-allowed data-disabled:opacity-60"
+      >
+        <IconFace icon="Ellipsis" muted />
+      </BaseMenu.Trigger>
+    ) : undefined
+
   return (
     <li
       data-member-row=""
@@ -134,17 +182,38 @@ function MemberItem<Role extends string>({
       className="flex min-h-control-xl items-start gap-3 px-4 py-2"
     >
       <span className="flex h-control-sm shrink-0 items-center">
-        <Avatar memberId={member.id} name={member.name} size="md" decorative />
+        {member.agent === true ? (
+          <AgentAvatar name={member.name} size="md" decorative />
+        ) : (
+          <Avatar
+            memberId={member.id}
+            name={member.name}
+            size="md"
+            decorative
+          />
+        )}
       </span>
       <div
         data-member-main=""
         className="grid min-w-0 flex-1 items-start gap-x-3 gap-y-1"
       >
-        <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 text-body font-medium wrap-anywhere text-foreground">
-            {member.name}
-          </span>
-          {member.note !== undefined && <Tag hue="gray">{member.note}</Tag>}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 text-body font-medium wrap-anywhere text-foreground">
+              {member.name}
+            </span>
+            {member.note !== undefined && <Tag hue="gray">{member.note}</Tag>}
+            {member.tags?.map((tag) => (
+              <Tag key={tag.label} hue={tag.hue} agent={tag.agent === true}>
+                {tag.label}
+              </Tag>
+            ))}
+          </div>
+          {member.detail !== undefined && (
+            <span className="min-w-0 text-caption wrap-anywhere text-muted-foreground">
+              {member.detail}
+            </span>
+          )}
         </div>
         <div
           data-member-role=""
@@ -156,7 +225,7 @@ function MemberItem<Role extends string>({
               <span>{member.pending}</span>
             </output>
           )}
-          {edit !== undefined &&
+          {edit?.onRoleChange !== undefined &&
           roleLabel !== undefined &&
           roleTrigger !== undefined ? (
             <MenuParts
@@ -165,8 +234,8 @@ function MemberItem<Role extends string>({
               trigger={roleLabel}
               toolbarTrigger={roleTrigger}
               label={roleLabel}
-              open={busy ? false : open}
-              onOpenChange={toggle}
+              open={busy ? false : roleOpen}
+              onOpenChange={toggleRole}
             >
               <MenuRadioGroup label={roleLabel} value={member.role}>
                 {roles.map((option) => (
@@ -176,7 +245,7 @@ function MemberItem<Role extends string>({
                     description={option.description}
                     onSelect={() => {
                       if (!busy && option.value !== member.role)
-                        edit.onRoleChange(member.id, option.value)
+                        edit.onRoleChange?.(member.id, option.value)
                     }}
                   >
                     {option.label}
@@ -203,32 +272,50 @@ function MemberItem<Role extends string>({
           </p>
         )}
       </div>
-      {edit !== undefined && (
+      {removeLabel !== undefined ? (
         <span
           data-member-remove=""
           className="flex h-control-sm shrink-0 items-center motion-safe:transition-opacity motion-safe:duration-fast"
         >
           <IconButtonControl
-            attach={attachRemove}
+            attach={attachAction}
             muted
             description={description}
             onFocus={onEnter}
             onBlur={onLeave}
             action={{
               icon: 'X',
-              label: edit.removeLabel(member.name),
+              label: removeLabel,
               disabled: busy,
               keepsFocus: true,
               onClick: onRemove,
             }}
           />
         </span>
+      ) : menu !== undefined && menuTrigger !== undefined ? (
+        <span className="flex h-control-sm shrink-0 items-center">
+          <MenuParts
+            align="end"
+            trigger={menu.label}
+            toolbarTrigger={menuTrigger}
+            label={menu.label}
+            open={busy ? false : menuOpen}
+            onOpenChange={toggleMenu}
+          >
+            {menu.items}
+          </MenuParts>
+        </span>
+      ) : (
+        reserveTrailing && (
+          <span aria-hidden="true" className="size-control-sm shrink-0" />
+        )
       )}
     </li>
   )
 }
 
-// Members of a space or project, with role menu (APG menu button) and focus recovery on removal.
+// Members of an organization, space, or project, with optional role menu (APG menu button),
+// trailing actions, and focus recovery on removal.
 export function MemberList<Role extends string>({
   label,
   members,
@@ -236,9 +323,12 @@ export function MemberList<Role extends string>({
   roles,
   edit,
 }: MemberListProps<Role>) {
+  const hasMenus = members.some((member) => member.menu !== undefined)
+  const hasRemove =
+    edit?.removeLabel !== undefined && edit.onRemove !== undefined
   const { list, nobody, buttons, setFocused } = useMemberFocus(
     members,
-    edit !== undefined,
+    edit !== undefined || hasMenus,
   )
   if (members.length === 0)
     return (
@@ -266,7 +356,8 @@ export function MemberList<Role extends string>({
           member={member}
           roles={roles}
           edit={edit}
-          attachRemove={(element) => {
+          reserveTrailing={hasMenus && !hasRemove}
+          attachAction={(element) => {
             if (element) buttons.set(member.id, element)
             else buttons.delete(member.id)
           }}
@@ -277,7 +368,7 @@ export function MemberList<Role extends string>({
             setFocused((prev) => (prev?.id === member.id ? null : prev))
           }}
           onRemove={() => {
-            edit?.onRemove(member.id)
+            edit?.onRemove?.(member.id)
           }}
         />
       ))}

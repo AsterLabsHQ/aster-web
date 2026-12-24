@@ -1090,6 +1090,15 @@ export interface components {
       /** Format: date */
       startDate?: string
     }
+    PasswordSetup: {
+      /** Format: date-time */
+      expiresAt: string
+      login: components['schemas']['MemberLoginName']
+      memberId: components['schemas']['Id']
+      readonly token: components['schemas']['PasswordSetupToken']
+      /** Format: uri */
+      url: string
+    }
     PasswordSetupInvitation: {
       /** Format: date-time */
       expiresAt: string
@@ -2522,6 +2531,69 @@ export interface components {
       string,
       components['schemas']['Values'] & Record<string, never>
     >
+    TenantMember: {
+      active: boolean
+      /**
+       * Format: date-time
+       * @description Membership creation time. Legacy memberships whose original creation time is unavailable return null.
+       */
+      createdAt: string | null
+      /**
+       * Format: date-time
+       * @description Time at which the membership entered its current disabled state. Active memberships return null.
+       */
+      disabledAt: string | null
+      id: components['schemas']['Id']
+      /**
+       * Format: date-time
+       * @description Admission time when known.
+       */
+      joinedAt: string | null
+      kind: components['schemas']['TenantMemberKind']
+      /**
+       * Format: date-time
+       * @description Latest successful login to this tenant when observed.
+       */
+      lastLoginAt: string | null
+      /**
+       * Format: date-time
+       * @description Departure time for a member who left.
+       */
+      leftAt: string | null
+      /** @description Local account login when configured. Agent members return null. */
+      login: string | null
+      /** @description Whether a local password has been set for this account. */
+      loginActivated: boolean
+      /** @description Name shown in the tenant. For humans the tenant-specific name takes precedence over the account nickname and account name, in that order. */
+      name: string
+      /** @description Private tenant directory fields returned by the single-member detail and profile update operations. */
+      profile?: components['schemas']['TenantMemberProfile']
+      revision: components['schemas']['Revision']
+      /** @enum {string} */
+      status: 'active' | 'suspended' | 'left'
+      tenantAdmin: boolean
+      tenantId: components['schemas']['Id']
+      /** @enum {string} */
+      tenantRole: 'member' | 'admin' | 'owner'
+      /**
+       * Format: date-time
+       * @description Time of provisioning or the latest membership profile or state change, when known.
+       */
+      updatedAt: string | null
+    }
+    /** @enum {string} */
+    TenantMemberKind: 'human' | 'agent'
+    /** @description Tenant-managed details. For fields that can be cleared, a replacement clears values that are null or omitted. */
+    TenantMemberProfile: {
+      employeeNo?: string | null
+      employmentType?: string | null
+      jobTitle?: string | null
+      /** @description Tenant-specific name. Required when updating an agent profile. */
+      name?: string | null
+      /** Format: email */
+      workEmail?: string | null
+      workPhone?: string | null
+    }
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
       assigneeIds?: components['schemas']['Id'][]
@@ -2864,6 +2936,7 @@ export interface components {
     /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
     SessionCSRF: string
     SpaceId: components['schemas']['Id']
+    TenantMemberId: components['schemas']['Id']
   }
   requestBodies: never
   headers: {
@@ -4021,6 +4094,188 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listTenantMembers: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Active and disabled members of the caller's tenant. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['TenantMember'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createTenantMember: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          kind: components['schemas']['TenantMemberKind']
+          login?: components['schemas']['MemberLoginName']
+          /** @description The name of a new human account or the agent's name within the tenant. */
+          name: string
+          /** @description Optional nickname for a new human account. Leading and trailing whitespace is trimmed. Omit it or send null or a blank string to leave it unset. */
+          nickname?: string | null
+        }
+      }
+    }
+    responses: {
+      /** @description The tenant membership was provisioned. */
+      201: {
+        headers: {
+          /** @description Relative URI of the provisioned tenant membership. */
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TenantMember']
+        }
+      }
+      /** @description Invalid member input. A nonblank nickname for an agent or a nickname exceeding the length limit returns invalid_member_nickname. */
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      /** @description The managed login is already used in this organization. */
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  setTenantMemberActive: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          active: boolean
+        }
+      }
+    }
+    responses: {
+      /** @description The resulting membership. Deactivation revokes member sessions. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantMember']
+        }
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  setTenantMemberLogin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['parameters']['TenantMemberId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          login: components['schemas']['MemberLoginName']
+        }
+      }
+    }
+    responses: {
+      /** @description The membership with its updated login information. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantMember']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  issuePasswordSetup: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path: {
+        memberId: components['parameters']['TenantMemberId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A password setup invitation that expires after 72 hours. Keep the token confidential. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PasswordSetup']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  setTenantMemberRole: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path: {
+        memberId: components['parameters']['TenantMemberId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          role: 'member' | 'admin' | 'owner'
+        }
+      }
+    }
+    responses: {
+      /** @description Updated membership role */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantMember']
+        }
+      }
+      403: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

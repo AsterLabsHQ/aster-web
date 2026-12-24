@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/stories'
-import { Button, MemberList, Stack, type MemberRow } from '@aster/ui'
+import { Button, MemberList, MenuItem, Stack, type MemberRow } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, waitFor } from 'storybook/test'
@@ -362,6 +362,96 @@ export const LongNamesNarrow: Story = {
       canvas.getByText(
         'maximilian.von.schwarzenberg@example-organization.internal',
       ),
+    ).toBeVisible()
+  },
+}
+
+function MenuAndTagsDemo() {
+  const t = useMessages()
+  const roles = useRoles()
+  const [deactivated, setDeactivated] = useState(false)
+  const rows: readonly MemberRow<Role>[] = [
+    {
+      id: 'maya',
+      name: t('avatarMaya'),
+      detail: t('memberListDetailMaya'),
+      role: 'admin',
+      note: t('memberListYou'),
+      tags: deactivated
+        ? [{ label: t('memberListTagPending'), hue: 'yellow' }]
+        : undefined,
+      menu: {
+        label: t('memberListMenuLabel', { name: t('avatarMaya') }),
+        items: (
+          <MenuItem
+            onSelect={() => {
+              setDeactivated((prev) => !prev)
+            }}
+          >
+            {t(
+              deactivated
+                ? 'memberListActionActivate'
+                : 'memberListActionDeactivate',
+            )}
+          </MenuItem>
+        ),
+      },
+    },
+    {
+      id: 'bot',
+      name: t('avatarAgent'),
+      agent: true,
+      role: 'member',
+      tags: [{ label: t('memberListTagAgent'), hue: 'gray', agent: true }],
+    },
+    {
+      id: 'noah',
+      name: t('avatarNoah'),
+      detail: t('memberListDetailNoah'),
+      role: 'viewer',
+      roleEditable: false,
+      tags: [{ label: t('memberListTagLeft'), hue: 'gray' }],
+    },
+  ]
+  return (
+    <MemberList
+      label={t('memberListLabel')}
+      empty={t('memberListNobody')}
+      members={rows}
+      roles={roles}
+      edit={{
+        roleLabel: (name) => t('memberListRoleLabel', { name }),
+        onRoleChange: () => undefined,
+      }}
+    />
+  )
+}
+
+export const WithMenuAndTags: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <MenuAndTagsDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    await expect(canvas.getByText('maya.patel')).toBeVisible()
+    await expect(canvas.getByText(zh ? '智能体' : 'Agent')).toBeVisible()
+    await expect(canvas.getByText(zh ? '已离开' : 'Left')).toBeVisible()
+    await expect(
+      canvas.queryByRole('button', {
+        name: zh ? /许嘉禾的角色/ : /Role for Noah Kim/,
+      }),
+    ).toBeNull()
+    const actions = canvas.getByRole('button', {
+      name: zh ? '周明远的操作' : 'Actions for Maya Patel',
+    })
+    await userEvent.click(actions)
+    await userEvent.click(
+      await canvas.findByRole('menuitem', { name: zh ? '停用' : 'Deactivate' }),
+    )
+    await expect(
+      canvas.getByText(zh ? '未激活' : 'Not activated'),
     ).toBeVisible()
   },
 }

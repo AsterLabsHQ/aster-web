@@ -93,6 +93,15 @@ function inboxPart() {
   )
 }
 let InboxRoute = inboxPart()
+function directoryPart() {
+  return part(
+    async () => (await import('./directory')).DirectoryRoute,
+    () => {
+      DirectoryRoute = directoryPart()
+    },
+  )
+}
+let DirectoryRoute = directoryPart()
 
 const bringSearch = async () => (await import('./search')).SearchPart
 const bringPassword = async () =>
@@ -103,6 +112,7 @@ const spaceMembers = '/member/s/$spaceId/members'
 const spaceSettings = '/member/s/$spaceId/settings'
 const projectMembers = '/member/s/$spaceId/p/$projectId/members'
 const inbox = '/member/inbox'
+const directory = '/member/members'
 // The pages that their address names by a word of its own.
 function useSpecialPage() {
   const planning = useMatch({ from: schedule, shouldThrow: false })
@@ -118,12 +128,18 @@ function useSpecialPage() {
           ? ('settings' as const)
           : undefined,
     reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
+    inDirectory:
+      useMatch({ from: directory, shouldThrow: false }) !== undefined,
   }
 }
 
 export type FrameProps = {
   api: Api
-  person: { readonly memberId: string; readonly name: string }
+  person: {
+    readonly memberId: string
+    readonly name: string
+    readonly tenantAdmin: boolean
+  }
   look: Look
   onLookChange: (look: Look) => void
   onChangePassword: Access['changePassword']
@@ -134,6 +150,7 @@ type Surroundings = {
   readonly places: Places
   readonly api: Api
   readonly me: string
+  readonly tenantAdmin: boolean
 }
 const FrameContext = createContext<Surroundings | undefined>(undefined)
 function useFrame() {
@@ -142,9 +159,10 @@ function useFrame() {
   return frame
 }
 
-function useLinks(
-  onFollowed: () => void,
-): Places['links'] & { readonly inbox: NavTarget } {
+function useLinks(onFollowed: () => void): Places['links'] & {
+  readonly inbox: NavTarget
+  readonly directory: NavTarget
+} {
   const router = useRouter()
   function link({ href }: { href: string }): NavTarget {
     return {
@@ -157,6 +175,7 @@ function useLinks(
   }
   return {
     inbox: link(router.buildLocation({ to: '/inbox' })),
+    directory: link(router.buildLocation({ to: '/members' })),
     spaces: link(router.buildLocation({ to: '/' })),
     space: (spaceId) =>
       link(router.buildLocation({ to: '/s/$spaceId', params: { spaceId } })),
@@ -452,10 +471,10 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, beside } = useSpecialPage()
+  const { reading, inDirectory, beside } = useSpecialPage()
   const page = [
     // No place has a name with a slash.
-    reading ? '/inbox' : spaceId,
+    reading ? '/inbox' : inDirectory ? '/members' : spaceId,
     projectId,
     beside ? '/' + beside : recordId,
   ].join('/')
@@ -502,8 +521,22 @@ export function Frame({
                 id: 'spaces',
                 icon: 'LayoutGrid',
                 text: t('shellSpaces'),
-                current: !reading && (spaceId === undefined || 'ancestor'),
+                current:
+                  !reading &&
+                  !inDirectory &&
+                  (spaceId === undefined || 'ancestor'),
               },
+              ...(person.tenantAdmin
+                ? [
+                    {
+                      ...links.directory,
+                      id: 'directory',
+                      icon: 'User' as const,
+                      text: t('directory'),
+                      current: inDirectory,
+                    },
+                  ]
+                : []),
             ]}
             account={
               <Account
@@ -537,7 +570,14 @@ export function Frame({
           close: t('close'),
         }}
       >
-        <FrameContext value={{ places, api, me: person.memberId }}>
+        <FrameContext
+          value={{
+            places,
+            api,
+            me: person.memberId,
+            tenantAdmin: person.tenantAdmin,
+          }}
+        >
           <Outlet />
         </FrameContext>
       </AppShell>
@@ -562,13 +602,24 @@ function PlaceLoading() {
 // The page at the address, inside the frame.
 export function Page(): ReactNode {
   const t = useMessages()
-  const { places, api, me } = useFrame()
+  const { places, api, me, tenantAdmin } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, beside } = useSpecialPage()
+  const { reading, inDirectory, beside } = useSpecialPage()
   if (reading)
     return (
       <Suspense fallback={<PlaceLoading />}>
         <InboxRoute places={places} api={api} me={me} />
+      </Suspense>
+    )
+  if (inDirectory)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <DirectoryRoute
+          places={places}
+          api={api}
+          me={me}
+          tenantAdmin={tenantAdmin}
+        />
       </Suspense>
     )
   if (spaceId === undefined)

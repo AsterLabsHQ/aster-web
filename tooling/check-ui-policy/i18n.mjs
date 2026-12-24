@@ -135,6 +135,19 @@ const closedProps = new Map([
     'domains/spaces/src/members/page.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
+  [
+    'domains/identity/src/directory/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'], 'Tag.hue': ['gray'] },
+  ],
+  [
+    'packages/ui/src/copy-field.tsx',
+    {
+      'BaseInput.type': ['text'],
+      'Button.variant': ['secondary'],
+      'Button.size': ['lg'],
+      'Button.icon': ['Check', 'Clipboard'],
+    },
+  ],
   ['packages/ui/src/page-form.tsx', { 'DialogAction.variant': ['primary'] }],
   [
     'packages/ui/src/form-dialog.tsx',
@@ -244,6 +257,8 @@ const closedProps = new Map([
     'packages/ui/src/member-list.tsx',
     {
       'Avatar.size': ['md'],
+      'AgentAvatar.size': ['md'],
+      'IconFace.icon': ['Ellipsis'],
       'Tag.hue': ['gray'],
       'SpinnerArc.size': ['sm'],
       'MenuParts.align': ['end'],
@@ -281,6 +296,7 @@ const codeNames = new Map([
       '/s/$spaceId/p/$projectId',
       '/s/$spaceId/p/$projectId/v/$viewId',
       '/inbox',
+      '/members',
     ],
   ],
   [
@@ -296,8 +312,13 @@ const codeNames = new Map([
       '/member/inbox',
       'inbox',
       'Inbox',
+      '/members',
+      '/member/members',
+      'directory',
+      'User',
     ],
   ],
+  ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['apps/web/src/work.tsx', ['ready']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/page.tsx', ['table']],
