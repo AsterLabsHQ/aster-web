@@ -10,9 +10,3 @@ export {
   type WorkTimeSummary,
   type WorkTimeSummaryGroup,
 } from './api'
-export {
-  hoursInputOf,
-  insertEntry,
-  parseHoursToMinutes,
-  splitMinutes,
-} from './duration'

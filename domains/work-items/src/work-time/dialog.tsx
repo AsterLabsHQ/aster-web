@@ -37,6 +37,7 @@ export function WorkTimeDialog({
   onCreate,
   onUpdate,
   onSaved,
+  onRefused,
   onClose,
   onClosed,
 }: {
@@ -51,6 +52,7 @@ export function WorkTimeDialog({
     input: UpdatedWorkTimeEntry,
   ) => Promise<UpdateOutcome>
   readonly onSaved: () => void
+  readonly onRefused: (refusal: WorkTimeRefusal) => void
   readonly onClose: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
@@ -68,7 +70,7 @@ export function WorkTimeDialog({
   const [revision, setRevision] = useState(() => entry?.revision ?? 0)
   const [checked, setChecked] = useState(false)
   const [pending, setPending] = useState(false)
-  const [refusal, setRefusal] = useState<WorkTimeRefusal>()
+  const [refusal, setRefusal] = useState<WorkTimeRefusal | 'moved'>()
   const [focus, setFocus] = useState<{ readonly field: Field }>()
   // The same payload keeps its key, so retrying never creates two entries.
   const [sent, setSent] = useState<{
@@ -131,6 +133,7 @@ export function WorkTimeDialog({
         setPending(false)
         setChecked(false)
         setRefusal(result)
+        onRefused(result)
         if (result === 'dailyLimit') setFocus({ field: 'hours' })
         return
       }
@@ -143,10 +146,16 @@ export function WorkTimeDialog({
     if ('refusal' in result) {
       setPending(false)
       setChecked(false)
-      setRefusal(result.refusal)
+      const { latest } = result
+      // Without its latest version the entry can't be saved from here.
+      setRefusal(
+        result.refusal === 'stale' && latest === undefined
+          ? 'moved'
+          : result.refusal,
+      )
+      onRefused(result.refusal)
       if (result.refusal === 'dailyLimit') setFocus({ field: 'hours' })
-      if (result.refusal === 'stale' && result.latest !== undefined)
-        setRevision(result.latest.revision)
+      if (latest !== undefined) setRevision(latest.revision)
       return
     }
     onSaved()

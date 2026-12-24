@@ -298,7 +298,8 @@ try {
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const otherId = recordId.replace(/.$/, '1')
-  const today = new Date().toISOString().slice(0, 10)
+  // The day of the app is that of the person, not that of UTC.
+  const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'

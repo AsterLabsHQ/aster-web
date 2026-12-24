@@ -188,7 +188,7 @@ export type Variables = {
   workTimeHoursMinutes: { hours: number; minutes: number }
   workTimeHours: { hours: number }
   workTimeMinutes: { minutes: number }
-  workTimeActionsOf: { date: string }
+  workTimeActionsOf: { date: string; duration: string }
 }
 export type Message = Plain<
   keyof typeof start.en | keyof Awaited<ReturnType<typeof readEnglish>>,
