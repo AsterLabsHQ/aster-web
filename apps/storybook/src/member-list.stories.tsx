@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/stories'
-import { MemberList, MemberListSkeleton, type MemberRow } from '@aster/ui'
+import { Button, MemberList, Stack, type MemberRow } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, waitFor } from 'storybook/test'
@@ -166,9 +166,51 @@ function LongNamesNarrowDemo() {
   )
 }
 
-function LoadingDemo() {
+function ExternalRemovalDemo() {
   const t = useMessages()
-  return <MemberListSkeleton label={t('memberListLoading')} />
+  const roles = useRoles()
+  const [rows, setRows] = useState<readonly MemberRow<Role>[]>(() => [
+    {
+      id: 'maya',
+      name: t('avatarMaya'),
+      role: 'admin',
+      note: t('memberListYou'),
+    },
+    { id: 'noah', name: t('avatarNoah'), role: 'member' },
+    { id: 'sam', name: t('avatarSam'), role: 'viewer' },
+  ])
+  return (
+    <Stack className="gap-3">
+      <MemberList
+        label={t('memberListLabel')}
+        members={rows}
+        roles={roles}
+        edit={{
+          roleLabel: (name) => t('memberListRoleLabel', { name }),
+          removeLabel: (name) => t('memberListRemoveLabel', { name }),
+          onRoleChange: (id, role) => {
+            setRows((previous) =>
+              previous.map((row) => (row.id === id ? { ...row, role } : row)),
+            )
+          },
+          onRemove: (id) => {
+            setRows((previous) => previous.filter((row) => row.id !== id))
+          },
+        }}
+      />
+      <div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setRows((previous) => previous.slice(1))
+          }}
+        >
+          {t('memberListRemoveFirst')}
+        </Button>
+      </div>
+    </Stack>
+  )
 }
 
 const meta: Meta<FormArgs> = {
@@ -274,6 +316,7 @@ export const SavingAndFailed: Story = {
     await expect(mayaRole).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(mayaRole)
     await expect(canvas.queryByRole('menu')).toBeNull()
+    await expect(mayaRole).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await expect(canvas.queryByRole('menu')).toBeNull()
     await expect(mayaRole).toHaveFocus()
@@ -314,17 +357,29 @@ export const LongNamesNarrow: Story = {
   },
 }
 
-export const Loading: Story = {
+export const FocusStaysOutside: Story = {
   render: (args) => (
     <FormExample settings={args} width="details">
-      <LoadingDemo />
+      <ExternalRemovalDemo />
     </FormExample>
   ),
-  play: async ({ canvas, args }) => {
+  play: async ({ canvas, userEvent, args }) => {
     const zh = args.locale === 'zh-CN'
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      zh ? '正在加载成员' : 'Loading members',
-    )
-    await expect(canvas.queryAllByRole('button')).toHaveLength(0)
+    const mayaRole = canvas.getByRole('button', {
+      name: zh ? /周明远的角色/ : /Role for Maya Patel/,
+    })
+    const mayaRemove = canvas.getByRole('button', {
+      name: zh ? '移除周明远' : 'Remove Maya Patel',
+    })
+    await userEvent.tab()
+    await expect(mayaRole).toHaveFocus()
+    await userEvent.tab()
+    await expect(mayaRemove).toHaveFocus()
+    const outside = canvas.getByRole('button', {
+      name: zh ? '移除第一位成员' : 'Remove first member',
+    })
+    await userEvent.click(outside)
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(outside).toHaveFocus()
   },
 }

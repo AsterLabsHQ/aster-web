@@ -265,7 +265,7 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 | `SpaceIcon`                                                 | The symbol of a space on its tile                           | done   |
 | `PlaceList`, `Place`, `PlaceSkeleton`                       | Spaces or projects as links, and their loading state        | done   |
 | `NoticeList`, `NoticeGroup`, `Notice`                       | Messages to a person, below the day                         | done   |
-| `MemberList`, `MemberListSkeleton`                          | Members of a space or project, with role and removal        | done   |
+| `MemberList`                                                | Members of a space or project, with role and removal        | done   |
 | `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
 | `DetailDrawer`, `DrawerBody`                                | Floating detail panel with header actions and pinned footer | done   |
 
@@ -287,7 +287,7 @@ Use [the app shell](app-shell.md) for the frame around a page. Pass AppRail and 
 - AccountMenu uses the APG menu button pattern. Its trigger is the avatar, named after the person. Pass menu items as children.
 - PlaceList is a named list of links. A Place without `to` leads nowhere and is no link. Show PlaceSkeleton while the first answer is on its way.
 - NoticeList holds NoticeGroups, each a titled section with a list of Notices. The whole text of a Notice is one link, and the button that marks it as read stands beside it. Without `to` it is no link. Pass `focusRef` for the message that a drawer returns to. See [the inbox](inbox.md).
-- `MemberList` is a named `ul`/`li` card list of space or project members (`min-h-control-xl` per row), with `Avatar`, wrapping name and optional `note` `Tag`, a quiet borderless role menu button (APG menu button with `MenuRadioGroup` showing each role's optional `description`), and a remove `IconButton` that fades out on hover-capable devices until row hover, row focus, an open role menu, or a pending save. Omit `edit` for read-only rows. Below the `sm` container width (`--container-sm`), the role moves below the name without overflow. `pending` keeps both row controls focusable while blocking edits, `error` renders an inline `role="alert"` below the name, and removing a focused row moves focus to the next row's remove button, then the previous row's, then the list itself. Show `MemberListSkeleton` while loading. See `UI/MemberList`.
+- `MemberList` is a named `ul`/`li` card list of space or project members (`min-h-control-xl` per row), with `Avatar`, wrapping name and optional `note` `Tag`, a quiet borderless role menu button (APG menu button with `MenuRadioGroup` showing each role's optional `description`), and a remove `IconButton` that fades out on hover-capable devices until row hover, row focus, an open role menu, or a pending save. Omit `edit` for read-only rows. Below the `sm` container width (`--container-sm`), the role moves below the name without overflow. `pending` keeps both row controls focusable while blocking edits, `error` renders an inline `role="alert"` below the name, and removing a focused row moves focus to the next row's remove button, then the previous row's, then the list itself. Show `PlaceSkeleton` while loading. See `UI/MemberList`.
 - SearchDialog is a dialog near the top of the window, and SearchResults an input above groups of links in it. The focus stays in the input while the arrow keys go through the links. Pass the `mainRef` of AppShell as `page` when a link was followed, so that the page has the focus. See [the search](search.md).
 - AppShell uses the APG modal dialog pattern below md. Supply an IconButton in PageHeader to open it. Request focus on that button when opening so Escape can return to it.
 - The desktop sidebar uses the APG window splitter pattern. Tab reaches its end edge. Left and Right resize it by 8 px, or 32 px with Shift. Home and End set the limits. Enter ends resizing and keeps focus on the edge. The sidebar cannot collapse because its links must stay available.
@@ -563,7 +563,7 @@ Pass `triggerRef` to restore focus to the button after a menu action opens a dia
   <MenuGroup label?={string}>
     <MenuItem icon? shortcut?={string} tone?="default" | "destructive" disabled? onSelect>文本</MenuItem>
     <MenuRadioGroup label value>
-      <MenuRadioItem value onSelect disabled?>Kind</MenuRadioItem>
+      <MenuRadioItem value description?={string} onSelect disabled?>Kind</MenuRadioItem>
     </MenuRadioGroup>
     <MenuCheckboxItem checked onCheckedChange disabled?>文本</MenuCheckboxItem>
   </MenuGroup>
@@ -577,7 +577,7 @@ Pass `triggerRef` to restore focus to the button after a menu action opens a dia
   - `min-h-control-md rounded-xs px-2 gap-2 text-body`. Action and checkbox labels wrap so the distinguishing end of a label remains visible.
   - Highlighted (`data-highlighted`): `bg-accent`.
   - Destructive: `text-destructive-text`.
-  - `MenuRadioGroup` takes a label and the current value. Each `MenuRadioItem` has a distinct value and the same check mark as a checkbox item. Selecting an item calls its `onSelect` and closes the menu.
+  - `MenuRadioGroup` takes a label and the current value. Each `MenuRadioItem` has a distinct value and the same check mark as a checkbox item. Pass optional `description` for secondary caption text linked via `aria-describedby`, keeping the label as the accessible name. Selecting an item calls its `onSelect` and closes the menu.
   - `MenuCheckboxItem` is controlled only. Its check mark uses `popover-foreground` against `popover` and highlighted `accent`. The caller owns `checked` across menu unmounts and updates it through `onCheckedChange`.
   - Checked items show `Check` at `sm` in a leading 16 px (`size-4`) slot.
   - Shortcut text is `text-caption text-muted-foreground` and end-aligned. It wraps within `max-w-12`.
