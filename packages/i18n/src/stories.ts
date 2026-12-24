@@ -81,6 +81,7 @@ type StoryVariables = {
   timelineLinkSource: { title: string }
   memberListRoleLabel: { name: string }
   memberListRemoveLabel: { name: string }
+  actionListRestoreOne: { name: string }
 }
 export type Message =
   ProductMessage | Plain<keyof typeof own.en, StoryVariables>

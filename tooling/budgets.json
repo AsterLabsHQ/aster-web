@@ -110,6 +110,13 @@
         ]
       }
     },
+    "src/recycle-bin.tsx": {
+      "jsKiB": 30,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],

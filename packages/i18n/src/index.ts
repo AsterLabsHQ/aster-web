@@ -116,6 +116,15 @@ export type Variables = {
   settingsOf: { name: string }
   settingsSaved: { name: string }
   settingsNotSaved: { name: string }
+  recycleSpaceTitle: { name: string }
+  recycleSpaceConfirm: { name: string }
+  recycleProjectTitle: { name: string }
+  recycleMoved: { name: string }
+  recycleRestoreOne: { name: string }
+  recycleRestored: { name: string }
+  recycleRestoreFailed: { name: string }
+  recycleDeletedOn: { date: string }
+  recycleProjectMeta: { space: string; date: string }
   badgeCount: { count: number }
   badgeOverflow: { count: number }
   metricNumber: { value: number }

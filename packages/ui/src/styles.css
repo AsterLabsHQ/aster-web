@@ -354,6 +354,7 @@
   .base-ui-disable-scrollbar::-webkit-scrollbar {
     display: none;
   }
+  [data-action-list] > * + *,
   [data-place-list] > * + *,
   [data-member-list] > * + * {
     border-top: 1px solid var(--border-subtle);

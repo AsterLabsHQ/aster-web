@@ -40,6 +40,7 @@ type Condition =
   | 'expectedConfigRevision'
   | 'submissionRevision'
   | 'commentRevision'
+  | 'lifecycleRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
@@ -145,7 +146,10 @@ function validate(operation: Operation, input: RequestOptions['body']) {
   for (const field of operation.preconditions) {
     const opaque =
       field === 'submissionRevision' || field === 'workItemRevision'
-    const key = opaque || field === 'commentRevision' ? 'revision' : field
+    const key =
+      opaque || field === 'commentRevision' || field === 'lifecycleRevision'
+        ? 'revision'
+        : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))
       throw new Error('TRANSPORT_PRECONDITION')
     expected.add(key)

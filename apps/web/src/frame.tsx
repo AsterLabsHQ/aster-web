@@ -7,6 +7,7 @@ import {
   SpaceSidebar,
   SpacesPage,
   type Places,
+  type Workspace,
 } from '@aster/spaces'
 import {
   AccountMenu,
@@ -15,6 +16,7 @@ import {
   Button,
   EmptyState,
   IconButton,
+  Menu,
   MenuCheckboxItem,
   MenuItem,
   MenuSeparator,
@@ -24,6 +26,7 @@ import {
   useToast,
   type AccountMenuProps,
   type FormDialogProps,
+  type MenuProps,
   type NavTarget,
   type RailAction,
   type RailItem,
@@ -83,6 +86,24 @@ function settingsPart() {
   )
 }
 let SettingsRoute = settingsPart()
+function recycleBinPart() {
+  return part(
+    async () => (await import('./recycle-bin')).RecycleBinRoute,
+    () => {
+      RecycleBinRoute = recycleBinPart()
+    },
+  )
+}
+let RecycleBinRoute = recycleBinPart()
+function recycleProjectPart() {
+  return part(
+    async () => (await import('./recycle-bin')).RecycleProjectDialog,
+    () => {
+      RecycleProjectDialog = recycleProjectPart()
+    },
+  )
+}
+let RecycleProjectDialog = recycleProjectPart()
 // The rail shows only how many messages wait.
 function inboxPart() {
   return part(
@@ -103,6 +124,7 @@ const spaceMembers = '/member/s/$spaceId/members'
 const spaceSettings = '/member/s/$spaceId/settings'
 const projectMembers = '/member/s/$spaceId/p/$projectId/members'
 const inbox = '/member/inbox'
+const recycleBin = '/member/recycle-bin'
 // The pages that their address names by a word of its own.
 function useSpecialPage() {
   const planning = useMatch({ from: schedule, shouldThrow: false })
@@ -118,6 +140,7 @@ function useSpecialPage() {
           ? ('settings' as const)
           : undefined,
     reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
+    recycling: useMatch({ from: recycleBin, shouldThrow: false }) !== undefined,
   }
 }
 
@@ -158,6 +181,7 @@ function useLinks(
   return {
     inbox: link(router.buildLocation({ to: '/inbox' })),
     spaces: link(router.buildLocation({ to: '/' })),
+    recycleBin: link(router.buildLocation({ to: '/recycle-bin' })),
     space: (spaceId) =>
       link(router.buildLocation({ to: '/s/$spaceId', params: { spaceId } })),
     project: (spaceId, projectId) =>
@@ -452,10 +476,10 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, beside } = useSpecialPage()
+  const { reading, recycling, beside } = useSpecialPage()
   const page = [
     // No place has a name with a slash.
-    reading ? '/inbox' : spaceId,
+    reading ? '/inbox' : recycling ? '/recycle-bin' : spaceId,
     projectId,
     beside ? '/' + beside : recordId,
   ].join('/')
@@ -502,7 +526,9 @@ export function Frame({
                 id: 'spaces',
                 icon: 'LayoutGrid',
                 text: t('shellSpaces'),
-                current: !reading && (spaceId === undefined || 'ancestor'),
+                current:
+                  !reading &&
+                  (!recycling && spaceId === undefined ? true : 'ancestor'),
               },
             ]}
             account={
@@ -559,16 +585,79 @@ function PlaceLoading() {
   )
 }
 
+function ProjectMore({
+  places,
+  api,
+  workspace: { project, role },
+}: {
+  places: Places
+  api: Api
+  workspace: Workspace
+}) {
+  const t = useMessages()
+  const [trigger] = useState<NonNullable<MenuProps['triggerRef']>>({
+    current: null,
+  })
+  const [state, setState] = useState<{ open: boolean }>()
+  if (role !== 'admin') return null
+  return (
+    <>
+      <Menu
+        align="end"
+        label={t('recycleMore')}
+        triggerRef={trigger}
+        trigger={{
+          iconOnly: true,
+          icon: 'Ellipsis',
+          label: t('recycleMore'),
+        }}
+      >
+        <MenuItem
+          tone="destructive"
+          onSelect={() => {
+            setState({ open: true })
+          }}
+        >
+          {t('recycleMove')}
+        </MenuItem>
+      </Menu>
+      {state && (
+        <Suspense fallback={null}>
+          <RecycleProjectDialog
+            places={places}
+            api={api}
+            project={project}
+            open={state.open}
+            returnFocus={trigger}
+            onClose={() => {
+              setState({ open: false })
+            }}
+            onClosed={() => {
+              setState(undefined)
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 // The page at the address, inside the frame.
 export function Page(): ReactNode {
   const t = useMessages()
   const { places, api, me } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, beside } = useSpecialPage()
+  const { reading, recycling, beside } = useSpecialPage()
   if (reading)
     return (
       <Suspense fallback={<PlaceLoading />}>
         <InboxRoute places={places} api={api} me={me} />
+      </Suspense>
+    )
+  if (recycling)
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <RecycleBinRoute places={places} api={api} me={me} />
       </Suspense>
     )
   if (spaceId === undefined)
@@ -577,7 +666,22 @@ export function Page(): ReactNode {
         places={places}
         actions={(render) => (
           <NewSpace places={places} api={api}>
-            {render}
+            {(placeActions) =>
+              render({
+                ...placeActions,
+                header: (
+                  <>
+                    <Button
+                      variant="secondary"
+                      onClick={places.links.recycleBin.onFollow}
+                    >
+                      {t('recycleBin')}
+                    </Button>
+                    {placeActions.header}
+                  </>
+                ),
+              })
+            }
           </NewSpace>
         )}
       />
@@ -643,12 +747,17 @@ export function Page(): ReactNode {
       projectId={projectId}
       actions={(workspace) => (
         <>
-          <Button
+          <IconButton
             icon="User"
+            label={t('members')}
             onClick={places.links.members(spaceId, projectId).onFollow}
-          >
-            {t('members')}
-          </Button>
+          />
+          <ProjectMore
+            key={projectId}
+            places={places}
+            api={api}
+            workspace={workspace}
+          />
           <NewItem
             key={projectId}
             places={places}

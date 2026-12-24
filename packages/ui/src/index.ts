@@ -55,6 +55,7 @@ export {
   type NoticeProps,
 } from './notice-list'
 export { MemberList, type MemberListProps, type MemberRow } from './member-list'
+export { ActionList, type ActionListProps, type ActionRow } from './action-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {

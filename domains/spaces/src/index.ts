@@ -11,6 +11,13 @@ export { useAllProjects, useSpaces, useWorkspace } from './data/places'
 export type { Places } from './places'
 export type { MemberRefusal, Membership, MembersApi } from './data/members'
 export type {
+  RecycleBinApi,
+  RecycleBinPage,
+  RecycleRefusal,
+  RecycledProject,
+  RecycledSpace,
+} from './data/recycle-bin'
+export type {
   SettingsApi,
   SettingsRefusal,
   SpaceSettings,

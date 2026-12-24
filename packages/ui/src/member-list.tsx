@@ -1,16 +1,10 @@
 import { ChevronDown, CircleAlert } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import {
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Avatar } from './avatar'
 import { IconButtonControl } from './icon-button'
 import { MenuParts, MenuRadioGroup, MenuRadioItem } from './menu'
+import { useRowFocus } from './row-focus'
 import { SpinnerArc } from './spinner'
 import { Tag } from './tag'
 
@@ -45,37 +39,6 @@ export type MemberListProps<Role extends string> = {
 
 const frame =
   'overflow-hidden rounded-md border border-border bg-card text-card-foreground focus-visible:-outline-offset-2'
-
-type FocusedRow = { readonly id: string; readonly index: number }
-
-// Moves the focus on when the row that holds it goes, or cannot be changed any more.
-function useMemberFocus<Role extends string>(
-  members: readonly MemberRow<Role>[],
-  editable: boolean,
-) {
-  const list = useRef<HTMLUListElement>(null)
-  const nobody = useRef<HTMLElement>(null)
-  const [buttons] = useState(() => new Map<string, HTMLButtonElement>())
-  const [focused, setFocused] = useState<FocusedRow | null>(null)
-  const [lost, setLost] = useState<{ readonly index: number } | null>(null)
-  const current =
-    focused !== null && editable
-      ? members.findIndex((member) => member.id === focused.id)
-      : -1
-  if (focused !== null && current !== focused.index) {
-    setFocused(current >= 0 ? { id: focused.id, index: current } : null)
-    if (current < 0) setLost({ index: focused.index })
-  }
-  const restore = useEffectEvent((index: number) => {
-    const next = members.at(Math.min(index, members.length - 1))
-    const target = next === undefined ? undefined : buttons.get(next.id)
-    ;(target ?? list.current ?? nobody.current)?.focus({ preventScroll: true })
-  })
-  useLayoutEffect(() => {
-    if (lost !== null) restore(lost.index)
-  }, [lost])
-  return { list, nobody, buttons, setFocused }
-}
 
 function MemberItem<Role extends string>({
   member,
@@ -236,8 +199,14 @@ export function MemberList<Role extends string>({
   roles,
   edit,
 }: MemberListProps<Role>) {
-  const { list, nobody, buttons, setFocused } = useMemberFocus(
-    members,
+  const {
+    list,
+    empty: nobody,
+    attach,
+    enter,
+    leave,
+  } = useRowFocus(
+    members.map((member) => member.id),
     edit !== undefined,
   )
   if (members.length === 0)
@@ -266,16 +235,9 @@ export function MemberList<Role extends string>({
           member={member}
           roles={roles}
           edit={edit}
-          attachRemove={(element) => {
-            if (element) buttons.set(member.id, element)
-            else buttons.delete(member.id)
-          }}
-          onEnter={() => {
-            setFocused({ id: member.id, index })
-          }}
-          onLeave={() => {
-            setFocused((prev) => (prev?.id === member.id ? null : prev))
-          }}
+          attachRemove={attach(member.id)}
+          onEnter={enter(member.id, index)}
+          onLeave={leave(member.id)}
           onRemove={() => {
             edit?.onRemove(member.id)
           }}

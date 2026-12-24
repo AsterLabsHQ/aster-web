@@ -728,5 +728,22 @@
   "spaceIconFilm": "Film",
   "spaceIconLayers": "Layers",
   "spaceIconRocket": "Rocket",
-  "spaceIconShapes": "Shapes"
+  "spaceIconShapes": "Shapes",
+  "actionListHeading": "Deleted projects",
+  "actionListEmpty": "Nothing to restore",
+  "actionListItemOne": "Apollo",
+  "actionListItemTwo": "Voyager",
+  "actionListItemThree": "Trailer",
+  "actionListDetailOne": "Design · Deleted Dec 20, 2026",
+  "actionListDetailTwo": "Design · Deleted Dec 18, 2026",
+  "actionListDetailThree": "Studio · Deleted Dec 15, 2026",
+  "actionListRestore": "Restore",
+  "actionListRestoreOne": "Restore {{name}}",
+  "actionListRestoring": "Restoring…",
+  "actionListError": "Restore its space first.",
+  "actionListRemoveFirst": "Remove first item",
+  "formDestructiveTrigger": "Move to recycle bin",
+  "formDestructiveTitle": "Move Apollo to recycle bin?",
+  "formDestructiveDetail": "Enter Apollo to confirm.",
+  "formDestructiveMismatch": "Enter the exact name."
 }

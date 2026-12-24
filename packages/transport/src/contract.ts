@@ -1576,6 +1576,20 @@ export interface components {
       /** @description Creates independent work items when the source record is created. Binding IDs are unique per configured activity. */
       generate?: components['schemas']['ProjectPlanDeliverableGeneration'][]
     }
+    ProjectRecycleBinEntry: {
+      /** Format: date-time */
+      deletedAt?: string
+      deletedByMemberId?: components['schemas']['Id']
+      id: components['schemas']['Id']
+      name: string
+      revision: components['schemas']['Revision']
+      spaceId: components['schemas']['Id']
+    }
+    ProjectRecycleBinPage: {
+      items: components['schemas']['ProjectRecycleBinEntry'][]
+      /** @description Opaque continuation cursor for the current tenant and member, present when another page exists. */
+      nextCursor?: string
+    }
     /**
      * @description Enables instance presentation settings. An empty policy permits project administrators.
      *     Additional options grant collaboration to members who can read the anchor work item.
@@ -2305,6 +2319,12 @@ export interface components {
       /** @description On direct project publication, omission preserves the existing policy. Changes to managed types are published from their definitions. */
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    RecycleSpaceInput: {
+      /** @description Exact current space name, entered to confirm recycling. */
+      confirmName: string
+      /** @description Current lifecycle revision from the space catalog or lifecycle operation. */
+      revision: components['schemas']['Revision']
+    }
     /** @enum {string} */
     RelatedViewFieldKind:
       | 'text'
@@ -2477,6 +2497,19 @@ export interface components {
       id: components['schemas']['Id']
       name: string
       role: components['schemas']['SpaceRole']
+    }
+    SpaceRecycleBinEntry: {
+      /** Format: date-time */
+      deletedAt?: string
+      deletedByMemberId?: components['schemas']['Id']
+      id: components['schemas']['Id']
+      name: string
+      revision: components['schemas']['Revision']
+    }
+    SpaceRecycleBinPage: {
+      items: components['schemas']['SpaceRecycleBinEntry'][]
+      /** @description Opaque continuation cursor for the current tenant and member, present when another page exists. */
+      nextCursor?: string
     }
     /** @enum {string} */
     SpaceRole: 'admin' | 'member'
@@ -3306,6 +3339,65 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  deleteProject: {
+    parameters: {
+      query: {
+        /** @description Current lifecycleRevision from the project catalog or revision from the lifecycle operation. */
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project in the recycle bin, with the new lifecycle revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectRecycleBinEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The lifecycle revision is stale or active cross-project dependencies prevent deletion. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getProjectLifecycle: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The lifecycle revision and deletion metadata when deleted. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectRecycleBinEntry']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectMemberCandidates: {
     parameters: {
       query?: never
@@ -3705,6 +3797,62 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listProjectRecycleBin: {
+    parameters: {
+      query?: {
+        cursor?: string
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Deleted projects ordered from newest to oldest. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectRecycleBinPage']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restoreProjectFromRecycleBin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Lifecycle revision from the project recycle bin entry. */
+          revision: components['schemas']['Revision']
+        }
+      }
+    }
+    responses: {
+      /** @description The restored project and its new lifecycle revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectRecycleBinEntry']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   globalSearch: {
     parameters: {
       query?: never
@@ -3800,6 +3948,66 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  recycleSpace: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecycleSpaceInput']
+      }
+    }
+    responses: {
+      /** @description The recycled space with its new lifecycle revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceRecycleBinEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description Confirmation name or lifecycle revision is stale, or a live dependency crosses the space boundary. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceLifecycle: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current lifecycle revision and deletion metadata when recycled. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceRecycleBinEntry']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -3991,6 +4199,62 @@ export interface operations {
         }
       }
       400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceRecycleBin: {
+    parameters: {
+      query?: {
+        cursor?: string
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Recycled spaces ordered from newest to oldest. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceRecycleBinPage']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restoreSpaceFromRecycleBin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Lifecycle revision from the space recycle bin entry. */
+          revision: components['schemas']['Revision']
+        }
+      }
+    }
+    responses: {
+      /** @description The restored space with its new lifecycle revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceRecycleBinEntry']
+        }
+      }
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
