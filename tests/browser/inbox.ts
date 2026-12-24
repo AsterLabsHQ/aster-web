@@ -105,6 +105,86 @@ export const messages: readonly Message[] = [
     readAt: '2025-11-02T09:00:00Z',
   },
 ]
+// The other kinds, with what the page says about them.
+const space = { spaceId: 'studio', requestId: id(94), actionable: false }
+const moment = '2026-12-23T08:00:00Z'
+const when = { mergeCount: 1, createdAt: moment, latestAt: moment }
+const agent = {
+  ...base,
+  ...when,
+  actionable: true,
+  runId: id(95),
+  activitySeq: 1,
+}
+export const otherMessages: readonly (readonly [string, Message])[] = [
+  [
+    'Your request for access to Studio was approved',
+    {
+      ...space,
+      ...when,
+      id: id(11),
+      kind: 'space_access_result',
+      status: 'approved',
+    },
+  ],
+  [
+    'Your request for access to Studio was declined',
+    {
+      ...space,
+      ...when,
+      id: id(12),
+      kind: 'space_access_result',
+      status: 'rejected',
+    },
+  ],
+  [
+    'Your request for access to Studio was replaced by a newer one',
+    {
+      ...space,
+      ...when,
+      id: id(13),
+      kind: 'space_access_result',
+      status: 'superseded',
+    },
+  ],
+  [
+    'An agent asks you a question',
+    {
+      ...agent,
+      id: id(14),
+      kind: 'agent_question',
+      eventType: 'agent_run.waiting_approval',
+      content: { title: '智能体有问题' },
+    },
+  ],
+  [
+    'An agent could not finish its work',
+    {
+      ...agent,
+      id: id(15),
+      kind: 'agent_failed',
+      eventType: 'agent_run.failed',
+      content: { title: '智能体执行失败' },
+    },
+  ],
+  [
+    'Your sign-off no longer counts',
+    { ...base, ...when, id: id(16), kind: 'node_consent_revoked' },
+  ],
+  ...(
+    [
+      ['automation_work_item', 'A rule moved “Plan the launch”'],
+      ['metric_digest', 'The numbers of this week'],
+      ['review_issue', 'A note on “Plan the launch”'],
+    ] as const
+  ).map(
+    ([kind, title], index) =>
+      [
+        title,
+        { ...base, ...when, id: id(17 + index), kind, content: { title } },
+      ] as const,
+  ),
+]
 export const mention = (index: number): Message => ({
   ...base,
   id: id(1000 + index),
@@ -172,15 +252,19 @@ export async function serveInbox(page: Page, first = messages) {
         })
         return
       }
-      const all =
-        searchParams.get('unreadOnly') === 'true' ? waiting() : state.messages
+      // A cursor names the last message, so what somebody reads moves nothing.
+      const cursor = searchParams.get('cursor')
+      const all = state.messages
+        .slice(state.messages.findIndex((one) => one.id === cursor) + 1)
+        .filter(
+          ({ readAt }) =>
+            readAt === undefined || searchParams.get('unreadOnly') !== 'true',
+        )
       const limit = Number(searchParams.get('limit'))
-      const start = Number(searchParams.get('cursor') ?? 0)
-      const end = start + limit
       await route.fulfill({
         json: {
-          items: all.slice(start, end),
-          ...(end < all.length && { nextCursor: String(end) }),
+          items: all.slice(0, limit),
+          ...(all.length > limit && { nextCursor: all[limit - 1]?.id }),
           unreadCount: waiting().length,
         },
       })

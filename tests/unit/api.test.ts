@@ -19,7 +19,7 @@ import {
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
 import { createForms } from '../browser/creates'
-import { messages } from '../browser/inbox'
+import { messages as someMessages, otherMessages } from '../browser/inbox'
 
 type Schema = {
   $ref?: string
@@ -83,6 +83,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },

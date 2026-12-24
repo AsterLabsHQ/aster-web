@@ -266,29 +266,40 @@ function createInboxApi(
   api: ReturnType<typeof createApi>,
   guard: Guard,
 ): InboxApi {
-  async function readAll() {
-    for (;;) {
-      const { items } = await api.listNotifications({ unreadOnly: true })
-      if (items.length === 0) return
-      const seen = items.map(({ id, mergeCount }) => ({ id, mergeCount }))
-      // What happened meanwhile stays unread.
-      if ((await api.markAllRead({ items: seen })) === 0) return
-    }
-  }
-  async function taken(answer: Promise<unknown>) {
-    try {
-      await guard(answer)
-      return true
-    } catch (error) {
-      // A message that is gone needs nobody to read it.
-      return error instanceof HttpError && error.status === 404
-    }
-  }
   return {
     list: (question, signal) => guard(api.listNotifications(question, signal)),
     countUnread: (signal) => guard(api.countUnread(signal)),
-    read: ({ id, mergeCount }) => taken(api.markRead(id, { mergeCount })),
-    readAll: () => taken(readAll()),
+    read: async ({ id, mergeCount }) => {
+      try {
+        const { readAt } = await guard(api.markRead(id, { mergeCount }))
+        return readAt === undefined ? 'newer' : 'read'
+      } catch (error) {
+        // A message that is gone needs nobody to read it.
+        return error instanceof HttpError && error.status === 404
+          ? 'read'
+          : 'failed'
+      }
+    },
+    listUnread: async (cursor) => {
+      try {
+        return await guard(
+          api.listNotifications({
+            unreadOnly: true,
+            ...(cursor !== undefined && { cursor }),
+          }),
+        )
+      } catch {
+        return undefined
+      }
+    },
+    readMany: async (seen) => {
+      try {
+        await guard(api.markAllRead({ items: [...seen] }))
+        return true
+      } catch {
+        return false
+      }
+    },
   }
 }
 

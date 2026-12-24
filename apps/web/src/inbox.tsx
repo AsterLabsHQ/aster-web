@@ -36,6 +36,7 @@ export function InboxRoute({ places, api, me }: Surroundings) {
             ? spaces.value.find(({ id }) => id === spaceId)?.name
             : undefined,
       }}
+      onRetryNames={projects.state === 'failed' ? projects.onRetry : undefined}
       linkTo={({ projectId, recordId }) => {
         const project = projectOf(projectId)
         return (

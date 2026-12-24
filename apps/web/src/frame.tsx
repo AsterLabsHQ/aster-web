@@ -291,8 +291,9 @@ export function Frame({
   const { spaceId, projectId, recordId } = useParams({ strict: false })
   const { reading, planning } = useSpecialPage()
   const page = [
-    reading ? 'inbox' : spaceId,
-    planning ? 'schedule' : projectId,
+    // No place has a name with a slash.
+    reading ? '/inbox' : spaceId,
+    planning ? '/schedule' : projectId,
     recordId,
   ].join('/')
   // On a small screen, the sidebar covers the page that it leads to.

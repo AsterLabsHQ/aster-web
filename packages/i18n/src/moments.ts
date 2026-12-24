@@ -7,8 +7,7 @@ type Day = {
 }
 
 // The day of the person who looks at the page.
-export function currentDay(): Day {
-  const now = new Date()
+export function currentDay(now = new Date()): Day {
   return {
     year: now.getFullYear(),
     month: now.getMonth() + 1,

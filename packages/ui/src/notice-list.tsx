@@ -42,7 +42,7 @@ export function NoticeGroup({ title, children }: NoticeGroupProps) {
       <h2 id={id} className="px-1 text-caption text-muted-foreground">
         {title}
       </h2>
-      <ul className="overflow-hidden rounded-md border border-border bg-card text-card-foreground">
+      <ul className="flex flex-col gap-px overflow-hidden rounded-md border border-border bg-border text-card-foreground">
         {children}
       </ul>
     </section>
@@ -105,7 +105,7 @@ export function Notice({
     </>
   )
   return (
-    <li className="flex items-stretch border-border not-last:border-b">
+    <li className="flex items-stretch bg-card">
       {to ? (
         <a
           ref={focusRef}

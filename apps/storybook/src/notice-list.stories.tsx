@@ -13,7 +13,7 @@ function Notices() {
   const maya = t('avatarMaya')
   const space = t('shellSpaces')
   const labels = { unread: t('inboxUnread'), read: t('inboxRead') }
-  const time = { text: '09:40', full: '09:40' }
+  const time = { text: t('activityYesterday'), full: t('activityFull7') }
   function mark(id: string) {
     setRead((ids) => [...ids, id])
   }
