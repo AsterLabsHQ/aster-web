@@ -79,6 +79,8 @@ type StoryVariables = {
   timelineFollows: { title: string }
   timelineLinkDraft: { from: string; to: string; kind: string }
   timelineLinkSource: { title: string }
+  memberListRoleLabel: { name: string }
+  memberListRemoveLabel: { name: string }
 }
 export type Message =
   ProductMessage | Plain<keyof typeof own.en, StoryVariables>

@@ -105,6 +105,14 @@ export type Variables = {
   gridLate: { count: number }
   tagRemove: { label: string }
   avatarOverflow: { count: number }
+  membersOf: { name: string }
+  membersAddTo: { name: string }
+  memberNotAdded: { name: string; reason: string }
+  memberRoleOf: { name: string }
+  memberRemoveOne: { name: string }
+  memberRemove: { name: string }
+  memberLeave: { name: string }
+  memberStepDown: { name: string }
   badgeCount: { count: number }
   badgeOverflow: { count: number }
   metricNumber: { value: number }

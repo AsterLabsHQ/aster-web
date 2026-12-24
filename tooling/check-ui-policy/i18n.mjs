@@ -124,6 +124,18 @@ const closedProps = new Map([
   ['domains/work-items/src/form-fields.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   [
+    'domains/spaces/src/create/project-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
+    'domains/spaces/src/members/add-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
+    'domains/spaces/src/members/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
     'packages/ui/src/form-dialog.tsx',
     {
       'DialogFrame.size': ['form'],
@@ -218,6 +230,15 @@ const closedProps = new Map([
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
   [
+    'packages/ui/src/member-list.tsx',
+    {
+      'Avatar.size': ['md'],
+      'Tag.hue': ['gray'],
+      'SpinnerArc.size': ['sm'],
+      'MenuParts.align': ['end'],
+    },
+  ],
+  [
     'domains/work-items/src/people/toolbar.tsx',
     { 'SearchSelect.size': ['sm'] },
   ],
@@ -240,6 +261,7 @@ const closedProps = new Map([
 const shownKeys = new Set('label text detail description'.split(' '))
 // Names of fields, colors, choices and routes that code compares and nobody reads.
 const codeNames = new Map([
+  ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   [
     'apps/web/src/router.tsx',
     [
@@ -779,6 +801,14 @@ function literals(file, text) {
     )
       return inspectSlot(n, ['icon', 'onClick'])
     if (
+      file === 'packages/ui/src/member-list.tsx' &&
+      control?.from === './icon-button' &&
+      control.name === 'IconButtonControl' &&
+      name === 'action' &&
+      fields(n)?.get('icon')?.value === 'X'
+    )
+      return inspectSlot(n, ['icon', 'onClick'])
+    if (
       file === 'packages/ui/src/field.tsx' &&
       binding(tag.object)?.from === './form-control' &&
       binding(tag.object)?.name === 'FieldStatusContext' &&
@@ -887,7 +917,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 188, literals)
+checkPairs('messages', 191, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

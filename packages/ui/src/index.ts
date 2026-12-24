@@ -33,6 +33,7 @@ export {
 export {
   Sidebar,
   SidebarSection,
+  SidebarGroup,
   SidebarItem,
   type SidebarProps,
   type SidebarSectionProps,
@@ -53,6 +54,7 @@ export {
   type NoticeGroupProps,
   type NoticeProps,
 } from './notice-list'
+export { MemberList, type MemberListProps, type MemberRow } from './member-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {
@@ -97,7 +99,7 @@ export {
   ItemSection,
   ItemSkeleton,
 } from './item-parts'
-export { ViewFilter, ViewFilters, ViewFrame } from './view-frame'
+export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'
 export {
   FilterToolbar,
   type FilterToolbarTarget,

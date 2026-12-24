@@ -1,20 +1,17 @@
 import { readFileSync } from 'node:fs'
-import {
-  expect,
-  test,
-  type Page,
-  type Request,
-  type Route,
-} from '@playwright/test'
+import { expect, test, type Page, type Request } from '@playwright/test'
 import { createFlows } from './create-flows'
 import { inboxFlows } from './inbox-flows'
+import { memberFlows } from './member-flows'
 import { peopleFlows } from './people-flows'
+import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
 import { searchFlows } from './search-flows'
 import {
   invitation,
   member,
   serveSpaces,
+  noContent,
   sessionPath,
   setLook,
   spaces,
@@ -37,9 +34,6 @@ function assetPaths() {
   return { entry: script(initial), frame: script(deferred) }
 }
 const configPath = '/runtime-config.json'
-// WebKit adds a content type to an empty answer that a test writes itself.
-const noContent = (route: Route) =>
-  route.continue({ url: new URL('/no-content', route.request().url()).href })
 const refusal = (code: string) => ({ json: { code, message: code } })
 
 async function response(page: Page, path: string, status: number) {
@@ -218,7 +212,7 @@ test('spaces and projects lead to each other', async ({ page }) => {
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
   // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  await expect(sidebar.getByRole('link')).toHaveCount(4)
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
@@ -263,6 +257,8 @@ for (const [name, role, run] of [
   ...recordFlows,
   ...peopleFlows,
   ...createFlows,
+  ...placeFlows,
+  ...memberFlows,
   ...inboxFlows,
   ...searchFlows,
 ])
@@ -340,7 +336,7 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
   // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  await expect(sidebar.getByRole('link')).toHaveCount(4)
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })
 

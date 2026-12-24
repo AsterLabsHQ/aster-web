@@ -1,0 +1,88 @@
+import { useMessages } from '@aster/i18n'
+import { useKept, useOnScreen } from '@aster/platform'
+import { FormDialog, type FormDialogProps } from '@aster/ui'
+import { useState } from 'react'
+import {
+  spacesReading,
+  type PlaceRefusal,
+  type Space,
+  type SpacesApi,
+} from '../data/places'
+import { NameField, useName } from '../name-field'
+
+type NewSpaceProps = {
+  readonly api: SpacesApi
+  readonly onClose: () => void
+  readonly onCreated: (space: Space) => void
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>
+
+export function NewSpaceDialog({
+  api,
+  open,
+  onClose,
+  onClosed,
+  onCreated,
+  returnFocus,
+}: NewSpaceProps) {
+  const t = useMessages()
+  const spaces = useKept(spacesReading(api))
+  const isOnScreen = useOnScreen()
+  const name = useName()
+  const [pending, setPending] = useState(false)
+  const [refusal, setRefusal] = useState<PlaceRefusal>()
+  function refusalText(reason: PlaceRefusal) {
+    switch (reason) {
+      case 'forbidden':
+        return t('spaceNewForbidden')
+      case 'invalid':
+        return t('recordInvalid')
+      case 'gone':
+      case 'failed':
+        return t('recordFailed')
+    }
+  }
+  async function create() {
+    setPending(true)
+    setRefusal(undefined)
+    const result = await api.createSpace(name.name)
+    if (typeof result === 'string') {
+      setRefusal(result)
+      setPending(false)
+      return
+    }
+    // The next page needs it, also when the list cannot be read right now.
+    spaces.change((all) => [
+      ...all.filter(({ id }) => id !== result.id),
+      result,
+    ])
+    void spaces.refresh()
+    if (!isOnScreen()) return
+    onCreated(result)
+    onClose()
+  }
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onClose}
+      onClosed={onClosed}
+      returnFocus={returnFocus}
+      title={t('spaceNew')}
+      description={t('spaceNewDetail')}
+      submitLabel={t('createSubmit')}
+      cancelLabel={t('stepCancel')}
+      pending={pending ? t('createPending') : undefined}
+      error={refusal && refusalText(refusal)}
+      onSubmit={() => {
+        if (name.check()) void create()
+      }}
+    >
+      <NameField
+        name={name}
+        disabled={pending}
+        onChange={() => {
+          setRefusal(undefined)
+        }}
+      />
+    </FormDialog>
+  )
+}

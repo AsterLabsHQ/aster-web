@@ -3,8 +3,15 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { keptPages } from './pages'
+import { createPresence } from './presence'
 import type { queryScope } from './query-cache'
 import { createQueue } from './queue'
 import type { CancellationSignal } from './resource-owner'
@@ -47,6 +54,14 @@ export function useQueue() {
   const [enqueue] = useState(createQueue)
   return <Value,>(step: () => Promise<Value>) =>
     enqueue(() => (isActive() ? step() : new Promise<never>(() => undefined)))
+}
+
+// Whether the component is still on the screen. What follows a request must not
+// take somebody away from the page that they went to meanwhile.
+export function useOnScreen() {
+  const [presence] = useState(createPresence)
+  useEffect(() => presence.enter(), [presence])
+  return presence.isPresent
 }
 
 // One answer of the server within the session.
@@ -94,6 +109,7 @@ export function useAnswer<Value, Shown = Value>({
 export function useKept<Value>({
   kind,
   name,
+  read,
 }: Pick<Reading<Value>, 'kind' | 'name' | 'read'>) {
   const { client, key } = useScope()
   const queryKey = key(kind, ...name)
@@ -107,9 +123,20 @@ export function useKept<Value>({
         value === undefined ? undefined : update(value),
       )
     },
+    // Reads again and tells what came. `undefined`: nothing did.
+    read: () =>
+      client
+        .query({ queryKey, queryFn: ({ signal }) => read(signal) })
+        .catch(() => undefined),
     // Reads again. What is on the screen stays there meanwhile.
     refresh: () => client.invalidateQueries({ queryKey }),
   }
+}
+
+// Reads everything again: at once what is on the screen, the rest when it is shown.
+export function useRefresh() {
+  const { client } = useScope()
+  return () => client.invalidateQueries()
 }
 
 type Page = { readonly nextCursor?: string }

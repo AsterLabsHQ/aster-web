@@ -12,6 +12,7 @@ import {
   AccountMenu,
   AppRail,
   AppShell,
+  Button,
   EmptyState,
   IconButton,
   MenuCheckboxItem,
@@ -38,6 +39,7 @@ import {
 } from 'react'
 import type { Look } from './look'
 import { NewItem } from './new-item'
+import { NewProject, NewSpace } from './new-place'
 import { part } from './part'
 import { errorMessage } from './policy'
 import { usePageTitle } from './title'
@@ -62,6 +64,15 @@ function schedulePart() {
   )
 }
 let ScheduleRoute = schedulePart()
+function membersPart() {
+  return part(
+    async () => (await import('./members')).MembersRoute,
+    () => {
+      MembersRoute = membersPart()
+    },
+  )
+}
+let MembersRoute = membersPart()
 // The rail shows only how many messages wait.
 function inboxPart() {
   return part(
@@ -76,11 +87,20 @@ let InboxRoute = inboxPart()
 const bringSearch = async () => (await import('./search')).SearchPart
 
 const schedule = '/member/s/$spaceId/schedule'
+const spaceMembers = '/member/s/$spaceId/members'
+const projectMembers = '/member/s/$spaceId/p/$projectId/members'
 const inbox = '/member/inbox'
-// The pages whose address names no place.
+// The pages that their address names by a word of its own.
 function useSpecialPage() {
+  const planning = useMatch({ from: schedule, shouldThrow: false })
+  const ofSpace = useMatch({ from: spaceMembers, shouldThrow: false })
+  const ofProject = useMatch({ from: projectMembers, shouldThrow: false })
   return {
-    planning: useMatch({ from: schedule, shouldThrow: false }) !== undefined,
+    beside: planning
+      ? ('schedule' as const)
+      : (ofSpace ?? ofProject)
+        ? ('members' as const)
+        : undefined,
     reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
   }
 }
@@ -143,6 +163,18 @@ function useLinks(
           to: '/s/$spaceId/schedule',
           params: { spaceId },
         }),
+      ),
+    members: (spaceId, projectId) =>
+      link(
+        projectId === undefined
+          ? router.buildLocation({
+              to: '/s/$spaceId/members',
+              params: { spaceId },
+            })
+          : router.buildLocation({
+              to: '/s/$spaceId/p/$projectId/members',
+              params: { spaceId, projectId },
+            }),
       ),
   }
 }
@@ -338,12 +370,12 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, planning } = useSpecialPage()
+  const { reading, beside } = useSpecialPage()
   const page = [
     // No place has a name with a slash.
     reading ? '/inbox' : spaceId,
-    planning ? '/schedule' : projectId,
-    recordId,
+    projectId,
+    beside ? '/' + beside : recordId,
   ].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
@@ -407,7 +439,7 @@ export function Frame({
               places={places}
               spaceId={spaceId}
               projectId={projectId}
-              planning={planning}
+              page={beside}
             />
           )
         }
@@ -446,17 +478,40 @@ function PlaceLoading() {
 
 // The page at the address, inside the frame.
 export function Page(): ReactNode {
+  const t = useMessages()
   const { places, api, me } = useFrame()
   const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const { reading, planning } = useSpecialPage()
+  const { reading, beside } = useSpecialPage()
   if (reading)
     return (
       <Suspense fallback={<PlaceLoading />}>
         <InboxRoute places={places} api={api} me={me} />
       </Suspense>
     )
-  if (spaceId === undefined) return <SpacesPage places={places} />
-  if (planning)
+  if (spaceId === undefined)
+    return (
+      <SpacesPage
+        places={places}
+        actions={(render) => (
+          <NewSpace places={places} api={api}>
+            {render}
+          </NewSpace>
+        )}
+      />
+    )
+  if (beside === 'members')
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <MembersRoute
+          places={places}
+          api={api}
+          me={me}
+          spaceId={spaceId}
+          projectId={projectId}
+        />
+      </Suspense>
+    )
+  if (beside === 'schedule')
     return (
       <Suspense fallback={<PlaceLoading />}>
         <ScheduleRoute
@@ -483,20 +538,36 @@ export function Page(): ReactNode {
       </Suspense>
     )
   return projectId === undefined ? (
-    <SpacePage places={places} spaceId={spaceId} />
+    <SpacePage
+      places={places}
+      spaceId={spaceId}
+      actions={(space, render) => (
+        <NewProject key={space.id} places={places} api={api} space={space}>
+          {render}
+        </NewProject>
+      )}
+    />
   ) : (
     <ProjectPage
       places={places}
       spaceId={spaceId}
       projectId={projectId}
       actions={(workspace) => (
-        <NewItem
-          key={projectId}
-          places={places}
-          api={api}
-          me={me}
-          workspace={workspace}
-        />
+        <>
+          <Button
+            icon="User"
+            onClick={places.links.members(spaceId, projectId).onFollow}
+          >
+            {t('members')}
+          </Button>
+          <NewItem
+            key={projectId}
+            places={places}
+            api={api}
+            me={me}
+            workspace={workspace}
+          />
+        </>
       )}
     />
   )

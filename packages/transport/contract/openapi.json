@@ -558,6 +558,72 @@
           "403": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
+      },
+      "post": {
+        "operationId": "createProject",
+        "tags": ["Projects"],
+        "summary": "Create a project from a template or an empty definition",
+        "description": "For a space-scoped template, supply its home space and optionally the exact template revision. Instantiating the template requires access to every copied definition and selected section; restricted content returns project_template_full_use_forbidden. The project receives its own copy of that version's definitions. Later template revisions do not change the project. Supply previewHash to confirm an earlier preview against the current authorized plan. Nonempty groupMappings or crossProjectDateRuleBindings require that confirmation. Date rule bindings provide defaults for future work items. An idempotent replay of an already created project does not revalidate the preview.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/CreateProject" },
+                  {
+                    "if": {
+                      "anyOf": [
+                        {
+                          "required": ["groupMappings"],
+                          "properties": {
+                            "groupMappings": { "minProperties": 1 }
+                          }
+                        },
+                        {
+                          "required": ["crossProjectDateRuleBindings"],
+                          "properties": {
+                            "crossProjectDateRuleBindings": { "minItems": 1 }
+                          }
+                        }
+                      ]
+                    },
+                    "then": { "required": ["previewHash"] }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Reuse the same request and key after a timeout. Scoped to the tenant and member. Different request parameters for the same successful key return idempotency_conflict."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new project or the previously created project when a retry has the same parameters and current project access. The original creator receives the project administrator role.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Project" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
       }
     },
     "/open/v1/projects/{projectId}/members": {
@@ -589,6 +655,97 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/member-candidates": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectMemberCandidates",
+        "summary": "List tenant members available to add to this project",
+        "description": "Requires project administrator permission.",
+        "responses": {
+          "200": {
+            "description": "Eligible tenant members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Member" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/members/{memberId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "memberId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "setProjectMember",
+        "summary": "Add a tenant member to a project or set their project role",
+        "description": "Requires project administrator permission. Each project requires at least one administrator.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                  "role": { "$ref": "#/components/schemas/ProjectRole" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Member and role after the change",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectMember" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeProjectMember",
+        "summary": "Remove a member from the project",
+        "description": "Requires project administrator permission. Transfer the member's assignments before removing them.",
+        "responses": {
+          "204": { "description": "Member is no longer in the project." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces": {
       "get": {
         "operationId": "listSpaces",
@@ -613,6 +770,43 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createSpace",
+        "tags": ["Spaces"],
+        "summary": "Create a space",
+        "description": "The caller becomes the new space's administrator. A space groups members, permission groups and projects. Work item definitions belong to each project.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new space.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Space" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -643,6 +837,133 @@
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/member-candidates": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpaceMemberCandidates",
+        "tags": ["Spaces"],
+        "summary": "List eligible tenant members as a space administrator",
+        "responses": {
+          "200": {
+            "description": "Candidates for a space grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Member" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/members/{memberId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "memberId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "setSpaceMember",
+        "tags": ["Spaces"],
+        "summary": "Grant space membership or change a member's space role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                  "role": { "$ref": "#/components/schemas/SpaceRole" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The resulting direct space membership",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceMember" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeSpaceMember",
+        "tags": ["Spaces"],
+        "summary": "Revoke a direct space membership",
+        "description": "The space must retain an administrator. Project membership uses a separate grant.",
+        "responses": {
+          "204": { "description": "The direct space membership is absent." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/templates": {
+      "get": {
+        "operationId": "listProjectTemplates",
+        "tags": ["Templates"],
+        "summary": "List project templates visible to the member",
+        "description": "Includes built-in templates and the latest published revision of each visible custom template. Initial drafts are visible through the draft operation.",
+        "responses": {
+          "200": {
+            "description": "Visible templates. Creating a project from a space-scoped template requires administration of that space.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProjectTemplate"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -2493,6 +2814,129 @@
           "templateRevision": ["templateId"]
         }
       },
+      "CreateProject": {
+        "type": "object",
+        "required": ["name", "spaceId"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Space the project is created in and belongs to. The caller must be a member or administrator of the space."
+          },
+          "templateId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Project template, either built-in or a template of the same space. The new project receives its own copy of that template revision's definitions. Omit for an empty project."
+          },
+          "templateRevision": {
+            "type": "integer",
+            "description": "Pin a specific published template revision. Omit or pass zero for the latest published revision. Built-in templates accept revision 1.",
+            "format": "int64",
+            "minimum": 0
+          },
+          "templateParts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "modules",
+                "taskTemplates",
+                "sharedViews",
+                "automationTemplates"
+              ]
+            },
+            "description": "Omission copies all portable sections. Automation presets require separate activation in the destination project. An empty array copies only the base work item configuration. If shared views are left out, copied modules start without a default view. Ordering is immaterial.",
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "includeSampleData": {
+            "type": "boolean",
+            "description": "Populate synthetic work items and links from a supported built-in template. Check sampleDataAvailable in the template catalog. Source project records are separate from sample data.",
+            "default": false
+          },
+          "groupMappings": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/components/schemas/Id" },
+            "description": "Map each selected source permission-group ID to an active group in the same tenant. Available for a space-scoped custom template. Omitted entries retain the source ID. Nonidentity mappings apply when the project materializes source definitions and template modules.",
+            "maxProperties": 128,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "crossProjectDateRuleBindings": {
+            "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBindingList",
+            "description": "Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty."
+          },
+          "previewHash": {
+            "type": "string",
+            "description": "Confirmation digest from previewProjectCreation. Changes to the request, resolved source, related permission-group revisions, or bound peer work item revisions require a fresh preview.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": { "templateParts": ["templateId"] },
+        "allOf": [
+          {
+            "if": {
+              "required": ["templateRevision"],
+              "properties": { "templateRevision": { "minimum": 1 } }
+            },
+            "then": { "required": ["templateId"] }
+          },
+          {
+            "if": {
+              "required": ["includeSampleData"],
+              "properties": { "includeSampleData": { "const": true } }
+            },
+            "then": {
+              "required": ["templateId"],
+              "properties": {
+                "templateId": { "enum": ["software", "content"] }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["groupMappings"],
+              "properties": { "groupMappings": { "minProperties": 1 } }
+            },
+            "then": { "required": ["spaceId", "templateId"] }
+          }
+        ]
+      },
+      "ProjectCrossProjectDateRuleBindingList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBinding"
+        },
+        "maxItems": 128,
+        "uniqueItems": true,
+        "description": "The workflowId and key pair must be unique across bindings."
+      },
+      "ProjectCrossProjectDateRuleBinding": {
+        "type": "object",
+        "required": [
+          "workflowId",
+          "key",
+          "projectId",
+          "rootRecordId",
+          "activityId"
+        ],
+        "properties": {
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "projectId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Different project in the caller's tenant."
+          },
+          "rootRecordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "activityId": { "$ref": "#/components/schemas/PlanActivityId" }
+        },
+        "additionalProperties": false
+      },
+      "PlanActivityId": {
+        "type": "string",
+        "maxLength": 170,
+        "pattern": "^(record:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|node:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[a-zA-Z0-9_.-]{1,128})$",
+        "description": "A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node."
+      },
       "ProjectMember": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -2505,6 +2949,14 @@
       "ProjectRole": {
         "type": "string",
         "enum": ["admin", "editor", "viewer"]
+      },
+      "Member": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        }
       },
       "Space": {
         "type": "object",
@@ -2533,6 +2985,32 @@
           "id": { "$ref": "#/components/schemas/Id" },
           "name": { "type": "string" },
           "role": { "$ref": "#/components/schemas/SpaceRole" }
+        }
+      },
+      "ProjectTemplate": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Home space of a custom template. Built-in templates omit it."
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Published revision. An initial draft has no published revision."
+          },
+          "lifecycleRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Revision for deleting a custom template. Built-in templates omit this value."
+          },
+          "sampleDataAvailable": {
+            "type": "boolean",
+            "description": "Supports includeSampleData when creating a project.",
+            "default": false
+          }
         }
       },
       "RecordCommentPage": {

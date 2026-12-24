@@ -7,6 +7,8 @@ import {
   MenuCheckboxItem,
   MenuGroup,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   Scope,
   Stack,
@@ -337,4 +339,98 @@ export const Narrow: StoryObj<typeof meta> = {
       <Notifications />
     </StoryLocale>
   ),
+}
+
+function RadioDescriptionExample({
+  theme,
+  density,
+}: {
+  theme: 'light' | 'dark'
+  density: 'comfortable' | 'compact'
+}) {
+  const t = useMessages()
+  const [value, setValue] = useState<'all' | 'mentions'>('all')
+  return (
+    <Scope density={density} theme={theme}>
+      <Menu
+        trigger={{
+          label: t('menuRadioTrigger'),
+          variant: 'outline',
+          size: 'sm',
+          trailingIcon: 'ChevronDown',
+        }}
+        label={t('menuRadioLabel')}
+      >
+        <MenuRadioGroup label={t('menuRadioLabel')} value={value}>
+          <MenuRadioItem
+            value="all"
+            description={t('menuRadioAllDesc')}
+            onSelect={() => {
+              setValue('all')
+            }}
+          >
+            {t('menuRadioAll')}
+          </MenuRadioItem>
+          <MenuRadioItem
+            value="mentions"
+            description={t('menuRadioMentionsDesc')}
+            onSelect={() => {
+              setValue('mentions')
+            }}
+          >
+            {t('menuRadioMentions')}
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </Menu>
+    </Scope>
+  )
+}
+
+export const RadioDescriptions: StoryObj<typeof meta> = {
+  render: () => (
+    <ThemePair>
+      <StoryLocale locale="en">
+        <RadioDescriptionExample theme="light" density="comfortable" />
+      </StoryLocale>
+      <StoryLocale locale="zh-CN">
+        <RadioDescriptionExample theme="dark" density="compact" />
+      </StoryLocale>
+    </ThemePair>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    for (const [triggerName, allName, mentionsName, mentionsDesc] of [
+      [
+        'Notifications',
+        'All updates',
+        'Mentions only',
+        'Only when someone mentions you',
+      ],
+      ['通知方式', '全部动态', '仅提及我的', '仅在有人提及你时通知'],
+    ] as const) {
+      const trigger = canvas.getByRole('button', { name: triggerName })
+      await userEvent.click(trigger)
+      const allItem = await canvas.findByRole('menuitemradio', {
+        name: allName,
+      })
+      const mentionsItem = canvas.getByRole('menuitemradio', {
+        name: mentionsName,
+      })
+      await expect(allItem).toHaveAttribute('aria-checked', 'true')
+      await expect(mentionsItem).toHaveAccessibleDescription(mentionsDesc)
+      await userEvent.click(mentionsItem)
+      await waitFor(async () => {
+        await expect(canvas.queryByRole('menu')).toBeNull()
+        await expect(trigger).toHaveFocus()
+      })
+      await userEvent.click(trigger)
+      const updated = await canvas.findByRole('menuitemradio', {
+        name: mentionsName,
+      })
+      await expect(updated).toHaveAttribute('aria-checked', 'true')
+      await userEvent.keyboard('{Escape}')
+      await waitFor(async () => {
+        await expect(canvas.queryByRole('menu')).toBeNull()
+      })
+    }
+  },
 }
