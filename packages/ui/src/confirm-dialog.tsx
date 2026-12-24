@@ -13,10 +13,10 @@ export type ConfirmDialogProps = {
   readonly cancelLabel: string
   readonly onConfirm: () => void
   // It is gone, and the focus is back.
-  readonly onClosed?: () => void
+  readonly onClosed?: (() => void) | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
-  readonly returnFocus?: RefObject<HTMLElement | null>
+  readonly returnFocus?: RefObject<HTMLElement | null> | undefined
 }
 
 export function ConfirmDialog({

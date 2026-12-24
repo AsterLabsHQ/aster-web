@@ -1,0 +1,245 @@
+import { useMessages } from '@aster/i18n/stories'
+import { ActionList, Button, Stack, type ActionRow } from '@aster/ui'
+import { FolderKanban, Layers } from '@aster/ui/icons'
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
+import { expect } from 'storybook/test'
+import { FormExample, formArgs, type FormArgs } from './form-examples'
+
+type Item = {
+  readonly id: string
+  readonly name: string
+  readonly detail: string
+  readonly pending?: string
+  readonly error?: string
+}
+
+function InteractiveDemo() {
+  const t = useMessages()
+  const [items, setItems] = useState<readonly Item[]>(() => [
+    {
+      id: 'apollo',
+      name: t('actionListItemOne'),
+      detail: t('actionListDetailOne'),
+    },
+    {
+      id: 'voyager',
+      name: t('actionListItemTwo'),
+      detail: t('actionListDetailTwo'),
+    },
+    {
+      id: 'trailer',
+      name: t('actionListItemThree'),
+      detail: t('actionListDetailThree'),
+    },
+  ])
+  const rows: readonly ActionRow[] = items.map((item) => ({
+    id: item.id,
+    mark: <FolderKanban />,
+    name: item.name,
+    detail: item.detail,
+    actionLabel: t('actionListRestore'),
+    actionAriaLabel: t('actionListRestoreOne', { name: item.name }),
+    onAction: () => {
+      setItems((prev) => prev.filter((one) => one.id !== item.id))
+    },
+  }))
+  return (
+    <ActionList
+      title={t('actionListHeading')}
+      label={t('actionListHeading')}
+      rows={rows}
+      empty={t('actionListEmpty')}
+    />
+  )
+}
+
+function StatesDemo() {
+  const t = useMessages()
+  const [items, setItems] = useState<readonly Item[]>(() => [
+    {
+      id: 'design',
+      name: t('actionListItemOne'),
+      detail: t('actionListDetailOne'),
+      pending: t('actionListRestoring'),
+    },
+    {
+      id: 'studio',
+      name: t('actionListItemTwo'),
+      detail: t('actionListDetailTwo'),
+      error: t('actionListError'),
+    },
+  ])
+  const rows: readonly ActionRow[] = items.map((item) => ({
+    id: item.id,
+    mark: <Layers />,
+    name: item.name,
+    detail: item.detail,
+    actionLabel: t('actionListRestore'),
+    actionAriaLabel: t('actionListRestoreOne', { name: item.name }),
+    pending: item.pending,
+    error: item.error,
+    onAction: () => {
+      setItems((prev) => prev.filter((one) => one.id !== item.id))
+    },
+  }))
+  return (
+    <ActionList
+      title={t('actionListHeading')}
+      label={t('actionListHeading')}
+      rows={rows}
+      empty={t('actionListEmpty')}
+    />
+  )
+}
+
+function ExternalRemovalDemo() {
+  const t = useMessages()
+  const [items, setItems] = useState<readonly Item[]>(() => [
+    {
+      id: 'apollo',
+      name: t('actionListItemOne'),
+      detail: t('actionListDetailOne'),
+    },
+    {
+      id: 'voyager',
+      name: t('actionListItemTwo'),
+      detail: t('actionListDetailTwo'),
+    },
+  ])
+  const rows: readonly ActionRow[] = items.map((item) => ({
+    id: item.id,
+    mark: <FolderKanban />,
+    name: item.name,
+    detail: item.detail,
+    actionLabel: t('actionListRestore'),
+    actionAriaLabel: t('actionListRestoreOne', { name: item.name }),
+    onAction: () => {
+      setItems((prev) => prev.filter((one) => one.id !== item.id))
+    },
+  }))
+  return (
+    <Stack className="gap-3">
+      <ActionList
+        title={t('actionListHeading')}
+        label={t('actionListHeading')}
+        rows={rows}
+        empty={t('actionListEmpty')}
+      />
+      <div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setItems((prev) => prev.slice(1))
+          }}
+        >
+          {t('actionListRemoveFirst')}
+        </Button>
+      </div>
+    </Stack>
+  )
+}
+
+const meta: Meta<FormArgs> = {
+  title: 'UI/ActionList',
+  args: formArgs,
+}
+export default meta
+type Story = StoryObj<FormArgs>
+
+export const Interactive: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <InteractiveDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    await userEvent.tab()
+    await userEvent.tab()
+    const second = canvas.getByRole('button', {
+      name: zh ? '恢复远航项目' : 'Restore Voyager',
+    })
+    await expect(second).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+
+    // Next row receives focus when the middle row leaves.
+    const third = canvas.getByRole('button', {
+      name: zh ? '恢复预告片' : 'Restore Trailer',
+    })
+    await expect(third).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+
+    // Previous row receives focus when the last row leaves.
+    const first = canvas.getByRole('button', {
+      name: zh ? '恢复阿波罗' : 'Restore Apollo',
+    })
+    await expect(first).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+
+    // Empty list region receives focus when no rows remain.
+    const region = canvas.getByRole('region', {
+      name: zh ? '已删除项目' : 'Deleted projects',
+    })
+    await expect(region).toHaveFocus()
+    await expect(region).toHaveTextContent(
+      zh ? '没有可恢复的项目' : 'Nothing to restore',
+    )
+  },
+}
+
+export const BusyAndError: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <StatesDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      zh ? '正在恢复…' : 'Restoring…',
+    )
+    const busy = canvas.getByRole('button', {
+      name: zh ? '恢复阿波罗' : 'Restore Apollo',
+    })
+    await expect(busy).toHaveAttribute('aria-disabled', 'true')
+    await expect(busy).toHaveAttribute('aria-busy', 'true')
+    await userEvent.tab()
+    await expect(busy).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(busy).toHaveFocus()
+
+    const failed = canvas.getByRole('button', {
+      name: zh ? '恢复远航项目' : 'Restore Voyager',
+    })
+    const reason = zh
+      ? '所属空间也在回收站中，请先恢复空间。'
+      : 'Restore its space first.'
+    await expect(canvas.getByRole('alert')).toHaveTextContent(reason)
+    await expect(failed).toHaveAccessibleDescription(reason)
+  },
+}
+
+export const FocusStaysOutside: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <ExternalRemovalDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    const first = canvas.getByRole('button', {
+      name: zh ? '恢复阿波罗' : 'Restore Apollo',
+    })
+    await userEvent.tab()
+    await expect(first).toHaveFocus()
+    const outside = canvas.getByRole('button', {
+      name: zh ? '移除第一项' : 'Remove first item',
+    })
+    await userEvent.click(outside)
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
+    await expect(outside).toHaveFocus()
+  },
+}

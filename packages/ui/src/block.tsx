@@ -5,6 +5,7 @@ import { TypeIcon } from './type-icon'
 
 export type BlockProps = {
   title: string
+  description?: string | undefined
   level?: 2 | 3
   type?: WorkItemType
   count?: {
@@ -51,6 +52,7 @@ export function SectionTitle({
 
 export function Block({
   title,
+  description,
   level = 2,
   type,
   count,
@@ -87,6 +89,11 @@ export function Block({
             : 'flex min-w-0 grow flex-col'
         }
       >
+        {description !== undefined && (
+          <p className="mb-4 text-body-lg text-muted-foreground">
+            {description}
+          </p>
+        )}
         {children}
       </div>
     </section>

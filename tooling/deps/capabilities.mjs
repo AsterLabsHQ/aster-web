@@ -83,6 +83,7 @@ const formTags = new Map([
   ['packages/ui/src/place-list.tsx', ['ul', 'li']],
   ['packages/ui/src/notice-list.tsx', ['ul', 'li']],
   ['packages/ui/src/member-list.tsx', ['ul', 'li']],
+  ['packages/ui/src/action-list.tsx', ['ul', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
   ['packages/ui/src/block.tsx', ['h3']],

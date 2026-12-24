@@ -20,6 +20,8 @@ type Body<Id extends keyof operations> = operations[Id] extends {
   : never
 
 const id = z.string().check(z.regex(/^[a-zA-Z0-9_.-]{1,128}$/))
+const moment = z.iso.datetime({ offset: true })
+const positiveRevision = z.int().check(z.positive())
 const memberSession: z.ZodMiniType<Schemas['MemberSession']> = z.object({
   tenantId: id,
   memberId: id,
@@ -61,8 +63,35 @@ const spaceSettings: z.ZodMiniType<Schemas['SpaceSettings']> = z.object({
   iconKey: spaceIconKey,
   baseTimeZone: spaceBaseTimeZone,
   showLateNodes: z.boolean(),
-  revision: z.int().check(z.positive()),
+  revision: positiveRevision,
 })
+const spaceRecycleBinEntry: z.ZodMiniType<Schemas['SpaceRecycleBinEntry']> =
+  z.object({
+    id,
+    name: z.string(),
+    revision: positiveRevision,
+    deletedAt: z.exactOptional(moment),
+    deletedByMemberId: z.exactOptional(id),
+  })
+const spaceRecycleBinPage: z.ZodMiniType<Schemas['SpaceRecycleBinPage']> =
+  z.object({
+    items: z.array(spaceRecycleBinEntry),
+    nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+  })
+const projectRecycleBinEntry: z.ZodMiniType<Schemas['ProjectRecycleBinEntry']> =
+  z.object({
+    id,
+    spaceId: id,
+    name: z.string(),
+    revision: positiveRevision,
+    deletedAt: z.exactOptional(moment),
+    deletedByMemberId: z.exactOptional(id),
+  })
+const projectRecycleBinPage: z.ZodMiniType<Schemas['ProjectRecycleBinPage']> =
+  z.object({
+    items: z.array(projectRecycleBinEntry),
+    nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+  })
 const project: z.ZodMiniType<
   Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
 > = z.object({ id, name: z.string(), spaceId: id })
@@ -389,7 +418,6 @@ type NotificationKind = NonNullable<Query<'listMemberNotifications'>['kind']>
 type AgentKind = Schemas['MemberAgentNotification']['kind']
 // What the kind alone says, and what the server words.
 type PlainKind = AgentKind | 'node_consent_revoked'
-const moment = z.iso.datetime({ offset: true })
 const anyNotification = z.object({
   id,
   projectId: z.exactOptional(id),
@@ -640,8 +668,17 @@ const spaceSettingsChange: z.ZodMiniType<Body<'updateSpaceSettings'>> =
     iconKey: spaceIconKey,
     baseTimeZone: spaceBaseTimeZone,
     showLateNodes: z.boolean(),
-    expectedRevision: z.int().check(z.positive()),
+    expectedRevision: positiveRevision,
   })
+const recycleSpaceInput: z.ZodMiniType<Body<'recycleSpace'>> = z.strictObject({
+  revision: positiveRevision,
+  confirmName: z.string().check(z.minLength(1), z.maxLength(120)),
+})
+const restoreRecycleBinInput: z.ZodMiniType<
+  Body<'restoreSpaceFromRecycleBin'>
+> = z.strictObject({
+  revision: positiveRevision,
+})
 type NewProject = Pick<
   Body<'createProject'>,
   'name' | 'spaceId' | 'templateId' | 'templateRevision'
@@ -784,6 +821,29 @@ const registry = new Map<keyof operations, Operation>([
       conflicts: { stale_space_settings_revision: 'diff' },
     },
   ],
+  ['getSpaceLifecycle', read('/open/v1/spaces/{spaceId}/lifecycle')],
+  [
+    'recycleSpace',
+    {
+      ...send('POST', '/open/v1/spaces/{spaceId}:recycle', recycleSpaceInput),
+      preconditions: ['lifecycleRevision'],
+    },
+  ],
+  [
+    'listSpaceRecycleBin',
+    { ...read('/open/v1/spaces/recycle-bin'), query: ['cursor', 'limit'] },
+  ],
+  [
+    'restoreSpaceFromRecycleBin',
+    {
+      ...send(
+        'POST',
+        '/open/v1/spaces/recycle-bin/{spaceId}:restore',
+        restoreRecycleBinInput,
+      ),
+      preconditions: ['lifecycleRevision'],
+    },
+  ],
   ['listSpaceMembers', read('/open/v1/spaces/{spaceId}/members')],
   [
     'listSpaceMemberCandidates',
@@ -828,6 +888,34 @@ const registry = new Map<keyof operations, Operation>([
     { ...send('POST', '/open/v1/me/recent-items', visited), ...empty },
   ],
   ['listProjects', read('/open/v1/projects')],
+  ['getProjectLifecycle', read('/open/v1/projects/{projectId}/lifecycle')],
+  [
+    'deleteProject',
+    {
+      ...common,
+      ...json,
+      method: 'DELETE',
+      path: '/open/v1/projects/{projectId}',
+      query: ['revision'],
+      csrf: true,
+      validateBody: nothing,
+    },
+  ],
+  [
+    'listProjectRecycleBin',
+    { ...read('/open/v1/projects/recycle-bin'), query: ['cursor', 'limit'] },
+  ],
+  [
+    'restoreProjectFromRecycleBin',
+    {
+      ...send(
+        'POST',
+        '/open/v1/projects/recycle-bin/{projectId}:restore',
+        restoreRecycleBinInput,
+      ),
+      preconditions: ['lifecycleRevision'],
+    },
+  ],
   [
     'createProject',
     {
@@ -972,6 +1060,43 @@ export function createApi() {
       })
       return spaceSettings.parse(value)
     },
+    readSpaceLifecycle: async (spaceId: string, signal?: Cancellation) => {
+      const { value } = await request('getSpaceLifecycle', {
+        params: { spaceId },
+        ...(signal && { signal }),
+      })
+      return spaceRecycleBinEntry.parse(value)
+    },
+    recycleSpace: async (spaceId: string, body: Body<'recycleSpace'>) => {
+      const { value } = await request('recycleSpace', {
+        params: { spaceId },
+        body,
+      })
+      return spaceRecycleBinEntry.parse(value)
+    },
+    listSpaceRecycleBin: async (
+      { cursor, limit }: { cursor?: string; limit?: number },
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('listSpaceRecycleBin', {
+        query: {
+          ...(limit !== undefined && { limit: String(limit) }),
+          ...(cursor !== undefined && { cursor }),
+        },
+        signal,
+      })
+      return spaceRecycleBinPage.parse(value)
+    },
+    restoreSpaceFromRecycleBin: async (
+      spaceId: string,
+      body: Body<'restoreSpaceFromRecycleBin'>,
+    ) => {
+      const { value } = await request('restoreSpaceFromRecycleBin', {
+        params: { spaceId },
+        body,
+      })
+      return spaceRecycleBinEntry.parse(value)
+    },
     listNotifications: async (
       { cursor, unreadOnly }: { cursor?: string; unreadOnly: boolean },
       signal?: Cancellation,
@@ -1063,6 +1188,44 @@ export function createApi() {
     listProjects: async (signal: Cancellation) => {
       const { value } = await request('listProjects', { signal })
       return projects.parse(value).items
+    },
+    readProjectLifecycle: async (projectId: string, signal?: Cancellation) => {
+      const { value } = await request('getProjectLifecycle', {
+        params: { projectId },
+        ...(signal && { signal }),
+      })
+      return projectRecycleBinEntry.parse(value)
+    },
+    deleteProject: async (projectId: string, revision: number) => {
+      const valid = positiveRevision.parse(revision)
+      const { value } = await request('deleteProject', {
+        params: { projectId },
+        query: { revision: String(valid) },
+      })
+      return projectRecycleBinEntry.parse(value)
+    },
+    listProjectRecycleBin: async (
+      { cursor, limit }: { cursor?: string; limit?: number },
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('listProjectRecycleBin', {
+        query: {
+          ...(limit !== undefined && { limit: String(limit) }),
+          ...(cursor !== undefined && { cursor }),
+        },
+        signal,
+      })
+      return projectRecycleBinPage.parse(value)
+    },
+    restoreProjectFromRecycleBin: async (
+      projectId: string,
+      body: Body<'restoreProjectFromRecycleBin'>,
+    ) => {
+      const { value } = await request('restoreProjectFromRecycleBin', {
+        params: { projectId },
+        body,
+      })
+      return projectRecycleBinEntry.parse(value)
     },
     listProjectTemplates: async (signal: Cancellation) => {
       const { value } = await request('listProjectTemplates', { signal })

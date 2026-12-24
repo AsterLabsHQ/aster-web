@@ -16,6 +16,7 @@ export type FormDialogProps = {
   readonly children: ReactNode
   readonly submitLabel: string
   readonly cancelLabel: string
+  readonly tone?: 'primary' | 'destructive'
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
@@ -36,6 +37,7 @@ export function FormDialog({
   children,
   submitLabel,
   cancelLabel,
+  tone = 'primary',
   onSubmit,
   pending,
   blocked = false,
@@ -94,7 +96,7 @@ export function FormDialog({
             <DialogAction
               submit
               target={confirm}
-              variant="primary"
+              variant={tone}
               label={submitLabel}
               disabled={busy || blocked}
               pending={pending}

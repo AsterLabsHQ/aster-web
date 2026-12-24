@@ -8,6 +8,11 @@ export function SettingsRoute({
   spaceId,
 }: Surroundings & { spaceId: string }) {
   return (
-    <SpaceSettingsPage places={places} api={api.settings} spaceId={spaceId} />
+    <SpaceSettingsPage
+      places={places}
+      api={api.settings}
+      recycle={api.recycleBin}
+      spaceId={spaceId}
+    />
   )
 }

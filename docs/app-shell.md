@@ -151,6 +151,7 @@ type PageHeaderProps = {
 | --------------------------------- | ----------------------------------------------------------- |
 | `/`                               | The spaces of the member. It has no sidebar.                |
 | `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.  |
+| `/recycle-bin`                    | [Recycled spaces and projects](#recycle-bin). No sidebar.   |
 | `/s/<space>`                      | The projects of the space                                   |
 | `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
 | `/s/<space>/p/<project>/members`  | [The members of the project](#members)                      |
@@ -189,6 +190,14 @@ type PageHeaderProps = {
 - The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
 - The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
 - After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
+- Below the settings form, a "Move to recycle bin" block opens a destructive `FormDialog` that requires typing the exact space name before recycling.
+
+## Recycle bin
+
+- **Moving to the recycle bin:** space administrators recycle a space from the bottom of `/s/<space>/settings` after typing its exact name. Project administrators open the "More" menu beside "Members" in the project header, choose "Move to recycle bin", and confirm in a destructive `ConfirmDialog`. Before sending the recycle request, the web adapter reads the latest lifecycle revision.
+- **After recycling:** the app leaves the space or project (back to `/` or `/s/<space>`), refreshes queries, and shows a toast with an "Undo" action that restores it and reports the outcome.
+- **The recycle bin page (`/recycle-bin`):** reached from the secondary "Recycle bin" button beside "New space" on `/`, and loaded on demand through `@aster/spaces/recycle-bin`. It lists recycled spaces and projects in two paginated sections (`usePages`), newest first, showing each name, deletion date, and the owning space name for projects when available.
+- **Restoring:** each row shows busy state while restoring. On success, the row leaves the list, focus moves to the next row's restore button (or the previous one, or the list region), queries refresh, and a toast offers "Open". Failures explain the reason inline on the row. When both sections are empty, the page shows one empty state.
 
 ## Motion
 

@@ -10,6 +10,7 @@ import {
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import type { Space } from '../data/places'
+import type { RecycleBinApi } from '../data/recycle-bin'
 import {
   settingsReading,
   type SettingsApi,
@@ -21,6 +22,7 @@ import { SpaceGate } from '../pages'
 import { PlacePage, ready } from '../place-page'
 import type { Places } from '../places'
 import { iconOptions, refusalText, timeZone, timeZones } from './options'
+import { RecycleSpace } from './recycle-space'
 
 type Values = Omit<SpaceSettings, 'spaceId' | 'revision'>
 
@@ -41,9 +43,11 @@ function differences(draft: Values, base: Values): Partial<Values> {
 function SettingsForm({
   api,
   settings,
+  after,
 }: {
   readonly api: SettingsApi
   readonly settings: SpaceSettings
+  readonly after: ReactNode
 }) {
   const t = useMessages()
   const kept = useKept(settingsReading(api, settings.spaceId))
@@ -111,6 +115,7 @@ function SettingsForm({
       submitLabel={t('composerSave')}
       unchanged={unchanged}
       pending={saving ? t('memberSaving') : undefined}
+      after={after}
       onSubmit={() => {
         if (name.check()) void save()
       }}
@@ -165,11 +170,13 @@ function SettingsForm({
 function SettingsContent({
   places,
   api,
+  recycle,
   space,
   mark,
 }: {
   readonly places: Places
   readonly api: SettingsApi
+  readonly recycle: RecycleBinApi
   readonly space: Space
   readonly mark: ReactNode
 }) {
@@ -186,7 +193,20 @@ function SettingsContent({
       mark={mark}
       answer={answer}
     >
-      {(settings) => <SettingsForm api={api} settings={settings} />}
+      {(settings) => (
+        <SettingsForm
+          api={api}
+          settings={settings}
+          after={
+            <RecycleSpace
+              places={places}
+              api={recycle}
+              spaceId={space.id}
+              spaceName={settings.name}
+            />
+          }
+        />
+      )}
     </PlacePage>
   )
 }
@@ -194,10 +214,12 @@ function SettingsContent({
 export function SpaceSettingsPage({
   places,
   api,
+  recycle,
   spaceId,
 }: {
   readonly places: Places
   readonly api: SettingsApi
+  readonly recycle: RecycleBinApi
   readonly spaceId: string
 }) {
   const t = useMessages()
@@ -209,6 +231,7 @@ export function SpaceSettingsPage({
             key={space.id}
             places={places}
             api={api}
+            recycle={recycle}
             space={space}
             mark={mark}
           />

@@ -94,6 +94,29 @@ const spaceSettings = {
   showLateNodes: false,
   revision: 1,
 }
+const spaceLifecycle = {
+  id: 'design',
+  name: 'Design',
+  revision: 2,
+}
+const recycledSpace = {
+  ...spaceLifecycle,
+  revision: 3,
+  deletedAt: '2026-12-20T10:00:00Z',
+  deletedByMemberId: 'maya',
+}
+const projectLifecycle = {
+  id: 'apollo',
+  spaceId: 'design',
+  name: 'Apollo',
+  revision: 2,
+}
+const recycledProject = {
+  ...projectLifecycle,
+  revision: 3,
+  deletedAt: '2026-12-21T10:00:00Z',
+  deletedByMemberId: 'maya',
+}
 const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
@@ -107,7 +130,15 @@ const answers = new Map<string, unknown>([
   ['createSpace', { ...spaces[0], revision: 1 }],
   ['getSpaceSettings', spaceSettings],
   ['updateSpaceSettings', { ...spaceSettings, revision: 2 }],
+  ['getSpaceLifecycle', spaceLifecycle],
+  ['recycleSpace', recycledSpace],
+  ['listSpaceRecycleBin', { items: [recycledSpace], nextCursor: 'next' }],
+  ['restoreSpaceFromRecycleBin', { ...spaceLifecycle, revision: 4 }],
   ['listProjects', { items: projects }],
+  ['getProjectLifecycle', projectLifecycle],
+  ['deleteProject', recycledProject],
+  ['listProjectRecycleBin', { items: [recycledProject], nextCursor: 'next' }],
+  ['restoreProjectFromRecycleBin', { ...projectLifecycle, revision: 4 }],
   ['createProject', project],
   ['listProjectTemplates', { items: templates }],
   ['listSpaceMembers', { items: people }],
@@ -190,9 +221,16 @@ function serve() {
             ['limit', '30'],
             ['cursor', 'a+b'],
           ]
-        : id === 'listRecordComments' || id === 'listRecordHistory'
-          ? [['cursor', 'a+b']]
-          : [],
+        : id === 'listSpaceRecycleBin' || id === 'listProjectRecycleBin'
+          ? [
+              ['limit', '20'],
+              ['cursor', 'a+b'],
+            ]
+          : id === 'deleteProject'
+            ? [['revision', '2']]
+            : id === 'listRecordComments' || id === 'listRecordHistory'
+              ? [['cursor', 'a+b']]
+              : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -235,7 +273,27 @@ it('sends every listed operation as the contract describes it', async () => {
       expectedRevision: 1,
     }),
   ).toEqual({ ...spaceSettings, revision: 2 })
+  expect(await api.readSpaceLifecycle('design', signal)).toEqual(spaceLifecycle)
+  expect(
+    await api.recycleSpace('design', { revision: 2, confirmName: 'Design' }),
+  ).toEqual(recycledSpace)
+  expect(
+    await api.listSpaceRecycleBin({ limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [recycledSpace], nextCursor: 'next' })
+  expect(
+    await api.restoreSpaceFromRecycleBin('design', { revision: 3 }),
+  ).toEqual({ ...spaceLifecycle, revision: 4 })
   expect(await api.listProjects(signal)).toEqual(projects)
+  expect(await api.readProjectLifecycle('apollo', signal)).toEqual(
+    projectLifecycle,
+  )
+  expect(await api.deleteProject('apollo', 2)).toEqual(recycledProject)
+  expect(
+    await api.listProjectRecycleBin({ limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [recycledProject], nextCursor: 'next' })
+  expect(
+    await api.restoreProjectFromRecycleBin('apollo', { revision: 3 }),
+  ).toEqual({ ...projectLifecycle, revision: 4 })
   expect(await api.listProjectTemplates(signal)).toEqual(templates)
   expect(
     await api.createProject('project-key', {

@@ -15,6 +15,8 @@ import type {
   MemberRefusal,
   MembersApi,
   PlaceRefusal,
+  RecycleBinApi,
+  RecycleRefusal,
   SettingsApi,
   SettingsRefusal,
   SpacesApi,
@@ -289,6 +291,80 @@ function createSettingsApi(
   }
 }
 
+const linkedCodes = new Set([
+  'space_has_cross_project_plan_dependencies',
+  'space_has_cross_project_date_rules',
+  'space_has_cross_project_date_rule_bindings',
+  'space_has_cross_space_relations',
+  'project_has_cross_project_plan_dependencies',
+  'project_has_cross_project_date_rules',
+  'project_has_cross_project_date_rule_bindings',
+  'project_has_cross_space_relations',
+])
+function recycleRefusal(error: unknown): RecycleRefusal {
+  if (!(error instanceof HttpError)) return 'failed'
+  if (error.status === 403) return 'forbidden'
+  if (error.status === 404) return 'gone'
+  if (error.status === 409) {
+    if (
+      error.code === 'stale_space_lifecycle_revision' ||
+      error.code === 'stale_project_lifecycle_revision'
+    )
+      return 'stale'
+    if (error.code === 'space_confirmation_mismatch') return 'nameMismatch'
+    if (linkedCodes.has(error.code)) return 'linked'
+  }
+  return 'failed'
+}
+
+function createRecycleBinApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): RecycleBinApi {
+  async function settled<Value>(step: () => Promise<Value>) {
+    try {
+      return await step()
+    } catch (error) {
+      return recycleRefusal(error)
+    }
+  }
+  return {
+    // Always fetch the latest lifecycle revision before recycling.
+    recycleSpace: (spaceId, confirmName) =>
+      settled(async () => {
+        const { revision } = await guard(api.readSpaceLifecycle(spaceId))
+        return guard(api.recycleSpace(spaceId, { revision, confirmName }))
+      }),
+    listSpaces: (cursor, signal) =>
+      guard(
+        api.listSpaceRecycleBin(
+          { limit: 20, ...(cursor !== undefined && { cursor }) },
+          signal,
+        ),
+      ),
+    restoreSpace: (spaceId, revision) =>
+      settled(() =>
+        guard(api.restoreSpaceFromRecycleBin(spaceId, { revision })),
+      ),
+    recycleProject: (projectId) =>
+      settled(async () => {
+        const { revision } = await guard(api.readProjectLifecycle(projectId))
+        return guard(api.deleteProject(projectId, revision))
+      }),
+    listProjects: (cursor, signal) =>
+      guard(
+        api.listProjectRecycleBin(
+          { limit: 20, ...(cursor !== undefined && { cursor }) },
+          signal,
+        ),
+      ),
+    restoreProject: (projectId, revision) =>
+      settled(() =>
+        guard(api.restoreProjectFromRecycleBin(projectId, { revision })),
+      ),
+  }
+}
+
 const incomplete = new Set([
   'required_field',
   'transition_required_field',
@@ -521,6 +597,7 @@ export type Api = {
   readonly workload: WorkloadApi
   readonly members: MembersApi
   readonly settings: SettingsApi
+  readonly recycleBin: RecycleBinApi
 }
 
 export async function bootstrap() {
@@ -545,6 +622,7 @@ export async function bootstrap() {
       workload: createWorkloadApi(api, guard),
       members: createMembersApi(api, guard),
       settings: createSettingsApi(api, guard),
+      recycleBin: createRecycleBinApi(api, guard),
     },
   }
 }

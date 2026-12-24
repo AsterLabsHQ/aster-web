@@ -8,6 +8,7 @@ export type Places = {
   readonly api: SpacesApi
   readonly links: {
     readonly spaces: NavTarget
+    readonly recycleBin: NavTarget
     readonly space: (spaceId: string) => NavTarget
     readonly project: (spaceId: string, projectId: string) => NavTarget
     readonly record: (

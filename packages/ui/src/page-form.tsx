@@ -15,6 +15,8 @@ export type PageFormProps = {
   // Says what goes on while the form is sent.
   readonly pending?: string | undefined
   readonly onSubmit: () => void
+  // Additional blocks below the form in the same narrow column.
+  readonly after?: ReactNode
 }
 
 // Fields that stand on a page and are saved together.
@@ -26,6 +28,7 @@ export function PageForm({
   unchanged,
   pending,
   onSubmit,
+  after,
 }: PageFormProps) {
   const button = useRef<HTMLButtonElement>(null)
   const busy = pending !== undefined
@@ -35,24 +38,27 @@ export function PageForm({
     if (!blocked) onSubmit()
   }
   return (
-    <form onSubmit={submit} className="max-w-120 p-4">
-      <Block title={title}>
-        <div className="flex flex-col gap-4">
-          {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
-          <FormBusyContext value={busy}>{children}</FormBusyContext>
-          <output className="sr-only">{pending}</output>
-          <div className="flex">
-            <DialogAction
-              submit
-              target={button}
-              variant="primary"
-              label={submitLabel}
-              disabled={blocked}
-              pending={pending}
-            />
+    <div className="flex max-w-120 flex-col gap-4 p-4">
+      <form onSubmit={submit}>
+        <Block title={title}>
+          <div className="flex flex-col gap-4">
+            {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+            <FormBusyContext value={busy}>{children}</FormBusyContext>
+            <output className="sr-only">{pending}</output>
+            <div className="flex">
+              <DialogAction
+                submit
+                target={button}
+                variant="primary"
+                label={submitLabel}
+                disabled={blocked}
+                pending={pending}
+              />
+            </div>
           </div>
-        </div>
-      </Block>
-    </form>
+        </Block>
+      </form>
+      {after}
+    </div>
   )
 }
