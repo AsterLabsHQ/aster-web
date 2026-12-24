@@ -32,7 +32,7 @@ export function windowsAround(
 }
 
 function sameList(a: readonly number[], b: readonly number[]) {
-  return a.length === b.length && a.every((one, index) => one === b[index])
+  return a.length === b.length && a.every((one, index) => one === b.at(index))
 }
 
 // Changes the items that the session keeps of a list, and reads them again. An answer on
@@ -118,7 +118,7 @@ export function useWindows<
       : [],
   })
   const held = new Map(
-    shown?.kept.map((index, at) => [index, parts[at]?.data] as const),
+    shown?.kept.map((index, at) => [index, parts.at(at)?.data] as const),
   )
   function find(id: string) {
     for (const [index, window] of held) {
@@ -148,7 +148,7 @@ export function useWindows<
   // An answer that was dropped is asked for again.
   async function load(of: Question, index: number): Promise<Answer> {
     try {
-      return await client.fetchQuery({
+      return await client.query({
         ...part(of, index),
         staleTime: Infinity,
       })
@@ -168,7 +168,7 @@ export function useWindows<
     // Goes up with every answer.
     revision: newest?.dataUpdatedAt ?? 0,
     item: (index: number) =>
-      held.get(Math.floor(index / size))?.items[index % size],
+      held.get(Math.floor(index / size))?.items.at(index % size),
     locate: (id: string) =>
       find(id) ?? (id === opened ? (far.data ?? undefined) : undefined),
     // Something is missing or old. What is there stays.

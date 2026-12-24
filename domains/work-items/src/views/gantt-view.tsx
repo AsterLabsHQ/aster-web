@@ -18,8 +18,9 @@ import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
-import { useCount, useGridProps } from './grid-props'
+import { useGridProps } from './grid-props'
 import { useTicks } from './ticks'
+import { useCount } from './use-count'
 
 const defaultWidth = 562
 

@@ -707,11 +707,11 @@ export function createApi() {
   let csrf: string | undefined
   const request = createTransport(registry, () => csrf)
   // Nothing changes when the server refuses one of the items.
-  async function changeTogether<Item>(
+  async function changeTogether(
     [preview, apply]: readonly [keyof operations, keyof operations],
     projectId: string,
     idempotencyKey: string,
-    batch: { expectedConfigRevision: number; items: Item[] },
+    batch: Batch<unknown>,
   ) {
     const params = { projectId }
     const checked = await request(preview, { params, body: batch })

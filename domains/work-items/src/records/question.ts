@@ -20,6 +20,24 @@ import { fieldPrefix, isEstimate, minutesOf, task } from '../record/definition'
 
 type Field = RecordType['fields'][number]
 type Test = Omit<RecordCondition, 'fieldId'>
+type Kinds = ReadonlySet<Field['kind']>
+
+// The kinds that the server cannot put in order, and those that it cannot look for.
+const unordered: Kinds = new Set([
+  'formula',
+  'tags',
+  'rich_text',
+  'multi_select',
+  'multi_member',
+  'attachment',
+  'compound',
+])
+const unsearched: Kinds = new Set([
+  'formula',
+  'date_range',
+  'attachment',
+  'compound',
+])
 
 const flipped = { ascending: 'asc', descending: 'desc' } as const
 
@@ -53,32 +71,13 @@ export function sortKey(
         : fieldPrefix + one),
   )
   if (!field) return undefined
-  switch (field.kind) {
-    case 'formula':
-    case 'tags':
-    case 'rich_text':
-    case 'multi_select':
-    case 'multi_member':
-    case 'attachment':
-    case 'compound':
-      return undefined
-    default:
-      return { fieldId: field.id }
-  }
+  return unordered.has(field.kind) ? undefined : { fieldId: field.id }
 }
 
 // What the server can look for.
 export function canFilter(type: RecordType, id: string) {
-  switch (fieldOf(type, id)?.kind) {
-    case undefined:
-    case 'formula':
-    case 'date_range':
-    case 'attachment':
-    case 'compound':
-      return false
-    default:
-      return true
-  }
+  const field = fieldOf(type, id)
+  return field !== undefined && !unsearched.has(field.kind)
 }
 
 function relative(period: FilterPeriod): Test {

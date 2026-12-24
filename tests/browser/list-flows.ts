@@ -6,15 +6,23 @@ const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
 const table = (page: Page) => page.getByRole('grid', { name: 'Work items' })
 const row = (page: Page, name: string) =>
-  table(page).getByRole('row').filter({ hasText: name })
-const cell = (page: Page, name: string, column: number) =>
-  row(page, name).getByRole('gridcell').nth(column)
+  table(page)
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+const story = (number: number) => 'Story number ' + String(number)
+// Cells beyond the edge of the table do not exist.
+async function cell(page: Page, name: string, column: string) {
+  const index = await table(page)
+    .getByRole('columnheader', { name: column, exact: true })
+    .getAttribute('aria-colindex')
+  return row(page, name).locator(`[aria-colindex="${String(index)}"]`)
+}
 const address = '/s/design/p/apollo/m/story'
 
 async function open(page: Page, role?: string) {
   const server = await serveList(page, role)
   await page.goto(address, { waitUntil: 'commit' })
-  await expect(row(page, 'Story number 1')).toHaveCount(1, { timeout: 20_000 })
+  await expect(row(page, story(1))).toHaveCount(1, { timeout: 20_000 })
   return server
 }
 
@@ -27,7 +35,7 @@ async function scrolls(page: Page) {
     .click({ timeout: 20_000 })
   await expect(page).toHaveURL(address)
   await expect(page).toHaveTitle('Story')
-  await expect(row(page, 'STORY-1000')).toHaveCount(1)
+  await expect(row(page, story(1))).toHaveCount(1)
   await expect(table(page)).toHaveAttribute(
     'aria-rowcount',
     String(rowsInAll + 1),
@@ -41,7 +49,7 @@ async function scrolls(page: Page) {
   // The far end comes without what lies between.
   await table(page).focus()
   await page.keyboard.press('Control+End')
-  await expect(row(page, 'Story number 240')).toHaveCount(1)
+  await expect(row(page, story(240))).toHaveCount(1)
   expect(state.questions.map(({ offset }) => offset)).toContain(200)
 }
 
@@ -50,16 +58,17 @@ async function asks(page: Page) {
   const last = () => state.questions.at(-1)
   // The rows from before stay until the answer is here.
   const answer = holdAnswers()
+  await button(page, 'Search work items').click()
   await page.getByRole('searchbox').fill('number 24')
   await expect.poll(() => last()?.search).toBe('number 24')
-  await expect(row(page, 'STORY-1000')).toHaveCount(1)
+  await expect(row(page, story(1))).toHaveCount(1)
   answer()
-  await expect(row(page, 'STORY-1000')).toHaveCount(0)
+  await expect(row(page, story(1))).toHaveCount(0)
   await expect(table(page)).toHaveAttribute('aria-rowcount', '3')
   await page.getByRole('searchbox').fill('nothing like this')
   await expect(page.getByText('No work items match')).toBeVisible()
   await page.getByRole('searchbox').fill('')
-  await expect(row(page, 'STORY-1000')).toHaveCount(1)
+  await expect(row(page, story(1))).toHaveCount(1)
 
   await table(page).getByRole('button', { name: 'Title', exact: true }).click()
   await expect
@@ -74,10 +83,8 @@ async function asks(page: Page) {
   ).toHaveCount(0)
 
   await button(page, 'Filter').click()
-  const panel = page.getByRole('dialog', { name: 'Filter' })
-  await button(panel, 'Add condition').click()
   await page.getByRole('option', { name: 'Area' }).click()
-  await panel.getByRole('combobox').last().click()
+  // The list of its values opens at once.
   await page.getByRole('option', { name: 'App' }).click()
   await expect
     .poll(() => last()?.filter)
@@ -87,12 +94,13 @@ async function asks(page: Page) {
 
 async function edits(page: Page) {
   const { state } = await open(page)
-  const first = 'STORY-1000'
-  await cell(page, first, 3).dblclick()
+  await page.setViewportSize({ width: 2400, height: 900 })
+  const effort = await cell(page, story(1), 'Effort')
+  await effort.dblclick()
   const field = table(page).getByRole('textbox')
   await field.fill('7.5')
   await field.press('Enter')
-  await expect(cell(page, first, 3)).toHaveText('7.5')
+  await expect(effort).toHaveText('7.5')
   await expect.poll(() => state.changes.length).toBe(1)
   expect(state.changes[0]).toEqual({
     revision: '1'.padStart(64, '0'),
@@ -103,10 +111,10 @@ async function edits(page: Page) {
   if (!stale) throw Error('LIST_EMPTY')
   stale.revision = '9'.padStart(64, '0')
   stale.values = { ...stale.values, effort: 40 }
-  await cell(page, first, 3).dblclick()
+  await effort.dblclick()
   await field.fill('8')
   await field.press('Enter')
-  await expect(cell(page, first, 3)).toHaveText('40')
+  await expect(effort).toHaveText('40')
   await expect(page.getByText(/Somebody else/).first()).toBeVisible()
   expect(state.changes).toHaveLength(2)
 }
@@ -116,45 +124,56 @@ async function together(page: Page) {
   const { state } = await open(page)
   const check = (name: string) =>
     row(page, name).getByRole('checkbox', { name: /^Select/ })
-  await check('STORY-1000').click()
-  await check('STORY-1003').click()
+  await check(story(1)).click()
+  await check(story(4)).click()
   const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
   await button(bar, 'Mark done').click()
-  await expect(row(page, 'STORY-1000')).toContainText('Closed')
-  await expect(row(page, 'STORY-1003')).toContainText('Closed')
-  await expect(check('STORY-1000')).not.toBeChecked()
+  await expect(row(page, story(1))).toContainText('Closed')
+  await expect(row(page, story(4))).toContainText('Closed')
+  await expect(check(story(1))).not.toBeChecked()
   expect(
     state.batches.map((batch) => batch.map(({ status }) => status)),
   ).toEqual([['closed', 'closed']])
   // The workflow does not lead there from the status of the second one.
-  await check('STORY-1006').click()
-  await check('STORY-1001').click()
+  await check(story(7)).click()
+  await check(story(2)).click()
   await button(bar, 'Mark done').click()
   await expect(
     page.getByText('The workflow doesn’t allow this status for').first(),
   ).toBeVisible()
-  await expect(check('STORY-1006')).toBeChecked()
-  await expect(row(page, 'STORY-1006')).toContainText('In progress')
+  await expect(check(story(7))).toBeChecked()
+  await expect(row(page, story(7))).toContainText('In progress')
   expect(state.batches).toHaveLength(1)
 }
 
 // The drawer shows the item of the address, and what it saves is in the list.
 async function opens(page: Page) {
-  const { item } = await open(page)
+  // The drawer stands beside the table.
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const { state, item } = await open(page)
   await button(table(page), record.title).click()
   await expect(page).toHaveURL(address + '?record=' + recordId)
   const drawer = page.getByRole('dialog', { name: 'STORY-42 ' + record.title })
   await expect(button(drawer, /^Edit Status/)).toContainText('Open')
   await button(drawer, /^Edit Status/).click()
   await page.getByRole('option', { name: 'In progress' }).click()
-  await expect(row(page, 'STORY-42')).toContainText('In progress')
+  await expect(row(page, record.title)).toContainText('In progress')
   expect(item.record.status).toBe('doing')
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL(address)
   await expect(table(page)).toBeFocused()
-  await page.goBack()
+  // Closing went back, so the item lies ahead and nothing is there twice.
+  await page.goForward()
   await expect(drawer).toBeVisible()
+  await page.goBack()
+  await expect(drawer).toHaveCount(0)
+  // An address of its own, with an item far down the list.
+  const far = state.rows[200]
+  if (!far) throw Error('LIST_SHORT')
+  await page.goto(address + '?record=' + far.id, { waitUntil: 'commit' })
+  await expect(row(page, story(201))).toHaveCount(1, { timeout: 20_000 })
+  expect(state.questions.map(({ positionOf }) => positionOf)).toContain(far.id)
 }
 
 async function fails(page: Page) {
@@ -167,13 +186,13 @@ async function fails(page: Page) {
   })
   state.failing = false
   await button(main, 'Try again').click()
-  await expect(row(page, 'STORY-1000')).toHaveCount(1)
+  await expect(row(page, story(1))).toHaveCount(1)
 }
 
 async function reads(page: Page) {
   const { state } = await open(page, 'viewer')
-  await cell(page, 'STORY-1000', 3).dblclick()
-  await expect(table(page).getByRole('textbox')).toHaveCount(0)
+  await (await cell(page, story(1), 'Status')).dblclick()
+  await expect(table(page).getByRole('combobox')).toHaveCount(0)
   expect(state.changes).toEqual([])
 }
 

@@ -1,13 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import { reload, setTitle } from '@aster/platform/browser'
-import {
-  ProjectPage,
-  SpacePage,
-  SpaceSidebar,
-  SpacesPage,
-  type Places,
-} from '@aster/spaces'
-import type { RecordType } from '@aster/work-items'
+import { ProjectPage, SpacePage, SpaceSidebar, SpacesPage } from '@aster/spaces'
 import {
   AccountMenu,
   AppRail,
@@ -42,7 +35,7 @@ import type { Look } from './look'
 import { part } from './part'
 import { errorMessage } from './policy'
 import { usePageTitle } from './title'
-import type { Access, Api } from './composition'
+import type { Access, Api, ItemPlaces } from './composition'
 
 // The page of a work item brings the reader of Markdown with it.
 function recordPart() {
@@ -86,7 +79,7 @@ export type FrameProps = {
 }
 
 type Surroundings = {
-  readonly places: Places<RecordType>
+  readonly places: ItemPlaces
   readonly api: Api
   readonly me: string
 }
@@ -97,7 +90,7 @@ function useFrame() {
   return frame
 }
 
-function useLinks(onFollowed: () => void): Places['links'] {
+function useLinks(onFollowed: () => void): ItemPlaces['links'] {
   const router = useRouter()
   function link({ href }: { href: string }): NavTarget {
     return {
@@ -228,7 +221,7 @@ export function Frame({
   const links = useLinks(closeSidebar)
   if (opener && opener.page !== page) closeSidebar()
   const [width, setWidth] = useState<number>()
-  const places: Places<RecordType> = {
+  const places: ItemPlaces = {
     api: api.spaces,
     links,
     onTitle: setTitle,
@@ -359,6 +352,21 @@ export function List(): ReactNode {
   const { spaceId, projectId, moduleId } = useParams({ from: module })
   const { record } = useSearch({ from: module })
   const navigate = useNavigate({ from: '/s/$spaceId/p/$projectId/m/$moduleId' })
+  const { history } = useRouter()
+  // The list without an item is the entry before the one that is shown.
+  const [behind, setBehind] = useState(false)
+  function open(next: string | undefined) {
+    if (next === undefined && behind) {
+      history.back()
+      return
+    }
+    if (record === undefined) setBehind(true)
+    void navigate({
+      search: next === undefined ? {} : { record: next },
+      // Going back leaves the drawer at once, however many items it showed.
+      replace: record !== undefined,
+    })
+  }
   return (
     <Suspense fallback={<PlaceLoading />}>
       <ListRoute
@@ -369,13 +377,7 @@ export function List(): ReactNode {
         projectId={projectId}
         moduleId={moduleId}
         opened={record}
-        onOpen={(next) => {
-          void navigate({
-            search: next === undefined ? {} : { record: next },
-            // Going back leaves the drawer at once, however many items it showed.
-            replace: record !== undefined,
-          })
-        }}
+        onOpen={open}
       />
     </Suspense>
   )

@@ -243,7 +243,9 @@ const codeNames = new Map([
   ],
   ['apps/web/src/work.tsx', ['ready']],
   ['domains/spaces/src/pages.tsx', ['ready']],
-  ['domains/work-items/src/page.tsx', ['table']],
+  ['domains/work-items/src/item-views.tsx', ['table']],
+  ['domains/work-items/src/records/page.tsx', ['metadata', 'members']],
+  ['packages/view-query/src/view-toolbar.tsx', ['Rows3']],
   ['domains/work-items/src/people/page.tsx', ['metadata', 'space-members']],
   ['domains/work-items/src/people/toolbar.tsx', ['person']],
   [

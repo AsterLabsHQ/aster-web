@@ -20,6 +20,7 @@ afterEach(() => {
 it('limits the initial URL to the route-specific allowlist', () => {
   const valid = { pathname: '/s/a/p/b/v/c', search: '?record=001', hash: '' }
   expect(validAddress(valid)).toBe(true)
+  expect(validAddress({ ...valid, pathname: '/s/a/p/b/m/c' })).toBe(true)
   expect(validAddress({ ...valid, pathname: '/' })).toBe(false)
   expect(validAddress({ ...valid, hash: '#draft' })).toBe(false)
   expect(validAddress({ ...valid, search: '?ticket=x' })).toBe(false)
@@ -55,6 +56,7 @@ it('accepts only opaque drawer keys and valid route identifiers', () => {
   expect(validPlace({})).toBe(true)
   expect(validPlace({ spaceId: 'a' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: 'b', viewId: 'c' })).toBe(true)
+  expect(validPlace({ spaceId: 'a', projectId: 'b', moduleId: 'c' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: 'b.v2' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: '..' })).toBe(false)
 })

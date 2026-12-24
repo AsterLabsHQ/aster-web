@@ -14,7 +14,7 @@ import { useViewFields } from '../fields'
 import { toPerson, useNames, useOwnerOf, usePersonOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
 import { datesOf, flagOf, idsOf, textOf } from '../values'
-import { useViewLabels } from '../view-labels'
+import { useJoinValues } from '../join-values'
 import type { BoardContext, ViewContext } from '../view-props'
 import { useSelection } from './selection'
 
@@ -150,7 +150,7 @@ export default function BoardView({
   const { board, schema, query, opened, focusRef, onOpen, onCreate } = props
   const t = useMessages()
   const fields = useViewFields(schema)
-  const { joinValues } = useViewLabels()
+  const joinValues = useJoinValues()
   const card = useCard(props)
   const selected = useSelection(
     board.key,

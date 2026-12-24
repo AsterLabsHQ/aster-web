@@ -658,6 +658,10 @@
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-HEAVY import type {A} from \"./work\"": "^import {A} from \"./work\""
   },
+  "apps/web/src/list.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./schedule\")",
+    "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import {A} from \"./work\""
+  },
   "domains/work-items/src/page.tsx": {
     "ARCH-LOADER import {TableView} from \"./lazy-views\"": "^import(\"./views/table-view\")"
   },

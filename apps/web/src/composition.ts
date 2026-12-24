@@ -7,7 +7,7 @@ import {
 } from '@aster/identity'
 import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
-import type { SpacesApi } from '@aster/spaces'
+import type { SpacesApi, Places } from '@aster/spaces'
 import type {
   RecordQuestion,
   RecordRefusal,
@@ -322,6 +322,8 @@ function createWorkloadApi(
   }
 }
 
+// What the pages of a project share, with the types of its items.
+export type ItemPlaces = Places<RecordType>
 export type Api = {
   readonly spaces: SpacesApi<RecordType>
   readonly records: RecordsApi

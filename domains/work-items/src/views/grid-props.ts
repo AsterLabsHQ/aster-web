@@ -7,12 +7,6 @@ function ignore() {
   return undefined
 }
 
-export function useCount() {
-  const t = useMessages()
-  return (count: number, capped: boolean) =>
-    capped ? t('badgeOverflow', { count }) : t('badgeCount', { count })
-}
-
 // What the table and the table beside the Gantt chart share.
 export function useGridProps({ rows, schema, onBulkChange }: ViewContext) {
   const t = useMessages()

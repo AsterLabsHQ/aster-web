@@ -119,7 +119,8 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A new question** leaves the old rows on the screen until its first window is here. Then the table starts at the top.
 - **The query goes to the server.** `records/question.ts` puts it into the words of the public API. An item without a value differs from every value, so "is not" also finds the empty ones. A condition of a field that is gone drops out.
 - **A cell saves like a field on the page of one item:** one after the other, with the revision of the row. The new value shows at once. After the answer the windows in view are read again, because the item can have another place now. A text with several lines is only read here, because a cell has one line.
-- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer.
+- **Several items change together.** A paste, a fill or an action on a selection is one request, and the server changes all of its items or none. One request holds up to 500 items, or 50 items that get another status, so a larger change goes in several. Nothing is sent when the page already knows that one of the items has to be refused.
+- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer, and closing it goes back.
 - **When an answer fails,** a message stands in place of the rows and offers another try. Rows that are there stay.
 
 ## The schedule of the people
@@ -139,7 +140,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 ## Limits
 
-- The list of a project has no groups, no board, no changes of a selection and no new items yet. It does not keep the query after the page is left.
+- The list of a project has no groups, no board and no new items yet. A status that asks for fields can only be chosen in the drawer. It does not keep the query after the page is left.
 - The rows of a type of tasks have their owners, but neither the schedule nor the estimate. The query knows the status, the title and the owners only in the search and in the order.
 - Attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
@@ -152,4 +153,4 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
 - **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, and the lanes of the people.
-- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The list of a project opens at its end, asks for what the query says, saves a cell and opens an item.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The list of a project opens at its end, asks for what the query says, saves a cell, changes several items together and opens an item.

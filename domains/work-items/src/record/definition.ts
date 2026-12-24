@@ -32,6 +32,9 @@ export const task = {
 } as const
 export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
 export const fieldPrefix = 'field/'
+function idOf(field: string | undefined) {
+  return field === undefined ? undefined : fieldPrefix + field
+}
 
 const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
 
@@ -411,8 +414,8 @@ export function describeType(
     ],
     roles: {
       owner: type.isTask ? task.owner : undefined,
-      schedule: overall && fieldPrefix + overall.dateRangeFieldId,
-      estimate: overall && fieldPrefix + overall.estimateFieldId,
+      schedule: idOf(overall?.dateRangeFieldId),
+      estimate: idOf(overall?.estimateFieldId),
     },
     card: [],
   }

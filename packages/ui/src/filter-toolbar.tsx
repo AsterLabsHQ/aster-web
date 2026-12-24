@@ -34,7 +34,8 @@ export type FilterToolbarTarget =
 export type FilterToolbarProps = {
   label: string
   sort: FilterToolbarProps['action']
-  group: FilterToolbarProps['action']
+  // Left out when nothing can be grouped.
+  group?: FilterToolbarProps['action'] | undefined
   action: {
     label: string
     accessibleLabel: string
@@ -253,7 +254,8 @@ export function FilterToolbar({
         ? active.kind
         : 'action'
   if (kind !== last) setLast(kind)
-  const current = kind === 'sort' ? sort : kind === 'group' ? group : action
+  const current =
+    (kind === 'sort' ? sort : kind === 'group' ? group : undefined) ?? action
   function trigger(
     item: FilterToolbarProps['action'],
     openAction: () => void,
@@ -314,7 +316,7 @@ export function FilterToolbar({
         >
           {trigger(action, openFilter, true)}
           {trigger(sort, openSort)}
-          {trigger(group, openGroup)}
+          {group && trigger(group, openGroup)}
           {!expanded && (
             <div
               ref={frame}

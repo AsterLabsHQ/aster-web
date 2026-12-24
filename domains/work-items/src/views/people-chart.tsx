@@ -12,8 +12,8 @@ import { mostDays } from '../people/api'
 import type { PeopleChartContext } from '../people/chart-context'
 import { projectHues, type Lane, type LaneBar } from '../people/lanes'
 import { PeriodControl, ZoomSlider } from './chart-toolbar'
-import { useCount } from './grid-props'
 import { useTicks } from './ticks'
+import { useCount } from './use-count'
 
 const defaultWidth = 260
 

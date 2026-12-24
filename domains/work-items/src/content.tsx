@@ -24,7 +24,7 @@ import { toPerson, useOwnerOf } from './people'
 import type { WorkItemDetail } from './types'
 import { useItemTexts, WorkItemTexts } from './texts'
 import { datesOf } from './values'
-import { useViewLabels } from './view-labels'
+import { useJoinValues } from './join-values'
 
 type ItemDetail = Pick<
   WorkItemDetail,
@@ -50,7 +50,7 @@ function Workflow({
 }) {
   const t = useMessages()
   const texts = useDateTexts(page.today)
-  const { joinValues } = useViewLabels()
+  const joinValues = useJoinValues()
   const [chosen, setChosen] = useState(workflow.current)
   const [current, setCurrent] = useState(workflow.current)
   if (current !== workflow.current) {

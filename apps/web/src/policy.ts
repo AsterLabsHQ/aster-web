@@ -11,6 +11,7 @@ const drawer = z.strictObject({ record: z.optional(id) })
 const place = z.strictObject({
   spaceId: z.optional(id),
   projectId: z.optional(id),
+  moduleId: z.optional(id),
   viewId: z.optional(id),
   recordId: z.optional(z.uuidv7()),
 })

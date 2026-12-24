@@ -80,9 +80,10 @@ function chunks<Value>(values: readonly Value[], size: number) {
 }
 // What the server takes at once. It moves items on their own, after all other changes.
 function batches(changes: readonly WorkItemChange[]) {
-  const edits = changes.flatMap(({ id, patch: { status: _, ...patch } }) =>
-    Object.keys(patch).length > 0 ? [{ id, patch }] : [],
-  )
+  const edits = changes.flatMap(({ id, patch }) => {
+    const { status: _, ...rest } = patch
+    return Object.keys(rest).length > 0 ? [{ id, patch: rest }] : []
+  })
   const moves = changes.flatMap(({ id, patch: { status } }) =>
     status === undefined ? [] : [{ id, patch: { status } }],
   )

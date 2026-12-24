@@ -23,8 +23,9 @@ function widthOf({ type }: WorkItemField) {
     case 'text':
       return 220
     case 'number':
-    case 'date':
       return 124
+    case 'date':
+      return 140
     case 'options':
       return type.multiple ? 220 : 108
     case 'tags':

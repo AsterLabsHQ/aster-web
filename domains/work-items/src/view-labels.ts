@@ -1,5 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import type { ViewQueryLabels } from '@aster/view-query'
+import { useJoinValues } from './join-values'
 import { usePanelLabels } from './panel-labels'
 import { useReorderLabels } from './reorder-labels'
 
@@ -55,11 +56,7 @@ export function useViewLabels(): ViewQueryLabels {
     chipIsNot: t('panelIsNot'),
     rollingDays: (kind, count) =>
       kind === 'last' ? t('viewLast', { count }) : t('viewNext', { count }),
-    joinValues: ([first = '', ...rest]) =>
-      rest.reduce(
-        (all, next) => t('viewValues', { first: all, second: next }),
-        first,
-      ),
+    joinValues: useJoinValues(),
     formatNumber: (number) => t('viewNumber', { number }),
     countText: (count) => t('badgeCount', { count }),
     removeChip: (label) => t('tagRemove', { label }),

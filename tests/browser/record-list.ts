@@ -38,7 +38,10 @@ type Row = {
 const revision = (count: number) => count.toString(16).padStart(64, '0')
 const idOf = (index: number) =>
   '01981f3e-7b52-7d3a-9c42-' + index.toString(16).padStart(12, '0')
-const fields = recordForm.fields.map(({ readOnly: _, ...field }) => field)
+const fields = recordForm.fields.map((field) => {
+  const { readOnly: _, ...rest } = field
+  return rest
+})
 const listTypes = [
   {
     id: 'story',
@@ -163,13 +166,15 @@ export async function serveList(page: Page, role = 'editor') {
         row: state.rows.find(({ id }) => id === body.id),
       }))
       if (route.request().url().endsWith(':preview')) {
-        const checked = found.map(({ body, row }) => ({
-          id: body.id,
-          allowed: row?.revision === body.revision && row?.canEdit === true,
-          ...(row?.revision !== body.revision
-            ? { code: 'stale_revision' }
-            : !row?.canEdit && { code: 'forbidden' }),
-        }))
+        const checked = found.map(({ body, row }) => {
+          const code =
+            row?.revision !== body.revision
+              ? 'stale_revision'
+              : row?.canEdit === true
+                ? undefined
+                : 'forbidden'
+          return { id: body.id, allowed: code === undefined, code }
+        })
         const canApply = checked.every(({ allowed }) => allowed)
         await route.fulfill({
           json: {
@@ -201,6 +206,14 @@ export async function serveList(page: Page, role = 'editor') {
       await route.fallback()
       return
     }
+    const answer = () => {
+      const { canEdit: _, ...rest } = row
+      return route.fulfill({ json: { ...record, ...rest } })
+    }
+    if (route.request().method() === 'GET') {
+      await answer()
+      return
+    }
     const body = route.request().postDataJSON() as Partial<Row>
     state.changes.push(body)
     if (body.revision !== row.revision) {
@@ -211,9 +224,19 @@ export async function serveList(page: Page, role = 'editor') {
       return
     }
     change(row, body)
-    const { canEdit: _, ...rest } = row
-    await route.fulfill({ json: { ...record, ...rest } })
+    await answer()
   })
+  await page.route(
+    '/open/v1/projects/apollo/records/*/{detail-form,comments,history}*',
+    async (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname.includes(record.id)) await route.fallback()
+      else
+        await route.fulfill({
+          json: pathname.endsWith('detail-form') ? recordForm : { items: [] },
+        })
+    },
+  )
   return {
     state,
     item,
