@@ -4,6 +4,10 @@ import { EmptyState, PageHeader, PlaceSkeleton } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'
 import type { Places } from './places'
 
+export function ready<Value>(value: Value): Answer<Value> {
+  return { state: 'ready', value }
+}
+
 // The frame of a page that shows one answer of the server.
 export function PlacePage<Value>({
   places,

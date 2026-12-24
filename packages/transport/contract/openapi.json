@@ -854,6 +854,62 @@
         }
       }
     },
+    "/open/v1/spaces/{spaceId}/settings": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceSettings",
+        "tags": ["Spaces"],
+        "summary": "Read space settings as an active member of the space",
+        "description": "A member identity and a direct space membership are required. New and existing spaces start at settings revision 1 with the default icon, UTC, and node lateness markers disabled.",
+        "responses": {
+          "200": {
+            "description": "Current space settings",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceSettings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateSpaceSettings",
+        "tags": ["Spaces"],
+        "summary": "Replace space settings as a space administrator",
+        "description": "Supply all settings and the current settings revision. Changes take effect without publishing a configuration release.\nIf the current revision matches and the normalized settings are unchanged, the revision is preserved.\nA stale revision returns 409 stale_space_settings_revision. Application identities cannot update space settings.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSpaceSettings" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved space settings",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceSettings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces/{spaceId}/members": {
       "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
       "get": {
@@ -3020,6 +3076,49 @@
         "type": "string",
         "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
         "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
+      },
+      "SpaceSettings": {
+        "type": "object",
+        "required": [
+          "spaceId",
+          "name",
+          "iconKey",
+          "baseTimeZone",
+          "showLateNodes",
+          "revision"
+        ],
+        "properties": {
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
+          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
+          "showLateNodes": { "type": "boolean" },
+          "revision": { "$ref": "#/components/schemas/Revision" }
+        }
+      },
+      "SpaceBaseTimeZone": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness."
+      },
+      "UpdateSpaceSettings": {
+        "type": "object",
+        "required": [
+          "name",
+          "iconKey",
+          "baseTimeZone",
+          "showLateNodes",
+          "expectedRevision"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
+          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
+          "showLateNodes": { "type": "boolean" },
+          "expectedRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
       },
       "SpaceMember": {
         "type": "object",

@@ -10,6 +10,7 @@ export type SwitchProps = {
   readonly description?: string | undefined
   readonly checked: boolean
   readonly onCheckedChange: (checked: boolean) => void
+  readonly disabled?: boolean
   readonly pending?: string | undefined
   readonly unavailable?: string
 }
@@ -20,6 +21,7 @@ export function Switch({
   description,
   checked,
   onCheckedChange,
+  disabled,
   pending,
   unavailable,
 }: SwitchProps) {
@@ -44,6 +46,7 @@ export function Switch({
             data-choice=""
             checked={checked}
             onCheckedChange={onCheckedChange}
+            disabled={disabled}
             readOnly={status !== undefined}
             aria-busy={pending !== undefined || undefined}
             aria-disabled={unavailable !== undefined || undefined}
@@ -66,7 +69,7 @@ export function Switch({
             <span
               ref={track}
               data-switch-track=""
-              className="mt-0.5 flex h-4 w-7 shrink-0 items-center rounded-full border border-input bg-input group-aria-disabled:opacity-60 group-data-checked:bg-primary"
+              className="mt-0.5 flex h-4 w-7 shrink-0 items-center rounded-full border border-input bg-input group-aria-disabled:opacity-60 group-data-checked:bg-primary group-data-disabled:opacity-60"
             >
               <BaseSwitch.Thumb className="flex size-3 items-center justify-center rounded-full bg-card text-input data-checked:translate-x-3 data-checked:bg-primary-foreground data-checked:text-primary motion-safe:transition-transform motion-safe:duration-base">
                 {pending !== undefined && (

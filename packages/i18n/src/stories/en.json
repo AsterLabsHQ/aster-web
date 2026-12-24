@@ -717,5 +717,16 @@
   "memberListErrorLastAdmin": "Could not change role. Keep at least one admin.",
   "memberListLongName": "Alexandria Bartholomew-Montgomery (Platform Infrastructure)",
   "memberListLongNameTwo": "maximilian.von.schwarzenberg@example-organization.internal",
-  "memberListRemoveFirst": "Remove first member"
+  "memberListRemoveFirst": "Remove first member",
+  "spaceIconLabel": "Space icon",
+  "spaceIconDisabled": "Locked icon",
+  "spaceIconRequired": "Required icon",
+  "spaceIconError": "Choose an icon.",
+  "spaceIconDefault": "Default",
+  "spaceIconBuilding": "Building",
+  "spaceIconCode": "Code",
+  "spaceIconFilm": "Film",
+  "spaceIconLayers": "Layers",
+  "spaceIconRocket": "Rocket",
+  "spaceIconShapes": "Shapes"
 }

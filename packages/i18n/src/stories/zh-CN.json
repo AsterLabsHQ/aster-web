@@ -717,5 +717,16 @@
   "memberListErrorLastAdmin": "无法更改角色，至少需要保留一名管理员。",
   "memberListLongName": "欧阳慕容轩辕长风（基础架构与平台工程研发团队）",
   "memberListLongNameTwo": "maximilian.von.schwarzenberg@example-organization.internal",
-  "memberListRemoveFirst": "移除第一位成员"
+  "memberListRemoveFirst": "移除第一位成员",
+  "spaceIconLabel": "空间图标",
+  "spaceIconDisabled": "已锁定图标",
+  "spaceIconRequired": "必选图标",
+  "spaceIconError": "请选择图标。",
+  "spaceIconDefault": "默认",
+  "spaceIconBuilding": "建筑",
+  "spaceIconCode": "代码",
+  "spaceIconFilm": "影视",
+  "spaceIconLayers": "图层",
+  "spaceIconRocket": "火箭",
+  "spaceIconShapes": "图形"
 }

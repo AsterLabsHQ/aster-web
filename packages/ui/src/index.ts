@@ -290,6 +290,12 @@ export { Checkbox, type CheckboxProps } from './checkbox'
 export { Breadcrumb, type BreadcrumbProps } from './breadcrumb'
 export { Switch, type SwitchProps } from './switch'
 export { RadioGroup, type RadioGroupProps } from './radio-group'
+export {
+  SpaceIconPicker,
+  type SpaceIconOption,
+  type SpaceIconPickerProps,
+} from './space-icon-picker'
+export { PageForm, type PageFormProps } from './page-form'
 export { MetricCard, type MetricCardProps } from './metric-card'
 export { IconButton, type IconButtonProps } from './icon-button'
 export { Tooltip, type TooltipSide, type TooltipProps } from './tooltip'

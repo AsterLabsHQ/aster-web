@@ -380,6 +380,14 @@ try {
     '/open/v1/spaces/demo/member-candidates': {
       items: [{ id: 'noor', name: mark('project') }],
     },
+    '/open/v1/spaces/demo/settings': {
+      spaceId: 'demo',
+      name: mark('brand'),
+      iconKey: 'shapes',
+      baseTimeZone: mark('settingsTimeZone'),
+      showLateNodes: false,
+      revision: 1,
+    },
     '/open/v1/spaces/demo/workload-timeline:query': {
       members: [
         {
@@ -563,6 +571,7 @@ try {
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/p/$projectId/members': [
       '/s/demo/p/test/members',
       'membersOf',
@@ -634,6 +643,8 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('settingsOf')) {
+        await page.getByRole('radiogroup').waitFor()
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)

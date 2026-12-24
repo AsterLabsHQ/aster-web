@@ -45,7 +45,9 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Textarea`            | Multi-line text, autosize                                         | —            | done   |
 | `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox     | done   |
 | `RadioGroup`          | Single choice in a list or cards                                  | Radio        | done   |
-| `Switch`              | Immediate setting                                                 | Switch       | done   |
+| `SpaceIconPicker`     | Wrapping square radio tiles for space icons                       | Radio        | done   |
+| `Switch`              | Immediate setting, or one of the fields of a `PageForm`           | Switch       | done   |
+| `PageForm`            | Fields on a page that are saved together                          | —            | done   |
 | `Select`              | Single choice from a short list                                   | Select       | done   |
 | `SearchList`          | Searchable choices inside an open popover                         | Combobox     | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox     | done   |

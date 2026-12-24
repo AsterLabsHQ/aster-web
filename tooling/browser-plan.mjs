@@ -26,6 +26,8 @@ const shell = [
   'an administrator changes and removes members',
   'adding members goes on after a refusal',
   'the last administrator stays and others leave',
+  'an administrator changes space settings',
+  'stale space settings keep local edits and non-admins have no entry',
   'the schedule shows the work of each person',
   'the schedule asks for people, dates and an order',
   'the schedule goes on after a failure',

@@ -53,7 +53,8 @@ export function NewProjectDialog({
   const templates = answer.state === 'ready' ? answer.value : undefined
   const refresh = useRefresh()
   const isOnScreen = useOnScreen()
-  const name = useName()
+  const [text, setText] = useState('')
+  const name = useName(text)
   const [choice, setChoice] = useState<string>()
   const [includeSampleData, setIncludeSampleData] = useState(false)
   const [pending, setPending] = useState(false)
@@ -141,7 +142,8 @@ export function NewProjectDialog({
     >
       <NameField
         name={name}
-        onChange={() => {
+        onChange={(next) => {
+          setText(next)
           setRefusal(undefined)
         }}
       />

@@ -74,6 +74,15 @@ function membersPart() {
   )
 }
 let MembersRoute = membersPart()
+function settingsPart() {
+  return part(
+    async () => (await import('./settings')).SettingsRoute,
+    () => {
+      SettingsRoute = settingsPart()
+    },
+  )
+}
+let SettingsRoute = settingsPart()
 // The rail shows only how many messages wait.
 function inboxPart() {
   return part(
@@ -91,6 +100,7 @@ const bringPassword = async () =>
 
 const schedule = '/member/s/$spaceId/schedule'
 const spaceMembers = '/member/s/$spaceId/members'
+const spaceSettings = '/member/s/$spaceId/settings'
 const projectMembers = '/member/s/$spaceId/p/$projectId/members'
 const inbox = '/member/inbox'
 // The pages that their address names by a word of its own.
@@ -98,12 +108,15 @@ function useSpecialPage() {
   const planning = useMatch({ from: schedule, shouldThrow: false })
   const ofSpace = useMatch({ from: spaceMembers, shouldThrow: false })
   const ofProject = useMatch({ from: projectMembers, shouldThrow: false })
+  const settings = useMatch({ from: spaceSettings, shouldThrow: false })
   return {
     beside: planning
       ? ('schedule' as const)
       : (ofSpace ?? ofProject)
         ? ('members' as const)
-        : undefined,
+        : settings
+          ? ('settings' as const)
+          : undefined,
     reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
   }
 }
@@ -179,6 +192,13 @@ function useLinks(
               to: '/s/$spaceId/p/$projectId/members',
               params: { spaceId, projectId },
             }),
+      ),
+    settings: (spaceId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/settings',
+          params: { spaceId },
+        }),
       ),
   }
 }
@@ -572,6 +592,12 @@ export function Page(): ReactNode {
           spaceId={spaceId}
           projectId={projectId}
         />
+      </Suspense>
+    )
+  if (beside === 'settings')
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <SettingsRoute places={places} api={api} me={me} spaceId={spaceId} />
       </Suspense>
     )
   if (beside === 'schedule')

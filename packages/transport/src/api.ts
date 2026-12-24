@@ -36,6 +36,16 @@ const invitation: z.ZodMiniType<Schemas['PasswordSetupInvitation']> = z.object({
   expiresAt: z.string(),
 })
 
+const spaceIconKey = z.enum([
+  '',
+  'building',
+  'code',
+  'film',
+  'layers',
+  'rocket',
+  'shapes',
+])
+const spaceBaseTimeZone = z.string().check(z.minLength(1), z.maxLength(128))
 // The answers below hold more than the app reads.
 const space: z.ZodMiniType<
   Pick<Schemas['Space'], 'id' | 'name' | 'role' | 'iconKey'>
@@ -43,9 +53,15 @@ const space: z.ZodMiniType<
   id,
   name: z.string(),
   role: z.enum(['admin', 'member']),
-  iconKey: z.exactOptional(
-    z.enum(['', 'building', 'code', 'film', 'layers', 'rocket', 'shapes']),
-  ),
+  iconKey: z.exactOptional(spaceIconKey),
+})
+const spaceSettings: z.ZodMiniType<Schemas['SpaceSettings']> = z.object({
+  spaceId: id,
+  name: z.string().check(z.minLength(1), z.maxLength(120)),
+  iconKey: spaceIconKey,
+  baseTimeZone: spaceBaseTimeZone,
+  showLateNodes: z.boolean(),
+  revision: z.int().check(z.positive()),
 })
 const project: z.ZodMiniType<
   Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
@@ -618,6 +634,14 @@ const placeName = z.string().check(z.trim(), z.minLength(1), z.maxLength(120))
 const newSpace: z.ZodMiniType<Body<'createSpace'>> = z.strictObject({
   name: placeName,
 })
+const spaceSettingsChange: z.ZodMiniType<Body<'updateSpaceSettings'>> =
+  z.strictObject({
+    name: placeName,
+    iconKey: spaceIconKey,
+    baseTimeZone: spaceBaseTimeZone,
+    showLateNodes: z.boolean(),
+    expectedRevision: z.int().check(z.positive()),
+  })
 type NewProject = Pick<
   Body<'createProject'>,
   'name' | 'spaceId' | 'templateId' | 'templateRevision'
@@ -706,6 +730,7 @@ const remove = (path: string): Operation => ({
 })
 
 const session = '/open/v1/auth/session'
+const spaceSettingsPath = '/open/v1/spaces/{spaceId}/settings'
 const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
 const inbox = '/open/v1/me/notifications'
 const conflicts = { stale_revision: 'diff' } as const
@@ -750,6 +775,14 @@ const registry = new Map<keyof operations, Operation>([
   [
     'createSpace',
     { ...send('POST', '/open/v1/spaces', newSpace), statuses: [201] },
+  ],
+  ['getSpaceSettings', read(spaceSettingsPath)],
+  [
+    'updateSpaceSettings',
+    {
+      ...send('PUT', spaceSettingsPath, spaceSettingsChange),
+      conflicts: { stale_space_settings_revision: 'diff' },
+    },
   ],
   ['listSpaceMembers', read('/open/v1/spaces/{spaceId}/members')],
   [
@@ -921,6 +954,23 @@ export function createApi() {
     createSpace: async (body: Body<'createSpace'>) => {
       const { value } = await request('createSpace', { body })
       return space.parse(value)
+    },
+    readSpaceSettings: async (spaceId: string, signal: Cancellation) => {
+      const { value } = await request('getSpaceSettings', {
+        params: { spaceId },
+        signal,
+      })
+      return spaceSettings.parse(value)
+    },
+    changeSpaceSettings: async (
+      spaceId: string,
+      body: Body<'updateSpaceSettings'>,
+    ) => {
+      const { value } = await request('updateSpaceSettings', {
+        params: { spaceId },
+        body,
+      })
+      return spaceSettings.parse(value)
     },
     listNotifications: async (
       { cursor, unreadOnly }: { cursor?: string; unreadOnly: boolean },

@@ -27,7 +27,8 @@ export function NewSpaceDialog({
   const t = useMessages()
   const spaces = useKept(spacesReading(api))
   const isOnScreen = useOnScreen()
-  const name = useName()
+  const [text, setText] = useState('')
+  const name = useName(text)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<PlaceRefusal>()
   function refusalText(reason: PlaceRefusal) {
@@ -78,7 +79,8 @@ export function NewSpaceDialog({
     >
       <NameField
         name={name}
-        onChange={() => {
+        onChange={(next) => {
+          setText(next)
           setRefusal(undefined)
         }}
       />

@@ -56,7 +56,10 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/entry-parts.tsx' &&
       tag === 'form' &&
       ['onSubmit', 'method'].includes(name)) ||
-    (file === 'packages/ui/src/form-dialog.tsx' &&
+    ([
+      'packages/ui/src/form-dialog.tsx',
+      'packages/ui/src/page-form.tsx',
+    ].includes(file) &&
       tag === 'form' &&
       name === 'onSubmit') ||
     (file === 'packages/ui/src/text-edit.tsx' &&

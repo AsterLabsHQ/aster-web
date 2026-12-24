@@ -11,6 +11,12 @@ export { useAllProjects, useSpaces, useWorkspace } from './data/places'
 export type { Places } from './places'
 export type { MemberRefusal, Membership, MembersApi } from './data/members'
 export type {
+  SettingsApi,
+  SettingsRefusal,
+  SpaceSettings,
+  SpaceSettingsUpdate,
+} from './data/settings'
+export type {
   Module,
   NewProject,
   PlaceRefusal,

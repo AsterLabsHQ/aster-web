@@ -155,6 +155,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
 | `/s/<space>/p/<project>/members`  | [The members of the project](#members)                      |
 | `/s/<space>/members`              | [The members of the space](#members)                        |
+| `/s/<space>/settings`             | [The settings of the space](#space-settings)                |
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
@@ -181,6 +182,13 @@ type PageHeaderProps = {
 - **Adding people:** one form takes several people and one role. It sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason.
 - **Departments:** removing takes away only the direct membership. When a department still holds one, the row stays and says so.
 - After each change the app reads everything on the screen again, because rights decide what every other answer holds.
+
+## Space settings
+
+- "Settings" stands below "Members" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
+- The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
+- The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
+- After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
 
 ## Motion
 

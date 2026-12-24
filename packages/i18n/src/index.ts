@@ -113,6 +113,9 @@ export type Variables = {
   memberRemove: { name: string }
   memberLeave: { name: string }
   memberStepDown: { name: string }
+  settingsOf: { name: string }
+  settingsSaved: { name: string }
+  settingsNotSaved: { name: string }
   badgeCount: { count: number }
   badgeOverflow: { count: number }
   metricNumber: { value: number }
