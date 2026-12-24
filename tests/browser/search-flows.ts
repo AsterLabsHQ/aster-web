@@ -171,7 +171,7 @@ async function covers(page: Page) {
   // Above a menu, which is there again afterwards.
   const account = page.getByRole('button', { name: 'Maya Patel' })
   await account.click()
-  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(page.getByRole('menu')).toBeFocused()
   await page.keyboard.press('Control+k')
   await expect(field(page)).toBeFocused()
   await page.keyboard.press('Escape')

@@ -440,14 +440,14 @@ function Surface({
         return false
     }
   }
-  function keyWithControl(name: string) {
+  function keyWithControl(name: string, linking: boolean) {
     if (name === 'Enter' && !rules?.form) send()
-    else if (name.toLowerCase() === 'k') openLink()
+    else if (linking) openLink()
     else return false
     return true
   }
   function key(event: KeyPress) {
-    const { name, control, alt, shift, composing } = readKey(event)
+    const { name, linking, control, alt, shift, composing } = readKey(event)
     if (composing) {
       // The key that confirms a word does nothing else.
       const confirms = name === 'Enter' || name === 'Escape'
@@ -460,7 +460,7 @@ function Surface({
       if (barred) setBarFocus({})
       done = barred
     } else if (!alt && !shift) {
-      if (control) done = keyWithControl(name)
+      if (control) done = keyWithControl(name, linking)
       else done = (listed && keyInList(name)) || keyInText(name)
     }
     if (done) keepKey(event)

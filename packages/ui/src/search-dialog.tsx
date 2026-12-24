@@ -4,7 +4,7 @@ import { Combobox } from '@base-ui/react/combobox'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { Button } from './controls'
-import { imeConfirmation } from './input-focus'
+import { focusedBeyond, imeConfirmation } from './input-focus'
 import { markedParts, type TextRange } from './marked-parts'
 import { followLink, type NavTarget } from './nav-target'
 import { usePickerFilter } from './picker-filter'
@@ -38,7 +38,8 @@ export function SearchDialog({
   const layer = useRef<HTMLDivElement>(null)
   function focusPage() {
     // Left to itself, the dialog would look for a control in the page.
-    page?.current?.focus()
+    const target = page?.current
+    if (target && !focusedBeyond(layer.current, target)) target.focus()
     return false
   }
   return (
@@ -211,7 +212,8 @@ export function SearchResults({
       inline
       open
       modal={false}
-      mode="none"
+      // The server chooses the hits.
+      filter={null}
       autoHighlight="always"
       filteredItems={hits.map(({ id }) => id)}
       onItemHighlighted={setHighlight}
