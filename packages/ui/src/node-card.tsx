@@ -129,7 +129,7 @@ export function CardHeader({
         className={
           agentHeader
             ? 'flex min-w-0 grow items-center gap-2'
-            : 'flex min-w-0 grow basis-56 items-center gap-2'
+            : 'flex min-w-0 grow basis-48 items-center gap-2'
         }
       >
         <SectionTitle level={level} id={id} target={target}>
