@@ -74,12 +74,6 @@ function inboxPart() {
 let InboxRoute = inboxPart()
 
 const bringSearch = async () => (await import('./search')).SearchPart
-function searchPart() {
-  return part(bringSearch, () => {
-    SearchPart = searchPart()
-  })
-}
-let SearchPart = searchPart()
 
 const schedule = '/member/s/$spaceId/schedule'
 const inbox = '/member/inbox'
@@ -235,13 +229,16 @@ function useInboxItem(
 }
 
 // The search over everything, from the rail or with the keys.
-function useSearchDialog(places: Places, api: Api) {
+function useSearchDialog() {
   const t = useMessages()
   // It stays there after the first time, so that it can close smoothly.
   const [state, setState] = useState<{
     open: boolean
     returnFocus: FormDialogProps['returnFocus']
   }>()
+  const [page] = useState<NonNullable<FormDialogProps['returnFocus']>>({
+    current: null,
+  })
   function open(returnFocus?: FormDialogProps['returnFocus']) {
     setState((current) =>
       current?.open === true ? current : { open: true, returnFocus },
@@ -251,13 +248,6 @@ function useSearchDialog(places: Places, api: Api) {
     open()
   })
   useEffect(() => onSearchKeys(press), [])
-  useEffect(() => {
-    // It is there before somebody needs it. Opening it says when it failed.
-    bringSearch().catch(() => undefined)
-  }, [])
-  const [page] = useState<NonNullable<FormDialogProps['returnFocus']>>({
-    current: null,
-  })
   const action: RailAction = {
     icon: 'Search',
     text: t('search'),
@@ -267,21 +257,70 @@ function useSearchDialog(places: Places, api: Api) {
   return {
     action,
     page,
-    dialog: state && (
-      <Suspense fallback={null}>
-        <SearchPart
-          places={places}
-          api={api}
-          open={state.open}
-          returnFocus={state.returnFocus}
-          page={page}
-          onClose={() => {
-            setState({ ...state, open: false })
-          }}
-        />
-      </Suspense>
-    ),
+    dialog: {
+      // Nothing is there before somebody opens it.
+      used: state !== undefined,
+      open: state?.open === true,
+      returnFocus: state?.returnFocus,
+      page,
+      onClose: () => {
+        setState((current) => current && { ...current, open: false })
+      },
+    },
   }
+}
+
+// Loads the search. If that fails, the page stays and the next try loads it again.
+function SearchLayer({
+  places,
+  api,
+  dialog: { used, open, returnFocus, page, onClose },
+}: {
+  places: Places
+  api: Api
+  dialog: ReturnType<typeof useSearchDialog>['dialog']
+}) {
+  const t = useMessages()
+  const { show } = useToast()
+  const [loaded, setLoaded] = useState<{
+    SearchPart: Awaited<ReturnType<typeof bringSearch>>
+  }>()
+  const missing = loaded === undefined
+  const fail = useEffectEvent(() => {
+    // Nobody asked for it yet.
+    if (!open) return
+    show({
+      tone: 'destructive',
+      title: t('searchFailed'),
+      action: { label: t('reload'), onSelect: reload },
+    })
+    onClose()
+  })
+  useEffect(() => {
+    // It is there before somebody opens it.
+    if (missing)
+      bringSearch().then(
+        (SearchPart) => {
+          setLoaded({ SearchPart })
+        },
+        () => {
+          fail()
+        },
+      )
+  }, [missing, open])
+  return (
+    loaded &&
+    used && (
+      <loaded.SearchPart
+        places={places}
+        api={api}
+        open={open}
+        returnFocus={returnFocus}
+        page={page}
+        onClose={onClose}
+      />
+    )
+  )
 }
 
 // Everything around the pages of the product. It stays while the page changes.
@@ -326,7 +365,7 @@ export function Frame({
       />
     ),
   }
-  const search = useSearchDialog(places, api)
+  const search = useSearchDialog()
   return (
     <Toaster labels={{ region: t('toastRegion'), close: t('toastDismiss') }}>
       <AppShell
@@ -382,7 +421,7 @@ export function Frame({
           <Outlet />
         </FrameContext>
       </AppShell>
-      {search.dialog}
+      <SearchLayer places={places} api={api} dialog={search.dialog} />
     </Toaster>
   )
 }

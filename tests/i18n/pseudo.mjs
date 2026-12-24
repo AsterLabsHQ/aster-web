@@ -27,6 +27,8 @@ for (const locale of ['en', 'zh-CN']) {
     )
   }
 }
+// Assistive technology reads the names of keys in one spelling for every language.
+messages.unshift('Control+K Meta+K')
 const stories = Object.values(
   json('apps/storybook/storybook-static/index.json').entries,
 ).filter((entry) => entry.type === 'story')
@@ -621,7 +623,7 @@ try {
     await page.getByRole('button', { name: mark('search') }).click()
     await page.getByText(mark('searchStart'), { exact: true }).waitFor()
     await check('empty search')
-    await page.getByRole('combobox').fill('test')
+    await page.getByRole('combobox').fill(mark('title'))
     await page.getByText(mark('searchPartial'), { exact: true }).waitFor()
     await check('search')
     await visit('/s/other')

@@ -6,15 +6,25 @@ export function lengthOf(text: string) {
 }
 
 // Where the match lies in the title as a person wrote it. The server compares a
-// normalized copy, and its ranges only fit when that has the same length.
+// normalized copy, in which a letter can be longer or shorter, so each letter
+// remembers where it comes from.
 export function titleRanges({ title, match }: Found) {
-  if (match?.place !== 'title') return []
-  const plain = title.normalize('NFKC').toLowerCase()
-  const at = plain.indexOf(match.text)
-  if (at < 0 || lengthOf(plain) !== lengthOf(title)) return []
-  const offset = lengthOf(plain.slice(0, at))
-  return match.ranges.map(({ start, end }) => ({
-    start: start + offset,
-    end: end + offset,
-  }))
+  if (match?.place !== 'title' || match.text === '') return []
+  const plain: { letter: string; start: number; end: number }[] = []
+  let start = 0
+  for (const { segment } of new Intl.Segmenter().segment(title)) {
+    const end = start + lengthOf(segment)
+    for (const letter of segment.normalize('NFKC').toLowerCase())
+      plain.push({ letter, start, end })
+    start = end
+  }
+  const text = plain.map(({ letter }) => letter).join('')
+  const at = text.indexOf(match.text)
+  if (at < 0) return []
+  const offset = lengthOf(text.slice(0, at))
+  return match.ranges.flatMap((range) => {
+    const first = plain[offset + range.start]
+    const last = plain[offset + range.end - 1]
+    return first && last ? [{ start: first.start, end: last.end }] : []
+  })
 }

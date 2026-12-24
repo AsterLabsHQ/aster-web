@@ -4,21 +4,22 @@
 
 ## Opening
 
-- **The keys** work wherever the focus is. An element that uses them itself keeps them, such as the comment editor, where they set a link. They do nothing while another dialog covers the rail.
-- The dialog starts empty each time. Escape closes it, and the focus goes back to where it was.
-- The first page loads the dialog after itself, so it is there at the first press.
+- **The keys** work wherever the focus is, also on a keyboard without Latin letters. An element that uses them itself keeps them, such as the comment editor, where they set a link. They do nothing while another dialog covers the rail.
+- The dialog starts empty each time and asks the server anew, so nobody finds what they may no longer see. Escape closes it, and the focus goes back to where it was.
+- The first page loads the dialog after itself, so it is there at the first press. If it cannot load, a message says so and the page stays.
 
 ## Before a text
 
-Without a text the dialog shows the eight work items that the member opened last, in a drawer or on their own page. `useVisit` tells the server about each of them. If that fails, nothing happens. None of them is highlighted at first, so Enter opens nothing by accident.
+Without a text the dialog shows the eight work items that the member opened last, in a drawer or on their own page. `useVisit` tells the server about each of them. If that fails, nothing happens.
 
 ## Results
 
 - The search begins 300 ms after the last letter, and not while an input method composes. It takes ten work items and ten projects, also what is done. Further ones are not loaded: a line says that there are more, because a longer text finds the right one sooner than a longer list.
-- **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. As soon as the results fit the text, the first one is highlighted.
+- **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. The first result is always highlighted, so everyone sees what Enter opens.
 - Following a hit closes the dialog and moves the focus to the page, also when that page is open already.
 - **A hit** is a link with a real address, for another tab too. It shows the title with what matched, the project, and a mark for what is done. If the text was found in the description or a comment, a line below shows the place.
-- **What matched in the title.** The server compares and returns its own spelling of a text. `match.ts` moves the places to the title as a person wrote it. If the two do not fit letter by letter, the title shows without a mark.
+- **What matched in the title.** The server compares and returns its own spelling of a text, in which a letter can be longer or shorter. `match.ts` moves the places to the title as a person wrote it. If they cannot be told, the title shows without a mark.
+- A screen reader hears how many results there are.
 - The server compares one or two letters only with the start of a title. If they find nothing, the dialog says so.
 - After a failure the dialog offers to try again.
 

@@ -11,9 +11,12 @@ export function markedParts(text: string, ranges: readonly TextRange[]) {
   }
   let done = 0
   for (const { start, end } of ranges) {
-    add(done, start, false)
-    add(Math.max(done, start), end, true)
-    done = Math.max(done, end)
+    const from = Math.max(done, start)
+    const to = Math.min(end, letters.length)
+    if (to <= from) continue
+    add(done, from, false)
+    add(from, to, true)
+    done = to
   }
   add(done, letters.length, false)
   return parts

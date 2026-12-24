@@ -32,10 +32,27 @@ it('marks the match in the title as a person wrote it', () => {
   ])
 })
 
+it('finds the letters of a title that the server writes longer or shorter', () => {
+  expect(shown(found('Oﬃce plan', 'office plan', 7, 11))).toEqual([
+    'Oﬃce ',
+    '[plan]',
+  ])
+  expect(shown(found('Oﬃce plan', 'office plan', 1, 2))).toEqual([
+    'O',
+    '[ﬃ]',
+    'ce plan',
+  ])
+  // One is shorter and one is longer, so the length alone says nothing.
+  expect(shown(found('Cafe\u0301 plan™', 'caf\u00e9 plantm', 5, 9))).toEqual([
+    'Cafe\u0301 ',
+    '[plan]',
+    '™',
+  ])
+})
+
 it('marks nothing when the places cannot be told', () => {
-  // The normalized title is longer.
-  expect(shown(found('Office', 'office', 0, 6))).toEqual(['[Office]'])
-  expect(shown(found('Oﬃce plan', 'office plan', 7, 11))).toEqual(['Oﬃce plan'])
+  expect(shown(found('Plan', '', 0, 3))).toEqual(['Plan'])
+  expect(shown(found('Plan', 'plan', 4, 9))).toEqual(['Plan'])
   expect(shown(found('Renamed', 'the old name', 0, 3))).toEqual(['Renamed'])
 })
 
@@ -53,4 +70,12 @@ it('cuts a text at several places', () => {
     { at: 4, text: 'ef', marked: true },
   ])
   expect(markedParts('', [])).toEqual([])
+  // Every letter stays once, whatever the ranges say.
+  const odd = [
+    { start: 5, end: 2 },
+    { start: 6, end: 8 },
+  ]
+  expect(markedParts('abcdef', odd)).toEqual([
+    { at: 0, text: 'abcdef', marked: false },
+  ])
 })

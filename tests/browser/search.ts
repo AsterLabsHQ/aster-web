@@ -76,6 +76,29 @@ function search<Found extends { id: string; title: string }>(
   })
 }
 
+export const searchAnswer = (query: string, more = false) => ({
+  groups: [
+    {
+      category: 'work_items',
+      items: search(items, query),
+      ...(more && { nextCursor: 'next' }),
+    },
+    { category: 'projects', items: search(catalog, query) },
+  ],
+})
+export const recentAnswer = (visited: readonly string[]) => ({
+  items: visited.flatMap((id) =>
+    items
+      .filter((one) => one.id === id)
+      .map((one) => ({
+        ...one,
+        matchedScopes: [],
+        snippet: { text: '', highlights: [] },
+        accessedAt: times.updatedAt,
+      })),
+  ),
+})
+
 // The part of the server that finds things and remembers what the member opened.
 export async function serveSearch(page: Page) {
   const state = {
@@ -92,19 +115,7 @@ export async function serveSearch(page: Page) {
     const { down } = state
     await state.hold
     if (down) await route.fulfill({ status: 503 })
-    else
-      await route.fulfill({
-        json: {
-          groups: [
-            {
-              category: 'work_items',
-              items: search(items, body.query),
-              ...(state.more && { nextCursor: 'next' }),
-            },
-            { category: 'projects', items: search(catalog, body.query) },
-          ],
-        },
-      })
+    else await route.fulfill({ json: searchAnswer(body.query, state.more) })
   })
   await page.route('/open/v1/me/recent-items', async (route) => {
     const visit = route.request().postDataJSON() as { id: string } | null
@@ -113,20 +124,7 @@ export async function serveSearch(page: Page) {
       await route.fulfill({ status: 204 })
       return
     }
-    await route.fulfill({
-      json: {
-        items: state.visited.flatMap((id) =>
-          items
-            .filter((one) => one.id === id)
-            .map((one) => ({
-              ...one,
-              matchedScopes: [],
-              snippet: { text: '', highlights: [] },
-              accessedAt: times.updatedAt,
-            })),
-        ),
-      },
-    })
+    await route.fulfill({ json: recentAnswer(state.visited) })
   })
   return state
 }

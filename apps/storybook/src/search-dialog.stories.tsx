@@ -77,6 +77,7 @@ function Search() {
           placeholder={t('searchHint')}
           query={query}
           onQueryChange={setQuery}
+          summary={t('searchItems')}
           note={query === '' ? undefined : t('searchNone')}
           groups={query === '' ? groups : []}
         />
@@ -108,17 +109,15 @@ export const Groups: StoryObj<typeof meta> = {
     await expect(others).toHaveLength(1)
     if (!second) throw new Error('No hit')
     // The arrow keys go through every group while the focus stays in the input.
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown}')
     await waitFor(() => expect(second).toHaveAttribute('data-highlighted'))
     await expect(input).toHaveFocus()
     await userEvent.keyboard('x')
     await waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0))
     await userEvent.keyboard('{Backspace}')
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
-    // Without a text nothing is chosen until somebody goes there.
+    // The first one is chosen again.
     await userEvent.keyboard('{Enter}')
-    await expect(canvas.getByTestId('followed')).toBeEmptyDOMElement()
-    await userEvent.keyboard('{ArrowDown}{Enter}')
     await waitFor(() =>
       expect(canvas.getByTestId('followed')).toHaveTextContent('first'),
     )

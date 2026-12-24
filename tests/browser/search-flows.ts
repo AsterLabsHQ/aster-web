@@ -136,12 +136,74 @@ async function waits(page: Page) {
   await field(page).fill('numbers')
   await expect(dialog(page)).toContainText('Couldn’t search')
   state.down = false
+  await expect(hits(page)).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Try again' }).click()
   await expect(hits(page)).toContainText(['Weekly numbers'])
+  await expect(field(page)).toBeFocused()
+  await expect(chosen(page)).toContainText('Weekly numbers')
+  // A text that is too long finds what its beginning finds.
+  await field(page).fill('x'.repeat(300))
+  await expect(dialog(page)).toContainText('No results. Try other words.')
+}
+
+async function covers(page: Page) {
+  await open(page)
+  // Every keyboard has the key at the same place.
+  await page.evaluate(() => {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'л',
+        code: 'KeyK',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  await expect(field(page)).toBeFocused(firstPage)
+  // The hits are no stops of their own.
+  await page.keyboard.type('voy')
+  await expect(hits(page)).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  await expect(hits(page).first()).not.toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  // Above a menu, which is there again afterwards.
+  const account = page.getByRole('button', { name: 'Maya Patel' })
+  await account.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByRole('menu')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(account).toBeFocused()
+}
+
+async function breaks(page: Page) {
+  await page.route(/\/assets\/search-/, (route) => route.abort())
+  await open(page)
+  for (let time = 0; time < 2; time++) {
+    await opener(page).click()
+    const toast = page.locator('[data-toast]')
+    await expect(toast).toContainText('Couldn’t search')
+    await toast
+      .getByRole('button', {
+        name: 'Dismiss notification',
+        includeHidden: true,
+      })
+      .click()
+    await expect(toast).toHaveCount(0)
+  }
+  // The page stays.
+  await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible()
 }
 
 export const searchFlows = [
   ['the search finds an item and opens it', 'editor', finds],
   ['the search opens from the rail and goes back', 'editor', returns],
   ['the search waits for its answer', 'editor', waits],
+  ['the search opens above a menu', 'editor', covers],
+  ['the search leaves the page when it cannot load', 'editor', breaks],
 ] as const

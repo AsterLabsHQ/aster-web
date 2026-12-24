@@ -1,4 +1,5 @@
 import { Search } from '@aster/ui/icons'
+import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject } from 'react'
@@ -93,6 +94,8 @@ export type SearchResultsProps = {
     | undefined
   // Stands below the hits, or in their place.
   readonly note?: string | undefined
+  // Tells a screen reader how many hits there are.
+  readonly summary: string
   // Those without hits do not show.
   readonly groups: readonly {
     readonly label: string
@@ -128,6 +131,8 @@ function Hit({
   return (
     <Combobox.Item
       value={id}
+      // The focus stays in the input.
+      tabIndex={-1}
       render={
         <a
           href={to.href}
@@ -167,6 +172,7 @@ export function SearchResults({
   busy,
   failed,
   note,
+  summary,
   groups,
 }: SearchResultsProps) {
   const draft = useDelayedValue({ value: query, onValueChange: onQueryChange })
@@ -187,6 +193,11 @@ export function SearchResults({
     stale,
     pickFirst,
   )
+  function retry() {
+    failed?.onRetry()
+    // The button goes away.
+    field.current?.focus()
+  }
   function stayOpen(
     _open: boolean,
     details: Combobox.Root.OpenChangeEventDetails,
@@ -196,16 +207,16 @@ export function SearchResults({
     details.cancel()
   }
   return (
-    <Combobox.Root<string>
+    <Autocomplete.Root
       inline
       open
       modal={false}
-      autoHighlight
-      value={null}
+      mode="none"
+      autoHighlight="always"
       filteredItems={hits.map(({ id }) => id)}
       onItemHighlighted={setHighlight}
-      inputValue={draft.text}
-      onInputValueChange={input}
+      value={draft.text}
+      onValueChange={input}
       onOpenChange={stayOpen}
     >
       <div className="relative flex h-control-xl shrink-0 items-center gap-2 border-b border-border-subtle px-4">
@@ -231,7 +242,11 @@ export function SearchResults({
       </div>
       <Combobox.List
         aria-label={label}
-        className="min-h-0 overflow-y-auto overscroll-contain p-2 empty:hidden"
+        className={
+          filled.length === 0
+            ? 'hidden'
+            : 'min-h-0 overflow-y-auto overscroll-contain p-2'
+        }
       >
         {filled.map((group) => (
           <Combobox.Group key={group.label}>
@@ -245,17 +260,20 @@ export function SearchResults({
         ))}
       </Combobox.List>
       <output className="shrink-0">
+        {hits.length > 0 && !stale && (
+          <span className="sr-only">{summary}</span>
+        )}
         {(failed?.text ?? note) !== undefined && (
           <span className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3 text-caption text-muted-foreground">
             {failed?.text ?? note}
             {failed && (
-              <Button variant="secondary" size="sm" onClick={failed.onRetry}>
+              <Button variant="secondary" size="sm" onClick={retry}>
                 {failed.retry}
               </Button>
             )}
           </span>
         )}
       </output>
-    </Combobox.Root>
+    </Autocomplete.Root>
   )
 }

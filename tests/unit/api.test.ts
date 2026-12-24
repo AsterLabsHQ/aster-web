@@ -19,6 +19,7 @@ import {
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
 import { createForms } from '../browser/creates'
+import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
 
 type Schema = {
@@ -126,6 +127,8 @@ const answers = new Map<string, unknown>([
   ['countUnreadMemberNotifications', { unreadCount: 3 }],
   ['markMemberNotificationRead', messages[0]],
   ['markMemberNotificationsRead', { markedCount: 2 }],
+  ['globalSearch', searchAnswer('plan', true)],
+  ['listRecentSearchItems', recentAnswer([recordId])],
 ])
 // Answers the way the contract describes the success of each operation.
 function serve() {
@@ -269,6 +272,30 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.markAllRead({ items: [{ id: 'n1', mergeCount: 1 }] })).toBe(
     2,
   )
+  const question = {
+    query: 'plan',
+    categories: ['work_items' as const, 'projects' as const],
+    includeCompleted: true,
+    limit: 10,
+  }
+  expect(await api.search(question, signal)).toMatchObject([
+    {
+      category: 'work_items',
+      items: [
+        { id: recordId, snippet: { highlights: [{ start: 11, end: 15 }] } },
+        { statusCategory: 'done' },
+        { matchedScopes: ['description'] },
+      ],
+      nextCursor: 'next',
+    },
+    { category: 'projects', items: [] },
+  ])
+  expect(await api.listRecent(signal)).toMatchObject([{ id: recordId }])
+  await api.recordVisit({
+    kind: 'work_item',
+    projectId: 'apollo',
+    id: recordId,
+  })
   const empty = await api.readCreateForm(
     { projectId: 'apollo', typeId: 'story' },
     signal,

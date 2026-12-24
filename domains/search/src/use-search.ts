@@ -5,11 +5,15 @@ import type { SearchApi, SearchResult } from './api'
 const name = 'search'
 const recentCount = 8
 
-function readingOf(api: SearchApi, query: string): Reading<SearchResult> {
+function readingOf(
+  api: SearchApi,
+  opening: number,
+  query: string,
+): Reading<SearchResult> {
   if (query === '')
     return {
       kind: 'detail',
-      name: [name, 'recent'],
+      name: [name, opening, 'recent'],
       staleTime: 0,
       read: async (signal) => ({
         items: (await api.recent(signal)).slice(0, recentCount),
@@ -19,22 +23,27 @@ function readingOf(api: SearchApi, query: string): Reading<SearchResult> {
     }
   return {
     kind: 'detail',
-    name: [name, 'found', query],
+    name: [name, opening, 'found', query],
     staleTime: 30_000,
     read: (signal) => api.find(query, signal),
   }
 }
 const same = (result: SearchResult) => result
 
-// What matches the query, or what the member opened last while there is none.
-export function useSearch(api: SearchApi, query: string) {
-  const answer = useAnswer({ ...readingOf(api, query), select: same })
+// What matches the query, or what the member opened last while there is none. Each
+// `opening` asks the server anew.
+export function useSearch(api: SearchApi, opening: number, query: string) {
+  const answer = useAnswer({
+    ...readingOf(api, opening, query),
+    select: same,
+  })
   const [last, setLast] = useState<{ query: string; result: SearchResult }>()
   if (answer.state === 'ready' && answer.value !== last?.result)
     setLast({ query, result: answer.value })
+  if (answer.state === 'failed' && last) setLast(undefined)
   return {
     // The result from before stays until the new one is here.
-    shown: answer.state === 'failed' ? undefined : last,
+    shown: last,
     busy: answer.state === 'loading',
     onRetry: answer.state === 'failed' ? answer.onRetry : undefined,
   }

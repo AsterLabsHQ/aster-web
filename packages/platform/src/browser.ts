@@ -60,9 +60,19 @@ export function onFragment(change: () => void) {
 // The keys do what the button that names them does, so not while a dialog covers it.
 export function onSearchKeys(open: () => void) {
   function press(event: KeyboardEvent) {
-    const { key, ctrlKey, metaKey, altKey, shiftKey } = event
-    const meant = key.toLowerCase() === 'k' && ctrlKey !== metaKey
-    if (!meant || altKey || shiftKey || event.defaultPrevented) return
+    const { key, code, ctrlKey, metaKey, altKey, shiftKey } = event
+    // A keyboard without Latin letters has it at the same place.
+    const latin = /^[a-z]$/i.test(key)
+    const right = latin ? key.toLowerCase() === 'k' : code === 'KeyK'
+    if (
+      !right ||
+      ctrlKey === metaKey ||
+      event.isComposing ||
+      altKey ||
+      shiftKey ||
+      event.defaultPrevented
+    )
+      return
     // The browser would go to its own search.
     event.preventDefault()
     const button = document.querySelector('[aria-keyshortcuts~="Control+K"]')

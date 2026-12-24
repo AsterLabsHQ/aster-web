@@ -83,7 +83,12 @@
     "src/search.tsx": {
       "jsKiB": 40,
       "owners": ["domains/search"],
-      "entries": { "packages/ui": ["@base-ui/react/combobox"] }
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/autocomplete",
+          "@base-ui/react/combobox"
+        ]
+      }
     },
     "src/inbox.tsx": {
       "jsKiB": 15,

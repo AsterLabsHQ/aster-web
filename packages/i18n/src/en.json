@@ -575,6 +575,8 @@
   "searchShort": "No results. One or two characters only find titles that start with them.",
   "searchPartial": "There are more results. Write more to narrow them down.",
   "searchBusy": "Searching…",
+  "searchCount_one": "{{count, number}} result",
+  "searchCount_other": "{{count, number}} results",
   "searchFailed": "Couldn’t search",
   "inboxCount_one": "{{count, number}} unread",
   "inboxCount_other": "{{count, number}} unread"

@@ -12,6 +12,7 @@ import type { Found, FoundItem, SearchApi } from './api'
 import { lengthOf, titleRanges } from './match'
 import { useSearch } from './use-search'
 
+const mostText = 200
 type Lookup = {
   readonly api: SearchApi
   // `undefined`: nobody knows it yet.
@@ -36,10 +37,15 @@ export function GlobalSearch({
 }: GlobalSearchProps) {
   const t = useMessages()
   const [followed, setFollowed] = useState(false)
+  // It starts anew each time, also while it still fades out.
+  const [opening, setOpening] = useState(0)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open) setFollowed(false)
+    if (open) {
+      setFollowed(false)
+      setOpening(opening + 1)
+    }
   }
   return (
     <SearchDialog
@@ -50,6 +56,8 @@ export function GlobalSearch({
       page={followed ? page : undefined}
     >
       <Results
+        key={opening}
+        opening={opening}
         lookup={lookup}
         onFollow={() => {
           setFollowed(true)
@@ -61,16 +69,18 @@ export function GlobalSearch({
 }
 
 function Results({
+  opening,
   lookup: { api, projectName, linkToItem, linkToProject },
   onFollow,
 }: {
+  opening: number
   lookup: Lookup
   onFollow: () => void
 }) {
   const t = useMessages()
   const [query, setQuery] = useState('')
-  const text = query.trim()
-  const { shown, busy, onRetry } = useSearch(api, text)
+  const text = query.trim().slice(0, mostText)
+  const { shown, busy, onRetry } = useSearch(api, opening, text)
   const recent = shown?.query === ''
   function hit(
     found: Found,
@@ -115,6 +125,11 @@ function Results({
         }
       }
       note={note()}
+      summary={t('searchCount', {
+        count:
+          (shown?.result.items.length ?? 0) +
+          (shown?.result.projects.length ?? 0),
+      })}
       groups={[
         {
           label: recent ? t('searchRecent') : t('searchItems'),
