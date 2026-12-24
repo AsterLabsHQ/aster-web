@@ -608,6 +608,7 @@ const defaults = {
   resize: 'resize:both',
   'resize-none': 'resize:none',
   'items-end': 'align-items:flex-end',
+  'items-baseline': 'align-items:baseline',
   'col-start-1': 'grid-column-start:1',
   'row-start-1': 'grid-row-start:1',
   'whitespace-nowrap': 'white-space:nowrap',
@@ -833,6 +834,7 @@ function declaration(name, index, size) {
     return { css: 'translate:' + rem(3 * spacingPx) + ' 0' }
   if (name === 'translate-y-2')
     return { css: 'translate:0 ' + rem(2 * spacingPx) }
+  if (name === 'basis-48') return { css: 'flex-basis:' + rem(48 * spacingPx) }
   if (name === '-mx-4') return { css: 'margin-inline:' + rem(-4 * spacingPx) }
   const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
   if (dim) {
