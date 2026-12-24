@@ -20,7 +20,12 @@ import {
 } from '../record/definition'
 import { createRow } from '../record/row'
 import { historyName, recordReading, useRefusals } from '../record/use-record'
-import type { WorkItem, WorkItemChange, WorkItemRows } from '../types'
+import type {
+  WorkItem,
+  WorkItemChange,
+  WorkItemRefusal,
+  WorkItemRows,
+} from '../types'
 
 const windowSize = 100
 
@@ -97,12 +102,14 @@ export function useRecordList({
   type,
   question,
   opened,
+  readOnly,
 }: {
   api: RecordsApi
   projectId: string
   type: RecordType
   question: RecordQuestion
   opened: string | undefined
+  readOnly: boolean
 }) {
   const t = useMessages()
   const refusalText = useRefusals()
@@ -111,6 +118,8 @@ export function useRecordList({
   const [chains] = useState(
     () => new Map<string, ReturnType<typeof createRow>>(),
   )
+  // The rows that change at the moment. The session may drop them before it is their turn.
+  const [changing] = useState(() => new Map<string, RecordRow>())
   const [waiting, setWaiting] = useState<readonly WorkItemChange[]>([])
   const list = useWindows<RecordRow, RecordQuestion, RecordPart>({
     list: ['records', projectId, type.id],
@@ -122,14 +131,19 @@ export function useRecordList({
     place: api.locate,
   })
   const total = list.latest?.total ?? 0
+  function rowOf(id: string) {
+    return list.get(id) ?? changing.get(id)
+  }
   function shown(row: RecordRow): WorkItem {
+    const item = waiting
+      .filter(({ id }) => id === row.id)
+      .reduce(
+        (current, { patch }) => applyPatch(current, patch),
+        itemOf(row, type),
+      )
     return {
-      ...waiting
-        .filter(({ id }) => id === row.id)
-        .reduce(
-          (item, { patch }) => applyPatch(item, patch),
-          itemOf(row, type),
-        ),
+      ...item,
+      readOnly: readOnly || item.readOnly,
       type: type.isTask ? 'task' : 'requirement',
     }
   }
@@ -140,12 +154,17 @@ export function useRecordList({
   }
   // The request for a change, or why there is none.
   function editOf({ id, patch }: WorkItemChange): RecordEdit | string {
-    const row = list.get(id)
+    const row = rowOf(id)
     if (!row) return t('placeGone')
     const { status } = patch
-    const steps = type.workflow?.transitions ?? []
+    // An older item can follow another workflow, which only the server knows.
+    const steps =
+      row.hasNewWorkflowVersion === true
+        ? undefined
+        : type.workflow?.transitions
     if (
       status !== undefined &&
+      steps &&
       !steps.some(({ from, to }) => from === row.status && to === status)
     )
       return t('itemsNoStep', { title: row.title })
@@ -170,7 +189,9 @@ export function useRecordList({
   // The places in the order can be other ones now.
   function accept(changed: ReadonlyMap<string, (row: RecordRow) => RecordRow>) {
     void list.change((row) => changed.get(row.id)?.(row) ?? row)
-    for (const recordId of changed.keys()) {
+    for (const [recordId, update] of changed) {
+      const row = changing.get(recordId)
+      if (row) changing.set(recordId, update(row))
       const place = { projectId, recordId }
       void refreshAnswer(recordReading(api, place))
       void refreshAnswer({ kind: 'detail', name: historyName(place) })
@@ -196,7 +217,7 @@ export function useRecordList({
     }
     const result = await api.changeAll(
       projectId,
-      list.latest?.configRevision ?? 0,
+      list.newest()?.configRevision ?? 0,
       edits,
     )
     if (typeof result === 'string')
@@ -216,51 +237,68 @@ export function useRecordList({
     )
     return
   }
-  async function save(changes: readonly WorkItemChange[]) {
-    // An item that has the status already stays as it is.
-    const real = changes.filter(
-      ({ id, patch: { status, ...rest } }) =>
-        Object.keys(rest).length > 0 || status !== list.get(id)?.status,
-    )
-    if (real.length === 0) return
-    setWaiting((current) => [...current, ...real])
-    for (const { id } of real) chainOf(id).join(list.get(id)?.revision)
+  // An item that has the status already keeps it.
+  function realOf(changes: readonly WorkItemChange[]) {
+    return changes.flatMap(({ id, patch }) => {
+      const { status, ...rest } = patch
+      if (status === undefined || status !== rowOf(id)?.status)
+        return [{ id, patch }]
+      return Object.keys(rest).length > 0 ? [{ id, patch: rest }] : []
+    })
+  }
+  async function send(
+    changes: readonly WorkItemChange[],
+  ): Promise<string | WorkItemRefusal | undefined> {
+    const real = realOf(changes)
+    // Nothing is sent when the reason to refuse one of them is known here.
+    for (const one of real) {
+      const edit = editOf(one)
+      if (typeof edit === 'string') return edit
+    }
+    const saved: WorkItemChange[] = []
+    for (const group of real.length === 1 ? [real] : batches(real)) {
+      const [only] = group
+      const reason =
+        only && group.length === 1 ? await sendOne(only) : await sendAll(group)
+      if (reason !== undefined)
+        return saved.length > 0 ? { reason, saved } : reason
+      saved.push(...group)
+    }
+    return
+  }
+  async function save(
+    changes: readonly WorkItemChange[],
+    // The rows of a large selection, which the session does not keep for long.
+    rows: readonly RecordRow[] = [],
+  ) {
+    const read = new Map(rows.map((row) => [row.id, row]))
+    setWaiting((current) => [...current, ...changes])
+    for (const { id } of changes) {
+      const row = list.get(id) ?? read.get(id)
+      if (row && !changing.has(id)) changing.set(id, row)
+      chainOf(id).join(row?.revision)
+    }
     try {
-      return await enqueue(async () => {
-        // Nothing is sent when the reason to refuse one of them is known here.
-        for (const one of real) {
-          const edit = editOf(one)
-          if (typeof edit === 'string') return edit
-        }
-        for (const group of real.length === 1 ? [real] : batches(real)) {
-          const [only] = group
-          const refusal =
-            only && group.length === 1
-              ? await sendOne(only)
-              : await sendAll(group)
-          if (refusal !== undefined) return refusal
-        }
-        return
-      })
+      return await enqueue(() => send(changes))
     } finally {
-      for (const { id } of real) chainOf(id).leave()
-      setWaiting((current) => current.filter((one) => !real.includes(one)))
+      for (const { id } of changes)
+        if (chainOf(id).leave() === 0) changing.delete(id)
+      setWaiting((current) => current.filter((one) => !changes.includes(one)))
     }
   }
   async function chosen(selection: GridSelection) {
     if (selection.mode === 'some') {
       const ids = Array.from(selection.ids)
-      if (ids.every((id) => list.get(id))) return ids
+      const rows = ids.flatMap((id) => list.get(id) ?? [])
+      if (rows.length === ids.length) return rows
     }
     // The session does not have every row at hand.
     const all = await list.range(0, total)
-    return all
-      .map(({ id }) => id)
-      .filter((id) =>
-        selection.mode === 'some'
-          ? selection.ids.has(id)
-          : !selection.except.has(id),
-      )
+    return all.filter(({ id }) =>
+      selection.mode === 'some'
+        ? selection.ids.has(id)
+        : !selection.except.has(id),
+    )
   }
   const rows: WorkItemRows = {
     key: list.key,
@@ -294,9 +332,18 @@ export function useRecordList({
     onRetry: list.onRetry,
     refresh: list.refresh,
     save,
+    // Goes up when somebody changes the types of the project.
+    configRevision: list.latest?.configRevision,
     changeAll: async (
       selection: GridSelection,
       patch: WorkItemChange['patch'],
-    ) => save((await chosen(selection)).map((id) => ({ id, patch }))),
+    ) => {
+      const picked = await chosen(selection)
+      const refusal = await save(
+        picked.map(({ id }) => ({ id, patch })),
+        picked,
+      )
+      return typeof refusal === 'object' ? refusal.reason : refusal
+    },
   }
 }

@@ -88,16 +88,21 @@ export function useEditing({
   const { show } = useToast()
   const { labels, directory } = usePickerLabels()
   const [history] = useState(() => createHistory<GridCommit['cells']>())
-  function send(cells: GridCommit['cells']) {
-    return save(cells.map(savedField), changesOf(schema, cells))
+  // Resolves to the cells that the server took.
+  async function send(cells: GridCommit['cells']) {
+    const refused = await save(cells.map(savedField), changesOf(schema, cells))
+    return cells.filter(
+      ({ rowId, columnId }) =>
+        !refused.some(({ id, field }) => id === rowId && field === columnId),
+    )
   }
   function replay(direction: 'undo' | 'redo') {
-    return history.replay(
-      direction,
-      (cells) =>
-        cells.every((cell) => state(cell.rowId, cell.columnId) !== 'pending') &&
-        send(direction === 'undo' ? invertCells(cells) : cells),
-    )
+    return history.replay(direction, async (cells) => {
+      if (cells.some((cell) => state(cell.rowId, cell.columnId) === 'pending'))
+        return false
+      const wanted = direction === 'undo' ? invertCells(cells) : cells
+      return (await send(wanted)).length === wanted.length
+    })
   }
   const common = {
     clearLabel: labels.clear,
@@ -109,7 +114,8 @@ export function useEditing({
     canEdit: (row: WorkItem, columnId: string) =>
       row.readOnly !== true && !/[\r\n]/.test(textOf(row, columnId)),
     onCommit: async ({ cells }: GridCommit) => {
-      if (await send(cells)) history.record(cells)
+      const [first, ...others] = await send(cells)
+      if (first) history.record([first, ...others])
     },
     onSkip: ({ cells, outside, unreadable }: GridSkipped) => {
       show({
@@ -135,7 +141,7 @@ export function useEditing({
       header,
       error,
     }: GridCommitErrorContext<WorkItem>) =>
-      t('gridCommitError', { record: row.key, header, error }),
+      t('gridCommitError', { record: row.key || row.title, header, error }),
     editLabels: {
       options: { ...common, filterPlaceholder: labels.search },
       person: {

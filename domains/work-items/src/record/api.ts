@@ -103,7 +103,11 @@ export type RecordRow = Pick<
   | 'values'
   | 'assigneeIds'
   | 'revision'
-> & { readonly canEdit: boolean }
+> & {
+  readonly canEdit: boolean
+  // The workflow of its type is another one by now. It keeps its own.
+  readonly hasNewWorkflowVersion?: boolean
+}
 
 export type RecordCondition = {
   readonly fieldId: string

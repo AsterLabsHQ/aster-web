@@ -189,7 +189,9 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:frame|record|schedule|work)(?:\.|$)/.test(to) ||
+      (/^apps\/web\/src\/(?:frame|list|record|schedule|work)(?:\.|$)/.test(
+        to,
+      ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
         (owner !== 'view' && layer(to) === 'view'))
     )

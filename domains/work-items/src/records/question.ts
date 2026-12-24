@@ -9,6 +9,7 @@ import type {
   ViewSort,
 } from '@aster/view-query'
 import { rangeFields } from '../fields'
+import { mostText } from '../people/api'
 import type {
   RecordCondition,
   RecordFilter,
@@ -254,7 +255,7 @@ export function toQuestion(
   return {
     projectId,
     typeId: type.id,
-    search: text.trim(),
+    search: text.trim().slice(0, mostText),
     filter: filterOf(filter, type),
     sorts: sort.flatMap((one) => sortOf(one, type)),
   }

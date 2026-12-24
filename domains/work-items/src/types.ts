@@ -111,10 +111,7 @@ export type WorkItemPeople = {
   ) => Promise<ReadonlyMap<string, PersonChoice>>
 }
 
-type FieldAbilities = Pick<
-  ViewField,
-  'filterable' | 'sortable' | 'groupable'
->
+type FieldAbilities = Pick<ViewField, 'filterable' | 'sortable' | 'groupable'>
 
 export type WorkItemSchema = {
   readonly statuses: readonly WorkItemStatus[]
@@ -244,6 +241,12 @@ export type WorkItemDetail = {
 export type WorkItemView = 'table' | 'gantt' | 'board'
 
 // Everything that the page shows and changes. The caller owns the data.
+// The server took some of the changes before it refused the next ones.
+export type WorkItemRefusal = {
+  readonly reason: string
+  readonly saved: readonly WorkItemChange[]
+}
+
 export type WorkItemsSource = {
   readonly locale: 'en' | 'zh-CN'
   readonly today: CalendarDate
@@ -254,13 +257,15 @@ export type WorkItemsSource = {
   readonly query: ViewQuery
   readonly onQueryChange: (query: ViewQuery) => void
   readonly busy: boolean
+  // Some rows are missing or old. The ones that came stay.
+  readonly onRetry?: (() => void) | undefined
   readonly rows: WorkItemRows
   // Without it there is no board to show.
   readonly board?: WorkItemBoard | undefined
   // Resolves to the reason when the server refuses. The caller restores the old values.
   readonly onChange: (
     changes: readonly WorkItemChange[],
-  ) => Promise<string | undefined>
+  ) => Promise<string | WorkItemRefusal | undefined>
   // A selection of all rows holds for the answered query. Only the server knows every item in it.
   readonly onBulkChange?:
     | ((

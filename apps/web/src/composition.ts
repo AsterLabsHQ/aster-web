@@ -144,7 +144,11 @@ function createSpacesApi(
   }
 }
 
-const incomplete = new Set(['required_field', 'transition_required_field'])
+const incomplete = new Set([
+  'required_field',
+  'transition_required_field',
+  'detail_form_required_field',
+])
 // The reason of the server for one of several items.
 function itemRefusal(code: string): RecordRefusal {
   if (incomplete.has(code)) return 'incomplete'
@@ -155,6 +159,8 @@ function itemRefusal(code: string): RecordRefusal {
     case 'not_found':
       return 'gone'
     case 'forbidden':
+    case 'field_write_forbidden':
+    case 'record_lifecycle_topology_authority_required':
       return 'forbidden'
     default:
       return 'invalid'
@@ -253,7 +259,14 @@ function createRecordsApi(
           : [{ id, revision, status: change.status }],
       )
       // The server moves items on their own, apart from all other changes.
-      if (moved.length > 0 && moved.length < edits.length) return 'invalid'
+      if (
+        moved.length > 0 &&
+        edits.some(
+          ({ change: { status, ...rest } }) =>
+            status === undefined || Object.keys(rest).length > 0,
+        )
+      )
+        return 'invalid'
       const answer = await settled(
         moved.length > 0
           ? api.moveRecords(projectId, newKey(), { ...batch, items: moved })
@@ -266,7 +279,10 @@ function createRecordsApi(
             }),
       )
       if (typeof answer === 'string') return answer
-      return answer.changed ?? itemRefusal(answer.refused[0] ?? '')
+      if (answer.changed) return answer.changed
+      const [first = 'invalid', ...others] = answer.refused.map(itemRefusal)
+      // What the list shows is old, which matters more than any other reason.
+      return others.find((one) => one === 'stale' || one === 'gone') ?? first
     },
     listHistory: (place, cursor, signal) =>
       guard(api.listHistory(place, cursor, signal)),

@@ -24,18 +24,19 @@ type WorkItemsPageProps = {
 
 `source` holds everything that the page shows and changes:
 
-| Part                             | Meaning                                                                                                          |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                   |
-| `schema`                         | Statuses, [fields](#fields), roles, people and the name of the type. `done` marks the statuses that end an item. |
-| `view`, `onViewChange`           | The shown view                                                                                                   |
-| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                     |
-| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                         |
-| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself              |
-| `onChange(changes)`              | Saves fields of one or more items. It resolves to the reason when the server refuses, otherwise to `undefined`   |
-| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                         |
-| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                              |
-| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.            |
+| Part                             | Meaning                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                                                                                        |
+| `schema`                         | Statuses, [fields](#fields), roles, people and the name of the type. `done` marks the statuses that end an item.                                                                      |
+| `view`, `onViewChange`           | The shown view                                                                                                                                                                        |
+| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                                                                                          |
+| `onRetry`                        | Set when some rows are missing or old after a failure. The toolbar offers another try.                                                                                                |
+| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                                                                                              |
+| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself                                                                                   |
+| `onChange(changes)`              | Saves fields of one or more items. It resolves to `undefined`, or to the reason when the server refuses. If the server took a part of a large change before, `saved` names that part. |
+| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                                                                                              |
+| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                                                                                                   |
+| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.                                                                                 |
 
 Without `board` the page has no board, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
 
@@ -119,9 +120,11 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A new question** leaves the old rows on the screen until its first window is here. Then the table starts at the top.
 - **The query goes to the server.** `records/question.ts` puts it into the words of the public API. An item without a value differs from every value, so "is not" also finds the empty ones. A condition of a field that is gone drops out.
 - **A cell saves like a field on the page of one item:** one after the other, with the revision of the row. The new value shows at once. After the answer the windows in view are read again, because the item can have another place now. A text with several lines is only read here, because a cell has one line.
-- **Several items change together.** A paste, a fill or an action on a selection is one request, and the server changes all of its items or none. One request holds up to 500 items, or 50 items that get another status, so a larger change goes in several. Nothing is sent when the page already knows that one of the items has to be refused.
-- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer, and closing it goes back.
-- **When an answer fails,** a message stands in place of the rows and offers another try. Rows that are there stay.
+- **Several items change together.** A paste, a fill or an action on a selection is one request, and the server changes all of its items or none. One request holds up to 500 items, or 50 items that get another status, so a larger change goes in several. If one of these is refused, the ones before it stay, and only the refused cells show the reason. Nothing is sent when the page already knows that one of the items has to be refused.
+- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer, and closing it goes back. If the address was opened directly, closing stays on the list.
+- **When the first answer fails,** a message stands in place of the rows and offers another try. Later the rows stay, and the toolbar offers the try.
+- **A viewer** sees no editors and no actions for a selection. The same is true for a single item that the person may not change.
+- **When somebody changes the types of the project,** the next answer has a newer version of them, and the page reads the project again.
 
 ## The schedule of the people
 

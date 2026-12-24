@@ -192,4 +192,8 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof createShell>
   }
+  interface HistoryState {
+    // The entry before this one is the list without an item.
+    listBehind?: boolean
+  }
 }

@@ -289,7 +289,10 @@ export function useColumns({
   }
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => options(statuses, [row.status]),
-    edit: { kind: 'options', choices: statuses, value: (row) => row.status },
+    // One status alone is no choice.
+    ...(statuses.length > 1 && {
+      edit: { kind: 'options', choices: statuses, value: (row) => row.status },
+    }),
   })
   const rest = fields.flatMap((field) => {
     const { id, name, type, readOnly } = field

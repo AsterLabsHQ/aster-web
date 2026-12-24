@@ -7,13 +7,14 @@ import {
 } from '@aster/platform/browser'
 
 const id = z.string().check(z.regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/))
-const drawer = z.strictObject({ record: z.optional(id) })
+const recordId = z.optional(z.uuidv7())
+const drawer = z.strictObject({ record: recordId })
 const place = z.strictObject({
   spaceId: z.optional(id),
   projectId: z.optional(id),
   moduleId: z.optional(id),
   viewId: z.optional(id),
-  recordId: z.optional(z.uuidv7()),
+  recordId,
 })
 const empty = z.strictObject({})
 export const validateDrawer = (value: unknown) => drawer.parse(value)

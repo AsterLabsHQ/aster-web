@@ -19,20 +19,27 @@ export type Window<Item> = {
 // The most windows that stay at hand while a person scrolls far.
 const mostKept = 20
 
+// How many windows are read at once when a person chooses many items.
+const mostAtOnce = 6
+
 // The windows that hold the rows from `start` to `end`. Half a window more on either side
-// is there before somebody scrolls to it.
+// is there before somebody scrolls to it. Behind the last item there is nothing to read.
 export function windowsAround(
   start: number,
   end: number,
   size: number,
+  total: number,
 ): readonly number[] {
-  const first = Math.max(0, Math.floor((start - size / 2) / size))
-  const last = Math.max(first, Math.floor((end + size / 2) / size))
+  const most = Math.max(0, Math.ceil(total / size) - 1)
+  const first = Math.min(
+    most,
+    Math.max(0, Math.floor((start - size / 2) / size)),
+  )
+  const last = Math.min(
+    most,
+    Math.max(first, Math.floor((end + size / 2) / size)),
+  )
   return Array.from({ length: last - first + 1 }, (_, index) => first + index)
-}
-
-function sameList(a: readonly number[], b: readonly number[]) {
-  return a.length === b.length && a.every((one, index) => one === b.at(index))
 }
 
 // Changes the items that the session keeps of a list, and reads them again. An answer on
@@ -44,18 +51,26 @@ export function changeKept<Item>(
 ) {
   void client.cancelQueries({ queryKey: all })
   if (update)
-    client.setQueriesData<Window<Item>>(
-      { queryKey: windows },
-      (kept) => kept && { ...kept, items: kept.items.map(update) },
-    )
+    client.setQueriesData<Window<Item>>({ queryKey: windows }, (kept) => {
+      const items = kept?.items.map(update)
+      // A window without the item is as old as before.
+      return items?.some((item, index) => item !== kept?.items.at(index)) ===
+        true
+        ? kept && { ...kept, items }
+        : undefined
+    })
   return client.invalidateQueries({ queryKey: all })
 }
 
 type Shown<Question> = {
   readonly key: string
   readonly question: Question
-  // What a person can see of it.
-  readonly view: readonly number[]
+  // The rows that a person can see.
+  readonly start: number
+  readonly end: number
+  // How many items there were in the newest answer.
+  readonly total: number
+  // The windows from before that stay at hand.
   readonly kept: readonly number[]
 }
 
@@ -105,20 +120,38 @@ export function useWindows<
     }
   }
   const key = hashKey([question])
-  const first = useQuery(part(question, 0))
   const [shown, setShown] = useState<Shown<Question>>()
-  if (first.data && shown?.key !== key)
-    setShown({ key, question, view: [0], kept: [0] })
+  const answered = shown?.key === key
+  const first = useQuery({ ...part(question, 0), enabled: !answered })
+  if (first.data && !answered)
+    setShown({
+      key,
+      question,
+      start: 0,
+      end: 0,
+      total: first.data.total,
+      kept: [],
+    })
+  const view = shown
+    ? windowsAround(shown.start, shown.end, size, shown.total)
+    : []
+  const indices = [
+    ...view,
+    ...(shown?.kept.filter((index) => !view.includes(index)) ?? []),
+  ].slice(0, Math.max(mostKept, view.length))
   const parts = useQueries({
     queries: shown
-      ? shown.kept.map((index) => ({
+      ? indices.map((index) => ({
           ...part(shown.question, index),
-          enabled: shown.view.includes(index),
+          enabled: view.includes(index),
+          // The first window was read just now.
+          refetchOnMount: ({ state }: { state: { isInvalidated: boolean } }) =>
+            state.isInvalidated,
         }))
       : [],
   })
   const held = new Map(
-    shown?.kept.map((index, at) => [index, parts.at(at)?.data] as const),
+    indices.map((index, at) => [index, parts.at(at)?.data] as const),
   )
   function find(id: string) {
     for (const [index, window] of held) {
@@ -136,6 +169,8 @@ export function useWindows<
         : null,
     enabled: shown !== undefined && opened !== undefined && near === undefined,
     staleTime: 0,
+    // The place from an earlier visit can be another one now.
+    gcTime: 0,
   })
   const newest = parts.reduce<(typeof parts)[number] | undefined>(
     (latest, one) =>
@@ -144,7 +179,13 @@ export function useWindows<
         : latest,
     undefined,
   )
-  const failed = [first, ...parts].filter(({ status }) => status === 'error')
+  const total = newest?.data?.total
+  if (shown && total !== undefined && total !== shown.total)
+    setShown({ ...shown, total })
+  const failed = [
+    ...(answered ? [] : [first]),
+    ...parts.slice(0, view.length),
+  ].filter(({ status }) => status === 'error')
   // An answer that was dropped is asked for again.
   async function load(of: Question, index: number): Promise<Answer> {
     try {
@@ -162,7 +203,7 @@ export function useWindows<
     shown: shown?.question,
     key: shown?.key ?? key,
     // Another answer is on its way.
-    busy: shown !== undefined && shown.key !== key && first.isFetching,
+    busy: shown !== undefined && !answered && first.isFetching,
     // The newest window. Every one says what holds for the whole answer.
     latest: newest?.data,
     // Goes up with every answer.
@@ -179,30 +220,43 @@ export function useWindows<
           }
         : undefined,
     onRangeChange: (start: number, end: number) => {
-      const view = windowsAround(start, end, size)
       setShown((current) => {
-        if (!current || sameList(current.view, view)) return current
+        if (!current || (current.start === start && current.end === end))
+          return current
+        const { question: of, total: known } = current
+        const before = windowsAround(current.start, current.end, size, known)
+        // A window that is still on its way is dropped, so it holds up no other one.
         const kept = [
-          ...view,
-          ...current.kept.filter((index) => !view.includes(index)),
-        ].slice(0, Math.max(mostKept, view.length))
-        return { ...current, view, kept }
+          ...before,
+          ...current.kept.filter((index) => !before.includes(index)),
+        ].filter(
+          (index) =>
+            client.getQueryData([...keys.windows, of, index]) !== undefined,
+        )
+        return { ...current, start, end, kept: kept.slice(0, mostKept) }
       })
     },
     // The items from `start` to before `end`, also the ones that nobody has seen.
     range: async (start: number, end: number) => {
       if (!shown || end <= start) return []
       const from = Math.floor(start / size)
-      const windows = await Promise.all(
-        Array.from(
-          { length: Math.floor((end - 1) / size) - from + 1 },
-          (_, index) => load(shown.question, from + index),
-        ),
-      )
-      const offset = from * size
-      return windows
-        .flatMap(({ items }) => items)
-        .slice(start - offset, end - offset)
+      const count = Math.floor((end - 1) / size) - from + 1
+      const windows: Answer[] = []
+      while (windows.length < count) {
+        const next = from + windows.length
+        windows.push(
+          ...(await Promise.all(
+            Array.from(
+              { length: Math.min(mostAtOnce, count - windows.length) },
+              (_, index) => load(shown.question, next + index),
+            ),
+          )),
+        )
+      }
+      return windows.flatMap(({ items }, index) => {
+        const offset = (from + index) * size
+        return items.slice(Math.max(0, start - offset), end - offset)
+      })
     },
     // The item as the session has it at this moment.
     get: (id: string) => {
@@ -214,6 +268,14 @@ export function useWindows<
       }
       return
     },
+    // The newest window as the session has it at this moment.
+    newest: () =>
+      client
+        .getQueryCache()
+        .findAll({ queryKey: keys.windows })
+        .toSorted((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+        .map(({ queryKey }) => client.getQueryData<Answer>(queryKey))
+        .find((window) => window !== undefined),
     change: (update: (item: Item) => Item) => changeKept(client, keys, update),
     refresh: () => changeKept<Item>(client, keys, undefined),
   }

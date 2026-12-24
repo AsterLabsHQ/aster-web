@@ -277,8 +277,10 @@
   "apps/web/src/frame.tsx": {
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
+    "ARCH-LOADER import(\"./list\")": "^import(\"./composition\")",
     "ARCH-HEAVY import type {A} from \"./record\"": [
       "^import {A} from \"./record\"",
+      "^import {A} from \"./list\"",
       "^import {A} from \"@aster/work-items\"",
       "^import type {A} from \"@aster/work-items\""
     ]

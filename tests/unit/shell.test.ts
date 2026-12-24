@@ -11,6 +11,7 @@ import {
   validAddress,
   validPlace,
 } from '../../apps/web/src/policy'
+import { recordId } from '../browser/records'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -18,7 +19,11 @@ afterEach(() => {
 })
 
 it('limits the initial URL to the route-specific allowlist', () => {
-  const valid = { pathname: '/s/a/p/b/v/c', search: '?record=001', hash: '' }
+  const valid = {
+    pathname: '/s/a/p/b/v/c',
+    search: '?record=' + recordId,
+    hash: '',
+  }
   expect(validAddress(valid)).toBe(true)
   expect(validAddress({ ...valid, pathname: '/s/a/p/b/m/c' })).toBe(true)
   expect(validAddress({ ...valid, pathname: '/' })).toBe(false)
@@ -42,10 +47,13 @@ it('reads the token only from an exact invitation link', () => {
 })
 
 it('accepts only opaque drawer keys and valid route identifiers', () => {
-  expect(validateDrawer(parseSearch('?record=001'))).toEqual({ record: '001' })
+  expect(validateDrawer(parseSearch('?record=' + recordId))).toEqual({
+    record: recordId,
+  })
   expect(validateEmpty(parseSearch(''))).toEqual({})
   for (const raw of [
-    '?record=a&record=b',
+    '?record=001',
+    `?record=${recordId}&record=${recordId}`,
     '?record=',
     '?ticket=x',
     '?record=%2Fsecret',

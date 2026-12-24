@@ -153,6 +153,7 @@ const recordType: z.ZodMiniType<
 })
 const workspace = z.object({
   project,
+  configRevision: z.exactOptional(z.int()),
   role: z.enum(['admin', 'editor', 'viewer']),
   types: z.array(recordType),
   modules: z.array(module),
@@ -216,6 +217,7 @@ const recordRow: z.ZodMiniType<
     | 'values'
     | 'assigneeIds'
     | 'canEdit'
+    | 'hasNewWorkflowVersion'
     | 'revision'
   >
 > = z.object({
@@ -227,6 +229,7 @@ const recordRow: z.ZodMiniType<
   values: z.record(id, fieldValue),
   assigneeIds: z.array(id),
   canEdit: z.boolean(),
+  hasNewWorkflowVersion: z.exactOptional(z.boolean()),
   revision: recordRevision,
 })
 const recordPage = z.object({
@@ -507,6 +510,7 @@ const batchPreview = z.object({
     z.object({
       allowed: z.boolean(),
       code: z.exactOptional(z.string()),
+      fieldErrors: z.exactOptional(z.array(z.object({ code: z.string() }))),
     }),
   ),
 })
@@ -588,7 +592,11 @@ const conflicts = { stale_revision: 'diff' } as const
 const together = (action: string, schema: z.ZodMiniType): Operation => ({
   ...send('POST', batchPath + action, schema),
   preconditions: ['expectedConfigRevision'],
-  conflicts,
+  conflicts: {
+    ...conflicts,
+    stale_config_revision: 'diff',
+    invalid_record_batch_preview: 'diff',
+  },
 })
 const registry = new Map<keyof operations, Operation>([
   ['getMemberSession', read(session)],
@@ -718,8 +726,8 @@ export function createApi() {
     const { previewHash, items } = batchPreview.parse(checked.value)
     if (previewHash === undefined)
       return {
-        refused: items.flatMap(({ allowed, code }) =>
-          allowed ? [] : [code ?? 'refused'],
+        refused: items.flatMap(({ allowed, code, fieldErrors }) =>
+          allowed ? [] : [code ?? fieldErrors?.at(0)?.code ?? 'refused'],
         ),
       }
     const { value } = await request(apply, {

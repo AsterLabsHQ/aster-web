@@ -117,6 +117,16 @@ async function edits(page: Page) {
   await expect(effort).toHaveText('40')
   await expect(page.getByText(/Somebody else/).first()).toBeVisible()
   expect(state.changes).toHaveLength(2)
+
+  // Nobody may change the third item, and a cell of one line would lose the breaks of the
+  // text in the second one.
+  for (const [name, column] of [
+    [story(3), 'Effort'],
+    [story(2), 'Goal'],
+  ] as const) {
+    await (await cell(page, name, column)).dblclick()
+    await expect(field).toHaveCount(0)
+  }
 }
 
 // Several items change with one request, or none of them does.
@@ -174,6 +184,21 @@ async function opens(page: Page) {
   await page.goto(address + '?record=' + far.id, { waitUntil: 'commit' })
   await expect(row(page, story(201))).toHaveCount(1, { timeout: 20_000 })
   expect(state.questions.map(({ positionOf }) => positionOf)).toContain(far.id)
+  // Nothing lies behind it, so closing stays with the list.
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(address)
+  await expect(row(page, story(201))).toHaveCount(1)
+  // The way over the page of the item leads back to the open drawer, and out of it.
+  await button(table(page), story(201)).click()
+  const other = page.getByRole('dialog', { name: far.title })
+  await button(other, 'Open the full page').click()
+  await expect(page).toHaveURL('/s/design/p/apollo/r/' + far.id)
+  await page.goBack()
+  await expect(page).toHaveURL(address + '?record=' + far.id)
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(address)
+  await page.goForward()
+  await expect(page).toHaveURL(address + '?record=' + far.id)
 }
 
 async function fails(page: Page) {
@@ -187,12 +212,37 @@ async function fails(page: Page) {
   state.failing = false
   await button(main, 'Try again').click()
   await expect(row(page, story(1))).toHaveCount(1)
+  // The rows that are there stay when the next answer does not come.
+  state.failing = true
+  await button(page, 'Search work items').click()
+  await page.getByRole('searchbox').fill('number 240')
+  const again = button(page, 'Couldn’t load more. Try again')
+  await expect(again).toBeVisible()
+  await expect(row(page, story(1))).toHaveCount(1)
+  state.failing = false
+  await again.click()
+  await expect(row(page, story(240))).toHaveCount(1)
+  await expect(row(page, story(1))).toHaveCount(0)
+  await expect(again).toHaveCount(0)
+
+  await page.goto('/s/design/p/apollo/m/nowhere', { waitUntil: 'commit' })
+  await expect(page).toHaveTitle('This page isn’t available', {
+    timeout: 20_000,
+  })
 }
 
 async function reads(page: Page) {
   const { state } = await open(page, 'viewer')
-  await (await cell(page, story(1), 'Status')).dblclick()
-  await expect(table(page).getByRole('combobox')).toHaveCount(0)
+  await page.setViewportSize({ width: 2400, height: 900 })
+  // The list of the choices lies beside the table.
+  const editor = page.getByRole('combobox').or(table(page).getByRole('textbox'))
+  for (const column of ['Status', 'Effort']) {
+    await (await cell(page, story(1), column)).dblclick()
+    await expect(editor).toHaveCount(0)
+  }
+  await row(page, story(1)).getByRole('rowheader').focus()
+  await page.keyboard.press('F2')
+  await expect(editor).toHaveCount(0)
   expect(state.changes).toEqual([])
 }
 

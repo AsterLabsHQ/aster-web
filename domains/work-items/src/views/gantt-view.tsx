@@ -132,6 +132,7 @@ export default function GanttView({ context: props }: ViewProps) {
       const editable =
         planned !== undefined &&
         planned.readOnly !== true &&
+        found.row.readOnly !== true &&
         props.saves.state(id, planned.id) !== 'pending'
       return editable
         ? {

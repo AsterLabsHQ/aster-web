@@ -244,19 +244,28 @@ it('changes several items together or none of them', async () => {
   await current.verify()
   const edit = { recordId: id, revision, change: { title: 'New' } }
   const move = { recordId: id, revision, change: { status: 'doing' } }
-  const change = (edits: (typeof edit | typeof move)[]) =>
-    api.records.changeAll('apollo', 1, edits)
+  const change = (
+    edits: {
+      recordId: string
+      revision: string
+      change: { title?: string; status?: string }
+    }[],
+  ) => api.records.changeAll('apollo', 1, edits)
   expect(await change([edit])).toEqual(done.items)
   expect(await change([move])).toEqual(done.items)
   expect(sent.splice(0)).toEqual(['check', 'change', 'check move', 'move'])
   // One request holds only one of the two.
+  const both = { ...edit, change: { title: 'New', status: 'doing' } }
   expect(await change([edit, move])).toBe('invalid')
+  expect(await change([both])).toBe('invalid')
   expect(sent).toEqual([])
   for (const [code, refusal] of [
     ['stale_revision', 'stale'],
     ['record_archived', 'gone'],
     ['forbidden', 'forbidden'],
+    ['record_lifecycle_topology_authority_required', 'forbidden'],
     ['transition_required_field', 'incomplete'],
+    ['detail_form_required_field', 'incomplete'],
     ['invalid_value', 'invalid'],
   ] as const) {
     answers[batch + 'update:preview'] = answer('check', {
@@ -264,6 +273,16 @@ it('changes several items together or none of them', async () => {
     })
     expect(await change([edit]), code).toBe(refusal)
   }
+  // The reason can lie in a field alone, and an old list matters more than any other one.
+  const refuse = (...items: object[]) => {
+    answers[batch + 'update:preview'] = answer('check', {
+      items: items.map((item) => ({ allowed: false, ...item })),
+    })
+  }
+  refuse({ fieldErrors: [{ code: 'field_write_forbidden' }] })
+  expect(await change([edit])).toBe('forbidden')
+  refuse({ code: 'invalid_value' }, { code: 'stale_revision' })
+  expect(await change([edit, edit])).toBe('stale')
   // A refused check sends no change.
   expect(new Set(sent)).toEqual(new Set(['check']))
 })

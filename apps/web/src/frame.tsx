@@ -18,6 +18,7 @@ import {
 } from '@aster/ui'
 import {
   Outlet,
+  useLocation,
   useMatch,
   useNavigate,
   useParams,
@@ -353,23 +354,31 @@ export function List(): ReactNode {
   const { record } = useSearch({ from: module })
   const navigate = useNavigate({ from: '/s/$spaceId/p/$projectId/m/$moduleId' })
   const { history } = useRouter()
-  // The list without an item is the entry before the one that is shown.
-  const [behind, setBehind] = useState(false)
+  const behind = useLocation({ select: ({ state }) => state.listBehind })
+  // Going back takes a moment. A second press must not go back twice.
+  const [leaving, setLeaving] = useState(false)
+  if (leaving && record === undefined) setLeaving(false)
   function open(next: string | undefined) {
-    if (next === undefined && behind) {
-      history.back()
+    if (next === undefined && behind === true) {
+      if (!leaving) history.back()
+      setLeaving(true)
       return
     }
-    if (record === undefined) setBehind(true)
     void navigate({
       search: next === undefined ? {} : { record: next },
       // Going back leaves the drawer at once, however many items it showed.
       replace: record !== undefined,
+      state: {
+        listBehind:
+          next !== undefined && (record === undefined || behind === true),
+      },
     })
   }
   return (
     <Suspense fallback={<PlaceLoading />}>
       <ListRoute
+        // Two projects can have a module with the same ID.
+        key={projectId}
         places={places}
         api={api}
         me={me}

@@ -257,7 +257,10 @@ export function ViewToolbar({
         icon: 'ArrowUpDown',
       }}
       group={
-        group > 0 || fields.some(({ groupable }) => groupable)
+        group > 0 ||
+        fields.some(({ groupable }) => groupable) ||
+        // Its panel stays with the button that opened it.
+        active?.kind === 'group'
           ? {
               label: order.group,
               accessibleLabel: group ? order.groupingCount(group) : order.group,

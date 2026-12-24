@@ -131,6 +131,18 @@ export function ItemViews({
               dates={{ ...dates, today, calendar }}
               maxConditions={20}
               busy={source.busy}
+              trailing={
+                source.onRetry && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="RefreshCw"
+                    onClick={source.onRetry}
+                  >
+                    {t('recordEarlierFailed')}
+                  </Button>
+                )
+              }
             />
           }
         >

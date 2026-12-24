@@ -95,6 +95,9 @@ it('drops an answer that is older than the change of a list', async () => {
   const queryKey = [...windows, 0]
   const old = { items: [{ id: 'a', title: 'old' }], total: 1 }
   client.setQueryData<Window<Item>>(queryKey, old)
+  // A window without the item does not become newer than it is.
+  const other = { items: [{ id: 'b', title: 'other' }], total: 1 }
+  client.setQueryData<Window<Item>>([...windows, 1], other, { updatedAt: 7 })
   // A place in the list is no window.
   client.setQueryData([...all, 'place'], 4)
   const answers: ((window: Window<Item>) => void)[] = []
@@ -105,15 +108,18 @@ it('drops an answer that is older than the change of a list', async () => {
         answers.push(resolve)
       }),
   })
-  void changeKept<Item>(client, { all, windows }, (item) => ({
-    ...item,
-    title: 'new',
-  }))
+  void changeKept<Item>(client, { all, windows }, (item) =>
+    item.id === 'a' ? { ...item, title: 'new' } : item,
+  )
   answers[0]?.(old)
   await reading.catch(() => undefined)
   expect(client.getQueryData(queryKey)).toEqual({
     items: [{ id: 'a', title: 'new' }],
     total: 1,
+  })
+  expect(client.getQueryState([...windows, 1])).toMatchObject({
+    data: other,
+    dataUpdatedAt: 7,
   })
   expect(client.getQueryData([...all, 'place'])).toBe(4)
   expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true)

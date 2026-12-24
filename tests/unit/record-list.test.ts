@@ -47,10 +47,15 @@ function filterOf(...items: FilterCondition[]) {
 }
 
 test('windows cover what is visible and half a window around it', () => {
-  expect(windowsAround(0, 20, 100)).toEqual([0])
-  expect(windowsAround(0, 60, 100)).toEqual([0, 1])
-  expect(windowsAround(240, 262, 100)).toEqual([1, 2, 3])
-  expect(windowsAround(260, 270, 100)).toEqual([2, 3])
+  expect(windowsAround(0, 20, 100, 1000)).toEqual([0])
+  expect(windowsAround(0, 60, 100, 1000)).toEqual([0, 1])
+  expect(windowsAround(240, 262, 100, 1000)).toEqual([1, 2, 3])
+  expect(windowsAround(260, 270, 100, 1000)).toEqual([2, 3])
+  // Behind the last item there is nothing to read, also after the list became shorter.
+  expect(windowsAround(0, 60, 100, 60)).toEqual([0])
+  expect(windowsAround(240, 262, 100, 300)).toEqual([1, 2])
+  expect(windowsAround(940, 960, 100, 101)).toEqual([1])
+  expect(windowsAround(0, 0, 100, 0)).toEqual([0])
 })
 
 test('a query without conditions asks for everything', () => {
@@ -84,6 +89,9 @@ test('a query without conditions asks for everything', () => {
       { fieldId: 'plan', direction: 'asc' },
     ],
   })
+  // The server takes no longer text.
+  const long = toQuestion('apollo', type, query({ text: 'a'.repeat(300) }))
+  expect(long.search).toHaveLength(200)
 })
 
 test('an item without a value differs from every value', () => {

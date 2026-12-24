@@ -2,7 +2,13 @@ import { useLocale, useMessages } from '@aster/i18n'
 import { useAnswer } from '@aster/platform'
 import { EmptyState, isWeekend, PlaceSkeleton, useListFocus } from '@aster/ui'
 import type { ViewQuery } from '@aster/view-query'
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { ItemViews } from '../item-views'
 import { currentDay } from '../moments'
 import type { RecordsApi, RecordType } from '../record/api'
@@ -18,6 +24,10 @@ export type RecordListPageProps = {
   readonly api: RecordsApi
   readonly projectId: string
   readonly type: RecordType
+  // The version of the project's types that `type` belongs to.
+  readonly configRevision: number | undefined
+  // The list already knows a newer one.
+  readonly onOutdated: () => void
   // This person may not change anything in the project.
   readonly readOnly: boolean
   // The member who is signed in.
@@ -45,6 +55,8 @@ export function RecordListPage({
   api,
   projectId,
   type,
+  configRevision = Infinity,
+  onOutdated,
   readOnly,
   me,
   title,
@@ -81,7 +93,13 @@ export function RecordListPage({
     type,
     question: toQuestion(projectId, type, query),
     opened,
+    readOnly,
   })
+  const outdated = (list.configRevision ?? 0) > configRevision
+  const tellOutdated = useEffectEvent(onOutdated)
+  useEffect(() => {
+    if (outdated) tellOutdated()
+  }, [outdated])
   const saves = useSaves(list.save)
   const schema: WorkItemSchema = {
     ...describeType(
@@ -101,17 +119,23 @@ export function RecordListPage({
       groupable: false,
     }),
   }
-  const failed = members.state === 'failed' ? members.onRetry : list.onRetry
+  const failed = [
+    members.state === 'failed' ? members.onRetry : undefined,
+    list.onRetry,
+  ].filter((retry) => retry !== undefined)
+  function retry() {
+    for (const again of failed) again()
+  }
   const ready = list.answered && members.state === 'ready'
   function notice() {
     if (ready) return undefined
-    return failed ? (
+    return failed.length > 0 ? (
       <EmptyState
         level={2}
         icon="CircleAlert"
         title={t('itemsLoadFailed')}
         description={t('invitationFailedDetail')}
-        action={{ label: t('drawerRetry'), onClick: failed }}
+        action={{ label: t('drawerRetry'), onClick: retry }}
       />
     ) : (
       <PlaceSkeleton label={t('itemsLoading')} />
@@ -133,6 +157,7 @@ export function RecordListPage({
           query,
           onQueryChange: setQuery,
           busy: list.busy,
+          onRetry: ready ? list.onRetry : undefined,
           rows: list.rows,
           onBulkChange: readOnly ? undefined : list.changeAll,
         }}

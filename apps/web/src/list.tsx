@@ -1,8 +1,13 @@
 import { EmptyState, PageHeader } from '@aster/ui'
 import { useMessages } from '@aster/i18n'
-import { ProjectGate, moduleIcon, type Workspace } from '@aster/spaces'
+import {
+  ProjectGate,
+  moduleIcon,
+  useWorkspaceRefresh,
+  type Workspace,
+} from '@aster/spaces'
 import { RecordListPage, type RecordType } from '@aster/work-items'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { part } from './part'
 import type { Surroundings } from './work'
 
@@ -57,8 +62,35 @@ export function ListRoute({
   )
 }
 
+function MissingModule({
+  places: { sidebarButton, onTitle, links },
+  spaceId,
+  projectId,
+}: Pick<ListProps, 'places' | 'spaceId' | 'projectId'>) {
+  const t = useMessages()
+  const title = t('placeGone')
+  useLayoutEffect(() => {
+    onTitle(title)
+  }, [onTitle, title])
+  return (
+    <>
+      <PageHeader title={title} sidebarButton={sidebarButton} />
+      <EmptyState
+        level={2}
+        icon="CircleHelp"
+        title={title}
+        description={t('placeGoneDetail')}
+        action={{
+          label: t('recordProject'),
+          onClick: links.project(spaceId, projectId).onFollow,
+        }}
+      />
+    </>
+  )
+}
+
 function ModuleItems({
-  workspace: { role, types, modules },
+  workspace: { configRevision, role, types, modules },
   places,
   api,
   me,
@@ -68,33 +100,22 @@ function ModuleItems({
   opened,
   onOpen,
 }: ListProps & { workspace: Workspace<RecordType> }) {
-  const t = useMessages()
+  const refresh = useWorkspaceRefresh(projectId)
   const module = modules.find(({ id }) => id === moduleId)
   const type = types.find(({ id }) => id === module?.typeId)
   if (!module || !type)
     return (
-      <>
-        <PageHeader
-          title={t('placeGone')}
-          sidebarButton={places.sidebarButton}
-        />
-        <EmptyState
-          level={2}
-          icon="CircleHelp"
-          title={t('placeGone')}
-          description={t('placeGoneDetail')}
-          action={{
-            label: t('recordProject'),
-            onClick: places.links.project(spaceId, projectId).onFollow,
-          }}
-        />
-      </>
+      <MissingModule places={places} spaceId={spaceId} projectId={projectId} />
     )
   return (
     <RecordListPage
       api={api.records}
       projectId={projectId}
       type={type}
+      configRevision={configRevision}
+      onOutdated={() => {
+        void refresh()
+      }}
       readOnly={role === 'viewer'}
       me={me}
       title={module.name}

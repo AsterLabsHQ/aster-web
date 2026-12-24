@@ -1,4 +1,4 @@
-import { useAnswer, type CancellationSignal } from '@aster/platform'
+import { useAnswer, useRefresh, type CancellationSignal } from '@aster/platform'
 
 export type SpaceIconKey =
   '' | 'building' | 'code' | 'film' | 'layers' | 'rocket' | 'shapes'
@@ -26,6 +26,8 @@ export type Module = {
 export type ItemType = { readonly id: string; readonly name: string }
 export type Workspace<Type extends ItemType = ItemType> = {
   readonly project: Project
+  // Goes up when somebody changes the types.
+  readonly configRevision?: number
   // What this person may do in it.
   readonly role: 'admin' | 'editor' | 'viewer'
   readonly types: readonly Type[]
@@ -79,4 +81,10 @@ export function useWorkspace<Type extends ItemType>(
     read: (signal) => api.readWorkspace(projectId, signal),
     select: all,
   })
+}
+
+// Reads a project again. What is on the screen stays there meanwhile.
+export function useWorkspaceRefresh(projectId: string) {
+  const refresh = useRefresh()
+  return () => refresh({ kind: kept.kind, name: ['workspace', projectId] })
 }
