@@ -24,3 +24,8 @@ export function leftEditor({ currentTarget }: FocusEvent<HTMLInputElement>) {
   // Switching windows blurs the input without moving focus within its document.
   return !stillFocused(currentTarget)
 }
+
+// Something outside of the layer already has the focus.
+export function focusedBeyond(layer: HTMLElement | null, page: HTMLElement) {
+  return !stillFocused(page.ownerDocument.body) && !(layer && holdsFocus(layer))
+}

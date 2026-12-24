@@ -15,7 +15,7 @@ Without a text the dialog shows the eight work items that the member opened last
 ## Results
 
 - The search begins 300 ms after the last letter, and not while an input method composes. It takes ten work items and ten projects, also what is done. Further ones are not loaded: a line says that there are more, because a longer text finds the right one sooner than a longer list.
-- **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. The first result is always highlighted, so everyone sees what Enter opens.
+- **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. One result is always highlighted, at first the first one, so everyone sees what Enter opens.
 - Following a hit closes the dialog and moves the focus to the page, also when that page is open already.
 - **A hit** is a link with a real address, for another tab too. It shows the title with what matched, the project, and a mark for what is done. If the text was found in the description or a comment, a line below shows the place.
 - **What matched in the title.** The server compares and returns its own spelling of a text, in which a letter can be longer or shorter. `match.ts` moves the places to the title as a person wrote it. If they cannot be told, the title shows without a mark.
