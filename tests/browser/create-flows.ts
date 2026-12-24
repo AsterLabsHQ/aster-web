@@ -62,6 +62,7 @@ async function creates(page: Page) {
   // The next one starts empty.
   await button(page, 'New item').click()
   await expect(text(page, 'Title')).toHaveValue('')
+  await expect(text(page, 'Title')).toBeFocused()
   await expect(text(page, 'Effort (optional)')).toHaveValue('3')
   await page.keyboard.press('Escape')
   await button(toast(page), 'Open').click()
@@ -102,7 +103,8 @@ async function refuses(page: Page) {
   await send(page).click()
   const changed = problem.filter({ hasText: 'were just changed' })
   await expect(changed).toBeVisible()
-  await expect(text(page, 'Link')).toBeVisible()
+  // The new fields come together with the message about them.
+  expect(await text(page, 'Link').isVisible()).toBe(true)
   // What the person wrote stays, also when the dialog closes meanwhile.
   await button(form(page), 'Cancel').click()
   await expect(form(page)).toHaveCount(0)
@@ -126,6 +128,16 @@ async function refuses(page: Page) {
 async function chooses(page: Page) {
   const state = await open(page)
   await text(page, 'Title').fill('Book the room')
+  await pick(page, 'Area').click()
+  await page.getByRole('option', { name: 'API' }).click()
+  state.refuse = { status: 400, code: 'create_form_required_role' }
+  await send(page).click()
+  await expect(form(page).getByRole('alert')).toHaveText(
+    'This type needs more details than can be entered here',
+  )
+  const [area] = createForms.story.fields
+  if (!area) throw Error('No field')
+  state.forms.task = { ...createForms.story, typeId: 'task', fields: [area] }
   state.unread = true
   await pick(page, 'Type').click()
   await page.getByRole('option', { name: 'Task' }).click()
@@ -134,6 +146,9 @@ async function chooses(page: Page) {
   await expect(send(page)).toBeDisabled()
   state.unread = false
   await button(form(page), 'Try again').click()
+  // Both types have this field, so its value stays. The message was about the other type.
+  await expect(pick(page, 'Area')).toContainText('API')
+  await expect(form(page).getByRole('alert')).toHaveCount(0)
   await pick(page, 'Assignee (optional)').click()
   await page.getByRole('option', { name: 'Liam Chen' }).click()
   await page.keyboard.press('Escape')
@@ -141,10 +156,11 @@ async function chooses(page: Page) {
   await expect(text(page, 'Title')).toHaveValue('Book the room')
   await send(page).click()
   await expect(form(page)).toHaveCount(0)
-  expect(state.seen[0]?.body).toEqual({
+  expect(state.seen.at(-1)?.body).toEqual({
     typeId: 'task',
     expectedConfigRevision: 7,
     title: 'Book the room',
+    values: { area: 'api' },
     assigneeIds: ['liam'],
     schedule: { estimateMinutes: 90 },
   })

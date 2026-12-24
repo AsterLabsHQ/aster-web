@@ -5,6 +5,7 @@ import type { WorkItemField, WorkItemValue } from './types'
 import {
   changedValues,
   editedValues,
+  tidy,
   withEdit,
   type FieldValues,
 } from './values'
@@ -26,8 +27,9 @@ export function useFieldForm(
   const values = editedValues(before, edits)
   const fields = fieldsFor(values)
   function check(field: WorkItemField) {
-    const value = values.get(field.id)
-    if (value?.kind === 'text') return validate(field)(value.text)
+    const written = values.get(field.id)
+    if (written?.kind === 'text') return validate(field)(written.text)
+    const value = edits.has(field.id) ? tidy(field, written) : written
     if (!value)
       return field.required === true
         ? t('itemsRequired', { field: field.name })
@@ -38,6 +40,11 @@ export function useFieldForm(
       !(value.start && value.end)
       ? t('itemsBothDates')
       : undefined
+  }
+  // Shows nothing wrong until the next attempt. What the person wrote stays.
+  function restart() {
+    setTried(false)
+    setFocus(undefined)
   }
   return {
     fields,
@@ -52,14 +59,15 @@ export function useFieldForm(
     accept: () => {
       setTried(true)
       const wrong = fields.find((field) => check(field) !== undefined)
-      if (wrong) setFocus({ id: wrong.id })
+      setFocus(wrong && { id: wrong.id })
       return !wrong
     },
     changed: () => changedValues(fields, before, edits),
+    restart,
     // Starts again, with nothing written.
     clear: () => {
       setEdits(new Map())
-      setTried(false)
+      restart()
     },
   }
 }

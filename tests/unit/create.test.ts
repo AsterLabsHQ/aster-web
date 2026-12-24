@@ -9,6 +9,7 @@ import type {
   RecordType,
 } from '../../domains/work-items/src/record/api'
 import type { WorkItemValue } from '../../domains/work-items/src/types'
+import { changedValues } from '../../domains/work-items/src/values'
 import { createForms } from '../browser/creates'
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
@@ -99,7 +100,10 @@ it('says what the project asks for and the form cannot take', () => {
       story,
       names,
     )
-    return [...missingFor(values), ...(lacksBusinessLine ? ['line'] : [])]
+    return [
+      ...missingFor(values),
+      ...(lacksBusinessLine(values) ? ['line'] : []),
+    ]
   }
   expect(lacks({ fields: [files({ required: true })] })).toEqual(['Files'])
   const [, field] = form.fields
@@ -128,6 +132,45 @@ it('says what the project asks for and the form cannot take', () => {
       businessLine: { createMode: 'required', defaultBusinessLineId: 'a' },
     }),
   ).toEqual([])
+  const line = {
+    createMode: 'optional',
+    requiredWhen: { fieldId: 'urgent', equals: true },
+  } as const
+  const asked = field ? { fields: [field], businessLine: line } : {}
+  expect(lacks(asked)).toEqual([])
+  expect(lacks(asked, urgent(true))).toEqual(['line'])
+})
+
+it('takes the value of a field that nobody can change from the project', () => {
+  const { fieldsFor } = describeCreateForm(
+    {
+      configRevision: 1,
+      conditionValues: { urgent: true },
+      fields: form.fields.map((field) =>
+        field.id === 'urgent'
+          ? { ...field, readOnly: true, defaultValue: true }
+          : field,
+      ),
+    },
+    story,
+    names,
+  )
+  // What the person wrote for another type does not count.
+  expect(
+    fieldsFor(urgent(false)).find(({ name }) => name === 'Reason')?.required,
+  ).toBe(true)
+})
+
+it('forgets an option that the field no longer has', () => {
+  const [area] = describeCreateForm(form, story, names).fieldsFor(new Map())
+  if (!area) throw Error('No field')
+  const choice = (...ids: string[]) =>
+    new Map<string, WorkItemValue>([[area.id, { kind: 'ids', ids }]])
+  const changed = (ids: string[]) =>
+    changedValues([area], choice('web'), choice(...ids)).get(area.id)
+  expect(changed(['api'])).toEqual({ kind: 'ids', ids: ['api'] })
+  expect(changed(['gone', 'api'])).toEqual({ kind: 'ids', ids: ['api'] })
+  expect(changed(['gone'])).toBeUndefined()
 })
 
 it('sends only what differs from the suggestions', () => {

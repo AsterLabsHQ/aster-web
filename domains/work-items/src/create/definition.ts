@@ -10,6 +10,7 @@ import type { WorkItemField, WorkItemValue } from '../types'
 import { textOf, type FieldValues } from '../values'
 
 type FormField = RecordCreateForm['fields'][number]
+type Conditional = Pick<FormField, 'requiredWhen'>
 
 // No ID of a field of the server can meet it, because those have a prefix.
 const title = 'title'
@@ -36,20 +37,6 @@ function conditionValue(value: WorkItemValue | undefined) {
     case undefined:
       return undefined
   }
-}
-
-function isMet(
-  { requiredWhen }: FormField,
-  { fields, conditionValues = {} }: RecordCreateForm,
-  values: FieldValues,
-) {
-  if (!requiredWhen) return false
-  const { fieldId, equals } = requiredWhen
-  // A condition can also name a field that is not in the form.
-  const actual = fields.some(({ id }) => id === fieldId)
-    ? conditionValue(values.get(fieldPrefix + fieldId))
-    : new Map(Object.entries(conditionValues)).get(fieldId)
-  return actual === equals
 }
 
 // The form of a new item: its fields, and what the project suggests for them.
@@ -80,8 +67,18 @@ export function describeCreateForm(
     } else if (field.defaultValue === undefined) closed.push(field)
   }
   const { crossSpaceFields = [], businessLine: line } = form
+  const kept = new Map(Object.entries(form.conditionValues ?? {}))
+  function isMet({ requiredWhen }: Conditional, current: FieldValues) {
+    if (!requiredWhen) return false
+    const { fieldId, equals } = requiredWhen
+    // A condition can also name a field that nobody can change here.
+    const actual = known.some(({ field }) => field.id === fieldId)
+      ? conditionValue(current.get(fieldPrefix + fieldId))
+      : kept.get(fieldId)
+    return actual === equals
+  }
   function isRequired(field: FormField, current: FieldValues) {
-    return field.required === true || isMet(field, form, current)
+    return field.required === true || isMet(field, current)
   }
   return {
     suggested,
@@ -102,9 +99,10 @@ export function describeCreateForm(
         .filter(({ required }) => required)
         .map(({ name }) => name),
     ],
-    lacksBusinessLine:
-      line?.createMode === 'required' &&
-      line.defaultBusinessLineId === undefined,
+    lacksBusinessLine: (current: FieldValues) =>
+      line !== undefined &&
+      line.defaultBusinessLineId === undefined &&
+      (line.createMode === 'required' || isMet(line, current)),
   }
 }
 

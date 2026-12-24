@@ -113,13 +113,13 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 `NewItemDialog` asks for a new item on the page of a project, with "New item" at the top. The app loads it as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.
 
-- **The title comes first.** A person can start to write while the fields of the type load. Another type changes the fields and keeps the title, and values of the fields that both have.
-- **The project defines the fields** in the form for creating, in its order, with the values that it suggests. A field can be required because of what another one holds, such as a reason for an urgent item. That changes while a person writes.
+- **The title comes first.** A person can start to write while the fields of the type load. Another type changes the fields and keeps the title, and values of the fields that both have. A message about the other type goes away.
+- **The project defines the fields** in the form for creating, in its order, with the values that it suggests. A field can be required because of what another one holds, such as a reason for an urgent item. That changes while a person writes. The value of a field that nobody can change here comes from the project.
 - **Only what differs from the suggestions is sent.** The project fills in the rest. A suggested value that a person cleared is sent as empty.
 - **What nobody can enter here** is left out. If the project requires such a field, the dialog names it and cannot be sent.
-- **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and says so.
+- **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and then says so. An option that is gone is no choice any more.
 - **There are never two of an item.** Another try after a failure has the key of the first one, as long as the content is the same.
-- **After creating** a toast names the item and offers to open it. The focus goes back to the button.
+- **After creating** a toast names the item and offers to open it. The focus goes back to the button that opened the dialog.
 
 `create/definition.ts` turns the form of the server into fields and what a person wrote into a request.
 

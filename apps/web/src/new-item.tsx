@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n'
 import type { Places, Workspace } from '@aster/spaces'
-import { Button, useToast } from '@aster/ui'
+import { Button, useToast, type FormDialogProps } from '@aster/ui'
 import { Suspense, useEffect, useState } from 'react'
 import type { Api } from './composition'
 import { part } from './part'
@@ -27,7 +27,9 @@ export function NewItem({
 }) {
   const t = useMessages()
   const { show } = useToast()
-  const [state, setState] = useState<'unused' | 'open' | 'closed'>('unused')
+  const [open, setOpen] = useState(false)
+  // Not every browser gives a button the focus when somebody clicks on it.
+  const [opener, setOpener] = useState<FormDialogProps['returnFocus']>()
   // Nobody would find an item of a type that has no module.
   const [first, ...others] = types.filter(({ id }) =>
     modules.some(({ typeId, hidden }) => typeId === id && hidden !== true),
@@ -43,22 +45,24 @@ export function NewItem({
       <Button
         icon="Plus"
         variant="primary"
-        onClick={() => {
-          setState('open')
+        onClick={(event) => {
+          setOpener({ current: event.currentTarget })
+          setOpen(true)
         }}
       >
         {t('itemsNew')}
       </Button>
-      {state !== 'unused' && (
+      {opener && (
         <Suspense fallback={null}>
           <NewItemDialog
             api={api.records}
             projectId={project.id}
             types={[first, ...others]}
             me={me}
-            open={state === 'open'}
+            open={open}
+            returnFocus={opener}
             onClose={() => {
-              setState('closed')
+              setOpen(false)
             }}
             onCreated={({ id, displayCode, title }) => {
               show({

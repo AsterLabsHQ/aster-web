@@ -82,6 +82,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const businessLine = {
+  createMode: 'optional',
+  requiredWhen: { fieldId: 'urgent', equals: true },
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
@@ -101,7 +105,16 @@ const answers = new Map<string, unknown>([
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: comments, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
-  ['getCreateRecordForm', createForms.story],
+  [
+    'getCreateRecordForm',
+    {
+      ...createForms.story,
+      crossSpaceFields: [
+        { fieldId: 'shot', name: 'Shot', required: true, relation: 'shots' },
+      ],
+      businessLine: { ...businessLine, directoryRevision: 1, options: [] },
+    },
+  ],
   ['createRecord', record],
   ['updateRecordComment', comments[0]],
 ])
@@ -233,6 +246,8 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(empty).toMatchObject({
     configRevision: 7,
     conditionValues: { urgent: false },
+    crossSpaceFields: [{ name: 'Shot', required: true }],
+    businessLine,
     fields: createForms.story.fields.map(({ id }) => ({ id })),
   })
   await api.createRecord('apollo', 'key', {
@@ -240,6 +255,9 @@ it('sends every listed operation as the contract describes it', async () => {
     expectedConfigRevision: 7,
     title: 'Plan the launch',
     values: { effort: null },
+    assigneeIds: ['liam'],
+    // One of the days is enough.
+    schedule: { startDate: '2027-03-05' },
   })
   await api.signOut()
   expect(seen.toSorted()).toEqual([...operations.keys()].sort())
