@@ -2,8 +2,8 @@ import { useLocale, useMessages } from '@aster/i18n'
 import { useOnScreen, usePages, useQueue } from '@aster/platform'
 import {
   ActionList,
-  Button,
   EmptyState,
+  LoadMore,
   PageBody,
   PageHeader,
   PlaceSkeleton,
@@ -57,32 +57,6 @@ function SectionBody({
   return children
 }
 
-function MoreButton({
-  more,
-}: {
-  readonly more:
-    | {
-        readonly busy: boolean
-        readonly failed: boolean
-        readonly onLoad: () => void
-      }
-    | undefined
-}) {
-  const t = useMessages()
-  return (
-    more && (
-      <Button
-        variant="ghost"
-        disabled={more.busy}
-        keepsFocus
-        onClick={more.onLoad}
-      >
-        {more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-      </Button>
-    )
-  )
-}
-
 export function RecycleBinPage({
   places,
   api,
@@ -92,6 +66,11 @@ export function RecycleBinPage({
 }) {
   const t = useMessages()
   const locale = useLocale()
+  const moreLabels = {
+    load: t('inboxMore'),
+    failed: t('inboxMoreFailed'),
+    all: t('inboxMoreAll'),
+  }
   const isOnScreen = useOnScreen()
   const enqueue = useQueue()
   const { announceRestored, announceRefused } = useRecycled(places.api)
@@ -272,7 +251,9 @@ export function RecycleBinPage({
                 label={t('shellSpaces')}
                 rows={spaceRows}
                 empty={t('recycleSpacesEmpty')}
-                footer={<MoreButton more={spacesPages.more} />}
+                footer={
+                  <LoadMore more={spacesPages.more} labels={moreLabels} />
+                }
               />
             </SectionBody>
             <SectionBody
@@ -289,7 +270,9 @@ export function RecycleBinPage({
                 label={t('shellProjects')}
                 rows={projectRows}
                 empty={t('recycleProjectsEmpty')}
-                footer={<MoreButton more={projectsPages.more} />}
+                footer={
+                  <LoadMore more={projectsPages.more} labels={moreLabels} />
+                }
               />
             </SectionBody>
           </div>

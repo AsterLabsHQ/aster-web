@@ -70,33 +70,34 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                                          | Purpose                                                                                   | Status |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
-| `MetricCard`                                       | Label plus metric value, optional risk tone                                               | done   |
-| `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery     | done   |
-| `Block`                                            | Card with title, actions and body, for workbenches and space home                         | done   |
-| `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
-| `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                        | done   |
-| Sort and group controls, `ReorderList`             | Order and group results                                                                   | done   |
-| `EmptyState`                                       | Empty view with art, text and action                                                      | done   |
-| `Field`, `FieldList`                               | Label column and inline-editable value                                                    | done   |
-| `TextSection`                                      | A longer text under its title, with its editor in place                                   | done   |
-| `TextEdit`, `ItemTitle`                            | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                    | done   |
-| `ViewFrame`                                        | Toolbar, view and optional footer that fill the page                                      | done   |
-| `@aster/grid` and grid parts                       | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done   |
-| `SplitPane`, `SplitPaneMenu`                       | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done   |
-| `@aster/timeline` and timeline parts               | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done   |
-| `NodeFlow` (`@aster/node-flow`)                    | [Workflow graph and selection](node-flow.md)                                              | done   |
-| `NodeCard`, `NodeOwners`                           | Actions, fields and confirmations                                                         | done   |
-| `Board` (`@aster/board`) and board parts           | [Reading, selecting and moving cards](board.md)                                           | done   |
-| `ActivityFeed`                                     | [Activity of a work item](activity.md) with comments, changes and groups                  | done   |
-| `MarkdownText`                                     | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done   |
-| `CommentComposer` (`@aster/editor`)                | [Writes and corrects a comment](editor.md), with formats, links and mentions              | done   |
-| `TextEditor` (`@aster/editor`)                     | [Writes a longer text of an item](editor.md#text-of-a-field), with headings               | done   |
-| `AgentRunPanel` and its parts                      | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done   |
-| `Breadcrumb`                                       | Drawer and page breadcrumb                                                                | done   |
-| `WorkItemsPage` (`@aster/work-items`)              | [The work item page](work-items.md) with table, Gantt chart, board and drawer             | done   |
-| `SignInPage`, `InvitationPage` (`@aster/identity`) | [The pages before the product](entry.md)                                                  | done   |
+| Component                                          | Purpose                                                                                        | Status |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| `MetricCard`                                       | Label plus metric value, optional risk tone                                                    | done   |
+| `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
+| `LoadMore`                                         | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
+| `Block`                                            | Card with title, actions and body, for workbenches and space home                              | done   |
+| `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                        | done   |
+| `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                             | done   |
+| Sort and group controls, `ReorderList`             | Order and group results                                                                        | done   |
+| `EmptyState`                                       | Empty view with art, text and action                                                           | done   |
+| `Field`, `FieldList`                               | Label column and inline-editable value                                                         | done   |
+| `TextSection`                                      | A longer text under its title, with its editor in place                                        | done   |
+| `TextEdit`, `ItemTitle`                            | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                         | done   |
+| `ViewFrame`                                        | Toolbar, view and optional footer that fill the page                                           | done   |
+| `@aster/grid` and grid parts                       | Virtual grid, text and picker editing, selection, resizing, groups and trees                   | done   |
+| `SplitPane`, `SplitPaneMenu`                       | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu      | done   |
+| `@aster/timeline` and timeline parts               | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales        | done   |
+| `NodeFlow` (`@aster/node-flow`)                    | [Workflow graph and selection](node-flow.md)                                                   | done   |
+| `NodeCard`, `NodeOwners`                           | Actions, fields and confirmations                                                              | done   |
+| `Board` (`@aster/board`) and board parts           | [Reading, selecting and moving cards](board.md)                                                | done   |
+| `ActivityFeed`                                     | [Activity of a work item](activity.md) with comments, changes and groups                       | done   |
+| `MarkdownText`                                     | [Markdown text](markdown.md) of a comment, with mentions, tables and code                      | done   |
+| `CommentComposer` (`@aster/editor`)                | [Writes and corrects a comment](editor.md), with formats, links and mentions                   | done   |
+| `TextEditor` (`@aster/editor`)                     | [Writes a longer text of an item](editor.md#text-of-a-field), with headings                    | done   |
+| `AgentRunPanel` and its parts                      | [The run of an agent](agent-run.md) with a plan, question, log and controls                    | done   |
+| `Breadcrumb`                                       | Drawer and page breadcrumb                                                                     | done   |
+| `WorkItemsPage` (`@aster/work-items`)              | [The work item page](work-items.md) with table, Gantt chart, board and drawer                  | done   |
+| `SignInPage`, `InvitationPage` (`@aster/identity`) | [The pages before the product](entry.md)                                                       | done   |
 
 ### View filters
 

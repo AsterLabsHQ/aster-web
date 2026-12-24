@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n'
 import {
   Button,
   EmptyState,
+  LoadMore,
   Notice,
   NoticeGroup,
   NoticeList,
@@ -230,16 +231,14 @@ function Messages({
           ))}
         </NoticeGroup>
       ))}
-      {more && (
-        <Button
-          variant="ghost"
-          disabled={more.busy}
-          keepsFocus
-          onClick={more.onLoad}
-        >
-          {more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-        </Button>
-      )}
+      <LoadMore
+        more={more}
+        labels={{
+          load: t('inboxMore'),
+          failed: t('inboxMoreFailed'),
+          all: t('inboxMoreAll'),
+        }}
+      />
     </NoticeList>
   )
 }

@@ -6,6 +6,7 @@ import {
   EmptyState,
   ErrorMessage,
   Inline,
+  LoadMore,
   MenuItem,
   PlaceSkeleton,
   Stack,
@@ -41,32 +42,6 @@ type DialogState = {
   readonly saved?: boolean
   readonly outdated?: boolean
   readonly returnFocus?: FormDialogProps['returnFocus']
-}
-
-function MoreButton({
-  more,
-}: {
-  readonly more:
-    | {
-        readonly busy: boolean
-        readonly failed: boolean
-        readonly onLoad: () => void
-      }
-    | undefined
-}) {
-  const t = useMessages()
-  return (
-    more && (
-      <Button
-        variant="ghost"
-        disabled={more.busy}
-        keepsFocus
-        onClick={more.onLoad}
-      >
-        {more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-      </Button>
-    )
-  )
 }
 
 export function WorkTimePanel({
@@ -244,7 +219,16 @@ export function WorkTimePanel({
       <ActionList
         label={t('workTimeList')}
         rows={rows}
-        footer={<MoreButton more={pages.more} />}
+        footer={
+          <LoadMore
+            more={pages.more}
+            labels={{
+              load: t('inboxMore'),
+              failed: t('inboxMoreFailed'),
+              all: t('inboxMoreAll'),
+            }}
+          />
+        }
         empty={
           <EmptyState
             icon="Clock"

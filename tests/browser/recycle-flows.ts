@@ -420,6 +420,7 @@ async function restoreTwoPagesByKeyboard(page: Page) {
   await more.press('Enter')
   await expect(list.getByRole('listitem')).toHaveCount(3)
   await expect(more).toHaveCount(0)
+  await expect(main.getByText('That’s everything')).toBeFocused()
 
   await button(list, 'Restore Beta').press('Enter')
   await expect(list.getByRole('listitem')).toHaveCount(2)

@@ -2,9 +2,9 @@ import { currentDay, useLocale, useMessages, useMomentTexts } from '@aster/i18n'
 import { useAnswer, usePages } from '@aster/platform'
 import {
   ActionList,
-  Button,
   DateField,
   EmptyState,
+  LoadMore,
   PageBody,
   PlaceSkeleton,
   SearchSelect,
@@ -320,18 +320,14 @@ function AuditContent({
                   rows={rowsOf(group)}
                 />
               ))}
-              {pages.more && (
-                <div className="flex">
-                  <Button
-                    variant="ghost"
-                    disabled={pages.more.busy}
-                    keepsFocus
-                    onClick={pages.more.onLoad}
-                  >
-                    {pages.more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-                  </Button>
-                </div>
-              )}
+              <LoadMore
+                more={pages.more}
+                labels={{
+                  load: t('inboxMore'),
+                  failed: t('inboxMoreFailed'),
+                  all: t('inboxMoreAll'),
+                }}
+              />
             </div>
           )}
         </PageBody>

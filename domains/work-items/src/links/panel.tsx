@@ -3,6 +3,7 @@ import {
   ActionList,
   Button,
   EmptyState,
+  LoadMore,
   PlaceSkeleton,
   type FormDialogProps,
   type NavTarget,
@@ -120,18 +121,14 @@ export function RecordLinks({
           }))}
         />
       ))}
-      {more && (
-        <div className="flex">
-          <Button
-            variant="ghost"
-            disabled={more.busy}
-            keepsFocus
-            onClick={more.onLoad}
-          >
-            {more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-          </Button>
-        </div>
-      )}
+      <LoadMore
+        more={more}
+        labels={{
+          load: t('inboxMore'),
+          failed: t('inboxMoreFailed'),
+          all: t('inboxMoreAll'),
+        }}
+      />
       {adding && first && (
         <AddLinksDialog
           key={adding.number}
