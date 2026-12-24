@@ -294,9 +294,42 @@ try {
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const today = new Date().toISOString().slice(0, 10)
+  const moment = '2020-03-05T12:00:00Z'
+  const notice = {
+    actionable: false,
+    mergeCount: 1,
+    createdAt: moment,
+    latestAt: moment,
+  }
   const places = {
     '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
     '/open/v1/projects': { items: [project] },
+    '/open/v1/me/notifications/unread-count': { unreadCount: 0 },
+    '/open/v1/me/notifications': {
+      items: [
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000001',
+          kind: 'space_access_review',
+          spaceId: 'demo',
+          requestId: '01981f3e-0000-7d3a-9c41-000000000002',
+          status: 'pending',
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000003',
+          kind: 'agent_completed',
+          eventType: 'agent_run.completed',
+          projectId: 'test',
+          recordId,
+          runId: '01981f3e-0000-7d3a-9c41-000000000004',
+          activitySeq: 1,
+          content: { title: mark('title') },
+          readAt: moment,
+        },
+      ],
+      unreadCount: 0,
+    },
     '/open/v1/spaces/demo/members': {
       items: [{ id: 'maya', name: mark('brand') }],
     },
@@ -479,6 +512,7 @@ try {
 
   const routes = {
     '/member/': ['/', 'shellSpaces'],
+    '/member/inbox': ['/inbox', 'inbox'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
@@ -517,6 +551,19 @@ try {
     return count
   }
   for (locale of ['en', 'zh-CN']) {
+    // The browser writes the moments of the inbox itself.
+    messages.unshift(
+      ...(await page.evaluate(
+        ([language, at]) =>
+          [
+            { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23' },
+            { dateStyle: 'medium' },
+          ].map((style) =>
+            new Intl.DateTimeFormat(language, style).format(new Date(at)),
+          ),
+        [locale, moment],
+      )),
+    )
     for (const [path, ...keys] of Object.values(routes)) {
       await visit(path)
       await page.waitForFunction(
@@ -533,6 +580,8 @@ try {
           .getByRole('grid')
           .getByRole('button', { name: mark('timelineBarName') })
           .waitFor()
+      } else if (keys.includes('inbox')) {
+        await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)
