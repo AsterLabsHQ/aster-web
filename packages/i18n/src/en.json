@@ -831,12 +831,17 @@
   "nodeChoiceMissing": "Choose one",
   "nodeTextLong": "Use at most {{count, number}} characters",
   "nodesFailed": "Couldn’t load the workflow",
-  "nodeNotDone": "The node wasn’t completed",
+  "nodeNotDone": "Your action wasn’t accepted",
   "nodeStale": "This node just changed. Check it and try again.",
   "nodeForbidden": "You can’t act on this node.",
   "nodeAlreadyConfirmed": "You already confirmed this node.",
   "nodeUnchanged": "The conclusion is the same as before.",
   "nodeWorkTime": "Log your time for this node first.",
   "nodeNoOwners": "A following node has no owner yet. Assign one first.",
-  "nodeSubmit": "Submit"
+  "nodeSubmit": "Submit",
+  "nodeConfirmTitle": "Confirm {{name}}",
+  "nodeConfirmDetail": "The node goes on until the other owners confirm too.",
+  "nodeStaysDetail": "With this conclusion the node stays open.",
+  "nodeOver": "This node moved on, or you can’t act on it any more. Close this and look at it again.",
+  "nodeLacking": "This node also needs {{fields}}, which can’t be entered here yet."
 }

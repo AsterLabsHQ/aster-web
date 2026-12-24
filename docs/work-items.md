@@ -109,6 +109,18 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## The nodes of an item
+
+An item whose workflow has nodes shows them above its tabs, with a card of the selected one. `@aster/work-items/nodes` loads only for such an item. `apps/web/src/record-parts.tsx` puts it there through `flowOf`. When it does not load, the item stays and its place offers another try.
+
+- **The selected node** is the one where it is this person's turn, then one that goes on. A choice of the person stays until the server moved that node.
+- **Completing** asks for what the project wants: a conclusion, a comment and the form of the node. Only the confirmation that ends the node carries the form. Without anything to ask, the button acts at once.
+- **The server takes an action first and carries it out later.** The flow is read again every 1.5 seconds until the node moved. After twelve readings, with or without an answer, the card says that the server is still working, and the person can act again. Several nodes can be on their way at the same time. A confirmation of another owner does not count as one's own.
+- **The same action keeps its key** only as long as nobody knows whether the server has it. After any other answer the next attempt is a new action.
+- **While a dialog is open** the node can move on, or the right to act can go. The dialog then sends nothing and says so.
+- **Sending back** names a node and a reason. The card of that node shows the reason until it ends again.
+- **A field that nobody can enter here yet** stops the dialog and is named, instead of a refusal later.
+
 ## Links between items
 
 The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it. When it does not load, the page stays and the tab offers another try.

@@ -126,6 +126,7 @@ async function serveNodes(page: Page) {
         recordId,
         workflowId: 'story',
         status: 'open',
+        state: 'active',
         nodeFlow: {
           startNodeId: plan,
           nodes: definitions,
@@ -246,9 +247,15 @@ async function passesNodes(page: Page) {
   expect(second).toEqual(first)
   expect(second?.body).toMatchObject({ values: { effort: 120 } })
 
-  await main.getByRole('button', { name: 'More node actions' }).click()
+  const more = main.getByRole('button', { name: 'More node actions' })
+  await more.click()
   await page.getByRole('menuitem', { name: 'Send back' }).click()
   dialog = page.getByRole('dialog', { name: 'Send Release back' })
+  // The menu is gone, so its button takes the focus.
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Send back' }).click()
   await dialog.getByRole('combobox', { name: 'Back to' }).click()
   await page.getByRole('option', { name: 'Plan' }).click()
   await dialog

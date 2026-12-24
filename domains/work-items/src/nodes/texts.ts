@@ -33,7 +33,7 @@ export function nodeRefusalText(t: Translate, refusal: NodeRefusal) {
     case 'forbidden':
       return t('nodeForbidden')
     case 'gone':
-      return t('placeGone')
+      return t('recordGone')
     case 'invalid':
       return t('recordInvalid')
     case 'confirmed':
@@ -49,12 +49,25 @@ export function nodeRefusalText(t: Translate, refusal: NodeRefusal) {
   }
 }
 
-export function actionTexts(t: Translate, kind: NodeActionKind, name: string) {
+export function actionTexts(
+  t: Translate,
+  kind: NodeActionKind,
+  name: string,
+  outlook: 'ends' | 'others' | 'stays',
+) {
   switch (kind) {
     case 'confirm':
       return {
-        title: t('nodeCompleteTitle', { name }),
-        description: t('nodeCompleteDetail'),
+        title:
+          outlook === 'others'
+            ? t('nodeConfirmTitle', { name })
+            : t('nodeCompleteTitle', { name }),
+        description:
+          outlook === 'others'
+            ? t('nodeConfirmDetail')
+            : outlook === 'stays'
+              ? t('nodeStaysDetail')
+              : t('nodeCompleteDetail'),
         submitLabel: t('nodeSubmit'),
       }
     case 'override_confirm':

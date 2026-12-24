@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useLocale, useMessages } from '@aster/i18n'
 import { FormDialog, Select, Textarea, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import type { EditorPage } from '../field-editors'
@@ -82,7 +82,9 @@ function useQuestions(questions: readonly Question[]) {
   const [focus, setFocus] = useState<{ id: string }>()
   function check({ id, required, options }: Question) {
     const text = answers.get(id)?.trim() ?? ''
-    if (required && text === '')
+    // What was chosen can be gone from the list meanwhile.
+    const gone = options?.some((option) => option.id === text) === false
+    if (required && (text === '' || gone))
       return options ? t('nodeChoiceMissing') : t('nodeTextMissing')
     return text.length > mostText
       ? t('nodeTextLong', { count: mostText })
@@ -94,7 +96,10 @@ function useQuestions(questions: readonly Question[]) {
       setAnswers(new Map(answers).set(id, value))
     },
     // The server keeps these texts on one line.
-    textOf: (id: string) => (answers.get(id) ?? '').trim().replace(/\s+/g, ' '),
+    textOf: (id: string) =>
+      questions.some((question) => question.id === id)
+        ? (answers.get(id) ?? '').trim().replace(/\s+/g, ' ')
+        : '',
     errorOf: (question: Question) => (tried ? check(question) : undefined),
     focusOf: ({ id }: Question) => (focus?.id === id ? focus : undefined),
     // Whether the answers can go. The first one that is wrong takes the focus.
@@ -118,6 +123,8 @@ export function NodeActionDialog({
   me,
   page,
   open,
+  ended,
+  returnFocus,
   onSubmit,
   onClose,
   onClosed,
@@ -129,21 +136,25 @@ export function NodeActionDialog({
   type: RecordType
   me: string
   page: EditorPage
+  // The node moved on, or the right to act is gone.
+  ended: boolean
   // Resolves to the reason when the server refuses.
   onSubmit: (answer: NodeAnswer) => Promise<string | undefined>
   onClose: () => void
-} & Pick<FormDialogProps, 'open' | 'onClosed'>) {
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
-  const { form, questions } = needs
+  const locale = useLocale()
+  const { form, questions, ends } = needs
   const own = useQuestions(questions)
-  const fields = staysOpen(step, kind, own.answers) ? [] : form.fields
+  const stays = staysOpen(step, kind, questions, own.answers)
+  const fields = stays ? [] : form.fields
   const entry = useFieldForm(form.before, () => fields)
   const [request, setRequest] = useState<
     'idle' | 'pending' | { readonly refusal: string }
   >('idle')
   const pending = request === 'pending'
-  // Somebody else ended the node while this was open.
-  const ended = !pending && step.state.state !== 'active'
+  const over = !pending && ended
+  const lacking = stays ? [] : form.lacking
   function answer(): NodeAnswer | undefined {
     const reason = own.textOf('reason')
     if (kind === 'return')
@@ -151,15 +162,13 @@ export function NodeActionDialog({
     const change = toRecordChange(
       { record: detail.record, fields: form.raw },
       type,
-      {
-        values: entry.changed(),
-      },
+      { values: entry.changed() },
     )
-    if (change === 'moved') return undefined
+    if (change === undefined || change === 'moved') return undefined
     const comment = own.textOf('comment')
     const overall = own.textOf('overall')
     const result = {
-      ...(change?.values && { values: change.values }),
+      ...(change.values && { values: change.values }),
       ...(comment !== '' && { comment }),
       ...(overall !== '' && { overallConclusionId: overall }),
     }
@@ -174,8 +183,9 @@ export function NodeActionDialog({
   }
   async function submit() {
     const answered = own.accept()
-    // Only one field takes the focus: the questions stand first.
-    if (!answered || !entry.accept()) return
+    // Everything that is wrong shows, and only the first one takes the focus.
+    const filled = entry.accept(answered)
+    if (!answered || !filled) return
     const next = answer()
     if (!next) {
       setRequest({ refusal: t('nodeStale') })
@@ -195,25 +205,31 @@ export function NodeActionDialog({
     t,
     kind,
     step.definition.name,
+    !ends ? 'others' : stays ? 'stays' : 'ends',
   )
   return (
     <FormDialog
       open={open}
       onOpenChange={onClose}
       onClosed={onClosed}
+      returnFocus={returnFocus}
       title={title}
       description={description}
       submitLabel={submitLabel}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('nodeSending') : undefined}
       error={
-        ended
-          ? t('nodeStale')
-          : typeof request === 'object'
-            ? request.refusal
-            : undefined
+        over
+          ? t('nodeOver')
+          : lacking.length > 0
+            ? t('nodeLacking', {
+                fields: new Intl.ListFormat(locale).format(lacking),
+              })
+            : typeof request === 'object'
+              ? request.refusal
+              : undefined
       }
-      blocked={ended}
+      blocked={over || lacking.length > 0}
       onSubmit={() => {
         void submit()
       }}

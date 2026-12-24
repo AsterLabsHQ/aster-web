@@ -56,10 +56,10 @@ export function useFieldForm(
     errorOf: (field: WorkItemField) => (tried ? check(field) : undefined),
     focusOf: ({ id }: WorkItemField) => (focus?.id === id ? focus : undefined),
     // Whether the form can go. If not, the focus moves to the first field that is wrong.
-    accept: () => {
+    accept: (takesFocus = true) => {
       setTried(true)
       const wrong = fields.find((field) => check(field) !== undefined)
-      setFocus(wrong && { id: wrong.id })
+      setFocus(takesFocus && wrong ? { id: wrong.id } : undefined)
       return !wrong
     },
     changed: () => changedValues(fields, before, edits),

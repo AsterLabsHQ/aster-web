@@ -31,12 +31,13 @@ export function TextSection({
 }: TextSectionProps) {
   const id = useId()
   const editing = editor !== undefined
+  const sending = delivery?.state === 'sending' ? delivery.text : undefined
+  const empty = children === undefined
   const { action, focused, enter, leave, pressKey, press } = useEditFocus(
     editing,
     delivery?.state === 'failed',
+    empty ? 'empty' : 'text',
   )
-  const sending = delivery?.state === 'sending' ? delivery.text : undefined
-  const empty = children === undefined
   const open = editing ? undefined : edit
   // The button keeps the focus, but a text on its way has to arrive first.
   function begin() {

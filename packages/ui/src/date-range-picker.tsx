@@ -35,7 +35,12 @@ import {
 } from './calendar-grid'
 import { cn } from './cn'
 import { ErrorMessage } from './controls'
-import { controlBox, FormControl, useRequestedFocus } from './form-control'
+import {
+  controlBox,
+  FormBusyContext,
+  FormControl,
+  useRequestedFocus,
+} from './form-control'
 import {
   imeConfirmation,
   isNativeComposing,
@@ -326,6 +331,7 @@ export function DateField({
   form?: { readonly error: string | undefined }
 }) {
   const field = useDateField(props)
+  const busy = useContext(FormBusyContext)
   const trigger = (state?: {
     invalid: boolean
     description?: string | undefined
@@ -334,7 +340,9 @@ export function DateField({
       label={props.label}
       empty={field.empty}
       open={field.isOpen}
-      onOpen={field.open}
+      onOpen={(anchor) => {
+        if (!busy) field.open(anchor)
+      }}
       focusRequest={focusRequest}
       invalid={state?.invalid}
       description={state?.description}

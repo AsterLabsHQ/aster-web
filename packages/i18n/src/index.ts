@@ -168,6 +168,8 @@ export type Variables = {
   nodeCompletedOn: { time: string }
   nodeReturned: { name: string; node: string; reason: string }
   nodeCompleteTitle: { name: string }
+  nodeConfirmTitle: { name: string }
+  nodeLacking: { fields: string }
   nodeOverrideTitle: { name: string }
   nodeReturnTitle: { name: string }
   nodeTextLong: { count: number }
