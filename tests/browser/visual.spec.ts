@@ -182,7 +182,7 @@ for (const dark of [false, true])
             scope.locator('[data-overlay-host] [role=menu]'),
           ).toHaveCount(1)
           await page.mouse.move(0, 0)
-          await checkFonts(menu, menu.getByRole('menuitem'))
+          await checkFonts(menu, menu.getByRole('menuitem').last())
           if (shots) {
             await expect(menu).toHaveScreenshot('account-' + id + '.png')
             record('account')

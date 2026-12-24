@@ -1832,6 +1832,10 @@ async function laneEdge(
   await page.mouse.move(x + width / 2, y + height / 2)
   await page.clock.resume()
   await settle(scroll)
+  // On a slow machine it can have come so far that the card is not there any more.
+  await scroll.evaluate((el) => {
+    el.scrollTo(85, 85)
+  })
   // Away from the edges, where the board would scroll on under the card.
   await surface(page, 6).evaluate((el) => {
     el.scrollIntoView({ block: 'center', inline: 'center' })
