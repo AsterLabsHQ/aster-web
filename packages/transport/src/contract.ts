@@ -3150,6 +3150,41 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  changeOwnPassword: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * Format: password
+           * @description The account's current password, at most 256 bytes in UTF-8.
+           */
+          currentPassword: string
+          newPassword: components['schemas']['NewMemberPassword']
+        }
+      }
+    }
+    responses: {
+      /** @description The password was changed. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listRecentSearchItems: {
     parameters: {
       query?: never

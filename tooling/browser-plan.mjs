@@ -44,6 +44,7 @@ const shell = [
   'the search waits for its answer',
   'the search opens above a menu',
   'the search leaves the page when it cannot load',
+  'a member changes the password from the account menu',
   'the focus follows to the next page',
   'a page that fails leaves the frame around it',
   'a sidebar without projects can ask again',

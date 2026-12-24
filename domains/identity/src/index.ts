@@ -148,3 +148,4 @@ export {
   type InvitationFailure,
   type InvitationPageProps,
 } from './invitation-page'
+export type { PasswordChange, PasswordRefusal } from './change-password-dialog'

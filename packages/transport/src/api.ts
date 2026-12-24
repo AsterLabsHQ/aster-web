@@ -669,6 +669,12 @@ const newPassword: z.ZodMiniType<Body<'completePasswordSetup'>> =
     token: secret,
     password: secret,
   })
+const passwordChange: z.ZodMiniType<Body<'changeOwnPassword'>> = z.strictObject(
+  {
+    currentPassword: secret,
+    newPassword: secret,
+  },
+)
 
 const common = {
   browser: true,
@@ -760,6 +766,10 @@ const registry = new Map<keyof operations, Operation>([
       path: '/open/v1/auth/password-setup:complete',
       validateBody: accepts(newPassword),
     },
+  ],
+  [
+    'changeOwnPassword',
+    { ...send('PUT', '/open/v1/me/password', passwordChange), ...empty },
   ],
   ['listSpaces', read('/open/v1/spaces')],
   [
@@ -933,6 +943,9 @@ export function createApi() {
     },
     setPassword: async (body: Body<'completePasswordSetup'>) => {
       await request('completePasswordSetup', { body })
+    },
+    changePassword: async (body: Body<'changeOwnPassword'>) => {
+      await request('changeOwnPassword', { body })
     },
     listSpaces: async (signal: Cancellation) => {
       const { value } = await request('listSpaces', { signal })

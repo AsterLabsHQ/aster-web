@@ -63,8 +63,42 @@ What the server refuses becomes a reason in `apps/web/src/composition.ts`:
 - **Forgotten passwords:** an administrator sends a new invitation.
 - **Secrets stay in the state of the form.** Do not write a password or the token of an invitation to the address, to storage or to a log.
 
+## Changing a password
+
+`@aster/identity/password` exports `ChangePasswordDialog`, which the shell loads on demand when a member picks “Change password” in the account menu.
+
+```ts
+type PasswordChange = { currentPassword: string; newPassword: string }
+type PasswordRefusal =
+  'rejected' | 'limited' | 'none' | 'signInAgain' | 'failed'
+
+type ChangePasswordDialogProps = {
+  open: boolean
+  returnFocus?: FormDialogProps['returnFocus']
+  onClose(): void
+  onChanged(): void
+  onSubmit(change: PasswordChange): Promise<PasswordRefusal | undefined>
+}
+```
+
+- **Fields:** current password (`autocomplete="current-password"`) and new password (`autocomplete="new-password"`). There is no repeat field because each field has a show/hide button.
+- **Validation:** checks that the current password is not empty and the new password (`passwordFault`), and rejects a new password equal to the current one.
+- **Submission and cleanup:** the dialog cannot be closed while sending, and secret fields become read-only and hidden. A refusal keeps both fields; `rejected` shows on the current password field and moves focus there, while other refusals explain what to do next in the dialog alert. Closing or succeeding clears both passwords from state immediately, returns focus to the account trigger, and the app announces with a toast that other devices were signed out. If the lazy part fails to load, the app shows a toast with a reload action and keeps the current page.
+
+| Answer                               | Reason        |
+| ------------------------------------ | ------------- |
+| 403 `invalid_current_password`       | `rejected`    |
+| 429 `login_temporarily_locked`       | `limited`     |
+| 409 `password_login_not_configured`  | `none`        |
+| 403 `account_password_required`      | `none`        |
+| 403 `recent_authentication_required` | `signInAgain` |
+| anything else, or no answer          | `failed`      |
+
+A 401 checks the session again through the shared guard, so an ended session leaves the frame for the sign-in page.
+
 ## Parts in `@aster/ui`
 
 - **`EntryPage`:** the card with the brand mark, the title, an optional line of detail and a note. With `alert` it announces the title and the detail.
 - **`EntryForm`:** a form with one alert and one submit button. `busyLabel` disables the button and keeps its focus.
-- **`CredentialField`:** `kind` sets the name and the `autocomplete` value for password managers. `reveal` adds the button that shows the text. Without `onChange` the field is read-only.
+- **`CredentialField`:** `kind` sets the name and the `autocomplete` value for password managers. `reveal` adds the button that shows the text. Without `onChange` the field is read-only. Both `EntryForm` and `FormDialog` share their busy state with `CredentialField`.
+- **`AccountMenu`:** accepts an optional `triggerRef` so dialogs opened from the menu return focus to the avatar button.

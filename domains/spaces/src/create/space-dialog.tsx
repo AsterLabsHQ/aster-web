@@ -79,7 +79,6 @@ export function NewSpaceDialog({
     >
       <NameField
         name={name}
-        disabled={pending}
         onChange={(next) => {
           setText(next)
           setRefusal(undefined)

@@ -34,6 +34,7 @@ const matrix = {
     '@aster/tokens',
     '@aster/platform',
     '@aster/identity',
+    '@aster/identity/password',
     '@aster/inbox',
     '@aster/search',
     '@aster/spaces',
@@ -129,6 +130,7 @@ const loaders = new Map([
     [
       './inbox',
       './members',
+      './password',
       './record',
       './schedule',
       './search',
@@ -207,7 +209,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|frame|inbox|members|record|schedule|search|settings|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|create-place|frame|inbox|members|password|record|schedule|search|settings|work)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||

@@ -159,7 +159,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
-- The rail shows only what exists: [the search](search.md), the inbox with its unread messages, the spaces and the account menu with the theme, the density and "Sign out".
+- The rail shows only what exists: [the search](search.md), the inbox with its unread messages, the spaces and the account menu with the theme, the density, "Change password" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.

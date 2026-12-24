@@ -2,6 +2,7 @@ import { useRef, type ReactNode, type SubmitEvent } from 'react'
 import { Block } from './block'
 import { ErrorMessage } from './controls'
 import { DialogAction } from './dialog'
+import { FormBusyContext } from './form-control'
 
 export type PageFormProps = {
   readonly title: string
@@ -38,7 +39,8 @@ export function PageForm({
       <Block title={title}>
         <div className="flex flex-col gap-4">
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
-          {children}
+          <FormBusyContext value={busy}>{children}</FormBusyContext>
+          <output className="sr-only">{pending}</output>
           <div className="flex">
             <DialogAction
               submit

@@ -219,6 +219,10 @@ it('sends every listed operation as the contract describes it', async () => {
     invitation,
   )
   await api.setPassword({ token: 'secret', password: 'correct horse' })
+  await api.changePassword({
+    currentPassword: 'correct horse',
+    newPassword: 'battery staple',
+  })
   expect(await api.listSpaces(signal)).toEqual(spaces)
   expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
   expect(await api.readSpaceSettings('design', signal)).toEqual(spaceSettings)

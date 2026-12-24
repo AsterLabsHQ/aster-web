@@ -3,6 +3,8 @@ import {
   type Credentials,
   type Invitation,
   type InvitationFailure,
+  type PasswordChange,
+  type PasswordRefusal,
   type SignInFailure,
 } from '@aster/identity'
 import type { CancellationSignal } from '@aster/platform'
@@ -34,9 +36,25 @@ function invitationFailure(error: unknown): InvitationFailure {
   if (error.status === 404) return 'gone'
   return error.status === 429 ? 'limited' : 'failed'
 }
+function passwordRefusal(error: unknown): PasswordRefusal {
+  if (!(error instanceof HttpError)) return 'failed'
+  if (error.status === 403) {
+    if (error.code === 'invalid_current_password') return 'rejected'
+    if (error.code === 'account_password_required') return 'none'
+    if (error.code === 'recent_authentication_required') return 'signInAgain'
+    return 'failed'
+  }
+  if (error.status === 409 && error.code === 'password_login_not_configured')
+    return 'none'
+  return error.status === 429 ? 'limited' : 'failed'
+}
 
 // What a person can do in front of the product, and the way out of it.
-function createAccess(api: ReturnType<typeof createApi>, session: Session) {
+function createAccess(
+  api: ReturnType<typeof createApi>,
+  session: Session,
+  guard: Guard,
+) {
   // The server sets the session. Reading it back proves that the browser kept it.
   async function enter() {
     await session.verify()
@@ -93,6 +111,16 @@ function createAccess(api: ReturnType<typeof createApi>, session: Session) {
       await enter()
       return
     },
+    changePassword: async (
+      change: PasswordChange,
+    ): Promise<PasswordRefusal | undefined> => {
+      try {
+        await guard(api.changePassword(change))
+      } catch (error) {
+        return passwordRefusal(error)
+      }
+      return
+    },
     // `false`: the session is still open. Pressing twice asks once.
     signOut: () => {
       leaving ??= signOut().finally(() => {
@@ -111,15 +139,18 @@ function createGuard(session: Session) {
     try {
       return await answer
     } catch (error) {
+      if (!(error instanceof HttpError)) throw error
+      // Another tab signed in again. The next try has the new token.
+      const outdated = error.code === 'csrf_token_required'
       if (
-        error instanceof HttpError &&
-        error.status === 401 &&
+        (error.status === 401 || outdated) &&
         // A late answer says nothing about the session of the next person.
         session.read().epoch === epoch &&
         session.read().state === 'authenticated'
       )
         await session.renew()
-      throw error
+      // It says nothing about the rights of this person.
+      throw outdated ? new Error('SESSION_OUTDATED') : error
     }
   }
 }
@@ -505,7 +536,7 @@ export async function bootstrap() {
   return {
     config,
     session,
-    access: createAccess(api, session),
+    access: createAccess(api, session, guard),
     api: {
       inbox: createInboxApi(api, guard),
       search: createSearchApi(api, guard),

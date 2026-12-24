@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n'
-import { useAnswer, useKept, useRefresh } from '@aster/platform'
+import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
   EmptyState,
   PageForm,
@@ -24,6 +24,20 @@ import { iconOptions, refusalText, timeZone, timeZones } from './options'
 
 type Values = Omit<SpaceSettings, 'spaceId' | 'revision'>
 
+// What saving would change.
+function differences(draft: Values, base: Values): Partial<Values> {
+  return {
+    ...(draft.name !== base.name && { name: draft.name }),
+    ...(draft.iconKey !== base.iconKey && { iconKey: draft.iconKey }),
+    ...(draft.baseTimeZone !== base.baseTimeZone && {
+      baseTimeZone: draft.baseTimeZone,
+    }),
+    ...(draft.showLateNodes !== base.showLateNodes && {
+      showLateNodes: draft.showLateNodes,
+    }),
+  }
+}
+
 function SettingsForm({
   api,
   settings,
@@ -34,45 +48,59 @@ function SettingsForm({
   const t = useMessages()
   const kept = useKept(settingsReading(api, settings.spaceId))
   const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
   const { show } = useToast()
-  // Only what differs from the server, so that the rest follows what others save.
+  // What this person looked at when the changes began. A later answer must not take
+  // its place in silence, or saving would undo what somebody else did.
+  const [base, setBase] = useState(settings)
   const [edits, setEdits] = useState<Partial<Values>>({})
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<SettingsRefusal>()
-  const draft: Values = { ...settings, ...edits }
+  const draft: Values = { ...base, ...edits }
   const name = useName(draft.name)
+  const changes = differences({ ...draft, name: name.name }, base)
+  const unchanged = Object.keys(changes).length === 0
+  if (unchanged && base !== settings) setBase(settings)
   function change(patch: Partial<Values>) {
-    const next = { ...draft, ...patch }
-    setEdits({
-      ...(next.name !== settings.name && { name: next.name }),
-      ...(next.iconKey !== settings.iconKey && { iconKey: next.iconKey }),
-      ...(next.baseTimeZone !== settings.baseTimeZone && {
-        baseTimeZone: next.baseTimeZone,
-      }),
-      ...(next.showLateNodes !== settings.showLateNodes && {
-        showLateNodes: next.showLateNodes,
-      }),
-    })
+    setEdits({ ...edits, ...patch })
   }
-  async function save() {
-    setSaving(true)
-    setRefusal(undefined)
-    const result = await api.save(settings.spaceId, {
+  async function send(): Promise<SettingsRefusal | undefined> {
+    const result = await api.save(base.spaceId, {
       name: name.name,
       iconKey: draft.iconKey,
       baseTimeZone: draft.baseTimeZone,
       showLateNodes: draft.showLateNodes,
-      expectedRevision: settings.revision,
+      expectedRevision: base.revision,
     })
-    if (typeof result === 'string') {
-      setRefusal(result)
-    } else {
-      kept.change(() => result)
-      setEdits({})
-      show({ tone: 'success', title: t('settingsSaved') })
+    if (result === 'stale') {
+      const latest = await kept.read()
+      if (!latest) return 'failed'
+      setBase(latest)
+      setEdits(changes)
+      return result
     }
-    // The name and the icon stand in many places. Also after a refusal, the page
-    // is not up to date.
+    if (typeof result === 'string') return result
+    kept.change(() => result)
+    setBase(result)
+    setEdits({})
+    return undefined
+  }
+  async function save() {
+    setSaving(true)
+    setRefusal(undefined)
+    const refused = await send()
+    const place = { name: name.name }
+    if (refused === undefined)
+      show({ tone: 'success', title: t('settingsSaved', place) })
+    else if (isOnScreen()) setRefusal(refused)
+    else
+      show({
+        tone: 'destructive',
+        title: t('settingsNotSaved', place),
+        detail: refusalText(t, refused),
+      })
+    // The name and the icon stand in many places, and a refusal says that this page
+    // is out of date.
     await refresh()
     setSaving(false)
   }
@@ -81,7 +109,7 @@ function SettingsForm({
       title={t('settingsGeneral')}
       error={refusal && refusalText(t, refusal)}
       submitLabel={t('composerSave')}
-      unchanged={Object.keys(edits).length === 0}
+      unchanged={unchanged}
       pending={saving ? t('memberSaving') : undefined}
       onSubmit={() => {
         if (name.check()) void save()
@@ -89,7 +117,6 @@ function SettingsForm({
     >
       <NameField
         name={name}
-        disabled={saving}
         onChange={(text) => {
           change({ name: text })
         }}

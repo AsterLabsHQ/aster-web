@@ -184,7 +184,13 @@ const closedProps = new Map([
     'packages/ui/src/controls.tsx',
     { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit'] },
   ],
-  ['packages/ui/src/dialog.tsx', { 'BaseButton.type': ['submit', 'button'] }],
+  [
+    'packages/ui/src/dialog.tsx',
+    {
+      'BaseButton.type': ['submit', 'button'],
+      'SpinnerArc.size': ['sm'],
+    },
+  ],
   [
     'packages/ui/src/entry-parts.tsx',
     {
@@ -201,6 +207,10 @@ const closedProps = new Map([
   [
     'domains/identity/src/invitation-page.tsx',
     { 'CredentialField.kind': ['login', 'newPassword'] },
+  ],
+  [
+    'domains/identity/src/change-password-dialog.tsx',
+    { 'CredentialField.kind': ['password', 'newPassword'] },
   ],
   ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],

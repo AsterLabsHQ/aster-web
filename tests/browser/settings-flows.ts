@@ -21,10 +21,7 @@ const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
 
-async function serveSettings(
-  page: Page,
-  peerUpdate?: Omit<SettingsState, 'spaceId' | 'revision'>,
-) {
+async function serveSettings(page: Page) {
   const spaceList: {
     id: string
     name: string
@@ -39,7 +36,6 @@ async function serveSettings(
     showLateNodes: false,
     revision: 1,
   }
-  let conflict = peerUpdate
   const sent: SettingsBody[] = []
 
   await page.route('/open/v1/spaces', (route) =>
@@ -54,13 +50,7 @@ async function serveSettings(
     expect(request.headers()['x-csrf-token']).toBe(me.csrfToken)
     const body = request.postDataJSON() as SettingsBody
     sent.push(body)
-    if (conflict) {
-      current = {
-        ...current,
-        ...conflict,
-        revision: current.revision + 1,
-      }
-      conflict = undefined
+    if (body.expectedRevision !== current.revision) {
       await route.fulfill({
         status: 409,
         json: { code: 'stale_space_settings_revision', message: '' },
@@ -86,7 +76,13 @@ async function serveSettings(
     }
     await route.fulfill({ json: current })
   })
-  return { sent }
+  return {
+    sent,
+    // Somebody else saves.
+    peer: (update: Partial<SettingsState>) => {
+      current = { ...current, ...update, revision: current.revision + 1 }
+    },
+  }
 }
 
 async function saveSettings(page: Page) {
@@ -116,7 +112,7 @@ async function saveSettings(page: Page) {
   await save.click()
   await expect(
     page.getByRole('region', { name: 'Notifications' }),
-  ).toContainText('Settings saved')
+  ).toContainText('Settings of Product saved')
   expect(sent).toEqual([
     {
       name: 'Product',
@@ -134,12 +130,7 @@ async function saveSettings(page: Page) {
 }
 
 async function conflictAndAccess(page: Page) {
-  const { sent } = await serveSettings(page, {
-    name: 'Renamed by peer',
-    iconKey: 'film',
-    baseTimeZone: 'Asia/Tokyo',
-    showLateNodes: true,
-  })
+  const { sent, peer } = await serveSettings(page)
   await page.goto('/s/design/settings', { waitUntil: 'commit' })
   const main = page.getByRole('main')
   const name = main.getByRole('textbox', { name: 'Name' })
@@ -147,15 +138,30 @@ async function conflictAndAccess(page: Page) {
   await expect(name).toHaveValue('Design', firstPage)
 
   await name.fill('Brand')
+  peer({
+    name: 'Renamed by peer',
+    iconKey: 'film',
+    // No browser knows this one.
+    baseTimeZone: 'Mars/Olympus',
+    showLateNodes: true,
+  })
+  // Coming back to the window reads the settings again. The form does not take them
+  // over, because saving would then undo the change of the other person.
+  const again = page.waitForResponse('/open/v1/spaces/design/settings')
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('visibilitychange'))
+  })
+  await again
   await name.press('Enter')
 
   await expect(main.getByRole('alert')).toHaveText(
     'Somebody else just changed the settings. Review them before saving again.',
   )
   await expect(name).toHaveValue('Brand')
+  await expect(name).toBeFocused()
   await expect(main.getByRole('radio', { name: 'Film' })).toBeChecked()
   await expect(main.getByRole('combobox', { name: 'Time zone' })).toContainText(
-    'Asia/Tokyo',
+    'Mars/Olympus',
   )
   await expect(
     main.getByRole('switch', { name: 'Mark late nodes' }),
@@ -165,7 +171,7 @@ async function conflictAndAccess(page: Page) {
   await save.click()
   await expect(
     page.getByRole('region', { name: 'Notifications' }),
-  ).toContainText('Settings saved')
+  ).toContainText('Settings of Brand saved')
   await expect(main.getByRole('alert')).toHaveCount(0)
   await expect(save).toBeDisabled()
   expect(sent).toEqual([
@@ -179,7 +185,7 @@ async function conflictAndAccess(page: Page) {
     {
       name: 'Brand',
       iconKey: 'film',
-      baseTimeZone: 'Asia/Tokyo',
+      baseTimeZone: 'Mars/Olympus',
       showLateNodes: true,
       expectedRevision: 2,
     },

@@ -8,13 +8,20 @@ type Translate = ReturnType<typeof useMessages>
 
 // Such as "Asia/Shanghai (GMT+08:00)".
 function toZone(id: string): Choice {
-  const offset = new Intl.DateTimeFormat('en', {
-    timeZone: id,
-    timeZoneName: 'longOffset',
-  })
-    .formatToParts()
-    .find(({ type }) => type === 'timeZoneName')?.value
-  return { kind: 'option', id, label: `${id} (${offset ?? ''})` }
+  return { kind: 'option', id, label: id + offset(id) }
+}
+function offset(timeZone: string) {
+  try {
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone,
+      timeZoneName: 'longOffset',
+    }).formatToParts()
+    const name = parts.find(({ type }) => type === 'timeZoneName')
+    return name ? ` (${name.value})` : ''
+  } catch {
+    // The server can know a zone that this browser does not.
+    return ''
+  }
 }
 const zones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])].map(
   toZone,
@@ -22,7 +29,7 @@ const zones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])].map(
 export function timeZone(id: string) {
   return zones.find((zone) => zone.id === id) ?? toZone(id)
 }
-// The server can know a zone that this browser does not list.
+// The one that is chosen can be missing in the list of this browser.
 export function timeZones(current: string) {
   const known = zones.some(({ id }) => id === current)
   return known ? zones : [timeZone(current), ...zones]
@@ -64,7 +71,7 @@ export function refusalText(t: Translate, refusal: SettingsRefusal) {
     case 'forbidden':
       return t('settingsForbidden')
     case 'gone':
-      return t('placeGone')
+      return t('memberGone')
     case 'invalid':
       return t('recordInvalid')
     case 'failed':
