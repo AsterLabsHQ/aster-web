@@ -25,7 +25,7 @@ export type LinkedItem = Link & {
     readonly title: string
   }
 }
-export type LinkPage = {
+type LinkPage = {
   readonly items: readonly LinkedItem[]
   readonly nextCursor?: string
 }
