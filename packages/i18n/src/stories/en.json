@@ -628,6 +628,12 @@
   "menuShortcutCopy": "⌘C",
   "menuSelected": "Selected: {{item}}",
   "menuNone": "No item selected",
+  "menuRadioTrigger": "Notifications",
+  "menuRadioLabel": "Notification preference",
+  "menuRadioAll": "All updates",
+  "menuRadioAllDesc": "Every comment and status change",
+  "menuRadioMentions": "Mentions only",
+  "menuRadioMentionsDesc": "Only when someone mentions you",
   "separators": "Separators",
   "separatorSectionTop": "Summary section",
   "separatorSectionBottom": "Schedule section",
@@ -710,5 +716,5 @@
   "memberListErrorLastAdmin": "Could not change role. Keep at least one admin.",
   "memberListLongName": "Alexandria Bartholomew-Montgomery (Platform Infrastructure)",
   "memberListLongNameTwo": "maximilian.von.schwarzenberg@example-organization.internal",
-  "memberListLoading": "Loading members"
+  "memberListRemoveFirst": "Remove first member"
 }

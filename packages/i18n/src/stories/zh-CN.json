@@ -628,6 +628,12 @@
   "menuShortcutCopy": "⌘C",
   "menuSelected": "已选择：{{item}}",
   "menuNone": "尚未选择菜单项",
+  "menuRadioTrigger": "通知方式",
+  "menuRadioLabel": "通知偏好",
+  "menuRadioAll": "全部动态",
+  "menuRadioAllDesc": "包含每条评论和状态变更",
+  "menuRadioMentions": "仅提及我的",
+  "menuRadioMentionsDesc": "仅在有人提及你时通知",
   "separators": "分割线",
   "separatorSectionTop": "概览区块",
   "separatorSectionBottom": "排期区块",
@@ -710,5 +716,5 @@
   "memberListErrorLastAdmin": "无法更改角色，至少需要保留一名管理员。",
   "memberListLongName": "欧阳慕容轩辕长风（基础架构与平台工程研发团队）",
   "memberListLongNameTwo": "maximilian.von.schwarzenberg@example-organization.internal",
-  "memberListLoading": "正在加载成员"
+  "memberListRemoveFirst": "移除第一位成员"
 }

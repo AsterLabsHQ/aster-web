@@ -224,8 +224,6 @@ const closedProps = new Map([
       'Tag.hue': ['gray'],
       'SpinnerArc.size': ['sm'],
       'MenuParts.align': ['end'],
-      'Skeleton.shape': ['circle', 'text'],
-      'Skeleton.size': ['md', 'xs'],
     },
   ],
   [

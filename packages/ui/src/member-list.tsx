@@ -1,10 +1,9 @@
-import { Check, ChevronDown, CircleAlert } from '@aster/ui/icons'
+import { ChevronDown, CircleAlert } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar } from './avatar'
 import { IconButtonControl } from './icon-button'
-import { MenuParts, MenuRadioGroup } from './menu'
-import { Skeleton } from './skeleton'
+import { MenuParts, MenuRadioGroup, MenuRadioItem } from './menu'
 import { SpinnerArc } from './spinner'
 import { Tag } from './tag'
 
@@ -38,119 +37,33 @@ export type MemberListProps<Role extends string> = {
 const frame =
   'overflow-hidden rounded-md border border-border bg-card text-card-foreground focus-visible:-outline-offset-2'
 
-function createFocusTracker() {
-  const buttons = new Map<string, HTMLButtonElement>()
-  let focusedId: string | null = null
-  let removed: { id: string; settled: boolean; wasPending: boolean } | null =
-    null
-  let prevIds: readonly string[] = []
-  return {
-    attach(id: string, element: HTMLButtonElement | null) {
-      if (element) buttons.set(id, element)
-      else buttons.delete(id)
-    },
-    enter(id: string) {
-      focusedId = id
-      if (removed && removed.id !== id) removed = null
-    },
-    leave(id: string) {
-      if (focusedId === id) focusedId = null
-      if (removed?.id === id && removed.settled) removed = null
-    },
-    remove(id: string) {
-      // Keep the id until commit so focus moves cleanly to a neighbor or the list.
-      removed = { id, settled: false, wasPending: false }
-    },
-    sync<Role extends string>(
-      members: readonly MemberRow<Role>[],
-      list: HTMLUListElement | null,
-    ) {
-      const currentIds = members.map((member) => member.id)
-      const currentSet = new Set(currentIds)
-      const lostId = removed?.id ?? focusedId
+type FocusedRow = { readonly id: string; readonly index: number }
 
-      if (lostId !== null && !currentSet.has(lostId)) {
-        const lostIndex = prevIds.indexOf(lostId)
-        let nextTarget: string | undefined
-        if (lostIndex >= 0) {
-          for (let i = lostIndex + 1; i < prevIds.length; i += 1) {
-            const candidate = prevIds.at(i)
-            if (candidate !== undefined && currentSet.has(candidate)) {
-              nextTarget = candidate
-              break
-            }
-          }
-          if (nextTarget === undefined) {
-            for (let i = lostIndex - 1; i >= 0; i -= 1) {
-              const candidate = prevIds.at(i)
-              if (candidate !== undefined && currentSet.has(candidate)) {
-                nextTarget = candidate
-                break
-              }
-            }
-          }
-        }
-        const button =
-          nextTarget === undefined ? undefined : buttons.get(nextTarget)
-        if (button) button.focus({ preventScroll: true })
-        else list?.focus({ preventScroll: true })
-        removed = null
-        focusedId = null
-      } else if (removed !== null) {
-        const row = members.find((member) => member.id === removed?.id)
-        if (row) {
-          if (row.pending !== undefined)
-            removed = { id: removed.id, settled: true, wasPending: true }
-          else if (removed.wasPending) removed = null
-          else removed = { id: removed.id, settled: true, wasPending: false }
-        }
-      }
-      prevIds = currentIds
-    },
+// Move focus to the neighbor's remove button (or the list) when a focused row disappears.
+function useMemberFocus<Role extends string>(
+  members: readonly MemberRow<Role>[],
+) {
+  const list = useRef<HTMLUListElement>(null)
+  const [buttons] = useState(() => new Map<string, HTMLButtonElement>())
+  const [focused, setFocused] = useState<FocusedRow | null>(null)
+  const [lost, setLost] = useState<{ readonly index: number } | null>(null)
+  const current =
+    focused === null
+      ? -1
+      : members.findIndex((member) => member.id === focused.id)
+  if (focused !== null && current !== focused.index) {
+    setFocused(current >= 0 ? { id: focused.id, index: current } : null)
+    if (current < 0) setLost({ index: focused.index })
   }
-}
-
-function RoleOption({
-  role,
-  onSelect,
-}: {
-  readonly role: {
-    readonly value: string
-    readonly label: string
-    readonly description?: string | undefined
-  }
-  readonly onSelect: () => void
-}) {
-  const nameId = useId()
-  const descId = useId()
-  const hasDescription = role.description !== undefined
-  return (
-    <BaseMenu.RadioItem
-      value={role.value}
-      label={role.label}
-      closeOnClick
-      aria-labelledby={hasDescription ? nameId : undefined}
-      aria-describedby={hasDescription ? descId : undefined}
-      onClick={onSelect}
-      className="flex min-h-control-md cursor-pointer items-start gap-2 rounded-xs px-2 py-1.5 text-body text-popover-foreground select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent"
-    >
-      <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center">
-        <BaseMenu.RadioItemIndicator className="inline-flex items-center justify-center">
-          <Check size="sm" />
-        </BaseMenu.RadioItemIndicator>
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span id={hasDescription ? nameId : undefined} className="min-w-0">
-          {role.label}
-        </span>
-        {hasDescription && (
-          <span id={descId} className="text-caption text-muted-foreground">
-            {role.description}
-          </span>
-        )}
-      </span>
-    </BaseMenu.RadioItem>
-  )
+  const restore = useEffectEvent((index: number) => {
+    const next = members.at(Math.min(index, members.length - 1))
+    const target = next === undefined ? undefined : buttons.get(next.id)
+    ;(target ?? list.current)?.focus({ preventScroll: true })
+  })
+  useLayoutEffect(() => {
+    if (lost !== null) restore(lost.index)
+  }, [lost])
+  return { list, buttons, setFocused }
 }
 
 function MemberItem<Role extends string>({
@@ -183,27 +96,6 @@ function MemberItem<Role extends string>({
     setOpen(next)
   }
 
-  function preventClick(
-    event: Parameters<NonNullable<BaseMenu.Trigger.Props['onClick']>>[0],
-  ) {
-    if (busy) event.preventBaseUIHandler()
-  }
-
-  function preventKey(
-    event: Parameters<NonNullable<BaseMenu.Trigger.Props['onKeyDown']>>[0],
-  ) {
-    if (
-      busy &&
-      (event.key === 'Enter' ||
-        event.key === ' ' ||
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp')
-    ) {
-      event.preventDefault()
-      event.preventBaseUIHandler()
-    }
-  }
-
   const roleLabel = edit ? edit.roleLabel(member.name) : undefined
   const roleTrigger =
     roleLabel !== undefined ? (
@@ -214,8 +106,6 @@ function MemberItem<Role extends string>({
         data-disabled={busy ? '' : undefined}
         onFocus={onEnter}
         onBlur={onLeave}
-        onClick={preventClick}
-        onKeyDown={preventKey}
         className="inline-flex h-control-sm max-w-full cursor-pointer items-center gap-1 rounded-sm px-2 text-body text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-60 data-popup-open:bg-accent data-popup-open:text-foreground motion-safe:transition-colors motion-safe:duration-fast"
       >
         <span className="sr-only">{roleLabel}</span>
@@ -269,14 +159,17 @@ function MemberItem<Role extends string>({
             >
               <MenuRadioGroup label={roleLabel} value={member.role}>
                 {roles.map((option) => (
-                  <RoleOption
+                  <MenuRadioItem
                     key={option.value}
-                    role={option}
+                    value={option.value}
+                    description={option.description}
                     onSelect={() => {
                       if (!busy && option.value !== member.role)
                         edit.onRoleChange(member.id, option.value)
                     }}
-                  />
+                  >
+                    {option.label}
+                  </MenuRadioItem>
                 ))}
               </MenuRadioGroup>
             </MenuParts>
@@ -290,7 +183,6 @@ function MemberItem<Role extends string>({
           <p
             id={errorId}
             role="alert"
-            data-member-error=""
             className="flex min-w-0 items-start gap-1.5 text-caption wrap-anywhere text-destructive-text"
           >
             <span className="mt-0.5 shrink-0">
@@ -332,69 +224,37 @@ export function MemberList<Role extends string>({
   roles,
   edit,
 }: MemberListProps<Role>) {
-  const listRef = useRef<HTMLUListElement>(null)
-  const [focus] = useState(createFocusTracker)
-
-  useLayoutEffect(() => {
-    focus.sync(members, listRef.current)
-  }, [members, focus])
+  const { list, buttons, setFocused } = useMemberFocus(members)
 
   return (
     <ul
-      ref={listRef}
+      ref={list}
       tabIndex={-1}
       aria-label={label}
       data-member-list=""
       className={frame}
     >
-      {members.map((member) => (
+      {members.map((member, index) => (
         <MemberItem
           key={member.id}
           member={member}
           roles={roles}
           edit={edit}
           attachRemove={(element) => {
-            focus.attach(member.id, element)
+            if (element) buttons.set(member.id, element)
+            else buttons.delete(member.id)
           }}
           onEnter={() => {
-            focus.enter(member.id)
+            setFocused({ id: member.id, index })
           }}
           onLeave={() => {
-            focus.leave(member.id)
+            setFocused((prev) => (prev?.id === member.id ? null : prev))
           }}
           onRemove={() => {
-            focus.remove(member.id)
             edit?.onRemove(member.id)
           }}
         />
       ))}
     </ul>
-  )
-}
-
-function SkeletonRow() {
-  return (
-    <div className="flex min-h-control-xl items-center gap-3 px-4 py-2">
-      <Skeleton shape="circle" size="md" />
-      <div className="w-40">
-        <Skeleton shape="text" size="xs" />
-      </div>
-      <div className="ml-auto w-16">
-        <Skeleton shape="text" size="xs" />
-      </div>
-    </div>
-  )
-}
-
-export function MemberListSkeleton({ label }: { readonly label: string }) {
-  return (
-    <div>
-      <output className="sr-only">{label}</output>
-      <div aria-hidden="true" data-member-list="" className={frame}>
-        <SkeletonRow />
-        <SkeletonRow />
-        <SkeletonRow />
-      </div>
-    </div>
   )
 }
