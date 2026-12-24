@@ -872,6 +872,7 @@
   "workTimeEmpty": "No work time logged yet",
   "workTimeEmptyDetail": "Log the time you spend on this work item.",
   "workTimeFailed": "Couldn’t load work time",
+  "workTimeTotalFailed": "Couldn’t load the total",
   "workTimeNotSaved": "Couldn’t save work time",
   "workTimeNotVoided": "Couldn’t void work time",
   "workTimeDisabled": "Work time tracking is turned off for this type.",

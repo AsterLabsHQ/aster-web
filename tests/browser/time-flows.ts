@@ -27,6 +27,7 @@ async function serveWorkTime(
     teamOtherMinutes?: number
     teamWorkTime?: boolean
     summaryForbidden?: boolean
+    summaryFailures?: number
     workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
     role?: string
   } = {},
@@ -68,7 +69,16 @@ async function serveWorkTime(
 
   const base = `/open/v1/projects/apollo/records/${recordId}/time-entries`
 
+  let summaryFailures = options.summaryFailures ?? 0
   await page.route(base + '/summary*', async (route) => {
+    if (summaryFailures > 0) {
+      summaryFailures--
+      await route.fulfill({
+        status: 400,
+        json: { code: 'invalid', message: '' },
+      })
+      return
+    }
     if (options.summaryForbidden === true || options.teamWorkTime !== true) {
       await route.fulfill({
         status: 403,
@@ -235,14 +245,18 @@ async function logEntryFlow(page: Page) {
   const { keys, refusals } = await serveWorkTime(page, {
     teamWorkTime: true,
     teamOtherMinutes: 120,
+    summaryFailures: 1,
   })
   await page.goto(recordPath, { waitUntil: 'commit' })
   await tab(page, 'Work time').click(firstPage)
 
   const panel = page.getByRole('tabpanel', { name: 'Work time' })
+  await expect(panel).toContainText('No work time logged yet')
+  await expect(panel).toContainText('Couldn’t load the total')
+  await expect(panel).not.toContainText('total 0h')
+  await button(panel, 'Try again').click()
   await expect(panel).toContainText('My total 0h')
   await expect(panel).toContainText('Team total 2h')
-  await expect(panel).toContainText('No work time logged yet')
 
   await button(panel, 'Log work time').click()
   const dialog = page.getByRole('dialog', { name: 'Log work time' })
