@@ -1,0 +1,179 @@
+import { expect, it } from 'vitest'
+import {
+  describeCreateForm,
+  titleField,
+  toNewRecord,
+} from '../../domains/work-items/src/create/definition'
+import type {
+  RecordCreateForm,
+  RecordType,
+} from '../../domains/work-items/src/record/api'
+import type { WorkItemValue } from '../../domains/work-items/src/types'
+import { createForms } from '../browser/creates'
+
+const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
+const story: RecordType = {
+  id: 'story',
+  name: 'Story',
+  isTask: false,
+  fields: [],
+}
+const form = createForms.story as unknown as RecordCreateForm
+const text = (value: string): WorkItemValue => ({ kind: 'text', text: value })
+const urgent = (on: boolean) =>
+  new Map<string, WorkItemValue>([['field/urgent', { kind: 'flag', on }]])
+type Field = RecordCreateForm['fields'][number]
+const files = (more: Partial<Field>): Field => ({
+  id: 'files',
+  name: 'Files',
+  kind: 'attachment',
+  readOnly: false,
+  ...more,
+})
+
+it('shows what a person can fill in, with what the project suggests', () => {
+  const { suggested, fieldsFor, missingFor } = describeCreateForm(
+    form,
+    story,
+    names,
+  )
+  // The server computes the score, and nobody can add files here.
+  expect(fieldsFor(suggested).map(({ name }) => name)).toEqual([
+    'Area',
+    'Urgent',
+    'Reason',
+    'Period',
+    'Effort',
+    'Notes',
+  ])
+  expect(Object.fromEntries(suggested)).toEqual({
+    'field/area': { kind: 'ids', ids: ['web'] },
+    'field/effort': text('3'),
+  })
+  expect(missingFor(suggested)).toEqual([])
+})
+
+it('asks for a field because of another one', () => {
+  const { fieldsFor } = describeCreateForm(form, story, names)
+  const isRequired = (values: ReadonlyMap<string, WorkItemValue>) =>
+    fieldsFor(values).find(({ name }) => name === 'Reason')?.required
+  expect(isRequired(urgent(true))).toBe(true)
+  expect(isRequired(urgent(false))).toBe(false)
+  // The form shows the field, so its first value says nothing any more.
+  expect(isRequired(new Map())).toBe(false)
+})
+
+it('knows conditions on options and on fields outside the form', () => {
+  const required = (equals: string, fieldId: string) =>
+    describeCreateForm(
+      {
+        configRevision: 1,
+        conditionValues: { phase: 'draft', area: 'api' },
+        fields: [
+          {
+            id: 'area',
+            name: 'Area',
+            kind: 'select',
+            readOnly: false,
+            options: [{ id: 'web', label: 'Web' }],
+          },
+          {
+            id: 'reason',
+            name: 'Reason',
+            kind: 'text',
+            readOnly: false,
+            requiredWhen: { fieldId, equals },
+          },
+        ],
+      },
+      story,
+      names,
+    )
+      .fieldsFor(new Map([['field/area', { kind: 'ids', ids: ['web'] }]]))
+      .find(({ name }) => name === 'Reason')?.required
+  expect(required('web', 'area')).toBe(true)
+  expect(required('api', 'area')).toBe(false)
+  expect(required('draft', 'phase')).toBe(true)
+  expect(required('done', 'phase')).toBe(false)
+})
+
+it('says what the project asks for and the form cannot take', () => {
+  const lacks = (more: Partial<RecordCreateForm>, values = urgent(false)) => {
+    const { missingFor, lacksBusinessLine } = describeCreateForm(
+      { configRevision: 1, fields: [], ...more },
+      story,
+      names,
+    )
+    return [...missingFor(values), ...(lacksBusinessLine ? ['line'] : [])]
+  }
+  expect(lacks({ fields: [files({ required: true })] })).toEqual(['Files'])
+  const [, field] = form.fields
+  const when = files({ requiredWhen: { fieldId: 'urgent', equals: true } })
+  const fields = field ? [field, when] : []
+  expect(lacks({ fields })).toEqual([])
+  expect(lacks({ fields }, urgent(true))).toEqual(['Files'])
+  // Nobody may write it here, but the project fills it in.
+  const closed = { kind: 'text', readOnly: true, required: true } as const
+  expect(lacks({ fields: [files(closed)] })).toEqual(['Files'])
+  expect(lacks({ fields: [files({ ...closed, defaultValue: 'a' })] })).toEqual(
+    [],
+  )
+  expect(
+    lacks({
+      crossSpaceFields: [
+        { name: 'Asset', required: true },
+        { name: 'Shot', required: false },
+      ],
+    }),
+  ).toEqual(['Asset'])
+  expect(lacks({ businessLine: { createMode: 'optional' } })).toEqual([])
+  expect(lacks({ businessLine: { createMode: 'required' } })).toEqual(['line'])
+  expect(
+    lacks({
+      businessLine: { createMode: 'required', defaultBusinessLineId: 'a' },
+    }),
+  ).toEqual([])
+})
+
+it('sends only what differs from the suggestions', () => {
+  const title = titleField('Title')
+  expect(title.required).toBe(true)
+  expect(
+    toNewRecord(
+      form,
+      story,
+      new Map<string, WorkItemValue | undefined>([
+        [title.id, text('Plan the launch')],
+        ['field/effort', undefined],
+        ['field/urgent', { kind: 'flag', on: true }],
+      ]),
+    ),
+  ).toEqual({
+    typeId: 'story',
+    configRevision: 7,
+    title: 'Plan the launch',
+    change: { values: { effort: null, urgent: true } },
+  })
+  const task = { ...story, id: 'task', isTask: true }
+  const { fieldsFor } = describeCreateForm(
+    { configRevision: 1, fields: [] },
+    task,
+    names,
+  )
+  expect(fieldsFor(new Map()).map(({ name }) => name)).toEqual([
+    'Assignee',
+    'Schedule',
+    'Estimate',
+  ])
+  // A task can have only one of its dates. Another range needs both.
+  const start = {
+    kind: 'dates',
+    start: { year: 2027, month: 3, day: 5 },
+  } as const
+  expect(
+    toNewRecord(form, task, new Map([['task/schedule', start]]))?.change,
+  ).toEqual({ schedule: { startDate: '2027-03-05' } })
+  expect(
+    toNewRecord(form, story, new Map([['field/period', start]])),
+  ).toBeUndefined()
+})

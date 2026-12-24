@@ -9,6 +9,7 @@ import type { CancellationSignal } from '@aster/platform'
 import { HttpError, loadConfig } from '@aster/transport'
 import type { SpacesApi, Places } from '@aster/spaces'
 import type {
+  NewItemProps,
   RecordQuestion,
   RecordRefusal,
   RecordType,
@@ -148,6 +149,9 @@ const incomplete = new Set([
   'required_field',
   'transition_required_field',
   'detail_form_required_field',
+  'create_form_required_field',
+  'create_form_required_role',
+  'business_line_required',
 ])
 // The reason of the server for one of several items.
 function itemRefusal(code: string): RecordRefusal {
@@ -235,6 +239,17 @@ function createRecordsApi(
       )
       return position ?? null
     },
+    readCreateForm: (projectId, typeId, signal) =>
+      guard(api.readCreateForm({ projectId, typeId }, signal)),
+    create: (projectId, key, { typeId, configRevision, title, change }) =>
+      settled(
+        api.createRecord(projectId, key, {
+          typeId,
+          expectedConfigRevision: configRevision,
+          title,
+          ...change,
+        }),
+      ),
     read: (place, signal) =>
       orNull(
         guard(
@@ -340,6 +355,7 @@ function createWorkloadApi(
 
 // What the pages of a project share, with the types of its items.
 export type ItemPlaces = Places<RecordType>
+export type { NewItemProps, RecordType }
 export type Api = {
   readonly spaces: SpacesApi<RecordType>
   readonly records: RecordsApi

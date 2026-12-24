@@ -41,7 +41,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 145,
+      "jsKiB": 150,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -50,6 +50,21 @@
       ],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"],
+        "packages/markdown": [
+          "mdast-util-from-markdown",
+          "mdast-util-gfm",
+          "mdast-util-to-markdown",
+          "micromark-extension-cjk-friendly",
+          "micromark-extension-cjk-friendly-gfm-strikethrough",
+          "micromark-extension-gfm"
+        ]
+      }
+    },
+    "src/create.tsx": {
+      "jsKiB": 120,
+      "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
         "packages/markdown": [
           "mdast-util-from-markdown",
           "mdast-util-gfm",
@@ -69,7 +84,7 @@
     },
     "src/work.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 115,
+      "jsKiB": 120,
       "owners": [
         "domains/work-items",
         "packages/editor",

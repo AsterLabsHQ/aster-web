@@ -2,6 +2,10 @@ import type { PersonChoice } from '@aster/view-query'
 import type { WorkItemPeople } from '../types'
 import type { RecordMember } from './api'
 
+export function toMention({ id, name }: RecordMember) {
+  return { id, name, kind: 'member' as const }
+}
+
 function same(first: string, second: string) {
   return first.toLocaleLowerCase() === second.toLocaleLowerCase()
 }

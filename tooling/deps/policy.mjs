@@ -120,6 +120,7 @@ const matrix = {
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
   ['apps/web/src/frame.tsx', ['./record', './schedule', './list']],
+  ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/list.tsx', ['./work']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
@@ -189,7 +190,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:frame|list|record|schedule|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|frame|list|record|schedule|work)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
@@ -213,7 +214,9 @@ export function edge(file, spec, dynamic = false, types = false) {
     return
   // The pages with work items load later. The rest of the app knows only its types.
   if (owner === 'web' && spec === '@aster/work-items')
-    return /^apps\/web\/src\/(?:list|record|schedule|work)\.tsx$/.test(file) ||
+    return /^apps\/web\/src\/(?:create|list|record|schedule|work)\.tsx$/.test(
+      file,
+    ) ||
       (types && file === 'apps/web/src/composition.ts')
       ? undefined
       : 'ARCH-HEAVY'

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { serveCreating } from './creates'
 import { record, recordId } from './records'
 import { rowsInAll, serveList } from './record-list'
 
@@ -231,6 +232,28 @@ async function fails(page: Page) {
   })
 }
 
+async function makes(page: Page) {
+  const { state } = await open(page)
+  const { seen } = await serveCreating(page)
+  await button(page, 'New item').click()
+  const dialog = page.getByRole('dialog', { name: 'New Story' })
+  const title = dialog.getByRole('textbox', { name: 'Title', exact: true })
+  await expect(title).toBeFocused({ timeout: 20_000 })
+  // The list has only one type.
+  await expect(dialog.getByRole('combobox', { name: 'Area' })).toBeVisible()
+  await expect(dialog.getByRole('combobox', { name: 'Type' })).toHaveCount(0)
+  await title.fill('Plan the launch')
+  const asked = state.questions.length
+  await title.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  expect(seen).toHaveLength(1)
+  // The list asks again, and the new item opens beside it.
+  await expect.poll(() => state.questions.length).toBeGreaterThan(asked)
+  await button(page.locator('[data-toast]'), 'Open').click()
+  await expect(page).toHaveURL(address + '?record=' + recordId)
+  await expect(page.getByRole('dialog', { name: record.title })).toBeVisible()
+}
+
 async function reads(page: Page) {
   const { state } = await open(page, 'viewer')
   await page.setViewportSize({ width: 2400, height: 900 })
@@ -240,6 +263,7 @@ async function reads(page: Page) {
     await (await cell(page, story(1), column)).dblclick()
     await expect(editor).toHaveCount(0)
   }
+  await expect(button(page, 'New item')).toHaveCount(0)
   await row(page, story(1)).getByRole('rowheader').focus()
   await page.keyboard.press('F2')
   await expect(editor).toHaveCount(0)
@@ -253,5 +277,6 @@ export const listFlows = [
   ['a list changes several items together', 'editor', together],
   ['a list opens an item beside it', 'editor', opens],
   ['a list goes on after a failure', 'editor', fails],
+  ['a list makes a new item', 'editor', makes],
   ['a viewer reads a list', 'viewer', reads],
 ] as const

@@ -174,14 +174,17 @@ export function ProjectGate<Type extends ItemType>({
   )
 }
 
-export function ProjectPage({
+export function ProjectPage<Type extends ItemType>({
   places,
   spaceId,
   projectId,
+  actions,
 }: {
-  places: Places
+  places: Places<Type>
   spaceId: string
   projectId: string
+  // What a person can do in the project.
+  actions: (workspace: Workspace<Type>) => ReactNode
 }) {
   const t = useMessages()
   return (
@@ -192,6 +195,7 @@ export function ProjectPage({
           title={workspace.project.name}
           kind={t('project')}
           mark={<FolderKanban />}
+          actions={actions(workspace)}
           answer={{ state: 'ready', value: workspace }}
         >
           {(value) => <Modules places={places} workspace={value} />}

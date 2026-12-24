@@ -2,6 +2,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject, type SubmitEvent } from 'react'
 import { ErrorMessage } from './controls'
 import { DialogAction, DialogFrame } from './dialog'
+import { Skeleton } from './skeleton'
 
 export type FormDialogProps = {
   readonly open: boolean
@@ -15,6 +16,8 @@ export type FormDialogProps = {
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
+  // The form cannot go yet, such as while its fields load. It can still be closed.
+  readonly blocked?: boolean | undefined
   readonly error?: string | undefined
   // Holds the opener, or takes the focus itself when the opener is gone.
   readonly returnFocus?: RefObject<HTMLElement | null> | undefined
@@ -31,6 +34,7 @@ export function FormDialog({
   cancelLabel,
   onSubmit,
   pending,
+  blocked = false,
   error,
   returnFocus,
 }: FormDialogProps) {
@@ -47,7 +51,7 @@ export function FormDialog({
     // A form in a portal belongs to the component that opened it.
     event.stopPropagation()
     // While it fades out it would still take a second Enter.
-    if (open && !busy) onSubmit()
+    if (open && !busy && !blocked) onSubmit()
   }
   return (
     <BaseDialog.Root open={open} onOpenChange={change}>
@@ -80,12 +84,37 @@ export function FormDialog({
               target={confirm}
               variant="primary"
               label={submitLabel}
-              disabled={busy}
+              disabled={busy || blocked}
               pending={pending}
             />
           </div>
         </form>
       </DialogFrame>
     </BaseDialog.Root>
+  )
+}
+
+function SkeletonField() {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex w-24">
+        <Skeleton shape="text" size="xs" />
+      </div>
+      <Skeleton shape="block" size="md" />
+    </div>
+  )
+}
+
+// Stands where the fields of a form will be.
+export function FormSkeleton({ label }: { label: string }) {
+  return (
+    <>
+      <output className="sr-only">{label}</output>
+      <div aria-hidden="true" className="flex flex-col gap-4">
+        <SkeletonField />
+        <SkeletonField />
+        <SkeletonField />
+      </div>
+    </>
   )
 }

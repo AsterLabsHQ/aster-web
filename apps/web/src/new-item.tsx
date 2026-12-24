@@ -1,0 +1,111 @@
+import { useMessages } from '@aster/i18n'
+import type { Workspace } from '@aster/spaces'
+import { Button, useToast } from '@aster/ui'
+import { Suspense, useEffect, useState } from 'react'
+import type { Api, ItemPlaces, NewItemProps, RecordType } from './composition'
+import { part } from './part'
+
+const bring = async () => (await import('./create')).NewItemDialog
+function dialogPart() {
+  return part(bring, () => {
+    NewItemDialog = dialogPart()
+  })
+}
+let NewItemDialog = dialogPart()
+
+// The dialog for a new item. It loads before somebody asks for it.
+export function NewItemPart({
+  api,
+  onOpenItem,
+  onCreated,
+  ...item
+}: Omit<NewItemProps, 'api' | 'onCreated'> & {
+  api: Api
+  onOpenItem: (id: string) => void
+  // Besides the message that every place shows.
+  onCreated?: () => void
+}) {
+  const t = useMessages()
+  const { show } = useToast()
+  const [used, setUsed] = useState(false)
+  if (item.open && !used) setUsed(true)
+  useEffect(() => {
+    // Opening it says when it failed.
+    bring().catch(() => undefined)
+  }, [])
+  if (!used) return null
+  return (
+    <Suspense fallback={null}>
+      <NewItemDialog
+        api={api.records}
+        projectId={item.projectId}
+        types={item.types}
+        me={item.me}
+        open={item.open}
+        onClose={item.onClose}
+        onCreated={({ id, displayCode, title }) => {
+          onCreated?.()
+          show({
+            tone: 'success',
+            title: t('createDone', {
+              item: [displayCode, title].filter(Boolean).join(' '),
+            }),
+            action: {
+              label: t('createOpen'),
+              onSelect: () => {
+                onOpenItem(id)
+              },
+            },
+          })
+        }}
+      />
+    </Suspense>
+  )
+}
+
+// The button for a new item on the page of a project. Without the right to it there is none.
+export function NewItem({
+  places,
+  api,
+  me,
+  workspace: { project, role, types, modules },
+}: {
+  places: ItemPlaces
+  api: Api
+  me: string
+  workspace: Workspace<RecordType>
+}) {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  // Nobody would find an item of a type that has no module.
+  const [first, ...others] = types.filter(({ id }) =>
+    modules.some(({ typeId, hidden }) => typeId === id && hidden !== true),
+  )
+  if (role === 'viewer' || !first) return null
+  return (
+    <>
+      <Button
+        icon="Plus"
+        variant="primary"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        {t('itemsNew')}
+      </Button>
+      <NewItemPart
+        api={api}
+        projectId={project.id}
+        types={[first, ...others]}
+        me={me}
+        open={open}
+        onClose={() => {
+          setOpen(false)
+        }}
+        onOpenItem={(id) => {
+          places.links.record(project.spaceId, project.id, id).onFollow()
+        }}
+      />
+    </>
+  )
+}

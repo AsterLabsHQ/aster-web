@@ -180,7 +180,10 @@ function kindOf(
   }
 }
 
-function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
+export function taskFields(
+  names: TaskFieldNames,
+  readOnly: boolean,
+): WorkItemField[] {
   return [
     {
       id: task.owner,
@@ -191,7 +194,7 @@ function taskFields(names: TaskFieldNames, readOnly: boolean): WorkItemField[] {
     {
       id: task.schedule,
       name: names.schedule,
-      type: { kind: 'dateRange' },
+      type: { kind: 'dateRange', open: true },
       readOnly,
     },
     {
@@ -242,7 +245,7 @@ export function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
   return overallSchedule?.estimateFieldId === id
 }
 
-function describeField(
+export function describeField(
   field: StepField,
   type: RecordType,
   { values }: Pick<RecordSnapshot, 'values'>,

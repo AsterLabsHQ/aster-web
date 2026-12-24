@@ -21,5 +21,7 @@
   "previewRecordBatchUpdate",
   "applyRecordBatchUpdate",
   "previewRecordBatchTransition",
-  "applyRecordBatchTransition"
+  "applyRecordBatchTransition",
+  "getCreateRecordForm",
+  "createRecord"
 ]

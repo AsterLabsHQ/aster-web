@@ -13,12 +13,8 @@ import { useSaves } from '../use-saves'
 import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'
 import { useRecordFeed } from './feed'
-import { peopleOf } from './members'
+import { peopleOf, toMention } from './members'
 import { useRecordChanges } from './use-record'
-
-function toMention({ id, name }: RecordDetail['members'][number]) {
-  return { id, name, kind: 'member' as const }
-}
 
 export type RecordContext = {
   readonly api: RecordsApi

@@ -8,6 +8,7 @@ import {
 } from '@aster/spaces'
 import { RecordListPage, type RecordType } from '@aster/work-items'
 import { Suspense, useEffect, useLayoutEffect } from 'react'
+import { NewItemPart } from './new-item'
 import { part } from './part'
 import type { Surroundings } from './work'
 
@@ -124,6 +125,18 @@ function ModuleItems({
       onTitle={places.onTitle}
       opened={opened}
       onOpen={onOpen}
+      renderNewItem={(state) => (
+        <NewItemPart
+          api={api}
+          projectId={projectId}
+          types={[type]}
+          me={me}
+          open={state.open}
+          onClose={state.onClose}
+          onCreated={state.onCreated}
+          onOpenItem={onOpen}
+        />
+      )}
       renderItem={(item) => (
         <Suspense fallback={null}>
           <WorkDrawer

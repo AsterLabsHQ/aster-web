@@ -39,6 +39,12 @@ export type RecordListPageProps = {
   // The item in the address.
   readonly opened: string | undefined
   readonly onOpen: (id: string | undefined) => void
+  // The dialog for a new item of this type.
+  readonly renderNewItem: (state: {
+    open: boolean
+    onClose: () => void
+    onCreated: () => void
+  }) => ReactNode
   // The drawer of an item, with what it needs of its project.
   readonly renderItem: (opened: OpenedWork) => ReactNode
 }
@@ -65,6 +71,7 @@ export function RecordListPage({
   onTitle,
   opened,
   onOpen,
+  renderNewItem,
   renderItem,
 }: RecordListPageProps) {
   const t = useMessages()
@@ -72,6 +79,7 @@ export function RecordListPage({
   const [today] = useState(currentDay)
   const [view, setView] = useState<WorkItemView>('table')
   const [query, setQuery] = useState(everything)
+  const [creating, setCreating] = useState(false)
   const [focusRequest, setFocusRequest] = useState<object>()
   // The drawer still shows its item while it slides out.
   const [last, setLast] = useState(opened)
@@ -127,6 +135,9 @@ export function RecordListPage({
     for (const again of failed) again()
   }
   const ready = list.answered && members.state === 'ready'
+  function create() {
+    setCreating(true)
+  }
   function notice() {
     if (ready) return undefined
     return failed.length > 0 ? (
@@ -160,6 +171,7 @@ export function RecordListPage({
           onRetry: ready ? list.onRetry : undefined,
           rows: list.rows,
           onBulkChange: readOnly ? undefined : list.changeAll,
+          onCreate: readOnly ? undefined : create,
         }}
         saves={saves}
         opened={opened}
@@ -170,6 +182,16 @@ export function RecordListPage({
         focusRef={focus.attach}
         notice={notice()}
       />
+      {!readOnly &&
+        renderNewItem({
+          open: creating,
+          onClose: () => {
+            setCreating(false)
+          },
+          onCreated: () => {
+            void list.refresh()
+          },
+        })}
       {last !== undefined &&
         renderItem({
           open: opened !== undefined,
