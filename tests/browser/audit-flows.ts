@@ -21,16 +21,17 @@ const button = (scope: Page | Locator, name: string) =>
 const details = (scope: Locator) =>
   scope.getByRole('button', { name: /^Details of / })
 
+// The browsers of the tests live in UTC, wherever this computer is.
 function daysAgo(days: number, hour: number, minute = 0) {
   const now = new Date()
   return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - days,
-    hour,
-    minute,
-    0,
-    0,
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() - days,
+      hour,
+      minute,
+    ),
   ).toISOString()
 }
 
@@ -64,63 +65,66 @@ async function serveAudit(
   await page.route('/open/v1/spaces/design/members', (route) =>
     route.fulfill({ json: { items: people } }),
   )
-  await page.route(/\/open\/v1\/spaces\/[^/]+\/audit(?:\/[^/?]+)?(?:\?|$)/, (route) => {
-    const url = new URL(route.request().url())
-    const parts = url.pathname.split('/')
-    const eventId = parts[6]
-    queries.push({
-      path: url.pathname,
-      params: Object.fromEntries(url.searchParams.entries()),
-    })
-    if (eventId !== undefined) {
-      if (failOnce === eventId) {
-        failOnce = undefined
-        return route.fulfill({
-          status: 503,
-          json: { code: 'unavailable', message: 'unavailable' },
-        })
+  await page.route(
+    /\/open\/v1\/spaces\/[^/]+\/audit(?:\/[^/?]+)?(?:\?|$)/,
+    (route) => {
+      const url = new URL(route.request().url())
+      const parts = url.pathname.split('/')
+      const eventId = parts[6]
+      queries.push({
+        path: url.pathname,
+        params: Object.fromEntries(url.searchParams.entries()),
+      })
+      if (eventId !== undefined) {
+        if (failOnce === eventId) {
+          failOnce = undefined
+          return route.fulfill({
+            status: 503,
+            json: { code: 'unavailable', message: 'unavailable' },
+          })
+        }
+        const found = options.entries.find((entry) => entry.id === eventId)
+        if (!found)
+          return route.fulfill({
+            status: 404,
+            json: { code: 'not_found', message: 'not_found' },
+          })
+        const { details = {}, ...summary } = found
+        return route.fulfill({ json: { ...summary, details } })
       }
-      const found = options.entries.find((entry) => entry.id === eventId)
-      if (!found)
-        return route.fulfill({
-          status: 404,
-          json: { code: 'not_found', message: 'not_found' },
-        })
-      const { details = {}, ...summary } = found
-      return route.fulfill({ json: { ...summary, details } })
-    }
-    const actorMemberId = url.searchParams.get('actorMemberId')
-    const eventType = url.searchParams.get('eventType')
-    const from = url.searchParams.get('from')
-    const to = url.searchParams.get('to')
-    const cursor = url.searchParams.get('cursor')
-    let filtered = options.entries.filter((entry) => {
-      if (
-        actorMemberId !== null &&
-        (entry.actor.kind !== 'member' ||
-          entry.actor.memberId !== actorMemberId)
-      )
-        return false
-      if (eventType !== null && entry.type !== eventType) return false
-      const at = Date.parse(entry.occurredAt)
-      if (from !== null && at < Date.parse(from)) return false
-      if (to !== null && at >= Date.parse(to)) return false
-      return true
-    })
-    if (cursor !== null) {
-      const start = filtered.findIndex((entry) => entry.id === cursor)
-      filtered = start === -1 ? [] : filtered.slice(start + 1)
-    }
-    const slice = filtered.slice(0, pageSize)
-    const last = slice.at(-1)
-    const items = slice.map(({ details: _details, ...summary }) => summary)
-    return route.fulfill({
-      json:
-        filtered.length > pageSize && last
-          ? { items, nextCursor: last.id }
-          : { items },
-    })
-  })
+      const actorMemberId = url.searchParams.get('actorMemberId')
+      const eventType = url.searchParams.get('eventType')
+      const from = url.searchParams.get('from')
+      const to = url.searchParams.get('to')
+      const cursor = url.searchParams.get('cursor')
+      let filtered = options.entries.filter((entry) => {
+        if (
+          actorMemberId !== null &&
+          (entry.actor.kind !== 'member' ||
+            entry.actor.memberId !== actorMemberId)
+        )
+          return false
+        if (eventType !== null && entry.type !== eventType) return false
+        const at = Date.parse(entry.occurredAt)
+        if (from !== null && at < Date.parse(from)) return false
+        if (to !== null && at >= Date.parse(to)) return false
+        return true
+      })
+      if (cursor !== null) {
+        const start = filtered.findIndex((entry) => entry.id === cursor)
+        filtered = start === -1 ? [] : filtered.slice(start + 1)
+      }
+      const slice = filtered.slice(0, pageSize)
+      const last = slice.at(-1)
+      const items = slice.map(({ details: _details, ...summary }) => summary)
+      return route.fulfill({
+        json:
+          filtered.length > pageSize && last
+            ? { items, nextCursor: last.id }
+            : { items },
+      })
+    },
+  )
   return { queries }
 }
 
