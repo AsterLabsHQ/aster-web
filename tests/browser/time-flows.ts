@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { recordId, recordPath, serveRecord } from './records'
-import { member, modules, projects, types } from './session'
+import { member, modules, projects, relations, types } from './session'
 
 type StoredEntry = {
   id: string
@@ -53,6 +53,7 @@ async function serveWorkTime(
         role: options.role ?? 'editor',
         types: storyTypes,
         modules,
+        relations,
       },
     }),
   )

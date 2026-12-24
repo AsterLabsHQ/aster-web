@@ -1,16 +1,20 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
-import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
+import { openLinks } from '../../apps/web/src/server/links'
+import { openNodes } from '../../apps/web/src/server/nodes'
 import { openWorkTime } from '../../apps/web/src/server/work-time'
+import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
   member as session,
   modules,
   projects,
+  relations,
   spaces,
   types,
 } from '../browser/session'
+import { recordId } from '../browser/records'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -176,7 +180,7 @@ it('tells a project that is not there from a failure', async () => {
   const [project] = projects
   const answers = {
     'GET projects/apollo/workspace': () =>
-      Response.json({ project, role: 'viewer', types, modules }),
+      Response.json({ project, role: 'viewer', types, modules, relations }),
   }
   const { api } = await start(answers)
   expect(await api.spaces.readWorkspace('apollo', signal)).toEqual({
@@ -184,6 +188,7 @@ it('tells a project that is not there from a failure', async () => {
     role: 'viewer',
     types,
     modules,
+    relations,
   })
   answers['GET projects/apollo/workspace'] = () => refuse(404)
   expect(await api.spaces.readWorkspace('apollo', signal)).toBeNull()
@@ -371,6 +376,64 @@ it('does not finish a move for the person who signed in meanwhile', async () => 
     await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
   ).toBe('failed')
   expect(tokens).toEqual([])
+})
+
+it('names the reason why a link was refused', async () => {
+  const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+  for (const [status, code, expected] of [
+    [403, 'record_link_capacity_forbidden', 'adminOnly'],
+    [403, 'record_hierarchy_write_forbidden', 'adminOnly'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [409, 'relation_limit', 'limit'],
+    [409, 'record_hierarchy_parent_exists', 'hasParent'],
+    [409, 'record_hierarchy_cycle', 'cycle'],
+    [409, 'record_hierarchy_too_deep', 'tooDeep'],
+    [409, 'record_link_archived', 'archived'],
+    [400, 'invalid_link_category', 'category'],
+    [400, 'invalid_link', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'POST projects/apollo/links': () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(await openLinks(app.api.server).add('apollo', link), code).toBe(
+      expected,
+    )
+  }
+})
+
+it('names the reason why a node was not completed', async () => {
+  for (const [status, code, expected] of [
+    [400, 'invalid_node_action', 'invalid'],
+    [409, 'node_work_time_required', 'workTime'],
+    [400, 'node_work_time_required', 'workTime'],
+    [409, 'node_assignee_required', 'owners'],
+    [409, 'node_already_confirmed', 'confirmed'],
+    [409, 'node_conclusion_unchanged', 'unchanged'],
+    [409, 'stale_revision', 'stale'],
+    [409, 'idempotency_key_reused', 'failed'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [503, 'unavailable', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      [`POST projects/apollo/records/${recordId}/node-flow/nodes/plan:act`]:
+        () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openNodes(app.api.server).act(
+        { projectId: 'apollo', recordId, nodeId: 'plan' },
+        'key-of-the-action',
+        { action: 'confirm', revision: '1'.repeat(64), attempt: 1 },
+      ),
+      code,
+    ).toBe(expected)
+  }
 })
 
 it('maps work time refusals and returns null when summary is forbidden', async () => {

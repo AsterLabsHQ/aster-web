@@ -56,5 +56,10 @@
   "listWorkTimeEntries",
   "createWorkTimeEntry",
   "updateWorkTimeEntry",
-  "voidWorkTimeEntry"
+  "voidWorkTimeEntry",
+  "listRecordLinks",
+  "createLink",
+  "deleteLink",
+  "getRecordNodeFlow",
+  "actOnRecordNode"
 ]

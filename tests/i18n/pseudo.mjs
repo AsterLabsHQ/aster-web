@@ -297,6 +297,7 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const otherId = recordId.replace(/.$/, '1')
   const today = new Date().toISOString().slice(0, 10)
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
@@ -488,6 +489,13 @@ try {
         },
       ],
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+      relations: ['modules', 'shellProjects'].map((name) => ({
+        id: name,
+        name: mark(name),
+        reverseName: mark(name),
+        sourceTypeId: 'story',
+        targetTypeId: 'story',
+      })),
     },
     '/open/v1/projects/test/members': {
       items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
@@ -535,6 +543,52 @@ try {
       groups: [
         { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
         { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+      ],
+    },
+    [recordPath + '/node-flow']: {
+      nodeFlow: {
+        nodes: ['plan', 'build'].map((id) => ({
+          id,
+          name: mark('modules'),
+          completion: 'all',
+          conclusion: {
+            options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
+          },
+        })),
+        edges: [{ from: 'plan', to: 'build' }],
+      },
+      forms: {},
+      nodes: [
+        {
+          nodeId: 'plan',
+          attempt: 1,
+          state: 'completed',
+          confirmedMemberIds: ['maya'],
+          assigneeIds: ['maya'],
+        },
+        {
+          nodeId: 'build',
+          attempt: 1,
+          state: 'active',
+          confirmedMemberIds: [],
+          assigneeIds: ['maya'],
+          submissionRevision: '1'.repeat(64),
+          canSubmit: true,
+          returnTargetNodeIds: ['plan'],
+        },
+      ],
+      attempts: [],
+    },
+    [recordPath + '/links']: {
+      configRevision: 1,
+      items: [
+        {
+          relationId: 'modules',
+          sourceId: recordId,
+          targetId: otherId,
+          direction: 'outbound',
+          record: { id: otherId, typeId: 'story', title: mark('modules') },
+        },
       ],
     },
   }
@@ -835,7 +889,7 @@ try {
     await page.getByRole('dialog').waitFor()
     await check('add organization member')
     await page
-      .getByRole('textbox', { name: mark('placeName'), exact: true })
+      .getByRole('textbox', { name: mark('directoryName'), exact: true })
       .fill(mark('project'))
     await page
       .getByRole('textbox', { name: mark('directoryLogin'), exact: true })
@@ -847,6 +901,19 @@ try {
       .getByRole('button', { name: mark('directoryCopy'), exact: true })
       .waitFor()
     await check('share organization member setup link')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/r/' + recordId)
+    await page.getByRole('tab', { name: mark('linksTab'), exact: true }).click()
+    await page
+      .getByRole('button', { name: mark('linksRemoveOne'), exact: true })
+      .waitFor()
+    await check('links of an item')
+    await page
+      .getByRole('button', { name: mark('linksAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add links')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/settings')

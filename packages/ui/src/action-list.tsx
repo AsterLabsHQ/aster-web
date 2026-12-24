@@ -6,6 +6,7 @@ import { watchMessages } from './agent-log-size'
 import { RowActionButton } from './controls'
 import { IconFace } from './icon-button'
 import { MenuParts } from './menu'
+import { followLink, type NavTarget } from './nav-target'
 import { rowHeight } from './reorder-list/geometry'
 import { useRowFocus } from './row-focus'
 import { SpinnerArc } from './spinner'
@@ -27,23 +28,18 @@ export type ActionRow = {
   readonly name: string
   readonly meta?: string | undefined
   readonly detail?: string | undefined
+  // A longer text below the others. After three lines it can be opened.
   readonly body?: ActionRowBody | undefined
+  // The name leads there.
+  readonly to?: NavTarget | undefined
+  // Without an action and a menu, the row only shows something.
+  readonly actionLabel?: string | undefined
+  readonly actionAriaLabel?: string | undefined
+  readonly onAction?: (() => void) | undefined
+  readonly menu?: ActionRowMenu | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
-} & (
-  | {
-      readonly actionLabel: string
-      readonly actionAriaLabel?: string | undefined
-      readonly onAction: () => void
-      readonly menu?: never
-    }
-  | {
-      readonly menu?: ActionRowMenu | undefined
-      readonly actionLabel?: never
-      readonly actionAriaLabel?: never
-      readonly onAction?: never
-    }
-)
+}
 
 export type ActionListProps = {
   readonly label: string
@@ -121,13 +117,14 @@ function ActionItem({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const errorId = useId()
+  const { to } = row
   const busy = row.pending !== undefined
   const hasError = row.error !== undefined
   const description = hasError ? errorId : undefined
   const { menu } = row
   const hasTrailing =
     row.pending !== undefined ||
-    row.onAction !== undefined ||
+    row.actionLabel !== undefined ||
     menu !== undefined
   const menuTrigger =
     menu !== undefined ? (
@@ -155,7 +152,17 @@ function ActionItem({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
           <span className="text-body font-medium wrap-anywhere text-foreground tabular-nums">
-            {row.name}
+            {to ? (
+              <a
+                href={to.href}
+                onClick={followLink(to, null)}
+                className="rounded-sm hover:underline"
+              >
+                {row.name}
+              </a>
+            ) : (
+              row.name
+            )}
           </span>
           {row.meta !== undefined && (
             <span className="text-body wrap-anywhere text-muted-foreground tabular-nums">
@@ -192,7 +199,7 @@ function ActionItem({
               <span>{row.pending}</span>
             </output>
           )}
-          {row.onAction !== undefined && (
+          {row.actionLabel !== undefined && (
             <RowActionButton
               attach={attach}
               label={row.actionLabel}
@@ -202,7 +209,7 @@ function ActionItem({
               onFocus={onEnter}
               onBlur={onLeave}
               onClick={() => {
-                if (!busy) row.onAction()
+                if (!busy) row.onAction?.()
               }}
             />
           )}
@@ -239,7 +246,7 @@ export function ActionList({
 }: ActionListProps) {
   const [watch] = useState(watchMessages)
   const interactive = rows.some(
-    (row) => row.onAction !== undefined || row.menu !== undefined,
+    (row) => row.actionLabel !== undefined || row.menu !== undefined,
   )
   const {
     list,

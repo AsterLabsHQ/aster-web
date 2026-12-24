@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 155,
+      "jsKiB": 160,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -62,6 +62,22 @@
           "micromark-extension-cjk-friendly-gfm-strikethrough",
           "micromark-extension-gfm"
         ]
+      }
+    },
+    "src/links.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 20,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "src/nodes.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
     "src/create.tsx": {
@@ -153,7 +169,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 152,
+      "jsKiB": 157,
       "owners": [
         "domains/work-items",
         "packages/editor",

@@ -6,6 +6,8 @@
     ".": "./src/index.ts",
     "./directory": "./src/directory.ts",
     "./inbox": "./src/inbox.ts",
+    "./links": "./src/links.ts",
+    "./nodes": "./src/nodes.ts",
     "./members": "./src/members.ts",
     "./people": "./src/people.ts",
     "./places": "./src/places.ts",

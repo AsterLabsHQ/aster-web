@@ -2,14 +2,13 @@ import { useMessages } from '@aster/i18n'
 import { useAnswer, type Answer } from '@aster/platform'
 import { ItemBody, ItemPage, ItemSkeleton, PageHeader } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'
-import type {
-  RecordDetail,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-  WorkTimeContext,
-} from './api'
-import { RecordContent, RecordFailed, RecordGone } from './record-content'
+import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import {
+  RecordContent,
+  RecordFailed,
+  RecordGone,
+  type RecordContext,
+} from './record-content'
 import { recordReading } from './use-record'
 
 export type RecordPageProps = {
@@ -21,9 +20,9 @@ export type RecordPageProps = {
   // The member who is signed in.
   readonly me: string
   readonly mark?: (typeId: string) => ReactNode
+  readonly flowOf?: RecordContext['flowOf']
+  readonly tabsOf?: RecordContext['tabsOf']
   readonly sidebarButton?: ReactNode
-  readonly renderWorkTime?:
-    ((context: WorkTimeContext) => ReactNode) | undefined
   readonly onTitle: (title: string) => void
   readonly onLeave: () => void
 }

@@ -7,15 +7,9 @@ import {
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
-import { WorkItemContent } from '../content'
+import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
-import type {
-  RecordDetail,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-  WorkTimeContext,
-} from './api'
+import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'
 import { useRecordFeed } from './feed'
 import { peopleOf, toMention } from './members'
@@ -30,16 +24,17 @@ export type RecordContext = {
   readonly me: string
   // The item has another value now.
   readonly onChanged?: (() => void) | undefined
-  // Content of the work time tab, loaded on demand by the caller.
-  readonly renderWorkTime?:
-    ((context: WorkTimeContext) => ReactNode) | undefined
+  // What loads only for an item with nodes.
+  readonly flowOf?:
+    ((detail: RecordDetail, type: RecordType) => ReactNode) | undefined
+  readonly tabsOf?: ((typeId: string) => readonly ItemTab[]) | undefined
 }
 
 // What a page and a drawer show of one item. Give it the item as its key.
 export function RecordContent({
   detail,
   type,
-  context: { api, place, readOnly, me, onChanged, renderWorkTime },
+  context: { api, place, readOnly, me, onChanged, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -88,17 +83,6 @@ export function RecordContent({
   const heading = item.key === '' ? type.name : item.key
   const title = [item.key, item.title].filter(Boolean).join(' ')
   const mentions = detail.members.map(toMention)
-  const tracksWorkTime =
-    type.workTimeTracking !== 'disabled' && type.workTimeTracking !== 'node'
-  const workTime =
-    renderWorkTime && tracksWorkTime
-      ? renderWorkTime({
-          place,
-          readOnly,
-          me,
-          teamSummary: type.teamWorkTime === true,
-        })
-      : undefined
   return children({
     heading,
     title,
@@ -117,7 +101,8 @@ export function RecordContent({
     content: (
       <WorkItemContent
         kind={type.name}
-        workTime={workTime}
+        flow={detail.record.hasNodeFlow === true && flowOf?.(detail, type)}
+        tabs={tabsOf?.(type.id)}
         detail={{
           item,
           mentions,

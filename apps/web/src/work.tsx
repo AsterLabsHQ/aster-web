@@ -3,19 +3,9 @@ import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import { useState } from 'react'
 import type { Api } from './composition'
-import { part } from './part'
+import { useRecordParts } from './record-parts'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
-
-function workTimePart() {
-  return part(
-    async () => (await import('./work-time')).WorkTimeTab,
-    () => {
-      WorkTimeTab = workTimePart()
-    },
-  )
-}
-let WorkTimeTab = workTimePart()
 
 export type Surroundings = {
   readonly places: Places
@@ -34,6 +24,7 @@ export function WorkDrawer({
   const [records] = useState(() => openRecords(api.server))
   const [search] = useState(() => openSearch(api.server))
   useVisit(search, opened.open ? place : undefined)
+  const partsOf = useRecordParts(places, api, me, place.recordId)
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
   // People also work in the projects of other spaces.
@@ -58,6 +49,7 @@ export function WorkDrawer({
                 name: answer.value.project.name,
                 readOnly: answer.value.role === 'viewer',
                 types: answer.value.types,
+                ...partsOf(answer.value),
               },
             }
           : answer
@@ -69,20 +61,6 @@ export function WorkDrawer({
       }
       onClose={opened.onClose}
       onChanged={opened.onChanged}
-      renderWorkTime={({
-        place: itemPlace,
-        readOnly,
-        me: memberId,
-        teamSummary,
-      }) => (
-        <WorkTimeTab
-          server={api.server}
-          place={itemPlace}
-          readOnly={readOnly}
-          me={memberId}
-          teamSummary={teamSummary}
-        />
-      )}
       focusRequest={opened.focusRequest}
       returnFocus={opened.returnFocus}
     />

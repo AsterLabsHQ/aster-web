@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
+import { connectLinks } from '@aster/transport/links'
+import { connectNodes } from '@aster/transport/nodes'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
@@ -18,6 +20,7 @@ import {
   member as session,
   modules,
   projects,
+  relations,
   spaces,
   templates,
   types,
@@ -134,6 +137,30 @@ const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
+const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+const nodeFlow = {
+  nodeFlow: {
+    nodes: [{ id: 'plan', name: 'Plan', completion: 'any', formId: 'effort' }],
+    edges: [{ from: 'plan', to: 'build' }],
+  },
+  forms: { effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }] } },
+  nodes: [
+    {
+      nodeId: 'plan',
+      attempt: 1,
+      state: 'active',
+      confirmedMemberIds: [],
+      submissionRevision: '1'.repeat(64),
+      canSubmit: true,
+    },
+  ],
+  attempts: [{ nodeId: 'plan', attempt: 1, votes: [] }],
+}
+const linkedItem = {
+  ...link,
+  direction: 'outbound' as const,
+  record: { id: recordId, typeId: 'story', title: 'Cut the trailer' },
+}
 const tenantMemberRow = {
   id: 'maya',
   kind: 'human' as const,
@@ -226,8 +253,15 @@ const answers = new Map<string, unknown>([
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
-    { project, role: 'editor', types, modules, views: [] },
+    { project, role: 'editor', types, modules, relations, views: [] },
   ],
+  [
+    'listRecordLinks',
+    { items: [linkedItem], configRevision: 1, nextCursor: 'more' },
+  ],
+  ['createLink', link],
+  ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
+  ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
   ['listProjectMembers', { items: members }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
@@ -286,7 +320,11 @@ function serve() {
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
           .replace('{commentId}', 'c1')
-          .replace('{entryId}', workTimeEntryId) === path &&
+          .replace('{entryId}', workTimeEntryId)
+          .replace('{nodeId}', 'plan')
+          .replace('{relationId}', 'blocks')
+          .replace('{sourceId}', recordId)
+          .replace('{targetId}', recordId) === path &&
         item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
@@ -325,16 +363,25 @@ function serve() {
             ? [['revision', '2']]
             : id === 'workTimeSummary'
               ? [['groupBy', 'member']]
-              : id === 'listRecordComments' || id === 'listRecordHistory'
-                ? [['cursor', 'a+b']]
-                : [],
+              : id === 'listRecordLinks'
+                ? [
+                    ['limit', '50'],
+                    ['cursor', 'a+b'],
+                  ]
+                : id === 'listRecordComments' || id === 'listRecordHistory'
+                  ? [['cursor', 'a+b']]
+                  : [],
     )
     seen.push(id)
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
         : Response.json(answers.get(id), {
-            status: operation.responses['201'] ? 201 : 200,
+            status: operation.responses['201']
+              ? 201
+              : operation.responses['202']
+                ? 202
+                : 200,
           }),
     )
   })
@@ -349,6 +396,8 @@ function createApi() {
     ...session,
     ...connectDirectory(token),
     ...connectInbox(token),
+    ...connectLinks(token),
+    ...connectNodes(token),
     ...connectMembers(token),
     ...connectPeople(token),
     ...connectPlaces(token),
@@ -480,8 +529,23 @@ it('sends every listed operation as the contract describes it', async () => {
     role: 'editor',
     types,
     modules,
+    relations,
   })
   const place = { projectId: 'apollo', recordId }
+  expect(await api.listLinks(place, 'a+b', signal)).toEqual({
+    items: [linkedItem],
+    nextCursor: 'more',
+  })
+  await api.createLink('apollo', link)
+  await api.deleteLink('apollo', link)
+  expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
+  await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
+    action: 'return',
+    revision: '1'.repeat(64),
+    attempt: 1,
+    targetNodeId: 'plan',
+    reason: 'Wrong file',
+  })
   expect(await api.listMembers('apollo', signal)).toEqual(members)
   expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
   const inProject = { projectId: 'apollo', memberId: 'maya' }
@@ -692,6 +756,7 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
           },
         ],
         modules,
+        relations,
       }),
     ),
   )
@@ -715,5 +780,6 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
       },
     ],
     modules,
+    relations,
   })
 })

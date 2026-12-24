@@ -21,7 +21,7 @@ export type SelectProps = {
   onOpenChange?: (open: boolean) => void
   size?: 'sm' | 'md' // default 'md'
   disabled?: boolean
-  error?: string
+  error?: string | undefined
 }
 export function Select({
   focusRequest,

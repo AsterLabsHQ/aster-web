@@ -208,6 +208,7 @@ function shellLink(file, opening, bindings) {
   const href = attributes.get('href')
   if (skipHref(file, href, bindings)) return !attributes.has('onClick')
   if (
+    file !== 'packages/ui/src/action-list.tsx' &&
     file !== 'packages/ui/src/app-rail.tsx' &&
     file !== 'packages/ui/src/place-list.tsx' &&
     file !== 'packages/ui/src/notice-list.tsx' &&

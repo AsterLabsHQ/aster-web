@@ -31,6 +31,8 @@ export type WorkTimePanelProps = {
 }
 
 type DialogState = {
+  // Each opening starts with a new form, also while the last one fades out.
+  readonly number: number
   readonly open: boolean
   readonly entry?: WorkTimeEntry | undefined
   readonly fromEmpty?: boolean
@@ -79,6 +81,13 @@ export function WorkTimePanel({
   const [voiding, setVoiding] = useState<WorkTimeEntry>()
   const [answered, setAnswered] = useState<'no' | 'yes'>()
 
+  function openDialog(next: Omit<DialogState, 'open' | 'number'>) {
+    setDialog((last) => ({
+      ...next,
+      open: true,
+      number: (last?.number ?? 0) + 1,
+    }))
+  }
   function askVoid(entry: WorkTimeEntry) {
     if (voiding && answered === 'yes') voidEntry(voiding)
     setVoiding(entry)
@@ -146,7 +155,7 @@ export function WorkTimePanel({
             <MenuItem
               icon="Pencil"
               onSelect={() => {
-                setDialog({ open: true, entry })
+                openDialog({ entry })
               }}
             >
               {t('workTimeEdit')}
@@ -196,8 +205,7 @@ export function WorkTimePanel({
               size="sm"
               focusRequest={addFocus}
               onClick={({ currentTarget }) => {
-                setDialog({
-                  open: true,
+                openDialog({
                   returnFocus: { current: currentTarget },
                 })
               }}
@@ -222,8 +230,7 @@ export function WorkTimePanel({
                 : {
                     label: t('workTimeLog'),
                     onClick: ({ currentTarget }) => {
-                      setDialog({
-                        open: true,
+                      openDialog({
                         fromEmpty: true,
                         returnFocus: { current: currentTarget },
                       })
@@ -235,6 +242,7 @@ export function WorkTimePanel({
       />
       {dialog && (
         <WorkTimeDialog
+          key={dialog.number}
           entry={dialog.entry}
           open={dialog.open}
           returnFocus={dialog.returnFocus}

@@ -68,6 +68,23 @@ export const modules = [
   { id: 'old', typeId: 'old', name: 'Retired', hidden: true },
 ]
 
+export const relations = [
+  {
+    id: 'parts',
+    name: 'Tasks',
+    reverseName: 'Story',
+    sourceTypeId: 'story',
+    targetTypeId: 'task',
+  },
+  {
+    id: 'blocks',
+    name: 'Blocks',
+    reverseName: 'Blocked by',
+    sourceTypeId: 'story',
+    targetTypeId: 'story',
+  },
+]
+
 export const types = [
   { id: 'story', name: 'Story', isTask: false },
   { id: 'task', name: 'Task', isTask: true },
@@ -108,7 +125,7 @@ export async function serveSpaces(
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',
-      answer(() => ({ project, role, types, modules })),
+      answer(() => ({ project, role, types, modules, relations })),
     )
 }
 
@@ -192,7 +209,10 @@ export async function servePlaces(page: Page, role = 'editor') {
         status: 404,
         json: { code: 'not_found', message: '' },
       })
-    else await route.fulfill({ json: { project, role, types, modules } })
+    else
+      await route.fulfill({
+        json: { project, role, types, modules, relations },
+      })
   })
   return state
 }

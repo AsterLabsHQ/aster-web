@@ -9,15 +9,14 @@ import {
   ItemSkeleton,
   type DetailDrawerProps,
 } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
-import type {
-  RecordDetail,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-  WorkTimeContext,
-} from './api'
-import { RecordContent, RecordFailed, RecordGone } from './record-content'
+import { useState } from 'react'
+import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import {
+  RecordContent,
+  RecordFailed,
+  RecordGone,
+  type RecordContext,
+} from './record-content'
 import { recordReading } from './use-record'
 
 export type RecordProject = {
@@ -25,6 +24,8 @@ export type RecordProject = {
   // This person may not change anything in it.
   readonly readOnly: boolean
   readonly types: readonly RecordType[]
+  readonly flowOf?: RecordContext['flowOf']
+  readonly tabsOf?: RecordContext['tabsOf']
 }
 
 export type RecordDrawerProps = {
@@ -43,9 +44,6 @@ export type RecordDrawerProps = {
   readonly onClose: () => void
   // Something of the item is different now.
   readonly onChanged: () => void
-  // Content of the work time tab, loaded on demand by the caller.
-  readonly renderWorkTime?:
-    ((context: WorkTimeContext) => ReactNode) | undefined
 } & Pick<DetailDrawerProps, 'focusRequest' | 'returnFocus'>
 
 // The same item as on its page, beside the list or the chart that it was opened from.
@@ -59,7 +57,6 @@ export function RecordDrawer({
   onOpenPage,
   onClose,
   onChanged,
-  renderWorkTime,
   focusRequest,
   returnFocus,
 }: RecordDrawerProps) {
@@ -143,7 +140,8 @@ export function RecordDrawer({
             me,
             readOnly: found.readOnly,
             onChanged,
-            renderWorkTime,
+            flowOf: found.flowOf,
+            tabsOf: found.tabsOf,
           }}
         >
           {({ content, footer }) => (

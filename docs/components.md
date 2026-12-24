@@ -73,7 +73,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Component                                          | Purpose                                                                                   | Status |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                               | done   |
-| `ActionList`                                       | Bordered row list with trailing action, busy/error state and focus recovery on removal    | done   |
+| `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery     | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                         | done   |
 | `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
 | `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                        | done   |

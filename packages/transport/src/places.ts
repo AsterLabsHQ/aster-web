@@ -81,11 +81,24 @@ const recordType: z.ZodMiniType<
     }),
   ),
 })
+const relation: z.ZodMiniType<
+  Pick<
+    Schemas['Relation'],
+    'id' | 'name' | 'reverseName' | 'sourceTypeId' | 'targetTypeId'
+  >
+> = z.object({
+  id,
+  name: z.string(),
+  reverseName: z.string(),
+  sourceTypeId: id,
+  targetTypeId: id,
+})
 const workspace = z.object({
   project,
   role: projectRole,
   types: z.array(recordType),
   modules: z.array(module),
+  relations: z.array(relation),
 })
 const newSpace: z.ZodMiniType<Body<'createSpace'>> = z.strictObject({
   name: placeName,

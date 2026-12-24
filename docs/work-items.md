@@ -109,15 +109,26 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## Links between items
+
+The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it.
+
+- **The project defines the relations.** A relation has a name for each side. The tab has one list for each side that has items, such as "Blocks" and "Blocked by".
+- **Adding** asks for the relation, if there is more than one, and searches the items of the other type by title. It takes several items and sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason. Only the text tells the server what to look for, so the list is empty until a person writes something.
+- **Removing** needs no question, because the message about it can undo it. A refusal stands in the row.
+- **The server decides** who may change a link and how many there can be. The reason names the rule, such as a relation that only project administrators change.
+- Every change reads the item again, because its computed fields can depend on its links.
+- **A viewer** sees the links without buttons.
+
 ## Work time
 
-Both `RecordPage` and `RecordDrawer` show a "Work time" tab after "Comments" when the caller passes `renderWorkTime` and the item's type enables direct work-item tracking (`workTimeTracking` is `work_item`, `all`, or omitted; `disabled` and `node` hide the tab). The app loads `apps/web/src/work-time.tsx` on demand only when the tab is opened, so the work item page bundle does not grow.
+The tab "Work time" shows what a person logged on the item: the day, the duration and a description of up to three lines that can be opened. It stands beside the links on the page and in the drawer. A type that keeps no work time, or only that of its nodes, has no such tab.
 
-- **Totals.** When the type has a `teamWorkTime` rule and the server allows `workTimeSummary` (`groupBy=member`), the header shows both the caller's own group total and the team total. When summary access is absent or refused with `403`, only the caller's own total is shown once all pages of their entries have loaded.
-- **Entries.** The list loads in pages of 20, newest first, showing the date, duration and optional multiline description. Descriptions longer than three lines clamp with an expand/collapse toggle while keeping line breaks. Loading more keeps focus on the trigger button.
-- **Logging and editing.** One `FormDialog` creates and edits entries with a date picker (defaulting to today), decimal hours rounded to whole minutes (1–1440 minutes), and an optional description up to 2000 characters. Validation runs before submission and moves focus to the first invalid field. Daily limit refusals (`409 work_time_daily_limit_exceeded`) show under the hours field. Creating reuses one `Idempotency-Key` across retries of the same payload and mints a new key when the payload changes.
-- **Conflicts and voiding.** Mutations run sequentially through `useQueue`. Stale revisions refresh the list and tell the user to review before retrying. Voiding confirms first in a destructive `ConfirmDialog` explaining that voided entries no longer count toward totals and cannot be restored. Failures after leaving the page surface through a toast.
-- **Read-only access.** Project viewers see their own entries and total without create, edit or void actions.
+- **Totals.** The page adds up the own entries once all of them are there. For a type with a `teamWorkTime` rule, the server gives the own total and that of the team. A person who may not see the team's total gets the own one, without an error.
+- **Logging.** The dialog starts with today. It takes hours with decimals and sends whole minutes, at most one day. The refusal of a full day stands below the hours. Trying again with the same content uses the same `Idempotency-Key`, so nothing is logged twice.
+- **Changing.** Changes of one person go one after the other. When an entry has another revision by now, the list is read again, the dialog keeps what the person wrote, and the next try goes to the new revision.
+- **Voiding** asks first, because it cannot be undone.
+- **A viewer** of the project sees the own entries without the actions.
 
 ## A new item
 

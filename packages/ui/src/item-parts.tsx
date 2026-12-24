@@ -79,6 +79,39 @@ function ParagraphSkeleton({ short = false }: { short?: boolean }) {
   )
 }
 
+function FlowShape() {
+  return (
+    <div aria-hidden="true" className="grid gap-3">
+      <div className="grid grid-cols-5 gap-5 rounded-md border border-border-subtle bg-sunken p-3">
+        {[1, 2, 3, 4, 5].map((node) => (
+          <Skeleton key={node} shape="block" size="sm" />
+        ))}
+      </div>
+      <div className="rounded-md border border-border bg-card px-3 pb-3">
+        <div className="flex h-control-xl items-center justify-between">
+          <div className="w-24">
+            <Skeleton shape="text" size="sm" />
+          </div>
+          <div className="w-24">
+            <Skeleton shape="block" size="sm" />
+          </div>
+        </div>
+        <FieldSkeletons rows={1} />
+      </div>
+    </div>
+  )
+}
+
+// Stands where the workflow of an item comes later.
+export function FlowSkeleton({ label }: { label: string }) {
+  return (
+    <div>
+      <output className="sr-only">{label}</output>
+      <FlowShape />
+    </div>
+  )
+}
+
 // `workflow` is the part above the tabs, which not every item has.
 export function ItemSkeleton({
   label,
@@ -90,26 +123,7 @@ export function ItemSkeleton({
   return (
     <>
       <output className="sr-only">{label}</output>
-      {workflow && (
-        <div aria-hidden="true" className="grid gap-3">
-          <div className="grid grid-cols-5 gap-5 rounded-md border border-border-subtle bg-sunken p-3">
-            {[1, 2, 3, 4, 5].map((node) => (
-              <Skeleton key={node} shape="block" size="sm" />
-            ))}
-          </div>
-          <div className="rounded-md border border-border bg-card px-3 pb-3">
-            <div className="flex h-control-xl items-center justify-between">
-              <div className="w-24">
-                <Skeleton shape="text" size="sm" />
-              </div>
-              <div className="w-24">
-                <Skeleton shape="block" size="sm" />
-              </div>
-            </div>
-            <FieldSkeletons rows={1} />
-          </div>
-        </div>
-      )}
+      {workflow && <FlowShape />}
       <div aria-hidden="true">
         <div className="flex h-control-lg items-center gap-6 border-b border-border">
           {[1, 2, 3].map((tab) => (

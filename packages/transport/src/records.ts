@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { changedValues, field, fieldValue, type FormField } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   id,
@@ -10,53 +11,7 @@ import {
   type Schemas,
 } from './operations'
 
-const scalar = z.union([
-  z.string(),
-  z.boolean(),
-  z.number(),
-  z.array(z.string()),
-  z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date() }),
-])
-const fieldValue: z.ZodMiniType<Schemas['FieldValue']> = z.union([
-  scalar,
-  z.array(z.record(id, scalar)),
-])
 const recordRevision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
-type FormField = Pick<
-  Schemas['Field'],
-  'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
-> & {
-  formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
-}
-const field = z.object({
-  id,
-  name: z.string().check(z.minLength(1)),
-  helpText: z.exactOptional(z.string()),
-  kind: z.enum([
-    'text',
-    'rich_text',
-    'number',
-    'select',
-    'boolean',
-    'multi_select',
-    'tags',
-    'percentage',
-    'date',
-    'date_range',
-    'url',
-    'member',
-    'multi_member',
-    'attachment',
-    'compound',
-    'formula',
-  ]),
-  required: z.exactOptional(z.boolean()),
-  options: z.exactOptional(z.array(z.object({ id, label: z.string() }))),
-  formula: z.exactOptional(
-    z.object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) }),
-  ),
-})
-const stepField: z.ZodMiniType<FormField> = field
 const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
   field,
   { readOnly: z.boolean() },
@@ -116,7 +71,7 @@ const record: z.ZodMiniType<
     z.array(
       z.extend(transition, {
         form: z.exactOptional(
-          z.object({ name: z.string(), fields: z.array(stepField) }),
+          z.object({ name: z.string(), fields: z.array(field) }),
         ),
       }),
     ),
@@ -214,7 +169,6 @@ const schedule = z.strictObject({
   estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
 })
 const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
-const changedValues = z.record(id, z.nullable(fieldValue))
 const owners = z.array(id).check(z.maxLength(50))
 const recordChange: z.ZodMiniType<
   Pick<

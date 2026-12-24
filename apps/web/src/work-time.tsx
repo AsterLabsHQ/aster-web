@@ -3,8 +3,8 @@ import { useState } from 'react'
 import type { Server } from './server/guard'
 import { openWorkTime } from './server/work-time'
 
-// Work time tab of one item, loaded only when opened.
-export function WorkTimeTab({
+// The work time that a person logged on an item.
+export function WorkTimePart({
   server,
   place,
   me,

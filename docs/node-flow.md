@@ -114,7 +114,7 @@ type NodeOwnersProps = {
 }
 ```
 
-- **Frame:** `card` with a border and `rounded-md`. The header is 44 px high with the name in `text-title-sm`, the state as a `Tag`, then the primary action and the menu at the end. The name is cut before anything else. Use level 3 below the item heading in the drawer.
+- **Frame:** `card` with a border and `rounded-md`. The header is 44 px high with the name in `text-title-sm`, the state as a `Tag`, then the primary action and the menu at the end. In a narrow card the action and the menu take a second line, so a few letters never stand for the name. After that the name is cut before anything else. Use level 3 below the item heading in the drawer.
 - **At most one primary button.** A node that the person cannot complete has none, and `note` or `blocked` says why.
 - **`unavailable`** keeps the button in place and focusable, marks it with `aria-disabled`, and gives the reason as its hint and description. A button that vanishes or stays silent teaches nothing.
 - **`pending`** shows a spinner in the button, keeps its width and the focus, and ignores further presses.

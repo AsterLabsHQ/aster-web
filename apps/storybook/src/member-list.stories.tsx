@@ -48,15 +48,19 @@ function EditableDemo() {
       members={rows}
       roles={roles}
       edit={{
-        roleLabel: (name) => t('memberListRoleLabel', { name }),
-        removeLabel: (name) => t('memberListRemoveLabel', { name }),
-        onRoleChange: (id, role) => {
-          setRows((previous) =>
-            previous.map((row) => (row.id === id ? { ...row, role } : row)),
-          )
+        role: {
+          label: (name) => t('memberListRoleLabel', { name }),
+          onChange: (id, role) => {
+            setRows((previous) =>
+              previous.map((row) => (row.id === id ? { ...row, role } : row)),
+            )
+          },
         },
-        onRemove: (id) => {
-          setRows((previous) => previous.filter((row) => row.id !== id))
+        remove: {
+          label: (name) => t('memberListRemoveLabel', { name }),
+          onRemove: (id) => {
+            setRows((previous) => previous.filter((row) => row.id !== id))
+          },
         },
       }}
     />
@@ -112,17 +116,21 @@ function SavingAndFailedDemo() {
       members={rows}
       roles={roles}
       edit={{
-        roleLabel: (name) => t('memberListRoleLabel', { name }),
-        removeLabel: (name) => t('memberListRemoveLabel', { name }),
-        onRoleChange: (id, role) => {
-          setRows((previous) =>
-            previous.map((row) =>
-              row.id === id ? { ...row, role, error: undefined } : row,
-            ),
-          )
+        role: {
+          label: (name) => t('memberListRoleLabel', { name }),
+          onChange: (id, role) => {
+            setRows((previous) =>
+              previous.map((row) =>
+                row.id === id ? { ...row, role, error: undefined } : row,
+              ),
+            )
+          },
         },
-        onRemove: (id) => {
-          setRows((previous) => previous.filter((row) => row.id !== id))
+        remove: {
+          label: (name) => t('memberListRemoveLabel', { name }),
+          onRemove: (id) => {
+            setRows((previous) => previous.filter((row) => row.id !== id))
+          },
         },
       }}
     />
@@ -159,15 +167,19 @@ function LongNamesNarrowDemo() {
       members={rows}
       roles={roles}
       edit={{
-        roleLabel: (name) => t('memberListRoleLabel', { name }),
-        removeLabel: (name) => t('memberListRemoveLabel', { name }),
-        onRoleChange: (id, role) => {
-          setRows((previous) =>
-            previous.map((row) => (row.id === id ? { ...row, role } : row)),
-          )
+        role: {
+          label: (name) => t('memberListRoleLabel', { name }),
+          onChange: (id, role) => {
+            setRows((previous) =>
+              previous.map((row) => (row.id === id ? { ...row, role } : row)),
+            )
+          },
         },
-        onRemove: (id) => {
-          setRows((previous) => previous.filter((row) => row.id !== id))
+        remove: {
+          label: (name) => t('memberListRemoveLabel', { name }),
+          onRemove: (id) => {
+            setRows((previous) => previous.filter((row) => row.id !== id))
+          },
         },
       }}
     />
@@ -195,15 +207,19 @@ function ExternalRemovalDemo() {
         members={rows}
         roles={roles}
         edit={{
-          roleLabel: (name) => t('memberListRoleLabel', { name }),
-          removeLabel: (name) => t('memberListRemoveLabel', { name }),
-          onRoleChange: (id, role) => {
-            setRows((previous) =>
-              previous.map((row) => (row.id === id ? { ...row, role } : row)),
-            )
+          role: {
+            label: (name) => t('memberListRoleLabel', { name }),
+            onChange: (id, role) => {
+              setRows((previous) =>
+                previous.map((row) => (row.id === id ? { ...row, role } : row)),
+              )
+            },
           },
-          onRemove: (id) => {
-            setRows((previous) => previous.filter((row) => row.id !== id))
+          remove: {
+            label: (name) => t('memberListRemoveLabel', { name }),
+            onRemove: (id) => {
+              setRows((previous) => previous.filter((row) => row.id !== id))
+            },
           },
         }}
       />
@@ -420,8 +436,10 @@ function MenuAndTagsDemo() {
       members={rows}
       roles={roles}
       edit={{
-        roleLabel: (name) => t('memberListRoleLabel', { name }),
-        onRoleChange: () => undefined,
+        role: {
+          label: (name) => t('memberListRoleLabel', { name }),
+          onChange: () => undefined,
+        },
       }}
     />
   )
