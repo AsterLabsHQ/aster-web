@@ -39,9 +39,13 @@ export function RecordLinks({
   linkToItem,
 }: RecordLinksProps) {
   const t = useMessages()
-  const { pages, noteOf, remove, refresh } = useLinks(api, place)
-  const [adding, setAdding] =
-    useState<Pick<FormDialogProps, 'open' | 'returnFocus'>>()
+  const { pages, noteOf, add, remove, refresh } = useLinks(api, place)
+  // Each opening starts with a new form, also while the last one fades out.
+  const [adding, setAdding] = useState<
+    { readonly number: number } & Pick<FormDialogProps, 'open' | 'returnFocus'>
+  >()
+  // A group that lost its last item stays, so the focus and the undo have their place.
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set())
   const { answer, more } = pages
   if (answer.state === 'loading')
     return <PlaceSkeleton label={t('placesLoading')} />
@@ -49,6 +53,7 @@ export function RecordLinks({
     return (
       <EmptyState
         icon="CircleAlert"
+        alert
         title={t('linksFailed')}
         description={t('invitationFailedDetail')}
         action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
@@ -57,8 +62,13 @@ export function RecordLinks({
   const ends = endsOf(relations, typeId)
   const [first, ...others] = ends
   const items = answer.value.flatMap((page) => page.items)
-  const groups = groupLinks(ends, items)
+  const all = groupLinks(ends, items)
+  const filled = all.filter((group) => group.items.length > 0)
+  if (filled.some(({ end }) => !shown.has(end.key)))
+    setShown(new Set([...shown, ...filled.map(({ end }) => end.key)]))
+  const groups = all.filter(({ end }) => shown.has(end.key))
   const canAdd = !readOnly && first !== undefined
+  const note = first ? undefined : t('linksNoRelations')
   return (
     <div className="flex flex-col gap-4">
       {canAdd && (
@@ -66,7 +76,11 @@ export function RecordLinks({
           <Button
             icon="Plus"
             onClick={({ currentTarget }) => {
-              setAdding({ open: true, returnFocus: { current: currentTarget } })
+              setAdding({
+                number: (adding?.number ?? 0) + 1,
+                open: true,
+                returnFocus: { current: currentTarget },
+              })
             }}
           >
             {t('linksAdd')}
@@ -77,13 +91,15 @@ export function RecordLinks({
         <EmptyState
           icon="Link"
           title={t('linksNone')}
-          description={first ? t('linksNoneDetail') : t('linksNoRelations')}
+          description={canAdd ? t('linksNoneDetail') : note}
         />
       )}
       {groups.map((group) => (
         <ActionList
           key={group.end.key}
           title={group.end.name}
+          level={3}
+          empty={t('linksGroupEmpty')}
           label={group.end.name}
           rows={group.items.map((item) => ({
             id: idOfLink(item),
@@ -118,6 +134,7 @@ export function RecordLinks({
       )}
       {adding && first && (
         <AddLinksDialog
+          key={adding.number}
           api={api}
           place={place}
           ends={[first, ...others]}
@@ -125,6 +142,7 @@ export function RecordLinks({
           linked={items}
           open={adding.open}
           returnFocus={adding.returnFocus}
+          onAdd={add}
           onAdded={refresh}
           onClose={() => {
             setAdding({ ...adding, open: false })

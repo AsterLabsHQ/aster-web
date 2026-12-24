@@ -395,7 +395,13 @@
     scroll-padding-inline-end: var(--spacing);
     scrollbar-width: none;
   }
-  [data-header-tabs] :focus-visible {
+  [data-tab-strip] {
+    /* The next tab shows that there is more. */
+    scroll-padding-inline: calc(8 * var(--spacing));
+    scrollbar-width: none;
+  }
+  [data-header-tabs] :focus-visible,
+  [data-tab-strip] :focus-visible {
     outline-offset: -2px;
   }
   [data-header-tabs] > * {

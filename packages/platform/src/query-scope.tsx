@@ -139,6 +139,16 @@ export function useRefresh() {
   return () => client.invalidateQueries()
 }
 
+// Reads one answer again, and those whose name goes on from there. The rest stays as it is,
+// with what is on its way.
+export function useRefreshOf({
+  kind,
+  name,
+}: Pick<Reading<unknown>, 'kind' | 'name'>) {
+  const { client, key } = useScope()
+  return () => client.invalidateQueries({ queryKey: key(kind, ...name) })
+}
+
 // Drops what is not on the screen. The page that shows it next waits for a new answer
 // instead of showing one that is known to be wrong.
 export function useForget() {

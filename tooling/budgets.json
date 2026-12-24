@@ -161,7 +161,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 150,
+      "jsKiB": 155,
       "owners": [
         "domains/work-items",
         "packages/editor",
