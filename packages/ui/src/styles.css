@@ -28,7 +28,8 @@
   [data-agent-log] {
     overflow-anchor: none;
   }
-  [data-agent-entry] {
+  [data-agent-entry],
+  [data-action-body] {
     max-height: 3lh;
     overflow: hidden;
   }

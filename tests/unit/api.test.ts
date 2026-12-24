@@ -11,6 +11,7 @@ import { connectSearch } from '@aster/transport/search'
 import { connectSession } from '@aster/transport/session'
 import { connectSettings } from '@aster/transport/settings'
 import { connectUnread } from '@aster/transport/unread'
+import { connectWorkTime } from '@aster/transport/work-time'
 import { connectWorkload } from '@aster/transport/workload'
 import {
   invitation,
@@ -162,6 +163,35 @@ const passwordSetupRaw = {
   url: 'https://aster.example/#password-setup=secret-setup-token',
   expiresAt: '2027-01-01T00:00:00Z',
 }
+const workTimeEntryId = '01981f3e-0000-7d3a-9c41-000000000010'
+const workTimeEntryRow = {
+  id: workTimeEntryId,
+  workDate: '2026-12-20',
+  minutes: 90,
+  description: 'Reviewed API schemas',
+  revision: 1,
+  nodeId: 'review',
+}
+const workTimeEntryRaw = {
+  ...workTimeEntryRow,
+  projectId: 'apollo',
+  recordId,
+  memberId: 'maya',
+  workflowId: 'flow',
+  workflowConfigRevision: 1,
+  createdAt: '2026-12-20T10:00:00Z',
+  updatedAt: '2026-12-20T10:00:00Z',
+}
+const workTimeSummaryRaw = {
+  projectId: 'apollo',
+  recordId,
+  totalMinutes: 150,
+  entryCount: 2,
+  groups: [
+    { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+    { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+  ],
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
@@ -228,6 +258,18 @@ const answers = new Map<string, unknown>([
   ['markMemberNotificationsRead', { markedCount: 2 }],
   ['globalSearch', searchAnswer('plan', true)],
   ['listRecentSearchItems', recentAnswer([recordId])],
+  ['workTimeSummary', workTimeSummaryRaw],
+  ['listWorkTimeEntries', { items: [workTimeEntryRaw], nextCursor: 'next' }],
+  ['createWorkTimeEntry', workTimeEntryRaw],
+  ['updateWorkTimeEntry', { ...workTimeEntryRaw, minutes: 120, revision: 2 }],
+  [
+    'voidWorkTimeEntry',
+    {
+      ...workTimeEntryRaw,
+      revision: 3,
+      voidedAt: '2026-12-20T11:00:00Z',
+    },
+  ],
 ])
 // Answers the way the contract describes the success of each operation.
 function serve() {
@@ -243,7 +285,9 @@ function serve() {
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
-          .replace('{commentId}', 'c1') === path && item.method === init.method,
+          .replace('{commentId}', 'c1')
+          .replace('{entryId}', workTimeEntryId) === path &&
+        item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
@@ -270,16 +314,20 @@ function serve() {
             ['limit', '30'],
             ['cursor', 'a+b'],
           ]
-        : id === 'listSpaceRecycleBin' || id === 'listProjectRecycleBin'
+        : id === 'listSpaceRecycleBin' ||
+            id === 'listProjectRecycleBin' ||
+            id === 'listWorkTimeEntries'
           ? [
               ['limit', '20'],
               ['cursor', 'a+b'],
             ]
-          : id === 'deleteProject'
+          : id === 'deleteProject' || id === 'voidWorkTimeEntry'
             ? [['revision', '2']]
-            : id === 'listRecordComments' || id === 'listRecordHistory'
-              ? [['cursor', 'a+b']]
-              : [],
+            : id === 'workTimeSummary'
+              ? [['groupBy', 'member']]
+              : id === 'listRecordComments' || id === 'listRecordHistory'
+                ? [['cursor', 'a+b']]
+                : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -309,6 +357,7 @@ function createApi() {
     ...connectSearch(token),
     ...connectSettings(token),
     ...connectUnread(token),
+    ...connectWorkTime(token),
     ...connectWorkload(token),
   }
 }
@@ -463,6 +512,41 @@ it('sends every listed operation as the contract describes it', async () => {
     { ...place, commentId: 'c1' },
     { body: 'Hello', revision: 1 },
   )
+  expect(
+    await api.workTimeSummary(place, { groupBy: 'member' }, signal),
+  ).toEqual({
+    totalMinutes: 150,
+    entryCount: 2,
+    groups: [
+      { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+      { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+    ],
+  })
+  expect(
+    await api.listWorkTimeEntries(place, { limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [workTimeEntryRow], nextCursor: 'next' })
+  expect(
+    await api.createWorkTimeEntry(place, 'time-key', {
+      workDate: '2026-12-20',
+      minutes: 90,
+      description: 'Reviewed API schemas',
+      nodeId: 'review',
+    }),
+  ).toEqual(workTimeEntryRow)
+  expect(
+    await api.updateWorkTimeEntry(
+      { ...place, entryId: workTimeEntryId },
+      {
+        revision: 1,
+        workDate: '2026-12-20',
+        minutes: 120,
+        description: 'Reviewed API schemas',
+      },
+    ),
+  ).toEqual({ ...workTimeEntryRow, minutes: 120, revision: 2 })
+  expect(
+    await api.voidWorkTimeEntry({ ...place, entryId: workTimeEntryId }, 2),
+  ).toEqual({ ...workTimeEntryRow, revision: 3 })
   const inbox = await api.listNotifications(
     { cursor: 'a+b', unreadOnly: false },
     signal,
@@ -583,4 +667,53 @@ it('puts only an identifier into a path', async () => {
       'TRANSPORT_PATH',
     )
   expect(send).not.toHaveBeenCalled()
+})
+
+it('reads workTimeTracking and teamWorkTime presence from workspace types', async () => {
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(
+      Response.json({
+        project,
+        role: 'editor',
+        types: [
+          {
+            id: 'story',
+            name: 'Story',
+            isTask: false,
+            workTimeTracking: 'work_item',
+            actionPolicy: { teamWorkTime: { projectEditors: true } },
+          },
+          {
+            id: 'task',
+            name: 'Task',
+            isTask: true,
+            workTimeTracking: 'disabled',
+            actionPolicy: { edit: { projectEditors: true } },
+          },
+        ],
+        modules,
+      }),
+    ),
+  )
+  const api = createApi()
+  expect(await api.readWorkspace('apollo', signal)).toEqual({
+    project,
+    role: 'editor',
+    types: [
+      {
+        id: 'story',
+        name: 'Story',
+        isTask: false,
+        workTimeTracking: 'work_item',
+        teamWorkTime: true,
+      },
+      {
+        id: 'task',
+        name: 'Task',
+        isTask: true,
+        workTimeTracking: 'disabled',
+      },
+    ],
+    modules,
+  })
 })

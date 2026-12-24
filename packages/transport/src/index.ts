@@ -41,6 +41,7 @@ type Condition =
   | 'submissionRevision'
   | 'commentRevision'
   | 'lifecycleRevision'
+  | 'entryRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
@@ -147,7 +148,10 @@ function validate(operation: Operation, input: RequestOptions['body']) {
     const opaque =
       field === 'submissionRevision' || field === 'workItemRevision'
     const key =
-      opaque || field === 'commentRevision' || field === 'lifecycleRevision'
+      opaque ||
+      field === 'commentRevision' ||
+      field === 'lifecycleRevision' ||
+      field === 'entryRevision'
         ? 'revision'
         : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))

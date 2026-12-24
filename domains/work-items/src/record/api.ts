@@ -37,10 +37,21 @@ export type RecordField = {
   }
 }
 
+type WorkTimeTrackingMode = 'disabled' | 'work_item' | 'node' | 'all'
+
+export type WorkTimeContext = {
+  readonly place: RecordPlace
+  readonly readOnly: boolean
+  readonly me: string
+  readonly teamSummary: boolean
+}
+
 export type RecordType = {
   readonly id: string
   readonly name: string
   readonly isTask: boolean
+  readonly workTimeTracking?: WorkTimeTrackingMode
+  readonly teamWorkTime?: boolean
   // The fields that hold the schedule of a type that is no task.
   readonly overallSchedule?: {
     readonly dateRangeFieldId: string

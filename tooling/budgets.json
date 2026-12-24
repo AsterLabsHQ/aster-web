@@ -153,7 +153,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 150,
+      "jsKiB": 152,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -202,6 +202,14 @@
           "@tiptap/starter-kit"
         ],
         "packages/markdown": ["mdast-util-to-markdown"]
+      }
+    },
+    "src/work-time.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 15,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     }
   },

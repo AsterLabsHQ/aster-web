@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
+import { openWorkTime } from '../../apps/web/src/server/work-time'
 import {
   invitation,
   member as session,
@@ -370,4 +371,61 @@ it('does not finish a move for the person who signed in meanwhile', async () => 
     await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
   ).toBe('failed')
   expect(tokens).toEqual([])
+})
+
+it('maps work time refusals and returns null when summary is forbidden', async () => {
+  const place = {
+    projectId: 'apollo',
+    recordId: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90',
+  }
+  const entryId = '01981f3e-0000-7d3a-9c41-000000000010'
+  const basePath = `projects/${place.projectId}/records/${place.recordId}/time-entries`
+
+  for (const [status, code, expected] of [
+    [403, 'work_time_tracking_disabled', 'disabled'],
+    [403, 'work_time_forbidden', 'forbidden'],
+    [403, 'record_action_forbidden', 'forbidden'],
+    [404, 'work_time_entry_not_found', 'gone'],
+    [409, 'work_time_daily_limit_exceeded', 'dailyLimit'],
+    [409, 'work_time_entry_voided', 'voided'],
+    [409, 'idempotency_conflict', 'failed'],
+    [409, 'stale_work_time_entry_revision', 'stale'],
+    [409, 'stale_revision', 'stale'],
+    [400, 'invalid_minutes', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      [`PUT ${basePath}/${entryId}`]: () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openWorkTime(app.api.server).update(place, entryId, {
+        revision: 1,
+        workDate: '2026-12-20',
+        minutes: 60,
+      }),
+      `${String(status)} ${code}`,
+    ).toBe(expected)
+    expect(tokens).toEqual([session.csrfToken])
+  }
+
+  const forbiddenSummary = await start({
+    'GET session': () => Response.json(session),
+    [`GET ${basePath}/summary?groupBy=member`]: () =>
+      refuse(403, 'work_time_summary_forbidden'),
+  })
+  await forbiddenSummary.session.verify()
+  expect(
+    await openWorkTime(forbiddenSummary.api.server).summary(place, signal),
+  ).toBeNull()
+
+  const failedSummary = await start({
+    'GET session': () => Response.json(session),
+    [`GET ${basePath}/summary?groupBy=member`]: () => refuse(500, 'internal'),
+  })
+  await failedSummary.session.verify()
+  await expect(
+    openWorkTime(failedSummary.api.server).summary(place, signal),
+  ).rejects.toThrow()
 })

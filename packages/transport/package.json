@@ -15,6 +15,7 @@
     "./session": "./src/session.ts",
     "./settings": "./src/settings.ts",
     "./unread": "./src/unread.ts",
+    "./work-time": "./src/work-time.ts",
     "./workload": "./src/workload.ts"
   },
   "dependencies": {

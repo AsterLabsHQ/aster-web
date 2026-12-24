@@ -11,6 +11,7 @@ import { recordFlows } from './record-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
+import { timeFlows } from './time-flows'
 import {
   invitation,
   member,
@@ -259,6 +260,7 @@ test('a place that is not there says so', async ({ page }) => {
 
 for (const [name, role, run] of [
   ...recordFlows,
+  ...timeFlows,
   ...peopleFlows,
   ...createFlows,
   ...placeFlows,

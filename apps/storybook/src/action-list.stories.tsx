@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/stories'
-import { ActionList, Button, Stack, type ActionRow } from '@aster/ui'
+import { ActionList, Button, MenuItem, Stack, type ActionRow } from '@aster/ui'
 import { FolderKanban, Layers } from '@aster/ui/icons'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
@@ -141,6 +141,54 @@ function ExternalRemovalDemo() {
   )
 }
 
+function MenuAndBodyDemo() {
+  const t = useMessages()
+  const [items, setItems] = useState(() => [
+    {
+      id: 'first',
+      name: t('actionListItemOne'),
+      meta: t('actionListMetaOne'),
+      body: t('actionListLongBody'),
+    },
+    {
+      id: 'second',
+      name: t('actionListItemTwo'),
+      meta: t('actionListMetaTwo'),
+      body: t('actionListShortBody'),
+    },
+  ])
+  const rows: readonly ActionRow[] = items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    meta: item.meta,
+    body: {
+      text: item.body,
+      expandLabel: t('actionListExpand'),
+      collapseLabel: t('actionListCollapse'),
+    },
+    menu: {
+      label: t('actionListActionsOf', { name: item.name }),
+      items: (
+        <MenuItem
+          tone="destructive"
+          onSelect={() => {
+            setItems((prev) => prev.filter((one) => one.id !== item.id))
+          }}
+        >
+          {t('actionListRemove')}
+        </MenuItem>
+      ),
+    },
+  }))
+  return (
+    <ActionList
+      label={t('actionListHeading')}
+      rows={rows}
+      empty={t('actionListEmpty')}
+    />
+  )
+}
+
 const meta: Meta<FormArgs> = {
   title: 'UI/ActionList',
   args: formArgs,
@@ -241,5 +289,43 @@ export const FocusStaysOutside: Story = {
     await userEvent.click(outside)
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
     await expect(outside).toHaveFocus()
+  },
+}
+
+export const WithMenuAndBody: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <MenuAndBodyDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    await expect(canvas.getByText(zh ? '1 小时 30 分' : '1h 30m')).toBeVisible()
+    const expand = canvas.getByRole('button', {
+      name: zh ? '展开' : 'Show more',
+    })
+    await expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(expand)
+    const collapse = canvas.getByRole('button', {
+      name: zh ? '收起' : 'Show less',
+    })
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(collapse)
+    await expect(
+      canvas.getByRole('button', { name: zh ? '展开' : 'Show more' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+
+    const firstMenu = canvas.getByRole('button', {
+      name: zh ? '阿波罗的操作' : 'Actions for Apollo',
+    })
+    await userEvent.click(firstMenu)
+    await userEvent.click(
+      await canvas.findByRole('menuitem', { name: zh ? '移除' : 'Remove' }),
+    )
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
+    const secondMenu = canvas.getByRole('button', {
+      name: zh ? '远航项目的操作' : 'Actions for Voyager',
+    })
+    await expect(secondMenu).toHaveFocus()
   },
 }

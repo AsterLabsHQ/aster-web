@@ -9,6 +9,7 @@ import {
   ItemTitle,
   NodeCard,
   NodeOwners,
+  Spinner,
   Stack,
   Tab,
   TabList,
@@ -16,7 +17,7 @@ import {
   Tabs,
   Tag,
 } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Feed, useCorrections } from './comments'
 import { useDateTexts } from './dates'
 import { WorkItemFields, type FieldsPage } from './drawer-fields'
@@ -147,14 +148,19 @@ export function WorkItemContent({
   detail,
   page,
   kind,
+  workTime,
 }: {
   detail: ItemDetail
   page: FieldsPage
   // The type of the item, as the caller shows it.
   kind: ReactNode
+  // Shown in the work time tab when the caller supplies it.
+  workTime?: ReactNode
 }) {
   const t = useMessages()
   const [section, setSection] = useState<string | null>('details')
+  const activeSection =
+    section === 'work-time' && workTime === undefined ? 'details' : section
   const { item } = detail
   const { people } = page.schema
   // For both tabs that show comments.
@@ -180,11 +186,14 @@ export function WorkItemContent({
       {detail.workflow && (
         <Workflow item={item} workflow={detail.workflow} page={page} />
       )}
-      <Tabs variant="section" value={section} onValueChange={setSection}>
+      <Tabs variant="section" value={activeSection} onValueChange={setSection}>
         <TabList label={t('tabsSectionList')}>
           <Tab value="details">{t('tabDetails')}</Tab>
           {detail.activity && <Tab value="activity">{t('tabActivity')}</Tab>}
           <Tab value="comments">{t('tabComments')}</Tab>
+          {workTime !== undefined && (
+            <Tab value="work-time">{t('workTimeTab')}</Tab>
+          )}
         </TabList>
         <TabPanel value="details" focusable={false}>
           <ItemPanel>
@@ -223,6 +232,17 @@ export function WorkItemContent({
             />
           </ItemPanel>
         </TabPanel>
+        {workTime !== undefined && (
+          <TabPanel value="work-time" focusable={false}>
+            <ItemPanel>
+              {activeSection === 'work-time' && (
+                <Suspense fallback={<Spinner label={t('placesLoading')} />}>
+                  {workTime}
+                </Suspense>
+              )}
+            </ItemPanel>
+          </TabPanel>
+        )}
       </Tabs>
     </ItemBody>
   )

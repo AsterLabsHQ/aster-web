@@ -298,6 +298,8 @@ try {
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const today = new Date().toISOString().slice(0, 10)
+  // DateField shows today's ISO date by default in the log work time dialog.
+  messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
   const notice = {
     actionable: false,
@@ -477,7 +479,14 @@ try {
     '/open/v1/projects/test/workspace': {
       project,
       role: 'admin',
-      types: [{ id: 'story', name: mark('modules'), isTask: false }],
+      types: [
+        {
+          id: 'story',
+          name: mark('modules'),
+          isTask: false,
+          actionPolicy: { teamWorkTime: { projectEditors: true } },
+        },
+      ],
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
     },
     '/open/v1/projects/test/members': {
@@ -509,6 +518,25 @@ try {
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
+    [recordPath + '/time-entries']: {
+      items: [
+        {
+          id: '01981f3e-0000-7d3a-9c41-000000000010',
+          workDate: today,
+          minutes: 90,
+          description: mark('formDescription'),
+          revision: 1,
+        },
+      ],
+    },
+    [recordPath + '/time-entries/summary']: {
+      totalMinutes: 150,
+      entryCount: 2,
+      groups: [
+        { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+        { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+      ],
+    },
   }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
@@ -740,6 +768,32 @@ try {
         await page.getByRole('list').last().waitFor()
       await check(path)
     }
+    await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('tab', { name: mark('workTimeTab'), exact: true })
+      .click()
+    await page
+      .getByRole('tabpanel', { name: mark('workTimeTab'), exact: true })
+      .getByRole('list')
+      .waitFor()
+    await check('work time tab')
+    await page
+      .getByRole('button', { name: mark('workTimeLog'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('log work time dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('workTimeActionsOf'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('workTimeVoid'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('void work time dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await page.goto('/s/demo')
     await page.getByRole('button', { name: mark('brand'), exact: true }).click()
     await page.getByRole('menu').waitFor()

@@ -109,6 +109,16 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## Work time
+
+Both `RecordPage` and `RecordDrawer` show a "Work time" tab after "Comments" when the caller passes `renderWorkTime` and the item's type enables direct work-item tracking (`workTimeTracking` is `work_item`, `all`, or omitted; `disabled` and `node` hide the tab). The app loads `apps/web/src/work-time.tsx` on demand only when the tab is opened, so the work item page bundle does not grow.
+
+- **Totals.** When the type has a `teamWorkTime` rule and the server allows `workTimeSummary` (`groupBy=member`), the header shows both the caller's own group total and the team total. When summary access is absent or refused with `403`, only the caller's own total is shown once all pages of their entries have loaded.
+- **Entries.** The list loads in pages of 20, newest first, showing the date, duration and optional multiline description. Descriptions longer than three lines clamp with an expand/collapse toggle while keeping line breaks. Loading more keeps focus on the trigger button.
+- **Logging and editing.** One `FormDialog` creates and edits entries with a date picker (defaulting to today), decimal hours rounded to whole minutes (1–1440 minutes), and an optional description up to 2000 characters. Validation runs before submission and moves focus to the first invalid field. Daily limit refusals (`409 work_time_daily_limit_exceeded`) show under the hours field. Creating reuses one `Idempotency-Key` across retries of the same payload and mints a new key when the payload changes.
+- **Conflicts and voiding.** Mutations run sequentially through `useQueue`. Stale revisions refresh the list and tell the user to review before retrying. Voiding confirms first in a destructive `ConfirmDialog` explaining that voided entries no longer count toward totals and cannot be restored. Failures after leaving the page surface through a toast.
+- **Read-only access.** Project viewers see their own entries and total without create, edit or void actions.
+
 ## A new item
 
 `NewItemDialog` asks for a new item on the page of a project, with "New item" at the top. The app loads it as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.

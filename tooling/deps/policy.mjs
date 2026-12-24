@@ -43,6 +43,7 @@ const matrix = {
     '@aster/spaces/members',
     '@aster/spaces/recycle-bin',
     '@aster/spaces/settings',
+    '@aster/work-items/work-time',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
@@ -144,7 +145,9 @@ const loaders = new Map([
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
+  ['apps/web/src/record.tsx', ['./work-time']],
   ['apps/web/src/schedule.tsx', ['./work']],
+  ['apps/web/src/work.tsx', ['./work-time']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   ['packages/i18n/src/index.ts', ['./en.json', './zh-CN.json']],
   [
@@ -213,7 +216,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|members|password|record|recycle-bin|schedule|search|settings|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|members|password|record|recycle-bin|schedule|search|settings|work|work-time)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||

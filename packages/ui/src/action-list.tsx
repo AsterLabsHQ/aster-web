@@ -1,20 +1,49 @@
 import { CircleAlert } from '@aster/ui/icons'
-import { useId, type ReactNode } from 'react'
+import { Button as BaseButton } from '@base-ui/react/button'
+import { Menu as BaseMenu } from '@base-ui/react/menu'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { watchMessages } from './agent-log-size'
 import { RowActionButton } from './controls'
+import { IconFace } from './icon-button'
+import { MenuParts } from './menu'
+import { rowHeight } from './reorder-list/geometry'
 import { useRowFocus } from './row-focus'
 import { SpinnerArc } from './spinner'
+
+export type ActionRowMenu = {
+  readonly label: string
+  readonly items: ReactNode
+}
+
+export type ActionRowBody = {
+  readonly text: string
+  readonly expandLabel: string
+  readonly collapseLabel: string
+}
 
 export type ActionRow = {
   readonly id: string
   readonly mark?: ReactNode
   readonly name: string
+  readonly meta?: string | undefined
   readonly detail?: string | undefined
-  readonly actionLabel: string
-  readonly actionAriaLabel?: string | undefined
+  readonly body?: ActionRowBody | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
-  readonly onAction: () => void
-}
+} & (
+  | {
+      readonly actionLabel: string
+      readonly actionAriaLabel?: string | undefined
+      readonly onAction: () => void
+      readonly menu?: never
+    }
+  | {
+      readonly menu?: ActionRowMenu | undefined
+      readonly actionLabel?: never
+      readonly actionAriaLabel?: never
+      readonly onAction?: never
+    }
+)
 
 export type ActionListProps = {
   readonly label: string
@@ -27,20 +56,95 @@ export type ActionListProps = {
 const frame =
   'overflow-hidden rounded-md border border-border bg-card text-card-foreground focus-visible:-outline-offset-2'
 
+function ExpandableBody({
+  body,
+  watch,
+}: {
+  readonly body: ActionRowBody
+  readonly watch: ReturnType<typeof watchMessages>
+}) {
+  const [expandedText, setExpandedText] = useState<string>()
+  const expanded = expandedText === body.text
+  const [clipped, setClipped] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const outer = box.current
+    const inner = content.current
+    if (!outer || !inner || expanded) return
+    return watch(inner, () => {
+      setClipped(rowHeight(inner) > rowHeight(outer))
+    })
+  }, [expanded, body.text, watch])
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <div
+        ref={box}
+        data-action-body={expanded ? undefined : ''}
+        className="w-full min-w-0"
+      >
+        <div
+          ref={content}
+          className="text-body wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+        >
+          {body.text}
+        </div>
+      </div>
+      {(clipped || expanded) && (
+        <BaseButton
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => {
+            setExpandedText(expanded ? undefined : body.text)
+          }}
+          className="inline-flex min-h-6 min-w-6 cursor-pointer items-center rounded-sm text-caption font-medium text-link hover:bg-accent motion-safe:transition-colors motion-safe:duration-fast"
+        >
+          {expanded ? body.collapseLabel : body.expandLabel}
+        </BaseButton>
+      )}
+    </div>
+  )
+}
+
 function ActionItem({
   row,
+  watch,
   attach,
   onEnter,
   onLeave,
 }: {
   readonly row: ActionRow
+  readonly watch: ReturnType<typeof watchMessages>
   readonly attach: (element: HTMLButtonElement | null) => void
   readonly onEnter: () => void
   readonly onLeave: () => void
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
   const errorId = useId()
   const busy = row.pending !== undefined
   const hasError = row.error !== undefined
+  const description = hasError ? errorId : undefined
+  const { menu } = row
+  const hasTrailing =
+    row.pending !== undefined ||
+    row.onAction !== undefined ||
+    menu !== undefined
+  const menuTrigger =
+    menu !== undefined ? (
+      <BaseMenu.Trigger
+        ref={attach}
+        aria-label={menu.label}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
+        aria-describedby={description}
+        data-disabled={busy ? '' : undefined}
+        onFocus={onEnter}
+        onBlur={menuOpen ? undefined : onLeave}
+        className="group inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm data-disabled:cursor-not-allowed data-disabled:opacity-60"
+      >
+        <IconFace icon="Ellipsis" muted />
+      </BaseMenu.Trigger>
+    ) : undefined
   return (
     <li className="flex min-h-control-xl items-start gap-3 px-4 py-2">
       {row.mark != null && row.mark !== false && (
@@ -49,13 +153,23 @@ function ActionItem({
         </span>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex min-h-control-sm items-center text-body font-medium wrap-anywhere text-foreground">
-          {row.name}
-        </span>
+        <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="text-body font-medium wrap-anywhere text-foreground tabular-nums">
+            {row.name}
+          </span>
+          {row.meta !== undefined && (
+            <span className="text-body wrap-anywhere text-muted-foreground tabular-nums">
+              {row.meta}
+            </span>
+          )}
+        </div>
         {row.detail !== undefined && (
           <span className="min-w-0 text-caption wrap-anywhere text-muted-foreground tabular-nums">
             {row.detail}
           </span>
+        )}
+        {row.body !== undefined && (
+          <ExpandableBody body={row.body} watch={watch} />
         )}
         {hasError && (
           <p
@@ -70,31 +184,52 @@ function ActionItem({
           </p>
         )}
       </div>
-      <div className="flex min-h-control-sm shrink-0 items-center gap-2">
-        {row.pending !== undefined && (
-          <output className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
-            <SpinnerArc size="sm" />
-            <span>{row.pending}</span>
-          </output>
-        )}
-        <RowActionButton
-          attach={attach}
-          label={row.actionLabel}
-          ariaLabel={row.actionAriaLabel}
-          description={hasError ? errorId : undefined}
-          busy={busy}
-          onFocus={onEnter}
-          onBlur={onLeave}
-          onClick={() => {
-            if (!busy) row.onAction()
-          }}
-        />
-      </div>
+      {hasTrailing && (
+        <div className="flex min-h-control-sm shrink-0 items-center gap-2">
+          {row.pending !== undefined && (
+            <output className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
+              <SpinnerArc size="sm" />
+              <span>{row.pending}</span>
+            </output>
+          )}
+          {row.onAction !== undefined && (
+            <RowActionButton
+              attach={attach}
+              label={row.actionLabel}
+              ariaLabel={row.actionAriaLabel}
+              description={description}
+              busy={busy}
+              onFocus={onEnter}
+              onBlur={onLeave}
+              onClick={() => {
+                if (!busy) row.onAction()
+              }}
+            />
+          )}
+          {menu !== undefined && menuTrigger !== undefined && (
+            <MenuParts
+              align="end"
+              trigger={menu.label}
+              toolbarTrigger={menuTrigger}
+              label={menu.label}
+              open={busy ? false : menuOpen}
+              onOpenChange={(next) => {
+                if (busy && next) return
+                setMenuOpen(next)
+                if (next) onEnter()
+              }}
+            >
+              {menu.items}
+            </MenuParts>
+          )}
+        </div>
+      )}
     </li>
   )
 }
 
-// Rows with one trailing action, inline busy/error feedback, and focus recovery on removal.
+// Rows with optional trailing action or menu, expandable body, inline busy/error feedback,
+// and focus recovery on removal.
 export function ActionList({
   label,
   title,
@@ -102,13 +237,20 @@ export function ActionList({
   empty,
   footer,
 }: ActionListProps) {
+  const [watch] = useState(watchMessages)
+  const interactive = rows.some(
+    (row) => row.onAction !== undefined || row.menu !== undefined,
+  )
   const {
     list,
     empty: emptyRef,
     attach,
     enter,
     leave,
-  } = useRowFocus(rows.map((row) => row.id))
+  } = useRowFocus(
+    rows.map((row) => row.id),
+    interactive,
+  )
   const body =
     rows.length === 0 ? (
       <section
@@ -137,6 +279,7 @@ export function ActionList({
           <ActionItem
             key={row.id}
             row={row}
+            watch={watch}
             attach={attach(row.id)}
             onEnter={enter(row.id, index)}
             onLeave={leave(row.id)}

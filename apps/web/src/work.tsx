@@ -3,8 +3,19 @@ import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import { useState } from 'react'
 import type { Api } from './composition'
+import { part } from './part'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
+
+function workTimePart() {
+  return part(
+    async () => (await import('./work-time')).WorkTimeTab,
+    () => {
+      WorkTimeTab = workTimePart()
+    },
+  )
+}
+let WorkTimeTab = workTimePart()
 
 export type Surroundings = {
   readonly places: Places
@@ -58,6 +69,20 @@ export function WorkDrawer({
       }
       onClose={opened.onClose}
       onChanged={opened.onChanged}
+      renderWorkTime={({
+        place: itemPlace,
+        readOnly,
+        me: memberId,
+        teamSummary,
+      }) => (
+        <WorkTimeTab
+          server={api.server}
+          place={itemPlace}
+          readOnly={readOnly}
+          me={memberId}
+          teamSummary={teamSummary}
+        />
+      )}
       focusRequest={opened.focusRequest}
       returnFocus={opened.returnFocus}
     />

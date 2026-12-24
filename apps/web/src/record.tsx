@@ -3,8 +3,19 @@ import { ProjectGate, moduleIcon, type Places } from '@aster/spaces'
 import { RecordPage } from '@aster/work-items'
 import { useState } from 'react'
 import type { Api } from './composition'
+import { part } from './part'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
+
+function workTimePart() {
+  return part(
+    async () => (await import('./work-time')).WorkTimeTab,
+    () => {
+      WorkTimeTab = workTimePart()
+    },
+  )
+}
+let WorkTimeTab = workTimePart()
 
 // The page of one work item, with the part of its project that it needs.
 export function RecordRoute({
@@ -37,6 +48,20 @@ export function RecordRoute({
           mark={(typeId) =>
             moduleIcon(modules.find((one) => one.typeId === typeId)?.icon)
           }
+          renderWorkTime={({
+            place: itemPlace,
+            readOnly: locked,
+            me: memberId,
+            teamSummary,
+          }) => (
+            <WorkTimeTab
+              server={api.server}
+              place={itemPlace}
+              readOnly={locked}
+              me={memberId}
+              teamSummary={teamSummary}
+            />
+          )}
           sidebarButton={places.sidebarButton}
           onTitle={places.onTitle}
           onLeave={places.links.project(spaceId, projectId).onFollow}

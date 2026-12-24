@@ -4,7 +4,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./work-time": "./src/work-time/index.ts"
   },
   "dependencies": {
     "@aster/board": "workspace:*",

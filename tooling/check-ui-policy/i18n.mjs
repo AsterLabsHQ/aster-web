@@ -263,7 +263,16 @@ const closedProps = new Map([
   [
     'packages/ui/src/action-list.tsx',
     {
+      'BaseButton.type': ['button'],
+      'IconFace.icon': ['Ellipsis'],
+      'MenuParts.align': ['end'],
       'SpinnerArc.size': ['sm'],
+    },
+  ],
+  [
+    'domains/work-items/src/work-time/panel.tsx',
+    {
+      'ConfirmDialog.tone': ['destructive'],
     },
   ],
   [
