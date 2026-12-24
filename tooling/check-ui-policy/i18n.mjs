@@ -248,7 +248,7 @@ const codeNames = new Map([
       'LayoutGrid',
       'ancestor',
       '/',
-      'schedule',
+      '/schedule',
       '/member/s/$spaceId/schedule',
       '/inbox',
       '/member/inbox',

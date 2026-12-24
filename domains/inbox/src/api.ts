@@ -67,8 +67,11 @@ export type InboxApi = {
     signal: CancellationSignal,
   ) => Promise<NotificationPage>
   readonly countUnread: (signal: CancellationSignal) => Promise<number>
-  // They resolve to whether the server took it.
-  readonly read: (seen: Seen) => Promise<boolean>
-  // Everything that is unread, also what no page has shown yet.
-  readonly readAll: () => Promise<boolean>
+  // `newer`: something happened since, so the message stays unread.
+  readonly read: (seen: Seen) => Promise<'read' | 'newer' | 'failed'>
+  // Marks a page of the unread messages, also what the person has not loaded.
+  // `undefined`: the server did not take it.
+  readonly readMany: (
+    cursor: string | undefined,
+  ) => Promise<{ readonly nextCursor?: string } | undefined>
 }

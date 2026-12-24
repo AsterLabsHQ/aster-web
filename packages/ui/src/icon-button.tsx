@@ -201,16 +201,23 @@ export function IconButtonControl({
       pressed={pressed}
     />
   )
-  if (keepsFocus)
+  if (keepsFocus && tooltip)
     return (
       <BaseTooltip.Root>
         <BaseTooltip.Trigger
           render={
             <BaseButton
               ref={attach}
+              tabIndex={tabIndex}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              onKeyDown={onKeyDown}
+              aria-describedby={description}
+              aria-invalid={invalid}
               disabled={disabled}
               focusableWhenDisabled
               aria-label={label}
+              aria-pressed={pressedProp}
               onClick={onClick}
               className={target}
             >
@@ -233,6 +240,7 @@ export function IconButtonControl({
         aria-invalid={invalid}
         type="button"
         disabled={disabled}
+        focusableWhenDisabled={keepsFocus}
         onClick={onClick}
         aria-label={label}
         aria-pressed={pressedProp}

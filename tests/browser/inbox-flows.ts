@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { mention, messages, serveInbox } from './inbox'
+import { mention, messages, otherMessages, serveInbox } from './inbox'
 import { recordPath, serveRecord } from './records'
 
 const button = (scope: Page | Locator, name: string) =>
@@ -101,15 +101,56 @@ async function fails(page: Page) {
   const state = await open(page)
   await expect(rows(page)).toHaveCount(messages.length)
   state.down = true
-  await button(row(page, mentioned), 'Mark as read').click()
+  const mark = button(row(page, mentioned), 'Mark as read')
+  await mark.click()
   await expect(page.locator('[data-toast]')).toContainText(
     'Couldn’t mark it as read',
   )
+  // Nothing was read, and the page does not say so.
+  await expect(mark).toBeEnabled()
+  await expect(entry(page)).toHaveAccessibleName('Inbox 3 unread')
+  await button(main(page), 'Mark all as read').click()
+  await expect(button(main(page), 'Mark all as read')).toBeEnabled()
+  await expect(button(main(page), 'Mark as read')).toHaveCount(3)
+  await expect(entry(page)).toHaveAccessibleName('Inbox 3 unread')
   await main(page).getByRole('tab', { name: 'Unread' }).click()
   await expect(main(page)).toContainText('Couldn’t load this page')
   state.down = false
   await button(main(page), 'Try again').click()
   await expect(rows(page)).toHaveCount(3)
+}
+
+async function overlaps(page: Page) {
+  const state = await open(page)
+  const plan = row(page, 'Plan the launch')
+  const marksIn = (text: string) => button(row(page, text), 'Mark as read')
+  await expect(rows(page)).toHaveCount(messages.length)
+  // Something new happens before the person marks the older version.
+  state.messages = state.messages.map((one) =>
+    one.id === messages[1]?.id
+      ? { ...one, mergeCount: 4, content: { title: 'Plan the launch again' } }
+      : one,
+  )
+  // One after the other, without waiting for the server.
+  await marksIn(mentioned).click()
+  await marksIn('Plan the launch').click()
+  await marksIn('Noor Haddad').click()
+  await expect(plan).toContainText('Plan the launch again')
+  await expect(marksIn('Plan the launch')).toBeEnabled()
+  await expect(entry(page)).toHaveAccessibleName('Inbox 1 unread')
+  for (const text of [mentioned, 'Noor Haddad'])
+    await expect(row(page, text)).not.toContainText('Unread')
+  expect(state.marked).toHaveLength(3)
+}
+
+async function words(page: Page) {
+  await open(
+    page,
+    otherMessages.map(([, one]) => one),
+  )
+  await expect(rows(page)).toHaveCount(otherMessages.length)
+  for (const [title] of otherMessages)
+    await expect(row(page, title)).toHaveCount(1)
 }
 
 async function grows(page: Page) {
@@ -126,6 +167,8 @@ async function grows(page: Page) {
 export const inboxFlows = [
   ['the inbox shows what happened and opens it', 'editor', reads],
   ['the inbox marks messages as read', 'editor', marks],
+  ['the inbox keeps what is new unread', 'editor', overlaps],
+  ['the inbox words every kind of message', 'editor', words],
   ['the inbox goes on after a failure', 'editor', fails],
   ['the inbox notices new messages', 'editor', grows],
 ] as const

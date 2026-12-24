@@ -27,6 +27,8 @@ const shell = [
   'the schedule stays at its place after a change',
   'the inbox shows what happened and opens it',
   'the inbox marks messages as read',
+  'the inbox keeps what is new unread',
+  'the inbox words every kind of message',
   'the inbox goes on after a failure',
   'the inbox notices new messages',
   'the focus follows to the next page',

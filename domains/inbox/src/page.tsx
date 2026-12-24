@@ -1,4 +1,4 @@
-import { currentDay, useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n'
 import {
   Button,
   EmptyState,
@@ -21,7 +21,7 @@ import type { InboxApi, Notification } from './api'
 import { byDay, type Day } from './days'
 import { NoticeMark } from './mark'
 import { useNoticeTexts, type Names } from './texts'
-import { useInbox } from './use-inbox'
+import { isUnread, useInbox } from './use-inbox'
 
 type FocusRef = ReturnType<typeof useListFocus>['attach']
 type Place = { readonly projectId: string; readonly recordId: string }
@@ -39,6 +39,8 @@ export type InboxPageProps = {
   readonly api: InboxApi
   readonly onTitle: (title: string) => void
   readonly names: Names
+  // The names could not be read, and without them the messages lead nowhere.
+  readonly onRetryNames?: (() => void) | undefined
   // The page of an item. `undefined`: this person does not see its project, or nobody
   // knows yet.
   readonly linkTo: (place: Place) => NavTarget | undefined
@@ -58,6 +60,7 @@ export function InboxPage({
   api,
   onTitle,
   names,
+  onRetryNames,
   linkTo,
   renderItem,
 }: InboxPageProps) {
@@ -123,6 +126,7 @@ export function InboxPage({
           inbox={inbox}
           filter={filter}
           names={names}
+          onRetryNames={onRetryNames}
           linkTo={linkTo}
           opened={opened?.id}
           focusRef={focus.attach}
@@ -145,15 +149,29 @@ export function InboxPage({
   )
 }
 
+function Failure({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages()
+  return (
+    <EmptyState
+      level={2}
+      icon="CircleAlert"
+      title={t('placesFailed')}
+      description={t('invitationFailedDetail')}
+      action={{ label: t('drawerRetry'), onClick: onRetry }}
+    />
+  )
+}
+
 function Messages({
-  inbox: { answer, more, read },
+  inbox: { answer, more, read, seen, today },
   filter,
   names,
+  onRetryNames,
   linkTo,
   opened,
   focusRef,
   onOpen,
-}: Pick<InboxPageProps, 'names' | 'linkTo'> & {
+}: Pick<InboxPageProps, 'names' | 'onRetryNames' | 'linkTo'> & {
   inbox: ReturnType<typeof useInbox>
   filter: 'all' | 'unread'
   opened: string | undefined
@@ -161,7 +179,6 @@ function Messages({
   onOpen: (one: Notification, place: Place) => void
 }) {
   const t = useMessages()
-  const [today] = useState(currentDay)
   const textsOf = useNoticeTexts(names, today)
   function dayName(name: Day['name']) {
     switch (name) {
@@ -175,16 +192,8 @@ function Messages({
   }
   if (answer.state === 'loading')
     return <PlaceSkeleton label={t('placesLoading')} />
-  if (answer.state === 'failed')
-    return (
-      <EmptyState
-        level={2}
-        icon="CircleAlert"
-        title={t('placesFailed')}
-        description={t('invitationFailedDetail')}
-        action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
-      />
-    )
+  if (answer.state === 'failed') return <Failure onRetry={answer.onRetry} />
+  if (onRetryNames) return <Failure onRetry={onRetryNames} />
   const items = answer.value.flatMap((page) => page.items)
   if (items.length === 0)
     return filter === 'unread' ? (
@@ -210,6 +219,7 @@ function Messages({
             <Message
               key={one.id}
               one={one}
+              unread={isUnread(one, seen)}
               texts={textsOf(one)}
               day={day.name}
               linkTo={linkTo}
@@ -231,6 +241,7 @@ function Messages({
 
 function Message({
   one,
+  unread,
   texts: { title, details, origin, moment },
   day,
   linkTo,
@@ -239,6 +250,7 @@ function Message({
   onRead,
 }: Pick<InboxPageProps, 'linkTo'> & {
   one: Notification
+  unread: boolean
   texts: ReturnType<ReturnType<typeof useNoticeTexts>>
   day: Day['name']
   focusRef: FocusRef | undefined
@@ -262,7 +274,7 @@ function Message({
       details={details}
       origin={origin}
       time={{ text: time, full: moment.full }}
-      unread={one.readAt === undefined}
+      unread={unread}
       labels={{ unread: t('inboxUnread'), read: t('inboxRead') }}
       onRead={() => {
         onRead(one)
