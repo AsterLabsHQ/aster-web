@@ -246,6 +246,7 @@ async function makes(page: Page) {
   const asked = state.questions.length
   await title.press('Enter')
   await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New item')).toBeFocused()
   expect(seen).toHaveLength(1)
   // The list asks again, and the new item opens beside it.
   await expect.poll(() => state.questions.length).toBeGreaterThan(asked)
