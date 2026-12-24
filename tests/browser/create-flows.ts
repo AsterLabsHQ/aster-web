@@ -73,26 +73,11 @@ async function refuses(page: Page) {
   const state = await open(page)
   await text(page, 'Title').fill('Plan the launch')
   const problem = form(page).getByRole('alert')
-  const notes = text(page, 'Notes (optional)')
-  await notes.click()
-  await page.keyboard.type('Bring the poster')
   state.refuse = { status: 503, code: 'unavailable' }
-  state.held = true
   await send(page).click()
-  // What is on its way does not change any more, and the text can still have the focus.
-  await expect(notes).toHaveAttribute('aria-readonly', 'true')
-  await notes.click()
-  await page.keyboard.type(' and more')
-  await expect(notes).toBeFocused()
-  await expect(notes).toHaveText('Bring the poster')
-  state.held = false
   await expect(problem).toHaveText(
     'Something went wrong. Try again in a moment.',
   )
-  await expect(notes).not.toHaveAttribute('aria-readonly')
-  await notes.press('End')
-  await page.keyboard.type('s')
-  await expect(notes).toHaveText('Bring the posters')
   state.refuse = { status: 403, code: 'forbidden' }
   await send(page).click()
   await expect(problem).toHaveText(
@@ -138,6 +123,31 @@ async function refuses(page: Page) {
   expect(keys[0]).toBeTruthy()
   expect(keys.slice(0, 3)).toEqual([keys[0], keys[0], keys[0]])
   expect(keys[3]).not.toBe(keys[0])
+}
+
+async function sends(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Plan the launch')
+  const notes = text(page, 'Notes (optional)')
+  await notes.click()
+  await page.keyboard.type('Bring the poster')
+  state.refuse = { status: 503, code: 'unavailable' }
+  state.held = true
+  await send(page).click()
+  // What is on its way does not change any more, and the text can still have the focus.
+  await expect(notes).toHaveAttribute('aria-readonly', 'true')
+  await notes.click()
+  await page.keyboard.type(' and more')
+  await expect(notes).toBeFocused()
+  await expect(notes).toHaveText('Bring the poster')
+  state.held = false
+  await expect(form(page).getByRole('alert')).toHaveText(
+    'Something went wrong. Try again in a moment.',
+  )
+  await expect(notes).not.toHaveAttribute('aria-readonly')
+  await notes.press('End')
+  await page.keyboard.type('s')
+  await expect(notes).toHaveText('Bring the posters')
 }
 
 async function chooses(page: Page) {
@@ -220,6 +230,7 @@ async function reads(page: Page) {
 export const createFlows = [
   ['a project makes a new item', 'editor', creates],
   ['a new item keeps what a person wrote', 'editor', refuses],
+  ['a new item stays as it is while it is sent', 'editor', sends],
   ['a new item asks for the fields of its type', 'editor', chooses],
   ['a new item says what it cannot take', 'editor', lacks],
   ['a viewer makes no items', 'viewer', reads],
