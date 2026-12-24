@@ -695,5 +695,20 @@
   "textNotes": "Release notes",
   "textPlan": "Test plan",
   "textRefused": "This text was not saved. The server does not answer.",
-  "textExample": "People export a view and find columns in the file that they had hidden.\n\n## What to do\n\n1. Leave hidden columns out of the file\n2. Say in the dialog how many are left out\n\n- [x] Headers in Excel\n- [ ] Hidden columns\n\n> Large files must not block the page."
+  "textExample": "People export a view and find columns in the file that they had hidden.\n\n## What to do\n\n1. Leave hidden columns out of the file\n2. Say in the dialog how many are left out\n\n- [x] Headers in Excel\n- [ ] Hidden columns\n\n> Large files must not block the page.",
+  "memberListLabel": "Space members",
+  "memberListYou": "You",
+  "memberListRoleAdmin": "Admin",
+  "memberListRoleAdminDesc": "Manage members, settings, and all items",
+  "memberListRoleMember": "Member",
+  "memberListRoleMemberDesc": "Create and edit work items",
+  "memberListRoleViewer": "Viewer",
+  "memberListRoleViewerDesc": "Read-only access to spaces and items",
+  "memberListRoleLabel": "Role for {{name}}",
+  "memberListRemoveLabel": "Remove {{name}}",
+  "memberListSaving": "Saving…",
+  "memberListErrorLastAdmin": "Could not change role. Keep at least one admin.",
+  "memberListLongName": "Alexandria Bartholomew-Montgomery (Platform Infrastructure)",
+  "memberListLongNameTwo": "maximilian.von.schwarzenberg@example-organization.internal",
+  "memberListLoading": "Loading members"
 }
