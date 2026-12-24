@@ -115,6 +115,17 @@ export function CardHeader({
   id?: string
   target?: RefObject<HTMLHeadingElement | null>
 }) {
+  const trailing = (
+    <>
+      {action !== undefined &&
+        (secondaryAction ? (
+          <CardAction action={action} variant="secondary" />
+        ) : (
+          <CardAction action={action} />
+        ))}
+      {menu}
+    </>
+  )
   return (
     <div
       data-agent-header={agentHeader ? '' : undefined}
@@ -143,17 +154,13 @@ export function CardHeader({
           <Tag hue={state.hue}>{state.text}</Tag>
         </span>
       </div>
-      {(action !== undefined || (menu != null && menu !== false)) && (
-        <div className="flex max-w-full min-w-0 items-center gap-2">
-          {action !== undefined &&
-            (secondaryAction ? (
-              <CardAction action={action} variant="secondary" />
-            ) : (
-              <CardAction action={action} />
-            ))}
-          {menu}
-        </div>
-      )}
+      {agentHeader
+        ? trailing
+        : (action !== undefined || (menu != null && menu !== false)) && (
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              {trailing}
+            </div>
+          )}
     </div>
   )
 }
