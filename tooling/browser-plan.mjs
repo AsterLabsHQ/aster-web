@@ -32,6 +32,7 @@ const shell = [
   'an administrator changes space settings',
   'stale space settings keep local edits and non-admins have no entry',
   'a space administrator reads the audit log and opens event details',
+  'a space audit log goes away with the rights to it',
   'audit filters send exact query parameters and clear empty results',
   'non-administrators cannot view a space audit log',
   'an administrator adds a member and copies the setup link',

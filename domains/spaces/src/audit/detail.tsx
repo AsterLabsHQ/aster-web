@@ -1,5 +1,5 @@
 import { useLocale, useMessages } from '@aster/i18n'
-import { useAnswer } from '@aster/platform'
+import { useAnswer, type Answer } from '@aster/platform'
 import {
   Button,
   Description,
@@ -15,10 +15,15 @@ import {
   type SpaceAuditDetail,
   type SpaceAuditEntry,
 } from '../data/audit'
-import type { SpaceRole } from '../data/members'
+import type { Member, SpaceRole } from '../data/members'
+import { namesOf } from './events'
 
 // More names than this only fill the screen.
 const shownNames = 10
+
+function sameIds(one: readonly string[], other: readonly string[]) {
+  return one.length === other.length && one.every((id) => other.includes(id))
+}
 
 function DetailFields({
   detail: { type, details },
@@ -28,8 +33,8 @@ function DetailFields({
   readonly nameOf: (memberId: string) => string | undefined
 }) {
   const t = useMessages()
-  const names = new Intl.ListFormat(useLocale())
-  const blank = t('gridBlank')
+  const locale = useLocale()
+  const blank = t('historyEmpty')
   const { before, after } = details
 
   function change(from: string | undefined, to: string | undefined) {
@@ -39,18 +44,21 @@ function DetailFields({
     if (value === undefined) return undefined
     return value ? t('itemsYes') : t('itemsNo')
   }
-  function roleText(role: SpaceRole | '' | undefined) {
-    if (role === undefined || role === '') return undefined
-    return role === 'admin' ? t('memberAdmin') : t('memberPlain')
+  function roleText(role: string | undefined) {
+    if (role === 'admin') return t('memberAdmin')
+    return role === 'member' ? t('memberPlain') : undefined
   }
   function people(ids: readonly string[] | undefined) {
     if (ids === undefined || ids.length === 0) return undefined
-    const shown = names.format(
+    const more = ids.length > shownNames
+    const shown = new Intl.ListFormat(locale, {
+      type: more ? 'unit' : 'conjunction',
+    }).format(
       ids
         .slice(0, shownNames)
         .map((id) => nameOf(id) ?? t('spaceAuditActorUnknown')),
     )
-    return ids.length > shownNames
+    return more
       ? t('spaceAuditPeopleMore', {
           names: shown,
           count: ids.length - shownNames,
@@ -85,38 +93,34 @@ function DetailFields({
     case 'space.membership_updated': {
       if (details.memberId !== undefined)
         add(t('spaceAuditMember'), people([details.memberId]))
-      switch (details.action) {
-        case 'added':
-          add(t('spaceAuditAction'), t('spaceAuditActionAdded'))
-          add(t('memberRole'), roleText(details.role))
-          break
-        case 'removed':
-          add(t('spaceAuditAction'), t('spaceAuditActionRemoved'))
-          add(t('memberRole'), roleText(details.previousRole))
-          break
-        case 'role_changed':
-          add(
-            t('memberRole'),
-            change(roleText(details.previousRole), roleText(details.role)),
-          )
-          break
-        case undefined:
-          break
-      }
+      if (details.action === 'added') {
+        add(t('spaceAuditAction'), t('spaceAuditActionAdded'))
+        add(t('memberRole'), roleText(details.role))
+      } else if (details.action === 'removed') {
+        add(t('spaceAuditAction'), t('spaceAuditActionRemoved'))
+        add(t('memberRole'), roleText(details.previousRole))
+      } else if (details.action === 'role_changed')
+        add(
+          t('memberRole'),
+          change(roleText(details.previousRole), roleText(details.role)),
+        )
       break
     }
-    case 'space.access_policy_updated':
-      add(
-        t('spaceAuditApprovers'),
-        change(
-          people(before?.approverMemberIds),
-          people(after?.approverMemberIds),
-        ),
-      )
+    case 'space.access_policy_updated': {
+      const had = before?.approverMemberIds ?? []
+      const has = after?.approverMemberIds ?? []
+      if (!sameIds(had, has))
+        add(t('spaceAuditApprovers'), change(people(had), people(has)))
       break
+    }
     case 'space.user_group_created':
       add(t('placeName'), after?.name)
       add(t('spaceAuditMembers'), people(after?.memberIds))
+      if (after?.departmentIds !== undefined && after.departmentIds.length > 0)
+        add(
+          t('spaceAuditDepartments'),
+          new Intl.NumberFormat(locale).format(after.departmentIds.length),
+        )
       break
     case 'space.user_group_updated': {
       add(
@@ -135,12 +139,7 @@ function DetailFields({
         t('spaceAuditActionRemoved'),
         people(had.filter((id) => !has.includes(id))),
       )
-      const departments = after?.departmentIds ?? []
-      const earlier = before?.departmentIds ?? []
-      if (
-        departments.length !== earlier.length ||
-        departments.some((id) => !earlier.includes(id))
-      )
+      if (!sameIds(before?.departmentIds ?? [], after?.departmentIds ?? []))
         add(t('spaceAuditDepartments'), t('spaceAuditChanged'))
       if (before?.active !== after?.active)
         add(
@@ -163,7 +162,7 @@ function DetailFields({
   return (
     <FieldList>
       {rows.map(({ label, value }) => (
-        <Field key={label} label={label} emptyText={blank}>
+        <Field key={label} label={label} emptyText={blank} multiline>
           {value}
         </Field>
       ))}
@@ -175,32 +174,51 @@ export function AuditEventDetail({
   api,
   spaceId,
   entry,
-  nameOf,
+  members,
+  onLost,
 }: {
   readonly api: SpaceAuditApi
   readonly spaceId: string
   readonly entry: SpaceAuditEntry
-  readonly nameOf: (memberId: string) => string | undefined
+  readonly members: Answer<readonly Member<SpaceRole>[]>
+  readonly onLost: () => void
 }) {
   const t = useMessages()
   const answer = useAnswer({
-    ...auditEventReading(api, spaceId, entry.id),
+    ...auditEventReading(api, spaceId, entry.id, onLost),
     select: (detail) => detail,
   })
-  if (answer.state === 'loading')
+  const failed = [answer, members].flatMap((one) =>
+    one.state === 'failed' ? [one] : [],
+  )
+  if (
+    failed.length === 0 &&
+    (answer.state === 'loading' || members.state === 'loading')
+  )
     return (
       <Inline className="items-center gap-2">
         <Spinner size="sm" label={t('placesLoading')} />
       </Inline>
     )
-  if (answer.state === 'failed')
+  if (
+    answer.state !== 'ready' ||
+    members.state !== 'ready' ||
+    answer.value === null
+  )
     return (
       <Inline className="items-center gap-2">
         <ErrorMessage>{t('spaceAuditDetailFailed')}</ErrorMessage>
-        <Button size="sm" variant="ghost" onClick={answer.onRetry}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            for (const one of failed) one.onRetry()
+          }}
+        >
           {t('drawerRetry')}
         </Button>
       </Inline>
     )
-  return <DetailFields detail={answer.value} nameOf={nameOf} />
+  const names = namesOf(members.value)
+  return <DetailFields detail={answer.value} nameOf={(id) => names.get(id)} />
 }

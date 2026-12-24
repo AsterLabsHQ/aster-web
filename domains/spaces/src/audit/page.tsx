@@ -1,10 +1,12 @@
 import { currentDay, useLocale, useMessages, useMomentTexts } from '@aster/i18n'
-import { useAnswer, usePages } from '@aster/platform'
+import { useAnswer, usePages, useRefreshOf } from '@aster/platform'
 import {
   ActionList,
   Button,
   DateField,
   EmptyState,
+  ErrorMessage,
+  Inline,
   PageBody,
   PlaceSkeleton,
   SearchSelect,
@@ -23,11 +25,16 @@ import {
   type SpaceAuditApi,
   type SpaceAuditQuery,
 } from '../data/audit'
-import { useProjects, type Space } from '../data/places'
+import { spacesReading, useProjects, type Space } from '../data/places'
 import { SpaceGate } from '../pages'
 import { PlacePage, ready } from '../place-page'
 import type { Places } from '../places'
-import { dateRangeToBounds, groupAuditByDay, type AuditDayGroup } from './dates'
+import {
+  dateRangeToBounds,
+  dayOfAnswer,
+  groupAuditByDay,
+  type AuditDayGroup,
+} from './dates'
 import { AuditEventDetail } from './detail'
 import {
   actorChoices,
@@ -36,6 +43,7 @@ import {
   eventMessage,
   namesOf,
   subjectOf,
+  waitingSearch,
 } from './events'
 
 type AuditFilter = {
@@ -58,10 +66,19 @@ function AuditContent({
 }) {
   const t = useMessages()
   const locale = useLocale()
-  const [today] = useState(currentDay)
-  const momentOf = useMomentTexts(today)
   const [filter, setFilter] = useState<AuditFilter>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+
+  // The search for actors, while the members are not there to search in.
+  const [query, setQuery] = useState('')
+  const [cleared, setCleared] = useState<object>()
+  // Somebody took the rights away since the page opened.
+  const [lost, setLost] = useState(false)
+  const refreshSpaces = useRefreshOf(spacesReading(places.api))
+  function lose() {
+    setLost(true)
+    void refreshSpaces()
+  }
 
   const membersAnswer = useAnswer({
     ...auditMembersReading(api, space.id),
@@ -75,7 +92,7 @@ function AuditContent({
   const projectNames = namesOf(projects)
 
   const bounds = dateRangeToBounds(filter.start, filter.end)
-  const query: SpaceAuditQuery = {
+  const asked: SpaceAuditQuery = {
     ...(filter.actorMemberId !== undefined && {
       actorMemberId: filter.actorMemberId,
     }),
@@ -88,7 +105,13 @@ function AuditContent({
     filter.start !== undefined ||
     filter.end !== undefined
 
-  const pages = usePages(auditListReading(api, space.id, query))
+  const pages = usePages(auditListReading(api, space.id, asked, lose))
+  const [opened] = useState(currentDay)
+  const today = dayOfAnswer(
+    pages.answer.state === 'ready' ? pages.answer.value.at(0) : undefined,
+    opened,
+  )
+  const momentOf = useMomentTexts(today)
   const items =
     pages.answer.state === 'ready'
       ? pages.answer.value.flatMap((page) => page.items)
@@ -179,16 +202,26 @@ function AuditContent({
     return group.items.map((entry) => {
       const hasDetail = eventHasDetails(entry.type)
       const isOpen = hasDetail && expanded.has(entry.id)
+      const name = t(eventMessage(entry.type))
+      const meta = subjectOf(entry, memberNames, projectNames)
+      const { time } = momentOf(new Date(entry.occurredAt))
       return {
         id: entry.id,
-        name: t(eventMessage(entry.type)),
-        meta: subjectOf(entry, memberNames, projectNames),
+        name,
+        meta,
         detail: t('timelineLinkSummary', {
           value: actorName(entry.actor),
-          summary: momentOf(new Date(entry.occurredAt)).time,
+          summary: time,
         }),
         ...(hasDetail && {
           actionLabel: t('spaceAuditDetails'),
+          actionAriaLabel: t('spaceAuditDetailsOf', {
+            event:
+              meta === undefined
+                ? name
+                : t('timelineLinkSummary', { value: name, summary: meta }),
+            time,
+          }),
           actionExpanded: isOpen,
           onAction: () => {
             toggle(entry.id)
@@ -200,7 +233,8 @@ function AuditContent({
               api={api}
               spaceId={space.id}
               entry={entry}
-              nameOf={memberName}
+              members={membersAnswer}
+              onLost={lose}
             />
           ),
         }),
@@ -208,6 +242,7 @@ function AuditContent({
     })
   }
 
+  if (lost) return <AdminOnly places={places} space={space} mark={mark} />
   return (
     <PlacePage
       places={places}
@@ -221,11 +256,17 @@ function AuditContent({
           <ViewFilters>
             <ViewFilter>
               <SearchSelect
+                focusRequest={cleared}
                 label={t('spaceAuditActor')}
                 labelHidden
                 placeholder={t('spaceAuditAllActors')}
                 allowClear
                 items={actors}
+                search={waitingSearch(membersAnswer.state, query, setQuery)}
+                onOpenChange={(open) => {
+                  if (open && membersAnswer.state === 'failed')
+                    membersAnswer.onRetry()
+                }}
                 value={selectedActor}
                 onValueChange={(next) => {
                   updateFilter({ ...filter, actorMemberId: next?.id })
@@ -274,6 +315,20 @@ function AuditContent({
               <Spinner size="sm" label={t('placesLoading')} />
             )}
           </ViewFilters>
+          {pages.stale && !pages.refreshing && (
+            <Inline className="items-center gap-2">
+              <ErrorMessage>{t('spaceAuditFailed')}</ErrorMessage>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  void pages.refresh()
+                }}
+              >
+                {t('drawerRetry')}
+              </Button>
+            </Inline>
+          )}
           {pages.answer.state === 'loading' ? (
             <PlaceSkeleton label={t('placesLoading')} />
           ) : pages.answer.state === 'failed' ? (
@@ -299,6 +354,7 @@ function AuditContent({
                   label: t('spaceAuditClearFilters'),
                   onClick: () => {
                     updateFilter({})
+                    setCleared({})
                   },
                 }}
               />
@@ -340,6 +396,36 @@ function AuditContent({
   )
 }
 
+function AdminOnly({
+  places,
+  space,
+  mark,
+}: {
+  readonly places: Places
+  readonly space: Space
+  readonly mark: ReactNode
+}) {
+  const t = useMessages()
+  return (
+    <PlacePage
+      places={places}
+      title={t('spaceAuditOf', { name: space.name })}
+      kind={t('spaceAudit')}
+      mark={mark}
+      answer={ready(undefined)}
+    >
+      {() => (
+        <EmptyState
+          level={2}
+          icon="FileText"
+          title={t('spaceAuditAdminOnly')}
+          description={t('spaceAuditAdminOnlyDetail')}
+        />
+      )}
+    </PlacePage>
+  )
+}
+
 export function SpaceAuditPage({
   places,
   api,
@@ -349,7 +435,6 @@ export function SpaceAuditPage({
   readonly api: SpaceAuditApi
   readonly spaceId: string
 }) {
-  const t = useMessages()
   return (
     <SpaceGate places={places} spaceId={spaceId}>
       {(space, mark) =>
@@ -362,22 +447,7 @@ export function SpaceAuditPage({
             mark={mark}
           />
         ) : (
-          <PlacePage
-            places={places}
-            title={t('spaceAuditOf', { name: space.name })}
-            kind={t('spaceAudit')}
-            mark={mark}
-            answer={ready(undefined)}
-          >
-            {() => (
-              <EmptyState
-                level={2}
-                icon="FileText"
-                title={t('spaceAuditAdminOnly')}
-                description={t('spaceAuditAdminOnlyDetail')}
-              />
-            )}
-          </PlacePage>
+          <AdminOnly places={places} space={space} mark={mark} />
         )
       }
     </SpaceGate>

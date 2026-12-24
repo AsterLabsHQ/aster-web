@@ -971,9 +971,7 @@ try {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/audit')
-    await page
-      .getByRole('button', { name: mark('spaceAuditDetails'), exact: true })
-      .click()
+    await page.locator('[data-action-list] button').first().click()
     await page.locator('dl').waitFor()
     await check('space audit detail')
     await visit('/s/demo/p/test')

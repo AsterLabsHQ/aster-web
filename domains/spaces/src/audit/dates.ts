@@ -1,3 +1,4 @@
+import { currentDay } from '@aster/i18n'
 import {
   addDays,
   compareDates,
@@ -5,6 +6,14 @@ import {
   type CalendarDate,
 } from '@aster/ui'
 import type { SpaceAuditEntry } from '../data/audit'
+
+// A page that stays open over midnight counts from its newest answer.
+export function dayOfAnswer(
+  answer: { readonly at: number } | undefined,
+  opened: CalendarDate,
+) {
+  return answer ? currentDay(new Date(answer.at)) : opened
+}
 
 // The first moment of a day where the person is.
 function dayStart({ year, month, day }: CalendarDate) {

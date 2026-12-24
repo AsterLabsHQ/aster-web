@@ -1,3 +1,4 @@
+import type { Answer } from '@aster/platform'
 import type { Message, useMessages } from '@aster/i18n'
 import type { Choice } from '@aster/ui'
 import type { SpaceAuditEntry } from '../data/audit'
@@ -162,4 +163,18 @@ export function actorChoices(
     id,
     label: name,
   }))
+}
+
+// What the search for a member says while the members are not there. Then it looks by itself.
+export function waitingSearch(
+  state: Answer<unknown>['state'],
+  query: string,
+  onQueryChange: (query: string) => void,
+) {
+  if (state === 'ready') return undefined
+  return {
+    query,
+    onQueryChange,
+    phase: state === 'failed' ? ('failed' as const) : ('searching' as const),
+  }
 }
