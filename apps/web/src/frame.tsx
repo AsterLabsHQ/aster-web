@@ -286,7 +286,6 @@ function SearchLayer({
   const [loaded, setLoaded] = useState<{
     SearchPart: Awaited<ReturnType<typeof bringSearch>>
   }>()
-  const missing = loaded === undefined
   const fail = useEffectEvent(() => {
     // Nobody asked for it yet.
     if (!open) return
@@ -297,18 +296,24 @@ function SearchLayer({
     })
     onClose()
   })
+  const load = useEffectEvent(() => {
+    if (loaded) return
+    bringSearch().then(
+      (SearchPart) => {
+        setLoaded({ SearchPart })
+      },
+      () => {
+        fail()
+      },
+    )
+  })
   useEffect(() => {
     // It is there before somebody opens it.
-    if (missing)
-      bringSearch().then(
-        (SearchPart) => {
-          setLoaded({ SearchPart })
-        },
-        () => {
-          fail()
-        },
-      )
-  }, [missing, open])
+    load()
+  }, [])
+  useEffect(() => {
+    if (used && open) load()
+  }, [used, open])
   return (
     loaded &&
     used && (
