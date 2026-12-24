@@ -683,6 +683,88 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-types/{typeId}/create-form": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "typeId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getCreateRecordForm",
+        "tags": ["Records"],
+        "summary": "Read the current creation form for a work item type",
+        "description": "Requires permission to create work items in the project and for this type. Fields reflect the caller's permissions before instance role assignments exist. A disabled type returns 409 work_item_type_disabled.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/RecordFormResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "createRecord",
+        "tags": ["Records"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "summary": "Create a work item with optional assignments and task ownership",
+        "description": "Returns the current caller’s scoped work item revision. Retrying the same Idempotency-Key returns the original revision from the creation receipt after current visibility checks.\nAn application installation needs an editor grant and a project-visible work item type.\nNew creation returns 409 work_item_type_disabled when the current project revision disables the record type or a task type in the selected template. The request is atomic. A successful idempotent creation may still be replayed under current read permissions.\nExplicit assignee and role assignments require a member identity. Explicit field values require field read and write permissions.\nA direct human assignment to a configured agent requests an execute run. If the\nagent is ineligible or shares the assignment, the work item is still created\nand the rejected run records trigger_denied.\nRole appearance rules use effective fields and the selected business line. Members can submit permitted appearance overrides. Applications use automatic appearance.\nThe published creation form's required fields and active roles are enforced after defaults are applied.\nCross-project date defaults can initialize the new work item's dates in the creation transaction when the caller can read every required scheduling input. Defaults with unavailable inputs or changes to existing work items remain pending in the administrative plan view. Creation can still succeed and the creation response does not expose the pending entry.\nWhen creating through a related view, the new item must match the anchor's current shared view\nfilter after its links are staged. A mismatch returns 409 related_view_saved_filter_mismatch\nand rolls back the item and its links. Applications need work_items:read to evaluate that filter.\nInitial ordinary links can enforce a maximum on an endpoint created in this transaction.\nIf a maximum instead applies to an existing endpoint, the caller must be a direct project\nadministrator. Otherwise the whole creation returns 403 record_link_capacity_forbidden.\nCreating a hierarchy link to an existing endpoint requires a direct project administrator.\nA denied hierarchy write returns 403 record_hierarchy_write_forbidden.\nAn installation also needs work_items:read for initial hierarchy links.\nA configured business line policy is evaluated against the effective fields before workflow selection and role defaults. Creation returns 400 business_line_required for a missing required line, 403 business_line_create_field_hidden for an explicit choice on a hidden field, or 409 business_line_default_unavailable or business_line_default_ambiguous when a configured default cannot be resolved to one active local line.\nSuppressing the default requires a visible business line field with a default. A request to suppress a nonexistent default returns 400 invalid_business_line_default_choice.\nWhen workflowId is omitted, the first rule that matches the effective field values and any required business line routing key selects the workflow. If no rule matches, creation uses the default workflow. Supply expectedWorkflowId to guard the automatic selection.\nRole default rules resolve active members in project bindings for active roles. Explicit role assignments take precedence, including an empty list for a role. Automatic assignments run after the initial field write authorization check.\nTask templates can create child work items in the same transaction. Automatic selection evaluates the parent's effective single-select values against configured rules the caller can read, then uses the type's fallback template when no rule matches. Use taskTemplate to provide template inputs, select a compatible template explicitly, or skip application.\nTemplates that inherit members from parent workflow roles require a member caller.\nPublished deliverable bindings can generate separate work items for a task or pinned workflow node in the same transaction. The caller needs ordinary create permission for the generated work items. A failure rolls back the source and all generated items, and an idempotent replay does not generate them again.\nSupply crossSpaceRelatedView and Idempotency-Key to create the work item from a cross-space related view in another project. The relation is resolved from the guarded anchor form and binding. The caller needs write access in both projects and update permission on the anchor. The new work item follows ordinary creation authorization and must match the selected source filter. The link must satisfy the approved definition, workflow, candidate scope and capacity. Any failure rolls back creation and link events. A required create field mapped to the same relation is fulfilled by the anchor.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRecord" }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry identifier scoped to the acting member or installation and the project. Reuse the same payload for retries."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created record, or the original result projected through current permissions for a repeated idempotent request.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemSnapshot" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -6165,282 +6247,6 @@
         },
         "additionalProperties": false
       },
-      "WorkItemSnapshot": {
-        "allOf": [
-          { "$ref": "#/components/schemas/RecordFields" },
-          {
-            "type": "object",
-            "required": ["revision"],
-            "properties": {
-              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
-            }
-          }
-        ]
-      },
-      "RecordFields": {
-        "type": "object",
-        "required": [
-          "id",
-          "typeId",
-          "title",
-          "status",
-          "values",
-          "assigneeIds",
-          "hasNewWorkflowVersion"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "displayCode": {
-            "$ref": "#/components/schemas/RecordDisplayCode",
-            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
-            "readOnly": true
-          },
-          "typeId": { "$ref": "#/components/schemas/Id" },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "status": { "$ref": "#/components/schemas/RecordStatus" },
-          "businessLineId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Assigned business line ID, when present."
-          },
-          "values": {
-            "$ref": "#/components/schemas/Values",
-            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
-          },
-          "schedule": { "$ref": "#/components/schemas/Schedule" },
-          "archivedAt": {
-            "type": "string",
-            "description": "Present while the work item is archived.",
-            "format": "date-time"
-          },
-          "ownerId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The task owner when visible to the caller."
-          },
-          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
-          "childCount": {
-            "type": "integer",
-            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
-            "format": "int64",
-            "minimum": 0,
-            "readOnly": true
-          },
-          "predecessorIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/WorkItemId" },
-            "description": "Visible work items that precede this task."
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/Workflow",
-            "description": "The workflow pinned to this record at creation or most recent workflow migration."
-          },
-          "workflowId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Selected workflow from the record's pinned definitions, when applicable."
-          },
-          "hasNodeFlow": {
-            "type": "boolean",
-            "description": "The work item uses node commands to advance its workflow."
-          },
-          "hasNewWorkflowVersion": {
-            "type": "boolean",
-            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
-            "readOnly": true
-          },
-          "roleAssignments": {
-            "$ref": "#/components/schemas/RecordRoleAssignments"
-          },
-          "roleDefinitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
-            "description": "Roles active on this work item."
-          },
-          "flowTransitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
-          },
-          "taskTemplateApplication": {
-            "type": "object",
-            "required": ["templateId", "taskIds"],
-            "properties": {
-              "templateId": { "$ref": "#/components/schemas/Id" },
-              "taskIds": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/WorkItemId" },
-                "description": "Generated IDs in template item order.",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true
-              }
-            },
-            "additionalProperties": false,
-            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
-          },
-          "assigneeIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" }
-          }
-        }
-      },
-      "RecordDisplayCode": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 32,
-        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
-        "examples": ["REQ-1042"],
-        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
-      },
-      "RecordStatus": {
-        "$ref": "#/components/schemas/Id",
-        "description": "A stable status ID in the record's workflow."
-      },
-      "Schedule": {
-        "type": "object",
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "dueDate": { "type": "string", "format": "date" },
-          "estimateMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 525600
-          }
-        },
-        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
-        "additionalProperties": false
-      },
-      "RecordHierarchyParent": {
-        "type": "object",
-        "required": ["id", "title", "relationId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "title": { "type": "string" },
-          "relationId": { "$ref": "#/components/schemas/Id" }
-        },
-        "description": "The visible and active parent linked by a hierarchy relation, when present.",
-        "readOnly": true,
-        "additionalProperties": false
-      },
-      "RecordRoleAssignments": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "array",
-          "items": { "$ref": "#/components/schemas/Id" },
-          "maxItems": 50
-        },
-        "maxProperties": 80,
-        "propertyNames": { "$ref": "#/components/schemas/Id" },
-        "description": "Project member IDs keyed by an applicable workflow role ID."
-      },
-      "RecordFlowTransition": {
-        "type": "object",
-        "required": ["from", "to"],
-        "properties": {
-          "from": { "$ref": "#/components/schemas/Id" },
-          "to": { "$ref": "#/components/schemas/Id" },
-          "roleIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" },
-            "description": "An actor must have at least one listed role when present."
-          },
-          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
-        }
-      },
-      "RecordTransitionForm": {
-        "type": "object",
-        "required": ["id", "name", "fields"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "fields": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Field" }
-          }
-        }
-      },
-      "UpdateRecord": {
-        "type": "object",
-        "required": ["revision"],
-        "properties": {
-          "expectedConfigRevision": {
-            "$ref": "#/components/schemas/Revision",
-            "description": "Optional configuration revision from the detail form to check before updating the work item."
-          },
-          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
-          "businessLineId": {
-            "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "const": "" }],
-            "description": "Assign an effectively active business line from the project's space. An empty string clears the assignment. Omission preserves the existing assignment."
-          },
-          "status": { "$ref": "#/components/schemas/RecordStatus" },
-          "roleAssignments": {
-            "$ref": "#/components/schemas/RecordRoleAssignments",
-            "description": "Full replacement, performed by a project administrator. An empty object clears all grants."
-          },
-          "roleAppearanceOverrides": {
-            "$ref": "#/components/schemas/RoleAppearanceOverrides",
-            "description": "Set appearance for the listed roles on an active work item. Omitted roles retain their current state. Requires a member identity, ordinary edit permission and a pinned role policy allowing overrides.",
-            "minProperties": 1
-          },
-          "transitionValues": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/components/schemas/NullableFieldValue"
-            },
-            "description": "Values required by the pinned transition form. Keys identify fields on that form.",
-            "propertyNames": { "$ref": "#/components/schemas/Id" }
-          },
-          "schedule": {
-            "$ref": "#/components/schemas/Schedule",
-            "description": "Replaces the schedule. Omit to keep it. An empty object clears it."
-          },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "values": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/components/schemas/NullableFieldValue"
-            },
-            "description": "Field values keyed by stable field ID. Null clears an individual field. Omitted keys retain their current values."
-          },
-          "assigneeIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" },
-            "description": "Replace the current assignments. An empty array clears them.",
-            "maxItems": 50
-          }
-        },
-        "additionalProperties": false,
-        "anyOf": [
-          { "required": ["status"] },
-          { "required": ["assigneeIds"] },
-          { "required": ["title"] },
-          { "required": ["values"] },
-          { "required": ["schedule"] },
-          { "required": ["roleAssignments"] },
-          { "required": ["businessLineId"] },
-          { "required": ["roleAppearanceOverrides"] }
-        ],
-        "dependentRequired": { "transitionValues": ["status"] },
-        "allOf": [
-          { "not": { "required": ["status", "roleAssignments"] } },
-          { "not": { "required": ["status", "roleAppearanceOverrides"] } },
-          {
-            "not": {
-              "required": ["roleAssignments", "roleAppearanceOverrides"]
-            }
-          }
-        ]
-      },
-      "RoleAppearanceOverrides": {
-        "type": "object",
-        "additionalProperties": { "type": "boolean" },
-        "maxProperties": 80,
-        "propertyNames": { "$ref": "#/components/schemas/Id" },
-        "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
-      },
-      "NullableFieldValue": {
-        "oneOf": [
-          { "$ref": "#/components/schemas/FieldValue" },
-          { "type": "null" }
-        ]
-      },
       "RecordForm": {
         "type": "object",
         "required": [
@@ -6830,6 +6636,571 @@
           }
         ]
       },
+      "CreateRecord": {
+        "type": "object",
+        "required": ["typeId", "title"],
+        "properties": {
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assign an effectively active business line from the project's space. Omit to apply the configured creation default, if any."
+          },
+          "skipBusinessLineDefault": {
+            "type": "boolean",
+            "description": "Set true to choose no line on a visible field with a configured default. The policy still enforces required selection."
+          },
+          "expectedBusinessLineDirectoryRevision": {
+            "$ref": "#/components/schemas/BusinessLineDirectoryRevision",
+            "description": "Require the previewed directory revision for an explicit line or a configured business line form. A changed revision returns 409 stale_business_line_directory_revision. A successful idempotent replay returns the authorized original result."
+          },
+          "expectedConfigRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Optional form configuration revision required for a new execution. Matching idempotent retries return the prior authorized result."
+          },
+          "title": {
+            "type": "string",
+            "description": "Leading and trailing whitespace is trimmed.",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Values keyed by field ID. For space-backed records, null suppresses an optional field default."
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Explicit workflow allowed by the published type. Omit to evaluate creation rules on effective field values and the selected business line's routing key."
+          },
+          "expectedWorkflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Guard an automatic workflow selection. A changed result returns 409 stale_workflow_selection and rolls back creation. A successful idempotent replay returns the authorized original result."
+          },
+          "expectedRoleDefaultsRevision": {
+            "$ref": "#/components/schemas/RoleDefaultsRevision",
+            "description": "Require the previewed project binding revision on first creation. A changed revision returns 409 stale_role_defaults_revision. A successful idempotent replay returns the authorized original result."
+          },
+          "expectedCrossSpaceFieldBindingsRevision": {
+            "$ref": "#/components/schemas/CrossSpaceFieldBindingsRevision",
+            "description": "Require the cross-space field mappings used by the form on the first execution. A changed revision returns 409 stale_cross_space_field_bindings_revision. Successful idempotent retries use the original response subject to current authorization."
+          },
+          "crossSpaceRelatedView": {
+            "$ref": "#/components/schemas/CreateRecordCrossSpaceRelatedView",
+            "description": "Optional anchor and view guard from the eligible peer project choices. Requires Idempotency-Key."
+          },
+          "crossSpaceFieldValues": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/CrossSpaceFieldTarget" },
+              "maxItems": 40,
+              "uniqueItems": true
+            },
+            "description": "At most 40 total target records keyed by configured cross-space field ID. Creation checks both endpoints' current settings and permissions. Shared-path scopes also require visibility of the intermediate work item and its project, including work_items:read for applications. A disabled counterpart or out-of-scope edge returns 404 cross_space_link_not_found. The work item and links commit atomically.",
+            "maxProperties": 40,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments"
+          },
+          "roleAppearanceOverrides": {
+            "$ref": "#/components/schemas/RoleAppearanceOverrides"
+          },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "taskTemplate": {
+            "$ref": "#/components/schemas/CreateRecordTaskTemplate"
+          },
+          "initialLinks": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CreateRecordInitialLink" },
+            "description": "Create links to already accessible, active work items in the same project. The new record and links are committed together after evaluating its resulting visibility. The order is immaterial for idempotency.",
+            "maxItems": 40,
+            "uniqueItems": true
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Available only for task types. Omit to create a standalone task."
+          },
+          "ownerNodeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional human node of the active parent work item. Requires ownerId and authorization to manage that node's tasks."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Project members assigned to the work item.",
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "ownerNodeId": ["ownerId"],
+          "crossSpaceRelatedView": ["expectedConfigRevision"]
+        },
+        "not": { "required": ["workflowId", "expectedWorkflowId"] },
+        "if": {
+          "required": ["skipBusinessLineDefault"],
+          "properties": { "skipBusinessLineDefault": { "const": true } }
+        },
+        "then": { "not": { "required": ["businessLineId"] } }
+      },
+      "NullableFieldValue": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FieldValue" },
+          { "type": "null" }
+        ]
+      },
+      "CreateRecordCrossSpaceRelatedView": {
+        "type": "object",
+        "required": [
+          "anchorProjectId",
+          "anchorRecordId",
+          "viewId",
+          "sourceId",
+          "snapshot",
+          "expectedConfigRevision",
+          "expectedCrossSpaceFieldBindingsRevision",
+          "expectedRelationRevision"
+        ],
+        "properties": {
+          "anchorProjectId": { "$ref": "#/components/schemas/Id" },
+          "anchorRecordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "viewId": { "$ref": "#/components/schemas/Id" },
+          "sourceId": { "$ref": "#/components/schemas/Id" },
+          "snapshot": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "expectedCrossSpaceFieldBindingsRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "expectedRelationRevision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CrossSpaceFieldTarget": {
+        "type": "object",
+        "required": ["projectId", "recordId"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "additionalProperties": false
+      },
+      "RecordRoleAssignments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Id" },
+          "maxItems": 50
+        },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Project member IDs keyed by an applicable workflow role ID."
+      },
+      "RoleAppearanceOverrides": {
+        "type": "object",
+        "additionalProperties": { "type": "boolean" },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "CreateRecordTaskTemplate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Explicitly select a compatible task template for this parent type and actual workflow. Omission uses compatible conditions on effective parent values, then the workflow-specific or generic fallback. The selected template may keep the first workflow node waiting for a generated task."
+          },
+          "expectedTemplateId": {
+            "oneOf": [{ "$ref": "#/components/schemas/Id" }, { "const": "" }],
+            "description": "For automatic selection, abort creation with 409 stale_task_template_selection if the chosen template changed. The empty string expects no visible template and may proceed without applying a hidden fallback. A completed request is replayed subject to current read permissions."
+          },
+          "skip": {
+            "type": "boolean",
+            "description": "When true, create only the parent. No other template options may be supplied.",
+            "default": false
+          },
+          "anchorDate": { "type": "string", "format": "date" },
+          "scheduleDirection": {
+            "$ref": "#/components/schemas/TaskScheduleDirection"
+          },
+          "expectedCalendarRevision": {
+            "$ref": "#/components/schemas/WorkCalendarRevision"
+          },
+          "expectedBusinessLineDirectoryRevision": {
+            "$ref": "#/components/schemas/BusinessLineDirectoryRevision",
+            "description": "Optional directory revision used to preview business line defaults for children. A changed revision returns 409 stale_business_line_directory_revision and rolls back parent and child creation."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 50
+          },
+          "itemAssignments": {
+            "$ref": "#/components/schemas/TaskTemplateItemAssignments"
+          },
+          "itemValues": {
+            "$ref": "#/components/schemas/TaskTemplateItemValues"
+          }
+        },
+        "additionalProperties": false,
+        "not": { "required": ["id", "expectedTemplateId"] },
+        "dependentRequired": {
+          "scheduleDirection": ["anchorDate"],
+          "expectedCalendarRevision": ["scheduleDirection"]
+        },
+        "if": {
+          "required": ["skip"],
+          "properties": { "skip": { "const": true } }
+        },
+        "then": { "maxProperties": 1 }
+      },
+      "TaskScheduleDirection": {
+        "type": "string",
+        "enum": ["forward", "backward"],
+        "description": "Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary."
+      },
+      "WorkCalendarRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0,
+        "description": "Revision zero denotes the built-in Monday through Friday calendar."
+      },
+      "TaskTemplateItemAssignments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "assigneeIds": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "description": "Replaces the shared assignees for this item, including an empty list.",
+              "maxItems": 50
+            },
+            "roleAssignments": {
+              "$ref": "#/components/schemas/RecordRoleAssignments"
+            }
+          },
+          "additionalProperties": false
+        },
+        "maxProperties": 50,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Assignments keyed by template item ID. Only a project administrator can set workflow roles."
+      },
+      "TaskTemplateItemValues": {
+        "type": "object",
+        "additionalProperties": {
+          "allOf": [
+            { "$ref": "#/components/schemas/Values" },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 80,
+              "propertyNames": { "$ref": "#/components/schemas/Id" }
+            }
+          ]
+        },
+        "maxProperties": 50,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Values keyed by template item ID and declared input field ID. Values supplied here override the item's configured presets and must pass the normal child work item validation and authorization."
+      },
+      "CreateRecordInitialLink": {
+        "type": "object",
+        "required": ["relationId", "direction", "recordId"],
+        "properties": {
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "direction": {
+            "enum": ["forward", "reverse"],
+            "description": "Direction from the new work item to the existing work item."
+          },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "viewId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional ordinary related view on the existing work item. Supply its sourceId, expected form and anchor revision, and the creation request's expectedConfigRevision. Applications need both work_items:read and work_items:write."
+          },
+          "sourceId": { "$ref": "#/components/schemas/Id" },
+          "expectedFormId": { "$ref": "#/components/schemas/Id" },
+          "expectedAnchorRevision": {
+            "$ref": "#/components/schemas/WorkItemRevision"
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "viewId",
+              "sourceId",
+              "expectedFormId",
+              "expectedAnchorRevision"
+            ]
+          },
+          {
+            "not": {
+              "anyOf": [
+                { "required": ["viewId"] },
+                { "required": ["sourceId"] },
+                { "required": ["expectedFormId"] },
+                { "required": ["expectedAnchorRevision"] }
+              ]
+            }
+          }
+        ]
+      },
+      "WorkItemSnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "hasNewWorkflowVersion"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
+          },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "archivedAt": {
+            "type": "string",
+            "description": "Present while the work item is archived.",
+            "format": "date-time"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The task owner when visible to the caller."
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "predecessorIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Visible work items that precede this task."
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/Workflow",
+            "description": "The workflow pinned to this record at creation or most recent workflow migration."
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Selected workflow from the record's pinned definitions, when applicable."
+          },
+          "hasNodeFlow": {
+            "type": "boolean",
+            "description": "The work item uses node commands to advance its workflow."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments"
+          },
+          "roleDefinitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
+            "description": "Roles active on this work item."
+          },
+          "flowTransitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
+          },
+          "taskTemplateApplication": {
+            "type": "object",
+            "required": ["templateId", "taskIds"],
+            "properties": {
+              "templateId": { "$ref": "#/components/schemas/Id" },
+              "taskIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/WorkItemId" },
+                "description": "Generated IDs in template item order.",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          }
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "RecordStatus": {
+        "$ref": "#/components/schemas/Id",
+        "description": "A stable status ID in the record's workflow."
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
+      "RecordFlowTransition": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "$ref": "#/components/schemas/Id" },
+          "to": { "$ref": "#/components/schemas/Id" },
+          "roleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "An actor must have at least one listed role when present."
+          },
+          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
+        }
+      },
+      "RecordTransitionForm": {
+        "type": "object",
+        "required": ["id", "name", "fields"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Field" }
+          }
+        }
+      },
+      "UpdateRecord": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "expectedConfigRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Optional configuration revision from the detail form to check before updating the work item."
+          },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "businessLineId": {
+            "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "const": "" }],
+            "description": "Assign an effectively active business line from the project's space. An empty string clears the assignment. Omission preserves the existing assignment."
+          },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments",
+            "description": "Full replacement, performed by a project administrator. An empty object clears all grants."
+          },
+          "roleAppearanceOverrides": {
+            "$ref": "#/components/schemas/RoleAppearanceOverrides",
+            "description": "Set appearance for the listed roles on an active work item. Omitted roles retain their current state. Requires a member identity, ordinary edit permission and a pinned role policy allowing overrides.",
+            "minProperties": 1
+          },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Values required by the pinned transition form. Keys identify fields on that form.",
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replaces the schedule. Omit to keep it. An empty object clears it."
+          },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values keyed by stable field ID. Null clears an individual field. Omitted keys retain their current values."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the current assignments. An empty array clears them.",
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          { "required": ["status"] },
+          { "required": ["assigneeIds"] },
+          { "required": ["title"] },
+          { "required": ["values"] },
+          { "required": ["schedule"] },
+          { "required": ["roleAssignments"] },
+          { "required": ["businessLineId"] },
+          { "required": ["roleAppearanceOverrides"] }
+        ],
+        "dependentRequired": { "transitionValues": ["status"] },
+        "allOf": [
+          { "not": { "required": ["status", "roleAssignments"] } },
+          { "not": { "required": ["status", "roleAppearanceOverrides"] } },
+          {
+            "not": {
+              "required": ["roleAssignments", "roleAppearanceOverrides"]
+            }
+          }
+        ]
+      },
       "RecordHistoryPage": {
         "type": "object",
         "required": ["items"],
@@ -6968,6 +7339,14 @@
           }
         }
       },
+      "RecordFormResult": {
+        "description": "Ordered field projection for the current caller and project configuration.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordForm" }
+          }
+        }
+      },
       "WorkItemResult": {
         "description": "Current visible work item and its scoped update revision.",
         "headers": {
@@ -6976,14 +7355,6 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/WorkItemSnapshot" }
-          }
-        }
-      },
-      "RecordFormResult": {
-        "description": "Ordered field projection for the current caller and project configuration.",
-        "content": {
-          "application/json": {
-            "schema": { "$ref": "#/components/schemas/RecordForm" }
           }
         }
       }

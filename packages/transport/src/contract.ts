@@ -78,13 +78,103 @@ export interface components {
       string,
       components['schemas']['ScalarFieldValue']
     >[]
+    CreateRecord: {
+      /** @description Project members assigned to the work item. */
+      assigneeIds?: components['schemas']['Id'][]
+      /** @description Assign an effectively active business line from the project's space. Omit to apply the configured creation default, if any. */
+      businessLineId?: components['schemas']['Id']
+      /** @description At most 40 total target records keyed by configured cross-space field ID. Creation checks both endpoints' current settings and permissions. Shared-path scopes also require visibility of the intermediate work item and its project, including work_items:read for applications. A disabled counterpart or out-of-scope edge returns 404 cross_space_link_not_found. The work item and links commit atomically. */
+      crossSpaceFieldValues?: Record<
+        string,
+        components['schemas']['CrossSpaceFieldTarget'][]
+      >
+      /** @description Optional anchor and view guard from the eligible peer project choices. Requires Idempotency-Key. */
+      crossSpaceRelatedView?: components['schemas']['CreateRecordCrossSpaceRelatedView']
+      /** @description Require the previewed directory revision for an explicit line or a configured business line form. A changed revision returns 409 stale_business_line_directory_revision. A successful idempotent replay returns the authorized original result. */
+      expectedBusinessLineDirectoryRevision?: components['schemas']['BusinessLineDirectoryRevision']
+      /** @description Optional form configuration revision required for a new execution. Matching idempotent retries return the prior authorized result. */
+      expectedConfigRevision?: components['schemas']['Revision']
+      /** @description Require the cross-space field mappings used by the form on the first execution. A changed revision returns 409 stale_cross_space_field_bindings_revision. Successful idempotent retries use the original response subject to current authorization. */
+      expectedCrossSpaceFieldBindingsRevision?: components['schemas']['CrossSpaceFieldBindingsRevision']
+      /** @description Require the previewed project binding revision on first creation. A changed revision returns 409 stale_role_defaults_revision. A successful idempotent replay returns the authorized original result. */
+      expectedRoleDefaultsRevision?: components['schemas']['RoleDefaultsRevision']
+      /** @description Guard an automatic workflow selection. A changed result returns 409 stale_workflow_selection and rolls back creation. A successful idempotent replay returns the authorized original result. */
+      expectedWorkflowId?: components['schemas']['Id']
+      /** @description Create links to already accessible, active work items in the same project. The new record and links are committed together after evaluating its resulting visibility. The order is immaterial for idempotency. */
+      initialLinks?: components['schemas']['CreateRecordInitialLink'][]
+      /** @description Available only for task types. Omit to create a standalone task. */
+      ownerId?: components['schemas']['WorkItemId']
+      /** @description Optional human node of the active parent work item. Requires ownerId and authorization to manage that node's tasks. */
+      ownerNodeId?: components['schemas']['Id']
+      roleAppearanceOverrides?: components['schemas']['RoleAppearanceOverrides']
+      roleAssignments?: components['schemas']['RecordRoleAssignments']
+      schedule?: components['schemas']['Schedule']
+      /** @description Set true to choose no line on a visible field with a configured default. The policy still enforces required selection. */
+      skipBusinessLineDefault?: boolean
+      taskTemplate?: components['schemas']['CreateRecordTaskTemplate']
+      /** @description Leading and trailing whitespace is trimmed. */
+      title: string
+      typeId: components['schemas']['Id']
+      /** @description Values keyed by field ID. For space-backed records, null suppresses an optional field default. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+      /** @description Explicit workflow allowed by the published type. Omit to evaluate creation rules on effective field values and the selected business line's routing key. */
+      workflowId?: components['schemas']['Id']
+    }
     CreateRecordCommentInput: {
       body: components['schemas']['RecordCommentBody']
       /** @description Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
     }
+    CreateRecordCrossSpaceRelatedView: {
+      anchorProjectId: components['schemas']['Id']
+      anchorRecordId: components['schemas']['WorkItemId']
+      expectedConfigRevision: components['schemas']['Revision']
+      expectedCrossSpaceFieldBindingsRevision: components['schemas']['Revision']
+      expectedRelationRevision: components['schemas']['Revision']
+      snapshot: string
+      sourceId: components['schemas']['Id']
+      viewId: components['schemas']['Id']
+    }
+    CreateRecordInitialLink: {
+      /**
+       * @description Direction from the new work item to the existing work item.
+       * @enum {unknown}
+       */
+      direction: 'forward' | 'reverse'
+      expectedAnchorRevision?: components['schemas']['WorkItemRevision']
+      expectedFormId?: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+      relationId: components['schemas']['Id']
+      sourceId?: components['schemas']['Id']
+      /** @description Optional ordinary related view on the existing work item. Supply its sourceId, expected form and anchor revision, and the creation request's expectedConfigRevision. Applications need both work_items:read and work_items:write. */
+      viewId?: components['schemas']['Id']
+    }
+    CreateRecordTaskTemplate: {
+      /** Format: date */
+      anchorDate?: string
+      assigneeIds?: components['schemas']['Id'][]
+      /** @description Optional directory revision used to preview business line defaults for children. A changed revision returns 409 stale_business_line_directory_revision and rolls back parent and child creation. */
+      expectedBusinessLineDirectoryRevision?: components['schemas']['BusinessLineDirectoryRevision']
+      expectedCalendarRevision?: components['schemas']['WorkCalendarRevision']
+      /** @description For automatic selection, abort creation with 409 stale_task_template_selection if the chosen template changed. The empty string expects no visible template and may proceed without applying a hidden fallback. A completed request is replayed subject to current read permissions. */
+      expectedTemplateId?: components['schemas']['Id'] | ''
+      /** @description Explicitly select a compatible task template for this parent type and actual workflow. Omission uses compatible conditions on effective parent values, then the workflow-specific or generic fallback. The selected template may keep the first workflow node waiting for a generated task. */
+      id?: components['schemas']['Id']
+      itemAssignments?: components['schemas']['TaskTemplateItemAssignments']
+      itemValues?: components['schemas']['TaskTemplateItemValues']
+      scheduleDirection?: components['schemas']['TaskScheduleDirection']
+      /**
+       * @description When true, create only the parent. No other template options may be supplied.
+       * @default false
+       */
+      skip: boolean
+    }
     /** Format: int64 */
     CrossSpaceFieldBindingsRevision: number
+    CrossSpaceFieldTarget: {
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+    }
     /**
      * @description One literal field condition or one logical group. A tree may have at most four levels and 32 nodes.
      *     A configured source resolves field keys, kinds and literal option names in the peer configuration
@@ -2213,6 +2303,25 @@ export interface components {
       useViewDefaults?: false
     }
     SpaceWorkloadTimelinePage: components['schemas']['WorkloadTimelinePage']
+    /**
+     * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
+     * @enum {string}
+     */
+    TaskScheduleDirection: 'forward' | 'backward'
+    /** @description Assignments keyed by template item ID. Only a project administrator can set workflow roles. */
+    TaskTemplateItemAssignments: Record<
+      string,
+      {
+        /** @description Replaces the shared assignees for this item, including an empty list. */
+        assigneeIds?: components['schemas']['Id'][]
+        roleAssignments?: components['schemas']['RecordRoleAssignments']
+      }
+    >
+    /** @description Values keyed by template item ID and declared input field ID. Values supplied here override the item's configured presets and must pass the normal child work item validation and authorization. */
+    TaskTemplateItemValues: Record<
+      string,
+      components['schemas']['Values'] & Record<string, never>
+    >
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
       assigneeIds?: components['schemas']['Id'][]
@@ -2245,6 +2354,11 @@ export interface components {
     }
     /** @description Typed field values keyed by stable field ID. */
     Values: Record<string, components['schemas']['FieldValue']>
+    /**
+     * Format: int64
+     * @description Revision zero denotes the built-in Monday through Friday calendar.
+     */
+    WorkCalendarRevision: number
     Workflow: {
       /** @description ID of the status assigned to new records of this type. */
       initialStatusId: components['schemas']['Id']
@@ -2875,6 +2989,65 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getCreateRecordForm: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        typeId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['RecordFormResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createRecord: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry identifier scoped to the acting member or installation and the project. Reuse the same payload for retries. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRecord']
+      }
+    }
+    responses: {
+      /** @description Created record, or the original result projected through current permissions for a repeated idempotent request. */
+      201: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkItemSnapshot']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

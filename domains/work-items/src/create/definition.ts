@@ -1,0 +1,131 @@
+import type { NewRecord, RecordCreateForm, RecordType } from '../record/api'
+import {
+  describeField,
+  fieldPrefix,
+  taskFields,
+  toRecordChange,
+  type TaskFieldNames,
+} from '../record/definition'
+import type { WorkItemField, WorkItemValue } from '../types'
+import { textOf, type FieldValues } from '../values'
+
+type FormField = RecordCreateForm['fields'][number]
+type Conditional = Pick<FormField, 'requiredWhen'>
+
+// No ID of a field of the server can meet it, because those have a prefix.
+const title = 'title'
+// What the server keeps of a title.
+const mostTitle = 200
+export function titleField(name: string): WorkItemField {
+  return {
+    id: title,
+    name,
+    type: { kind: 'text', format: 'line', most: mostTitle },
+    required: true,
+  }
+}
+
+// What the server compares with a condition: a yes or no, or the option.
+function conditionValue(value: WorkItemValue | undefined) {
+  switch (value?.kind) {
+    case 'flag':
+      return value.on
+    case 'ids':
+      return value.ids[0]
+    case 'text':
+    case 'dates':
+    case undefined:
+      return undefined
+  }
+}
+
+// The form of a new item: its fields, and what the project suggests for them.
+export function describeCreateForm(
+  form: RecordCreateForm,
+  type: RecordType,
+  names: TaskFieldNames,
+) {
+  const suggested = new Map<string, WorkItemValue>()
+  const known: { readonly field: FormField; readonly shown: WorkItemField }[] =
+    []
+  // The page cannot show them, or this person may not write them.
+  const closed: FormField[] = []
+  const values = Object.fromEntries(
+    form.fields.flatMap(({ id, defaultValue }) =>
+      defaultValue === undefined ? [] : [[id, defaultValue]],
+    ),
+  )
+  for (const field of form.fields) {
+    if (field.kind === 'formula') continue
+    const described = field.readOnly
+      ? undefined
+      : describeField(field, type, { values })
+    if (described) {
+      const { shown, value } = described
+      known.push({ field, shown })
+      if (value) suggested.set(shown.id, value)
+    } else if (field.defaultValue === undefined) closed.push(field)
+  }
+  const { crossSpaceFields = [], businessLine: line } = form
+  const kept = new Map(Object.entries(form.conditionValues ?? {}))
+  function isMet({ requiredWhen }: Conditional, current: FieldValues) {
+    if (!requiredWhen) return false
+    const { fieldId, equals } = requiredWhen
+    // A condition can also name a field that nobody can change here.
+    const actual = known.some(({ field }) => field.id === fieldId)
+      ? conditionValue(current.get(fieldPrefix + fieldId))
+      : kept.get(fieldId)
+    return actual === equals
+  }
+  function isRequired(field: FormField, current: FieldValues) {
+    return field.required === true || isMet(field, current)
+  }
+  return {
+    suggested,
+    // One field can be required because of what another one holds.
+    fieldsFor: (current: FieldValues): readonly WorkItemField[] => [
+      ...known.map(({ field, shown }) => ({
+        ...shown,
+        required: isRequired(field, current),
+      })),
+      ...(type.isTask ? taskFields(names, false) : []),
+    ],
+    // What the project asks for and nobody can enter here.
+    missingFor: (current: FieldValues): readonly string[] => [
+      ...closed
+        .filter((field) => isRequired(field, current))
+        .map(({ name }) => name),
+      ...crossSpaceFields
+        .filter(({ required }) => required)
+        .map(({ name }) => name),
+    ],
+    lacksBusinessLine: (current: FieldValues) =>
+      line !== undefined &&
+      line.defaultBusinessLineId === undefined &&
+      (line.createMode === 'required' || isMet(line, current)),
+  }
+}
+
+// The request for a new item. `undefined`: a range of dates lacks one of its days.
+export function toNewRecord(
+  { configRevision, fields }: RecordCreateForm,
+  type: RecordType,
+  // Only what differs from the suggestions. The project fills in the rest.
+  changed: FieldValues,
+): NewRecord | undefined {
+  const change = toRecordChange({ record: { status: '' }, fields }, type, {
+    values: changed,
+  })
+  if (change === undefined || change === 'moved') return
+  const { values, schedule, assigneeIds } = change
+  return {
+    typeId: type.id,
+    configRevision,
+    title: textOf({ values: changed }, title),
+    change: {
+      ...(values && { values }),
+      ...(schedule && { schedule }),
+      ...(assigneeIds && { assigneeIds }),
+    },
+  }
+}

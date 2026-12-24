@@ -20,5 +20,7 @@
   "listMemberNotifications",
   "countUnreadMemberNotifications",
   "markMemberNotificationRead",
-  "markMemberNotificationsRead"
+  "markMemberNotificationsRead",
+  "getCreateRecordForm",
+  "createRecord"
 ]

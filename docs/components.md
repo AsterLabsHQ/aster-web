@@ -173,7 +173,7 @@ Close in `onConfirm` for an immediate action. For a delayed reply, set `pending`
 
 Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
 
-A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
+A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. When the fields themselves have to load, put a `FormSkeleton` in their place and set `blocked`: the form cannot be sent then, and a person can still close it. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
 
 ### Agent run
 

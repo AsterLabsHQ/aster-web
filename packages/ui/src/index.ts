@@ -12,7 +12,7 @@ export {
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
-export { FormDialog, type FormDialogProps } from './form-dialog'
+export { FormDialog, FormSkeleton, type FormDialogProps } from './form-dialog'
 export {
   AgentRunPanel,
   type AgentRunPanelProps,

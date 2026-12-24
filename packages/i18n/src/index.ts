@@ -25,6 +25,10 @@ export type Variables = {
   itemsRequired: { field: string }
   stepDetail: { status: string }
   stepOptional: { field: string }
+  textMost: { most: number }
+  createTitle: { type: string }
+  createMissing: { fields: string }
+  createDone: { item: string }
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
   activityLatest: { count: number }

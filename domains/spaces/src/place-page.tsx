@@ -10,6 +10,7 @@ export function PlacePage<Value>({
   title,
   kind,
   mark,
+  actions,
   answer,
   children,
 }: {
@@ -18,6 +19,7 @@ export function PlacePage<Value>({
   title: string | undefined
   kind: string
   mark?: ReactNode
+  actions?: ReactNode
   answer: Answer<Value>
   children: (value: Value) => ReactNode
 }) {
@@ -45,7 +47,12 @@ export function PlacePage<Value>({
   }
   return (
     <>
-      <PageHeader title={shown} mark={mark} sidebarButton={sidebarButton} />
+      <PageHeader
+        title={shown}
+        mark={mark}
+        actions={actions}
+        sidebarButton={sidebarButton}
+      />
       {content()}
     </>
   )

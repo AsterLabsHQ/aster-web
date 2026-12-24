@@ -18,6 +18,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
+import { createForms } from '../browser/creates'
 import { messages } from '../browser/inbox'
 
 type Schema = {
@@ -82,6 +83,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const businessLine = {
+  createMode: 'optional',
+  requiredWhen: { fieldId: 'urgent', equals: true },
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
@@ -101,6 +106,17 @@ const answers = new Map<string, unknown>([
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: comments, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
+  [
+    'getCreateRecordForm',
+    {
+      ...createForms.story,
+      crossSpaceFields: [
+        { fieldId: 'shot', name: 'Shot', required: true, relation: 'shots' },
+      ],
+      businessLine: { ...businessLine, directoryRevision: 1, options: [] },
+    },
+  ],
+  ['createRecord', record],
   ['updateRecordComment', comments[0]],
   [
     'listMemberNotifications',
@@ -122,6 +138,7 @@ function serve() {
           .replace('{projectId}', 'apollo')
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
+          .replace('{typeId}', 'story')
           .replace('{commentId}', 'c1') === path && item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
@@ -251,6 +268,26 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.markAllRead({ items: [{ id: 'n1', mergeCount: 1 }] })).toBe(
     2,
   )
+  const empty = await api.readCreateForm(
+    { projectId: 'apollo', typeId: 'story' },
+    signal,
+  )
+  expect(empty).toMatchObject({
+    configRevision: 7,
+    conditionValues: { urgent: false },
+    crossSpaceFields: [{ name: 'Shot', required: true }],
+    businessLine,
+    fields: createForms.story.fields.map(({ id }) => ({ id })),
+  })
+  await api.createRecord('apollo', 'key', {
+    typeId: 'story',
+    expectedConfigRevision: 7,
+    title: 'Plan the launch',
+    values: { effort: null },
+    assigneeIds: ['liam'],
+    // One of the days is enough.
+    schedule: { startDate: '2027-03-05' },
+  })
   await api.signOut()
   expect(seen.toSorted()).toEqual([...operations.keys()].sort())
 })
