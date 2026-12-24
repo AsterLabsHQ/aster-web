@@ -73,11 +73,26 @@ async function refuses(page: Page) {
   const state = await open(page)
   await text(page, 'Title').fill('Plan the launch')
   const problem = form(page).getByRole('alert')
+  const notes = text(page, 'Notes (optional)')
+  await notes.click()
+  await page.keyboard.type('Bring the poster')
   state.refuse = { status: 503, code: 'unavailable' }
+  state.held = true
   await send(page).click()
+  // What is on its way does not change any more, and the text can still have the focus.
+  await expect(notes).toHaveAttribute('aria-readonly', 'true')
+  await notes.click()
+  await page.keyboard.type(' and more')
+  await expect(notes).toBeFocused()
+  await expect(notes).toHaveText('Bring the poster')
+  state.held = false
   await expect(problem).toHaveText(
     'Something went wrong. Try again in a moment.',
   )
+  await expect(notes).not.toHaveAttribute('aria-readonly')
+  await notes.press('End')
+  await page.keyboard.type('s')
+  await expect(notes).toHaveText('Bring the posters')
   state.refuse = { status: 403, code: 'forbidden' }
   await send(page).click()
   await expect(problem).toHaveText(

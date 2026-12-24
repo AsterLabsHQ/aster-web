@@ -14,6 +14,8 @@ import type { Slice } from '@tiptap/pm/model'
 import {
   EditorState,
   NodeSelection,
+  Plugin,
+  PluginKey,
   Selection,
   TextSelection,
 } from '@tiptap/pm/state'
@@ -171,6 +173,20 @@ function useAttributes(
     const { editorProps } = editor.options
     editor.setOptions({ editorProps: { ...editorProps, attributes } })
   }, [editor, attributes])
+}
+
+// Without `contenteditable`, the browser would take the focus away.
+function useLocked(editor: Editor, locked: boolean) {
+  useLayoutEffect(() => {
+    if (!locked) return
+    const lock = new PluginKey('lock')
+    editor.registerPlugin(
+      new Plugin({ key: lock, filterTransaction: (tr) => !tr.docChanged }),
+    )
+    return () => {
+      editor.unregisterPlugin(lock)
+    }
+  }, [editor, locked])
 }
 
 function useSnapshot(editor: Editor) {
@@ -502,6 +518,7 @@ function Surface({
   const described = [note !== undefined && noteId, rules?.form?.description]
     .filter(Boolean)
     .join(' ')
+  const busy = rules?.form?.busy === true
   const attributes = {
     // While the list is open, the text works like the field of a combobox.
     ...(listed
@@ -516,6 +533,7 @@ function Surface({
     ...(rules ? {} : { 'aria-autocomplete': 'list' }),
     'aria-placeholder': labels.placeholder,
     'data-composer-text': '',
+    ...(busy ? { 'aria-readonly': 'true' } : {}),
     ...(link || inBar ? { 'data-composer-picking': '' } : {}),
     ...(described === '' ? {} : { 'aria-describedby': described }),
     ...(problem === undefined && rules?.form?.invalid !== true
@@ -556,6 +574,7 @@ function Surface({
     })
   }, [editor, headings])
   useAttributes(editor, attributes)
+  useLocked(editor, busy)
   useLayoutEffect(() => {
     if (!pressing) return
     return onRelease(editor.view, () => {
