@@ -1,0 +1,74 @@
+import type { CancellationSignal } from '@aster/platform'
+
+type Content = {
+  readonly title: string
+  readonly paragraphs?: readonly string[]
+  readonly fields?: readonly {
+    readonly label: string
+    readonly value: string
+  }[]
+  readonly link?: { readonly archived?: true; readonly recycleBin?: true }
+}
+type Subject =
+  | {
+      readonly kind: 'space_access_review' | 'space_access_result'
+      readonly spaceId: string
+      // The decision about the request for access.
+      readonly status: 'pending' | 'approved' | 'rejected' | 'superseded'
+    }
+  | {
+      readonly kind:
+        | 'agent_question'
+        | 'agent_completed'
+        | 'agent_failed'
+        | 'node_consent_revoked'
+    }
+  | {
+      readonly kind:
+        | 'automation_work_item'
+        | 'followed_work_item'
+        | 'comment_mention'
+        | 'metric_digest'
+        | 'review_issue'
+        | 'record_import_completed'
+      // The server words these.
+      readonly content: Content
+    }
+
+// A message to the member who is signed in.
+export type Notification = Subject & {
+  readonly id: string
+  readonly projectId?: string
+  readonly recordId?: string
+  readonly triggerActor?: {
+    readonly kind: 'member' | 'application' | 'system'
+    readonly id?: string
+    readonly name?: string
+  }
+  readonly latestAt: string
+  // Events of the same item that follow each other closely count as one message.
+  readonly mergeCount: number
+  readonly readAt?: string
+}
+
+// The version of a message that a person saw. A newer one stays unread.
+type Seen = Pick<Notification, 'id' | 'mergeCount'>
+
+export type NotificationPage = {
+  readonly items: readonly Notification[]
+  readonly nextCursor?: string
+  // Of the whole inbox, not only of this page.
+  readonly unreadCount: number
+}
+
+export type InboxApi = {
+  readonly list: (
+    question: { readonly cursor?: string; readonly unreadOnly: boolean },
+    signal: CancellationSignal,
+  ) => Promise<NotificationPage>
+  readonly countUnread: (signal: CancellationSignal) => Promise<number>
+  // They resolve to whether the server took it.
+  readonly read: (seen: Seen) => Promise<boolean>
+  // Everything that is unread, also what no page has shown yet.
+  readonly readAll: () => Promise<boolean>
+}

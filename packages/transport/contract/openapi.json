@@ -217,6 +217,203 @@
         }
       }
     },
+    "/open/v1/me/notifications": {
+      "get": {
+        "operationId": "listMemberNotifications",
+        "tags": ["Member Identity"],
+        "summary": "List the current member's inbox notifications",
+        "description": "Requires an active member identity in the current tenant. Includes space\naccess review and decision notices, automated work item reminders,\nchanges to followed work items, comment mentions and scheduled metric digests under current access permissions.\nFor event notifications, the audience at the time of the event is an upper bound.\nDelivery, retries and inbox reads apply current access checks within that audience.\nLater grants or follows cannot add recipients, even if notification fan-out runs asynchronously.\nMetric digests include a link to fetch their charts under the recipient's current permissions.\nResults are ordered by latest activity with newest first. The unread count\ncovers visible notifications matching the project and kind filters independent of pagination.\nCustomer event APIs are separate.\n",
+        "parameters": [
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          { "$ref": "#/components/parameters/NotificationProjectFilter" },
+          { "$ref": "#/components/parameters/NotificationKindFilter" },
+          {
+            "name": "unreadOnly",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor for the same member, project, kind, and unreadOnly filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inbox page and current unread count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/notifications/unread-count": {
+      "get": {
+        "operationId": "countUnreadMemberNotifications",
+        "tags": ["Member Identity"],
+        "summary": "Count the current member's visible unread notifications",
+        "description": "Requires an active member identity. The count applies the same project, kind, and visibility filters as the inbox.",
+        "parameters": [
+          { "$ref": "#/components/parameters/NotificationProjectFilter" },
+          { "$ref": "#/components/parameters/NotificationKindFilter" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current unread count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["unreadCount"],
+                  "properties": {
+                    "unreadCount": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/notifications/{notificationId}:read": {
+      "parameters": [
+        {
+          "name": "notificationId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "markMemberNotificationRead",
+        "tags": ["Member Identity"],
+        "summary": "Mark one inbox notification as read",
+        "description": "Requires an active member identity in the current tenant and current access\nto the notification's source. Send the mergeCount returned by the inbox.\nA newer merged version stays unread when the supplied version is stale.\nA repeated mark of the same version preserves the original read time.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mergeCount"],
+                "properties": {
+                  "mergeCount": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The current notification with its read time, if marked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberNotification" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/notifications:mark-all-read": {
+      "post": {
+        "operationId": "markMemberNotificationsRead",
+        "tags": ["Member Identity"],
+        "summary": "Mark received versions of inbox notifications as read",
+        "description": "Requires an active member identity. Supply each notification ID once,\nwith the mergeCount returned by the inbox. Only visible notifications\nwhose current version matches the supplied version are marked. Supply\nprojectId to restrict the operation to that project's notifications.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["items"],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "mergeCount"],
+                      "properties": {
+                        "id": { "$ref": "#/components/schemas/Id" },
+                        "mergeCount": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 1
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/NotificationProjectFilter" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Number of newly marked notifications.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["markedCount"],
+                  "properties": {
+                    "markedCount": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects": {
       "get": {
         "operationId": "listProjects",
@@ -1110,6 +1307,694 @@
         "pattern": "^[0-9a-f]{64}$",
         "description": "An opaque update precondition scoped to the current caller and work item."
       },
+      "MemberNotificationPage": {
+        "type": "object",
+        "required": ["items", "unreadCount"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberNotification" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "unreadCount": { "type": "integer", "format": "int64", "minimum": 0 }
+        },
+        "description": "An unread work item notification can absorb another event for the same\nrecipient, work item, node, and source within ten minutes of its most\nrecent event. latestAt tracks the most recent event and mergeCount starts\nat one. Comment mentions have separate notifications.\n",
+        "additionalProperties": false
+      },
+      "MemberNotification": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/MemberSpaceAccessNotification" },
+          {
+            "$ref": "#/components/schemas/MemberAutomationWorkItemNotification"
+          },
+          { "$ref": "#/components/schemas/MemberFollowedWorkItemNotification" },
+          { "$ref": "#/components/schemas/MemberCommentMentionNotification" },
+          { "$ref": "#/components/schemas/MemberMetricDigestNotification" },
+          { "$ref": "#/components/schemas/MemberRecordImportNotification" },
+          {
+            "$ref": "#/components/schemas/MemberNodeConsentRevokedNotification"
+          },
+          { "$ref": "#/components/schemas/MemberAgentNotification" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "space_access_review": "#/components/schemas/MemberSpaceAccessNotification",
+            "space_access_result": "#/components/schemas/MemberSpaceAccessNotification",
+            "automation_work_item": "#/components/schemas/MemberAutomationWorkItemNotification",
+            "followed_work_item": "#/components/schemas/MemberFollowedWorkItemNotification",
+            "comment_mention": "#/components/schemas/MemberCommentMentionNotification",
+            "metric_digest": "#/components/schemas/MemberMetricDigestNotification",
+            "record_import_completed": "#/components/schemas/MemberRecordImportNotification",
+            "node_consent_revoked": "#/components/schemas/MemberNodeConsentRevokedNotification",
+            "agent_question": "#/components/schemas/MemberAgentNotification",
+            "agent_completed": "#/components/schemas/MemberAgentNotification",
+            "agent_failed": "#/components/schemas/MemberAgentNotification"
+          }
+        }
+      },
+      "MemberSpaceAccessNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "spaceId",
+          "requestId",
+          "status",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["space_access_review", "space_access_result"]
+          },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "requestId": { "$ref": "#/components/schemas/Id" },
+          "status": { "$ref": "#/components/schemas/SpaceAccessRequestStatus" },
+          "actionable": {
+            "type": "boolean",
+            "description": "Whether the caller may still decide the pending request."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessRequestStatus": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected", "superseded"]
+      },
+      "MemberNotificationActor": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["member", "application", "system"]
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "MemberAutomationWorkItemNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "automation_work_item" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "sourceRule": {
+            "$ref": "#/components/schemas/MemberNotificationRule"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
+        ]
+      },
+      "NotificationContent": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string" },
+          "paragraphs": { "type": "array", "items": { "type": "string" } },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "link": { "$ref": "#/components/schemas/NotificationLink" },
+          "digestUrl": {
+            "type": "string",
+            "description": "API URL for reading a metric digest's chart sections.",
+            "format": "uri-reference"
+          },
+          "errorReportUrl": {
+            "type": "string",
+            "description": "API URL for downloading the error report of a finished bulk import when any rows failed or were skipped.",
+            "format": "uri-reference"
+          },
+          "metricDigest": {
+            "$ref": "#/components/schemas/NotificationMetricDigest"
+          },
+          "actions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/NotificationAction" },
+            "description": "Available actions for the referenced active node attempt under the recipient's current permissions.",
+            "minItems": 1
+          }
+        },
+        "description": "Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as \"***\".",
+        "additionalProperties": false
+      },
+      "NotificationLink": {
+        "type": "object",
+        "required": ["projectId", "workItemId"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "workItemId": { "$ref": "#/components/schemas/WorkItemId" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "nodeAttempt": { "type": "integer", "minimum": 1 },
+          "commentId": { "$ref": "#/components/schemas/RecordCommentId" },
+          "archived": {
+            "type": "boolean",
+            "description": "The work item link targets the archived list.",
+            "const": true
+          },
+          "recycleBin": {
+            "type": "boolean",
+            "description": "The work item link targets the recycle bin.",
+            "const": true
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "nodeId": ["nodeAttempt"],
+          "nodeAttempt": ["nodeId"]
+        },
+        "not": { "required": ["archived", "recycleBin"] },
+        "if": {
+          "anyOf": [
+            { "required": ["archived"] },
+            { "required": ["recycleBin"] }
+          ]
+        },
+        "then": {
+          "not": {
+            "anyOf": [{ "required": ["nodeId"] }, { "required": ["commentId"] }]
+          }
+        }
+      },
+      "RecordCommentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "not": { "const": "00000000-0000-0000-0000-000000000000" },
+        "description": "Nonzero UUID in canonical lowercase form."
+      },
+      "NotificationMetricDigest": {
+        "type": "object",
+        "required": ["scheduledFor", "charts"],
+        "properties": {
+          "scheduledFor": { "type": "string", "format": "date-time" },
+          "charts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationMetricDigestChart"
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotificationMetricDigestChart": {
+        "type": "object",
+        "required": ["available", "name"],
+        "properties": {
+          "available": { "type": "boolean" },
+          "name": {
+            "type": "string",
+            "description": "The chart name if available, or a generic placeholder."
+          },
+          "chart": { "$ref": "#/components/schemas/MetricDigestChartRef" },
+          "url": { "type": "string", "format": "uri-reference" },
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 2,
+            "maxItems": 13
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": { "type": ["string", "null"], "maxLength": 128 },
+              "minItems": 2,
+              "maxItems": 13
+            },
+            "description": "At most three aggregate rows. Non-null cell text is capped at 128 UTF-8 bytes.",
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Additional rows or longer cell values were omitted."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/MetricChartSnapshotSummary"
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "available": { "const": true } } },
+        "then": { "required": ["chart", "columns"] },
+        "else": {
+          "properties": {
+            "chart": false,
+            "url": false,
+            "columns": false,
+            "rows": false,
+            "truncated": false,
+            "snapshot": false
+          }
+        }
+      },
+      "MetricDigestChartRef": {
+        "$ref": "#/components/schemas/MetricChartRef",
+        "properties": {
+          "kind": { "enum": ["panorama_view", "project_view", "metric_board"] }
+        }
+      },
+      "MetricChartRef": {
+        "type": "object",
+        "required": ["kind", "chartId"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "panorama_view",
+              "project_view",
+              "metric_board",
+              "work_item_type_detail"
+            ]
+          },
+          "chartId": { "$ref": "#/components/schemas/MetricChartIdentifier" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "viewId": { "$ref": "#/components/schemas/Id" },
+          "boardId": { "$ref": "#/components/schemas/MetricBoardIdentifier" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["viewId"],
+            "properties": {
+              "kind": { "const": "panorama_view" },
+              "projectId": false,
+              "boardId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["projectId", "viewId"],
+            "properties": {
+              "kind": { "const": "project_view" },
+              "boardId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["boardId"],
+            "properties": {
+              "kind": { "const": "metric_board" },
+              "projectId": false,
+              "viewId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["projectId", "recordId"],
+            "properties": {
+              "kind": { "const": "work_item_type_detail" },
+              "viewId": false,
+              "boardId": false
+            }
+          }
+        ]
+      },
+      "MetricChartIdentifier": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "MetricBoardIdentifier": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "description": "Canonical lowercase UUIDv7 of a metric board."
+      },
+      "MetricChartSnapshotSummary": {
+        "type": "object",
+        "required": ["id", "capturedAt", "chartRevision"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MetricChartSnapshotIdentifier"
+          },
+          "capturedAt": { "type": "string", "format": "date-time" },
+          "chartRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "MetricChartSnapshotIdentifier": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
+      "NotificationAction": {
+        "type": "object",
+        "required": [
+          "action",
+          "nodeId",
+          "attempt",
+          "revision",
+          "token",
+          "expiresAt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["confirm", "return", "override_confirm"]
+          },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
+          "targetNodeId": { "$ref": "#/components/schemas/Id" },
+          "token": {
+            "type": "string",
+            "description": "Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime.",
+            "minLength": 1
+          },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "Send the action coordinates and this token through actOnRecordNodeFromNotification.\nSupply the operation's form values, conclusion or reason in the request body.\n",
+        "additionalProperties": false,
+        "if": { "properties": { "action": { "const": "return" } } },
+        "then": { "required": ["targetNodeId"] },
+        "else": { "not": { "required": ["targetNodeId"] } }
+      },
+      "RecordNodeRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision scoped to the caller, the pinned work item and one operation on the current node round."
+      },
+      "MemberNotificationRule": {
+        "type": "object",
+        "required": ["id", "name", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "revision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "MemberWorkItemNotificationActions": {
+        "if": {
+          "required": ["actionable"],
+          "properties": { "actionable": { "const": true } }
+        },
+        "then": { "properties": { "content": { "required": ["actions"] } } },
+        "else": {
+          "properties": { "content": { "not": { "required": ["actions"] } } }
+        }
+      },
+      "MemberFollowedWorkItemNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "followed_work_item" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Omitted for a deleted work item if the recipient cannot view it in the recycle bin."
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "work_item.status_changed",
+              "work_item.workflow_migrated",
+              "work_item.node_completed",
+              "work_item.node_returned",
+              "work_item.assignees_changed",
+              "work_item.node_assignees_changed",
+              "work_item.roles_changed",
+              "work_item.comment_created",
+              "work_item.archived",
+              "work_item.restored",
+              "work_item.deleted",
+              "work_item.recovered"
+            ]
+          },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
+        ]
+      },
+      "MemberCommentMentionNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "comment_mention" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "eventType": {
+            "type": "string",
+            "const": "work_item.comment_mentioned"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContent",
+            "required": ["link"],
+            "not": { "required": ["actions"] },
+            "properties": {
+              "link": {
+                "not": {
+                  "anyOf": [
+                    { "required": ["nodeId"] },
+                    { "required": ["recycleBin"] }
+                  ]
+                },
+                "if": { "not": { "required": ["archived"] } },
+                "then": { "required": ["commentId"] }
+              }
+            }
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "A mention on a visible work item. The notice is hidden when the work item or comment is deleted or access is lost.",
+        "additionalProperties": false
+      },
+      "MemberMetricDigestNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "metric_digest" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContent",
+            "required": ["digestUrl"],
+            "properties": {
+              "metricDigest": false,
+              "paragraphs": false,
+              "fields": false,
+              "link": false,
+              "actions": false
+            }
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberRecordImportNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "importId",
+          "status",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "record_import_completed" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "importId": { "$ref": "#/components/schemas/WorkItemId" },
+          "status": {
+            "type": "string",
+            "enum": ["succeeded", "partially_succeeded", "failed", "canceled"]
+          },
+          "eventType": {
+            "type": "string",
+            "const": "work_item.import_completed"
+          },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberNodeConsentRevokedNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "node_consent_revoked" },
+          "content": {
+            "type": "object",
+            "required": ["title"],
+            "properties": { "title": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberAgentNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "runId",
+          "activitySeq",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["agent_question", "agent_completed", "agent_failed"]
+          },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "runId": { "$ref": "#/components/schemas/AgentRunId" },
+          "activitySeq": { "$ref": "#/components/schemas/Revision" },
+          "content": {
+            "type": "object",
+            "required": ["title"],
+            "properties": { "title": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "AgentRunId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
       "Project": {
         "type": "object",
         "required": ["id", "name", "spaceId"],
@@ -1132,7 +2017,6 @@
           "templateRevision": ["templateId"]
         }
       },
-      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
       "ProjectMember": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -1211,13 +2095,6 @@
             "description": "Current mention member identifiers in ascending order. An empty list represents zero mentions."
           }
         }
-      },
-      "RecordCommentId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        "not": { "const": "00000000-0000-0000-0000-000000000000" },
-        "description": "Nonzero UUID in canonical lowercase form."
       },
       "RecordCommentBody": {
         "type": "string",
@@ -6124,6 +7001,44 @@
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
       },
+      "RecordPageLimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "NotificationProjectFilter": {
+        "name": "projectId",
+        "in": "query",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "description": "Scope notifications to one project."
+      },
+      "NotificationKindFilter": {
+        "name": "kind",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "space_access_review",
+            "space_access_result",
+            "automation_work_item",
+            "followed_work_item",
+            "comment_mention",
+            "metric_digest",
+            "review_issue",
+            "record_import_completed",
+            "node_consent_revoked",
+            "agent_question",
+            "agent_completed",
+            "agent_failed"
+          ]
+        },
+        "description": "Scope notifications to one kind."
+      },
       "ProjectId": {
         "name": "projectId",
         "in": "path",
@@ -6135,16 +7050,6 @@
         "in": "path",
         "schema": { "$ref": "#/components/schemas/WorkItemId" },
         "required": true
-      },
-      "RecordPageLimit": {
-        "name": "limit",
-        "in": "query",
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "default": 50
-        }
       },
       "RecordPageCursor": {
         "name": "cursor",

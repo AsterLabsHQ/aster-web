@@ -19,6 +19,8 @@ export type IconButtonProps = {
   size?: IconButtonSize
   pressed?: boolean | undefined
   disabled?: boolean
+  // Its own press can disable it. The focus stays on it then.
+  keepsFocus?: boolean
   onClick?: (() => void) | undefined
   tooltip?: boolean
 }
@@ -185,6 +187,7 @@ export function IconButtonControl({
     size = 'sm',
     pressed: pressedProp,
     disabled = false,
+    keepsFocus = false,
     onClick,
     tooltip = true,
   } = action
@@ -198,6 +201,26 @@ export function IconButtonControl({
       pressed={pressed}
     />
   )
+  if (keepsFocus)
+    return (
+      <BaseTooltip.Root>
+        <BaseTooltip.Trigger
+          render={
+            <BaseButton
+              ref={attach}
+              disabled={disabled}
+              focusableWhenDisabled
+              aria-label={label}
+              onClick={onClick}
+              className={target}
+            >
+              {glyph}
+            </BaseButton>
+          }
+        />
+        <TooltipPortal content={label} />
+      </BaseTooltip.Root>
+    )
   if (!tooltip || disabled) {
     return (
       <BaseButton

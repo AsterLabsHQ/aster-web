@@ -8,6 +8,11 @@ import {
 } from './index'
 
 type Schemas = components['schemas']
+type Query<Id extends keyof operations> = operations[Id] extends {
+  parameters: { query?: infer Parameters }
+}
+  ? NonNullable<Parameters>
+  : never
 type Body<Id extends keyof operations> = operations[Id] extends {
   requestBody: { content: { 'application/json': infer Json } }
 }
@@ -285,6 +290,103 @@ const workloadPage = z.object({
   ),
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
+type Notification = Schemas['MemberNotification']
+type AccessNotification = Schemas['MemberSpaceAccessNotification']
+type NotificationContent = Pick<
+  Schemas['NotificationContent'],
+  'title' | 'paragraphs' | 'fields'
+> & { link?: Pick<Schemas['NotificationLink'], 'archived' | 'recycleBin'> }
+type NotificationKind = NonNullable<Query<'listMemberNotifications'>['kind']>
+type AgentKind = Schemas['MemberAgentNotification']['kind']
+// What the kind alone says, and what the server words.
+type PlainKind = AgentKind | 'node_consent_revoked'
+const moment = z.iso.datetime({ offset: true })
+const anyNotification = z.object({
+  id,
+  projectId: z.exactOptional(id),
+  recordId: z.exactOptional(recordId),
+  triggerActor: z.exactOptional(
+    z.object({
+      kind: z.enum(['member', 'application', 'system']),
+      id: z.exactOptional(id),
+      name: z.exactOptional(z.string()),
+    }),
+  ),
+  latestAt: moment,
+  mergeCount: z.int().check(z.positive()),
+  readAt: z.exactOptional(moment),
+})
+const notification: z.ZodMiniType<
+  Pick<Notification, 'id' | 'latestAt' | 'mergeCount' | 'readAt'> & {
+    projectId?: string
+    recordId?: string
+    triggerActor?: Schemas['MemberNotificationActor']
+  } & (
+      | Pick<AccessNotification, 'kind' | 'spaceId' | 'status'>
+      | { kind: PlainKind }
+      | {
+          kind: Exclude<
+            NotificationKind,
+            AccessNotification['kind'] | PlainKind
+          >
+          content: NotificationContent
+        }
+    )
+> = z.discriminatedUnion('kind', [
+  z.extend(anyNotification, {
+    kind: z.enum(['space_access_review', 'space_access_result']),
+    spaceId: id,
+    status: z.enum(['pending', 'approved', 'rejected', 'superseded']),
+  }),
+  z.extend(anyNotification, {
+    kind: z.enum([
+      'agent_question',
+      'agent_completed',
+      'agent_failed',
+      'node_consent_revoked',
+    ]),
+  }),
+  z.extend(anyNotification, {
+    kind: z.enum([
+      'automation_work_item',
+      'followed_work_item',
+      'comment_mention',
+      'metric_digest',
+      'review_issue',
+      'record_import_completed',
+    ]),
+    content: z.object({
+      title: z.string(),
+      paragraphs: z.exactOptional(z.array(z.string())),
+      fields: z.exactOptional(
+        z.array(z.object({ label: z.string(), value: z.string() })),
+      ),
+      link: z.exactOptional(
+        z.object({
+          archived: z.exactOptional(z.literal(true)),
+          recycleBin: z.exactOptional(z.literal(true)),
+        }),
+      ),
+    }),
+  }),
+])
+const unreadCount = z.int().check(z.nonnegative())
+const notifications = z.object({
+  items: z.array(notification),
+  nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+  unreadCount,
+})
+const unread = z.object({ unreadCount })
+const marked = z.object({ markedCount: unreadCount })
+// The version that the person saw. A newer one stays unread.
+const seenVersion = { mergeCount: z.int().check(z.positive()) }
+const seen = z.strictObject(seenVersion)
+const seenTogether = z.strictObject({
+  items: z
+    .array(z.strictObject({ id, ...seenVersion }))
+    .check(z.minLength(1), z.maxLength(100)),
+})
+
 const workloadQuery: z.ZodMiniType<
   Pick<
     Body<'querySpaceWorkloadTimeline'>,
@@ -416,6 +518,7 @@ const send = (
 
 const session = '/open/v1/auth/session'
 const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
+const inbox = '/open/v1/me/notifications'
 const conflicts = { stale_revision: 'diff' } as const
 const registry = new Map<keyof operations, Operation>([
   ['getMemberSession', read(session)],
@@ -470,6 +573,19 @@ const registry = new Map<keyof operations, Operation>([
       '/open/v1/spaces/{spaceId}/workload-timeline:query',
       workloadQuery,
     ),
+  ],
+  [
+    'listMemberNotifications',
+    { ...read(inbox), query: ['cursor', 'limit', 'unreadOnly'] },
+  ],
+  ['countUnreadMemberNotifications', read(inbox + '/unread-count')],
+  [
+    'markMemberNotificationRead',
+    send('POST', inbox + '/{notificationId}:read', seen),
+  ],
+  [
+    'markMemberNotificationsRead',
+    send('POST', inbox + ':mark-all-read', seenTogether),
   ],
   ['listProjects', read('/open/v1/projects')],
   ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
@@ -552,6 +668,41 @@ export function createApi() {
     listSpaces: async (signal: Cancellation) => {
       const { value } = await request('listSpaces', { signal })
       return spaces.parse(value).items
+    },
+    listNotifications: async (
+      { cursor, unreadOnly }: { cursor?: string; unreadOnly: boolean },
+      signal?: Cancellation,
+    ) => {
+      const { value } = await request('listMemberNotifications', {
+        query: {
+          limit: unreadOnly ? '100' : '30',
+          ...(cursor !== undefined && { cursor }),
+          ...(unreadOnly && { unreadOnly: 'true' }),
+        },
+        ...(signal && { signal }),
+      })
+      return notifications.parse(value)
+    },
+    countUnread: async (signal: Cancellation) => {
+      const { value } = await request('countUnreadMemberNotifications', {
+        signal,
+      })
+      return unread.parse(value).unreadCount
+    },
+    markRead: async (
+      notificationId: string,
+      body: Body<'markMemberNotificationRead'>,
+    ) => {
+      const { value } = await request('markMemberNotificationRead', {
+        params: { notificationId },
+        body,
+      })
+      return notification.parse(value)
+    },
+    // Resolves to how many of them the server took.
+    markAllRead: async (body: Body<'markMemberNotificationsRead'>) => {
+      const { value } = await request('markMemberNotificationsRead', { body })
+      return marked.parse(value).markedCount
     },
     listSpaceMembers: async (spaceId: string, signal: Cancellation) => {
       const { value } = await request('listSpaceMembers', {

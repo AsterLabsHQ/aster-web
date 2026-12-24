@@ -65,6 +65,17 @@ export function useSpaces(api: SpacesApi) {
   })
 }
 
+// Those of every space.
+export function useAllProjects(api: SpacesApi) {
+  return useAnswer({
+    kind: kept.kind,
+    staleTime: kept.staleTime,
+    name: ['projects'],
+    read: api.listProjects,
+    select: all<readonly Project[]>,
+  })
+}
+
 export function useProjects(api: SpacesApi, spaceId: string) {
   return useAnswer({
     kind: kept.kind,

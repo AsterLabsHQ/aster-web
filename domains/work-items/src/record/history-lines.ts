@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages, type useMomentTexts } from '@aster/i18n'
 import type {
   ActivityChange,
   ActivityGroup,
@@ -9,7 +9,6 @@ import { useDateTexts } from '../dates'
 import { isFormatted, useFieldTexts } from '../field-kinds'
 import { toPerson, useNames, usePersonOf } from '../people'
 import type { WorkItemFieldType, WorkItemPeople, WorkItemValue } from '../types'
-import type { useMomentTexts } from '../moments'
 import type { RecordDetail, RecordEvent, RecordType } from './api'
 import { stepsOf, type RecordStep } from './history'
 

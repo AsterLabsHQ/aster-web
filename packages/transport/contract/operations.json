@@ -16,5 +16,9 @@
   "updateRecordComment",
   "listProjectMembers",
   "listSpaceMembers",
-  "querySpaceWorkloadTimeline"
+  "querySpaceWorkloadTimeline",
+  "listMemberNotifications",
+  "countUnreadMemberNotifications",
+  "markMemberNotificationRead",
+  "markMemberNotificationsRead"
 ]

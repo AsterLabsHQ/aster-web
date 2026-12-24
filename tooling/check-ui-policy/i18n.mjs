@@ -195,6 +195,10 @@ const closedProps = new Map([
   ],
   ['packages/ui/src/sidebar.tsx', { 'ActionButton.size': ['sm'] }],
   [
+    'packages/ui/src/notice-list.tsx',
+    { 'IconButton.icon': ['Check'], 'IconButton.size': ['xs'] },
+  ],
+  [
     'packages/ui/src/place-list.tsx',
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
@@ -228,6 +232,7 @@ const codeNames = new Map([
       '/s/$spaceId',
       '/s/$spaceId/p/$projectId',
       '/s/$spaceId/p/$projectId/v/$viewId',
+      '/inbox',
     ],
   ],
   [
@@ -239,6 +244,10 @@ const codeNames = new Map([
       '/',
       'schedule',
       '/member/s/$spaceId/schedule',
+      '/inbox',
+      '/member/inbox',
+      'inbox',
+      'Inbox',
     ],
   ],
   ['apps/web/src/work.tsx', ['ready']],

@@ -42,6 +42,7 @@ const load = async () => {
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
 const Page = lazy(async () => ({ default: (await load()).Page }))
 const Schedule = lazy(async () => ({ default: (await load()).Schedule }))
+const Inbox = lazy(async () => ({ default: (await load()).Inbox }))
 const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
@@ -119,6 +120,13 @@ const index = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const inbox = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/inbox',
+  validateSearch: validateEmpty,
+  component: Inbox,
+})
 const space = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -159,7 +167,15 @@ const record = createRoute({
 export function createShell(context: Context) {
   return createRouter({
     routeTree: root.addChildren([
-      member.addChildren([index, space, schedule, project, view, record]),
+      member.addChildren([
+        index,
+        inbox,
+        space,
+        schedule,
+        project,
+        view,
+        record,
+      ]),
     ]),
     context,
     parseSearch,

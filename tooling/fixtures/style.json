@@ -88,6 +88,7 @@
     ]
   },
   "packages/ui/src/icon-button.tsx": {
+    "UI-STYLE import {Tooltip} from '@base-ui/react/tooltip';import {Button} from '@base-ui/react/button';<Tooltip.Trigger render={<Button/>}/>": "import {Tooltip} from '@base-ui/react/tooltip';import {Button} from '@base-ui/react/button';function wrap(Button){return <Tooltip.Trigger ^render={<Button/>}/>}",
     "UI-STYLE import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';<Tooltip.Trigger render={<Drawer.Close/>}/>": [
       "import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';function wrap(Drawer){return <Tooltip.Trigger ^render={<Drawer.Close/>}/>}",
       "import {Tooltip} from '@base-ui/react/tooltip';import {Drawer} from '@base-ui/react/drawer';function wrap(Tooltip){return <Tooltip.Trigger ^render={<Drawer.Close/>}/>}",

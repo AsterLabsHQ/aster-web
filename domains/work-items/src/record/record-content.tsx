@@ -1,4 +1,4 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale, useMessages } from '@aster/i18n'
 import {
   DrawerFooterBar,
   EmptyState,
@@ -9,7 +9,6 @@ import type { PersonChoice } from '@aster/view-query'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent } from '../content'
-import { currentDay } from '../moments'
 import type { WorkItemPeople } from '../types'
 import { useSaves } from '../use-saves'
 import type {

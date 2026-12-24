@@ -1,3 +1,4 @@
+import { useUnread } from '@aster/inbox'
 import { useMessages } from '@aster/i18n'
 import { reload, setTitle } from '@aster/platform/browser'
 import {
@@ -21,6 +22,7 @@ import {
   Toaster,
   useToast,
   type NavTarget,
+  type RailItem,
 } from '@aster/ui'
 import { Outlet, useMatch, useParams, useRouter } from '@tanstack/react-router'
 import {
@@ -55,8 +57,19 @@ function schedulePart() {
   )
 }
 let ScheduleRoute = schedulePart()
+// The rail shows only how many messages wait.
+function inboxPart() {
+  return part(
+    async () => (await import('./inbox')).InboxRoute,
+    () => {
+      InboxRoute = inboxPart()
+    },
+  )
+}
+let InboxRoute = inboxPart()
 
 const schedule = '/member/s/$spaceId/schedule'
+const inbox = '/member/inbox'
 
 export type FrameProps = {
   api: Api
@@ -78,7 +91,9 @@ function useFrame() {
   return frame
 }
 
-function useLinks(onFollowed: () => void): Places['links'] {
+function useLinks(
+  onFollowed: () => void,
+): Places['links'] & { readonly inbox: NavTarget } {
   const router = useRouter()
   function link({ href }: { href: string }): NavTarget {
     return {
@@ -90,6 +105,7 @@ function useLinks(onFollowed: () => void): Places['links'] {
     }
   }
   return {
+    inbox: link(router.buildLocation({ to: '/inbox' })),
     spaces: link(router.buildLocation({ to: '/' })),
     space: (spaceId) =>
       link(router.buildLocation({ to: '/s/$spaceId', params: { spaceId } })),
@@ -173,6 +189,31 @@ function Account({
   )
 }
 
+// The entry of the inbox in the rail, with how many messages wait.
+function useInboxItem(
+  { inbox: api }: Api,
+  to: NavTarget,
+  current: boolean,
+): RailItem {
+  const t = useMessages()
+  const count = useUnread(api) ?? 0
+  return {
+    ...to,
+    id: 'inbox',
+    icon: 'Inbox',
+    text: t('inbox'),
+    current,
+    unread: {
+      count,
+      label: t('inboxCount', { count }),
+      format: (shown, capped) =>
+        capped
+          ? t('badgeOverflow', { count: shown })
+          : t('badgeCount', { count: shown }),
+    },
+  }
+}
+
 // Everything around the pages of the product. It stays while the page changes.
 export function Frame({
   api,
@@ -185,7 +226,12 @@ export function Frame({
   const { spaceId, projectId, recordId } = useParams({ strict: false })
   const planning =
     useMatch({ from: schedule, shouldThrow: false }) !== undefined
-  const page = [spaceId, planning ? 'schedule' : projectId, recordId].join('/')
+  const reading = useMatch({ from: inbox, shouldThrow: false }) !== undefined
+  const page = [
+    reading ? 'inbox' : spaceId,
+    planning ? 'schedule' : projectId,
+    recordId,
+  ].join('/')
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
   const [opener, setOpener] = useState<{ page: string; focus: object }>()
@@ -194,6 +240,7 @@ export function Frame({
   }
   const links = useLinks(closeSidebar)
   if (opener && opener.page !== page) closeSidebar()
+  const inboxItem = useInboxItem(api, links.inbox, reading)
   const [width, setWidth] = useState<number>()
   const places: Places = {
     api: api.spaces,
@@ -219,12 +266,13 @@ export function Frame({
             label={t('shellMain')}
             home={{ ...links.spaces, label: t('home') }}
             items={[
+              inboxItem,
               {
                 ...links.spaces,
                 id: 'spaces',
                 icon: 'LayoutGrid',
                 text: t('shellSpaces'),
-                current: spaceId === undefined || 'ancestor',
+                current: !reading && (spaceId === undefined || 'ancestor'),
               },
             ]}
             account={
@@ -317,6 +365,15 @@ export function Schedule(): ReactNode {
         me={me}
         spaceId={spaceId}
       />
+    </Suspense>
+  )
+}
+
+export function Inbox(): ReactNode {
+  const { places, api, me } = useFrame()
+  return (
+    <Suspense fallback={<PlaceLoading />}>
+      <InboxRoute places={places} api={api} me={me} />
     </Suspense>
   )
 }

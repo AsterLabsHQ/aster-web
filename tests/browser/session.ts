@@ -59,6 +59,10 @@ export async function serveSpaces(
     '/open/v1/projects',
     answer(() => ({ items: projects })),
   )
+  await page.route(
+    '/open/v1/me/notifications/unread-count',
+    answer(() => ({ unreadCount: 0 })),
+  )
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',
