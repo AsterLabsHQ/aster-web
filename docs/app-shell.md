@@ -128,6 +128,7 @@ type PageHeaderProps = {
 
 - The head stays in place. The sections scroll below it with equal padding on both sides.
 - **Section:** the title at 28 px in `text-caption` and `muted-foreground`, with its action at the end. The action shows on hover, on focus, and always on touch. A foldable title is a button with a chevron. A folded section still shows its current item, so nobody loses the place.
+- **Links without a title** stand in a `SidebarGroup` above the sections.
 - **Item:** `control-md` high, `rounded-sm`, 8 px of padding, the mark in a column of 16 px, the text, the count in `muted-foreground` with `tabular-nums`. A long text is cut and gets the hint. Hover is `accent`. The current item is `selected` with `selected-foreground` at weight 500.
 - **Menu of an item:** it takes the place of the count on hover, on focus and while it is open, so that the text never moves. The link and the menu button are two elements side by side, not one in the other.
 - The current item is brought into view once when the sidebar appears, without an animation, and not again while a person scrolls.
@@ -154,6 +155,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones |
 | `/s/<space>/p/<project>/members`  | [The members of the project](#members)                      |
 | `/s/<space>/members`              | [The members of the space](#members)                        |
+| `/s/<space>/settings`             | [The settings of the space](#space-settings)                |
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)         |
 
@@ -180,6 +182,12 @@ type PageHeaderProps = {
 - **Adding people:** one form takes several people and one role. It sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason.
 - **Departments:** removing takes away only the direct membership. When a department still holds one, the row stays and says so.
 - After each change the app reads everything on the screen again, because rights decide what every other answer holds.
+
+## Space settings
+
+- **Ways in:** "Settings" appears below "Members" in `SpaceSidebar` only when the member has the `admin` role in the space. The page (`domains/spaces/src/settings`) loads on demand through `apps/web/src/settings.tsx`. Opening `/s/<space>/settings` without `admin` access shows an `EmptyState` stating that only space administrators can change settings.
+- **Fields:** Name (1–120 characters after trimming), space icon (`SpaceIconPicker` with the seven `SpaceIconKey` choices, empty string for default), base time zone (`SearchSelect` populated from `Intl.supportedValuesOf('timeZone')` plus `UTC`, keeping the current value if absent), and "Mark late nodes" (`Switch`, explaining that completed nodes finished after their planned date are marked using dates in the chosen time zone).
+- **Saving and conflicts:** The Save button stays disabled until a field changes, shows a busy indicator while locking all fields during the PUT request, displays a success toast and refreshes cached queries so the sidebar and switcher update immediately. On `409 stale_space_settings_revision`, settings reload from the server, locally edited fields stay intact, unedited fields adopt the latest values, and a conflict notice appears above the form without retrying automatically. Other refusals appear inline without discarding input.
 
 ## Motion
 

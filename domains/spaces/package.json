@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./create": "./src/create/index.ts",
-    "./members": "./src/members/index.ts"
+    "./members": "./src/members/index.ts",
+    "./settings": "./src/settings/index.ts"
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",

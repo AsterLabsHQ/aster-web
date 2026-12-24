@@ -21,6 +21,8 @@
   "listProjectMemberCandidates",
   "setProjectMember",
   "removeProjectMember",
+  "getSpaceSettings",
+  "updateSpaceSettings",
   "listSpaceMembers",
   "listSpaceMemberCandidates",
   "setSpaceMember",

@@ -86,6 +86,14 @@ afterEach(() => {
 })
 const [project] = projects
 const candidate = { id: 'noah', name: 'Noah Kim' }
+const spaceSettings = {
+  spaceId: 'design',
+  name: 'Design',
+  iconKey: 'shapes' as const,
+  baseTimeZone: 'UTC',
+  showLateNodes: false,
+  revision: 1,
+}
 const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
@@ -97,6 +105,8 @@ const answers = new Map<string, unknown>([
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
   ['createSpace', { ...spaces[0], revision: 1 }],
+  ['getSpaceSettings', spaceSettings],
+  ['updateSpaceSettings', { ...spaceSettings, revision: 2 }],
   ['listProjects', { items: projects }],
   ['createProject', project],
   ['listProjectTemplates', { items: templates }],
@@ -211,6 +221,16 @@ it('sends every listed operation as the contract describes it', async () => {
   await api.setPassword({ token: 'secret', password: 'correct horse' })
   expect(await api.listSpaces(signal)).toEqual(spaces)
   expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
+  expect(await api.readSpaceSettings('design', signal)).toEqual(spaceSettings)
+  expect(
+    await api.changeSpaceSettings('design', {
+      name: 'Design',
+      iconKey: 'shapes',
+      baseTimeZone: 'UTC',
+      showLateNodes: false,
+      expectedRevision: 1,
+    }),
+  ).toEqual({ ...spaceSettings, revision: 2 })
   expect(await api.listProjects(signal)).toEqual(projects)
   expect(await api.listProjectTemplates(signal)).toEqual(templates)
   expect(

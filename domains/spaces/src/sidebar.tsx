@@ -5,15 +5,15 @@ import {
   MenuRadioItem,
   MenuSeparator,
   Sidebar,
+  SidebarGroup,
   SidebarItem,
   SidebarSection,
   Skeleton,
   SpaceIcon,
   SpaceSwitcher,
-  Stack,
   type NavTarget,
 } from '@aster/ui'
-import { Calendar, FolderKanban, User } from '@aster/ui/icons'
+import { Calendar, FolderKanban, Settings, User } from '@aster/ui/icons'
 import { useProjects, useSpaces } from './data/places'
 import { spaceIcon, type Places } from './places'
 
@@ -48,7 +48,7 @@ export function SpaceSidebar({
   spaceId: string
   projectId?: string | undefined
   // A page of the space, or of the project, beside its first one.
-  page: 'schedule' | 'members' | undefined
+  page: 'schedule' | 'members' | 'settings' | undefined
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -98,7 +98,7 @@ export function SpaceSidebar({
       }
     >
       {space && (
-        <Stack>
+        <SidebarGroup>
           <SidebarItem
             href={links.schedule(spaceId).href}
             onFollow={links.schedule(spaceId).onFollow}
@@ -113,7 +113,16 @@ export function SpaceSidebar({
             mark={<User size="sm" />}
             text={t('members')}
           />
-        </Stack>
+          {space.role === 'admin' && (
+            <SidebarItem
+              href={links.settings(spaceId).href}
+              onFollow={links.settings(spaceId).onFollow}
+              current={page === 'settings'}
+              mark={<Settings size="sm" />}
+              text={t('settings')}
+            />
+          )}
+        </SidebarGroup>
       )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection

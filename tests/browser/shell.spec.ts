@@ -7,6 +7,7 @@ import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
 import { searchFlows } from './search-flows'
+import { settingsFlows } from './settings-flows'
 import {
   invitation,
   member,
@@ -211,8 +212,8 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await expect(page).toHaveTitle('Design')
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
-  // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  // The schedule, members, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(5)
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
@@ -259,6 +260,7 @@ for (const [name, role, run] of [
   ...createFlows,
   ...placeFlows,
   ...memberFlows,
+  ...settingsFlows,
   ...inboxFlows,
   ...searchFlows,
 ])
@@ -335,8 +337,8 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   await expect(sidebar).toContainText('Couldn’t load projects')
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
-  // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  // The schedule, members, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(5)
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })
 

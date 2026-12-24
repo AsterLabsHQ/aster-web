@@ -13,6 +13,8 @@ import type {
   MemberRefusal,
   MembersApi,
   PlaceRefusal,
+  SettingsApi,
+  SettingsRefusal,
   SpacesApi,
 } from '@aster/spaces'
 import type { RecordRefusal, RecordsApi, WorkloadApi } from '@aster/work-items'
@@ -217,6 +219,41 @@ function createMembersApi(
       remove: async (projectId, memberId) =>
         (await settled(api.removeProjectMember({ projectId, memberId }))) ??
         undefined,
+    },
+  }
+}
+
+function settingsRefusal(error: unknown): SettingsRefusal {
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'invalid'
+      : 'failed'
+  if (error.recovery === 'diff') return 'stale'
+  switch (error.status) {
+    case 400:
+      return 'invalid'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'gone'
+    default:
+      return 'failed'
+  }
+}
+
+function createSettingsApi(
+  api: ReturnType<typeof createApi>,
+  guard: Guard,
+): SettingsApi {
+  return {
+    read: (spaceId, signal) => guard(api.readSpaceSettings(spaceId, signal)),
+    save: async (spaceId, body) => {
+      try {
+        return await guard(api.changeSpaceSettings(spaceId, body))
+      } catch (error) {
+        return settingsRefusal(error)
+      }
     },
   }
 }
@@ -452,6 +489,7 @@ export type Api = {
   readonly records: RecordsApi
   readonly workload: WorkloadApi
   readonly members: MembersApi
+  readonly settings: SettingsApi
 }
 
 export async function bootstrap() {
@@ -475,6 +513,7 @@ export async function bootstrap() {
       records: createRecordsApi(api, guard),
       workload: createWorkloadApi(api, guard),
       members: createMembersApi(api, guard),
+      settings: createSettingsApi(api, guard),
     },
   }
 }

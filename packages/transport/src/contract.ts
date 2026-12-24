@@ -2465,6 +2465,8 @@ export interface components {
     }
     /** @enum {string} */
     SpaceAccessRequestStatus: 'pending' | 'approved' | 'rejected' | 'superseded'
+    /** @description UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness. */
+    SpaceBaseTimeZone: string
     /**
      * @description An empty value selects the default space icon. The space summary can omit this field when the default is selected.
      * @enum {string}
@@ -2478,6 +2480,14 @@ export interface components {
     }
     /** @enum {string} */
     SpaceRole: 'admin' | 'member'
+    SpaceSettings: {
+      baseTimeZone: components['schemas']['SpaceBaseTimeZone']
+      iconKey: components['schemas']['SpaceIconKey']
+      name: string
+      revision: components['schemas']['Revision']
+      showLateNodes: boolean
+      spaceId: components['schemas']['Id']
+    }
     SpaceWorkloadTimelineInput: components['schemas']['WorkloadTimelineInput'] & {
       /**
        * @description Eligible native tasks are selected directly for a space workload query.
@@ -2541,6 +2551,13 @@ export interface components {
       /** @description Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
       revision: components['schemas']['Revision']
+    }
+    UpdateSpaceSettings: {
+      baseTimeZone: components['schemas']['SpaceBaseTimeZone']
+      expectedRevision: components['schemas']['Revision']
+      iconKey: components['schemas']['SpaceIconKey']
+      name: string
+      showLateNodes: boolean
     }
     /** @description Typed field values keyed by stable field ID. */
     Values: Record<string, components['schemas']['FieldValue']>
@@ -3856,6 +3873,63 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current space settings */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSpaceSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSpaceSettings']
+      }
+    }
+    responses: {
+      /** @description Saved space settings */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
