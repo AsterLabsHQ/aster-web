@@ -48,9 +48,12 @@ export function openLinks({ token, guard }: Server): LinksApi {
           signal,
         ),
       )
-      return groups.flatMap(({ items }) =>
-        items.map(({ id, title }) => ({ id, title })),
-      )
+      return {
+        items: groups.flatMap(({ items }) =>
+          items.map(({ id, title }) => ({ id, title })),
+        ),
+        partial: groups.some(({ nextCursor }) => nextCursor !== undefined),
+      }
     },
   }
 }

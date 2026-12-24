@@ -31,7 +31,20 @@ function describeForm(
       value ? [[shown.id, value] as const] : [],
     ),
   )
-  return { raw, before, fields: described.map(({ shown }) => shown) }
+  return {
+    raw,
+    before,
+    fields: described.map(({ shown }) => shown),
+    // What the node needs and nobody can enter here yet.
+    lacking: raw
+      .filter(
+        (field) =>
+          field.required === true &&
+          !Object.keys(detail.record.values).includes(field.id) &&
+          !describeField(field, type, detail.record),
+      )
+      .map(({ name }) => name),
+  }
 }
 
 function questionsOf(
@@ -95,25 +108,35 @@ export function needsOf(
   const form =
     kind !== 'return' && ends
       ? describeForm(flow, step, detail, type)
-      : { raw: [], before: new Map(), fields: [] }
+      : { raw: [], before: new Map(), fields: [], lacking: [] }
   const questions = questionsOf(kind, flow, step, ends)
   return {
     form,
     questions,
+    // Others confirm after this person, so the node goes on.
+    ends,
     // Nothing to ask, so the button acts at once.
-    nothing: questions.length === 0 && form.fields.length === 0,
+    nothing:
+      questions.length === 0 &&
+      form.fields.length === 0 &&
+      form.lacking.length === 0,
   }
 }
 export type NodeNeeds = ReturnType<typeof needsOf>
 
 // A conclusion that keeps the node open. The form waits until the node ends.
 export function staysOpen(
-  { definition: { conclusion } }: FlowStep,
+  { definition }: FlowStep,
   kind: NodeActionKind,
+  questions: readonly Question[],
   answers: ReadonlyMap<string, string>,
 ) {
+  const { conclusion } = definition
   if (kind !== 'confirm' || conclusion?.requirePass !== true) return false
-  const decisive = answers.get('overall') ?? answers.get('conclusion')
+  const overall = questions.some(({ id }) => id === 'overall')
+  // The server weighs the conclusions of several owners, so nobody knows it here.
+  if (needsAll(definition) && conclusion.overall !== 'independent') return false
+  const decisive = answers.get(overall ? 'overall' : 'conclusion')
   return conclusion.options.some(
     ({ id, outcome }) => id === decisive && outcome === 'failed',
   )

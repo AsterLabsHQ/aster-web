@@ -70,13 +70,18 @@ async function serveLinks(page: Page, initial: Link[]) {
   await page.route('/open/v1/projects/apollo/links/*/*/*', async (route) => {
     expect(route.request().method()).toBe('DELETE')
     expect(route.request().headers()['x-csrf-token']).toBe(member.csrfToken)
-    const [targetId = '', sourceId] = new URL(route.request().url()).pathname
+    const [targetId = '', sourceId, relationId] = new URL(
+      route.request().url(),
+    ).pathname
       .split('/')
       .reverse()
     const refusal = refused(targetId)
     if (!refusal)
       links = links.filter(
-        (link) => link.targetId !== targetId || link.sourceId !== sourceId,
+        (link) =>
+          link.targetId !== targetId ||
+          link.sourceId !== sourceId ||
+          link.relationId !== relationId,
       )
     if (refusal)
       await route.fulfill({
@@ -163,6 +168,14 @@ async function addsAndRemoves(page: Page) {
     'Couldn’t link Show the trailer: The limit of links is reached.',
   )
   await expect(dialog).not.toContainText('Plan the trailer')
+  // What was refused can be taken out without a search.
+  const choice = dialog.getByRole('combobox', { name: 'Story' })
+  await choice.click()
+  const refusedOne = page.getByRole('option', { name: 'Show the trailer' })
+  await refusedOne.click()
+  await expect(choice).toHaveText('Choose items')
+  await refusedOne.click()
+  await page.keyboard.press('Escape')
   await button(dialog, 'Add').click()
   await expect(dialog).toHaveCount(0)
   await expect(add).toBeFocused()
@@ -195,6 +208,13 @@ async function addsAndRemoves(page: Page) {
   await button(page, 'Load more').click()
   await expect(blocks).toContainText('Plan the trailer')
 
+  // A list without items stays, and with it the place for the focus.
+  await button(blocks, 'Unlink Plan the trailer').click()
+  await expect(blocks.getByRole('listitem')).toHaveCount(1)
+  await button(blocks, 'Unlink Show the trailer').press('Enter')
+  await expect(page.getByRole('region', { name: 'Blocks' })).toBeFocused()
+  // The newest message stands first.
+  await button(page, 'Undo').first().click()
   await blocks.getByRole('link', { name: 'Show the trailer' }).click()
   await expect(page).toHaveURL('/s/design/p/apollo/r/' + idOf(3))
 }

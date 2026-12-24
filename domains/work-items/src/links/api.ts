@@ -43,6 +43,11 @@ export type LinkRefusal =
   | 'failed'
 
 export type FoundItem = { readonly id: string; readonly title: string }
+export type FoundItems = {
+  readonly items: readonly FoundItem[]
+  // The server knows more of them.
+  readonly partial: boolean
+}
 
 export type LinksApi = {
   readonly list: (
@@ -65,5 +70,5 @@ export type LinksApi = {
     typeId: string,
     query: string,
     signal: CancellationSignal,
-  ) => Promise<readonly FoundItem[]>
+  ) => Promise<FoundItems>
 }

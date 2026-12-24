@@ -1,9 +1,15 @@
 import { useMessages } from '@aster/i18n'
-import { useOnScreen, usePages, useQueue, useRefresh } from '@aster/platform'
+import {
+  useOnScreen,
+  usePages,
+  useQueue,
+  useRefresh,
+  useRefreshOf,
+} from '@aster/platform'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { RecordPlace } from '../record/api'
-import type { LinkedItem, LinksApi } from './api'
+import type { Link, LinkedItem, LinkRefusal, LinksApi } from './api'
 import { idOfLink } from './ends'
 import { linkRefusalText } from './texts'
 
@@ -14,8 +20,12 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
   const { show } = useToast()
   const isOnScreen = useOnScreen()
   const enqueue = useQueue()
+  const refreshAll = useRefresh()
   // Computed fields of the item can depend on its links.
-  const refresh = useRefresh()
+  const refreshItem = useRefreshOf({
+    kind: 'detail',
+    name: ['record', place.projectId, place.recordId],
+  })
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map())
   const pages = usePages({
     kind: 'detail',
@@ -26,6 +36,14 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
   function note(id: string, next: Note) {
     setNotes((all) => new Map(all).set(id, next))
   }
+  async function refresh() {
+    void refreshItem()
+    await pages.refresh()
+  }
+  // The page showed something that is not so any more.
+  function correct(refusal: LinkRefusal) {
+    if (refusal !== 'failed') void refreshAll()
+  }
   function undo({ relationId, sourceId, targetId, record }: LinkedItem) {
     void enqueue(async () => {
       const refusal = await api.add(place.projectId, {
@@ -33,12 +51,14 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
         sourceId,
         targetId,
       })
-      if (refusal !== undefined)
+      if (refusal !== undefined) {
         show({
           tone: 'destructive',
           title: t('linksNotAdded', { title: record.title }),
           detail: linkRefusalText(t, refusal),
         })
+        correct(refusal)
+      }
       await refresh()
     })
   }
@@ -46,6 +66,23 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
     pages,
     noteOf: (item: LinkedItem) => notes.get(idOfLink(item)),
     refresh,
+    // Resolves to the reason when the server refuses. The changes of one person go one
+    // after the other, because one can make room for the next.
+    add: (link: Link, title: string) =>
+      enqueue(async () => {
+        const refusal = await api.add(place.projectId, link)
+        if (refusal === undefined) return undefined
+        const reason = linkRefusalText(t, refusal)
+        // The dialog is gone, and with it the place for the reason.
+        if (!isOnScreen())
+          show({
+            tone: 'destructive',
+            title: t('linksNotAdded', { title }),
+            detail: reason,
+          })
+        correct(refusal)
+        return reason
+      }),
     remove: (item: LinkedItem) => {
       const id = idOfLink(item)
       const { relationId, sourceId, targetId, record } = item
@@ -56,8 +93,7 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
           sourceId,
           targetId,
         })
-        // Somebody else was faster.
-        if (refusal !== undefined && refusal !== 'gone') {
+        if (refusal !== undefined) {
           const reason = linkRefusalText(t, refusal)
           note(id, { error: reason })
           if (!isOnScreen())
@@ -66,6 +102,7 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
               title: t('linksNotRemoved', { title: record.title }),
               detail: reason,
             })
+          correct(refusal)
           return
         }
         pages.change((page) => ({

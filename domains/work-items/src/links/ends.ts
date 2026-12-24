@@ -4,49 +4,68 @@ import type { Link, LinkedItem, Relation } from './api'
 export type End = {
   readonly key: string
   readonly relationId: string
+  // Which end this type is when somebody adds a link.
   readonly direction: LinkedItem['direction']
+  // Both ends have one name, so nobody can tell them apart.
+  readonly symmetric: boolean
   // What the items at the other end are to this one.
   readonly name: string
   readonly otherTypeId: string
 }
 
-const keyOf = ({
-  relationId,
-  direction,
-}: Pick<LinkedItem, 'relationId' | 'direction'>) => relationId + ':' + direction
+// Whether an item hangs on this end.
+export function isAt(
+  { relationId, direction, symmetric }: End,
+  item: Pick<LinkedItem, 'relationId' | 'direction'>,
+) {
+  return (
+    item.relationId === relationId &&
+    (symmetric || item.direction === direction)
+  )
+}
 
-// A relation of a type with itself has two ends.
+// A relation of a type with itself has two ends, unless both have the same name.
 export function endsOf(
   relations: readonly Relation[],
   typeId: string,
 ): readonly End[] {
-  return relations.flatMap((relation) =>
-    (['outbound', 'inbound'] as const).flatMap((direction) => {
-      const out = direction === 'outbound'
-      if ((out ? relation.sourceTypeId : relation.targetTypeId) !== typeId)
-        return []
-      return {
-        key: keyOf({ relationId: relation.id, direction }),
-        relationId: relation.id,
-        direction,
-        name: out ? relation.name : relation.reverseName,
-        otherTypeId: out ? relation.targetTypeId : relation.sourceTypeId,
-      }
-    }),
+  return relations.flatMap(
+    ({ id, name, reverseName, sourceTypeId, targetTypeId }) => {
+      const symmetric = sourceTypeId === targetTypeId && name === reverseName
+      const out = {
+        key: id + ':outbound',
+        relationId: id,
+        direction: 'outbound',
+        symmetric,
+        name,
+        otherTypeId: targetTypeId,
+      } as const
+      const back = {
+        key: id + ':inbound',
+        relationId: id,
+        direction: 'inbound',
+        symmetric,
+        name: reverseName,
+        otherTypeId: sourceTypeId,
+      } as const
+      return [
+        ...(sourceTypeId === typeId ? [out] : []),
+        ...(targetTypeId === typeId && !symmetric ? [back] : []),
+      ]
+    },
   )
 }
 
-// The linked items by the end that they hang on, in the order of the project.
-export function groupLinks(
-  ends: readonly End[],
-  items: readonly LinkedItem[],
-): readonly { readonly end: End; readonly items: readonly LinkedItem[] }[] {
-  return ends
-    .map((end) => ({
-      end,
-      items: items.filter((item) => keyOf(item) === end.key),
-    }))
-    .filter((group) => group.items.length > 0)
+// The linked items by the end that they hang on, in the order of the project. Two pages
+// can give the same one when the list changed in between.
+export function groupLinks(ends: readonly End[], items: readonly LinkedItem[]) {
+  const once = [
+    ...new Map(items.map((item) => [idOfLink(item), item])).values(),
+  ]
+  return ends.map((end) => ({
+    end,
+    items: once.filter((item) => isAt(end, item)),
+  }))
 }
 
 export function linkTo(end: End, recordId: string, otherId: string): Link {

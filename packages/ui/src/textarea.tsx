@@ -1,5 +1,11 @@
+import { useContext } from 'react'
 import { cn } from './cn'
-import { controlBox, FormControl, useRequestedFocus } from './form-control'
+import {
+  controlBox,
+  FormBusyContext,
+  FormControl,
+  useRequestedFocus,
+} from './form-control'
 
 export type TextareaProps = {
   focusRequest?: object | undefined
@@ -27,6 +33,7 @@ export function Textarea({
   readOnly,
 }: TextareaProps) {
   const target = useRequestedFocus<HTMLTextAreaElement>(focusRequest)
+  const busy = useContext(FormBusyContext)
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
       {({ id, invalid, description }) => (
@@ -48,7 +55,7 @@ export function Textarea({
             value={value}
             placeholder={placeholder}
             disabled={disabled}
-            readOnly={readOnly}
+            readOnly={readOnly === true || busy}
             onChange={(event) => {
               onValueChange(event.currentTarget.value)
             }}

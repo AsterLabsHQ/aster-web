@@ -1,4 +1,4 @@
-import type { Flow, NodeDefinition, NodeState } from './api'
+import type { Flow, NodeAnswer, NodeDefinition, NodeState } from './api'
 
 export type FlowStep = {
   readonly definition: NodeDefinition
@@ -13,11 +13,21 @@ export function stepsOf({ definitions, nodes }: Flow): readonly FlowStep[] {
   })
 }
 
+// Whether this person had their say. A review that failed asks them again.
+export function hasConfirmed(
+  { confirmedMemberIds, conclusion }: NodeState,
+  me: string,
+) {
+  return confirmedMemberIds.includes(me) && conclusion?.blocked !== true
+}
+
 // The node that a person wants to see first: their own turn, then what goes on, then
 // what waits, and the last one of an item that is done.
-export function nextStep(steps: readonly FlowStep[]) {
+export function nextStep(steps: readonly FlowStep[], me: string) {
   return (
-    steps.find(({ state }) => state.canSubmit === true) ??
+    steps.find(
+      ({ state }) => state.canSubmit === true && !hasConfirmed(state, me),
+    ) ??
     steps.find(({ state }) => state.state === 'active') ??
     steps.find(({ state }) => state.state === 'waiting') ??
     steps.at(-1)
@@ -38,26 +48,57 @@ export function endsWithNext(
   return (state.assigneeIds ?? []).every((id) => confirmed.has(id))
 }
 
-// Whether the server did something with a node since then.
-export function hasMoved(before: NodeState, now: NodeState | undefined) {
-  return (
-    now?.attempt !== before.attempt ||
-    now.state !== before.state ||
-    now.submissionRevision !== before.submissionRevision ||
-    now.confirmedMemberIds.length !== before.confirmedMemberIds.length
-  )
+export type Submitted = {
+  readonly before: NodeState
+  readonly action: NodeAnswer['action']
 }
 
+// Whether the server carried out what this person sent. Other owners can confirm the same
+// node meanwhile, which says nothing about it.
+export function isDone(
+  { before, action }: Submitted,
+  now: NodeState | undefined,
+  me: string,
+  phase: 'working' | 'late',
+) {
+  if (now?.attempt !== before.attempt || now.state !== before.state) return true
+  if (now.submissionRevision === before.submissionRevision) return false
+  // After so long, any change is a reason to look at the node again.
+  if (phase === 'late') return true
+  switch (action) {
+    case 'confirm':
+      return now.confirmedMemberIds.includes(me)
+    case 'override_confirm':
+      return now.conclusion !== undefined
+    case 'return':
+      return false
+  }
+}
+
+const timeOf = (moment = '') => Date.parse(moment) || 0
+
 // Why the item came back to a node, for as long as somebody works on it.
-export function returnTo({ attempts }: Flow, { nodeId, state }: NodeState) {
+export function returnTo(
+  { attempts }: Flow,
+  { nodeId, state, attempt }: NodeState,
+) {
   if (state !== 'active') return undefined
+  // What came before the node ended for the last time is settled.
+  const settled = Math.max(
+    0,
+    ...attempts
+      .filter((one) => one.nodeId === nodeId && one.attempt < attempt)
+      .map(({ closedAt }) => timeOf(closedAt)),
+  )
   return attempts
     .filter(
-      (one) =>
-        one.returnTargetNodeId === nodeId && one.returnReason !== undefined,
+      ({ returnTargetNodeId, returnReason, closedAt }) =>
+        returnTargetNodeId === nodeId &&
+        returnReason !== undefined &&
+        timeOf(closedAt) >= settled,
     )
-    .toSorted((first, second) =>
-      (second.closedAt ?? '').localeCompare(first.closedAt ?? ''),
+    .toSorted(
+      (first, second) => timeOf(second.closedAt) - timeOf(first.closedAt),
     )
     .at(0)
 }

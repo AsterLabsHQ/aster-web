@@ -7,7 +7,7 @@ export type EmptyStateProps = {
   icon: IconName
   title: string
   level?: 2 | 3
-  description?: string
+  description?: string | undefined
   // It replaced what a person waited for, so it is announced.
   alert?: boolean
   action?:

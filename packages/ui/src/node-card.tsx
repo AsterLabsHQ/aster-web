@@ -129,7 +129,7 @@ export function CardHeader({
         className={
           agentHeader
             ? 'flex min-w-0 grow items-center gap-2'
-            : 'flex min-w-0 grow basis-40 items-center gap-2'
+            : 'flex min-w-0 grow basis-56 items-center gap-2'
         }
       >
         <SectionTitle level={level} id={id} target={target}>
@@ -182,10 +182,10 @@ export function NodeCard({
         </p>
       )}
       {blocked !== undefined && (
-        <p className="flex items-center gap-1.5 pb-2 text-caption wrap-anywhere text-muted-foreground">
+        <output className="flex items-center gap-1.5 pb-2 text-caption wrap-anywhere text-muted-foreground">
           <Clock size="sm" />
           {blocked}
-        </p>
+        </output>
       )}
       {children != null && children !== false && (
         <div className="pb-3">{children}</div>

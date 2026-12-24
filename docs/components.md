@@ -387,6 +387,7 @@ type StatusDotProps = { hue: OptionHue }
 ```
 
 - Wraps Base UI Tabs. The variant is read from context by `TabList` and `Tab`. Arrow-key navigation, activation and ids come from Base UI.
+- In a narrow place the section tabs scroll sideways above their line, so the page never gets wider.
 - View variant (page header):
   - list: `flex gap-1`;
   - tab: `h-control-sm rounded-sm px-3 text-body text-muted-foreground hover:bg-accent`;

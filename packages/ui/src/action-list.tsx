@@ -3,6 +3,7 @@ import { Button as BaseButton } from '@base-ui/react/button'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { watchMessages } from './agent-log-size'
+import { SectionTitle } from './block'
 import { RowActionButton } from './controls'
 import { IconFace } from './icon-button'
 import { MenuParts } from './menu'
@@ -44,6 +45,8 @@ export type ActionRow = {
 export type ActionListProps = {
   readonly label: string
   readonly title?: string | undefined
+  // The level of the title in the page.
+  readonly level?: 2 | 3
   readonly rows: readonly ActionRow[]
   readonly empty?: ReactNode
   readonly footer?: ReactNode
@@ -156,7 +159,7 @@ function ActionItem({
               <a
                 href={to.href}
                 onClick={followLink(to, null)}
-                className="rounded-sm hover:underline"
+                className="flex min-h-6 min-w-6 items-center rounded-sm hover:underline"
               >
                 {row.name}
               </a>
@@ -240,6 +243,7 @@ function ActionItem({
 export function ActionList({
   label,
   title,
+  level = 2,
   rows,
   empty,
   footer,
@@ -299,7 +303,7 @@ export function ActionList({
   return (
     <div className="flex flex-col gap-2">
       {title !== undefined && (
-        <h2 className="text-title-sm text-foreground">{title}</h2>
+        <SectionTitle level={level}>{title}</SectionTitle>
       )}
       {body}
       {footer != null && footer !== false && (

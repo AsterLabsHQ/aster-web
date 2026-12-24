@@ -1,8 +1,8 @@
 import { useAnswer } from '@aster/platform'
-import type { FoundItem, LinksApi } from './api'
+import type { FoundItems, LinksApi } from './api'
 
-const nothing: readonly FoundItem[] = []
-const same = (items: readonly FoundItem[]) => items
+const nothing: FoundItems = { items: [], partial: false }
+const same = (found: FoundItems) => found
 
 // Items of one type whose title has the text in it.
 export function useFoundItems(
