@@ -73,7 +73,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Component                                          | Purpose                                                                                   | Status |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                               | done   |
-| `ActionList`                                       | Bordered row list with trailing action, busy/error state and focus recovery on removal    | done   |
+| `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery     | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                         | done   |
 | `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
 | `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                        | done   |
@@ -387,6 +387,7 @@ type StatusDotProps = { hue: OptionHue }
 ```
 
 - Wraps Base UI Tabs. The variant is read from context by `TabList` and `Tab`. Arrow-key navigation, activation and ids come from Base UI.
+- In a narrow place the section tabs scroll sideways above their line, so the page never gets wider.
 - View variant (page header):
   - list: `flex gap-1`;
   - tab: `h-control-sm rounded-sm px-3 text-body text-muted-foreground hover:bg-accent`;

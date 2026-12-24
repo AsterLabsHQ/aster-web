@@ -51,5 +51,8 @@
   "createRecord",
   "globalSearch",
   "listRecentSearchItems",
-  "recordRecentSearchItem"
+  "recordRecentSearchItem",
+  "listRecordLinks",
+  "createLink",
+  "deleteLink"
 ]

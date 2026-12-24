@@ -1,5 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { member as me, modules, projects, spaces, types } from './session'
+import {
+  member as me,
+  modules,
+  projects,
+  relations,
+  spaces,
+  types,
+} from './session'
 
 type RecycledSpace = {
   id: string
@@ -86,7 +93,7 @@ async function serveRecycle(
       await route.fulfill(missing)
       return
     }
-    await route.fulfill({ json: { project, role, types, modules } })
+    await route.fulfill({ json: { project, role, types, modules, relations } })
   })
   await page.route('/open/v1/spaces/*/lifecycle', async (route) => {
     const id = new URL(route.request().url()).pathname.split('/')[4] ?? ''

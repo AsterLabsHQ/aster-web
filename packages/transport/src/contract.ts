@@ -414,6 +414,11 @@ export interface components {
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
     Id: string
+    Link: {
+      relationId: components['schemas']['Id']
+      sourceId: components['schemas']['WorkItemId']
+      targetId: components['schemas']['WorkItemId']
+    }
     Member: {
       id: components['schemas']['Id']
       name: string
@@ -2205,6 +2210,41 @@ export interface components {
       comment?: string
       conclusionId: components['schemas']['Id']
     }
+    RecordLinkItem: {
+      /** @enum {string} */
+      direction: 'outbound' | 'inbound'
+      record: {
+        id: components['schemas']['WorkItemId']
+        revision: components['schemas']['WorkItemRevision']
+        status: components['schemas']['Id']
+        /** @description Status name from the counterpart's pinned workflow when the view includes a status column. */
+        statusLabel?: string
+        title: string
+        typeId: components['schemas']['Id']
+        /** @description Readable populated custom column values keyed by field ID when a view was requested. */
+        values?: Record<string, components['schemas']['FieldValue']>
+      }
+      relationId: components['schemas']['Id']
+      sourceId: components['schemas']['WorkItemId']
+      targetId: components['schemas']['WorkItemId']
+    }
+    RecordLinkPage: {
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['RecordLinkItem'][]
+      nextCursor?: string
+      sourceId?: components['schemas']['Id']
+      /** @description Column definitions projected for the selected source and page. The configured column ID keys both field metadata and record values. */
+      viewColumns?: {
+        field?: {
+          id: components['schemas']['Id']
+          kind: components['schemas']['FieldKind']
+          name: string
+          options?: components['schemas']['FieldOption'][]
+        }
+        /** @enum {string} */
+        kind: 'title' | 'status' | 'type' | 'project' | 'field'
+      }[]
+    }
     /** @description Opaque revision scoped to the caller, the pinned work item and one operation on the current node round. */
     RecordNodeRevision: string
     /**
@@ -3471,6 +3511,71 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createLink: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Link']
+      }
+    }
+    responses: {
+      /** @description The link, which is unique for the relation and pair of records. */
+      201: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Link']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteLink: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        relationId: components['schemas']['Id']
+        sourceId: components['schemas']['WorkItemId']
+        targetId: components['schemas']['WorkItemId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The relationship is absent. Repeated removal returns the same result while authorization is retained. */
+      204: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectMemberCandidates: {
     parameters: {
       query?: never
@@ -3840,6 +3945,43 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordLinks: {
+    parameters: {
+      query?: {
+        /** @description Opaque cursor bound to the current actor, record, direction, relation filter, detail form view when used, and project configuration revision. */
+        cursor?: string
+        direction?: 'both' | 'outbound' | 'inbound'
+        limit?: components['parameters']['RecordPageLimit']
+        relationId?: components['schemas']['Id']
+        /** @description Required with viewId. The selected ordinary source supplies its own relation and direction. */
+        sourceId?: components['schemas']['Id']
+        /** @description A related view in the published detail form. Supply sourceId as well and omit the direct relation and direction. */
+        viewId?: components['schemas']['Id']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Links with a summary of the opposite endpoint. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordLinkPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

@@ -297,6 +297,7 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const otherId = recordId.replace(/.$/, '1')
   const today = new Date().toISOString().slice(0, 10)
   const moment = '2020-03-05T12:00:00Z'
   const notice = {
@@ -479,6 +480,13 @@ try {
       role: 'admin',
       types: [{ id: 'story', name: mark('modules'), isTask: false }],
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+      relations: ['modules', 'shellProjects'].map((name) => ({
+        id: name,
+        name: mark(name),
+        reverseName: mark(name),
+        sourceTypeId: 'story',
+        targetTypeId: 'story',
+      })),
     },
     '/open/v1/projects/test/members': {
       items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
@@ -509,6 +517,18 @@ try {
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
+    [recordPath + '/links']: {
+      configRevision: 1,
+      items: [
+        {
+          relationId: 'modules',
+          sourceId: recordId,
+          targetId: otherId,
+          direction: 'outbound',
+          record: { id: otherId, typeId: 'story', title: mark('modules') },
+        },
+      ],
+    },
   }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
@@ -793,6 +813,19 @@ try {
       .getByRole('button', { name: mark('directoryCopy'), exact: true })
       .waitFor()
     await check('share organization member setup link')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/r/' + recordId)
+    await page.getByRole('tab', { name: mark('linksTab'), exact: true }).click()
+    await page
+      .getByRole('button', { name: mark('linksRemoveOne'), exact: true })
+      .waitFor()
+    await check('links of an item')
+    await page
+      .getByRole('button', { name: mark('linksAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add links')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/settings')

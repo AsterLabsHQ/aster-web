@@ -3,6 +3,7 @@ import { useSpaces, useWorkspace, type Places } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import { useState } from 'react'
 import type { Api } from './composition'
+import { useRecordTabs } from './record-tabs'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
 
@@ -23,6 +24,7 @@ export function WorkDrawer({
   const [records] = useState(() => openRecords(api.server))
   const [search] = useState(() => openSearch(api.server))
   useVisit(search, opened.open ? place : undefined)
+  const tabsOf = useRecordTabs(places, api, place.recordId)
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
   // People also work in the projects of other spaces.
@@ -47,6 +49,7 @@ export function WorkDrawer({
                 name: answer.value.project.name,
                 readOnly: answer.value.role === 'viewer',
                 types: answer.value.types,
+                tabsOf: tabsOf(answer.value),
               },
             }
           : answer

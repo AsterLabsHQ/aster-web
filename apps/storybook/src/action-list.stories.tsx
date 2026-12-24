@@ -141,6 +141,33 @@ function ExternalRemovalDemo() {
   )
 }
 
+function LinksDemo() {
+  const t = useMessages()
+  const [followed, setFollowed] = useState('')
+  return (
+    <Stack className="gap-3">
+      <ActionList
+        title={t('actionListHeading')}
+        label={t('actionListHeading')}
+        rows={(['actionListItemOne', 'actionListItemTwo'] as const).map(
+          (key) => ({
+            id: key,
+            mark: <FolderKanban />,
+            name: t(key),
+            to: {
+              href: '#' + key,
+              onFollow: () => {
+                setFollowed(t(key))
+              },
+            },
+          }),
+        )}
+      />
+      <output>{followed}</output>
+    </Stack>
+  )
+}
+
 const meta: Meta<FormArgs> = {
   title: 'UI/ActionList',
   args: formArgs,
@@ -241,5 +268,20 @@ export const FocusStaysOutside: Story = {
     await userEvent.click(outside)
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
     await expect(outside).toHaveFocus()
+  },
+}
+
+export const Links: Story = {
+  render: (args) => (
+    <FormExample settings={args} width="details">
+      <LinksDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const name = args.locale === 'zh-CN' ? '远航项目' : 'Voyager'
+    await userEvent.click(canvas.getByRole('link', { name }))
+    await expect(canvas.getByRole('status')).toHaveTextContent(name)
+    // Without an action, a row has no button.
+    await expect(canvas.queryByRole('button')).toBeNull()
   },
 }
