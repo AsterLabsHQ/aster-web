@@ -150,13 +150,3 @@ export {
   type InvitationPageProps,
 } from './invitation-page'
 export type { PasswordChange, PasswordRefusal } from './change-password-dialog'
-export {
-  directoryRefusal,
-  type DirectoryApi,
-  type DirectoryMember,
-  type DirectoryRefusal,
-  type SetupLink,
-  type TenantMemberKind,
-  type TenantMemberStatus,
-  type TenantRole,
-} from './data/directory'

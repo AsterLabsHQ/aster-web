@@ -2,8 +2,8 @@ import type { CancellationSignal, Reading } from '@aster/platform'
 
 export type TenantRole = 'member' | 'admin' | 'owner'
 export const tenantRoles: readonly TenantRole[] = ['owner', 'admin', 'member']
-export type TenantMemberKind = 'human' | 'agent'
-export type TenantMemberStatus = 'active' | 'suspended' | 'left'
+type TenantMemberKind = 'human' | 'agent'
+type TenantMemberStatus = 'active' | 'suspended' | 'left'
 
 function statusRank(status: TenantMemberStatus): number {
   if (status === 'active') return 0
@@ -47,6 +47,7 @@ export type DirectoryRefusal =
   | 'gone'
   | 'loginTaken'
   | 'lastOwner'
+  | 'humanOwner'
   | 'lastSpaceAdmin'
   | 'lastProjectAdmin'
   | 'loginRequired'
@@ -71,6 +72,8 @@ export function directoryRefusal(
         return 'loginTaken'
       case 'last_tenant_owner':
         return 'lastOwner'
+      case 'owner_requires_human_member':
+        return 'humanOwner'
       case 'last_space_admin':
         return 'lastSpaceAdmin'
       case 'last_project_admin':

@@ -73,6 +73,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Component                                          | Purpose                                                                                   | Status |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                               | done   |
+| `ActionList`                                       | Bordered row list with trailing action, busy/error state and focus recovery on removal    | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                         | done   |
 | `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
 | `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                        | done   |
@@ -173,7 +174,7 @@ Close in `onConfirm` for an immediate action. When the action takes the opener a
 
 ### FormDialog
 
-Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
+Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Set `tone="destructive"` for a destructive confirmation form. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
 
 A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. When the fields themselves have to load, put a `FormSkeleton` in their place and set `blocked`: the form cannot be sent then, and a person can still close it. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
 

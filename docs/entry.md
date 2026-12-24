@@ -45,7 +45,7 @@ The pages keep their state while they are mounted. Give `InvitationPage` a new `
 - **Invitation link:** `/#password-setup=<token>`, exactly one value and no search. The shell takes the token out of the address before anything else and keeps it in memory. A reload forgets it, so the person opens the link again. Any other fragment leaves the address too, and the page says that the link is wrong.
 - **Signing out** waits for the server. If that fails, the session stays open and the page says so. After a 403, the shell reads the session again, because another tab may have signed in and changed the token.
 
-What the server refuses becomes a reason in `apps/web/src/composition.ts`:
+What the server refuses becomes a reason in `apps/web/src/server/access.ts`:
 
 | Answer                          | Sign-in     | Invitation |
 | ------------------------------- | ----------- | ---------- |

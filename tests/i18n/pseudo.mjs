@@ -414,6 +414,38 @@ try {
       showLateNodes: false,
       revision: 1,
     },
+    '/open/v1/spaces/demo/lifecycle': {
+      id: 'demo',
+      name: mark('brand'),
+      revision: 1,
+    },
+    '/open/v1/spaces/recycle-bin': {
+      items: [
+        {
+          id: 'archived-space',
+          name: mark('brand'),
+          revision: 2,
+          deletedAt: moment,
+        },
+      ],
+    },
+    '/open/v1/projects/test/lifecycle': {
+      id: 'test',
+      spaceId: 'demo',
+      name: mark('shellProjects'),
+      revision: 1,
+    },
+    '/open/v1/projects/recycle-bin': {
+      items: [
+        {
+          id: 'archived-project',
+          spaceId: 'demo',
+          name: mark('shellProjects'),
+          revision: 2,
+          deletedAt: moment,
+        },
+      ],
+    },
     '/open/v1/spaces/demo/workload-timeline:query': {
       members: [
         {
@@ -444,7 +476,7 @@ try {
     },
     '/open/v1/projects/test/workspace': {
       project,
-      role: 'editor',
+      role: 'admin',
       types: [{ id: 'story', name: mark('modules'), isTask: false }],
       modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
     },
@@ -626,6 +658,7 @@ try {
     '/member/': ['/', 'shellSpaces'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/members': ['/members', 'directory'],
+    '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
@@ -762,6 +795,26 @@ try {
     await check('share organization member setup link')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/settings')
+    await page.getByRole('radiogroup').waitFor()
+    await page
+      .getByRole('button', { name: mark('recycleMove'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('recycle space dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test')
+    await page
+      .getByRole('button', { name: mark('recycleMore'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('recycleMove'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('recycle project dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await visit('/')
     await page
       .getByRole('button', { name: mark('spaceNew'), exact: true })

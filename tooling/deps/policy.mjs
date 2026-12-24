@@ -41,6 +41,7 @@ const matrix = {
     '@aster/spaces',
     '@aster/spaces/create',
     '@aster/spaces/members',
+    '@aster/spaces/recycle-bin',
     '@aster/spaces/settings',
     '@aster/platform/browser',
     'react-dom/client',
@@ -134,6 +135,7 @@ const loaders = new Map([
       './members',
       './password',
       './record',
+      './recycle-bin',
       './schedule',
       './search',
       './settings',
@@ -211,7 +213,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|members|password|record|schedule|search|settings|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|members|password|record|recycle-bin|schedule|search|settings|work)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
@@ -229,8 +231,8 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (spec !== posix.normalize(spec)) return 'ARCH-ALIAS'
   if (
     owner === 'web' &&
-    file === 'apps/web/src/composition.ts' &&
-    ['@aster/transport', '@aster/transport/api'].includes(spec)
+    /^apps\/web\/src\/(?:composition|server\/[a-z-]+)\.ts$/.test(file) &&
+    /^@aster\/transport(?:\/[a-z-]+)?$/.test(spec)
   )
     return
   // The pages with work items load later. The rest of the app knows only its types.
@@ -238,7 +240,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
-      (types && file === 'apps/web/src/composition.ts')
+      (types && /^apps\/web\/src\/server\/[a-z-]+\.ts$/.test(file))
       ? undefined
       : 'ARCH-HEAVY'
   if (owner === 'ui') {

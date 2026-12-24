@@ -8,6 +8,7 @@ import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
+import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
 import {
@@ -264,6 +265,7 @@ for (const [name, role, run] of [
   ...memberFlows,
   ...settingsFlows,
   ...directoryFlows,
+  ...recycleFlows,
   ...inboxFlows,
   ...searchFlows,
   ...passwordFlows,

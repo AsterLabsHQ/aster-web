@@ -55,7 +55,7 @@ export function NewItem({
       {opener && (
         <Suspense fallback={null}>
           <NewItemDialog
-            api={api.records}
+            server={api.server}
             projectId={project.id}
             types={[first, ...others]}
             me={me}

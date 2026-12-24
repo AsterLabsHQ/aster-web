@@ -905,6 +905,151 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "delete": {
+        "operationId": "deleteProject",
+        "tags": ["Projects"],
+        "summary": "Move a project to the recycle bin",
+        "description": "Requires current project administrator or home-space administrator permissions. Work items, configuration versions, memberships, and event history are retained.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Revision" },
+            "required": true,
+            "description": "Current lifecycleRevision from the project catalog or revision from the lifecycle operation."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project in the recycle bin, with the new lifecycle revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The lifecycle revision is stale or active cross-project dependencies prevent deletion.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/lifecycle": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectLifecycle",
+        "tags": ["Projects"],
+        "summary": "Read the current lifecycle metadata for a project",
+        "description": "Requires current project or home-space administrator permissions. Returns metadata for both active and deleted projects.",
+        "responses": {
+          "200": {
+            "description": "The lifecycle revision and deletion metadata when deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/recycle-bin": {
+      "get": {
+        "operationId": "listProjectRecycleBin",
+        "tags": ["Projects"],
+        "summary": "List deleted projects the current administrator can restore",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 512 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted projects ordered from newest to oldest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRecycleBinPage"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/recycle-bin/{projectId}:restore": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "restoreProjectFromRecycleBin",
+        "tags": ["Projects"],
+        "summary": "Restore a project from the recycle bin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {
+                  "revision": {
+                    "allOf": [{ "$ref": "#/components/schemas/Revision" }],
+                    "description": "Lifecycle revision from the project recycle bin entry."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The restored project and its new lifecycle revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/members": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -1082,6 +1227,149 @@
             }
           },
           "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/lifecycle": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceLifecycle",
+        "tags": ["Spaces"],
+        "summary": "Read lifecycle metadata for an active or recycled space",
+        "description": "Requires a current space administrator or administrator of the owning tenant.",
+        "responses": {
+          "200": {
+            "description": "The current lifecycle revision and deletion metadata when recycled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}:recycle": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "post": {
+        "operationId": "recycleSpace",
+        "tags": ["Spaces"],
+        "summary": "Move a space to the recycle bin",
+        "description": "Requires a current space administrator or administrator of the owning tenant. The space and its contents are retained for restoration.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecycleSpaceInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recycled space with its new lifecycle revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "Confirmation name or lifecycle revision is stale, or a live dependency crosses the space boundary.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/recycle-bin": {
+      "get": {
+        "operationId": "listSpaceRecycleBin",
+        "tags": ["Spaces"],
+        "summary": "List recycled spaces the caller can administer",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 512 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recycled spaces ordered from newest to oldest.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceRecycleBinPage" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/recycle-bin/{spaceId}:restore": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "post": {
+        "operationId": "restoreSpaceFromRecycleBin",
+        "tags": ["Spaces"],
+        "summary": "Restore a space from the recycle bin",
+        "description": "Restores access through the space. Individual deletion states remain in effect for recycled projects and templates.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {
+                  "revision": {
+                    "allOf": [{ "$ref": "#/components/schemas/Revision" }],
+                    "description": "Lifecycle revision from the space recycle bin entry."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The restored space with its new lifecycle revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceRecycleBinEntry"
+                }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
@@ -3410,6 +3698,32 @@
         "pattern": "^(record:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|node:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[a-zA-Z0-9_.-]{1,128})$",
         "description": "A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node."
       },
+      "ProjectRecycleBinEntry": {
+        "type": "object",
+        "required": ["id", "name", "spaceId", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "deletedAt": { "type": "string", "format": "date-time" },
+          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+        }
+      },
+      "ProjectRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRecycleBinEntry" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
+          }
+        }
+      },
       "ProjectMember": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -3450,6 +3764,48 @@
         "type": "string",
         "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
         "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
+      },
+      "SpaceRecycleBinEntry": {
+        "type": "object",
+        "required": ["id", "name", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "deletedAt": { "type": "string", "format": "date-time" },
+          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+        }
+      },
+      "RecycleSpaceInput": {
+        "type": "object",
+        "required": ["revision", "confirmName"],
+        "properties": {
+          "revision": {
+            "allOf": [{ "$ref": "#/components/schemas/Revision" }],
+            "description": "Current lifecycle revision from the space catalog or lifecycle operation."
+          },
+          "confirmName": {
+            "type": "string",
+            "description": "Exact current space name, entered to confirm recycling.",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpaceRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SpaceRecycleBinEntry" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
+          }
+        }
       },
       "SpaceSettings": {
         "type": "object",

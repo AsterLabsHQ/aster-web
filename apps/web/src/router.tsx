@@ -134,6 +134,13 @@ const directory = createRoute({
   validateSearch: validateEmpty,
   component: Page,
 })
+const recycleBin = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/recycle-bin',
+  validateSearch: validateEmpty,
+  component: Page,
+})
 const space = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -199,6 +206,7 @@ export function createShell(context: Context) {
         index,
         inbox,
         directory,
+        recycleBin,
         space,
         schedule,
         spaceMembers,

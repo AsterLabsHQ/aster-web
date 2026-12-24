@@ -4,7 +4,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./api": "./src/api.ts"
+    "./directory": "./src/directory.ts",
+    "./inbox": "./src/inbox.ts",
+    "./members": "./src/members.ts",
+    "./people": "./src/people.ts",
+    "./places": "./src/places.ts",
+    "./records": "./src/records.ts",
+    "./recycle-bin": "./src/recycle-bin.ts",
+    "./search": "./src/search.ts",
+    "./session": "./src/session.ts",
+    "./settings": "./src/settings.ts",
+    "./unread": "./src/unread.ts",
+    "./workload": "./src/workload.ts"
   },
   "dependencies": {
     "zod": "catalog:"

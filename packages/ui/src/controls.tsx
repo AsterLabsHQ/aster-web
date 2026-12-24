@@ -255,6 +255,45 @@ export function SubmitButton({
   )
 }
 
+// A trailing button inside a list row that keeps focus while busy.
+export function RowActionButton({
+  attach,
+  label,
+  ariaLabel,
+  description,
+  busy,
+  onFocus,
+  onBlur,
+  onClick,
+}: {
+  readonly attach: (element: HTMLButtonElement | null) => void
+  readonly label: string
+  readonly ariaLabel?: string | undefined
+  readonly description?: string | undefined
+  readonly busy: boolean
+  readonly onFocus: () => void
+  readonly onBlur: () => void
+  readonly onClick: () => void
+}) {
+  return (
+    <BaseButton
+      ref={attach}
+      type="button"
+      disabled={busy}
+      focusableWhenDisabled
+      aria-busy={busy || undefined}
+      aria-label={ariaLabel}
+      aria-describedby={description}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onClick={onClick}
+      className={button({ variant: 'secondary', size: 'sm' })}
+    >
+      {label}
+    </BaseButton>
+  )
+}
+
 export function CancelButton({
   children,
   onCancel,

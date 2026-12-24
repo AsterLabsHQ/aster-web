@@ -148,12 +148,19 @@ const closedProps = new Map([
       'Button.icon': ['Check', 'Clipboard'],
     },
   ],
+  [
+    'domains/spaces/src/settings/recycle-space.tsx',
+    { 'FormDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/spaces/src/recycle-bin/project-dialog.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
   ['packages/ui/src/page-form.tsx', { 'DialogAction.variant': ['primary'] }],
   [
     'packages/ui/src/form-dialog.tsx',
     {
       'DialogFrame.size': ['form'],
-      'DialogAction.variant': ['primary'],
       'Skeleton.shape': ['block', 'text'],
       'Skeleton.size': ['md', 'xs'],
     },
@@ -195,7 +202,7 @@ const closedProps = new Map([
   ],
   [
     'packages/ui/src/controls.tsx',
-    { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit'] },
+    { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit', 'button'] },
   ],
   [
     'packages/ui/src/dialog.tsx',
@@ -254,6 +261,12 @@ const closedProps = new Map([
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
   ],
   [
+    'packages/ui/src/action-list.tsx',
+    {
+      'SpinnerArc.size': ['sm'],
+    },
+  ],
+  [
     'packages/ui/src/member-list.tsx',
     {
       'Avatar.size': ['md'],
@@ -297,6 +310,7 @@ const codeNames = new Map([
       '/s/$spaceId/p/$projectId/v/$viewId',
       '/inbox',
       '/members',
+      '/recycle-bin',
     ],
   ],
   [
@@ -310,6 +324,8 @@ const codeNames = new Map([
       '/member/s/$spaceId/schedule',
       '/inbox',
       '/member/inbox',
+      '/recycle-bin',
+      '/member/recycle-bin',
       'inbox',
       'Inbox',
       '/members',

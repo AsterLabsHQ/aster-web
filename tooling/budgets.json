@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 150,
+      "jsKiB": 155,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -65,7 +65,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 120,
+      "jsKiB": 125,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
@@ -87,7 +87,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 50,
+      "jsKiB": 55,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -108,6 +108,13 @@
           "@base-ui/react/radio-group",
           "@base-ui/react/switch"
         ]
+      }
+    },
+    "src/recycle-bin.tsx": {
+      "jsKiB": 30,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     },
     "src/schedule.tsx": {

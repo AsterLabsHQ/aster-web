@@ -40,6 +40,7 @@ type Condition =
   | 'expectedConfigRevision'
   | 'submissionRevision'
   | 'commentRevision'
+  | 'lifecycleRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
@@ -145,7 +146,10 @@ function validate(operation: Operation, input: RequestOptions['body']) {
   for (const field of operation.preconditions) {
     const opaque =
       field === 'submissionRevision' || field === 'workItemRevision'
-    const key = opaque || field === 'commentRevision' ? 'revision' : field
+    const key =
+      opaque || field === 'commentRevision' || field === 'lifecycleRevision'
+        ? 'revision'
+        : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))
       throw new Error('TRANSPORT_PRECONDITION')
     expected.add(key)
@@ -179,11 +183,14 @@ function setGuard(
   if (headers.get(name) !== value) throw new Error(rule)
 }
 
+// Reads the CSRF token of the session that is open now.
+export type Token = () => string | undefined
+
 export function createTransport(
-  registry: ReadonlyMap<string, Operation>,
-  csrf: () => string | undefined,
+  registry: Iterable<readonly [string, Operation]>,
+  token: Token,
 ) {
-  // Freezing a Map does not prevent set/delete. Own an immutable dispatch table.
+  // Own an immutable dispatch table.
   const operations = Object.freeze(
     Object.fromEntries(
       Array.from(
@@ -223,7 +230,7 @@ export function createTransport(
       address(operation.path, params) + search(operation.query, query)
     const payload = validate(operation, body)
     if (operation.csrf)
-      setGuard(headers, 'X-CSRF-Token', csrf(), 'TRANSPORT_CSRF')
+      setGuard(headers, 'X-CSRF-Token', token(), 'TRANSPORT_CSRF')
     if (payload !== undefined) headers.set('Content-Type', 'application/json')
     const timeout = AbortSignal.timeout(operation.timeoutMs)
     const signal = caller ? AbortSignal.any([timeout, caller]) : timeout

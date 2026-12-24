@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
+import { openDirectory } from '../../apps/web/src/server/directory'
+import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
   member as session,
@@ -246,6 +248,7 @@ it('maps organization directory refusals by status and code', async () => {
     [404, 'tenant_member_not_found', 'gone'],
     [409, 'login_taken', 'loginTaken'],
     [409, 'last_tenant_owner', 'lastOwner'],
+    [409, 'owner_requires_human_member', 'humanOwner'],
     [409, 'last_space_admin', 'lastSpaceAdmin'],
     [409, 'last_project_admin', 'lastProjectAdmin'],
     [409, 'member_login_required', 'loginRequired'],
@@ -262,7 +265,7 @@ it('maps organization directory refusals by status and code', async () => {
     })
     await app.session.verify()
     expect(
-      await app.api.directory.setRole('liam', 'admin'),
+      await openDirectory(app.api.server).setRole('liam', 'admin'),
       `${String(status)} ${code}`,
     ).toBe(expected)
     expect(tokens).toEqual([session.csrfToken])
@@ -272,5 +275,66 @@ it('maps organization directory refusals by status and code', async () => {
     'GET tenant/members': () => refuse(403, 'tenant_admin_required'),
   })
   await app.session.verify()
-  expect(await app.api.directory.list(signal)).toBeNull()
+  expect(await openDirectory(app.api.server).list(signal)).toBeNull()
+})
+
+it('maps recycle bin refusals and reads latest lifecycle revision before recycling', async () => {
+  const spaceLifecycle = { id: 'design', name: 'Design', revision: 7 }
+  const projectLifecycle = {
+    id: 'apollo',
+    spaceId: 'design',
+    name: 'Apollo',
+    revision: 9,
+  }
+  const linked = [
+    'space_has_cross_project_plan_dependencies',
+    'space_has_cross_project_date_rules',
+    'space_has_cross_project_date_rule_bindings',
+    'space_has_cross_space_relations',
+    'project_has_cross_project_plan_dependencies',
+    'project_has_cross_project_date_rules',
+    'project_has_cross_project_date_rule_bindings',
+    'project_has_cross_space_relations',
+  ] as const
+
+  for (const [answer, expected] of [
+    [() => refuse(403), 'forbidden'],
+    [() => refuse(404), 'gone'],
+    [() => refuse(409, 'stale_space_lifecycle_revision'), 'stale'],
+    [() => refuse(409, 'stale_project_lifecycle_revision'), 'stale'],
+    [() => refuse(409, 'space_confirmation_mismatch'), 'nameMismatch'],
+    ...linked.map((code) => [() => refuse(409, code), 'linked'] as const),
+    [() => refuse(409, 'space_has_unknown_link'), 'failed'],
+    [() => refuse(409, 'project_has_unknown_link'), 'failed'],
+    [() => refuse(400, 'invalid'), 'failed'],
+    [() => refuse(500), 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'GET spaces/design/lifecycle': () => Response.json(spaceLifecycle),
+      'POST spaces/design:recycle': answer,
+    })
+    await app.session.verify()
+    expect(
+      await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+    ).toBe(expected)
+  }
+
+  // Lifecycle revision is fetched before recycling both spaces and projects.
+  const recycledSpace = { ...spaceLifecycle, revision: 8 }
+  const recycledProject = { ...projectLifecycle, revision: 10 }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET spaces/design/lifecycle': () => Response.json(spaceLifecycle),
+    'POST spaces/design:recycle': () => Response.json(recycledSpace),
+    'GET projects/apollo/lifecycle': () => Response.json(projectLifecycle),
+    'DELETE projects/apollo?revision=9': () => Response.json(recycledProject),
+  })
+  await app.session.verify()
+  expect(
+    await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+  ).toEqual(recycledSpace)
+  expect(await openRecycleBin(app.api.server).recycleProject('apollo')).toEqual(
+    recycledProject,
+  )
 })

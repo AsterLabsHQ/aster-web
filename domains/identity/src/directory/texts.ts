@@ -38,6 +38,8 @@ export function refusalText(t: Translate, refusal: DirectoryRefusal): string {
       return t('directoryLoginTaken')
     case 'lastOwner':
       return t('directoryLastOwner')
+    case 'humanOwner':
+      return t('directoryHumanOwner')
     case 'lastSpaceAdmin':
       return t('directoryLastSpaceAdmin')
     case 'lastProjectAdmin':

@@ -306,3 +306,78 @@ export const FieldsLoading: StoryObj<typeof meta> = {
     await popupGone(canvas)
   },
 }
+
+function DestructiveDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [tried, setTried] = useState(false)
+  const [focus, setFocus] = useState<object>()
+  const expected = t('actionListItemOne')
+  const mismatch = typed !== expected
+  return (
+    <>
+      <Button
+        variant="destructive"
+        onClick={() => {
+          setTyped('')
+          setTried(false)
+          setFocus(undefined)
+          setOpen(true)
+        }}
+      >
+        {t('formDestructiveTrigger')}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('formDestructiveTitle')}
+        description={t('formDestructiveDetail')}
+        submitLabel={t('formDestructiveTrigger')}
+        cancelLabel={t('confirmDraft')}
+        tone="destructive"
+        onSubmit={() => {
+          setTried(true)
+          if (mismatch) setFocus({})
+          else setOpen(false)
+        }}
+      >
+        <Input
+          label={t('placeName')}
+          value={typed}
+          onChange={setTyped}
+          error={tried && mismatch ? t('formDestructiveMismatch') : undefined}
+          focusRequest={focus}
+        />
+      </FormDialog>
+    </>
+  )
+}
+
+export const Destructive: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <DestructiveDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole('button', { name: 'Move to recycle bin' })
+    await userEvent.click(trigger)
+    const dialog = within(await canvas.findByRole('dialog'))
+    const field = dialog.getByRole('textbox', { name: 'Name' })
+    await waitFor(async () => {
+      await expect(field).toHaveFocus()
+    })
+    const submit = dialog.getByRole('button', { name: 'Move to recycle bin' })
+    await userEvent.type(field, 'Wrong')
+    await userEvent.click(submit)
+    await expect(field).toBeInvalid()
+    await expect(field).toHaveFocus()
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Apollo{Enter}')
+    await popupGone(canvas)
+    await waitFor(async () => {
+      await expect(trigger).toHaveFocus()
+    })
+  },
+}

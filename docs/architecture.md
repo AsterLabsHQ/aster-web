@@ -6,7 +6,7 @@ Aster Web is one client-side application built from reviewed first-party package
 
 | Location                          | Responsibility                                                                                                                                               | Allowed application dependencies                                                                                       |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| apps/web                          | Bootstrap, router, failure boundaries and composition                                                                                                        | Domain entry points, platform, UI and i18n. Only the composition root wires transport.                                 |
+| apps/web                          | Bootstrap, router, failure boundaries and composition                                                                                                        | Domain entry points, platform, UI and i18n. Only the composition root and `server/` wire transport.                    |
 | apps/storybook                    | Interactive component examples                                                                                                                               | UI, i18n, grid, timeline, board, node-flow, view-query, markdown, editor, identity and work-items                      |
 | packages/grid, packages/timeline  | Reserved virtualized renderers                                                                                                                               | UI, tokens, React and TanStack Virtual. Grid uses Table. Timeline may compose grid.                                    |
 | packages/node-flow                | Layout and selection for one item in the [workflow graph](node-flow.md)                                                                                      | UI, tokens and React                                                                                                   |
@@ -26,6 +26,10 @@ Aster Web is one client-side application built from reviewed first-party package
 | tooling and tests                 | Policy checks and test harnesses                                                                                                                             | Kept outside production bundles                                                                                        |
 
 Each implementation has a TypeScript project and a public package entry. Tests and Node configuration have their own projects. Introduce a separate Worker project when adding the first Worker. Package exports define the public surface. No path aliases into other packages are allowed. Domains communicate through capabilities injected by the shell.
+
+## Calls to the server
+
+`@aster/transport` has one entry for each part of the app, such as `@aster/transport/members`. It lists the operations of that part and checks their answers. `apps/web/src/server/` has a file next to each: it turns refusals into the reasons that a domain knows, and watches the session. The composition root opens only what the frame needs, which is the session, the places and the number of unread messages. A page that loads on demand opens its own calls, so a new page adds nothing to the first load.
 
 ## Reads, writes and identity
 

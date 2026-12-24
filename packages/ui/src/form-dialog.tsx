@@ -15,7 +15,9 @@ export type FormDialogProps = {
   // The fields. The first one gets the focus.
   readonly children: ReactNode
   readonly submitLabel: string
+  // Without it the form has one button, which closes it.
   readonly cancelLabel?: string | undefined
+  readonly tone?: 'primary' | 'destructive'
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
@@ -36,6 +38,7 @@ export function FormDialog({
   children,
   submitLabel,
   cancelLabel,
+  tone = 'primary',
   onSubmit,
   pending,
   blocked = false,
@@ -96,7 +99,7 @@ export function FormDialog({
             <DialogAction
               submit
               target={confirm}
-              variant="primary"
+              variant={tone}
               label={submitLabel}
               disabled={busy || blocked}
               pending={pending}
