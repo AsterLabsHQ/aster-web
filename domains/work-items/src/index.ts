@@ -10,12 +10,14 @@ export {
   type OpenedWork,
   type PeopleSchedulePageProps,
 } from './people/page'
+export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
 export type {
   RecordComment,
   RecordDetail,
   RecordRefusal,
   RecordsApi,
+  RecordType,
 } from './record/api'
 export { useViewLabels } from './view-labels'
 export { useReorderLabels } from './reorder-labels'

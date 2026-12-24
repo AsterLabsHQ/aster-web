@@ -31,6 +31,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { Look } from './look'
+import { NewItem } from './new-item'
 import { part } from './part'
 import { errorMessage } from './policy'
 import { usePageTitle } from './title'
@@ -301,7 +302,20 @@ export function Page(): ReactNode {
   return projectId === undefined ? (
     <SpacePage places={places} spaceId={spaceId} />
   ) : (
-    <ProjectPage places={places} spaceId={spaceId} projectId={projectId} />
+    <ProjectPage
+      places={places}
+      spaceId={spaceId}
+      projectId={projectId}
+      actions={(workspace) => (
+        <NewItem
+          key={projectId}
+          places={places}
+          api={api}
+          me={me}
+          workspace={workspace}
+        />
+      )}
+    />
   )
 }
 

@@ -138,7 +138,13 @@ function createSpacesApi(
   }
 }
 
-const incomplete = new Set(['required_field', 'transition_required_field'])
+const incomplete = new Set([
+  'required_field',
+  'transition_required_field',
+  'create_form_required_field',
+  'create_form_required_role',
+  'business_line_required',
+])
 function recordRefusal(error: unknown): RecordRefusal {
   if (!(error instanceof HttpError))
     // The contract does not allow it, so it was not even sent.
@@ -172,6 +178,18 @@ function createRecordsApi(
     }
   }
   return {
+    members: (projectId, signal) => guard(api.listMembers(projectId, signal)),
+    readCreateForm: (projectId, typeId, signal) =>
+      guard(api.readCreateForm({ projectId, typeId }, signal)),
+    create: (projectId, key, { typeId, configRevision, title, change }) =>
+      settled(
+        api.createRecord(projectId, key, {
+          typeId,
+          expectedConfigRevision: configRevision,
+          title,
+          ...change,
+        }),
+      ),
     read: (place, signal) =>
       orNull(
         guard(

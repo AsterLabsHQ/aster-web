@@ -200,6 +200,49 @@ const record: z.ZodMiniType<
   revision: recordRevision,
 })
 const recordForm = z.object({ typeId: id, fields: z.array(formField) })
+// The form of an item that does not exist yet.
+const requiredWhen = z.exactOptional(
+  z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
+)
+const createForm: z.ZodMiniType<
+  Pick<Schemas['RecordForm'], 'configRevision' | 'conditionValues'> & {
+    fields: (FormField & {
+      readOnly: boolean
+      defaultValue?: Schemas['FieldValue']
+      requiredWhen?: Schemas['ProjectFormCondition']
+    })[]
+    crossSpaceFields?: Pick<
+      Schemas['RecordCrossSpaceField'],
+      'name' | 'required'
+    >[]
+    businessLine?: Pick<
+      Schemas['RecordBusinessLineCreateForm'],
+      'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
+    >
+  }
+> = z.object({
+  configRevision: z.int().check(z.positive()),
+  conditionValues: z.exactOptional(
+    z.record(id, z.union([z.boolean(), z.string()])),
+  ),
+  fields: z.array(
+    z.extend(field, {
+      readOnly: z.boolean(),
+      defaultValue: z.exactOptional(fieldValue),
+      requiredWhen,
+    }),
+  ),
+  crossSpaceFields: z.exactOptional(
+    z.array(z.object({ name: z.string(), required: z.boolean() })),
+  ),
+  businessLine: z.exactOptional(
+    z.object({
+      createMode: z.enum(['optional', 'required', 'hidden']),
+      defaultBusinessLineId: z.exactOptional(id),
+      requiredWhen,
+    }),
+  ),
+})
 const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
   id: z.uuid(),
   recordId,
@@ -320,6 +363,14 @@ const workloadQuery: z.ZodMiniType<
   cursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 
+const schedule = z.strictObject({
+  startDate: z.exactOptional(z.iso.date()),
+  dueDate: z.exactOptional(z.iso.date()),
+  estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
+})
+const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
+const changedValues = z.record(id, z.nullable(fieldValue))
+const owners = z.array(id).check(z.maxLength(50))
 const recordChange: z.ZodMiniType<
   Pick<
     Body<'updateRecord'>,
@@ -333,18 +384,30 @@ const recordChange: z.ZodMiniType<
   >
 > = z.strictObject({
   revision: recordRevision,
-  title: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  title: z.exactOptional(changedTitle),
   status: z.exactOptional(id),
-  values: z.exactOptional(z.record(id, z.nullable(fieldValue))),
-  transitionValues: z.exactOptional(z.record(id, z.nullable(fieldValue))),
-  schedule: z.exactOptional(
-    z.strictObject({
-      startDate: z.exactOptional(z.iso.date()),
-      dueDate: z.exactOptional(z.iso.date()),
-      estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
-    }),
-  ),
-  assigneeIds: z.exactOptional(z.array(id).check(z.maxLength(50))),
+  values: z.exactOptional(changedValues),
+  transitionValues: z.exactOptional(changedValues),
+  schedule: z.exactOptional(schedule),
+  assigneeIds: z.exactOptional(owners),
+})
+const newRecord: z.ZodMiniType<
+  Pick<
+    Body<'createRecord'>,
+    | 'typeId'
+    | 'expectedConfigRevision'
+    | 'title'
+    | 'values'
+    | 'schedule'
+    | 'assigneeIds'
+  >
+> = z.strictObject({
+  typeId: id,
+  expectedConfigRevision: z.int().check(z.positive()),
+  title: changedTitle,
+  values: z.exactOptional(changedValues),
+  schedule: z.exactOptional(schedule),
+  assigneeIds: z.exactOptional(owners),
 })
 const commentText = {
   body: z.string().check(z.trim(), z.minLength(1)),
@@ -477,6 +540,20 @@ const registry = new Map<keyof operations, Operation>([
   ['getRecord', read(recordPath)],
   ['getRecordDetailForm', read(recordPath + '/detail-form')],
   [
+    'getCreateRecordForm',
+    read('/open/v1/projects/{projectId}/record-types/{typeId}/create-form'),
+  ],
+  [
+    'createRecord',
+    {
+      ...send('POST', '/open/v1/projects/{projectId}/records', newRecord),
+      statuses: [201],
+      idempotency: true,
+      preconditions: ['expectedConfigRevision'],
+      conflicts: { stale_config_revision: 'diff' },
+    },
+  ],
+  [
     'updateRecord',
     {
       ...send('PATCH', recordPath, recordChange),
@@ -597,6 +674,25 @@ export function createApi() {
     readRecordForm: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecordDetailForm', { params, signal })
       return recordForm.parse(value)
+    },
+    readCreateForm: async (
+      params: { projectId: string; typeId: string },
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('getCreateRecordForm', { params, signal })
+      return createForm.parse(value)
+    },
+    createRecord: async (
+      projectId: string,
+      idempotencyKey: string,
+      body: z.input<typeof newRecord>,
+    ) => {
+      const { value } = await request('createRecord', {
+        params: { projectId },
+        idempotencyKey,
+        body,
+      })
+      return record.parse(value)
     },
     changeRecord: async (
       params: RecordParams,

@@ -36,6 +36,8 @@ export type WorkItemFieldType =
       readonly kind: 'text'
       // `formatted` holds Markdown.
       readonly format: 'line' | 'paragraphs' | 'formatted' | 'link'
+      // How many characters fit.
+      readonly most?: number | undefined
     }
   | { readonly kind: 'number'; readonly unit?: 'hours' | 'percent' | undefined }
   | {
@@ -47,7 +49,8 @@ export type WorkItemFieldType =
   | { readonly kind: 'tags' }
   | { readonly kind: 'person'; readonly multiple: boolean }
   | { readonly kind: 'date' }
-  | { readonly kind: 'dateRange' }
+  // `open`: one of the two days is enough.
+  | { readonly kind: 'dateRange'; readonly open?: boolean | undefined }
   | { readonly kind: 'flag' }
 
 export type WorkItemField = {
