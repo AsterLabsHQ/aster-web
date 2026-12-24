@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createApi } from '@aster/transport/api'
+import { connectInbox } from '@aster/transport/inbox'
+import { connectMembers } from '@aster/transport/members'
+import { connectPeople } from '@aster/transport/people'
+import { connectPlaces } from '@aster/transport/places'
+import { connectRecords } from '@aster/transport/records'
+import { connectRecycleBin } from '@aster/transport/recycle-bin'
+import { connectSearch } from '@aster/transport/search'
+import { connectSession } from '@aster/transport/session'
+import { connectSettings } from '@aster/transport/settings'
+import { connectUnread } from '@aster/transport/unread'
+import { connectWorkload } from '@aster/transport/workload'
 import {
   invitation,
   member as session,
@@ -242,6 +252,25 @@ function serve() {
     )
   })
   return seen
+}
+
+// The calls of every part of the app, with the token of one session.
+function createApi() {
+  const session = connectSession()
+  const { token } = session
+  return {
+    ...session,
+    ...connectInbox(token),
+    ...connectMembers(token),
+    ...connectPeople(token),
+    ...connectPlaces(token),
+    ...connectRecords(token),
+    ...connectRecycleBin(token),
+    ...connectSearch(token),
+    ...connectSettings(token),
+    ...connectUnread(token),
+    ...connectWorkload(token),
+  }
 }
 
 it('sends every listed operation as the contract describes it', async () => {

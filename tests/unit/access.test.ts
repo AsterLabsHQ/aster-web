@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
+import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
   member as session,
@@ -275,9 +276,9 @@ it('maps recycle bin refusals and reads latest lifecycle revision before recycli
       'POST spaces/design:recycle': answer,
     })
     await app.session.verify()
-    expect(await app.api.recycleBin.recycleSpace('design', 'Design')).toBe(
-      expected,
-    )
+    expect(
+      await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+    ).toBe(expected)
   }
 
   // Lifecycle revision is fetched before recycling both spaces and projects.
@@ -291,10 +292,10 @@ it('maps recycle bin refusals and reads latest lifecycle revision before recycli
     'DELETE projects/apollo?revision=9': () => Response.json(recycledProject),
   })
   await app.session.verify()
-  expect(await app.api.recycleBin.recycleSpace('design', 'Design')).toEqual(
-    recycledSpace,
-  )
-  expect(await app.api.recycleBin.recycleProject('apollo')).toEqual(
+  expect(
+    await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+  ).toEqual(recycledSpace)
+  expect(await openRecycleBin(app.api.server).recycleProject('apollo')).toEqual(
     recycledProject,
   )
 })

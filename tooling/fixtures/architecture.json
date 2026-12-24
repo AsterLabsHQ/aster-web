@@ -295,11 +295,11 @@
   "apps/web/src/record.tsx": {
     "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import \"@aster/board\""
   },
-  "apps/web/src/composition.ts": {
+  "apps/web/src/server/records.ts": {
     "ARCH-HEAVY import type {A} from \"@aster/work-items\"": "^import {A} from \"@aster/work-items\""
   },
   "apps/web/src/entry.tsx": {
-    "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/api\""
+    "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/session\""
   },
   "apps/web/src/router.tsx": {
     "ARCH-HEAVY import \"@aster/ui\"": [

@@ -76,3 +76,5 @@ export type InboxApi = {
   // `false`: the server did not take it.
   readonly readMany: (seen: readonly Seen[]) => Promise<boolean>
 }
+// What the way to the inbox needs.
+export type UnreadApi = Pick<InboxApi, 'countUnread'>

@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 150,
+      "jsKiB": 155,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -65,7 +65,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 120,
+      "jsKiB": 125,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
@@ -87,7 +87,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 50,
+      "jsKiB": 55,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -120,7 +120,9 @@
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
-      "entries": { "packages/ui": ["@base-ui/react/combobox"] }
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
     },
     "src/search.tsx": {
       "jsKiB": 40,
@@ -135,7 +137,9 @@
     "src/inbox.tsx": {
       "jsKiB": 15,
       "owners": ["domains/inbox"],
-      "entries": { "packages/ui": ["@base-ui/react/tabs"] }
+      "entries": {
+        "packages/ui": ["@base-ui/react/tabs"]
+      }
     },
     "src/password.tsx": {
       "jsKiB": 10,

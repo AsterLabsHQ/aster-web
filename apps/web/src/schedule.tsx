@@ -1,6 +1,7 @@
 import { PeopleSchedulePage } from '@aster/work-items'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { part } from './part'
+import { openWorkload } from './server/workload'
 import type { Surroundings } from './work'
 
 // The chart needs no reader of Markdown, so the item loads by itself.
@@ -23,9 +24,10 @@ export function ScheduleRoute({
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
   }, [])
+  const [workload] = useState(() => openWorkload(api.server))
   return (
     <PeopleSchedulePage
-      api={api.workload}
+      api={workload}
       spaceId={spaceId}
       sidebarButton={places.sidebarButton}
       onTitle={places.onTitle}

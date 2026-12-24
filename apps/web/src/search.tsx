@@ -1,6 +1,8 @@
 import { GlobalSearch, type GlobalSearchProps } from '@aster/search'
 import { useAllProjects, type Places } from '@aster/spaces'
+import { useState } from 'react'
 import type { Api } from './composition'
+import { openSearch } from './server/search'
 
 export function SearchPart({
   places,
@@ -13,6 +15,7 @@ export function SearchPart({
   places: Places
   api: Api
 } & Pick<GlobalSearchProps, 'open' | 'onClose' | 'returnFocus' | 'page'>) {
+  const [search] = useState(() => openSearch(api.server))
   const projects = useAllProjects(places.api)
   return (
     <GlobalSearch
@@ -20,7 +23,7 @@ export function SearchPart({
       onClose={onClose}
       returnFocus={returnFocus}
       page={page}
-      api={api.search}
+      api={search}
       projectName={(projectId) =>
         projects.state === 'ready'
           ? projects.value.find(({ id }) => id === projectId)?.name

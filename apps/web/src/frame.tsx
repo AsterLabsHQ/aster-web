@@ -342,12 +342,12 @@ function Account({
 
 // The entry of the inbox in the rail, with how many messages wait.
 function useInboxItem(
-  { inbox: api }: Api,
+  { unread }: Api,
   to: NavTarget,
   current: boolean,
 ): RailItem {
   const t = useMessages()
-  const count = useUnread(api) ?? 0
+  const count = useUnread(unread) ?? 0
   return {
     ...to,
     id: 'inbox',

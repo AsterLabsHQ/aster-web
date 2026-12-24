@@ -229,8 +229,8 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (spec !== posix.normalize(spec)) return 'ARCH-ALIAS'
   if (
     owner === 'web' &&
-    file === 'apps/web/src/composition.ts' &&
-    ['@aster/transport', '@aster/transport/api'].includes(spec)
+    /^apps\/web\/src\/(?:composition|server\/[a-z-]+)\.ts$/.test(file) &&
+    /^@aster\/transport(?:\/[a-z-]+)?$/.test(spec)
   )
     return
   // The pages with work items load later. The rest of the app knows only its types.
@@ -238,7 +238,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
-      (types && file === 'apps/web/src/composition.ts')
+      (types && /^apps\/web\/src\/server\/[a-z-]+\.ts$/.test(file))
       ? undefined
       : 'ARCH-HEAVY'
   if (owner === 'ui') {
