@@ -17,8 +17,15 @@ test('production shell requests only its closure', async ({
   const runtime = absolute('runtime-config.json')
   const session = absolute('open/v1/auth/session')
   const spaces = absolute('open/v1/spaces')
+  const unread = absolute('open/v1/me/notifications/unread-count')
   const early = new Set(['/', runtime, ...initial].map(absolute))
-  const ready = new Set([...early, session, spaces, ...deferred.map(absolute)])
+  const ready = new Set([
+    ...early,
+    session,
+    spaces,
+    unread,
+    ...deferred.map(absolute),
+  ])
   const requests = new Map<string, number>()
   const pendingEarly = new Set(early)
   let earlyDone: () => void = () => {
@@ -30,7 +37,7 @@ test('production shell requests only its closure', async ({
   const resource = (url: string) =>
     url === absolute('/')
       ? 'document'
-      : [runtime, session, spaces].includes(url)
+      : [runtime, session, spaces, unread].includes(url)
         ? 'fetch'
         : url.endsWith('.css')
           ? 'stylesheet'
