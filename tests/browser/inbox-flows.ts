@@ -146,9 +146,14 @@ async function overlaps(page: Page) {
 async function leaves(page: Page) {
   const state = await open(page)
   await expect(rows(page)).toHaveCount(messages.length)
+  const counted = page.waitForResponse((response) =>
+    response.url().endsWith('/unread-count'),
+  )
   await button(row(page, mentioned), 'Mark as read').click()
   await expect(entry(page)).toHaveAccessibleName('Inbox 2 unread')
-  await expect.poll(() => state.marked.length).toBe(1)
+  // A request that is on its way would run out of time with the clock below.
+  await counted
+  expect(state.marked).toHaveLength(1)
   // As many as before, and still something new.
   state.messages = [mention(1), ...state.messages]
   await page.clock.runFor(61_000)

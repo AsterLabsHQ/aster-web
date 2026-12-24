@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n'
-import { useAnswer, useRefresh } from '@aster/platform'
+import { useAnswer, useOnScreen, useRefresh } from '@aster/platform'
 import {
   EmptyState,
   FormDialog,
@@ -25,20 +25,21 @@ export function AddMembersDialog<Some extends Role>({
   group,
   open,
   onClose,
+  onClosed,
   returnFocus,
 }: {
   readonly group: Group<Some>
-  readonly open: boolean
   readonly onClose: () => void
-} & Pick<FormDialogProps, 'returnFocus'>) {
+} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
   const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
   const candidates = useAnswer({
     ...candidatesReading(group),
     select: (people) =>
       people.map(({ id, name }) => toChosen({ id, label: name })),
   })
-  const [people, setPeople] = useState<readonly Chosen[]>([])
+  const [chosen, setChosen] = useState<readonly Chosen[]>([])
   const [role, setRole] = useState(group.roles.usual)
   const [pending, setPending] = useState(false)
   // Why the form was not sent, or how far it came.
@@ -47,20 +48,26 @@ export function AddMembersDialog<Some extends Role>({
     readonly form?: string
     readonly focus?: object
   }>({})
+  // Somebody else can add or remove a person while the form is open.
+  const people =
+    candidates.state === 'ready'
+      ? chosen.filter(({ id }) => candidates.value.some((one) => one.id === id))
+      : chosen
   async function add() {
     setPending(true)
     // One after the other: those who are in stay in, also when the next one fails.
     for (const [index, { id, label }] of people.entries()) {
+      if (!isOnScreen()) return
       const result = await group.api.set(group.id, id, role)
       if (typeof result === 'string') {
-        setPeople(people.slice(index))
+        setChosen(people.slice(index))
         setProblem({
           form: t('memberNotAdded', {
             name: label,
             reason: refusalText(t, result),
           }),
         })
-        if (index > 0) await refresh()
+        await refresh()
         setPending(false)
         return
       }
@@ -78,6 +85,7 @@ export function AddMembersDialog<Some extends Role>({
     <FormDialog
       open={open}
       onOpenChange={onClose}
+      onClosed={onClosed}
       returnFocus={returnFocus}
       title={t('membersAdd')}
       description={t('membersAddTo', { name: group.name })}
@@ -121,7 +129,7 @@ export function AddMembersDialog<Some extends Role>({
             value={people}
             onValueChange={(next) => {
               setProblem({})
-              setPeople(next.map(toChosen))
+              setChosen(next.map(toChosen))
             }}
             error={problem.field}
             focusRequest={problem.focus}

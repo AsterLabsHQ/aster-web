@@ -1,6 +1,13 @@
 import { ChevronDown, CircleAlert } from '@aster/ui/icons'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Avatar } from './avatar'
 import { IconButtonControl } from './icon-button'
 import { MenuParts, MenuRadioGroup, MenuRadioItem } from './menu'
@@ -19,6 +26,8 @@ export type MemberRow<Role extends string> = {
 export type MemberListProps<Role extends string> = {
   readonly label: string
   readonly members: readonly MemberRow<Role>[]
+  // Stands here when there is nobody to show.
+  readonly empty: ReactNode
   readonly roles: readonly {
     readonly value: Role
     readonly label: string
@@ -39,18 +48,20 @@ const frame =
 
 type FocusedRow = { readonly id: string; readonly index: number }
 
-// Move focus to the neighbor's remove button (or the list) when a focused row disappears.
+// Moves the focus on when the row that holds it goes, or cannot be changed any more.
 function useMemberFocus<Role extends string>(
   members: readonly MemberRow<Role>[],
+  editable: boolean,
 ) {
   const list = useRef<HTMLUListElement>(null)
+  const nobody = useRef<HTMLElement>(null)
   const [buttons] = useState(() => new Map<string, HTMLButtonElement>())
   const [focused, setFocused] = useState<FocusedRow | null>(null)
   const [lost, setLost] = useState<{ readonly index: number } | null>(null)
   const current =
-    focused === null
-      ? -1
-      : members.findIndex((member) => member.id === focused.id)
+    focused !== null && editable
+      ? members.findIndex((member) => member.id === focused.id)
+      : -1
   if (focused !== null && current !== focused.index) {
     setFocused(current >= 0 ? { id: focused.id, index: current } : null)
     if (current < 0) setLost({ index: focused.index })
@@ -58,12 +69,12 @@ function useMemberFocus<Role extends string>(
   const restore = useEffectEvent((index: number) => {
     const next = members.at(Math.min(index, members.length - 1))
     const target = next === undefined ? undefined : buttons.get(next.id)
-    ;(target ?? list.current)?.focus({ preventScroll: true })
+    ;(target ?? list.current ?? nobody.current)?.focus({ preventScroll: true })
   })
   useLayoutEffect(() => {
     if (lost !== null) restore(lost.index)
   }, [lost])
-  return { list, buttons, setFocused }
+  return { list, nobody, buttons, setFocused }
 }
 
 function MemberItem<Role extends string>({
@@ -221,10 +232,25 @@ function MemberItem<Role extends string>({
 export function MemberList<Role extends string>({
   label,
   members,
+  empty,
   roles,
   edit,
 }: MemberListProps<Role>) {
-  const { list, buttons, setFocused } = useMemberFocus(members)
+  const { list, nobody, buttons, setFocused } = useMemberFocus(
+    members,
+    edit !== undefined,
+  )
+  if (members.length === 0)
+    return (
+      <section
+        ref={nobody}
+        tabIndex={-1}
+        aria-label={label}
+        className="focus-visible:-outline-offset-2"
+      >
+        {empty}
+      </section>
+    )
 
   return (
     <ul

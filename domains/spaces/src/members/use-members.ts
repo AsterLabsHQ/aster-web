@@ -1,5 +1,11 @@
 import { useMessages } from '@aster/i18n'
-import { useAnswer, useKept, useRefresh } from '@aster/platform'
+import {
+  useAnswer,
+  useKept,
+  useOnScreen,
+  useQueue,
+  useRefresh,
+} from '@aster/platform'
 import { useState } from 'react'
 import { membersReading, type Group, type MemberRefusal } from '../data/members'
 import { refusalText, type Role } from './texts'
@@ -17,6 +23,9 @@ export function useMembers<Some extends Role>(group: Group<Some>) {
   const reading = membersReading(group)
   const kept = useKept(reading)
   const refresh = useRefresh()
+  const isOnScreen = useOnScreen()
+  // One after the other. The answer to an earlier change must not hide a later one.
+  const enqueue = useQueue()
   const [notes, setNotes] = useState<ReadonlyMap<string, Note<Some>>>(new Map())
   const answer = useAnswer({
     ...reading,
@@ -33,33 +42,39 @@ export function useMembers<Some extends Role>(group: Group<Some>) {
   return {
     answer,
     noteOf: (id: string) => notes.get(id) ?? {},
-    change: async (id: string, role: Some) => {
+    change: (id: string, role: Some) => {
       note(id, { role, pending: t('memberSaving') })
-      const result = await group.api.set(group.id, id, role)
-      if (typeof result === 'string') {
-        await refuse(id, result)
-        return
-      }
-      kept.change((members) =>
-        members.map((member) => (member.id === id ? result : member)),
-      )
-      note(id, {})
-      // Rights decide what every other answer holds.
-      await refresh()
+      void enqueue(async () => {
+        const result = await group.api.set(group.id, id, role)
+        if (typeof result === 'string') {
+          await refuse(id, result)
+          return
+        }
+        kept.change((members) =>
+          members.map((member) => (member.id === id ? result : member)),
+        )
+        // Rights decide what every other answer holds, and what this page offers.
+        await refresh()
+        note(id, {})
+      })
     },
-    remove: async (id: string, onGone?: () => void) => {
+    remove: (id: string, onGone?: () => void) => {
       note(id, { pending: t('memberRemoving') })
-      const refusal = await group.api.remove(group.id, id)
-      if (refusal) {
-        await refuse(id, refusal)
-        return
-      }
-      onGone?.()
-      kept.change((members) => members.filter((member) => member.id !== id))
-      await refresh()
-      // Only the direct membership is gone. A department can hold another one.
-      const stays = kept.get()?.some((member) => member.id === id) === true
-      note(id, stays ? { error: t('memberStays') } : {})
+      void enqueue(async () => {
+        const refusal = await group.api.remove(group.id, id)
+        if (refusal) {
+          await refuse(id, refusal)
+          return
+        }
+        // Only the direct membership is gone. A department can hold another one.
+        const members = await kept.read()
+        const stays = members?.some((member) => member.id === id) === true
+        note(id, stays ? { error: t('memberStays') } : {})
+        if (!members)
+          kept.change((all) => all.filter((member) => member.id !== id))
+        if (!stays && isOnScreen()) onGone?.()
+        await refresh()
+      })
     },
   }
 }
