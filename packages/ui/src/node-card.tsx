@@ -37,9 +37,9 @@ export type NodeOwnersProps = {
   readonly owners: readonly {
     readonly id: string
     readonly person: GridPerson
-    readonly confirmed?: string
+    readonly confirmed?: string | undefined
   }[]
-  readonly progress?: string
+  readonly progress?: string | undefined
   readonly emptyText: string
 }
 

@@ -517,6 +517,40 @@ try {
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
+    [recordPath + '/node-flow']: {
+      nodeFlow: {
+        nodes: ['plan', 'build'].map((id) => ({
+          id,
+          name: mark('modules'),
+          completion: 'all',
+          conclusion: {
+            options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
+          },
+        })),
+        edges: [{ from: 'plan', to: 'build' }],
+      },
+      forms: {},
+      nodes: [
+        {
+          nodeId: 'plan',
+          attempt: 1,
+          state: 'completed',
+          confirmedMemberIds: ['maya'],
+          assigneeIds: ['maya'],
+        },
+        {
+          nodeId: 'build',
+          attempt: 1,
+          state: 'active',
+          confirmedMemberIds: [],
+          assigneeIds: ['maya'],
+          submissionRevision: '1'.repeat(64),
+          canSubmit: true,
+          returnTargetNodeIds: ['plan'],
+        },
+      ],
+      attempts: [],
+    },
     [recordPath + '/links']: {
       configRevision: 1,
       items: [

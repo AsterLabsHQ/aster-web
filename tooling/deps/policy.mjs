@@ -44,6 +44,7 @@ const matrix = {
     '@aster/spaces/recycle-bin',
     '@aster/spaces/settings',
     '@aster/work-items/links',
+    '@aster/work-items/nodes',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
@@ -145,7 +146,7 @@ const loaders = new Map([
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
-  ['apps/web/src/record-tabs.tsx', ['./links']],
+  ['apps/web/src/record-parts.tsx', ['./links', './nodes']],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   ['packages/i18n/src/index.ts', ['./en.json', './zh-CN.json']],
@@ -215,7 +216,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|members|password|record|recycle-bin|schedule|search|settings|work)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|links|members|nodes|password|record|recycle-bin|schedule|search|settings|work)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
@@ -242,7 +243,10 @@ export function edge(file, spec, dynamic = false, types = false) {
     return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
-      (types && /^apps\/web\/src\/server\/[a-z-]+\.ts$/.test(file))
+      (types &&
+        /^apps\/web\/src\/(?:record-parts\.tsx|server\/[a-z-]+\.ts)$/.test(
+          file,
+        ))
       ? undefined
       : 'ARCH-HEAVY'
   if (owner === 'ui') {

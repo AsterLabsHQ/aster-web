@@ -24,6 +24,7 @@ export type RecordProject = {
   // This person may not change anything in it.
   readonly readOnly: boolean
   readonly types: readonly RecordType[]
+  readonly flowOf?: RecordContext['flowOf']
   readonly tabsOf?: RecordContext['tabsOf']
 }
 
@@ -139,6 +140,7 @@ export function RecordDrawer({
             me,
             readOnly: found.readOnly,
             onChanged,
+            flowOf: found.flowOf,
             tabsOf: found.tabsOf,
           }}
         >

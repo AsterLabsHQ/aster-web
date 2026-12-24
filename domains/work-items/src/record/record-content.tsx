@@ -24,6 +24,9 @@ export type RecordContext = {
   readonly me: string
   // The item has another value now.
   readonly onChanged?: (() => void) | undefined
+  // What loads only for an item with nodes.
+  readonly flowOf?:
+    ((detail: RecordDetail, type: RecordType) => ReactNode) | undefined
   readonly tabsOf?: ((typeId: string) => readonly ItemTab[]) | undefined
 }
 
@@ -31,7 +34,7 @@ export type RecordContext = {
 export function RecordContent({
   detail,
   type,
-  context: { api, place, readOnly, me, onChanged, tabsOf },
+  context: { api, place, readOnly, me, onChanged, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -98,6 +101,7 @@ export function RecordContent({
     content: (
       <WorkItemContent
         kind={type.name}
+        flow={detail.record.hasNodeFlow === true && flowOf?.(detail, type)}
         tabs={tabsOf?.(type.id)}
         detail={{
           item,

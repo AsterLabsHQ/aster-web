@@ -2099,6 +2099,69 @@
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/node-flow": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "getRecordNodeFlow",
+        "tags": ["Records"],
+        "summary": "Read a work item's pinned node flow and current attempts",
+        "description": "Authorized project members may read the pinned graph, permitted form fields, current state, and a bounded window of recent attempts, including for archived work items.",
+        "responses": {
+          "200": { "$ref": "#/components/responses/RecordNodeFlowResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/node-flow/nodes/{nodeId}:act": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        {
+          "name": "nodeId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "actOnRecordNode",
+        "tags": ["Records"],
+        "summary": "Submit confirmation, return or delegated override for an active node",
+        "description": "Supply the caller's submissionRevision and current attempt. The caller must be an eligible\nassignee or have the exact business line grant. Supply form values and a conclusion or reason as\nthe pinned operation requires. The declared submission profile may require a direct project\nadministrator. The admission receipt stays unchanged after acceptance.\nFor a single submission on a node requiring all owners, the opinion stays private and valid\nfor the current attempt while waiting for the other owners, subject to revalidation.\nAccepted opinions are applied in the completion transaction.\nAt most one submitted opinion supplies completion form values or an overall conclusion.\nA member can submit a revised opinion with a new key. Read the node flow for committed state.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordNodeAction" }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": { "$ref": "#/components/responses/RecordNodeIntentAccepted" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
     }
   },
   "components": {
@@ -9313,6 +9376,330 @@
           "targetId": { "$ref": "#/components/schemas/WorkItemId" }
         },
         "additionalProperties": false
+      },
+      "RecordNodeFlow": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordNodeFlowSnapshot" },
+          {
+            "type": "object",
+            "properties": {
+              "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+              "submissionProfile": {
+                "type": "string",
+                "enum": ["standard", "direct_project_administrator"],
+                "description": "Declared authority required by the current work item type. The profile is independent of live workflow prerequisites."
+              }
+            }
+          }
+        ]
+      },
+      "RecordNodeFlowSnapshot": {
+        "type": "object",
+        "required": [
+          "recordId",
+          "workflowId",
+          "status",
+          "state",
+          "nodeFlow",
+          "forms",
+          "nodes",
+          "attempts",
+          "hasOlderAttempts"
+        ],
+        "properties": {
+          "recordId": { "$ref": "#/components/schemas/Id" },
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "state": { "type": "string", "enum": ["active", "completed"] },
+          "nodeFlow": {
+            "$ref": "#/components/schemas/ProjectNodeFlow",
+            "description": "Pinned definition, or the draft definition in simulation. Authored defaults remain here after instance edits. Read the plan for the instance's effective dependencies."
+          },
+          "forms": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordTransitionForm"
+            },
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["nodeId", "attempt", "state", "confirmedMemberIds"],
+              "properties": {
+                "submissionRevision": {
+                  "$ref": "#/components/schemas/RecordNodeRevision"
+                },
+                "assigneeRevision": {
+                  "$ref": "#/components/schemas/RecordNodeRevision"
+                },
+                "trimReviewElementRevision": {
+                  "$ref": "#/components/schemas/RecordNodeRevision"
+                },
+                "addReviewElementRevision": {
+                  "$ref": "#/components/schemas/RecordNodeRevision"
+                },
+                "raiseReviewIssueRevision": {
+                  "$ref": "#/components/schemas/RecordNodeRevision"
+                },
+                "linkedRoleRevisions": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/RecordNodeRevision"
+                  }
+                },
+                "nodeId": { "$ref": "#/components/schemas/Id" },
+                "attempt": { "type": "integer", "minimum": 0 },
+                "milestone": {
+                  "type": "boolean",
+                  "description": "Whether the pinned workflow node records a due date only."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "inactive",
+                    "waiting",
+                    "active",
+                    "completed",
+                    "skipped"
+                  ],
+                  "description": "A waiting node is ready in the workflow graph and held by a start dependency. It has no current attempt until activation."
+                },
+                "confirmedMemberIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" }
+                },
+                "assigneeMode": {
+                  "type": "string",
+                  "enum": ["role_linked", "direct", "role_scope"]
+                },
+                "assigneeIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Eligible node owners under the current pinned assignment policy."
+                },
+                "canEditAssignees": {
+                  "type": "boolean",
+                  "description": "Whether the caller may edit this node's assignees or an enabled linked role."
+                },
+                "canReadPersonalPlan": {
+                  "type": "boolean",
+                  "description": "Advisory member access to this human node's personal planning details."
+                },
+                "canReadNodeTasks": {
+                  "type": "boolean",
+                  "description": "Advisory task access for a milestone node, independent from personal planning."
+                },
+                "editableAssigneeRoleIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Enabled linked roles a caller with work item role assignment permissions may target from this node."
+                },
+                "assignableMemberIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Current candidate members, available to callers who can edit this assignment."
+                },
+                "canSubmit": {
+                  "type": "boolean",
+                  "description": "Whether the caller is authorized to submit a confirmation."
+                },
+                "canSubmitOverride": {
+                  "type": "boolean",
+                  "description": "Whether the caller is authorized to submit a delegated override."
+                },
+                "finishedLate": {
+                  "type": "boolean",
+                  "description": "True when lateness markers are enabled and the current valid completed attempt finished on a date after the node's planned due date in the space base time zone."
+                },
+                "returnTargetNodeIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Current return targets allowed by the workflow graph and the caller's node permissions."
+                },
+                "submitFieldIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Current completion form fields visible and writable by the caller."
+                },
+                "blockingReason": {
+                  "type": "string",
+                  "description": "Advisory text when the node is waiting to start."
+                },
+                "conclusion": {
+                  "$ref": "#/components/schemas/RecordNodeConclusion",
+                  "description": "Overall conclusion of the current attempt, from a committed workflow transition."
+                },
+                "conclusionRequired": {
+                  "type": "boolean",
+                  "description": "Whether the caller's confirmation must include conclusionId."
+                }
+              }
+            }
+          },
+          "attempts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordNodeAttempt" },
+            "maxItems": 100
+          },
+          "hasOlderAttempts": { "type": "boolean" }
+        }
+      },
+      "RecordNodeConclusion": {
+        "type": "object",
+        "required": [
+          "optionId",
+          "outcome",
+          "source",
+          "decidedAt",
+          "decidedByMemberId"
+        ],
+        "properties": {
+          "optionId": { "$ref": "#/components/schemas/Id" },
+          "outcome": {
+            "type": "string",
+            "enum": ["passed", "failed", "neutral"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["single", "rule", "independent", "override"]
+          },
+          "decidedAt": { "type": "string", "format": "date-time" },
+          "decidedByMemberId": { "$ref": "#/components/schemas/Id" },
+          "blocked": {
+            "type": "boolean",
+            "description": "A failed overall conclusion that keeps a requirePass node active."
+          }
+        }
+      },
+      "RecordNodeAttempt": {
+        "type": "object",
+        "required": [
+          "nodeId",
+          "attempt",
+          "state",
+          "votes",
+          "selectedSuccessorIds",
+          "openedAt"
+        ],
+        "properties": {
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "state": {
+            "type": "string",
+            "enum": ["active", "completed", "skipped"]
+          },
+          "votes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["memberId", "confirmedAt"],
+              "properties": {
+                "memberId": { "$ref": "#/components/schemas/Id" },
+                "confirmedAt": { "type": "string", "format": "date-time" },
+                "revokedAt": { "type": "string", "format": "date-time" },
+                "conclusionId": { "$ref": "#/components/schemas/Id" },
+                "comment": { "type": "string" }
+              }
+            }
+          },
+          "conclusion": { "$ref": "#/components/schemas/RecordNodeConclusion" },
+          "selectedSuccessorIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "openedAt": { "type": "string", "format": "date-time" },
+          "closedAt": { "type": "string", "format": "date-time" },
+          "invalidatedAt": { "type": "string", "format": "date-time" },
+          "returningMemberId": { "$ref": "#/components/schemas/Id" },
+          "returnTargetNodeId": { "$ref": "#/components/schemas/Id" },
+          "returnReason": { "type": "string" },
+          "archivedByWorkflowMigration": { "type": "boolean" },
+          "migrationDisposition": {
+            "$ref": "#/components/schemas/RecordWorkflowMigrationNodeDisposition"
+          },
+          "migratedFrom": {
+            "type": "object",
+            "required": ["nodeId", "attempt"],
+            "properties": {
+              "nodeId": { "$ref": "#/components/schemas/Id" },
+              "attempt": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      },
+      "RecordWorkflowMigrationNodeDisposition": {
+        "type": "string",
+        "enum": ["carried", "restarted", "confirmed_by_migration"]
+      },
+      "RecordNodeAction": {
+        "type": "object",
+        "required": ["revision", "attempt", "action"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "action": {
+            "type": "string",
+            "enum": ["confirm", "return", "override_confirm"]
+          },
+          "targetNodeId": { "$ref": "#/components/schemas/Id" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Completion form values, accepted when an ordinary confirmation or an authorized override completes the node.",
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "conclusionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Required on an ordinary confirmation of a node with conclusions. Confirming again after a blocked overall conclusion uses the submitted personal conclusion and current element evidence."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Completion comment under the node's comment mode.",
+            "maxLength": 1000
+          },
+          "overallConclusionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Required by override_confirm on a node with conclusions, and by the confirmation that completes an independent countersigned review."
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "action": { "const": "return" } } },
+        "then": {
+          "required": ["targetNodeId", "reason"],
+          "not": {
+            "anyOf": [
+              { "required": ["values"] },
+              { "required": ["conclusionId"] },
+              { "required": ["comment"] },
+              { "required": ["overallConclusionId"] }
+            ]
+          }
+        },
+        "else": {
+          "not": { "required": ["targetNodeId"] },
+          "if": { "properties": { "action": { "const": "override_confirm" } } },
+          "then": { "required": ["reason"] },
+          "else": { "not": { "required": ["reason"] } }
+        }
+      },
+      "RecordNodeIntentReceipt": {
+        "type": "object",
+        "required": ["id", "acceptedAt"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "acceptedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "description": "The processing deadline for an expiring submission. Round-bound countersignatures omit this field.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "responses": {
@@ -9357,6 +9744,27 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/WorkItemSnapshot" }
+          }
+        }
+      },
+      "RecordNodeFlowResult": {
+        "description": "Pinned node definition, active state and recent attempts.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordNodeFlow" }
+          }
+        }
+      },
+      "RecordNodeIntentAccepted": {
+        "description": "The member's immutable submission receipt.",
+        "headers": {
+          "Cache-Control": {
+            "schema": { "type": "string", "const": "no-store" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordNodeIntentReceipt" }
           }
         }
       }

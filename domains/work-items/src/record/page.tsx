@@ -20,6 +20,7 @@ export type RecordPageProps = {
   // The member who is signed in.
   readonly me: string
   readonly mark?: (typeId: string) => ReactNode
+  readonly flowOf?: RecordContext['flowOf']
   readonly tabsOf?: RecordContext['tabsOf']
   readonly sidebarButton?: ReactNode
   readonly onTitle: (title: string) => void

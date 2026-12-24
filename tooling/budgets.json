@@ -71,6 +71,18 @@
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
+    "src/nodes.tsx": {
+      "jsKiB": 125,
+      "owners": [
+        "domains/work-items",
+        "packages/editor",
+        "packages/markdown",
+        "packages/node-flow"
+      ],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
     "src/create.tsx": {
       "jsKiB": 125,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],

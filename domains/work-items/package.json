@@ -5,7 +5,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./links": "./src/links/index.ts"
+    "./links": "./src/links/index.ts",
+    "./nodes": "./src/nodes/index.ts"
   },
   "dependencies": {
     "@aster/board": "workspace:*",

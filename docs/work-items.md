@@ -111,7 +111,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 ## Links between items
 
-The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-tabs.tsx` puts it there through `tabsOf`, so the item itself does not know it.
+The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it.
 
 - **The project defines the relations.** A relation has a name for each side. The tab has one list for each side that has items, such as "Blocks" and "Blocked by".
 - **Adding** asks for the relation, if there is more than one, and searches the items of the other type by title. It takes several items and sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason. Only the text tells the server what to look for, so the list is empty until a person writes something.
