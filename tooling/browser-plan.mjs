@@ -52,6 +52,7 @@ const shell = [
   'missing runtime configuration stops startup',
   'reload after missing configuration',
   'reload after offline import',
+  'a language that cannot load says so in its own words',
   'a missing lazy chunk preserves the tab',
   'offline import',
   'module execution error',

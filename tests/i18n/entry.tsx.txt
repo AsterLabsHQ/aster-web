@@ -1,7 +1,7 @@
 import '../../web/src/validation'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { LocaleProvider, useMessages } from '@aster/i18n/stories'
+import { LocaleProvider, textsOf, useMessages } from '@aster/i18n/stories'
 import { Avatar, Tabs, TabList, Tab, TabPanel } from '@aster/ui'
 import '@aster/ui/styles.css'
 
@@ -89,7 +89,7 @@ if (pathname === '/inventory') {
     window.examples = (valid) =>
       flushSync(() =>
         root.render(
-          <LocaleProvider locale="en">
+          <LocaleProvider texts={textsOf('en')}>
             <Examples valid={valid} />
           </LocaleProvider>,
         ),

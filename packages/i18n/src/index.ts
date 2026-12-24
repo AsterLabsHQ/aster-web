@@ -1,11 +1,32 @@
-import { createCatalog, type Plain } from './catalog'
+import {
+  createMessages,
+  createTexts,
+  useLocale,
+  type Locale,
+  type Plain,
+} from './catalog'
 import { currentDay, momentTexts } from './moments'
+import startEn from './start/en.json'
+import startZh from './start/zh-CN.json'
 
-export type { Locale } from './catalog'
-import en from './en.json'
-import zh from './zh-CN.json'
+export { LocaleProvider, useLocale } from './catalog'
+export type { Locale, Texts } from './catalog'
 
-const texts = { en, 'zh-CN': zh }
+const start = { en: startEn, zh: startZh }
+const english = createTexts('en', start.en)
+const chinese = createTexts('zh-CN', start.zh)
+// Enough to say that the app is starting, or why it cannot.
+export const startTexts = (locale: Locale) =>
+  locale === 'en' ? english : chinese
+
+// Everything else. A person loads only their own language.
+const readEnglish = async () => (await import('./en.json')).default
+const readChinese = async () => (await import('./zh-CN.json')).default
+export async function loadTexts(locale: Locale) {
+  return locale === 'en'
+    ? createTexts(locale, { ...start.en, ...(await readEnglish()) })
+    : createTexts(locale, { ...start.zh, ...(await readChinese()) })
+}
 
 export type Variables = {
   itemsChanged: { count: number }
@@ -117,12 +138,12 @@ export type Variables = {
   invitationTitle: { name: string }
   invitationDetail: { organization: string }
 }
-export type Message = Plain<keyof typeof texts.en, Variables>
-
-export const { LocaleProvider, useLocale, useMessages } = createCatalog<
-  Message,
+export type Message = Plain<
+  keyof typeof start.en | keyof Awaited<ReturnType<typeof readEnglish>>,
   Variables
->(texts)
+>
+
+export const useMessages = createMessages<Message, Variables>()
 
 export { currentDay }
 export function useMomentTexts(today: ReturnType<typeof currentDay>) {

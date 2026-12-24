@@ -146,9 +146,16 @@ export function inspect(
   assert(
     budget?.entry === 'index.html' &&
       strings(budget.onReady) &&
-      budget.onReady.length > 0,
+      budget.onReady.length > 0 &&
+      record(budget.languages) &&
+      strings(Object.values(budget.languages)),
     'CHUNK_CONFIG tooling/budgets.json',
   )
+  const later = new Set([
+    ...budget.onReady,
+    ...Object.values(budget.languages),
+    ...Object.keys(budget.parts),
+  ])
   const visited = new Set(),
     files = new Set(),
     seen = new Set(),
@@ -189,8 +196,7 @@ export function inspect(
             !Object.hasOwn(item, field) || typeof item[field] === 'boolean',
         ) &&
         Boolean(item.isEntry) === (key === budget.entry) &&
-        Boolean(item.isDynamicEntry) ===
-          (budget.onReady.includes(key) || Object.hasOwn(budget.parts, key)) &&
+        Boolean(item.isDynamicEntry) === later.has(key) &&
         ((!item.isEntry && !item.isDynamicEntry) || item.src === key),
       'CHUNK_ENTRY ' + key,
     )
@@ -230,6 +236,15 @@ export function inspect(
     visit(key)
   }
   const shellFiles = [...files]
+  // A person loads one of them. Each is a file of its own that brings nothing else.
+  const languages = {}
+  for (const [name, key] of Object.entries(budget.languages)) {
+    assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
+    const before = files.size
+    visit(key)
+    languages[name] = manifest[key].file
+    assert(files.size === before + 1, 'LANGUAGE_FILE ' + key)
+  }
   // What is there already when a part starts to load.
   const loaded = new Map([[undefined, new Set(seen)]])
   const sizes = {}
@@ -266,11 +281,7 @@ export function inspect(
     sizes[key] = gzipped(added[key])
     assert(sizes[key] <= part.jsKiB * 1024, 'PART_BUDGET ' + key)
   }
-  for (const key of dynamic)
-    assert(
-      budget.onReady.includes(key) || Object.hasOwn(budget.parts, key),
-      'UNKNOWN_ENTRY ' + key,
-    )
+  for (const key of dynamic) assert(later.has(key), 'UNKNOWN_ENTRY ' + key)
   const font = manifest[fontKey]
   assert(
     font &&
@@ -317,13 +328,16 @@ export function inspect(
       )
     }
   }
-  const js = gzipped(shellFiles.filter((file) => /\.m?js$/.test(file)))
+  const js =
+    gzipped(shellFiles.filter((file) => /\.m?js$/.test(file))) +
+    Math.max(...Object.values(languages).map((file) => gzipped([file])))
   const css = gzipped(shellFiles.filter((file) => file.endsWith('.css')))
   assert(js > 0 && js <= budget.jsKiB * 1024, 'JS_BUDGET ' + js)
   assert(css > 0 && css <= budget.cssKiB * 1024, 'CSS_BUDGET ' + css)
   return {
     initial,
     deferred: shellFiles.filter((file) => !initial.includes(file)),
+    languages,
     files: [...files],
     js,
     css,
@@ -469,6 +483,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   bad('ASYNC_ENTRY src/frame.tsx', withEntry({ imports: ['src/frame.tsx'] }))
+  // A language stays out of the first load, and brings nothing but its texts.
+  const [language] = Object.values(shell.languages)
+  bad('ASYNC_ENTRY ' + language, withEntry({ imports: [language] }))
+  bad('LANGUAGE_FILE ' + language, {
+    ...m,
+    [language]: { ...m[language], css: entry.css.map(() => 'assets/x.css') },
+  })
   for (const file of [
     'assets/worker.js',
     'assets/opaque.wasm',

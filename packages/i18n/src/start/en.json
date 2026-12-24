@@ -1,0 +1,9 @@
+{
+  "loading": "Loading workspace…",
+  "notFound": "404 · Page not found.",
+  "badLink": "400 · Invalid workspace link.",
+  "config": "Runtime configuration unavailable.",
+  "loadFailure": "The workspace could not load. Save your drafts before reloading.",
+  "reload": "Reload page",
+  "failure": "The workspace could not open."
+}

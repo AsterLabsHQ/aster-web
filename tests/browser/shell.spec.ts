@@ -518,6 +518,34 @@ for (const cause of ['missing configuration', 'offline import']) {
   })
 }
 
+test('a language that cannot load says so in its own words', async ({
+  page,
+}) => {
+  const { languages } = JSON.parse(
+    readFileSync('artifacts/shell.json', 'utf8'),
+  ) as { languages: Record<'en' | 'zh-CN', string> }
+  const others: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith(languages.en)) others.push(request.url())
+  })
+  await prepare(page)
+  await page.route('**' + configPath, (route) =>
+    route.fulfill({ json: { locale: 'zh-CN', deployment: 'cloud' } }),
+  )
+  const chinese = '**/' + languages['zh-CN']
+  await page.route(chinese, (route) => route.abort())
+  await page.goto('/')
+  const message = '无法加载工作区。请保存草稿后再刷新页面。'
+  await expect(page.getByRole('alert')).toHaveText(message)
+  await expect(page).toHaveTitle(message)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await page.unroute(chinese)
+  await page.getByRole('button', { name: '刷新页面' }).click()
+  await expect(page.getByRole('heading', { name: '空间' })).toBeVisible()
+  // Nobody loads a language that they do not read.
+  expect(others).toEqual([])
+})
+
 for (const failure of [
   'a missing lazy chunk preserves the tab',
   'offline import',
