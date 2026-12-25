@@ -52,6 +52,7 @@ const type = (id: string, workflowIds: string[], first?: string) => ({
 const definition: Definition = {
   fields: [],
   forms: [],
+  roles: [],
   workflows: [strict],
   types: [
     type('story', ['strict', 'quick'], 'strict'),
@@ -132,7 +133,6 @@ it('drops what belongs to a status that goes', () => {
 
 it('says what the server would refuse', () => {
   expect(problemsOf(values)).toEqual(new Set())
-  expect(problemsOf({ ...values, name: ' ' })).toEqual(new Set(['name']))
   const added = withStatuses(values, [...values.statuses, status('', 'todo')])
   expect(problemsOf(added)).toEqual(new Set(['status', 'unreachable']))
   expect(

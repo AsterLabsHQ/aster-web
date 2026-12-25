@@ -2,7 +2,7 @@ import { useAnswer, useKept, useRefresh, useRefreshOf } from '@aster/platform'
 import {
   settingsReading,
   type Decision,
-  type Definition,
+  type Edit,
   type Draft,
   type Preview,
   type ProjectSettings,
@@ -36,7 +36,7 @@ export function useProjectSettings(api: ProjectSettingsApi, projectId: string) {
   }
   return {
     answer,
-    save: (change: (definition: Definition) => Definition) =>
+    save: (change: Edit) =>
       store((settings) =>
         api.save(projectId, settings, change(settings.draft.definition)),
       ),

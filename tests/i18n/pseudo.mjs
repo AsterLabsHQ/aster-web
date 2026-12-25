@@ -528,7 +528,13 @@ try {
     },
     '/open/v1/projects/test/definition-releases/1': {
       revision: 1,
-      configuration: { types: [], fields: [], workflows: [], forms: [] },
+      configuration: {
+        types: [],
+        fields: [],
+        roles: [],
+        workflows: [],
+        forms: [],
+      },
     },
     '/open/v1/projects/test/configuration': {
       revision: 1,
@@ -574,6 +580,9 @@ try {
             statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
             transitions: [],
           },
+        ],
+        roles: [
+          { id: 'owner', key: 'owner', name: mark('brand'), multiple: true },
         ],
         forms: [],
       },
@@ -1055,6 +1064,14 @@ try {
       .click()
     await page.getByRole('switch').click()
     await check('edit a workflow')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=roles')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await check('edit a role')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=navigation')

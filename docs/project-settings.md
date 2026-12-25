@@ -5,7 +5,7 @@
 ## The draft
 
 - **Nothing changes at once.** Every change goes to a draft on the server, which all administrators of the project share. The project goes on with what is published. `NoticeBar` says that the draft differs, and offers to publish it or to give it up. The page compares the two versions itself, because the server keeps a draft after its publication.
-- **Everything else stays.** The configuration has parts that these pages do not show, such as workflows and roles. Its schema in `@aster/transport/definition` names only what the app reads and lets the rest through, and every change copies the object. So a save sends back what it did not know as it came.
+- **Everything else stays.** The configuration has parts that these pages do not show, such as relations between items. Its schema in `@aster/transport/definition` names only what the app reads and lets the rest through, and every change copies the object. So a save sends back what it did not know as it came.
 - **Two people at once.** Each request names the version of the draft and that of the project. If one is outdated, the page reads the configuration again and says so. The dialog keeps what the person entered, and the next try applies it to the new version. A change is therefore a function of the current definition, never a finished one.
 - **The project goes on.** Its version also counts changes that have nothing to do with the draft, such as those to its navigation. Before the preview the page saves such a draft again, so it builds on the version of today.
 
@@ -43,6 +43,13 @@ A workflow has statuses in an order, one of them for new items, and the ways fro
 
 `OrderedEditor` holds what the statuses share with the options of a field: adding, removing and moving entries, and where the focus goes.
 
+## Roles
+
+A role says who somebody is for an item, such as its owner. Rights and nodes of a workflow can name it.
+
+- **A type** has the roles that somebody gives it. An item of that type then has a place for each, for one person or for several.
+- **Taking a role away** from a type also takes it from what a new item needs. Rights stay as they are: without the role, a field that only it could read would be open to everybody. The server refuses to publish until somebody changes the right, and the publish dialog says where.
+
 ## Navigation
 
 People find the items of a type through its entry. The entries are not part of the draft: a change applies to everybody at once, and the section says so.
@@ -54,7 +61,7 @@ People find the items of a type through its entry. The entries are not part of t
 
 ## Adding a section
 
-A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. `laterSection` there loads it when somebody opens it, so the page does not grow with each section; it also needs a line in `loaders` and in `tooling/budgets.json`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it.
+A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. `laterSection` there loads it when somebody opens it, so the page does not grow with each section; it also needs a line in `loaders` and in `tooling/budgets.json`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it. Its dialog uses `PartDialog`, which brings the name, saving, refusals and the focus, and `TypeChoice` for the types that use the part.
 
 ## Verification
 
