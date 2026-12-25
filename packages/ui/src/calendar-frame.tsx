@@ -75,7 +75,7 @@ export function CalendarFrame({
           aria-busy={busyLabel !== undefined}
           className="flex h-full min-w-120 flex-col"
         >
-          <thead className="block border-b border-border">
+          <thead className="block">
             <tr className="grid grid-cols-7">
               {weekdays.map((day) => (
                 <Fragment key={day.name}>
@@ -100,7 +100,7 @@ export function CalendarFrame({
 
 export function CalendarWeek({ children }: { children: ReactNode }) {
   return (
-    <tr className="relative isolate grid min-h-28 grid-cols-7 content-start border-b border-border-subtle last:border-b-0">
+    <tr className="relative isolate grid min-h-28 grid-cols-7 content-start border-t border-border-subtle">
       {children}
     </tr>
   )

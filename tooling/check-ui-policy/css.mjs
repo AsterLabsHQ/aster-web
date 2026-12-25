@@ -609,8 +609,12 @@ const defaults = {
   'resize-none': 'resize:none',
   'items-end': 'align-items:flex-end',
   'items-baseline': 'align-items:baseline',
-  'col-start-1': 'grid-column-start:1',
-  'row-start-1': 'grid-row-start:1',
+  contents: 'display:contents',
+  'content-start': 'align-content:flex-start',
+  'grid-flow-col': 'grid-auto-flow:column',
+  'auto-cols-fr': 'grid-auto-columns:minmax(0,1fr)',
+  'auto-rows-fr': 'grid-auto-rows:minmax(0,1fr)',
+  'col-span-full': 'grid-column:1 / -1',
   'whitespace-nowrap': 'white-space:nowrap',
   'border-x': 'border-inline-style:solid;border-inline-width:1px',
   'border-l-3': 'border-left-style:solid;border-left-width:3px',
@@ -727,6 +731,8 @@ const defaults = {
   'border-r': 'border-right-style:solid;border-right-width:1px',
   'border-b': 'border-bottom-style:solid;border-bottom-width:1px',
   'border-l': 'border-left-style:solid;border-left-width:1px',
+  'border-l-0': 'border-left-width:0px',
+  'border-r-0': 'border-right-width:0px',
   'border-t-current': 'border-top-color:currentColor',
   'border-transparent': 'border-color:transparent',
   'bg-transparent': 'background-color:transparent',
@@ -798,6 +804,27 @@ function declaration(name, index, size) {
         ';font-weight:' +
         step.weight,
     }
+  const line = /^(col|row)-(start|span)-(\d+)$/.exec(name)
+  if (line) {
+    const axis = line[1] === 'col' ? 'grid-column' : 'grid-row'
+    const [, , kind, count] = line
+    return {
+      css:
+        kind === 'start'
+          ? `${axis}-start:${count}`
+          : `${axis}:span ${count} / span ${count}`,
+    }
+  }
+  const corners = /^rounded-([lr])-(\w+)$/.exec(name)
+  if (corners && Object.hasOwn(radius, corners[2])) {
+    const side = corners[1] === 'l' ? 'left' : 'right'
+    const length = rem(radius[corners[2]])
+    return {
+      css: ['top', 'bottom']
+        .map((edge) => `border-${edge}-${side}-radius:${length}`)
+        .join(';'),
+    }
+  }
   const elevation = inventory.shadow[name.slice(7)]
   if (name.startsWith('shadow-') && elevation)
     return { css: shadow + elevation[index] }
