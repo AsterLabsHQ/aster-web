@@ -907,6 +907,7 @@ function declaration(name, index, size) {
       css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
     }
   if (name === '-mx-2') return { css: 'margin-inline:' + rem(-2 * spacingPx) }
+  if (name === '-ml-2') return { css: 'margin-left:' + rem(-2 * spacingPx) }
   if (name === '-mb-px') return { css: 'margin-bottom:-1px' }
   const space = /^(gap|[pm][xytrblse]?)-(\d+(?:\.5)?|px)$/.exec(name)
   if (space) {

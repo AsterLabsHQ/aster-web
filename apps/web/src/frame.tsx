@@ -104,7 +104,7 @@ export function Frame({
                   ? undefined
                   : {
                       id: projectId,
-                      beside: at.beside === true,
+                      first: at.first === true,
                     }
               }
             />
