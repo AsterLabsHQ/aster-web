@@ -1,4 +1,5 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer } from '@aster/platform'
 import {
   EmptyState,
@@ -16,8 +17,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ItemViews } from '../item-views'
-import { currentDay } from '../moments'
-import type { RecordsApi, RecordType } from '../record/api'
+import type { RecordListApi, RecordsApi, RecordType } from '../record/api'
 import { describeType } from '../record/definition'
 import { peopleOf } from '../record/members'
 import type { OpenedWork } from '../record/opened'
@@ -27,7 +27,7 @@ import { canFilter, sortKey, toQuestion } from './question'
 import { useRecordList } from './use-list'
 
 export type RecordListPageProps = {
-  readonly api: RecordsApi
+  readonly api: RecordsApi & RecordListApi
   readonly projectId: string
   readonly type: RecordType
   // The version of the project's types that `type` belongs to.

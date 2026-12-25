@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   Timeline,
   type TimelineBar,
@@ -9,10 +9,10 @@ import {
 import { compareDates, type CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
-import { fieldOf, useFieldTexts } from '../field-kinds'
+import { fieldOf, kindOf, useDisplayText, useFieldReading } from '../fields'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
-import { datesOf, datesValue, textOf } from '../values'
+import { datesOf, datesValue } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
 import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
@@ -45,7 +45,8 @@ function useBar({ schema, today, saves }: ViewContext) {
   const texts = useDateTexts(today)
   const schedule = fieldOf(schema, schema.roles.schedule)
   const editable = schedule !== undefined && schedule.readOnly !== true
-  const { amount } = useFieldTexts()
+  const reading = useFieldReading(today, schema.people)
+  const textFor = useDisplayText()
   const ownerOf = useOwnerOf(schema)
   const estimated = fieldOf(schema, schema.roles.estimate)
   return (
@@ -55,7 +56,9 @@ function useBar({ schema, today, saves }: ViewContext) {
   ): TimelineBar => {
     const { id, title, type } = item
     const person = ownerOf(item)
-    const estimate = textOf(item, estimated?.id)
+    const estimate =
+      estimated &&
+      kindOf(estimated.type).display(item.values.get(estimated.id), reading)
     const status = schema.statuses.find(({ id }) => id === item.status)
     const [from, to] = [texts.date(start), texts.date(due)]
     const node = status && { label: status.label, hue: status.hue }
@@ -69,10 +72,7 @@ function useBar({ schema, today, saves }: ViewContext) {
       ownerLabel: t('timelineCardOwner'),
       owner: person ? toPerson(person) : { name: t('boardUnassigned') },
       estimateLabel: t('timelineCardEstimate'),
-      estimate:
-        estimated === undefined || estimate === ''
-          ? t('gridBlank')
-          : amount(estimated.type, estimate),
+      estimate: estimate ? textFor(estimate) : t('gridBlank'),
       scheduleLabel: t('timelineCardSchedule'),
       schedule: texts.range(start, due),
       closeLabel: t('close'),

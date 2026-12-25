@@ -5,7 +5,7 @@ import {
   type Invitation,
   type InvitationFailure,
 } from '@aster/identity'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import { ResourceOwner } from '@aster/platform'
 import { Button, EntryPage } from '@aster/ui'
 import type { Access } from './composition'

@@ -50,6 +50,12 @@
       "path": "../domains/identity"
     },
     {
+      "path": "../domains/inbox"
+    },
+    {
+      "path": "../domains/search"
+    },
+    {
       "path": "../domains/work-items"
     },
     {

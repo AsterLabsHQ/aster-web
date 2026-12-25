@@ -390,9 +390,15 @@ importers:
       '@aster/identity':
         specifier: workspace:*
         version: link:../../domains/identity
+      '@aster/inbox':
+        specifier: workspace:*
+        version: link:../../domains/inbox
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@aster/search':
+        specifier: workspace:*
+        version: link:../../domains/search
       '@aster/spaces':
         specifier: workspace:*
         version: link:../../domains/spaces
@@ -419,6 +425,36 @@ importers:
         version: 4.6.7
 
   domains/identity:
+    dependencies:
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@aster/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
+  domains/inbox:
+    dependencies:
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@aster/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
+  domains/search:
     dependencies:
       '@aster/i18n':
         specifier: workspace:*

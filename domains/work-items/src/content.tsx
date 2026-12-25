@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { NodeFlow } from '@aster/node-flow'
 import {
   Field,
@@ -142,16 +142,28 @@ function Title({
   )
 }
 
+// What another part of the app knows about the item.
+export type ItemTab = {
+  readonly id: string
+  readonly label: string
+  readonly content: ReactNode
+}
+
 // Everything about one item, in the drawer and on its own page.
 export function WorkItemContent({
   detail,
   page,
   kind,
+  flow,
+  tabs = [],
 }: {
   detail: ItemDetail
   page: FieldsPage
   // The type of the item, as the caller shows it.
   kind: ReactNode
+  // The nodes that it passes, from another part of the app.
+  flow?: ReactNode
+  tabs?: readonly ItemTab[] | undefined
 }) {
   const t = useMessages()
   const [section, setSection] = useState<string | null>('details')
@@ -180,11 +192,17 @@ export function WorkItemContent({
       {detail.workflow && (
         <Workflow item={item} workflow={detail.workflow} page={page} />
       )}
+      {flow}
       <Tabs variant="section" value={section} onValueChange={setSection}>
         <TabList label={t('tabsSectionList')}>
           <Tab value="details">{t('tabDetails')}</Tab>
           {detail.activity && <Tab value="activity">{t('tabActivity')}</Tab>}
           <Tab value="comments">{t('tabComments')}</Tab>
+          {tabs.map(({ id, label }) => (
+            <Tab key={id} value={id}>
+              {label}
+            </Tab>
+          ))}
         </TabList>
         <TabPanel value="details" focusable={false}>
           <ItemPanel>
@@ -223,6 +241,11 @@ export function WorkItemContent({
             />
           </ItemPanel>
         </TabPanel>
+        {tabs.map(({ id, content }) => (
+          <TabPanel key={id} value={id} focusable={false}>
+            <ItemPanel>{content}</ItemPanel>
+          </TabPanel>
+        ))}
       </Tabs>
     </ItemBody>
   )

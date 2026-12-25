@@ -1,22 +1,20 @@
+import { useVisit } from '@aster/search'
 import { useSpaces, useWorkspace } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
-import type { Api, ItemPlaces } from './composition'
-
-export type Surroundings = {
-  readonly places: ItemPlaces
-  readonly api: Api
-  readonly me: string
-  readonly spaceId: string
-}
+import { useState } from 'react'
+import { useRecordParts } from './record-parts'
+import { openRecords } from './server/records'
+import { openSearch } from './server/search'
+import { useFrame } from './surroundings'
 
 // The drawer of an item, with the part of its project that it needs.
-export function WorkDrawer({
-  places,
-  api,
-  me,
-  opened,
-}: Surroundings & { opened: OpenedWork }) {
+export function WorkDrawer({ opened }: { opened: OpenedWork }) {
+  const { places, api, me } = useFrame()
   const { place } = opened
+  const [records] = useState(() => openRecords(api.server))
+  const [search] = useState(() => openSearch(api.server))
+  useVisit(search, opened.open ? place : undefined)
+  const partsOf = useRecordParts(place.recordId)
   const answer = useWorkspace(places.api, place.projectId)
   const spaces = useSpaces(places.api)
   // People also work in the projects of other spaces.
@@ -29,7 +27,7 @@ export function WorkDrawer({
   return (
     <RecordDrawer
       open={opened.open}
-      api={api.records}
+      api={records}
       me={me}
       place={place}
       space={space?.name}
@@ -41,6 +39,7 @@ export function WorkDrawer({
                 name: answer.value.project.name,
                 readOnly: answer.value.role === 'viewer',
                 types: answer.value.types,
+                ...partsOf(answer.value),
               },
             }
           : answer

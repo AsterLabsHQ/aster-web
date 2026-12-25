@@ -255,7 +255,9 @@ const dependencies = {
   web: [
     'i18n',
     'identity',
+    'inbox',
     'platform',
+    'search',
     'spaces',
     'transport',
     'ui',
@@ -294,6 +296,8 @@ const dependencies = {
   editor: ['markdown', 'ui'],
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['i18n', 'platform', 'ui'],
+  inbox: ['i18n', 'platform', 'ui'],
+  search: ['i18n', 'platform', 'ui'],
   spaces: ['i18n', 'platform', 'ui'],
   ui: ['tokens'],
 }

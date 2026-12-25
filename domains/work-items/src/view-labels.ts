@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { ViewQueryLabels } from '@aster/view-query'
 import { useJoinValues } from './join-values'
 import { usePanelLabels } from './panel-labels'

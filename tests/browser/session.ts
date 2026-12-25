@@ -9,6 +9,10 @@ export const member = {
   expiresAt: '2027-01-01T00:00:00Z',
   csrfToken: 'token-of-maya',
 }
+// WebKit adds a content type to an empty answer that a test writes itself.
+export const noContent = (route: Route) =>
+  route.continue({ url: new URL('/no-content', route.request().url()).href })
+
 export const invitation = {
   tenantName: 'Orbit Labs',
   memberName: 'Maya Patel',
@@ -17,19 +21,68 @@ export const invitation = {
 }
 
 export const spaces = [
-  { id: 'design', name: 'Design', iconKey: 'shapes' },
-  { id: 'studio', name: 'Studio', iconKey: 'film' },
-  { id: 'home', name: 'Everyone' },
+  { id: 'design', name: 'Design', iconKey: 'shapes', role: 'admin' },
+  { id: 'studio', name: 'Studio', iconKey: 'film', role: 'member' },
+  { id: 'home', name: 'Everyone', role: 'member' },
 ]
 export const projects = [
   { id: 'apollo', name: 'Apollo', spaceId: 'design' },
   { id: 'voyager', name: 'Voyager', spaceId: 'design' },
   { id: 'trailer.v2', name: 'Trailer', spaceId: 'studio' },
 ]
+export const templates = [
+  {
+    id: 'software',
+    name: 'Software',
+    description: 'Track features, bugs and releases.',
+    revision: 1,
+    sampleDataAvailable: false,
+  },
+  {
+    id: 'content',
+    name: 'Content',
+    description: 'Plan articles, reviews and launches.',
+    revision: 1,
+    sampleDataAvailable: true,
+  },
+  {
+    id: 'design-kit',
+    name: 'Design kit',
+    description: 'Custom workflow for Design.',
+    spaceId: 'design',
+    revision: 3,
+    sampleDataAvailable: false,
+  },
+  {
+    id: 'studio-kit',
+    name: 'Studio kit',
+    description: 'Custom workflow for Studio.',
+    spaceId: 'studio',
+    revision: 2,
+    sampleDataAvailable: false,
+  },
+]
 export const modules = [
   { id: 'story', typeId: 'story', name: 'Story', icon: 'bookmark' },
   { id: 'task', typeId: 'task', name: 'Task', icon: 'list' },
   { id: 'old', typeId: 'old', name: 'Retired', hidden: true },
+]
+
+export const relations = [
+  {
+    id: 'parts',
+    name: 'Tasks',
+    reverseName: 'Story',
+    sourceTypeId: 'story',
+    targetTypeId: 'task',
+  },
+  {
+    id: 'blocks',
+    name: 'Blocks',
+    reverseName: 'Blocked by',
+    sourceTypeId: 'story',
+    targetTypeId: 'story',
+  },
 ]
 
 export const types = [
@@ -59,11 +112,109 @@ export async function serveSpaces(
     '/open/v1/projects',
     answer(() => ({ items: projects })),
   )
+  await page.route(
+    '/open/v1/me/notifications/unread-count',
+    answer(() => ({ unreadCount: 0 })),
+  )
+  // Opening an item is reported there.
+  await page.route('/open/v1/me/recent-items', async (route) => {
+    if (route.request().method() === 'POST')
+      await route.fulfill({ status: 204 })
+    else await route.fulfill({ json: { items: [] } })
+  })
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',
-      answer(() => ({ project, role, types, modules })),
+      answer(() => ({ project, role, types, modules, relations })),
     )
+}
+
+type CreatedProjectBody = {
+  name: string
+  spaceId: string
+  templateId?: string
+  templateRevision?: number
+  includeSampleData?: boolean
+}
+
+// Handles creating spaces and projects and serves the updated lists and workspaces.
+export async function servePlaces(page: Page, role = 'editor') {
+  const spaceList = [...spaces]
+  const projectList = [...projects]
+  const state = {
+    spaces: [] as { name: string; key: string | undefined }[],
+    projects: [] as { body: CreatedProjectBody; key: string | undefined }[],
+    refuse: undefined as { status: number; code: string } | undefined,
+  }
+  await page.route('/open/v1/spaces', async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { items: spaceList } })
+      return
+    }
+    expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
+    const { name } = request.postDataJSON() as { name: string }
+    state.spaces.push({ name, key: request.headers()['idempotency-key'] })
+    const { refuse } = state
+    state.refuse = undefined
+    if (refuse) {
+      await route.fulfill({
+        status: refuse.status,
+        json: { code: refuse.code, message: '' },
+      })
+      return
+    }
+    const created = {
+      id: 'ops-' + String(spaceList.length + 1),
+      name,
+      role: 'admin',
+    }
+    spaceList.push(created)
+    await route.fulfill({ status: 201, json: created })
+  })
+  await page.route('/open/v1/templates', (route) =>
+    route.fulfill({ json: { items: templates } }),
+  )
+  await page.route('/open/v1/projects', async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { items: projectList } })
+      return
+    }
+    expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
+    const body = request.postDataJSON() as CreatedProjectBody
+    state.projects.push({ body, key: request.headers()['idempotency-key'] })
+    const { refuse } = state
+    state.refuse = undefined
+    if (refuse) {
+      await route.fulfill({
+        status: refuse.status,
+        json: { code: refuse.code, message: '' },
+      })
+      return
+    }
+    const created = {
+      id: 'nova-' + String(projectList.length + 1),
+      name: body.name,
+      spaceId: body.spaceId,
+    }
+    projectList.push(created)
+    await route.fulfill({ status: 201, json: created })
+  })
+  await page.route('/open/v1/projects/*/workspace', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[4]
+    const project = projectList.find((item) => item.id === id)
+    if (!project)
+      await route.fulfill({
+        status: 404,
+        json: { code: 'not_found', message: '' },
+      })
+    else
+      await route.fulfill({
+        json: { project, role, types, modules, relations },
+      })
+  })
+  return state
 }
 
 export async function signedIn(page: Page, role?: string) {

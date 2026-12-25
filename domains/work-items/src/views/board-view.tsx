@@ -5,32 +5,28 @@ import {
   type BoardFact,
   type BoardList,
 } from '@aster/board'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { diffDays } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'
-import { fieldIcon, fieldOf, toTag, useFieldTexts } from '../field-kinds'
-import { useViewFields } from '../fields'
-import { toPerson, useNames, useOwnerOf, usePersonOf } from '../people'
+import { fieldIcon, fieldOf, kindOf, useFieldReading } from '../fields'
+import { useViewFields } from '../fields/query'
+import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
-import { datesOf, flagOf, idsOf, textOf } from '../values'
+import { datesOf } from '../values'
 import { useJoinValues } from '../join-values'
 import type { BoardContext, ViewContext } from '../view-props'
+import { useFieldCell } from './cell-content'
 import { useSelection } from './selection'
 
 function useCard({ schema, today }: ViewContext) {
   const t = useMessages()
   const texts = useDateTexts(today)
-  const { amount } = useFieldTexts()
-  const personOf = usePersonOf(schema.people)
-  const names = useNames()
+  const reading = useFieldReading(today, schema.people)
+  const cellOf = useFieldCell()
   const ownerOf = useOwnerOf(schema)
   const { fields, roles, statuses } = schema
   const priority = fieldOf(schema, roles.priority)
-  const more = {
-    overflowText: (count: number) => t('gridMore', { count }),
-    overflowLabel: (count: number) => t('gridMoreLabel', { count }),
-  }
   function note(item: WorkItem): BoardCard['note'] {
     const { end } = datesOf(item, roles.schedule)
     if (!end) return undefined
@@ -41,72 +37,38 @@ function useCard({ schema, today }: ViewContext) {
       : { text: texts.date(end) }
   }
   function content(
-    item: WorkItem,
-    field: WorkItemField,
+    { values }: WorkItem,
+    { id, name, type }: WorkItemField,
   ): BoardFact['content'] | undefined {
-    const { id, type } = field
-    switch (type.kind) {
-      case 'options': {
-        const ids = idsOf(item, id)
-        const options = type.options.filter((choice) => ids.includes(choice.id))
-        return options.length === 0
-          ? undefined
-          : { kind: 'options', options, ...more }
-      }
-      case 'tags': {
-        const words = idsOf(item, id)
-        return words.length === 0
-          ? undefined
-          : { kind: 'options', options: words.map(toTag), ...more }
-      }
+    const shown = kindOf(type).display(values.get(id), reading)
+    switch (shown?.kind) {
+      case undefined:
+        return undefined
       case 'number':
-      case 'text': {
-        const value = textOf(item, id)
-        return value === ''
-          ? undefined
-          : { kind: type.kind, text: amount(field.type, value) }
-      }
-      case 'person': {
-        const people = idsOf(item, id).flatMap((one) => {
-          const known = personOf(one)
-          return known ? [toPerson(known)] : []
-        })
-        const [first] = people
-        if (!first) return undefined
-        return type.multiple
-          ? { kind: 'people', people, label: names(people), ...more }
-          : { kind: 'person', ...first }
-      }
-      case 'date':
-      case 'dateRange': {
-        const { start, end } = datesOf(item, id)
-        if (!start && !end) return undefined
-        return {
-          kind: 'date',
-          text:
-            type.kind === 'date' && start
-              ? texts.date(start)
-              : texts.range(start, end),
-        }
-      }
+        return { kind: 'number', text: shown.text }
+      // A yes shows as the name of its field. A no is nothing to tell.
       case 'flag':
-        return flagOf(item, id) === true
-          ? { kind: 'text', text: field.name }
-          : undefined
+        return shown.on ? { kind: 'text', text: name } : undefined
+      case 'text':
+      case 'date':
+      case 'link':
+      case 'options':
+      case 'words':
+      case 'people':
+        return cellOf(shown)
     }
   }
   return (item: WorkItem): BoardCard => {
     const person = ownerOf(item)
-    const [chosen] = idsOf(item, priority?.id)
+    const urgency =
+      priority &&
+      kindOf(priority.type).display(item.values.get(priority.id), reading)
     return {
       id: item.id,
       key: item.key,
       title: item.title,
       type: item.type,
-      priority:
-        priority?.type.kind === 'options'
-          ? priority.type.options.find(({ id }) => id === chosen)
-          : undefined,
+      priority: urgency?.kind === 'options' ? urgency.options[0] : undefined,
       facts: schema.card.flatMap((id): BoardFact[] => {
         const field = fields.find((one) => one.id === id)
         const shown = field && content(item, field)

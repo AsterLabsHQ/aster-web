@@ -45,7 +45,9 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Textarea`            | Multi-line text, autosize                                         | —            | done   |
 | `Checkbox`            | Checkbox with indeterminate state                                 | Checkbox     | done   |
 | `RadioGroup`          | Single choice in a list or cards                                  | Radio        | done   |
-| `Switch`              | Immediate setting                                                 | Switch       | done   |
+| `SpaceIconPicker`     | Wrapping square radio tiles for space icons                       | Radio        | done   |
+| `Switch`              | Immediate setting, or one of the fields of a `PageForm`           | Switch       | done   |
+| `PageForm`            | Fields on a page that are saved together                          | —            | done   |
 | `Select`              | Single choice from a short list                                   | Select       | done   |
 | `SearchList`          | Searchable choices inside an open popover                         | Combobox     | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox     | done   |
@@ -68,32 +70,34 @@ Status: **done**, **batch N** (scheduled), or **later**.
 
 ### Composites
 
-| Component                                          | Purpose                                                                                   | Status |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------ |
-| `MetricCard`                                       | Label plus metric value, optional risk tone                                               | done   |
-| `Block`                                            | Card with title, actions and body, for workbenches and space home                         | done   |
-| `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                   | done   |
-| `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                        | done   |
-| Sort and group controls, `ReorderList`             | Order and group results                                                                   | done   |
-| `EmptyState`                                       | Empty view with art, text and action                                                      | done   |
-| `Field`, `FieldList`                               | Label column and inline-editable value                                                    | done   |
-| `TextSection`                                      | A longer text under its title, with its editor in place                                   | done   |
-| `TextEdit`, `ItemTitle`                            | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                    | done   |
-| `ViewFrame`                                        | Toolbar, view and optional footer that fill the page                                      | done   |
-| `@aster/grid` and grid parts                       | Virtual grid, text and picker editing, selection, resizing, groups and trees              | done   |
-| `SplitPane`, `SplitPaneMenu`                       | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu | done   |
-| `@aster/timeline` and timeline parts               | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales   | done   |
-| `NodeFlow` (`@aster/node-flow`)                    | [Workflow graph and selection](node-flow.md)                                              | done   |
-| `NodeCard`, `NodeOwners`                           | Actions, fields and confirmations                                                         | done   |
-| `Board` (`@aster/board`) and board parts           | [Reading, selecting and moving cards](board.md)                                           | done   |
-| `ActivityFeed`                                     | [Activity of a work item](activity.md) with comments, changes and groups                  | done   |
-| `MarkdownText`                                     | [Markdown text](markdown.md) of a comment, with mentions, tables and code                 | done   |
-| `CommentComposer` (`@aster/editor`)                | [Writes and corrects a comment](editor.md), with formats, links and mentions              | done   |
-| `TextEditor` (`@aster/editor`)                     | [Writes a longer text of an item](editor.md#text-of-a-field), with headings               | done   |
-| `AgentRunPanel` and its parts                      | [The run of an agent](agent-run.md) with a plan, question, log and controls               | done   |
-| `Breadcrumb`                                       | Drawer and page breadcrumb                                                                | done   |
-| `WorkItemsPage` (`@aster/work-items`)              | [The work item page](work-items.md) with table, Gantt chart, board and drawer             | done   |
-| `SignInPage`, `InvitationPage` (`@aster/identity`) | [The pages before the product](entry.md)                                                  | done   |
+| Component                                          | Purpose                                                                                        | Status |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| `MetricCard`                                       | Label plus metric value, optional risk tone                                                    | done   |
+| `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
+| `LoadMore`                                         | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
+| `Block`                                            | Card with title, actions and body, for workbenches and space home                              | done   |
+| `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                        | done   |
+| `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                             | done   |
+| Sort and group controls, `ReorderList`             | Order and group results                                                                        | done   |
+| `EmptyState`                                       | Empty view with art, text and action                                                           | done   |
+| `Field`, `FieldList`                               | Label column and inline-editable value                                                         | done   |
+| `TextSection`                                      | A longer text under its title, with its editor in place                                        | done   |
+| `TextEdit`, `ItemTitle`                            | [Text that is edited in place](#text-edit-and-item-title-text-edittsx)                         | done   |
+| `ViewFrame`                                        | Toolbar, view and optional footer that fill the page                                           | done   |
+| `@aster/grid` and grid parts                       | Virtual grid, text and picker editing, selection, resizing, groups and trees                   | done   |
+| `SplitPane`, `SplitPaneMenu`                       | Resizable split container (`--pane-width`) with pointer drag, keyboard separator and menu      | done   |
+| `@aster/timeline` and timeline parts               | Timeline and Gantt beside `Grid`, schedule and dependency editing, packed lanes, scales        | done   |
+| `NodeFlow` (`@aster/node-flow`)                    | [Workflow graph and selection](node-flow.md)                                                   | done   |
+| `NodeCard`, `NodeOwners`                           | Actions, fields and confirmations                                                              | done   |
+| `Board` (`@aster/board`) and board parts           | [Reading, selecting and moving cards](board.md)                                                | done   |
+| `ActivityFeed`                                     | [Activity of a work item](activity.md) with comments, changes and groups                       | done   |
+| `MarkdownText`                                     | [Markdown text](markdown.md) of a comment, with mentions, tables and code                      | done   |
+| `CommentComposer` (`@aster/editor`)                | [Writes and corrects a comment](editor.md), with formats, links and mentions                   | done   |
+| `TextEditor` (`@aster/editor`)                     | [Writes a longer text of an item](editor.md#text-of-a-field), with headings                    | done   |
+| `AgentRunPanel` and its parts                      | [The run of an agent](agent-run.md) with a plan, question, log and controls                    | done   |
+| `Breadcrumb`                                       | Drawer and page breadcrumb                                                                     | done   |
+| `WorkItemsPage` (`@aster/work-items`)              | [The work item page](work-items.md) with table, Gantt chart, board and drawer                  | done   |
+| `SignInPage`, `InvitationPage` (`@aster/identity`) | [The pages before the product](entry.md)                                                       | done   |
 
 ### View filters
 
@@ -167,11 +171,11 @@ Use the APG Alert Dialog pattern for a decision that must be made before work co
 
 The last button confirms. It gets focus for the default primary tone. For `tone="destructive"`, cancel gets focus. Tab stays inside. Escape or cancel closes the dialog. A press outside leaves it open. Use `returnFocus` for a persistent target when the opener disappears.
 
-Close in `onConfirm` for an immediate action. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
+Close in `onConfirm` for an immediate action. When the action takes the opener away, close in `onConfirm` and act in `onClosed`, because the focus is back by then and can move on with the content. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
 
 ### FormDialog
 
-Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
+Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Set `tone="destructive"` for a destructive confirmation form. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form.
 
 A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. When the fields themselves have to load, put a `FormSkeleton` in their place and set `blocked`: the form cannot be sent then, and a person can still close it. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
 
@@ -264,6 +268,8 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 | `AccountMenu`                                               | The menu of the signed-in person at the end of the rail     | done   |
 | `SpaceIcon`                                                 | The symbol of a space on its tile                           | done   |
 | `PlaceList`, `Place`, `PlaceSkeleton`                       | Spaces or projects as links, and their loading state        | done   |
+| `NoticeList`, `NoticeGroup`, `Notice`                       | Messages to a person, below the day                         | done   |
+| `MemberList`                                                | Members of a space or project, with role and removal        | done   |
 | `PageHeader`                                                | Type icon, title, view tabs and actions                     | done   |
 | `DetailDrawer`, `DrawerBody`                                | Floating detail panel with header actions and pinned footer | done   |
 
@@ -284,6 +290,9 @@ Use [the app shell](app-shell.md) for the frame around a page. Pass AppRail and 
 - SpaceSwitcher uses the APG menu button pattern. Pass a MenuRadioGroup with the current space and a MenuItem for all spaces.
 - AccountMenu uses the APG menu button pattern. Its trigger is the avatar, named after the person. Pass menu items as children.
 - PlaceList is a named list of links. A Place without `to` leads nowhere and is no link. Show PlaceSkeleton while the first answer is on its way.
+- NoticeList holds NoticeGroups, each a titled section with a list of Notices. The whole text of a Notice is one link, and the button that marks it as read stands beside it. Without `to` it is no link. Pass `focusRef` for the message that a drawer returns to. See [the inbox](inbox.md).
+- `MemberList` is a named `ul`/`li` card list of space or project members (`min-h-control-xl` per row), with `Avatar`, wrapping name and optional `note` `Tag`, a quiet borderless role menu button (APG menu button with `MenuRadioGroup` showing each role's optional `description`), and a remove `IconButton` that fades out on hover-capable devices until row hover, row focus, an open role menu, or a pending save. Omit `edit` for read-only rows. Below the `sm` container width (`--container-sm`), the role moves below the name without overflow. `pending` keeps both row controls focusable while blocking edits, `error` renders an inline `role="alert"` below the name, and removing a focused row moves focus to the next row's remove button, then the previous row's, then what `empty` shows in place of the list. When `edit` goes away, the focus moves from a row to the list. Show `PlaceSkeleton` while loading. See `UI/MemberList`.
+- SearchDialog is a dialog near the top of the window, and SearchResults an input above groups of links in it. The focus stays in the input while the arrow keys go through the links. Pass the `mainRef` of AppShell as `page` when a link was followed, so that the page has the focus. See [the search](search.md).
 - AppShell uses the APG modal dialog pattern below md. Supply an IconButton in PageHeader to open it. Request focus on that button when opening so Escape can return to it.
 - The desktop sidebar uses the APG window splitter pattern. Tab reaches its end edge. Left and Right resize it by 8 px, or 32 px with Shift. Home and End set the limits. Enter ends resizing and keeps focus on the edge. The sidebar cannot collapse because its links must stay available.
 - PageHeader owns the only h1. For view tabs, wrap the header and its TabPanels in Tabs and pass the TabList to the header. The title shortens first. The tab list scrolls before the actions lose space.
@@ -379,6 +388,7 @@ type StatusDotProps = { hue: OptionHue }
 ```
 
 - Wraps Base UI Tabs. The variant is read from context by `TabList` and `Tab`. Arrow-key navigation, activation and ids come from Base UI.
+- In a narrow place the section tabs scroll sideways above their line, so the page never gets wider.
 - View variant (page header):
   - list: `flex gap-1`;
   - tab: `h-control-sm rounded-sm px-3 text-body text-muted-foreground hover:bg-accent`;
@@ -558,7 +568,7 @@ Pass `triggerRef` to restore focus to the button after a menu action opens a dia
   <MenuGroup label?={string}>
     <MenuItem icon? shortcut?={string} tone?="default" | "destructive" disabled? onSelect>文本</MenuItem>
     <MenuRadioGroup label value>
-      <MenuRadioItem value onSelect disabled?>Kind</MenuRadioItem>
+      <MenuRadioItem value description?={string} onSelect disabled?>Kind</MenuRadioItem>
     </MenuRadioGroup>
     <MenuCheckboxItem checked onCheckedChange disabled?>文本</MenuCheckboxItem>
   </MenuGroup>
@@ -572,7 +582,7 @@ Pass `triggerRef` to restore focus to the button after a menu action opens a dia
   - `min-h-control-md rounded-xs px-2 gap-2 text-body`. Action and checkbox labels wrap so the distinguishing end of a label remains visible.
   - Highlighted (`data-highlighted`): `bg-accent`.
   - Destructive: `text-destructive-text`.
-  - `MenuRadioGroup` takes a label and the current value. Each `MenuRadioItem` has a distinct value and the same check mark as a checkbox item. Selecting an item calls its `onSelect` and closes the menu.
+  - `MenuRadioGroup` takes a label and the current value. Each `MenuRadioItem` has a distinct value and the same check mark as a checkbox item. Pass optional `description` for secondary caption text linked via `aria-describedby`, keeping the label as the accessible name. Selecting an item calls its `onSelect` and closes the menu.
   - `MenuCheckboxItem` is controlled only. Its check mark uses `popover-foreground` against `popover` and highlighted `accent`. The caller owns `checked` across menu unmounts and updates it through `onCheckedChange`.
   - Checked items show `Check` at `sm` in a leading 16 px (`size-4`) slot.
   - Shortcut text is `text-caption text-muted-foreground` and end-aligned. It wraps within `max-w-12`.

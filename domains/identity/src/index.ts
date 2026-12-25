@@ -120,7 +120,8 @@ export class Session {
     if (current.state === 'authenticated') {
       if (
         current.principal.tenantId === principal.tenantId &&
-        current.principal.memberId === principal.memberId
+        current.principal.memberId === principal.memberId &&
+        current.principal.tenantAdmin === principal.tenantAdmin
       )
         return
       epoch = this.#mask('unknown')
@@ -148,3 +149,4 @@ export {
   type InvitationFailure,
   type InvitationPageProps,
 } from './invitation-page'
+export type { PasswordChange, PasswordRefusal } from './change-password-dialog'

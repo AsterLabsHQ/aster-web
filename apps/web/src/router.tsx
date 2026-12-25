@@ -13,7 +13,7 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import type { Session } from '@aster/identity'
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/web'
 import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
 import { Button, EntryPage } from '@aster/ui'
@@ -40,9 +40,8 @@ const load = async () => {
   }
 }
 const Frame = lazy(async () => ({ default: (await load()).Frame }))
+// One component for every page. Another one would hide the frame when it is first shown.
 const Page = lazy(async () => ({ default: (await load()).Page }))
-const Schedule = lazy(async () => ({ default: (await load()).Schedule }))
-const List = lazy(async () => ({ default: (await load()).List }))
 const PageFailure = lazy(async () => ({ default: (await load()).PageFailure }))
 
 export function Loading() {
@@ -95,6 +94,7 @@ function MemberGate() {
               person={snapshot.principal}
               look={settings.look}
               onLookChange={settings.onLookChange}
+              onChangePassword={access.changePassword}
               onSignOut={access.signOut}
             />
           )}
@@ -113,70 +113,46 @@ function MemberGate() {
     )
   return <Loading />
 }
-const index = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const space = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const schedule = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/schedule',
-  validateSearch: validateEmpty,
-  component: Schedule,
-})
-const project = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const module = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/m/$moduleId',
-  validateSearch: validateDrawer,
-  component: List,
-})
-// Until the pages of views exist, the address of a view shows its project.
-const view = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/v/$viewId',
-  validateSearch: validateDrawer,
-  component: Page,
-})
-const record = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/r/$recordId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
+// `pages.tsx` says what each address shows.
+function page<const Path extends string>(path: Path) {
+  return createRoute({
+    getParentRoute: () => member,
+    errorComponent: PageFailure,
+    path,
+    validateSearch: validateEmpty,
+    component: Page,
+  })
+}
+// A page that can show an item beside it.
+function pageWithDrawer<const Path extends string>(path: Path) {
+  return createRoute({
+    getParentRoute: () => member,
+    errorComponent: PageFailure,
+    path,
+    validateSearch: validateDrawer,
+    component: Page,
+  })
+}
+const pages = member.addChildren([
+  page('/'),
+  page('/inbox'),
+  page('/members'),
+  page('/recycle-bin'),
+  page('/s/$spaceId'),
+  page('/s/$spaceId/schedule'),
+  page('/s/$spaceId/members'),
+  page('/s/$spaceId/settings'),
+  page('/s/$spaceId/audit'),
+  page('/s/$spaceId/p/$projectId'),
+  page('/s/$spaceId/p/$projectId/members'),
+  pageWithDrawer('/s/$spaceId/p/$projectId/m/$moduleId'),
+  pageWithDrawer('/s/$spaceId/p/$projectId/v/$viewId'),
+  page('/s/$spaceId/p/$projectId/r/$recordId'),
+])
 
 export function createShell(context: Context) {
   return createRouter({
-    routeTree: root.addChildren([
-      member.addChildren([
-        index,
-        space,
-        schedule,
-        project,
-        module,
-        view,
-        record,
-      ]),
-    ]),
+    routeTree: root.addChildren([pages]),
     context,
     parseSearch,
     defaultPreload: false,

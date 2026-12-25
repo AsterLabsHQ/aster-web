@@ -1,0 +1,82 @@
+import { useMessages } from '@aster/i18n/web'
+import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
+import type { RecordDetail, RecordType } from '@aster/work-items'
+import type { ComponentType, ReactNode } from 'react'
+import { later } from './later'
+import { useFrame, type OpenedRecord, type Project } from './surroundings'
+
+const LaterNodes = later(async () => (await import('./nodes')).NodesPart)
+
+type Tab = {
+  readonly id: string
+  readonly text: (t: ReturnType<typeof useMessages>) => string
+  // Without it, every item has the tab.
+  readonly shown?: (type: OpenedRecord['type']) => boolean
+  readonly Content: ComponentType<{ item: OpenedRecord }>
+}
+
+// Loads what a tab shows when somebody opens it.
+function tabPart(
+  bring: () => Promise<ComponentType<{ item: OpenedRecord }>>,
+): Tab['Content'] {
+  const Later = later(bring)
+  return function TabPart({ item }): ReactNode {
+    const t = useMessages()
+    return (
+      <Later waiting={<PlaceSkeleton label={t('placesLoading')} />}>
+        {(Loaded) => <Loaded item={item} />}
+      </Later>
+    )
+  }
+}
+
+// The tabs of an item beside its comments and activity, in their order.
+const tabs: readonly Tab[] = [
+  {
+    id: 'links',
+    text: (t) => t('linksTab'),
+    Content: tabPart(async () => (await import('./links')).LinksPart),
+  },
+  {
+    id: 'time',
+    text: (t) => t('workTimeTab'),
+    // Some types keep no work time, or only that of their nodes.
+    shown: ({ workTimeTracking = 'all' }) =>
+      workTimeTracking === 'all' || workTimeTracking === 'work_item',
+    Content: tabPart(async () => (await import('./work-time')).WorkTimePart),
+  },
+]
+
+// The parts of an item that load only when it has them, or when somebody opens them.
+export function useRecordParts(recordId: string) {
+  const t = useMessages()
+  const { api, me } = useFrame()
+  return (workspace: Project) => ({
+    flowOf: (detail: RecordDetail, type: RecordType) => (
+      <LaterNodes waiting={<FlowSkeleton label={t('placesLoading')} />}>
+        {(NodesPart) => (
+          <NodesPart
+            server={api.server}
+            place={{ projectId: workspace.project.id, recordId }}
+            detail={detail}
+            type={type}
+            readOnly={workspace.role === 'viewer'}
+            me={me}
+          />
+        )}
+      </LaterNodes>
+    ),
+    tabsOf: (typeId: string) =>
+      workspace.types
+        .filter(({ id }) => id === typeId)
+        .flatMap((type) =>
+          tabs
+            .filter(({ shown }) => !shown || shown(type))
+            .map(({ id, text, Content }) => ({
+              id,
+              label: text(t),
+              content: <Content item={{ workspace, type, recordId }} />,
+            })),
+        ),
+  })
+}

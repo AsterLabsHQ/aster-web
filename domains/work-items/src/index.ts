@@ -16,6 +16,7 @@ export type {
   RecordQuestion,
   RecordRefusal,
   RecordType,
+  RecordListApi,
   RecordsApi,
 } from './record/api'
 export { useViewLabels } from './view-labels'

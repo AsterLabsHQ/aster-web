@@ -469,6 +469,13 @@ export function classes(
         part.name === 'a' &&
         !value.openingElement.selfClosing
       )
+    if (file === 'packages/ui/src/search-dialog.tsx')
+      return (
+        basePart(receiver, 'Combobox', 'Item') &&
+        part.type === 'JSXIdentifier' &&
+        part.name === 'a' &&
+        !value.openingElement.selfClosing
+      )
     if (
       file === 'packages/ui/src/activity-feed.tsx' ||
       file === 'packages/ui/src/board-parts.tsx' ||
@@ -508,6 +515,13 @@ export function classes(
         value.openingElement.selfClosing &&
         value.openingElement.attributes.length === 0
       )
+    // This button can stay in place while it is disabled.
+    if (
+      file === 'packages/ui/src/icon-button.tsx' &&
+      hint &&
+      basePart(part, 'Button')
+    )
+      return true
     if (!basePart(part, 'Toolbar', 'Button')) return false
     if (file === 'packages/ui/src/controls.tsx') return hint
     return (

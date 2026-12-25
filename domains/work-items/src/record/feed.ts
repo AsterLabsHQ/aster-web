@@ -1,7 +1,7 @@
-import { useMessages } from '@aster/i18n'
+import { useMomentTexts } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { usePages } from '@aster/platform'
 import type { CalendarDate } from '@aster/ui'
-import { useMomentTexts } from '../moments'
 import type { WorkItemComment, WorkItemDetail, WorkItemPeople } from '../types'
 import type {
   RecordComment,

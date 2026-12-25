@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { WorkItem } from '../types'
 import type { ViewContext } from '../view-props'
 import { useSelection } from './selection'

@@ -21,21 +21,28 @@ export type Places<Type extends ItemType = ItemType> = {
       projectId: string,
       recordId: string,
     ) => NavTarget
-    // What everybody in the space does, and when.
-    readonly schedule: (spaceId: string) => NavTarget
+    readonly audit: (spaceId: string) => NavTarget
   }
   readonly sidebarButton: ReactNode
   readonly onTitle: (title: string) => void
 }
 
-const icons = new Map<SpaceIconKey, IconName>([
-  ['building', 'Building2'],
-  ['code', 'Code'],
-  ['film', 'Film'],
-  ['layers', 'Layers'],
-  ['rocket', 'Rocket'],
-  ['shapes', 'Shapes'],
-])
+export const spaceIcons: readonly {
+  readonly key: SpaceIconKey
+  readonly icon: IconName
+}[] = [
+  { key: '', icon: 'House' },
+  { key: 'building', icon: 'Building2' },
+  { key: 'code', icon: 'Code' },
+  { key: 'film', icon: 'Film' },
+  { key: 'layers', icon: 'Layers' },
+  { key: 'rocket', icon: 'Rocket' },
+  { key: 'shapes', icon: 'Shapes' },
+]
+
+const icons = new Map<SpaceIconKey, IconName>(
+  spaceIcons.map(({ key, icon }) => [key, icon]),
+)
 // A space without a symbol of its own shows the house.
 export function spaceIcon(space: Space | undefined): IconName {
   return icons.get(space?.iconKey ?? '') ?? 'House'

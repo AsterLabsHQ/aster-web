@@ -2,9 +2,26 @@
   "name": "@aster/transport",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./api": "./src/api.ts"
+    "./directory": "./src/directory.ts",
+    "./inbox": "./src/inbox.ts",
+    "./links": "./src/links.ts",
+    "./members": "./src/members.ts",
+    "./nodes": "./src/nodes.ts",
+    "./people": "./src/people.ts",
+    "./places": "./src/places.ts",
+    "./record-list": "./src/record-list.ts",
+    "./records": "./src/records.ts",
+    "./recycle-bin": "./src/recycle-bin.ts",
+    "./search": "./src/search.ts",
+    "./session": "./src/session.ts",
+    "./settings": "./src/settings.ts",
+    "./space-audit": "./src/space-audit.ts",
+    "./unread": "./src/unread.ts",
+    "./work-time": "./src/work-time.ts",
+    "./workload": "./src/workload.ts"
   },
   "dependencies": {
     "zod": "catalog:"

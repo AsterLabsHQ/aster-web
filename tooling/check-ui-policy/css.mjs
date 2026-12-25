@@ -608,6 +608,7 @@ const defaults = {
   resize: 'resize:both',
   'resize-none': 'resize:none',
   'items-end': 'align-items:flex-end',
+  'items-baseline': 'align-items:baseline',
   'col-start-1': 'grid-column-start:1',
   'row-start-1': 'grid-row-start:1',
   'whitespace-nowrap': 'white-space:nowrap',
@@ -667,6 +668,9 @@ const defaults = {
   'min-w-0': 'min-width:0',
   'w-full': 'width:100%',
   'w-11/12': 'width:91.6667%',
+  'max-w-1/3': 'max-width:33.3333%',
+  'max-h-5/6': 'max-height:83.3333%',
+  'top-1/12': 'top:8.33333%',
   'max-h-11/12': 'max-height:91.6667%',
   'w-2/3': 'width:66.666667%',
   'max-w-full': 'max-width:100%',
@@ -833,6 +837,7 @@ function declaration(name, index, size) {
     return { css: 'translate:' + rem(3 * spacingPx) + ' 0' }
   if (name === 'translate-y-2')
     return { css: 'translate:0 ' + rem(2 * spacingPx) }
+  if (name === 'basis-48') return { css: 'flex-basis:' + rem(48 * spacingPx) }
   if (name === '-mx-4') return { css: 'margin-inline:' + rem(-4 * spacingPx) }
   const dim = /^(min-h|max-h|min-w|max-w|h|w)-(\d+(?:\.5)?)$/.exec(name)
   if (dim) {
@@ -875,6 +880,7 @@ function declaration(name, index, size) {
       css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
     }
   if (name === '-mx-2') return { css: 'margin-inline:' + rem(-2 * spacingPx) }
+  if (name === '-mb-px') return { css: 'margin-bottom:-1px' }
   const space = /^(gap|[pm][xytrblse]?)-(\d+(?:\.5)?|px)$/.exec(name)
   if (space) {
     const [, family, n] = space
@@ -1481,6 +1487,7 @@ assert.deepEqual(inventory.container, {
   'field-list': 560,
   'filter-panel': 480,
   toolbar: 720,
+  search: 640,
   sm: 384,
   md: 448,
 })

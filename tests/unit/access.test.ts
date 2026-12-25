@@ -1,13 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
+import { openDirectory } from '../../apps/web/src/server/directory'
+import { openLinks } from '../../apps/web/src/server/links'
+import { openNodes } from '../../apps/web/src/server/nodes'
+import { openWorkTime } from '../../apps/web/src/server/work-time'
+import { openRecordList } from '../../apps/web/src/server/record-list'
+import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
   invitation,
   member as session,
   modules,
   projects,
+  relations,
   spaces,
   types,
 } from '../browser/session'
+import { recordId } from '../browser/records'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -18,14 +26,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 let tokens: (string | null)[] = []
-async function start(answers: Record<string, () => Response>) {
+async function start(
+  answers: Record<string, () => Response | Promise<Response>>,
+) {
   tokens = []
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     if (path === '/runtime-config.json')
       return Promise.resolve(
         Response.json({ deployment: 'private', locale: 'en' }),
       )
-    if (init.method === 'DELETE')
+    if (init.method !== 'GET')
       tokens.push(new Headers(init.headers).get('x-csrf-token'))
     const key =
       (init.method ?? '') + ' ' + path.replace(/^\/open\/v1\/(?:auth\/)?/, '')
@@ -171,7 +181,7 @@ it('tells a project that is not there from a failure', async () => {
   const [project] = projects
   const answers = {
     'GET projects/apollo/workspace': () =>
-      Response.json({ project, role: 'viewer', types, modules }),
+      Response.json({ project, role: 'viewer', types, modules, relations }),
   }
   const { api } = await start(answers)
   expect(await api.spaces.readWorkspace('apollo', signal)).toEqual({
@@ -179,6 +189,7 @@ it('tells a project that is not there from a failure', async () => {
     role: 'viewer',
     types,
     modules,
+    relations,
   })
   answers['GET projects/apollo/workspace'] = () => refuse(404)
   expect(await api.spaces.readWorkspace('apollo', signal)).toBeNull()
@@ -202,18 +213,19 @@ it('finds the place of an item in a list', async () => {
   }
   const { api, session: current } = await start(answers)
   await current.verify()
+  const list = openRecordList(api.server)
   const id = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
-  expect(await api.records.locate(question, id, signal)).toBe(31)
+  expect(await list.locate(question, id, signal)).toBe(31)
   const first = { offset: 0, limit: 100 }
-  expect(await api.records.query(question, first, signal)).toEqual({
+  expect(await list.query(question, first, signal)).toEqual({
     items: [],
     total: 240,
     configRevision: 7,
   })
   // The item does not belong to the answer, and the count is missing.
   answers[query] = () => Response.json({ configRevision: 7, items: [] })
-  expect(await api.records.locate(question, id, signal)).toBeNull()
-  await expect(api.records.query(question, first, signal)).rejects.toThrow(
+  expect(await list.locate(question, id, signal)).toBeNull()
+  await expect(list.query(question, first, signal)).rejects.toThrow(
     'RECORDS_TOTAL',
   )
 })
@@ -242,6 +254,7 @@ it('changes several items together or none of them', async () => {
   }
   const { api, session: current } = await start(answers)
   await current.verify()
+  const list = openRecordList(api.server)
   const edit = { recordId: id, revision, change: { title: 'New' } }
   const move = { recordId: id, revision, change: { status: 'doing' } }
   const change = (
@@ -250,7 +263,7 @@ it('changes several items together or none of them', async () => {
       revision: string
       change: { title?: string; status?: string }
     }[],
-  ) => api.records.changeAll('apollo', 1, edits)
+  ) => list.changeAll('apollo', 1, edits)
   expect(await change([edit])).toEqual(done.items)
   expect(await change([move])).toEqual(done.items)
   expect(sent.splice(0)).toEqual(['check', 'change', 'check move', 'move'])
@@ -285,4 +298,302 @@ it('changes several items together or none of them', async () => {
   expect(await change([edit, edit])).toBe('stale')
   // A refused check sends no change.
   expect(new Set(sent)).toEqual(new Set(['check']))
+})
+
+it('maps password change refusals and renews on 401', async () => {
+  const change = {
+    currentPassword: 'correct horse',
+    newPassword: 'battery staple',
+  }
+  for (const [answer, expected] of [
+    [done, undefined],
+    [() => refuse(403, 'invalid_current_password'), 'rejected'],
+    [() => refuse(429, 'login_temporarily_locked'), 'limited'],
+    [() => refuse(429, 'other'), 'limited'],
+    [() => refuse(409, 'password_login_not_configured'), 'none'],
+    [() => refuse(409, 'other'), 'failed'],
+    [() => refuse(403, 'account_password_required'), 'none'],
+    [() => refuse(403, 'recent_authentication_required'), 'signInAgain'],
+    [() => refuse(403, 'other'), 'failed'],
+    [() => refuse(500), 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'PUT me/password': answer,
+    })
+    await app.session.verify()
+    expect(await app.access.changePassword(change)).toBe(expected)
+    expect(tokens).toEqual([session.csrfToken])
+  }
+  const answers: Record<string, () => Response> = {
+    'GET session': () => Response.json(session),
+    'PUT me/password': () => refuse(401, 'unauthenticated'),
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  answers['GET session'] = () => refuse(401, 'unauthenticated')
+  expect(await app.access.changePassword(change)).toBe('failed')
+  expect(app.session.read().state).toBe('anonymous')
+})
+
+it('can go on writing after another tab signed in again', async () => {
+  const answers: Record<string, () => Response> = {
+    'GET session': () => Response.json(session),
+    'POST spaces': () => refuse(403, 'csrf_token_required'),
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  answers['GET session'] = () =>
+    Response.json({ ...session, csrfToken: 'newer' })
+  // Not a matter of rights.
+  expect(await app.api.spaces.createSpace('key', 'Design')).toBe('failed')
+  answers['POST spaces'] = () => refuse(403)
+  expect(await app.api.spaces.createSpace('key', 'Design')).toBe('forbidden')
+  expect(tokens).toEqual([session.csrfToken, 'newer'])
+})
+
+it('maps organization directory refusals by status and code', async () => {
+  for (const [status, code, expected] of [
+    [403, 'tenant_owner_required', 'ownerOnly'],
+    [403, 'recent_authentication_required', 'signInAgain'],
+    [403, 'tenant_admin_required', 'forbidden'],
+    [404, 'tenant_member_not_found', 'gone'],
+    [409, 'login_taken', 'loginTaken'],
+    [409, 'last_tenant_owner', 'lastOwner'],
+    [409, 'owner_requires_human_member', 'humanOwner'],
+    [409, 'last_space_admin', 'lastSpaceAdmin'],
+    [409, 'last_project_admin', 'lastProjectAdmin'],
+    [409, 'member_login_required', 'loginRequired'],
+    [409, 'tenant_member_inactive', 'inactive'],
+    [409, 'other_conflict', 'failed'],
+    [400, 'invalid_login', 'loginInvalid'],
+    [400, 'invalid_tenant_member_name', 'nameInvalid'],
+    [400, 'other_bad_request', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'PUT tenant/members/liam/role': () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openDirectory(app.api.server).setRole('liam', 'admin'),
+      `${String(status)} ${code}`,
+    ).toBe(expected)
+    expect(tokens).toEqual([session.csrfToken])
+  }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET tenant/members': () => refuse(403, 'tenant_admin_required'),
+  })
+  await app.session.verify()
+  expect(await openDirectory(app.api.server).list(signal)).toBeNull()
+
+  // Somebody took the administration away while the page was open.
+  let tenantAdmin = true
+  const changed = await start({
+    'GET session': () => Response.json({ ...session, tenantAdmin }),
+    'GET tenant/members': () => refuse(403, 'tenant_admin_required'),
+  })
+  await changed.session.verify()
+  tenantAdmin = false
+  expect(await openDirectory(changed.api.server).list(signal)).toBeNull()
+  expect(changed.session.read()).toMatchObject({
+    state: 'authenticated',
+    principal: { tenantAdmin: false },
+  })
+})
+
+it('maps recycle bin refusals and reads latest lifecycle revision before recycling', async () => {
+  const spaceLifecycle = { id: 'design', name: 'Design', revision: 7 }
+  const projectLifecycle = {
+    id: 'apollo',
+    spaceId: 'design',
+    name: 'Apollo',
+    revision: 9,
+  }
+  const linked = [
+    'space_has_cross_project_plan_dependencies',
+    'space_has_cross_project_date_rules',
+    'space_has_cross_project_date_rule_bindings',
+    'space_has_cross_space_relations',
+    'project_has_cross_project_plan_dependencies',
+    'project_has_cross_project_date_rules',
+    'project_has_cross_project_date_rule_bindings',
+    'project_has_cross_space_relations',
+  ] as const
+
+  for (const [answer, expected] of [
+    [() => refuse(403), 'forbidden'],
+    [() => refuse(404), 'gone'],
+    [() => refuse(409, 'stale_space_lifecycle_revision'), 'stale'],
+    [() => refuse(409, 'stale_project_lifecycle_revision'), 'stale'],
+    [() => refuse(409, 'space_confirmation_mismatch'), 'nameMismatch'],
+    ...linked.map((code) => [() => refuse(409, code), 'linked'] as const),
+    [() => refuse(409, 'space_has_unknown_link'), 'failed'],
+    [() => refuse(409, 'project_has_unknown_link'), 'failed'],
+    [() => refuse(400, 'invalid'), 'failed'],
+    [() => refuse(500), 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'GET spaces/design/lifecycle': () => Response.json(spaceLifecycle),
+      'POST spaces/design:recycle': answer,
+    })
+    await app.session.verify()
+    expect(
+      await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+    ).toBe(expected)
+  }
+
+  // Lifecycle revision is fetched before recycling both spaces and projects.
+  const recycledSpace = { ...spaceLifecycle, revision: 8 }
+  const recycledProject = { ...projectLifecycle, revision: 10 }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET spaces/design/lifecycle': () => Response.json(spaceLifecycle),
+    'POST spaces/design:recycle': () => Response.json(recycledSpace),
+    'GET projects/apollo/lifecycle': () => Response.json(projectLifecycle),
+    'DELETE projects/apollo?revision=9': () => Response.json(recycledProject),
+  })
+  await app.session.verify()
+  expect(
+    await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+  ).toEqual(recycledSpace)
+  expect(await openRecycleBin(app.api.server).recycleProject('apollo')).toEqual(
+    recycledProject,
+  )
+})
+
+it('does not finish a move for the person who signed in meanwhile', async () => {
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET spaces/design/lifecycle': async () => {
+      await Promise.resolve()
+      app.session.logout()
+      await app.session.verify()
+      return Response.json({ id: 'design', name: 'Design', revision: 7 })
+    },
+  })
+  await app.session.verify()
+  expect(
+    await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
+  ).toBe('failed')
+  expect(tokens).toEqual([])
+})
+
+it('names the reason why a link was refused', async () => {
+  const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+  for (const [status, code, expected] of [
+    [403, 'record_link_capacity_forbidden', 'adminOnly'],
+    [403, 'record_hierarchy_write_forbidden', 'adminOnly'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [409, 'relation_limit', 'limit'],
+    [409, 'record_hierarchy_parent_exists', 'hasParent'],
+    [409, 'record_hierarchy_cycle', 'cycle'],
+    [409, 'record_hierarchy_too_deep', 'tooDeep'],
+    [409, 'record_link_archived', 'archived'],
+    [400, 'invalid_link_category', 'category'],
+    [400, 'invalid_link', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      'POST projects/apollo/links': () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(await openLinks(app.api.server).add('apollo', link), code).toBe(
+      expected,
+    )
+  }
+})
+
+it('names the reason why a node was not completed', async () => {
+  for (const [status, code, expected] of [
+    [400, 'invalid_node_action', 'invalid'],
+    [409, 'node_work_time_required', 'workTime'],
+    [400, 'node_work_time_required', 'workTime'],
+    [409, 'node_assignee_required', 'owners'],
+    [409, 'node_already_confirmed', 'confirmed'],
+    [409, 'node_conclusion_unchanged', 'unchanged'],
+    [409, 'stale_revision', 'stale'],
+    [409, 'idempotency_key_reused', 'failed'],
+    [403, 'forbidden', 'forbidden'],
+    [404, 'not_found', 'gone'],
+    [503, 'unavailable', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      [`POST projects/apollo/records/${recordId}/node-flow/nodes/plan:act`]:
+        () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openNodes(app.api.server).act(
+        { projectId: 'apollo', recordId, nodeId: 'plan' },
+        'key-of-the-action',
+        { action: 'confirm', revision: '1'.repeat(64), attempt: 1 },
+      ),
+      code,
+    ).toBe(expected)
+  }
+})
+
+it('maps work time refusals and returns null when summary is forbidden', async () => {
+  const place = {
+    projectId: 'apollo',
+    recordId: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90',
+  }
+  const entryId = '01981f3e-0000-7d3a-9c41-000000000010'
+  const basePath = `projects/${place.projectId}/records/${place.recordId}/time-entries`
+
+  for (const [status, code, expected] of [
+    [403, 'work_time_tracking_disabled', 'disabled'],
+    [403, 'work_time_forbidden', 'forbidden'],
+    [403, 'record_action_forbidden', 'forbidden'],
+    [404, 'work_time_entry_not_found', 'gone'],
+    [409, 'work_time_daily_limit_exceeded', 'dailyLimit'],
+    [409, 'work_time_entry_voided', 'voided'],
+    [409, 'idempotency_conflict', 'failed'],
+    [409, 'stale_work_time_entry_revision', 'stale'],
+    [409, 'record_archived', 'gone'],
+    [409, 'a_new_conflict', 'failed'],
+    [400, 'invalid_minutes', 'failed'],
+    [500, 'internal', 'failed'],
+  ] as const) {
+    const app = await start({
+      'GET session': () => Response.json(session),
+      [`PUT ${basePath}/${entryId}`]: () => refuse(status, code),
+    })
+    await app.session.verify()
+    expect(
+      await openWorkTime(app.api.server).update(place, entryId, {
+        revision: 1,
+        workDate: '2026-12-20',
+        minutes: 60,
+      }),
+      `${String(status)} ${code}`,
+    ).toBe(expected)
+    expect(tokens).toEqual([session.csrfToken])
+  }
+
+  const forbiddenSummary = await start({
+    'GET session': () => Response.json(session),
+    [`GET ${basePath}/summary?groupBy=member`]: () =>
+      refuse(403, 'work_time_summary_forbidden'),
+  })
+  await forbiddenSummary.session.verify()
+  expect(
+    await openWorkTime(forbiddenSummary.api.server).summary(place, signal),
+  ).toBeNull()
+
+  const failedSummary = await start({
+    'GET session': () => Response.json(session),
+    [`GET ${basePath}/summary?groupBy=member`]: () => refuse(500, 'internal'),
+  })
+  await failedSummary.session.verify()
+  await expect(
+    openWorkTime(failedSummary.api.server).summary(place, signal),
+  ).rejects.toThrow()
 })

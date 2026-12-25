@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { members, record } from './records'
 
 const field = (id: string, name: string, kind: string, more: object = {}) => ({
@@ -75,6 +75,8 @@ export async function serveCreating(page: Page) {
     seen: [] as { body: Body; key: string | undefined }[],
     // Answers the next attempt with this error.
     refuse: undefined as { status: number; code: string } | undefined,
+    // While this is set, attempts wait for their answer.
+    held: false,
   }
   const base = '/open/v1/projects/apollo'
   await page.route(base + '/members', (route) =>
@@ -91,6 +93,7 @@ export async function serveCreating(page: Page) {
     state.seen.push({ body, key: route.request().headers()['idempotency-key'] })
     const { refuse } = state
     state.refuse = undefined
+    await expect.poll(() => state.held).toBe(false)
     if (refuse) {
       await route.fulfill({
         status: refuse.status,

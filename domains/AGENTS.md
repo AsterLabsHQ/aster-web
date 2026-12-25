@@ -5,6 +5,8 @@
 Compile domains with the ES library only. Pass `ResourceOwner.signal` to adapters. The platform type `CancellationSignal` exposes the aborted flag and abort listeners without DOM types. Use UI components for interaction.
 
 - `identity` is the session boundary. It imports platform and accepts an optional session adapter through its constructor. The shell passes one that reads the session of the public API. It also owns the [sign-in and invitation pages](../docs/entry.md), which take their requests as callbacks.
+- `inbox` is [the page of the messages](../docs/inbox.md) and the number of unread ones for the rail. The shell passes the calls, the names of projects and spaces, and the drawer of an item.
+- `search` is [the search over everything](../docs/search.md). The shell passes the calls, the names of projects and the addresses, and it reports which items are opened.
 - `spaces` holds the pages and the sidebar of [spaces and projects](../docs/app-shell.md). Its `data/` reads through `useAnswer` of the platform, which keeps answers for the current session only. The shell passes the calls and the addresses.
 - `work-items` is the [work item page](../docs/work-items.md). It takes all data and callbacks through one `source` prop and has no `data/` layer. The shell does not use it yet.
 
@@ -18,7 +20,6 @@ domains/<name>/
   routes/       route components and loaders
   components/   feature components (compose @aster/ui + layout primitives)
   views/        components that draw with grid, timeline or board
-  i18n/         domain message catalog (zh-CN, en)
 ```
 
 Add subdirectories as they acquire responsibilities.
@@ -34,6 +35,6 @@ Add subdirectories as they acquire responsibilities.
 - **Forms.**
   - Use React Hook Form + Zod, with `useWatch`.
   - Conditional requirements, defaults, and layout come from the server's form projection.
-  - Field rendering, editing, and validation go through the `packages/fields` registry, never per-domain switch statements over field kinds.
+  - Everything about one kind of field (icon, display, validation, editors, table column, filters) is one file in `domains/work-items/src/fields/`, and `kindOf` is the only switch over the kinds. Ask the kind; never tell the kinds apart elsewhere. When a second domain needs fields, the folder becomes a package.
 - **Styling.** Domains write no visual styles. Layout classes are allowed on layout primitives and approved native containers (div, main, section, nav, header, footer and aside), and only from the whitelist (see `packages/ui/AGENTS.md`).
 - **Heavy features.** Load grid canvas, timeline, charts, flow designers, editors, and media through deferred route or interaction entries, never through static imports. Only files in `views/` may import `@aster/grid`, `@aster/timeline` and `@aster/board`, apart from their types. Load each view with `import()` from a file that is registered in `loaders` in `tooling/deps/policy.mjs`.

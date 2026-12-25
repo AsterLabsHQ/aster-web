@@ -63,7 +63,12 @@ type TextRules = {
   readonly required: boolean
   // In a form. The id belongs to the error of the field.
   readonly form?:
-    | { readonly invalid: boolean; readonly description: string | undefined }
+    | {
+        readonly invalid: boolean
+        readonly description: string | undefined
+        // The form is on its way. The text keeps the focus and takes no changes.
+        readonly busy: boolean
+      }
     | undefined
 }
 

@@ -9,6 +9,7 @@ import {
 } from '../deps/capabilities.mjs'
 import { scan as architecture } from '../deps/policy.mjs'
 import { checkPairs } from '../pairs.mjs'
+import { misplaced, textFolders } from '../texts.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
 import assert from 'node:assert/strict'
 import {
@@ -121,13 +122,47 @@ const closedProps = new Map([
     'packages/ui/src/date-range-picker.tsx',
     { 'DateRangeButton.look': ['plain', 'field'] },
   ],
-  ['domains/work-items/src/form-fields.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/fields/number.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/fields/text.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
+  [
+    'domains/spaces/src/create/project-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
+    'domains/spaces/src/members/add-dialog.tsx',
+    { 'RadioGroup.layout': ['cards'] },
+  ],
+  [
+    'domains/spaces/src/members/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/identity/src/directory/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'], 'Tag.hue': ['gray'] },
+  ],
+  [
+    'packages/ui/src/copy-field.tsx',
+    {
+      'BaseInput.type': ['text'],
+      'Button.variant': ['secondary'],
+      'Button.size': ['lg'],
+      'Button.icon': ['Check', 'Clipboard'],
+    },
+  ],
+  [
+    'domains/spaces/src/settings/recycle-space.tsx',
+    { 'FormDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/spaces/src/recycle-bin/project-dialog.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  ['packages/ui/src/page-form.tsx', { 'DialogAction.variant': ['primary'] }],
   [
     'packages/ui/src/form-dialog.tsx',
     {
       'DialogFrame.size': ['form'],
-      'DialogAction.variant': ['primary'],
       'Skeleton.shape': ['block', 'text'],
       'Skeleton.size': ['md', 'xs'],
     },
@@ -169,9 +204,15 @@ const closedProps = new Map([
   ],
   [
     'packages/ui/src/controls.tsx',
-    { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit'] },
+    { 'SpinnerArc.size': ['sm'], 'BaseButton.type': ['submit', 'button'] },
   ],
-  ['packages/ui/src/dialog.tsx', { 'BaseButton.type': ['submit', 'button'] }],
+  [
+    'packages/ui/src/dialog.tsx',
+    {
+      'BaseButton.type': ['submit', 'button'],
+      'SpinnerArc.size': ['sm'],
+    },
+  ],
   [
     'packages/ui/src/entry-parts.tsx',
     {
@@ -189,7 +230,11 @@ const closedProps = new Map([
     'domains/identity/src/invitation-page.tsx',
     { 'CredentialField.kind': ['login', 'newPassword'] },
   ],
-  ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
+  [
+    'domains/identity/src/change-password-dialog.tsx',
+    { 'CredentialField.kind': ['password', 'newPassword'] },
+  ],
+  ['domains/work-items/src/fields/dates.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
     'packages/ui/src/account-menu.tsx',
@@ -201,8 +246,47 @@ const closedProps = new Map([
   ],
   ['packages/ui/src/sidebar.tsx', { 'ActionButton.size': ['sm'] }],
   [
+    'packages/ui/src/search-dialog.tsx',
+    {
+      'Button.variant': ['secondary'],
+      'Button.size': ['sm'],
+      'Root.mode': ['none'],
+      'Root.autoHighlight': ['always'],
+    },
+  ],
+  [
+    'packages/ui/src/notice-list.tsx',
+    { 'IconButton.icon': ['Check'], 'IconButton.size': ['xs'] },
+  ],
+  [
     'packages/ui/src/place-list.tsx',
     { 'Skeleton.shape': ['circle', 'text'], 'Skeleton.size': ['md', 'xs'] },
+  ],
+  [
+    'packages/ui/src/action-list.tsx',
+    {
+      'BaseButton.type': ['button'],
+      'IconFace.icon': ['Ellipsis'],
+      'MenuParts.align': ['end'],
+      'SpinnerArc.size': ['sm'],
+    },
+  ],
+  [
+    'domains/work-items/src/work-time/panel.tsx',
+    {
+      'ConfirmDialog.tone': ['destructive'],
+    },
+  ],
+  [
+    'packages/ui/src/member-list.tsx',
+    {
+      'Avatar.size': ['md'],
+      'AgentAvatar.size': ['md'],
+      'IconFace.icon': ['Ellipsis'],
+      'Tag.hue': ['gray'],
+      'SpinnerArc.size': ['sm'],
+      'MenuParts.align': ['end'],
+    },
   ],
   [
     'domains/work-items/src/people/toolbar.tsx',
@@ -227,27 +311,9 @@ const closedProps = new Map([
 const shownKeys = new Set('label text detail description'.split(' '))
 // Names of fields, colors, choices and routes that code compares and nobody reads.
 const codeNames = new Map([
-  [
-    'apps/web/src/router.tsx',
-    [
-      'member',
-      '/s/$spaceId',
-      '/s/$spaceId/p/$projectId',
-      '/s/$spaceId/p/$projectId/v/$viewId',
-    ],
-  ],
-  [
-    'apps/web/src/frame.tsx',
-    [
-      'spaces',
-      'LayoutGrid',
-      'ancestor',
-      '/',
-      'schedule',
-      '/member/s/$spaceId/schedule',
-    ],
-  ],
+  ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   ['apps/web/src/work.tsx', ['ready']],
+  ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/item-views.tsx', ['table']],
   ['domains/work-items/src/records/page.tsx', ['metadata', 'members']],
@@ -298,7 +364,10 @@ function literals(file, text) {
     local,
   } = bindings
   const translations = new Map([
-    [story ? '@aster/i18n/stories' : '@aster/i18n', ['useMessages']],
+    [
+      '@aster/i18n/' + (story ? 'stories' : file.split('/')[1]),
+      ['useMessages'],
+    ],
   ])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -763,6 +832,14 @@ function literals(file, text) {
     )
       return inspectSlot(n, ['icon', 'onClick'])
     if (
+      file === 'packages/ui/src/member-list.tsx' &&
+      control?.from === './icon-button' &&
+      control.name === 'IconButtonControl' &&
+      name === 'action' &&
+      fields(n)?.get('icon')?.value === 'X'
+    )
+      return inspectSlot(n, ['icon', 'onClick'])
+    if (
       file === 'packages/ui/src/field.tsx' &&
       binding(tag.object)?.from === './form-control' &&
       binding(tag.object)?.name === 'FieldStatusContext' &&
@@ -871,7 +948,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 188, literals)
+checkPairs('messages', 191, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`
@@ -947,17 +1024,36 @@ assert.deepEqual(inputSet(['apps/web/src/main.tsx']), ['apps/web/src/main.tsx'])
 assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {
   message: 'I18N-EMPTY workspace',
 })
-const base = 'packages/i18n/src/'
-const texts = ['', 'stories/'].map((folder) =>
-  ['en', 'zh-CN'].map((name) => json(base + folder + name + '.json')),
-)
-const count = keys(
-  ...texts[0].map((product, index) => ({ ...product, ...texts[1][index] })),
-)
-for (const pair of texts) keys(...pair)
-for (const name of Object.keys(texts[1][0]))
-  assert(!Object.hasOwn(texts[0][0], name), 'I18N-KEYS #/' + name)
+// Nobody could tell which of two texts with the same name is shown.
+const texts = ['en', 'zh-CN'].map((name) => {
+  const files = textFolders.map((folder) => json(folder + name + '.json'))
+  const all = Object.assign({}, ...files)
+  const total = files.reduce((sum, file) => sum + Object.keys(file).length, 0)
+  assert.equal(total, Object.keys(all).length, 'I18N-KEYS ' + name)
+  return { files, all }
+})
+for (const [index, file] of texts[0].files.entries())
+  keys(file, texts[1].files[index])
+const count = keys(texts[0].all, texts[1].all)
 const inputs = inputSet(sources())
+const code = new Map()
+for (const file of inputs) {
+  const [root, part] = file.split('/')
+  if (root === 'domains' || file.startsWith('apps/web/'))
+    code.set(part, (code.get(part) ?? '') + read(file))
+}
+const example = (area) => (area === 'shared' ? { both: '' } : {})
+assert.deepEqual(misplaced(example, new Map([['web', "t('both')"]])), [
+  'shared/both',
+])
+assert.deepEqual(
+  misplaced(
+    (area) => json('packages/i18n/src/texts/' + area + '/en.json'),
+    code,
+  ),
+  [],
+  'I18N-OWNER Move the text to the part that uses it, or delete it',
+)
 verify(
   inputs.flatMap((f) => literals(f)),
   'English and Chinese: ' + count + ' keys, ' + inputs.length + ' modules',

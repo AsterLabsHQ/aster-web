@@ -1,12 +1,30 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createApi } from '@aster/transport/api'
+import { connectDirectory } from '@aster/transport/directory'
+import { connectInbox } from '@aster/transport/inbox'
+import { connectLinks } from '@aster/transport/links'
+import { connectNodes } from '@aster/transport/nodes'
+import { connectMembers } from '@aster/transport/members'
+import { connectPeople } from '@aster/transport/people'
+import { connectPlaces } from '@aster/transport/places'
+import { connectRecordList } from '@aster/transport/record-list'
+import { connectRecords } from '@aster/transport/records'
+import { connectRecycleBin } from '@aster/transport/recycle-bin'
+import { connectSearch } from '@aster/transport/search'
+import { connectSession } from '@aster/transport/session'
+import { connectSettings } from '@aster/transport/settings'
+import { connectSpaceAudit } from '@aster/transport/space-audit'
+import { connectUnread } from '@aster/transport/unread'
+import { connectWorkTime } from '@aster/transport/work-time'
+import { connectWorkload } from '@aster/transport/workload'
 import {
   invitation,
   member as session,
   modules,
   projects,
+  relations,
   spaces,
+  templates,
   types,
 } from '../browser/session'
 import {
@@ -19,6 +37,8 @@ import {
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
 import { createForms } from '../browser/creates'
+import { recentAnswer, searchAnswer } from '../browser/search'
+import { messages as someMessages, otherMessages } from '../browser/inbox'
 
 type Schema = {
   $ref?: string
@@ -89,22 +109,193 @@ const allowed = {
   previewHash: 'a'.repeat(64),
   items: [{ id: recordId, allowed: true }],
 }
+const candidate = { id: 'noah', name: 'Noah Kim' }
+const spaceSettings = {
+  spaceId: 'design',
+  name: 'Design',
+  iconKey: 'shapes' as const,
+  baseTimeZone: 'UTC',
+  showLateNodes: false,
+  revision: 1,
+}
+const spaceAuditEntry = {
+  id: 'e1',
+  type: 'space.membership_updated',
+  occurredAt: '2026-12-20T10:00:00Z',
+  actor: { kind: 'member' as const, memberId: 'maya', name: 'Maya Patel' },
+  resource: { type: 'space_member', id: 'liam' },
+}
+const spaceAuditEntryRaw = {
+  ...spaceAuditEntry,
+  resource: { ...spaceAuditEntry.resource, revision: 2 },
+}
+const spaceAuditDetails = {
+  memberId: 'liam',
+  action: 'added' as const,
+  previousRole: '' as const,
+  role: 'admin' as const,
+}
+const spaceLifecycle = {
+  id: 'design',
+  name: 'Design',
+  revision: 2,
+}
+const recycledSpace = {
+  ...spaceLifecycle,
+  revision: 3,
+  deletedAt: '2026-12-20T10:00:00Z',
+  deletedByMemberId: 'maya',
+}
+const projectLifecycle = {
+  id: 'apollo',
+  spaceId: 'design',
+  name: 'Apollo',
+  revision: 2,
+}
+const recycledProject = {
+  ...projectLifecycle,
+  revision: 3,
+  deletedAt: '2026-12-21T10:00:00Z',
+  deletedByMemberId: 'maya',
+}
+const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
+const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+const nodeFlow = {
+  nodeFlow: {
+    nodes: [{ id: 'plan', name: 'Plan', completion: 'any', formId: 'effort' }],
+    edges: [{ from: 'plan', to: 'build' }],
+  },
+  forms: { effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }] } },
+  nodes: [
+    {
+      nodeId: 'plan',
+      attempt: 1,
+      state: 'active',
+      confirmedMemberIds: [],
+      submissionRevision: '1'.repeat(64),
+      canSubmit: true,
+    },
+  ],
+  attempts: [{ nodeId: 'plan', attempt: 1, votes: [] }],
+}
+const linkedItem = {
+  ...link,
+  direction: 'outbound' as const,
+  record: { id: recordId, typeId: 'story', title: 'Cut the trailer' },
+}
+const tenantMemberRow = {
+  id: 'maya',
+  kind: 'human' as const,
+  name: 'Maya Patel',
+  active: true,
+  status: 'active' as const,
+  tenantRole: 'owner' as const,
+  login: 'maya.patel',
+  loginActivated: true,
+  lastLoginAt: '2026-12-01T10:00:00Z',
+}
+const tenantMemberRaw = {
+  ...tenantMemberRow,
+  tenantId: 'north',
+  tenantAdmin: true,
+  revision: 1,
+  createdAt: null,
+  updatedAt: null,
+  joinedAt: null,
+  disabledAt: null,
+  leftAt: null,
+}
+const passwordSetupRaw = {
+  memberId: 'maya',
+  login: 'maya.patel',
+  token: 'secret-setup-token',
+  url: 'https://aster.example/#password-setup=secret-setup-token',
+  expiresAt: '2027-01-01T00:00:00Z',
+}
+const workTimeEntryId = '01981f3e-0000-7d3a-9c41-000000000010'
+const workTimeEntryRow = {
+  id: workTimeEntryId,
+  workDate: '2026-12-20',
+  minutes: 90,
+  description: 'Reviewed API schemas',
+  revision: 1,
+  nodeId: 'review',
+}
+const workTimeEntryRaw = {
+  ...workTimeEntryRow,
+  projectId: 'apollo',
+  recordId,
+  memberId: 'maya',
+  workflowId: 'flow',
+  workflowConfigRevision: 1,
+  createdAt: '2026-12-20T10:00:00Z',
+  updatedAt: '2026-12-20T10:00:00Z',
+}
+const workTimeSummaryRaw = {
+  projectId: 'apollo',
+  recordId,
+  totalMinutes: 150,
+  entryCount: 2,
+  groups: [
+    { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+    { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+  ],
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
+  ['listTenantMembers', { items: [tenantMemberRaw] }],
+  ['createTenantMember', tenantMemberRaw],
+  [
+    'setTenantMemberActive',
+    { ...tenantMemberRaw, active: false, status: 'suspended' },
+  ],
+  ['setTenantMemberRole', { ...tenantMemberRaw, tenantRole: 'admin' }],
+  ['setTenantMemberLogin', { ...tenantMemberRaw, login: 'maya.p' }],
+  ['issuePasswordSetup', passwordSetupRaw],
   // Fields that the pages do not use are left out.
   ['listSpaces', { items: spaces.map((space) => ({ ...space, revision: 1 })) }],
+  ['createSpace', { ...spaces[0], revision: 1 }],
+  ['getSpaceSettings', spaceSettings],
+  ['updateSpaceSettings', { ...spaceSettings, revision: 2 }],
+  ['listSpaceAudit', { items: [spaceAuditEntryRaw], nextCursor: 'next' }],
+  [
+    'getSpaceAuditEvent',
+    {
+      ...spaceAuditEntryRaw,
+      details: { ...spaceAuditDetails, ignored: 'extra' },
+    },
+  ],
+  ['getSpaceLifecycle', spaceLifecycle],
+  ['recycleSpace', recycledSpace],
+  ['listSpaceRecycleBin', { items: [recycledSpace], nextCursor: 'next' }],
+  ['restoreSpaceFromRecycleBin', { ...spaceLifecycle, revision: 4 }],
   ['listProjects', { items: projects }],
+  ['getProjectLifecycle', projectLifecycle],
+  ['deleteProject', recycledProject],
+  ['listProjectRecycleBin', { items: [recycledProject], nextCursor: 'next' }],
+  ['restoreProjectFromRecycleBin', { ...projectLifecycle, revision: 4 }],
+  ['createProject', project],
+  ['listProjectTemplates', { items: templates }],
   ['listSpaceMembers', { items: people }],
+  ['listSpaceMemberCandidates', { items: [candidate] }],
+  ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
-    { project, role: 'editor', types, modules, views: [] },
+    { project, role: 'editor', types, modules, relations, views: [] },
   ],
+  [
+    'listRecordLinks',
+    { items: [linkedItem], configRevision: 1, nextCursor: 'more' },
+  ],
+  ['createLink', link],
+  ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
+  ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
   ['listProjectMembers', { items: members }],
   [
     'queryRecords',
@@ -114,6 +305,8 @@ const answers = new Map<string, unknown>([
   ['applyRecordBatchUpdate', { configRevision: 1, items: [saved] }],
   ['previewRecordBatchTransition', allowed],
   ['applyRecordBatchTransition', { configRevision: 1, items: [saved] }],
+  ['listProjectMemberCandidates', { items: [candidate] }],
+  ['setProjectMember', members[0]],
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
@@ -132,6 +325,27 @@ const answers = new Map<string, unknown>([
   ],
   ['createRecord', record],
   ['updateRecordComment', comments[0]],
+  [
+    'listMemberNotifications',
+    { items: messages, nextCursor: 'next', unreadCount: 3 },
+  ],
+  ['countUnreadMemberNotifications', { unreadCount: 3 }],
+  ['markMemberNotificationRead', messages[0]],
+  ['markMemberNotificationsRead', { markedCount: 2 }],
+  ['globalSearch', searchAnswer('plan', true)],
+  ['listRecentSearchItems', recentAnswer([recordId])],
+  ['workTimeSummary', workTimeSummaryRaw],
+  ['listWorkTimeEntries', { items: [workTimeEntryRaw], nextCursor: 'next' }],
+  ['createWorkTimeEntry', workTimeEntryRaw],
+  ['updateWorkTimeEntry', { ...workTimeEntryRaw, minutes: 120, revision: 2 }],
+  [
+    'voidWorkTimeEntry',
+    {
+      ...workTimeEntryRaw,
+      revision: 3,
+      voidedAt: '2026-12-20T11:00:00Z',
+    },
+  ],
 ])
 // Answers the way the contract describes the success of each operation.
 function serve() {
@@ -144,8 +358,17 @@ function serve() {
           .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
           .replace('{recordId}', recordId)
+          .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
-          .replace('{commentId}', 'c1') === path && item.method === init.method,
+          .replace('{memberId}', 'maya')
+          .replace('{commentId}', 'c1')
+          .replace('{entryId}', workTimeEntryId)
+          .replace('{eventId}', 'e1')
+          .replace('{nodeId}', 'plan')
+          .replace('{relationId}', 'blocks')
+          .replace('{sourceId}', recordId)
+          .replace('{targetId}', recordId) === path &&
+        item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
@@ -167,20 +390,79 @@ function serve() {
       operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
     )
     expect([...searchParams], id).toEqual(
-      id === 'listRecordComments' || id === 'listRecordHistory'
-        ? [['cursor', 'a+b']]
-        : [],
+      id === 'listMemberNotifications'
+        ? [
+            ['limit', '30'],
+            ['cursor', 'a+b'],
+          ]
+        : id === 'listSpaceAudit'
+          ? [
+              ['limit', '20'],
+              ['cursor', 'a+b'],
+              ['eventType', 'space.membership_updated'],
+              ['actorMemberId', 'maya'],
+              ['from', '2026-12-20T00:00:00.000Z'],
+              ['to', '2026-12-21T00:00:00.000Z'],
+            ]
+          : id === 'listSpaceRecycleBin' ||
+              id === 'listProjectRecycleBin' ||
+              id === 'listWorkTimeEntries'
+            ? [
+                ['limit', '20'],
+                ['cursor', 'a+b'],
+              ]
+            : id === 'deleteProject' || id === 'voidWorkTimeEntry'
+              ? [['revision', '2']]
+              : id === 'workTimeSummary'
+                ? [['groupBy', 'member']]
+                : id === 'listRecordLinks'
+                  ? [
+                      ['limit', '50'],
+                      ['cursor', 'a+b'],
+                    ]
+                  : id === 'listRecordComments' || id === 'listRecordHistory'
+                    ? [['cursor', 'a+b']]
+                    : [],
     )
     seen.push(id)
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
         : Response.json(answers.get(id), {
-            status: operation.responses['201'] ? 201 : 200,
+            status: operation.responses['201']
+              ? 201
+              : operation.responses['202']
+                ? 202
+                : 200,
           }),
     )
   })
   return seen
+}
+
+// The calls of every part of the app, with the token of one session.
+function createApi() {
+  const session = connectSession()
+  const { token } = session
+  return {
+    ...session,
+    ...connectDirectory(token),
+    ...connectInbox(token),
+    ...connectLinks(token),
+    ...connectNodes(token),
+    ...connectMembers(token),
+    ...connectPeople(token),
+    ...connectPlaces(token),
+    ...connectRecordList(token),
+    ...connectRecords(token),
+    ...connectRecycleBin(token),
+    ...connectSearch(token),
+    ...connectSettings(token),
+    ...connectSpaceAudit(token),
+    ...connectUnread(token),
+    ...connectWorkTime(token),
+    ...connectWorkload(token),
+  }
 }
 
 it('sends every listed operation as the contract describes it', async () => {
@@ -191,16 +473,107 @@ it('sends every listed operation as the contract describes it', async () => {
     tenantId: 'north',
     memberId: 'maya',
     name: 'Maya Patel',
+    tenantAdmin: false,
   })
   expect(await api.inspectInvitation({ token: 'secret' }, signal)).toEqual(
     invitation,
   )
   await api.setPassword({ token: 'secret', password: 'correct horse' })
+  await api.changePassword({
+    currentPassword: 'correct horse',
+    newPassword: 'battery staple',
+  })
+  expect(await api.listTenantMembers(signal)).toEqual([tenantMemberRow])
+  expect(
+    await api.createTenantMember({
+      kind: 'human',
+      name: 'Maya Patel',
+      login: 'maya.patel',
+    }),
+  ).toEqual(tenantMemberRow)
+  expect(await api.setTenantMemberActive('maya', { active: false })).toEqual({
+    ...tenantMemberRow,
+    active: false,
+    status: 'suspended',
+  })
+  expect(await api.setTenantMemberRole('maya', { role: 'admin' })).toEqual({
+    ...tenantMemberRow,
+    tenantRole: 'admin',
+  })
+  expect(await api.setTenantMemberLogin('maya', { login: 'maya.p' })).toEqual({
+    ...tenantMemberRow,
+    login: 'maya.p',
+  })
+  expect(await api.issuePasswordSetup('maya')).toEqual({
+    url: passwordSetupRaw.url,
+    expiresAt: passwordSetupRaw.expiresAt,
+  })
   expect(await api.listSpaces(signal)).toEqual(spaces)
+  expect(await api.createSpace('key', { name: 'Design' })).toEqual(spaces[0])
+  expect(await api.readSpaceSettings('design', signal)).toEqual(spaceSettings)
+  expect(
+    await api.listSpaceAudit(
+      'design',
+      {
+        cursor: 'a+b',
+        eventType: 'space.membership_updated',
+        actorMemberId: 'maya',
+        from: '2026-12-20T00:00:00.000Z',
+        to: '2026-12-21T00:00:00.000Z',
+      },
+      signal,
+    ),
+  ).toEqual({ items: [spaceAuditEntry], nextCursor: 'next' })
+  expect(
+    await api.getSpaceAuditEvent({ spaceId: 'design', eventId: 'e1' }, signal),
+  ).toEqual({ ...spaceAuditEntry, details: spaceAuditDetails })
+  expect(
+    await api.changeSpaceSettings('design', {
+      name: 'Design',
+      iconKey: 'shapes',
+      baseTimeZone: 'UTC',
+      showLateNodes: false,
+      expectedRevision: 1,
+    }),
+  ).toEqual({ ...spaceSettings, revision: 2 })
+  expect(await api.readSpaceLifecycle('design', signal)).toEqual(spaceLifecycle)
+  expect(
+    await api.recycleSpace('design', { revision: 2, confirmName: 'Design' }),
+  ).toEqual(recycledSpace)
+  expect(
+    await api.listSpaceRecycleBin({ limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [recycledSpace], nextCursor: 'next' })
+  expect(
+    await api.restoreSpaceFromRecycleBin('design', { revision: 3 }),
+  ).toEqual({ ...spaceLifecycle, revision: 4 })
   expect(await api.listProjects(signal)).toEqual(projects)
-  expect(await api.listSpaceMembers('design', signal)).toEqual(
-    people.map(({ id, name }) => ({ id, name })),
+  expect(await api.readProjectLifecycle('apollo', signal)).toEqual(
+    projectLifecycle,
   )
+  expect(await api.deleteProject('apollo', 2)).toEqual(recycledProject)
+  expect(
+    await api.listProjectRecycleBin({ limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [recycledProject], nextCursor: 'next' })
+  expect(
+    await api.restoreProjectFromRecycleBin('apollo', { revision: 3 }),
+  ).toEqual({ ...projectLifecycle, revision: 4 })
+  expect(await api.listProjectTemplates(signal)).toEqual(templates)
+  expect(
+    await api.createProject('project-key', {
+      name: 'Apollo',
+      spaceId: 'design',
+      templateId: 'content',
+      templateRevision: 1,
+      includeSampleData: true,
+    }),
+  ).toEqual(project)
+  expect(await api.listSpaceMembers('design', signal)).toEqual(people)
+  expect(await api.listSpaceCandidates('design', signal)).toEqual([candidate])
+  const inSpace = { spaceId: 'design', memberId: 'maya' }
+  expect(await api.setSpaceMember(inSpace, { role: 'admin' })).toEqual(
+    people[0],
+  )
+  await api.removeSpaceMember(inSpace)
   const work = await api.queryWorkload(
     'design',
     {
@@ -226,10 +599,28 @@ it('sends every listed operation as the contract describes it', async () => {
     role: 'editor',
     types,
     modules,
+    relations,
   })
   const place = { projectId: 'apollo', recordId }
-  expect(await api.listMembers('apollo', signal)).toEqual(
-    members.map(({ id, name }) => ({ id, name })),
+  expect(await api.listLinks(place, 'a+b', signal)).toEqual({
+    items: [linkedItem],
+    nextCursor: 'more',
+  })
+  await api.createLink('apollo', link)
+  await api.deleteLink('apollo', link)
+  expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
+  await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
+    action: 'return',
+    revision: '1'.repeat(64),
+    attempt: 1,
+    targetNodeId: 'plan',
+    reason: 'Wrong file',
+  })
+  expect(await api.listMembers('apollo', signal)).toEqual(members)
+  expect(await api.listProjectCandidates('apollo', signal)).toEqual([candidate])
+  const inProject = { projectId: 'apollo', memberId: 'maya' }
+  expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
+    members[0],
   )
   const list = await api.queryRecords(
     'apollo',
@@ -253,6 +644,7 @@ it('sends every listed operation as the contract describes it', async () => {
     items: [{ id: recordId, canEdit: true }],
     total: 1,
   })
+  await api.removeProjectMember(inProject)
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,
@@ -289,6 +681,80 @@ it('sends every listed operation as the contract describes it', async () => {
     { ...place, commentId: 'c1' },
     { body: 'Hello', revision: 1 },
   )
+  expect(
+    await api.workTimeSummary(place, { groupBy: 'member' }, signal),
+  ).toEqual({
+    totalMinutes: 150,
+    entryCount: 2,
+    groups: [
+      { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+      { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+    ],
+  })
+  expect(
+    await api.listWorkTimeEntries(place, { limit: 20, cursor: 'a+b' }, signal),
+  ).toEqual({ items: [workTimeEntryRow], nextCursor: 'next' })
+  expect(
+    await api.createWorkTimeEntry(place, 'time-key', {
+      workDate: '2026-12-20',
+      minutes: 90,
+      description: 'Reviewed API schemas',
+      nodeId: 'review',
+    }),
+  ).toEqual(workTimeEntryRow)
+  expect(
+    await api.updateWorkTimeEntry(
+      { ...place, entryId: workTimeEntryId },
+      {
+        revision: 1,
+        workDate: '2026-12-20',
+        minutes: 120,
+        description: 'Reviewed API schemas',
+      },
+    ),
+  ).toEqual({ ...workTimeEntryRow, minutes: 120, revision: 2 })
+  expect(
+    await api.voidWorkTimeEntry({ ...place, entryId: workTimeEntryId }, 2),
+  ).toEqual({ ...workTimeEntryRow, revision: 3 })
+  const inbox = await api.listNotifications(
+    { cursor: 'a+b', unreadOnly: false },
+    signal,
+  )
+  // Every kind of message, with what the page shows of it.
+  expect(inbox).toMatchObject({
+    items: messages.map(({ id, kind }) => ({ id, kind })),
+    nextCursor: 'next',
+    unreadCount: 3,
+  })
+  expect(await api.countUnread(signal)).toBe(3)
+  await api.markRead('n1', { mergeCount: 1 })
+  expect(await api.markAllRead({ items: [{ id: 'n1', mergeCount: 1 }] })).toBe(
+    2,
+  )
+  const question = {
+    query: 'plan',
+    categories: ['work_items' as const, 'projects' as const],
+    includeCompleted: true,
+    limit: 10,
+  }
+  expect(await api.search(question, signal)).toMatchObject([
+    {
+      category: 'work_items',
+      items: [
+        { id: recordId, snippet: { highlights: [{ start: 11, end: 15 }] } },
+        { statusCategory: 'done' },
+        { matchedScopes: ['description'] },
+      ],
+      nextCursor: 'next',
+    },
+    { category: 'projects', items: [] },
+  ])
+  expect(await api.listRecent(signal)).toMatchObject([{ id: recordId }])
+  await api.recordVisit({
+    kind: 'work_item',
+    projectId: 'apollo',
+    id: recordId,
+  })
   const empty = await api.readCreateForm(
     { projectId: 'apollo', typeId: 'story' },
     signal,
@@ -370,4 +836,59 @@ it('puts only an identifier into a path', async () => {
       'TRANSPORT_PATH',
     )
   expect(send).not.toHaveBeenCalled()
+})
+
+it('reads workTimeTracking and teamWorkTime presence from workspace types', async () => {
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(
+      Response.json({
+        project,
+        role: 'editor',
+        types: [
+          {
+            id: 'story',
+            name: 'Story',
+            isTask: false,
+            workTimeTracking: 'work_item',
+            fields: [],
+            actionPolicy: { teamWorkTime: { projectEditors: true } },
+          },
+          {
+            id: 'task',
+            name: 'Task',
+            isTask: true,
+            workTimeTracking: 'disabled',
+            fields: [],
+            actionPolicy: { edit: { projectEditors: true } },
+          },
+        ],
+        modules,
+        relations,
+      }),
+    ),
+  )
+  const api = createApi()
+  expect(await api.readWorkspace('apollo', signal)).toEqual({
+    project,
+    role: 'editor',
+    types: [
+      {
+        id: 'story',
+        name: 'Story',
+        isTask: false,
+        workTimeTracking: 'work_item',
+        fields: [],
+        teamWorkTime: true,
+      },
+      {
+        id: 'task',
+        name: 'Task',
+        isTask: true,
+        workTimeTracking: 'disabled',
+        fields: [],
+      },
+    ],
+    modules,
+    relations,
+  })
 })

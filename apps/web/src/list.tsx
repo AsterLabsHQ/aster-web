@@ -1,73 +1,82 @@
+import { useMessages } from '@aster/i18n/web'
+import { ProjectGate, moduleIcon, useWorkspaceRefresh } from '@aster/spaces'
 import { EmptyState, PageHeader } from '@aster/ui'
-import { useMessages } from '@aster/i18n'
+import { RecordListPage } from '@aster/work-items'
 import {
-  ProjectGate,
-  moduleIcon,
-  useWorkspaceRefresh,
-  type Workspace,
-} from '@aster/spaces'
-import { RecordListPage, type RecordType } from '@aster/work-items'
-import { Suspense, useEffect, useLayoutEffect } from 'react'
+  useLocation,
+  useNavigate,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import type { PlaceAt } from './addresses'
 import { NewItemPart } from './new-item'
 import { part } from './part'
-import type { Surroundings } from './work'
+import { openRecordList } from './server/record-list'
+import { openRecords } from './server/records'
+import { useFrame, type Project } from './surroundings'
+
+const address = '/s/$spaceId/p/$projectId/m/$moduleId'
+type ListPlace = PlaceAt<typeof address>
 
 // The table needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
-function workPart() {
-  return part(bring, () => {
-    WorkDrawer = workPart()
-  })
-}
-let WorkDrawer = workPart()
+const Later = part(bring)
 
-type ListProps = Surroundings & {
-  projectId: string
-  moduleId: string
-  opened: string | undefined
-  onOpen: (recordId: string | undefined) => void
+// The item in the drawer, which the address names.
+function useOpened() {
+  const { record } = useSearch({ from: `/member${address}` })
+  const navigate = useNavigate({ from: address })
+  const { history } = useRouter()
+  const behind = useLocation({ select: ({ state }) => state.listBehind })
+  // Going back takes a moment. A second press must not go back twice.
+  const [leaving, setLeaving] = useState(false)
+  if (leaving && record === undefined) setLeaving(false)
+  function open(next: string | undefined) {
+    if (next === undefined && behind === true) {
+      if (!leaving) history.back()
+      setLeaving(true)
+      return
+    }
+    void navigate({
+      search: next === undefined ? {} : { record: next },
+      // Going back leaves the drawer at once, however many items it showed.
+      replace: record !== undefined,
+      state: {
+        listBehind:
+          next !== undefined && (record === undefined || behind === true),
+      },
+    })
+  }
+  return [record, open] as const
 }
 
-// The items of a module of a project. The address names the item in the drawer.
-export function ListRoute({
-  places,
-  api,
-  me,
-  spaceId,
-  projectId,
-  moduleId,
-  opened,
-  onOpen,
-}: ListProps) {
+// The items of a module of a project.
+export function ListRoute({ place }: { place: ListPlace }) {
+  const { places } = useFrame()
   useEffect(() => {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
   }, [])
   return (
-    <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {(workspace) => (
-        <ModuleItems
-          key={moduleId}
-          workspace={workspace}
-          places={places}
-          api={api}
-          me={me}
-          spaceId={spaceId}
-          projectId={projectId}
-          moduleId={moduleId}
-          opened={opened}
-          onOpen={onOpen}
-        />
-      )}
+    <ProjectGate
+      places={places}
+      spaceId={place.spaceId}
+      projectId={place.projectId}
+    >
+      {(workspace) => <ModuleItems place={place} workspace={workspace} />}
     </ProjectGate>
   )
 }
 
 function MissingModule({
-  places: { sidebarButton, onTitle, links },
-  spaceId,
-  projectId,
-}: Pick<ListProps, 'places' | 'spaceId' | 'projectId'>) {
+  place: { spaceId, projectId },
+}: {
+  place: ListPlace
+}) {
+  const {
+    places: { sidebarButton, onTitle, links },
+  } = useFrame()
   const t = useMessages()
   const title = t('placeGone')
   useLayoutEffect(() => {
@@ -91,26 +100,26 @@ function MissingModule({
 }
 
 function ModuleItems({
+  place,
   workspace: { configRevision, role, types, modules },
-  places,
-  api,
-  me,
-  spaceId,
-  projectId,
-  moduleId,
-  opened,
-  onOpen,
-}: ListProps & { workspace: Workspace<RecordType> }) {
+}: {
+  place: ListPlace
+  workspace: Project
+}) {
+  const { projectId, moduleId } = place
+  const { places, api, me } = useFrame()
+  const [records] = useState(() => ({
+    ...openRecords(api.server),
+    ...openRecordList(api.server),
+  }))
+  const [opened, onOpen] = useOpened()
   const refresh = useWorkspaceRefresh(projectId)
   const module = modules.find(({ id }) => id === moduleId)
   const type = types.find(({ id }) => id === module?.typeId)
-  if (!module || !type)
-    return (
-      <MissingModule places={places} spaceId={spaceId} projectId={projectId} />
-    )
+  if (!module || !type) return <MissingModule place={place} />
   return (
     <RecordListPage
-      api={api.records}
+      api={records}
       projectId={projectId}
       type={type}
       configRevision={configRevision}
@@ -139,15 +148,9 @@ function ModuleItems({
         />
       )}
       renderItem={(item) => (
-        <Suspense fallback={null}>
-          <WorkDrawer
-            places={places}
-            api={api}
-            me={me}
-            spaceId={spaceId}
-            opened={item}
-          />
-        </Suspense>
+        <Later waiting={null}>
+          {(WorkDrawer) => <WorkDrawer opened={item} />}
+        </Later>
       )}
     />
   )

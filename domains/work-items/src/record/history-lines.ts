@@ -1,17 +1,28 @@
-import { useMessages } from '@aster/i18n'
+import { type useMomentTexts } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type {
   ActivityChange,
   ActivityGroup,
   ActivityValue,
   CalendarDate,
 } from '@aster/ui'
-import { useDateTexts } from '../dates'
-import { isFormatted, useFieldTexts } from '../field-kinds'
-import { toPerson, useNames, usePersonOf } from '../people'
+import {
+  kindOf,
+  useDisplayText,
+  useFieldReading,
+  type FieldDisplay,
+} from '../fields'
 import type { WorkItemFieldType, WorkItemPeople, WorkItemValue } from '../types'
-import type { useMomentTexts } from '../moments'
 import type { RecordDetail, RecordEvent, RecordType } from './api'
 import { stepsOf, type RecordStep } from './history'
+
+// Several options have no color in common.
+function hueOf(display: FieldDisplay) {
+  if (display.kind === 'flag') return display.choice.hue
+  return display.kind === 'options' && display.options.length === 1
+    ? display.options[0]?.hue
+    : undefined
+}
 
 // The lines of the feed for the events of the server.
 export function useHistoryLines({
@@ -28,55 +39,19 @@ export function useHistoryLines({
   readonly moment: ReturnType<typeof useMomentTexts>
 }) {
   const t = useMessages()
-  const { flags, amount } = useFieldTexts()
-  const { date, range } = useDateTexts(today)
-  const personOf = usePersonOf(people)
-  const names = useNames()
-  function textFor(
-    kind: WorkItemFieldType,
+  const reading = {
+    ...useFieldReading(today, people),
+    // An option can be gone from the type since then.
+    gone: t('panelUnknownValue'),
+  }
+  const textFor = useDisplayText()
+  function valueFor(
+    type: WorkItemFieldType,
     value: WorkItemValue | undefined,
   ): ActivityValue {
-    switch (value?.kind) {
-      case undefined:
-        return { text: t('historyEmpty') }
-      case 'text':
-        return { text: amount(kind, value.text) }
-      case 'flag': {
-        const { label, hue } = value.on ? flags.on : flags.off
-        return { text: label, hue }
-      }
-      case 'dates': {
-        const { start, end } = value
-        return {
-          text: kind.kind === 'date' && start ? date(start) : range(start, end),
-        }
-      }
-      case 'ids': {
-        if (kind.kind === 'tags')
-          return { text: names(value.ids.map((name) => ({ name }))) }
-        if (kind.kind !== 'options')
-          return {
-            text: names(
-              value.ids
-                .map(personOf)
-                .filter((person) => person !== undefined)
-                .map(toPerson),
-            ),
-          }
-        // An option can be gone from the type since then.
-        const chosen = value.ids.map(
-          (id) =>
-            kind.options.find((option) => option.id === id) ?? {
-              label: t('panelUnknownValue'),
-              hue: 'gray' as const,
-            },
-        )
-        return {
-          text: names(chosen.map(({ label }) => ({ name: label }))),
-          hue: chosen.length === 1 ? chosen[0]?.hue : undefined,
-        }
-      }
-    }
+    const display = kindOf(type).display(value, reading)
+    if (!display) return { text: t('historyEmpty') }
+    return { text: textFor(display), hue: hueOf(display) }
   }
   function line(
     { id, occurredAt, actor }: RecordEvent,
@@ -99,10 +74,10 @@ export function useHistoryLines({
       }),
       // A formatted text is too long for a line.
       value:
-        value && !isFormatted(value.type)
+        value && kindOf(value.type).place !== 'section'
           ? {
-              from: value.before && textFor(value.type, value.before),
-              to: textFor(value.type, value.after),
+              from: value.before && valueFor(value.type, value.before),
+              to: valueFor(value.type, value.after),
             }
           : undefined,
     }

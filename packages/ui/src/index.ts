@@ -12,6 +12,7 @@ export {
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
+export { CopyField, type CopyFieldProps } from './copy-field'
 export { FormDialog, FormSkeleton, type FormDialogProps } from './form-dialog'
 export {
   AgentRunPanel,
@@ -24,10 +25,16 @@ export { AgentQuestion, type AgentQuestionProps } from './agent-question'
 export { AgentLog, type AgentLogProps } from './agent-log'
 export { AppShell, type AppShellProps } from './app-shell'
 export type { NavTarget } from './nav-target'
-export { AppRail, type AppRailProps, type RailItem } from './app-rail'
+export {
+  AppRail,
+  type AppRailProps,
+  type RailAction,
+  type RailItem,
+} from './app-rail'
 export {
   Sidebar,
   SidebarSection,
+  SidebarGroup,
   SidebarItem,
   type SidebarProps,
   type SidebarSectionProps,
@@ -41,6 +48,26 @@ export {
   type PlaceListProps,
   type PlaceProps,
 } from './place-list'
+export {
+  Notice,
+  NoticeGroup,
+  NoticeList,
+  type NoticeGroupProps,
+  type NoticeProps,
+} from './notice-list'
+export {
+  MemberList,
+  type MemberListProps,
+  type MemberRow,
+  type MemberTag,
+} from './member-list'
+export {
+  ActionList,
+  type ActionListProps,
+  type ActionRow,
+  type ActionRowBody,
+  type ActionRowMenu,
+} from './action-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
 export {
@@ -83,9 +110,10 @@ export {
   ItemHeading,
   ItemPanel,
   ItemSection,
+  FlowSkeleton,
   ItemSkeleton,
 } from './item-parts'
-export { ViewFilter, ViewFilters, ViewFrame } from './view-frame'
+export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'
 export {
   FilterToolbar,
   type FilterToolbarTarget,
@@ -98,6 +126,13 @@ export {
   type ReorderListProps,
 } from './reorder-list'
 export { SearchField, type SearchFieldProps } from './search-field'
+export {
+  SearchDialog,
+  SearchResults,
+  type SearchDialogProps,
+  type SearchHit,
+  type SearchResultsProps,
+} from './search-dialog'
 export { usePendingValue } from './use-delayed-value'
 export { Textarea, type TextareaProps } from './textarea'
 export {
@@ -140,6 +175,7 @@ export {
   type ButtonProps,
 } from './controls'
 export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
+export { LoadMore, type LoadMoreProps } from './load-more'
 export { useDensity } from './scope'
 export {
   GridRoot,
@@ -269,6 +305,12 @@ export { Checkbox, type CheckboxProps } from './checkbox'
 export { Breadcrumb, type BreadcrumbProps } from './breadcrumb'
 export { Switch, type SwitchProps } from './switch'
 export { RadioGroup, type RadioGroupProps } from './radio-group'
+export {
+  SpaceIconPicker,
+  type SpaceIconOption,
+  type SpaceIconPickerProps,
+} from './space-icon-picker'
+export { PageForm, type PageFormProps } from './page-form'
 export { MetricCard, type MetricCardProps } from './metric-card'
 export { IconButton, type IconButtonProps } from './icon-button'
 export { Tooltip, type TooltipSide, type TooltipProps } from './tooltip'

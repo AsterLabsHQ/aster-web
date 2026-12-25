@@ -7,6 +7,7 @@ import { Input as BaseInput } from '@base-ui/react/input'
 import { IconFace } from './icon-button'
 import { cva } from 'class-variance-authority'
 import {
+  useContext,
   useId,
   type ComponentType,
   type KeyboardEvent,
@@ -14,8 +15,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { FormControl, controlBox, useRequestedFocus } from './form-control'
-import { imeConfirmation, isNativeComposing } from './input-focus'
+import {
+  FormBusyContext,
+  FormControl,
+  controlBox,
+  useRequestedFocus,
+} from './form-control'
+import { keepComposition } from './input-focus'
 import { useDelayedValue } from './use-delayed-value'
 export { ErrorMessage } from './form-control'
 import { Glyph } from './glyph'
@@ -145,6 +151,8 @@ export type ButtonProps = {
   trailingIcon?: IconName | undefined
   type?: 'button' | 'submit'
   disabled?: boolean
+  // For a button that is disabled only while its own work goes on.
+  keepsFocus?: boolean
   onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   testId?: string | undefined
 }
@@ -204,6 +212,7 @@ export function Button({
   trailingIcon,
   type = 'button',
   disabled = false,
+  keepsFocus = false,
   onClick,
   testId,
 }: ButtonProps) {
@@ -214,6 +223,7 @@ export function Button({
       type={type}
       className={button({ variant, size })}
       disabled={disabled}
+      focusableWhenDisabled={keepsFocus}
       onClick={onClick}
       data-testid={testId}
     >
@@ -245,6 +255,55 @@ export function SubmitButton({
     >
       {busy && <SpinnerArc size="sm" />}
       <span>{busyLabel ?? label}</span>
+    </BaseButton>
+  )
+}
+
+// A trailing button inside a list row that keeps focus while busy.
+export function RowActionButton({
+  attach,
+  label,
+  ariaLabel,
+  description,
+  expanded,
+  busy,
+  quiet = false,
+  onFocus,
+  onBlur,
+  onClick,
+}: {
+  readonly attach?: (element: HTMLButtonElement | null) => void
+  readonly label: string
+  readonly ariaLabel?: string | undefined
+  readonly description?: string | undefined
+  readonly expanded?: boolean | undefined
+  readonly busy: boolean
+  // Stands below a list and not in a row.
+  readonly quiet?: boolean
+  readonly onFocus: () => void
+  readonly onBlur: () => void
+  readonly onClick: () => void
+}) {
+  return (
+    <BaseButton
+      ref={attach}
+      type="button"
+      disabled={busy}
+      focusableWhenDisabled
+      aria-busy={busy || undefined}
+      aria-expanded={expanded}
+      aria-label={ariaLabel}
+      aria-describedby={description}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onClick={onClick}
+      className={
+        quiet
+          ? button({ variant: 'ghost', size: 'md' })
+          : button({ variant: 'secondary', size: 'sm' })
+      }
+    >
+      {label}
     </BaseButton>
   )
 }
@@ -325,6 +384,7 @@ function InputControl({
   validate?: ((value: string) => string | undefined) | undefined
 }) {
   const target = useRequestedFocus<HTMLInputElement>(input.focusRequest)
+  const busy = useContext(FormBusyContext)
   const {
     label,
     labelHidden,
@@ -335,18 +395,11 @@ function InputControl({
     disabled,
   } = input
   function key(event: KeyboardEvent<HTMLInputElement>) {
-    if (
-      edit?.composing === true ||
-      isNativeComposing(event) ||
-      imeConfirmation(event)
-    ) {
-      event.stopPropagation()
-      // Safari sends the form for the Enter that ends a composition.
-      if (event.key === 'Enter') event.preventDefault()
-    } else if (edit && event.key === 'Enter') {
-      event.preventDefault()
-      edit.flush()
-    }
+    if (keepComposition(event) || !edit) return
+    // The delayed value still waits for the end of the composition.
+    if (edit.composing) event.stopPropagation()
+    else if (event.key === 'Enter') edit.flush()
+    if (event.key === 'Enter') event.preventDefault()
   }
   return (
     <FormControl
@@ -371,6 +424,8 @@ function InputControl({
           placeholder={input.placeholder}
           value={edit?.text ?? value}
           disabled={disabled}
+          // Unlike a disabled field, it keeps the focus.
+          readOnly={busy}
           onValueChange={edit?.change ?? onChange}
           aria-invalid={invalid}
           aria-describedby={description}

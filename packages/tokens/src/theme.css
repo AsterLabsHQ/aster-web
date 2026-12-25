@@ -27,6 +27,7 @@
   --container-filter-panel: 30rem;
   --container-toolbar: 45rem;
   --container-field-list: 35rem;
+  --container-search: 40rem;
   --container-sm: 24rem;
   --container-md: 28rem;
   --default-font-family: var(--aster-sans);

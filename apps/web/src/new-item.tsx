@@ -1,17 +1,13 @@
-import { useMessages } from '@aster/i18n'
-import type { Workspace } from '@aster/spaces'
+import { useMessages } from '@aster/i18n/web'
 import { Button, useToast } from '@aster/ui'
-import { Suspense, useEffect, useState } from 'react'
-import type { Api, ItemPlaces, NewItemProps, RecordType } from './composition'
+import { useEffect, useState, type ComponentProps } from 'react'
+import type { Api } from './composition'
 import { part } from './part'
+import type { Project, Surroundings } from './surroundings'
 
 const bring = async () => (await import('./create')).NewItemDialog
-function dialogPart() {
-  return part(bring, () => {
-    NewItemDialog = dialogPart()
-  })
-}
-let NewItemDialog = dialogPart()
+const Later = part(bring)
+type NewItemProps = ComponentProps<Awaited<ReturnType<typeof bring>>>
 
 // The dialog for a new item. It loads before somebody asks for it.
 export function NewItemPart({
@@ -19,7 +15,7 @@ export function NewItemPart({
   onOpenItem,
   onCreated,
   ...item
-}: Omit<NewItemProps, 'api' | 'onCreated'> & {
+}: Omit<NewItemProps, 'server' | 'onCreated'> & {
   api: Api
   onOpenItem: (id: string) => void
   // Besides the message that every place shows.
@@ -35,32 +31,34 @@ export function NewItemPart({
   }, [])
   if (!used) return null
   return (
-    <Suspense fallback={null}>
-      <NewItemDialog
-        api={api.records}
-        projectId={item.projectId}
-        types={item.types}
-        me={item.me}
-        open={item.open}
-        returnFocus={item.returnFocus}
-        onClose={item.onClose}
-        onCreated={({ id, displayCode, title }) => {
-          onCreated?.()
-          show({
-            tone: 'success',
-            title: t('createDone', {
-              item: [displayCode, title].filter(Boolean).join(' '),
-            }),
-            action: {
-              label: t('createOpen'),
-              onSelect: () => {
-                onOpenItem(id)
+    <Later waiting={null}>
+      {(NewItemDialog) => (
+        <NewItemDialog
+          server={api.server}
+          projectId={item.projectId}
+          types={item.types}
+          me={item.me}
+          open={item.open}
+          returnFocus={item.returnFocus}
+          onClose={item.onClose}
+          onCreated={({ id, displayCode, title }) => {
+            onCreated?.()
+            show({
+              tone: 'success',
+              title: t('createDone', {
+                item: [displayCode, title].filter(Boolean).join(' '),
+              }),
+              action: {
+                label: t('createOpen'),
+                onSelect: () => {
+                  onOpenItem(id)
+                },
               },
-            },
-          })
-        }}
-      />
-    </Suspense>
+            })
+          }}
+        />
+      )}
+    </Later>
   )
 }
 
@@ -71,10 +69,10 @@ export function NewItem({
   me,
   workspace: { project, role, types, modules },
 }: {
-  places: ItemPlaces
+  places: Surroundings['places']
   api: Api
   me: string
-  workspace: Workspace<RecordType>
+  workspace: Project
 }) {
   const t = useMessages()
   const [open, setOpen] = useState(false)

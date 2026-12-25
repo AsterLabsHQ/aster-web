@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, type Answer } from '@aster/platform'
 import {
   Breadcrumb,
@@ -11,7 +11,12 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
-import { RecordContent, RecordFailed, RecordGone } from './record-content'
+import {
+  RecordContent,
+  RecordFailed,
+  RecordGone,
+  type RecordContext,
+} from './record-content'
 import { recordReading } from './use-record'
 
 export type RecordProject = {
@@ -19,6 +24,8 @@ export type RecordProject = {
   // This person may not change anything in it.
   readonly readOnly: boolean
   readonly types: readonly RecordType[]
+  readonly flowOf?: RecordContext['flowOf']
+  readonly tabsOf?: RecordContext['tabsOf']
 }
 
 export type RecordDrawerProps = {
@@ -127,7 +134,15 @@ export function RecordDrawer({
           key={place.recordId}
           detail={detail}
           type={type}
-          context={{ api, place, me, readOnly: found.readOnly, onChanged }}
+          context={{
+            api,
+            place,
+            me,
+            readOnly: found.readOnly,
+            onChanged,
+            flowOf: found.flowOf,
+            tabsOf: found.tabsOf,
+          }}
         >
           {({ content, footer }) => (
             <DrawerBody footer={footer}>{content}</DrawerBody>

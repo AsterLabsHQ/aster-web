@@ -126,6 +126,39 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer** sees no editors and no actions for a selection. The same is true for a single item that the person may not change.
 - **When somebody changes the types of the project,** the next answer has a newer version of them, and the page reads the project again.
 
+## The nodes of an item
+
+An item whose workflow has nodes shows them above its tabs, with a card of the selected one. `@aster/work-items/nodes` loads only for such an item. `apps/web/src/record-parts.tsx` puts it there through `flowOf`. When it does not load, the item stays and its place offers another try.
+
+- **The selected node** is the one where it is this person's turn, then one that goes on. A choice of the person stays until the server moved that node.
+- **Completing** asks for what the project wants: a conclusion, a comment and the form of the node. Only the confirmation that ends the node carries the form. Without anything to ask, the button acts at once.
+- **The server takes an action first and carries it out later.** The flow is read again every 1.5 seconds until the node moved. After twelve readings, with or without an answer, the card says that the server is still working, and the person can act again. Several nodes can be on their way at the same time. A confirmation of another owner does not count as one's own.
+- **The same action keeps its key** only as long as nobody knows whether the server has it. After any other answer the next attempt is a new action.
+- **While a dialog is open** the node can move on, or the right to act can go. The dialog then sends nothing and says so.
+- **Sending back** names a node and a reason. The card of that node shows the reason until it ends again.
+- **A field that nobody can enter here yet** stops the dialog and is named, instead of a refusal later.
+
+## Links between items
+
+The tab "Links" of an item shows the items of the same project that belong to it. `@aster/work-items/links` loads when somebody opens the tab, on the page and in the drawer. `apps/web/src/record-parts.tsx` puts it there through `tabsOf`, so the item itself does not know it. When it does not load, the page stays and the tab offers another try.
+
+- **The project defines the relations.** A relation has a name for each side. The tab has one list for each side that has items, such as "Blocks" and "Blocked by". A relation with one name for both sides has one list. A list that lost its last item stays until the tab is closed.
+- **Adding** asks for the relation, if there is more than one, and searches the items of the other type by title. It takes several items and sends them one after the other. When one is refused, those before are in, and the form keeps the others with the reason. Before a search, the list shows what was chosen, so a person can take out the one that was refused. Only the text tells the server what to look for, so the list is empty until a person writes something.
+- **Removing** needs no question, because the message about it can undo it. A refusal stands in the row.
+- **The server decides** who may change a link and how many there can be. The reason names the rule, such as a relation that only project administrators change.
+- Every change reads the item again, because its computed fields can depend on its links.
+- **A viewer** sees the links without buttons.
+
+## Work time
+
+The tab "Work time" shows what a person logged on the item: the day, the duration and a description of up to three lines that can be opened. It stands beside the links on the page and in the drawer. A type that keeps no work time, or only that of its nodes, has no such tab.
+
+- **Totals.** The page adds up the own entries once all of them are there. For a type with a `teamWorkTime` rule, the server gives the own total and that of the team. A person who may not see the team's total gets the own one, without an error. Both count what was logged on the item itself. An entry of a node stands in the list with a note and is not counted. A saved change goes into the totals at once.
+- **Logging.** The dialog starts with today. It takes hours with decimals and sends whole minutes, at most one day. The refusal of a full day stands below the hours. Trying again with the same content uses the same `Idempotency-Key`, so nothing is logged twice.
+- **Changing.** Changes of one person go one after the other. When an entry has another revision by now, the list is read again, the dialog keeps what the person wrote, and the next try goes to the new revision. When the entry is not in the list any more, the dialog says to open it again. When the right to log went in the meantime, the page is read again after the dialog closed, so nothing that a person wrote disappears.
+- **Voiding** asks first, because it cannot be undone.
+- **A viewer** of the project sees the own entries without the actions.
+
 ## A new item
 
 `NewItemDialog` asks for a new item on the page of a project and in its lists, with "New item" at the top. A list offers only its own type. The app loads the dialog as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.

@@ -3,8 +3,15 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { keptPages } from './pages'
+import { createPresence } from './presence'
 import type { queryScope } from './query-cache'
 import { createQueue } from './queue'
 import type { CancellationSignal } from './resource-owner'
@@ -49,12 +56,22 @@ export function useQueue() {
     enqueue(() => (isActive() ? step() : new Promise<never>(() => undefined)))
 }
 
+// Whether the component is still on the screen. What follows a request must not
+// take somebody away from the page that they went to meanwhile.
+export function useOnScreen() {
+  const [presence] = useState(createPresence)
+  useEffect(() => presence.enter(), [presence])
+  return presence.isPresent
+}
+
 // One answer of the server within the session.
 export type Reading<Value> = {
   readonly kind: Parameters<Queries['key']>[0]
   readonly name: readonly unknown[]
   readonly staleTime: number
   readonly read: (signal: CancellationSignal) => Promise<Value>
+  // Reads again after this time, in milliseconds, while the page is in front.
+  readonly every?: number
 }
 
 // Reads from the server, for as long as the component is on the screen.
@@ -63,6 +80,7 @@ export function useAnswer<Value, Shown = Value>({
   name,
   staleTime,
   read,
+  every = 0,
   select,
 }: Reading<Value> & {
   readonly select: (value: Value) => Shown
@@ -73,6 +91,7 @@ export function useAnswer<Value, Shown = Value>({
     queryFn: ({ signal }) => read(signal),
     select,
     staleTime,
+    refetchInterval: every > 0 && every,
   })
   // A later reading that fails leaves the last answer on the screen.
   if (data !== undefined) return { state: 'ready', value: data }
@@ -90,6 +109,7 @@ export function useAnswer<Value, Shown = Value>({
 export function useKept<Value>({
   kind,
   name,
+  read,
 }: Pick<Reading<Value>, 'kind' | 'name' | 'read'>) {
   const { client, key } = useScope()
   const queryKey = key(kind, ...name)
@@ -103,16 +123,37 @@ export function useKept<Value>({
         value === undefined ? undefined : update(value),
       )
     },
+    // Reads again and tells what came. `undefined`: nothing did.
+    read: () =>
+      client
+        .query({ queryKey, queryFn: ({ signal }) => read(signal) })
+        .catch(() => undefined),
     // Reads again. What is on the screen stays there meanwhile.
     refresh: () => client.invalidateQueries({ queryKey }),
   }
 }
 
-// Reads other answers again, after something changed that they show too.
+// Reads everything again: at once what is on the screen, the rest when it is shown.
 export function useRefresh() {
+  const { client } = useScope()
+  return () => client.invalidateQueries()
+}
+
+// Reads one answer again, and those whose name goes on from there. The rest stays as it is,
+// with what is on its way.
+export function useRefreshOf() {
   const { client, key } = useScope()
   return ({ kind, name }: Pick<Reading<unknown>, 'kind' | 'name'>) =>
     client.invalidateQueries({ queryKey: key(kind, ...name) })
+}
+
+// Drops what is not on the screen. The page that shows it next waits for a new answer
+// instead of showing one that is known to be wrong.
+export function useForget() {
+  const { client } = useScope()
+  return () => {
+    client.removeQueries({ type: 'inactive' })
+  }
 }
 
 type Page = { readonly nextCursor?: string }

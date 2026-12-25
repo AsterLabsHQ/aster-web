@@ -1,5 +1,6 @@
-import { useLocale, useMessages } from '@aster/i18n'
-import { useAnswer, useKept, type Reading } from '@aster/platform'
+import { currentDay, useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
+import { useAnswer, useKept, useSendKey, type Reading } from '@aster/platform'
 import {
   EmptyState,
   FormDialog,
@@ -11,7 +12,6 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import { FormField } from '../form-fields'
-import { currentDay } from '../moments'
 import type {
   RecordCreateForm,
   RecordMember,
@@ -119,11 +119,11 @@ export function NewItemDialog({
     'idle' | 'pending' | 'done' | { readonly refusal: string }
   >('idle')
   // The same item keeps its key, so trying again never makes two of them.
-  const [sent, setSent] = useState<{ item: string; key: string }>()
+  const { keyFor, forget } = useSendKey(api.newKey)
   if (open && request === 'done') {
     // The last one stays to be seen while the dialog fades out. The next one starts empty.
     entry.clear()
-    setSent(undefined)
+    forget()
     setRequest('idle')
   }
   const lacking = [
@@ -147,11 +147,8 @@ export function NewItemDialog({
     if (!entry.accept()) return
     const item = toNewRecord(form, type, entry.changed())
     if (!item) return
-    const content = JSON.stringify(item)
-    const key = sent?.item === content ? sent.key : api.newKey()
-    setSent({ item: content, key })
     setRequest('pending')
-    const result = await api.create(projectId, key, item)
+    const result = await api.create(projectId, keyFor(item), item)
     if (typeof result === 'string') {
       // The fields that the project has now. What the person wrote stays.
       if (result === 'stale') await kept.refresh()
@@ -221,7 +218,7 @@ export function NewItemDialog({
             <FormField
               key={field.id}
               field={field}
-              values={entry.values}
+              value={entry.values.get(field.id)}
               error={entry.errorOf(field)}
               focusRequest={entry.focusOf(field)}
               page={page}

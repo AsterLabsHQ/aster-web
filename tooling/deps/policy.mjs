@@ -34,7 +34,19 @@ const matrix = {
     '@aster/tokens',
     '@aster/platform',
     '@aster/identity',
+    '@aster/identity/directory',
+    '@aster/identity/password',
+    '@aster/inbox',
+    '@aster/search',
     '@aster/spaces',
+    '@aster/spaces/audit',
+    '@aster/spaces/create',
+    '@aster/spaces/members',
+    '@aster/spaces/recycle-bin',
+    '@aster/spaces/settings',
+    '@aster/work-items/links',
+    '@aster/work-items/nodes',
+    '@aster/work-items/work-time',
     '@aster/platform/browser',
     'react-dom/client',
     '@tanstack/react-router',
@@ -119,17 +131,54 @@ const matrix = {
 }
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
-  ['apps/web/src/frame.tsx', ['./record', './schedule', './list']],
+  [
+    'apps/web/src/pages.tsx',
+    [
+      './audit',
+      './directory',
+      './inbox',
+      './list',
+      './members',
+      './record',
+      './recycle-bin',
+      './schedule',
+      './settings',
+    ],
+  ],
+  ['apps/web/src/account.tsx', ['./password']],
+  ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
+  ['apps/web/src/new-place.tsx', ['./create-place']],
+  ['apps/web/src/place-routes.tsx', ['./recycle-bin']],
+  ['apps/web/src/record-parts.tsx', ['./links', './nodes', './work-time']],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/list.tsx', ['./work']],
+  ['apps/web/src/search-layer.tsx', ['./search']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
+  ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
   [
     'domains/work-items/src/lazy-views.ts',
     ['./views/table-view', './views/gantt-view', './views/board-view'],
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
+  [
+    'domains/work-items/src/fields/formatted-part.ts',
+    ['../views/formatted-text'],
+  ],
 ])
+const moduleEnd = /\.[cm]?[jt]sx?$/
+// Whatever loads later stays out of every static import.
+const deferred = new Set(
+  [...loaders].flatMap(([file, specs]) =>
+    specs.map((spec) =>
+      posix.join(posix.dirname(file), spec).replace(moduleEnd, ''),
+    ),
+  ),
+)
+// The examples show the texts of every language at once.
+const isDeferred = (path, file) =>
+  file !== 'packages/i18n/src/stories.ts' &&
+  deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -190,11 +239,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|frame|list|record|schedule|work)(?:\.|$)/.test(
-        to,
-      ) ||
-        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
-        (owner !== 'view' && layer(to) === 'view'))
+      (isDeferred(to, file) || (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)
@@ -208,8 +253,8 @@ export function edge(file, spec, dynamic = false, types = false) {
   if (spec !== posix.normalize(spec)) return 'ARCH-ALIAS'
   if (
     owner === 'web' &&
-    file === 'apps/web/src/composition.ts' &&
-    ['@aster/transport', '@aster/transport/api'].includes(spec)
+    /^apps\/web\/src\/(?:composition|server\/[a-z-]+)\.ts$/.test(file) &&
+    /^@aster\/transport(?:\/[a-z-]+)?$/.test(spec)
   )
     return
   // The pages with work items load later. The rest of the app knows only its types.
@@ -217,7 +262,10 @@ export function edge(file, spec, dynamic = false, types = false) {
     return /^apps\/web\/src\/(?:create|list|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
-      (types && file === 'apps/web/src/composition.ts')
+      (types &&
+        /^apps\/web\/src\/(?:record-parts\.tsx|server\/[a-z-]+\.ts)$/.test(
+          file,
+        ))
       ? undefined
       : 'ARCH-HEAVY'
   if (owner === 'ui') {
@@ -247,6 +295,12 @@ export function edge(file, spec, dynamic = false, types = false) {
     spec.startsWith('@tiptap/')
   )
     return 'ARCH-HEAVY'
+  // Each part of the app has its own texts, and shares some with the others.
+  if (
+    ['web', 'domain', 'view'].includes(owner) &&
+    spec === '@aster/i18n/' + file.split('/')[1]
+  )
+    return
   if (matrix[owner]?.includes(spec)) return
   if (owner !== 'storybook' && heavy.test(spec)) return 'ARCH-HEAVY'
   if (spec.startsWith('@aster/') && spec.split('/').length > 2)

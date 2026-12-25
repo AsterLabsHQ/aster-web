@@ -2,7 +2,11 @@
   "shell": {
     "entry": "index.html",
     "onReady": ["src/frame.tsx"],
-    "jsKiB": 275,
+    "languages": {
+      "en": "../../packages/i18n/src/en.ts",
+      "zh-CN": "../../packages/i18n/src/zh-CN.ts"
+    },
+    "jsKiB": 277,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -41,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 150,
+      "jsKiB": 163,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -60,11 +64,34 @@
         ]
       }
     },
+    "src/links.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 20,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "src/nodes.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
     "src/create.tsx": {
-      "jsKiB": 120,
+      "jsKiB": 82,
+      "owners": ["domains/work-items", "packages/editor"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/views/formatted-text.tsx": {
+      "parent": "src/create.tsx",
+      "jsKiB": 52,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
-        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
         "packages/markdown": [
           "mdast-util-from-markdown",
           "mdast-util-gfm",
@@ -75,6 +102,51 @@
         ]
       }
     },
+    "src/create-place.tsx": {
+      "jsKiB": 20,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/radio", "@base-ui/react/radio-group"]
+      }
+    },
+    "src/members.tsx": {
+      "jsKiB": 55,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/settings.tsx": {
+      "jsKiB": 50,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/switch"
+        ]
+      }
+    },
+    "src/audit.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
+    },
+    "src/recycle-bin.tsx": {
+      "jsKiB": 30,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
@@ -82,9 +154,40 @@
         "packages/ui": ["@base-ui/react/combobox"]
       }
     },
+    "src/search.tsx": {
+      "jsKiB": 40,
+      "owners": ["domains/search"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/autocomplete",
+          "@base-ui/react/combobox"
+        ]
+      }
+    },
+    "src/inbox.tsx": {
+      "jsKiB": 16,
+      "owners": ["domains/inbox"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/tabs"]
+      }
+    },
+    "src/password.tsx": {
+      "jsKiB": 10,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
+      }
+    },
+    "src/directory.tsx": {
+      "jsKiB": 35,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
     "src/work.tsx": {
-      "parent": "src/schedule.tsx",
-      "jsKiB": 120,
+      "parent": "src/inbox.tsx",
+      "jsKiB": 160,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -105,7 +208,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 150,
+      "jsKiB": 151,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -115,7 +218,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 105,
+      "jsKiB": 121,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -142,7 +245,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 145,
+      "jsKiB": 146,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -181,6 +284,14 @@
           "@tiptap/starter-kit"
         ],
         "packages/markdown": ["mdast-util-to-markdown"]
+      }
+    },
+    "src/work-time.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 15,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     }
   },

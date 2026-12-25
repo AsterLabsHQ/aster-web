@@ -19,6 +19,8 @@ export type IconButtonProps = {
   size?: IconButtonSize
   pressed?: boolean | undefined
   disabled?: boolean
+  // Its own press can disable it. The focus stays on it then.
+  keepsFocus?: boolean
   onClick?: (() => void) | undefined
   tooltip?: boolean
 }
@@ -185,6 +187,7 @@ export function IconButtonControl({
     size = 'sm',
     pressed: pressedProp,
     disabled = false,
+    keepsFocus = false,
     onClick,
     tooltip = true,
   } = action
@@ -198,6 +201,34 @@ export function IconButtonControl({
       pressed={pressed}
     />
   )
+  if (keepsFocus && tooltip)
+    return (
+      <BaseTooltip.Root>
+        <BaseTooltip.Trigger
+          render={
+            <BaseButton
+              ref={attach}
+              // Safari gives a button the focus on a click only if it has one.
+              tabIndex={tabIndex ?? 0}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              onKeyDown={onKeyDown}
+              aria-describedby={description}
+              aria-invalid={invalid}
+              disabled={disabled}
+              focusableWhenDisabled
+              aria-label={label}
+              aria-pressed={pressedProp}
+              onClick={onClick}
+              className={target}
+            >
+              {glyph}
+            </BaseButton>
+          }
+        />
+        <TooltipPortal content={label} />
+      </BaseTooltip.Root>
+    )
   if (!tooltip || disabled) {
     return (
       <BaseButton
@@ -210,6 +241,7 @@ export function IconButtonControl({
         aria-invalid={invalid}
         type="button"
         disabled={disabled}
+        focusableWhenDisabled={keepsFocus}
         onClick={onClick}
         aria-label={label}
         aria-pressed={pressedProp}

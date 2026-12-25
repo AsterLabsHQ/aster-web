@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./password": "./src/change-password-dialog.tsx",
+    "./directory": "./src/directory/index.ts"
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",

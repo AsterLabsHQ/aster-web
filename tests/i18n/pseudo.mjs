@@ -6,11 +6,12 @@ import { build, normalizePath } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { json, read } from '../../tooling/run.mjs'
+import { isTextFile, textFolders } from '../../tooling/texts.mjs'
 
 const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
-const messages = ['', 'stories/'].flatMap((folder) =>
-  Object.keys(json('packages/i18n/src/' + folder + 'en.json')).map(mark),
+const messages = textFolders.flatMap((folder) =>
+  Object.keys(json(folder + 'en.json')).map(mark),
 )
 // Preserve and verify list interpolation, including locale-specific punctuation.
 const reviewers = ['gridPersonA', 'gridPersonB', 'gridAgent', 'gridPersonC']
@@ -27,6 +28,8 @@ for (const locale of ['en', 'zh-CN']) {
     )
   }
 }
+// Assistive technology reads the names of keys in one spelling for every language.
+messages.unshift('Control+K Meta+K')
 const stories = Object.values(
   json('apps/storybook/storybook-static/index.json').entries,
 ).filter((entry) => entry.type === 'story')
@@ -48,9 +51,7 @@ const { output } = await build({
       },
       load(id) {
         if (id === entry) return read('tests/i18n/entry.tsx.txt')
-        if (
-          /\/packages\/i18n\/src\/(?:stories\/)?(?:en|zh-CN)\.json$/.test(id)
-        ) {
+        if (isTextFile(id)) {
           const keys = Object.keys(json(id))
           return JSON.stringify(
             Object.fromEntries(
@@ -298,12 +299,182 @@ try {
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
     transitions: [],
   }
-  const today = new Date().toISOString().slice(0, 10)
+  const otherId = recordId.replace(/.$/, '1')
+  // The day of the app is that of the person, not that of UTC.
+  const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
+  // DateField shows today's ISO date by default in the log work time dialog.
+  messages.unshift(today)
+  const moment = '2020-03-05T12:00:00Z'
+  const notice = {
+    actionable: false,
+    mergeCount: 1,
+    createdAt: moment,
+    latestAt: moment,
+  }
   const places = {
-    '/open/v1/spaces': { items: [{ id: 'demo', name: mark('brand') }] },
+    '/open/v1/tenant/members': {
+      items: [
+        {
+          id: 'maya',
+          kind: 'human',
+          name: mark('brand'),
+          active: true,
+          status: 'active',
+          tenantRole: 'owner',
+          login: mark('directoryLogin'),
+          loginActivated: true,
+          lastLoginAt: null,
+        },
+        {
+          id: 'bot',
+          kind: 'agent',
+          name: mark('project'),
+          active: true,
+          status: 'active',
+          tenantRole: 'member',
+          login: null,
+          loginActivated: false,
+          lastLoginAt: null,
+        },
+      ],
+    },
+    '/open/v1/spaces': {
+      items: [{ id: 'demo', name: mark('brand'), role: 'admin' }],
+    },
     '/open/v1/projects': { items: [project] },
+    '/open/v1/templates': {
+      items: [
+        {
+          id: 'content',
+          name: mark('project'),
+          description: mark('modules'),
+          revision: 1,
+          sampleDataAvailable: true,
+        },
+      ],
+    },
+    '/open/v1/me/notifications/unread-count': { unreadCount: 0 },
+    '/open/v1/me/recent-items': { items: [] },
+    '/open/v1/search': {
+      groups: [
+        {
+          category: 'work_items',
+          items: [],
+          nextCursor: 'next',
+        },
+        {
+          category: 'projects',
+          items: [
+            {
+              id: 'test',
+              kind: 'project',
+              projectId: 'test',
+              spaceId: 'demo',
+              apiPath: '/open/v1/projects/test/workspace',
+              title: mark('title'),
+              createdAt: moment,
+              updatedAt: moment,
+              matchedScopes: [],
+              snippet: { text: '', highlights: [] },
+            },
+          ],
+        },
+      ],
+    },
+    '/open/v1/me/notifications': {
+      items: [
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000001',
+          kind: 'space_access_review',
+          spaceId: 'demo',
+          requestId: '01981f3e-0000-7d3a-9c41-000000000002',
+          status: 'pending',
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000003',
+          kind: 'agent_completed',
+          eventType: 'agent_run.completed',
+          projectId: 'test',
+          recordId,
+          runId: '01981f3e-0000-7d3a-9c41-000000000004',
+          activitySeq: 1,
+          content: { title: mark('title') },
+          readAt: moment,
+        },
+      ],
+      unreadCount: 0,
+    },
     '/open/v1/spaces/demo/members': {
-      items: [{ id: 'maya', name: mark('brand') }],
+      items: [{ id: 'maya', name: mark('brand'), role: 'admin' }],
+    },
+    '/open/v1/spaces/demo/member-candidates': {
+      items: [{ id: 'noor', name: mark('project') }],
+    },
+    '/open/v1/spaces/demo/settings': {
+      spaceId: 'demo',
+      name: mark('brand'),
+      iconKey: 'shapes',
+      baseTimeZone: mark('settingsTimeZone'),
+      showLateNodes: false,
+      revision: 1,
+    },
+    '/open/v1/spaces/demo/audit': {
+      items: [
+        {
+          id: 'e1',
+          type: 'space.membership_updated',
+          occurredAt: moment,
+          actor: { kind: 'member', memberId: 'maya', name: mark('brand') },
+          resource: { type: 'space_member', id: 'maya' },
+        },
+      ],
+    },
+    '/open/v1/spaces/demo/audit/e1': {
+      id: 'e1',
+      type: 'space.membership_updated',
+      occurredAt: moment,
+      actor: { kind: 'member', memberId: 'maya', name: mark('brand') },
+      resource: { type: 'space_member', id: 'maya' },
+      details: {
+        memberId: 'maya',
+        action: 'role_changed',
+        previousRole: 'member',
+        role: 'admin',
+      },
+    },
+    '/open/v1/spaces/demo/lifecycle': {
+      id: 'demo',
+      name: mark('brand'),
+      revision: 1,
+    },
+    '/open/v1/spaces/recycle-bin': {
+      items: [
+        {
+          id: 'archived-space',
+          name: mark('brand'),
+          revision: 2,
+          deletedAt: moment,
+        },
+      ],
+    },
+    '/open/v1/projects/test/lifecycle': {
+      id: 'test',
+      spaceId: 'demo',
+      name: mark('shellProjects'),
+      revision: 1,
+    },
+    '/open/v1/projects/recycle-bin': {
+      items: [
+        {
+          id: 'archived-project',
+          spaceId: 'demo',
+          name: mark('shellProjects'),
+          revision: 2,
+          deletedAt: moment,
+        },
+      ],
     },
     '/open/v1/spaces/demo/workload-timeline:query': {
       members: [
@@ -335,12 +506,13 @@ try {
     },
     '/open/v1/projects/test/workspace': {
       project,
-      role: 'editor',
+      role: 'admin',
       types: [
         {
           id: 'story',
           name: mark('modules'),
           isTask: false,
+          actionPolicy: { teamWorkTime: { projectEditors: true } },
           fields: [
             { id: 'reviewer', name: mark('brand'), kind: 'member' },
             { id: 'effort', name: mark('space'), kind: 'number' },
@@ -350,6 +522,13 @@ try {
         },
       ],
       modules: [{ id: 'story', typeId: 'story', name: mark('requirement') }],
+      relations: ['modules', 'shellProjects'].map((name) => ({
+        id: name,
+        name: mark(name),
+        reverseName: mark(name),
+        sourceTypeId: 'story',
+        targetTypeId: 'story',
+      })),
     },
     '/open/v1/projects/test/records:query': {
       items: [
@@ -369,7 +548,7 @@ try {
       configRevision: 1,
     },
     '/open/v1/projects/test/members': {
-      items: [{ id: 'maya', name: mark('brand') }],
+      items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
     },
     [recordPath]: {
       id: recordId,
@@ -379,6 +558,7 @@ try {
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
+      hasNodeFlow: true,
       workflow,
       revision: '1'.repeat(64),
     },
@@ -393,6 +573,71 @@ try {
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
+    [recordPath + '/time-entries']: {
+      items: [
+        {
+          id: '01981f3e-0000-7d3a-9c41-000000000010',
+          workDate: today,
+          minutes: 90,
+          description: mark('formDescription'),
+          revision: 1,
+        },
+      ],
+    },
+    [recordPath + '/time-entries/summary']: {
+      totalMinutes: 150,
+      entryCount: 2,
+      groups: [
+        { memberId: 'maya', totalMinutes: 90, entryCount: 1 },
+        { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
+      ],
+    },
+    [recordPath + '/node-flow']: {
+      nodeFlow: {
+        nodes: ['plan', 'build'].map((id) => ({
+          id,
+          name: mark('modules'),
+          completion: 'all',
+          conclusion: {
+            options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
+          },
+        })),
+        edges: [{ from: 'plan', to: 'build' }],
+      },
+      forms: {},
+      nodes: [
+        {
+          nodeId: 'plan',
+          attempt: 1,
+          state: 'completed',
+          confirmedMemberIds: ['maya'],
+          assigneeIds: ['maya'],
+        },
+        {
+          nodeId: 'build',
+          attempt: 1,
+          state: 'active',
+          confirmedMemberIds: [],
+          assigneeIds: ['maya'],
+          submissionRevision: '1'.repeat(64),
+          canSubmit: true,
+          returnTargetNodeIds: ['plan'],
+        },
+      ],
+      attempts: [],
+    },
+    [recordPath + '/links']: {
+      configRevision: 1,
+      items: [
+        {
+          relationId: 'modules',
+          sourceId: recordId,
+          targetId: otherId,
+          direction: 'outbound',
+          record: { id: otherId, typeId: 'story', title: mark('modules') },
+        },
+      ],
+    },
   }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
@@ -408,11 +653,42 @@ try {
                 tenantId: 'north',
                 memberId: 'maya',
                 name: mark('brand'),
-                tenantAdmin: false,
+                tenantAdmin: true,
                 expiresAt: '2027-01-01T00:00:00Z',
                 csrfToken: 'token',
               }
             : { code: 'refused', message: 'refused' },
+      })
+    if (
+      url.pathname === '/open/v1/tenant/members' &&
+      route.request().method() === 'POST'
+    )
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: 'noor',
+          kind: 'human',
+          name: mark('project'),
+          active: true,
+          status: 'active',
+          tenantRole: 'member',
+          login: mark('directoryLogin'),
+          loginActivated: false,
+          lastLoginAt: null,
+        },
+      })
+    if (
+      /^\/open\/v1\/tenant\/members\/[^/]+\/password-setup$/.test(url.pathname)
+    )
+      return route.fulfill({
+        status: 201,
+        json: {
+          memberId: 'noor',
+          login: mark('directoryLogin'),
+          token: 'secret',
+          url: mark('directoryLinkLabel'),
+          expiresAt: moment,
+        },
       })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
@@ -509,8 +785,18 @@ try {
 
   const routes = {
     '/member/': ['/', 'shellSpaces'],
+    '/member/inbox': ['/inbox', 'inbox'],
+    '/member/members': ['/members', 'directory'],
+    '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
+    '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
+    '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
+    '/member/s/$spaceId/p/$projectId/members': [
+      '/s/demo/p/test/members',
+      'membersOf',
+    ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/m/$moduleId': [
       '/s/demo/p/test/m/story',
@@ -551,6 +837,20 @@ try {
     return count
   }
   for (locale of ['en', 'zh-CN']) {
+    // The browser writes the moments of the inbox itself.
+    messages.unshift(
+      ...(await page.evaluate(
+        ([language, at]) =>
+          [
+            { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23' },
+            { dateStyle: 'medium' },
+            { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+          ].map((style) =>
+            new Intl.DateTimeFormat(language, style).format(new Date(at)),
+          ),
+        [locale, moment],
+      )),
+    )
     for (const [path, ...keys] of Object.values(routes)) {
       await visit(path)
       await page.waitForFunction(
@@ -572,14 +872,163 @@ try {
           .getByRole('grid')
           .getByRole('button', { name: mark('timelineBarName') })
           .waitFor()
+      } else if (keys.includes('inbox')) {
+        await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('settingsOf')) {
+        await page.getByRole('radiogroup').waitFor()
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)
     }
+    await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('tab', { name: mark('workTimeTab'), exact: true })
+      .click()
+    await page
+      .getByRole('tabpanel', { name: mark('workTimeTab'), exact: true })
+      .getByRole('list')
+      .waitFor()
+    await check('work time tab')
+    await page
+      .getByRole('button', { name: mark('workTimeLog'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('log work time dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('workTimeActionsOf'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('workTimeVoid'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('void work time dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await page.goto('/s/demo')
     await page.getByRole('button', { name: mark('brand'), exact: true }).click()
     await page.getByRole('menu').waitFor()
     await check('account menu')
+    await page
+      .getByRole('menuitem', { name: mark('passwordChangeTitle'), exact: true })
+      .click()
+    const passwordDialog = page.getByRole('dialog')
+    await passwordDialog.waitFor()
+    await check('change password dialog')
+    await page.keyboard.press('Escape')
+    await passwordDialog.waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('projectNew'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('new project')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/members')
+    await page
+      .getByRole('button', { name: mark('membersAdd'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('add members')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('memberRemoveOne'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove a member')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/members')
+    await page
+      .getByRole('button', { name: mark('directoryAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add organization member')
+    await page
+      .getByRole('textbox', { name: mark('directoryName'), exact: true })
+      .fill(mark('project'))
+    await page
+      .getByRole('textbox', { name: mark('directoryLogin'), exact: true })
+      .fill('noor.haddad')
+    await page
+      .getByRole('button', { name: mark('membersAddSubmit'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('directoryCopy'), exact: true })
+      .waitFor()
+    await check('share organization member setup link')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('button', { name: mark('flowComplete'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('complete a node')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('nodeMenu'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('nodeReturn'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('send an item back')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('tab', { name: mark('linksTab'), exact: true }).click()
+    await page
+      .getByRole('button', { name: mark('linksRemoveOne'), exact: true })
+      .waitFor()
+    await check('links of an item')
+    await page
+      .getByRole('button', { name: mark('linksAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add links')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/settings')
+    await page.getByRole('radiogroup').waitFor()
+    await page
+      .getByRole('button', { name: mark('recycleMove'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('recycle space dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/audit')
+    await page.locator('[data-action-list] button').first().click()
+    await page.locator('dl').waitFor()
+    await check('space audit detail')
+    await visit('/s/demo/p/test')
+    await page
+      .getByRole('button', { name: mark('recycleMore'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('recycleMove'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('recycle project dialog')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/')
+    await page
+      .getByRole('button', { name: mark('spaceNew'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('new space')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: mark('search') }).click()
+    await page.getByText(mark('searchStart'), { exact: true }).waitFor()
+    await check('empty search')
+    await page.getByRole('combobox').fill(mark('title'))
+    await page.getByText(mark('searchPartial'), { exact: true }).waitFor()
+    await check('search')
     await visit('/s/other')
     await page.getByText(mark('placeGone'), { exact: true }).waitFor()
     await check('missing space')

@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   Button,
   PageHeader,
@@ -12,7 +12,7 @@ import {
 import { ViewToolbar } from '@aster/view-query'
 import { useState, type ReactNode } from 'react'
 import { useDateLabels } from './dates'
-import { useViewFields } from './fields'
+import { useViewFields } from './fields/query'
 import { boardView, ganttView, tableView } from './lazy-views'
 import { PartLoader } from './part-loader'
 import type { WorkItemsSource } from './types'

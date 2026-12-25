@@ -1,4 +1,5 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   DrawerFooterBar,
   EmptyState,
@@ -7,8 +8,7 @@ import {
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
-import { WorkItemContent } from '../content'
-import { currentDay } from '../moments'
+import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
 import { applyPatch, describeRecord } from './definition'
@@ -25,13 +25,17 @@ export type RecordContext = {
   readonly me: string
   // The item has another value now.
   readonly onChanged?: (() => void) | undefined
+  // What loads only for an item with nodes.
+  readonly flowOf?:
+    ((detail: RecordDetail, type: RecordType) => ReactNode) | undefined
+  readonly tabsOf?: ((typeId: string) => readonly ItemTab[]) | undefined
 }
 
 // What a page and a drawer show of one item. Give it the item as its key.
 export function RecordContent({
   detail,
   type,
-  context: { api, place, readOnly, me, onChanged },
+  context: { api, place, readOnly, me, onChanged, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -98,6 +102,8 @@ export function RecordContent({
     content: (
       <WorkItemContent
         kind={type.name}
+        flow={detail.record.hasNodeFlow === true && flowOf?.(detail, type)}
+        tabs={tabsOf?.(type.id)}
         detail={{
           item,
           mentions,

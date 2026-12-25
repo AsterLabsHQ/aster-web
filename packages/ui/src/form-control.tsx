@@ -18,6 +18,9 @@ export function useRequestedFocus<T extends HTMLElement>(
   return target
 }
 
+// A form is on its way. Its text fields keep the focus and take no changes.
+export const FormBusyContext = createContext(false)
+
 export const FieldStatusContext = createContext<{
   invalid: boolean
   description: string | undefined
@@ -69,6 +72,8 @@ type Binding = {
   labelId: string
   invalid: boolean
   description: string | undefined
+  // The form is on its way.
+  busy: boolean
 }
 function useBinding(errorId: string | undefined): Binding {
   const field = useContext(FieldStatusContext)
@@ -78,6 +83,7 @@ function useBinding(errorId: string | undefined): Binding {
     invalid: errorId !== undefined || field?.invalid === true,
     description:
       [errorId, field?.description].filter(Boolean).join(' ') || undefined,
+    busy: useContext(FormBusyContext),
   }
 }
 

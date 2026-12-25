@@ -1,5 +1,5 @@
 import type { ComposerMessage } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useKept, usePages, useQueue, type Reading } from '@aster/platform'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'

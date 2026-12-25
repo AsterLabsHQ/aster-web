@@ -1,39 +1,36 @@
+import type { PlaceAt } from './addresses'
 import { PeopleSchedulePage } from '@aster/work-items'
-import { Suspense, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { part } from './part'
-import type { Surroundings } from './work'
+import { openWorkload } from './server/workload'
+import { useFrame } from './surroundings'
 
 // The chart needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
-function workPart() {
-  return part(bring, () => {
-    WorkDrawer = workPart()
-  })
-}
-let WorkDrawer = workPart()
+const Work = part(bring)
 
 // The plan of the people in a space.
-export function ScheduleRoute({ places, api, me, spaceId }: Surroundings) {
+export function ScheduleRoute({
+  place: { spaceId },
+}: {
+  place: PlaceAt<'/s/$spaceId'>
+}) {
+  const { places, api } = useFrame()
   useEffect(() => {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
   }, [])
+  const [workload] = useState(() => openWorkload(api.server))
   return (
     <PeopleSchedulePage
-      api={api.workload}
+      api={workload}
       spaceId={spaceId}
       sidebarButton={places.sidebarButton}
       onTitle={places.onTitle}
       renderItem={(opened) => (
-        <Suspense fallback={null}>
-          <WorkDrawer
-            places={places}
-            api={api}
-            me={me}
-            spaceId={spaceId}
-            opened={opened}
-          />
-        </Suspense>
+        <Work waiting={null}>
+          {(WorkDrawer) => <WorkDrawer opened={opened} />}
+        </Work>
       )}
     />
   )

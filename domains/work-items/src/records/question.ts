@@ -8,7 +8,7 @@ import type {
   ViewQuery,
   ViewSort,
 } from '@aster/view-query'
-import { rangeFields } from '../fields'
+import { rangeFields } from '../fields/dates'
 import { mostText } from '../people/api'
 import type {
   RecordCondition,

@@ -14,6 +14,8 @@ import type { Slice } from '@tiptap/pm/model'
 import {
   EditorState,
   NodeSelection,
+  Plugin,
+  PluginKey,
   Selection,
   TextSelection,
 } from '@tiptap/pm/state'
@@ -51,9 +53,10 @@ import {
   bringsOnlyFiles,
   isMainPress,
   keepKey,
+  type KeyPress,
   onRelease,
   readKey,
-  type KeyPress,
+  refuse,
 } from './dom'
 import { answer, isOpen } from './focus-request'
 import { applyFormat, canBeCode, formatGroups, formatIds } from './formats'
@@ -173,6 +176,25 @@ function useAttributes(
   }, [editor, attributes])
 }
 
+// Without `contenteditable`, the browser would take the focus away.
+function useLocked(editor: Editor, locked: boolean) {
+  useLayoutEffect(() => {
+    if (!locked) return
+    const lock = new PluginKey('lock')
+    editor.registerPlugin(
+      new Plugin({
+        key: lock,
+        filterTransaction: (tr) => !tr.docChanged && !tr.storedMarksSet,
+        // A box that is ticked shows it before anybody could refuse the change.
+        props: { handleDOMEvents: { click: (_view, event) => refuse(event) } },
+      }),
+    )
+    return () => {
+      editor.unregisterPlugin(lock)
+    }
+  }, [editor, locked])
+}
+
 function useSnapshot(editor: Editor) {
   return useEditorState({ editor, selector: snapshot })
 }
@@ -261,8 +283,10 @@ function Surface({
       )
     : []
   const people = groups.flatMap((group) => group.people)
+  const busy = rules?.form?.busy === true
   const listed =
     query !== null &&
+    !busy &&
     focused &&
     closed !== query.from &&
     (people.length > 0 || !/\s/.test(query.text))
@@ -291,9 +315,11 @@ function Surface({
   const [link, setLink] = useState<Range & { readonly href: string }>()
   if (!now.selected && inBar) setInBar(false)
   if (!now.selected && hidden) setHidden(undefined)
+  if (busy && link) setLink(undefined)
   const { inCode } = now
   const barred =
     now.selected &&
+    !busy &&
     !pressing &&
     !listed &&
     !link &&
@@ -301,7 +327,7 @@ function Surface({
     !sameRange(hidden, now)
   if (!barred && barFocus) setBarFocus(undefined)
   function openLink() {
-    if (inCode) return
+    if (inCode || busy) return
     if (!now.selected) {
       if (!editor.isActive('link')) return
       editor.commands.extendMarkRange('link')
@@ -440,14 +466,14 @@ function Surface({
         return false
     }
   }
-  function keyWithControl(name: string) {
+  function keyWithControl(name: string, linking: boolean) {
     if (name === 'Enter' && !rules?.form) send()
-    else if (name.toLowerCase() === 'k') openLink()
+    else if (linking) openLink()
     else return false
     return true
   }
   function key(event: KeyPress) {
-    const { name, control, alt, shift, composing } = readKey(event)
+    const { name, linking, control, alt, shift, composing } = readKey(event)
     if (composing) {
       // The key that confirms a word does nothing else.
       const confirms = name === 'Enter' || name === 'Escape'
@@ -460,7 +486,7 @@ function Surface({
       if (barred) setBarFocus({})
       done = barred
     } else if (!alt && !shift) {
-      if (control) done = keyWithControl(name)
+      if (control) done = keyWithControl(name, linking)
       else done = (listed && keyInList(name)) || keyInText(name)
     }
     if (done) keepKey(event)
@@ -516,6 +542,7 @@ function Surface({
     ...(rules ? {} : { 'aria-autocomplete': 'list' }),
     'aria-placeholder': labels.placeholder,
     'data-composer-text': '',
+    ...(busy ? { 'aria-readonly': 'true' } : {}),
     ...(link || inBar ? { 'data-composer-picking': '' } : {}),
     ...(described === '' ? {} : { 'aria-describedby': described }),
     ...(problem === undefined && rules?.form?.invalid !== true
@@ -556,6 +583,7 @@ function Surface({
     })
   }, [editor, headings])
   useAttributes(editor, attributes)
+  useLocked(editor, busy)
   useLayoutEffect(() => {
     if (!pressing) return
     return onRelease(editor.view, () => {

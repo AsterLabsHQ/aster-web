@@ -1,6 +1,12 @@
-import { LocaleProvider, useMessages, type Message } from '@aster/i18n/stories'
+import {
+  LocaleProvider,
+  textsOf,
+  useMessages,
+  type Locale,
+  type Message,
+} from '@aster/i18n/stories'
 import type { optionHues } from '@aster/ui/foundations'
-import type { ComponentProps } from 'react'
+import type { ReactNode } from 'react'
 
 export type Hue = (typeof optionHues)[number]
 const labels = new Map(
@@ -45,9 +51,12 @@ export function usePasteLabels() {
 export function StoryLocale({
   locale,
   children,
-}: ComponentProps<typeof LocaleProvider>) {
+}: {
+  locale: Locale
+  children: ReactNode
+}) {
   return (
-    <LocaleProvider locale={locale}>
+    <LocaleProvider texts={textsOf(locale)}>
       <div lang={locale} className="grid">
         {children}
       </div>

@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   Timeline,
   type TimelineBar,
@@ -7,7 +7,7 @@ import {
 import { useState } from 'react'
 import { periodAt, showsDay } from '../chart-period'
 import { useDateTexts } from '../dates'
-import { hoursOf } from '../numbers'
+import { hoursOf } from '../fields/numbers'
 import { mostDays } from '../people/api'
 import type { PeopleChartContext } from '../people/chart-context'
 import { projectHues, type Lane, type LaneBar } from '../people/lanes'

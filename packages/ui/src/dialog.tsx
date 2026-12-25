@@ -5,7 +5,7 @@ import { useRef, type ReactNode, type RefObject } from 'react'
 import { Brand, button } from './controls'
 import { OverlayHost, useScope } from './scope'
 import { DialogScrim } from './scrim'
-import { Spinner } from './spinner'
+import { SpinnerArc } from './spinner'
 
 const popup = cva(
   'fixed top-1/2 left-1/2 w-11/12 -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-floating transition-[opacity,scale] duration-slow ease-enter data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-fast data-ending-style:ease-exit data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-fast motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100',
@@ -99,7 +99,7 @@ export function DialogAction({
       </span>
       {pending !== undefined && (
         <span className="absolute">
-          <Spinner size="sm" label={pending} />
+          <SpinnerArc size="sm" />
         </span>
       )}
     </BaseButton>

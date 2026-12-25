@@ -2,17 +2,22 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject, type SubmitEvent } from 'react'
 import { ErrorMessage } from './controls'
 import { DialogAction, DialogFrame } from './dialog'
+import { FormBusyContext } from './form-control'
 import { Skeleton } from './skeleton'
 
 export type FormDialogProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  // It is gone, and the focus is back.
+  readonly onClosed?: (() => void) | undefined
   readonly title: string
   readonly description: string
   // The fields. The first one gets the focus.
   readonly children: ReactNode
   readonly submitLabel: string
-  readonly cancelLabel: string
+  // Without it the form has one button, which closes it.
+  readonly cancelLabel?: string | undefined
+  readonly tone?: 'primary' | 'destructive'
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
@@ -27,11 +32,13 @@ export type FormDialogProps = {
 export function FormDialog({
   open,
   onOpenChange,
+  onClosed,
   title,
   description,
   children,
   submitLabel,
   cancelLabel,
+  tone = 'primary',
   onSubmit,
   pending,
   blocked = false,
@@ -46,6 +53,9 @@ export function FormDialog({
     if (busy || details.reason === 'outside-press') details.cancel()
     else onOpenChange(next)
   }
+  function settle(shown: boolean) {
+    if (!shown) onClosed?.()
+  }
   function submit(event: SubmitEvent) {
     event.preventDefault()
     // A form in a portal belongs to the component that opened it.
@@ -54,7 +64,11 @@ export function FormDialog({
     if (open && !busy && !blocked) onSubmit()
   }
   return (
-    <BaseDialog.Root open={open} onOpenChange={change}>
+    <BaseDialog.Root
+      open={open}
+      onOpenChange={change}
+      onOpenChangeComplete={settle}
+    >
       <DialogFrame
         title={title}
         description={description}
@@ -67,22 +81,25 @@ export function FormDialog({
             // The space inside keeps the focus rings of the fields whole.
             className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-1"
           >
-            {children}
+            <FormBusyContext value={busy}>{children}</FormBusyContext>
           </div>
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+          <output className="sr-only">{pending}</output>
           <div className="flex shrink-0 justify-end gap-2">
-            <DialogAction
-              target={cancel}
-              label={cancelLabel}
-              disabled={busy}
-              onClick={() => {
-                onOpenChange(false)
-              }}
-            />
+            {cancelLabel !== undefined && (
+              <DialogAction
+                target={cancel}
+                label={cancelLabel}
+                disabled={busy}
+                onClick={() => {
+                  onOpenChange(false)
+                }}
+              />
+            )}
             <DialogAction
               submit
               target={confirm}
-              variant="primary"
+              variant={tone}
               label={submitLabel}
               disabled={busy || blocked}
               pending={pending}
@@ -106,14 +123,24 @@ function SkeletonField() {
 }
 
 // Stands where the fields of a form will be.
-export function FormSkeleton({ label }: { label: string }) {
+export function FormSkeleton({
+  label,
+  single = false,
+}: {
+  label: string
+  single?: boolean
+}) {
   return (
     <>
       <output className="sr-only">{label}</output>
       <div aria-hidden="true" className="flex flex-col gap-4">
         <SkeletonField />
-        <SkeletonField />
-        <SkeletonField />
+        {!single && (
+          <>
+            <SkeletonField />
+            <SkeletonField />
+          </>
+        )}
       </div>
     </>
   )

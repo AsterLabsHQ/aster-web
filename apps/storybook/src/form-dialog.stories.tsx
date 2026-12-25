@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/stories'
 import {
   boardHold,
   Button,
+  CopyField,
   DateField,
   FormDialog,
   FormSkeleton,
@@ -207,6 +208,83 @@ export const Fields: StoryObj<typeof meta> = {
   },
 }
 
+function SingleActionCopyDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setCopied(false)
+          setOpen(true)
+        }}
+      >
+        {t('copyFieldOpen')}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('copyFieldTitle')}
+        description={t('copyFieldDescription')}
+        submitLabel={t('copyFieldDone')}
+        onSubmit={() => {
+          setOpen(false)
+        }}
+      >
+        <CopyField
+          label={t('copyFieldLabel')}
+          value={t('copyFieldValue')}
+          copyLabel={t('copyFieldCopy')}
+          copiedLabel={t('copyFieldCopied')}
+          copied={copied}
+          detail={t('copyFieldDetail')}
+          onCopy={() => {
+            setCopied(true)
+          }}
+        />
+      </FormDialog>
+    </>
+  )
+}
+
+export const SingleActionCopy: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <SingleActionCopyDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
+    const opener = canvas.getByRole('button', {
+      name: zh ? '分享链接' : 'Share link',
+    })
+    await userEvent.click(opener)
+    const dialog = within(await canvas.findByRole('dialog'))
+    const field = dialog.getByRole('textbox', {
+      name: zh ? '设置链接' : 'Setup link',
+    })
+    await expect(field).toHaveAttribute('readonly')
+    await expect(field).toHaveValue('https://aster.example/setup')
+    await userEvent.click(
+      dialog.getByRole('button', { name: zh ? '复制' : 'Copy' }),
+    )
+    // The dialog can still be fading in.
+    await waitFor(async () => {
+      await expect(
+        dialog.getByRole('button', { name: zh ? '已复制' : 'Copied' }),
+      ).toBeVisible()
+    })
+    await userEvent.click(
+      dialog.getByRole('button', { name: zh ? '完成' : 'Done' }),
+    )
+    await popupGone(canvas)
+    await waitFor(async () => {
+      await expect(opener).toHaveFocus()
+    })
+  },
+}
+
 export const FieldsLoading: StoryObj<typeof meta> = {
   render: (settings) => (
     <FormExample settings={settings}>
@@ -220,7 +298,7 @@ export const FieldsLoading: StoryObj<typeof meta> = {
     await waitFor(async () => {
       await expect(note).toHaveFocus()
     })
-    await expect(dialog.getByRole('status')).toHaveTextContent(/fields/)
+    await expect(dialog.getByText(/fields/)).toHaveRole('status')
     // A person can write already. Nothing goes before the fields are there.
     await userEvent.type(note, 'Texts are done{Enter}')
     await expect(note).toHaveValue('Texts are done')
@@ -229,5 +307,80 @@ export const FieldsLoading: StoryObj<typeof meta> = {
     ).toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')
     await popupGone(canvas)
+  },
+}
+
+function DestructiveDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [tried, setTried] = useState(false)
+  const [focus, setFocus] = useState<object>()
+  const expected = t('actionListItemOne')
+  const mismatch = typed !== expected
+  return (
+    <>
+      <Button
+        variant="destructive"
+        onClick={() => {
+          setTyped('')
+          setTried(false)
+          setFocus(undefined)
+          setOpen(true)
+        }}
+      >
+        {t('formDestructiveTrigger')}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('formDestructiveTitle')}
+        description={t('formDestructiveDetail')}
+        submitLabel={t('formDestructiveTrigger')}
+        cancelLabel={t('confirmDraft')}
+        tone="destructive"
+        onSubmit={() => {
+          setTried(true)
+          if (mismatch) setFocus({})
+          else setOpen(false)
+        }}
+      >
+        <Input
+          label={t('placeName')}
+          value={typed}
+          onChange={setTyped}
+          error={tried && mismatch ? t('formDestructiveMismatch') : undefined}
+          focusRequest={focus}
+        />
+      </FormDialog>
+    </>
+  )
+}
+
+export const Destructive: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <DestructiveDemo />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole('button', { name: 'Move to recycle bin' })
+    await userEvent.click(trigger)
+    const dialog = within(await canvas.findByRole('dialog'))
+    const field = dialog.getByRole('textbox', { name: 'Name' })
+    await waitFor(async () => {
+      await expect(field).toHaveFocus()
+    })
+    const submit = dialog.getByRole('button', { name: 'Move to recycle bin' })
+    await userEvent.type(field, 'Wrong')
+    await userEvent.click(submit)
+    await expect(field).toBeInvalid()
+    await expect(field).toHaveFocus()
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Apollo{Enter}')
+    await popupGone(canvas)
+    await waitFor(async () => {
+      await expect(trigger).toHaveFocus()
+    })
   },
 }

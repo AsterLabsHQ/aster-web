@@ -2,7 +2,8 @@ import './validation'
 import { Component, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
-import { LocaleProvider, type Message } from '@aster/i18n'
+import { LocaleProvider, loadTexts, startTexts, type Texts } from '@aster/i18n'
+import { type Message } from '@aster/i18n/web'
 import {
   address,
   clearParameters,
@@ -19,6 +20,7 @@ import { bootstrap } from './composition'
 import { InvitationEntry } from './entry'
 import { LookContext, type Look } from './look'
 import {
+  AssetLoadFailure,
   errorMessage,
   invitationToken,
   reportError,
@@ -63,10 +65,10 @@ const root = mount(createRoot, {
   onUncaughtError: reportError,
   onRecoverableError: reportError,
 })
-function render(locale: 'en' | 'zh-CN', page: ReactNode) {
-  setLanguage(locale)
+function render(texts: Texts, page: ReactNode) {
+  setLanguage(texts.locale)
   root.render(
-    <LocaleProvider locale={locale}>
+    <LocaleProvider texts={texts}>
       <Appearance>
         <GlobalBoundary>{page}</GlobalBoundary>
       </Appearance>
@@ -109,16 +111,17 @@ async function start() {
     // No page has a fragment of its own. Loading again checks it and removes it.
     if (address().hash) reload()
   })
-  render('en', <Loading />)
+  render(startTexts('en'), <Loading />)
   let app
   try {
     app = await bootstrap()
   } catch {
-    render('en', <Failure messageKey="config" />)
+    render(startTexts('en'), <Failure messageKey="config" />)
     return
   }
+  const { locale } = app.config
   if (rejected) {
-    render(app.config.locale, <Failure messageKey="badLink" />)
+    render(startTexts(locale), <Failure messageKey="badLink" />)
     return
   }
   onPageHide(() => {
@@ -127,11 +130,27 @@ async function start() {
   onPageRestore(() => {
     app.session.verify().catch(reportError)
   })
-  render(app.config.locale, <App app={app} invitation={invitation} />)
-  if (invitation === undefined) await app.session.verify()
+  render(startTexts(locale), <Loading />)
+  const page = <App app={app} invitation={invitation} />
+  async function open() {
+    let texts
+    try {
+      texts = await loadTexts(locale)
+    } catch {
+      reportError(new AssetLoadFailure())
+      render(startTexts(locale), <Failure messageKey="loadFailure" />)
+      return
+    }
+    render(texts, page)
+  }
+  await Promise.all([
+    open(),
+    // Nobody waits for the session longer than for the texts.
+    invitation === undefined && app.session.verify(),
+  ])
 }
 
 void start().catch((error: unknown) => {
   reportError(error)
-  render('en', <Failure messageKey="failure" />)
+  render(startTexts('en'), <Failure messageKey="failure" />)
 })

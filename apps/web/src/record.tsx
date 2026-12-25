@@ -1,35 +1,40 @@
+import type { PlaceAt } from './addresses'
+import { useVisit } from '@aster/search'
 import { ProjectGate, moduleIcon } from '@aster/spaces'
-import { RecordPage, type RecordsApi } from '@aster/work-items'
-import type { ItemPlaces } from './composition'
+import { RecordPage } from '@aster/work-items'
+import { useState } from 'react'
+import { useRecordParts } from './record-parts'
+import { openRecords } from './server/records'
+import { openSearch } from './server/search'
+import { useFrame } from './surroundings'
 
 // The page of one work item, with the part of its project that it needs.
 export function RecordRoute({
-  places,
-  records,
-  me,
-  spaceId,
-  projectId,
-  recordId,
+  place: { spaceId, projectId, recordId },
 }: {
-  places: ItemPlaces
-  records: RecordsApi
-  me: string
-  spaceId: string
-  projectId: string
-  recordId: string
+  place: PlaceAt<'/s/$spaceId/p/$projectId/r/$recordId'>
 }) {
+  const { places, api, me } = useFrame()
+  const [records] = useState(() => openRecords(api.server))
+  const [search] = useState(() => openSearch(api.server))
+  useVisit(search, { projectId, recordId })
+  const partsOf = useRecordParts(recordId)
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {({ role, types, modules }) => (
+      {(workspace) => (
         <RecordPage
           api={records}
           place={{ projectId, recordId }}
-          types={types}
-          readOnly={role === 'viewer'}
+          types={workspace.types}
+          readOnly={workspace.role === 'viewer'}
           me={me}
           mark={(typeId) =>
-            moduleIcon(modules.find((one) => one.typeId === typeId)?.icon)
+            moduleIcon(
+              workspace.modules.find((one) => one.typeId === typeId)?.icon,
+            )
           }
+          flowOf={partsOf(workspace).flowOf}
+          tabsOf={partsOf(workspace).tabsOf}
           sidebarButton={places.sidebarButton}
           onTitle={places.onTitle}
           onLeave={places.links.project(spaceId, projectId).onFollow}

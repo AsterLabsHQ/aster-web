@@ -1,4 +1,5 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer } from '@aster/platform'
 import {
   EmptyState,
@@ -11,7 +12,6 @@ import {
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { aroundToday } from '../chart-period'
 import { useDateLabels } from '../dates'
-import { currentDay } from '../moments'
 import { PartLoader } from '../part-loader'
 import type { RecordPlace } from '../record/api'
 import type { OpenedWork } from '../record/opened'

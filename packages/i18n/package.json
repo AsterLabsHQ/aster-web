@@ -4,6 +4,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./identity": "./src/texts/identity/index.ts",
+    "./inbox": "./src/texts/inbox/index.ts",
+    "./search": "./src/texts/search/index.ts",
+    "./spaces": "./src/texts/spaces/index.ts",
+    "./web": "./src/texts/web/index.ts",
+    "./work-items": "./src/texts/work-items/index.ts",
     "./stories": "./src/stories.ts"
   },
   "dependencies": {

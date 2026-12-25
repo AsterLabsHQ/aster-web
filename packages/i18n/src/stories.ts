@@ -1,12 +1,26 @@
 // The texts of the examples. Only Storybook loads them.
-import { createCatalog, type Plain } from './catalog'
-import en from './en.json'
-import type { Message as ProductMessage, Variables } from './index'
+import { createMessages, createTexts, type Locale, type Plain } from './catalog'
+import en from './en'
+import type * as identity from './texts/identity'
+import type * as inbox from './texts/inbox'
+import type * as search from './texts/search'
+import type * as shared from './texts/shared'
+import type * as spaces from './texts/spaces'
+import type * as web from './texts/web'
+import type * as workItems from './texts/work-items'
+import startEn from './start/en.json'
+import startZh from './start/zh-CN.json'
 import storiesEn from './stories/en.json'
 import storiesZh from './stories/zh-CN.json'
-import zh from './zh-CN.json'
+import zh from './zh-CN'
 
-const texts = { en: storiesEn, 'zh-CN': storiesZh }
+export { LocaleProvider } from './catalog'
+export type { Locale } from './catalog'
+
+const own = { en: storiesEn, zh: storiesZh }
+const english = createTexts('en', { ...startEn, ...en, ...own.en })
+const chinese = createTexts('zh-CN', { ...startZh, ...zh, ...own.zh })
+export const textsOf = (locale: Locale) => (locale === 'en' ? english : chinese)
 
 type StoryVariables = {
   activityChanges: { count: number }
@@ -71,11 +85,27 @@ type StoryVariables = {
   timelineFollows: { title: string }
   timelineLinkDraft: { from: string; to: string; kind: string }
   timelineLinkSource: { title: string }
+  memberListRoleLabel: { name: string }
+  memberListRemoveLabel: { name: string }
+  memberListMenuLabel: { name: string }
+  actionListRestoreOne: { name: string }
+  actionListActionsOf: { name: string }
 }
+type Product = identity.Variables &
+  inbox.Variables &
+  search.Variables &
+  shared.Variables &
+  spaces.Variables &
+  web.Variables &
+  workItems.Variables
 export type Message =
-  ProductMessage | Plain<keyof typeof texts.en, StoryVariables>
+  | identity.Message
+  | inbox.Message
+  | search.Message
+  | shared.Message
+  | spaces.Message
+  | web.Message
+  | workItems.Message
+  | Plain<keyof typeof own.en, StoryVariables>
 
-export const { LocaleProvider, useMessages } = createCatalog<
-  Message,
-  Variables & StoryVariables
->({ en: { ...en, ...texts.en }, 'zh-CN': { ...zh, ...texts['zh-CN'] } })
+export const useMessages = createMessages<Message, Product & StoryVariables>()

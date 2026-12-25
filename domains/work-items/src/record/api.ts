@@ -279,27 +279,8 @@ export type RecordRefusal =
   | 'gone'
   | 'failed'
 
-export type RecordsApi = {
-  readonly members: (
-    projectId: string,
-    signal: CancellationSignal,
-  ) => Promise<readonly RecordMember[]>
-  readonly readCreateForm: (
-    projectId: string,
-    typeId: string,
-    signal: CancellationSignal,
-  ) => Promise<RecordCreateForm>
-  // The same key with the same item never creates a second one.
-  readonly create: (
-    projectId: string,
-    key: string,
-    item: NewRecord,
-  ) => Promise<RecordSnapshot | RecordRefusal>
-  // `null`: it does not exist, is in the archive, or this person cannot see it.
-  readonly read: (
-    place: RecordPlace,
-    signal: CancellationSignal,
-  ) => Promise<RecordDetail | null>
+// What the list of a project asks for besides.
+export type RecordListApi = {
   // A part of a long answer, from the item at `offset`.
   readonly query: (
     question: RecordQuestion,
@@ -321,6 +302,29 @@ export type RecordsApi = {
     | readonly { readonly id: string; readonly revision: string }[]
     | RecordRefusal
   >
+}
+
+export type RecordsApi = {
+  readonly members: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly RecordMember[]>
+  readonly readCreateForm: (
+    projectId: string,
+    typeId: string,
+    signal: CancellationSignal,
+  ) => Promise<RecordCreateForm>
+  // The same key with the same item never creates a second one.
+  readonly create: (
+    projectId: string,
+    key: string,
+    item: NewRecord,
+  ) => Promise<RecordSnapshot | RecordRefusal>
+  // `null`: it does not exist, is in the archive, or this person cannot see it.
+  readonly read: (
+    place: RecordPlace,
+    signal: CancellationSignal,
+  ) => Promise<RecordDetail | null>
   readonly change: (
     place: RecordPlace,
     revision: string,

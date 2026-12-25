@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { EmptyState, Spinner, Stack } from '@aster/ui'
 import { useEffect, useState } from 'react'
 import type { Part } from './part'

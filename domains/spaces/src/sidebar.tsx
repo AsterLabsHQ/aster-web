@@ -1,10 +1,11 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
   Sidebar,
+  SidebarGroup,
   SidebarItem,
   SidebarSection,
   Skeleton,
@@ -12,7 +13,8 @@ import {
   SpaceSwitcher,
   type NavTarget,
 } from '@aster/ui'
-import { Calendar, FolderKanban } from '@aster/ui/icons'
+import { FolderKanban } from '@aster/ui/icons'
+import type { ReactNode } from 'react'
 import { useProjects, useSpaces } from './data/places'
 import { spaceIcon, type Places } from './places'
 
@@ -22,7 +24,7 @@ function ProjectItem({
   name,
 }: {
   to: NavTarget
-  current: boolean
+  current: boolean | 'ancestor'
   name: string
 }) {
   return (
@@ -36,18 +38,27 @@ function ProjectItem({
   )
 }
 
+export type SpaceMenuItem = Required<NavTarget> & {
+  readonly id: string
+  readonly mark: ReactNode
+  readonly text: string
+  // Only administrators of the space see it.
+  readonly admin: boolean
+}
+
 // The projects of the space, beside each of its pages.
 export function SpaceSidebar({
   places: { api, links },
   spaceId,
-  projectId,
-  planning,
+  project,
+  menu,
 }: {
   places: Places
   spaceId: string
-  projectId?: string | undefined
-  // The schedule of the people is on the screen.
-  planning: boolean
+  // The project on the screen, or a page beside its first one.
+  project?: { readonly id: string; readonly beside: boolean } | undefined
+  // The pages of the space, which the shell knows.
+  menu: readonly SpaceMenuItem[]
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -96,13 +107,20 @@ export function SpaceSidebar({
       }
     >
       {space && (
-        <SidebarItem
-          href={links.schedule(spaceId).href}
-          onFollow={links.schedule(spaceId).onFollow}
-          current={planning}
-          mark={<Calendar size="sm" />}
-          text={t('timelinePeopleTitle')}
-        />
+        <SidebarGroup>
+          {menu
+            .filter(({ admin }) => !admin || space.role === 'admin')
+            .map(({ id, href, onFollow, current, mark, text }) => (
+              <SidebarItem
+                key={id}
+                href={href}
+                onFollow={onFollow}
+                current={current}
+                mark={mark}
+                text={text}
+              />
+            ))}
+        </SidebarGroup>
       )}
       {(space !== undefined || answer.state === 'failed') && (
         <SidebarSection
@@ -126,7 +144,9 @@ export function SpaceSidebar({
               <ProjectItem
                 key={id}
                 to={links.project(spaceId, id)}
-                current={id === projectId}
+                current={
+                  id === project?.id && (project.beside ? 'ancestor' : true)
+                }
                 name={name}
               />
             ))}

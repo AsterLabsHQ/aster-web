@@ -125,6 +125,49 @@ async function refuses(page: Page) {
   expect(keys[3]).not.toBe(keys[0])
 }
 
+async function sends(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Plan the launch')
+  const notes = text(page, 'Notes (optional)')
+  await notes.click()
+  await page.keyboard.type('Bring the poster')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('[ ] Call the hall')
+  const task = notes.getByRole('checkbox')
+  // There is always an empty line after a list.
+  const lines = notes.locator('p')
+  await expect(task).not.toBeChecked()
+  state.refuse = { status: 503, code: 'unavailable' }
+  state.held = true
+  await send(page).click()
+  // What is on its way does not change any more, and the text can still have the focus.
+  await expect(notes).toHaveAttribute('aria-readonly', 'true')
+  await notes.click()
+  await page.keyboard.type(' and more')
+  await expect(notes).toBeFocused()
+  await expect(lines).toHaveText(['Bring the poster', 'Call the hall', ''])
+  await notes.locator('label').click()
+  await expect(task).not.toBeChecked()
+  await notes.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByRole('toolbar')).toHaveCount(0)
+  await expect(notes).toBeFocused()
+  state.held = false
+  await expect(form(page).getByRole('alert')).toHaveText(
+    'Something went wrong. Try again in a moment.',
+  )
+  await expect(notes).not.toHaveAttribute('aria-readonly')
+  await notes.locator('label').click()
+  await expect(task).toBeChecked()
+  await lines.last().click()
+  await page.keyboard.type('Then rest')
+  await expect(lines).toHaveText([
+    'Bring the poster',
+    'Call the hall',
+    'Then rest',
+  ])
+}
+
 async function chooses(page: Page) {
   const state = await open(page)
   await text(page, 'Title').fill('Book the room')
@@ -205,6 +248,7 @@ async function reads(page: Page) {
 export const createFlows = [
   ['a project makes a new item', 'editor', creates],
   ['a new item keeps what a person wrote', 'editor', refuses],
+  ['a new item stays as it is while it is sent', 'editor', sends],
   ['a new item asks for the fields of its type', 'editor', chooses],
   ['a new item says what it cannot take', 'editor', lacks],
   ['a viewer makes no items', 'viewer', reads],

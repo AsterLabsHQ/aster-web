@@ -173,6 +173,10 @@
     ]
   },
   "domains/alpha/src/index.tsx": {
+    "ARCH-DEEP import {useMessages} from \"@aster/i18n/alpha\"": [
+      "^import {useMessages} from \"@aster/i18n/beta\"",
+      "^import {useMessages} from \"@aster/i18n/stories\""
+    ],
     "ARCH-EDGE import type { ButtonProps } from \"@aster/ui\"": "^import type { Client } from \"@aster/transport\"",
     "ARCH-HEAVY import type {BoardProps} from \"@aster/board\"": "^import \"@aster/board\"",
     "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [
@@ -274,16 +278,20 @@
     "ARCH-EDGE import \"@aster/platform\"": "^import \"@aster/transport\"",
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
-  "apps/web/src/frame.tsx": {
+  "apps/web/src/pages.tsx": {
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
-    "ARCH-LOADER import(\"./list\")": "^import(\"./composition\")",
+    "ARCH-HEAVY import type {A} from \"./inbox\"": "^import {A} from \"./inbox\"",
     "ARCH-HEAVY import type {A} from \"./record\"": [
       "^import {A} from \"./record\"",
       "^import {A} from \"./list\"",
       "^import {A} from \"@aster/work-items\"",
       "^import type {A} from \"@aster/work-items\""
     ]
+  },
+  "apps/web/src/search-layer.tsx": {
+    "ARCH-HEAVY import type {A} from \"./search\"": "^import {A} from \"./search.js\"",
+    "ARCH-LOADER import(\"./search\")": "^import(\"./create\")"
   },
   "apps/web/src/new-item.tsx": {
     "ARCH-LOADER import(\"./create\")": "^import(\"./record\")",
@@ -295,11 +303,11 @@
   "apps/web/src/record.tsx": {
     "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import \"@aster/board\""
   },
-  "apps/web/src/composition.ts": {
+  "apps/web/src/server/records.ts": {
     "ARCH-HEAVY import type {A} from \"@aster/work-items\"": "^import {A} from \"@aster/work-items\""
   },
   "apps/web/src/entry.tsx": {
-    "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/api\""
+    "ARCH-DEEP import \"@aster/identity\"": "^import \"@aster/transport/session\""
   },
   "apps/web/src/router.tsx": {
     "ARCH-HEAVY import \"@aster/ui\"": [
@@ -663,6 +671,9 @@
     "ARCH-LOADER import(\"../views/people-chart\")": "^import(\"../views/table-view\")",
     "ARCH-HEAVY import type {A} from \"../views/people-chart\"": "^import {A} from \"../views/people-chart\""
   },
+  "apps/web/src/inbox.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
+  },
   "apps/web/src/schedule.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-HEAVY import type {A} from \"./work\"": "^import {A} from \"./work\""
@@ -769,5 +780,9 @@
       "export function TextList({start}){return ^<ol start={99}/>}",
       "export function Other({start}){return ^<ol start={start}/>}"
     ]
+  },
+  "domains/work-items/src/fields/formatted-part.ts": {
+    "ARCH-LOADER import(\"../views/formatted-text\")": "^import(\"../views/table-view\")",
+    "ARCH-HEAVY import type {A} from \"../views/formatted-text\"": "^import {A} from \"../views/formatted-text\""
   }
 }

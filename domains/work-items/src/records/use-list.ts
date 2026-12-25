@@ -1,6 +1,6 @@
 import type { GridSelection } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
-import { useQueue, useRefresh, useWindows } from '@aster/platform'
+import { useMessages } from '@aster/i18n/work-items'
+import { useQueue, useRefreshOf, useWindows } from '@aster/platform'
 import { useState } from 'react'
 import type {
   RecordEdit,
@@ -8,6 +8,7 @@ import type {
   RecordQuestion,
   RecordRefusal,
   RecordRow,
+  RecordListApi,
   RecordsApi,
   RecordSnapshot,
   RecordType,
@@ -104,7 +105,7 @@ export function useRecordList({
   opened,
   readOnly,
 }: {
-  api: RecordsApi
+  api: RecordsApi & RecordListApi
   projectId: string
   type: RecordType
   question: RecordQuestion
@@ -114,7 +115,7 @@ export function useRecordList({
   const t = useMessages()
   const refusalText = useRefusals()
   const enqueue = useQueue()
-  const refreshAnswer = useRefresh()
+  const refreshAnswer = useRefreshOf()
   const [chains] = useState(
     () => new Map<string, ReturnType<typeof createRow>>(),
   )

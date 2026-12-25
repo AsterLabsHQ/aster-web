@@ -1,31 +1,24 @@
 import type { GridOptionChoice } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   Field,
   FieldList,
   Inline,
   ItemSection,
-  SearchSelect,
   Tag,
-  TextEdit,
   TextLink,
   type FieldProps,
 } from '@aster/ui'
 import { useRef, useState, type ReactNode } from 'react'
 import { PersonAvatar } from './comments'
-import { useDateTexts } from './dates'
 import {
-  DatesEditor,
-  OptionsEditor,
-  TagsEditor,
-  PeopleEditor,
-  PersonEditor,
-  toChoice,
+  ChoiceEditor,
+  kindOf,
+  toTag,
+  useFieldReading,
   type EditorPage,
-} from './field-editors'
-import { isFormatted, toTag, useFieldTexts } from './field-kinds'
-import { usePersonOf } from './people'
-import { usePickerLabels } from './picker-labels'
+  type FieldDisplay,
+} from './fields'
 import type {
   WorkItem,
   WorkItemChange,
@@ -34,11 +27,9 @@ import type {
   WorkItemsSource,
   WorkItemStatus,
   WorkItemStepForm,
-  WorkItemValue,
 } from './types'
 import { StepDialog } from './step-form'
 import type { Saves } from './use-saves'
-import { datesOf, flagOf, idsOf, idsValue, textOf, textValue } from './values'
 
 export type FieldsPage = EditorPage &
   Pick<WorkItemsSource, 'schema'> & {
@@ -52,27 +43,13 @@ export type FieldsPage = EditorPage &
 
 // Short values stand in two columns.
 function isShort({ type }: WorkItemField) {
-  switch (type.kind) {
-    case 'number':
-    case 'date':
-    case 'flag':
-      return true
-    case 'options':
-    case 'person':
-      return !type.multiple
-    case 'text':
-    case 'tags':
-    case 'dateRange':
-      return false
-  }
+  return kindOf(type).place === 'short'
 }
 
-function isLong({ type }: WorkItemField) {
-  return type.kind === 'text' && type.format === 'paragraphs'
-}
-
-function isLink({ type }: WorkItemField) {
-  return type.kind === 'text' && type.format === 'link'
+// A section of its own shows the others.
+function isWide({ type }: WorkItemField) {
+  const { place } = kindOf(type)
+  return place === 'row' || place === 'lines'
 }
 
 function Tags({ options }: { options: readonly GridOptionChoice[] }) {
@@ -87,6 +64,35 @@ function Tags({ options }: { options: readonly GridOptionChoice[] }) {
   )
 }
 
+// No component: `Field` shows a cut text in full when it gets the plain text.
+function drawn(display: FieldDisplay): ReactNode {
+  switch (display.kind) {
+    case 'text':
+    case 'number':
+    case 'date':
+      return display.text
+    case 'link':
+      return <TextLink href={display.href}>{display.href}</TextLink>
+    case 'options':
+      return <Tags options={display.options} />
+    case 'words':
+      return <Tags options={display.words.map(toTag)} />
+    case 'flag':
+      return display.choice.label
+    case 'people':
+      return (
+        <Inline className="items-center gap-2">
+          {display.people.map((person) => (
+            <Inline key={person.id} className="items-center gap-1">
+              <PersonAvatar person={person} />
+              {person.label}
+            </Inline>
+          ))}
+        </Inline>
+      )
+  }
+}
+
 export function WorkItemFields({
   item,
   page,
@@ -98,11 +104,8 @@ export function WorkItemFields({
   mentions: WorkItemDetail['mentions']
 }) {
   const t = useMessages()
-  const texts = useDateTexts(page.today)
-  const { flags, amount, validate } = useFieldTexts()
-  const { labels: picker } = usePickerLabels()
   const { statuses, fields, people } = page.schema
-  const personOf = usePersonOf(people)
+  const reading = useFieldReading(page.today, people)
   const [active, setActive] = useState<string>()
   // The status that a person chose, while its form is open.
   const [step, setStep] = useState<{
@@ -134,8 +137,8 @@ export function WorkItemFields({
       }),
     )
   }
-  function close(open: boolean) {
-    if (!open) setActive(undefined)
+  function close() {
+    setActive(undefined)
   }
   function progress(field: string): FieldProps['status'] {
     const saved = state(item.id, field)
@@ -158,202 +161,10 @@ export function WorkItemFields({
       editor,
     }
   }
-  function single(
-    label: string,
-    choices: readonly GridOptionChoice[],
-    value: GridOptionChoice | undefined,
-    allowClear: boolean,
-    onChange: (id: string | undefined) => void,
-  ) {
-    return (
-      <SearchSelect
-        defaultOpen
-        restoreFocus={false}
-        onOpenChange={close}
-        label={label}
-        labelHidden
-        placeholder={empty}
-        items={choices.map(toChoice)}
-        labels={picker}
-        value={value ? toChoice(value) : null}
-        onValueChange={(choice) => {
-          if ((choice || allowClear) && choice?.id !== value?.id)
-            onChange(choice?.id)
-        }}
-        allowClear={allowClear}
-      />
-    )
-  }
-  function content(field: WorkItemField): {
-    readonly shown: ReactNode
-    readonly editor: ReactNode
-  } {
-    const { id, name, type, required } = field
-    const allowClear = required !== true
-    const shared = {
-      label: name,
-      allowClear,
-      onChange: (value: WorkItemValue | undefined) => {
-        send(id, { values: new Map([[id, value]]) })
-      },
-      onOpenChange: close,
-    }
-    switch (type.kind) {
-      case 'text':
-      case 'number': {
-        const value = textOf(item, id)
-        return {
-          shown:
-            value === '' ? undefined : isLink(field) ? (
-              <TextLink href={value}>{value}</TextLink>
-            ) : (
-              amount(field.type, value)
-            ),
-          editor: (
-            <TextEdit
-              multiline={isLong(field)}
-              label={name}
-              value={value}
-              validate={validate(field)}
-              onCommit={(next) => {
-                // Only a long text may begin with a space.
-                const text = next.trim()
-                const kept = text !== '' && isLong(field) ? next : text
-                if (kept !== value) shared.onChange(textValue(kept))
-              }}
-              onClose={() => {
-                setActive(undefined)
-              }}
-            />
-          ),
-        }
-      }
-      case 'options': {
-        const ids = idsOf(item, id)
-        const chosen = type.options.filter((one) => ids.includes(one.id))
-        return {
-          shown: chosen.length > 0 ? <Tags options={chosen} /> : undefined,
-          editor: type.multiple ? (
-            <OptionsEditor
-              label={name}
-              allowClear={allowClear}
-              choices={type.options}
-              value={chosen}
-              onChange={shared.onChange}
-              onOpenChange={close}
-            />
-          ) : (
-            single(name, type.options, chosen[0], allowClear, (choice) => {
-              shared.onChange(idsValue(choice === undefined ? [] : [choice]))
-            })
-          ),
-        }
-      }
-      case 'tags': {
-        const words = idsOf(item, id)
-        return {
-          shown:
-            words.length > 0 ? <Tags options={words.map(toTag)} /> : undefined,
-          editor: (
-            <TagsEditor
-              label={name}
-              allowClear={allowClear}
-              value={words}
-              onChange={shared.onChange}
-              onOpenChange={close}
-            />
-          ),
-        }
-      }
-      case 'person': {
-        const found = idsOf(item, id).flatMap((one) => personOf(one) ?? [])
-        return {
-          shown:
-            found.length > 0 ? (
-              <Inline className="items-center gap-2">
-                {found.map((person) => (
-                  <Inline key={person.id} className="items-center gap-1">
-                    <PersonAvatar person={person} />
-                    {person.label}
-                  </Inline>
-                ))}
-              </Inline>
-            ) : undefined,
-          editor: type.multiple ? (
-            <PeopleEditor
-              label={name}
-              allowClear={allowClear}
-              people={people}
-              value={found}
-              onChange={shared.onChange}
-              onOpenChange={close}
-            />
-          ) : (
-            <PersonEditor
-              label={name}
-              allowClear={allowClear}
-              people={people}
-              value={found[0]}
-              onChange={shared.onChange}
-              onOpenChange={close}
-            />
-          ),
-        }
-      }
-      case 'date':
-      case 'dateRange': {
-        const dates = datesOf(item, id)
-        const { start, end } = dates
-        const text =
-          type.kind === 'dateRange'
-            ? texts.range(start, end)
-            : start
-              ? texts.date(start)
-              : empty
-        return {
-          shown: (start ?? end) && text,
-          editor: (
-            <DatesEditor
-              page={page}
-              label={name}
-              single={type.kind === 'date'}
-              allowClear={allowClear}
-              value={dates}
-              onChange={shared.onChange}
-              onClose={() => {
-                setActive(undefined)
-              }}
-            >
-              {text}
-            </DatesEditor>
-          ),
-        }
-      }
-      case 'flag': {
-        const on = flagOf(item, id)
-        const choice = on === undefined ? undefined : on ? flags.on : flags.off
-        return {
-          shown: choice?.label,
-          editor: single(
-            name,
-            [flags.on, flags.off],
-            choice,
-            allowClear,
-            (next) => {
-              shared.onChange(
-                next === undefined
-                  ? undefined
-                  : { kind: 'flag', on: next === flags.on.id },
-              )
-            },
-          ),
-        }
-      }
-    }
-  }
   function show(field: WorkItemField) {
     const { id, name, readOnly } = field
-    const { shown, editor } = content(field)
+    const value = item.values.get(id)
+    const kind = kindOf(field.type)
     const common = {
       label: name,
       emptyText: empty,
@@ -362,14 +173,28 @@ export function WorkItemFields({
         readOnly === true
           ? undefined
           : {
-              ...edit(id, name, editor),
-              // A press on a link opens the link.
-              via: isLink(field) ? ('button' as const) : ('value' as const),
+              ...edit(
+                id,
+                name,
+                kind.editor({
+                  field,
+                  value,
+                  page,
+                  people,
+                  onChange: (next) => {
+                    send(id, { values: new Map([[id, next]]) })
+                  },
+                  onClose: close,
+                }),
+              ),
+              via: kind.follows ? ('button' as const) : ('value' as const),
             },
     }
-    return isLong(field) ? (
+    const display = kind.display(value, reading)
+    const shown = display && drawn(display)
+    return kind.place === 'lines' ? (
       <Field key={id} {...common} multiline>
-        {textOf(item, id)}
+        {typeof shown === 'string' ? shown : ''}
       </Field>
     ) : (
       <Field key={id} {...common}>
@@ -391,13 +216,14 @@ export function WorkItemFields({
               : edit(
                   'status',
                   t('gridStatus'),
-                  single(
-                    t('gridStatus'),
-                    statuses,
-                    status,
-                    false,
-                    changeStatus,
-                  ),
+                  <ChoiceEditor
+                    label={t('gridStatus')}
+                    allowClear={false}
+                    choices={statuses}
+                    value={status?.id}
+                    onChange={changeStatus}
+                    onClose={close}
+                  />,
                 )
           }
         >
@@ -409,11 +235,7 @@ export function WorkItemFields({
         </Field>
         {fields.filter(isShort).map(show)}
       </FieldList>
-      <FieldList>
-        {fields
-          .filter((field) => !isShort(field) && !isFormatted(field.type))
-          .map(show)}
-      </FieldList>
+      <FieldList>{fields.filter(isWide).map(show)}</FieldList>
       {step && (
         <StepDialog
           status={step.status}

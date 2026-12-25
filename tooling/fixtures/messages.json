@@ -71,6 +71,15 @@
   "domains/identity/src/sign-in-page.tsx": {
     "I18N-LITERAL <CredentialField kind='login'/>": "<CredentialField kind=^'Save'/>"
   },
+  "domains/spaces/src/create/project-dialog.tsx": {
+    "I18N-LITERAL <RadioGroup layout='cards'/>": "<RadioGroup layout=^'list'/>"
+  },
+  "domains/spaces/src/members/add-dialog.tsx": {
+    "I18N-LITERAL <RadioGroup layout='cards'/>": "<RadioGroup layout=^'list'/>"
+  },
+  "domains/spaces/src/members/page.tsx": {
+    "I18N-LITERAL <ConfirmDialog tone='destructive'/>": "<ConfirmDialog tone=^'primary'/>"
+  },
   "domains/work-items/src/drawer-fields.tsx": {
     "I18N-LITERAL <Field status={progress('status')}/>": "<Field status={progress(^'Save')}/>"
   },
@@ -258,7 +267,7 @@
   "apps/web/src/example.tsx": {
     "I18N-LITERAL <CountBadge format={count=>{return t('badgeCount',{count})}}/>": "<CountBadge format={count=>{return ^'Save'}}/>",
     "I18N-LITERAL <Tab formatCount={count=>{return t('tabCount',{count})}}/>": "<Tab formatCount={count=>{return ^'Save'}}/>",
-    "prefix": "import {useMessages} from \"@aster/i18n\";const t=useMessages();import {Inbox} from \"@aster/ui/icons\";import {IconButton,Button,Tooltip,Tag,Popover,Separator,Skeleton,CountBadge,TypeIcon,Menu,Tabs,Tab,TabPanel,Checkbox,AvatarGroup,MetricCard} from \"@aster/ui\";\n",
+    "prefix": "import {useMessages} from \"@aster/i18n/web\";const t=useMessages();import {Inbox} from \"@aster/ui/icons\";import {IconButton,Button,Tooltip,Tag,Popover,Separator,Skeleton,CountBadge,TypeIcon,Menu,Tabs,Tab,TabPanel,Checkbox,AvatarGroup,MetricCard} from \"@aster/ui\";\n",
     "I18N-LITERAL import * as UI from '@aster/ui';<UI.Avatar memberId=\"m\" name={t('avatarAlice')}/>": "import * as UI from '@aster/ui';<UI.Avatar memberId=\"m\" name=^\"Save\"/>",
     "I18N-LITERAL <input name=\"member\" placeholder={t('title')}/>": "<Widget name=^\"Save\"/>",
     "I18N-LITERAL <Tooltip icon='CircleHelp' label={t('title')} content={t('about')}/>": "<Tooltip icon='CircleHelp' label=^\"Save\" content={t('about')}/>",

@@ -1,5 +1,8 @@
 import { compareDates, type CalendarDate } from '@aster/ui'
-import type { WorkItemField, WorkItemValue } from './types'
+import type { WorkItemValue } from './types'
+
+// What the server keeps of a formatted text.
+export const maxTextBytes = 32_768
 
 export function textValue(text: string): WorkItemValue | undefined {
   return text === '' ? undefined : { kind: 'text', text }
@@ -17,38 +20,38 @@ export function datesValue({ start, end }: Dates): WorkItemValue | undefined {
   return start || end ? { kind: 'dates', start, end } : undefined
 }
 
+type Value = WorkItemValue | undefined
+export const textIn = (value: Value) =>
+  value?.kind === 'text' ? value.text : ''
+export const idsIn = (value: Value): readonly string[] =>
+  value?.kind === 'ids' ? value.ids : []
+export const datesIn = (value: Value): Dates =>
+  value?.kind === 'dates' ? { start: value.start, end: value.end } : {}
+
 function valueOf({ values }: Values, field: string | undefined) {
   return field === undefined ? undefined : values.get(field)
 }
 
 export function textOf(item: Values, field: string | undefined) {
-  const value = valueOf(item, field)
-  return value?.kind === 'text' ? value.text : ''
+  return textIn(valueOf(item, field))
 }
 
-export function idsOf(
-  item: Values,
-  field: string | undefined,
-): readonly string[] {
-  const value = valueOf(item, field)
-  return value?.kind === 'ids' ? value.ids : []
+export function idsOf(item: Values, field: string | undefined) {
+  return idsIn(valueOf(item, field))
 }
 
-export function datesOf(item: Values, field: string | undefined): Dates {
-  const value = valueOf(item, field)
-  return value?.kind === 'dates' ? { start: value.start, end: value.end } : {}
-}
-
-export function flagOf(item: Values, field: string) {
-  const value = valueOf(item, field)
-  return value?.kind === 'flag' ? value.on : undefined
+export function datesOf(item: Values, field: string | undefined) {
+  return datesIn(valueOf(item, field))
 }
 
 function sameDay(a: CalendarDate | undefined, b: CalendarDate | undefined) {
   return a && b ? compareDates(a, b) === 0 : a === b
 }
 
-function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
+export function sameValue(
+  a: WorkItemValue | undefined,
+  b: WorkItemValue | undefined,
+) {
   if (!a || !b) return a === b
   switch (a.kind) {
     case 'text':
@@ -68,24 +71,6 @@ function sameValue(a: WorkItemValue | undefined, b: WorkItemValue | undefined) {
   }
 }
 
-// Only a long text may begin with a space. Nothing but spaces is no text. An option that
-// the field no longer has is no choice.
-export function tidy(
-  { type }: WorkItemField,
-  value: WorkItemValue | undefined,
-) {
-  if (value?.kind === 'ids' && type.kind === 'options')
-    return idsValue(
-      value.ids.filter((id) => type.options.some((option) => option.id === id)),
-    )
-  if (value?.kind !== 'text') return value
-  const text = value.text.trim()
-  const long =
-    type.kind === 'text' &&
-    (type.format === 'paragraphs' || type.format === 'formatted')
-  return textValue(text !== '' && long ? value.text : text)
-}
-
 // The edits with one more. A value that is back where it was is no edit, so it follows
 // what the server says from then on.
 export function withEdit(
@@ -103,19 +88,3 @@ export function withEdit(
 // The values with the edits of a person over them.
 export const editedValues = (before: FieldValues, edits: FieldValues) =>
   new Map([...before, ...edits])
-
-// What a person really changed. The rest may have changed on the server meanwhile.
-export function changedValues(
-  fields: readonly WorkItemField[],
-  before: FieldValues,
-  edits: FieldValues,
-) {
-  return new Map(
-    fields.flatMap((field) => {
-      const { id } = field
-      if (!edits.has(id)) return []
-      const value = tidy(field, edits.get(id))
-      return sameValue(value, before.get(id)) ? [] : [[id, value] as const]
-    }),
-  )
-}

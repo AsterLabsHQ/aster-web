@@ -43,12 +43,12 @@ for (const item of cycle) {
   assert.equal(item.column, 1)
 }
 
-const count = checkPairs('architecture', 460, scan)
+const count = checkPairs('architecture', 467, scan)
 assert.deepEqual(scan('packages/transport/src/index.ts', 'fetch("/")'), [])
 assert.deepEqual(
   scan(
     'apps/web/src/composition.ts',
-    'import "@aster/transport";import "@aster/transport/api"',
+    'import "@aster/transport";import "@aster/transport/session"',
   ),
   [],
 )

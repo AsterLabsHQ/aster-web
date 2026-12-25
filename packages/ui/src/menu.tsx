@@ -63,16 +63,24 @@ export type MenuRadioItemProps = Pick<
   'onSelect' | 'disabled' | 'children'
 > & {
   value: string
+  description?: string | undefined
 }
 
 const menuItem = cva(
-  'flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent',
+  'flex min-h-control-md cursor-pointer gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent',
   {
     variants: {
       tone: {
         default: 'text-popover-foreground',
         destructive: 'text-destructive-text',
       },
+      described: {
+        false: 'items-center',
+        true: 'items-start py-1.5',
+      },
+    },
+    defaultVariants: {
+      described: false,
     },
   },
 )
@@ -131,6 +139,7 @@ export function Menu({
 export function MenuParts({
   toolbarTrigger,
   returnToTrigger = true,
+  wide = false,
   trigger,
   triggerRef,
   inGrid = false,
@@ -146,6 +155,7 @@ export function MenuParts({
 }: MenuProps & {
   toolbarTrigger?: ReactElement
   returnToTrigger?: boolean
+  wide?: boolean
   sideOffset?: number
 }) {
   const { host } = useScope()
@@ -198,7 +208,11 @@ export function MenuParts({
             finalFocus={returnToTrigger ? gridRef : false}
             onPointerDown={inGrid ? keepMenuFocus : undefined}
             aria-label={label}
-            className={popupSurface({ kind: 'menu' })}
+            className={
+              wide
+                ? popupSurface({ kind: 'mentions' })
+                : popupSurface({ kind: 'menu' })
+            }
           >
             {children}
           </BaseMenu.Popup>
@@ -345,24 +359,50 @@ export function MenuRadioGroup({
 
 export function MenuRadioItem({
   value,
+  description,
   disabled = false,
   onSelect,
   children,
 }: MenuRadioItemProps) {
+  const id = useId()
+  const described = description !== undefined
   return (
     <BaseMenu.RadioItem
       value={value}
+      label={children}
       closeOnClick
+      aria-labelledby={described ? id + '-name' : undefined}
+      aria-describedby={described ? id + '-detail' : undefined}
       disabled={disabled}
       onClick={onSelect}
-      className={menuItem({ tone: 'default' })}
+      className={menuItem({ tone: 'default', described })}
     >
-      <span className="inline-flex size-4 shrink-0 items-center justify-center">
+      <span
+        className={
+          described
+            ? 'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center'
+            : 'inline-flex size-4 shrink-0 items-center justify-center'
+        }
+      >
         <BaseMenu.RadioItemIndicator className="inline-flex items-center justify-center">
           <Check size="sm" />
         </BaseMenu.RadioItemIndicator>
       </span>
-      <span className="min-w-0">{children}</span>
+      {described ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span id={id + '-name'} className="min-w-0">
+            {children}
+          </span>
+          <span
+            id={id + '-detail'}
+            className="text-caption text-muted-foreground"
+          >
+            {description}
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0">{children}</span>
+      )}
     </BaseMenu.RadioItem>
   )
 }

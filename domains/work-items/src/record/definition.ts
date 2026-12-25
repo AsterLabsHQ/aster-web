@@ -9,7 +9,7 @@ import type {
   WorkItemStepForm,
   WorkItemValue,
 } from '../types'
-import { hoursOf } from '../numbers'
+import { hoursOf } from '../fields/numbers'
 import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
 import type {
   RecordChange,

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { record, recordForm, serveRecord } from './records'
-import { modules, projects } from './session'
+import { modules, projects, relations } from './session'
 
 type Filter = {
   readonly all?: readonly Filter[]
@@ -108,7 +108,13 @@ export async function serveList(page: Page, role = 'editor') {
   }
   await page.route('/open/v1/projects/apollo/workspace', (route) =>
     route.fulfill({
-      json: { project: projects[0], role, types: listTypes, modules },
+      json: {
+        project: projects[0],
+        role,
+        types: listTypes,
+        modules,
+        relations,
+      },
     }),
   )
   await page.route('/open/v1/projects/apollo/records:query', async (route) => {

@@ -1,14 +1,14 @@
 import { TextEditor } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { MarkdownText } from '@aster/markdown'
 import { TextSection } from '@aster/ui'
 import { useState } from 'react'
 import { useCorrections } from './comments'
 import { useComposerLabels } from './composer-labels'
-import { isFormatted, maxTextBytes } from './field-kinds'
+import { kindOf } from './fields'
 import type { WorkItemDetail, WorkItemField, WorkItemSchema } from './types'
 import type { Saves } from './use-saves'
-import { textOf, textValue } from './values'
+import { maxTextBytes, textOf, textValue } from './values'
 
 type Item = Pick<WorkItemDetail['item'], 'id' | 'values'>
 
@@ -135,7 +135,7 @@ export function WorkItemTexts({
   corrections,
 }: TextsProps) {
   return schema.fields
-    .filter(({ type }) => isFormatted(type))
+    .filter(({ type }) => kindOf(type).place === 'section')
     .map((field) => (
       <FormattedText
         key={field.id}

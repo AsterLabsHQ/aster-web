@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./audit": "./src/audit/index.ts",
+    "./create": "./src/create/index.ts",
+    "./members": "./src/members/index.ts",
+    "./recycle-bin": "./src/recycle-bin/index.ts",
+    "./settings": "./src/settings/index.ts"
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",

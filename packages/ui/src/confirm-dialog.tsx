@@ -12,9 +12,11 @@ export type ConfirmDialogProps = {
   readonly confirmLabel: string
   readonly cancelLabel: string
   readonly onConfirm: () => void
+  // It is gone, and the focus is back.
+  readonly onClosed?: (() => void) | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
-  readonly returnFocus?: RefObject<HTMLElement | null>
+  readonly returnFocus?: RefObject<HTMLElement | null> | undefined
 }
 
 export function ConfirmDialog({
@@ -26,6 +28,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   onConfirm,
+  onClosed,
   pending,
   error,
   returnFocus,
@@ -37,15 +40,22 @@ export function ConfirmDialog({
     if (busy) details.cancel()
     else onOpenChange(next)
   }
+  // While it fades out it would still take a second press.
   function close() {
-    onOpenChange(false)
+    if (open) onOpenChange(false)
   }
   function accept() {
-    // While it fades out it would still take a second press.
     if (open) onConfirm()
   }
+  function settle(shown: boolean) {
+    if (!shown) onClosed?.()
+  }
   return (
-    <AlertDialog.Root open={open} onOpenChange={change}>
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={change}
+      onOpenChangeComplete={settle}
+    >
       <DialogFrame
         title={title}
         description={description}
@@ -53,6 +63,7 @@ export function ConfirmDialog({
         finalFocus={returnFocus}
       >
         {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
+        <output className="sr-only">{pending}</output>
         <div className="flex justify-end gap-2">
           <DialogAction
             target={cancel}

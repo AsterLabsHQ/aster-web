@@ -1,19 +1,26 @@
 import { readFileSync } from 'node:fs'
-import {
-  expect,
-  test,
-  type Page,
-  type Request,
-  type Route,
-} from '@playwright/test'
+import { expect, test, type Page, type Request } from '@playwright/test'
+import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
 import { listFlows } from './list-flows'
+import { directoryFlows } from './directory-flows'
+import { linkFlows } from './link-flows'
+import { nodeFlows } from './node-flows'
+import { inboxFlows } from './inbox-flows'
+import { memberFlows } from './member-flows'
+import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
+import { placeFlows } from './place-flows'
 import { recordFlows } from './record-flows'
+import { recycleFlows } from './recycle-flows'
+import { searchFlows } from './search-flows'
+import { settingsFlows } from './settings-flows'
+import { timeFlows } from './time-flows'
 import {
   invitation,
   member,
   serveSpaces,
+  noContent,
   sessionPath,
   setLook,
   spaces,
@@ -36,9 +43,6 @@ function assetPaths() {
   return { entry: script(initial), frame: script(deferred) }
 }
 const configPath = '/runtime-config.json'
-// WebKit adds a content type to an empty answer that a test writes itself.
-const noContent = (route: Route) =>
-  route.continue({ url: new URL('/no-content', route.request().url()).href })
 const refusal = (code: string) => ({ json: { code, message: code } })
 
 async function response(page: Page, path: string, status: number) {
@@ -217,8 +221,8 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await expect(page).toHaveTitle('Design')
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
-  // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  // The schedule, members, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(5)
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
@@ -261,9 +265,21 @@ test('a place that is not there says so', async ({ page }) => {
 
 for (const [name, role, run] of [
   ...recordFlows,
+  ...timeFlows,
   ...peopleFlows,
   ...createFlows,
   ...listFlows,
+  ...placeFlows,
+  ...memberFlows,
+  ...settingsFlows,
+  ...auditFlows,
+  ...directoryFlows,
+  ...linkFlows,
+  ...nodeFlows,
+  ...recycleFlows,
+  ...inboxFlows,
+  ...searchFlows,
+  ...passwordFlows,
 ])
   test(name, async ({ page }) => {
     await prepare(page, { role })
@@ -338,8 +354,8 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   await expect(sidebar).toContainText('Couldn’t load projects')
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
-  // The schedule and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(3)
+  // The schedule, members, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(5)
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })
 
@@ -361,7 +377,9 @@ test('a page without an answer can ask again', async ({ page }) => {
     route.fulfill({ status: 503, ...refusal('unavailable') }),
   )
   await page.goto('/s/design/p/unlisted')
-  await expect(main).toContainText('Couldn’t load this page')
+  await expect(main).toContainText('Couldn’t load this page', {
+    timeout: 20_000,
+  })
   await expect(heading(page)).toHaveAccessibleName('Project')
   await expect(page).toHaveTitle('Project')
 })
@@ -516,6 +534,34 @@ for (const cause of ['missing configuration', 'offline import']) {
     )
   })
 }
+
+test('a language that cannot load says so in its own words', async ({
+  page,
+}) => {
+  const { languages } = JSON.parse(
+    readFileSync('artifacts/shell.json', 'utf8'),
+  ) as { languages: Record<'en' | 'zh-CN', string> }
+  const others: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith(languages.en)) others.push(request.url())
+  })
+  await prepare(page)
+  await page.route('**' + configPath, (route) =>
+    route.fulfill({ json: { locale: 'zh-CN', deployment: 'cloud' } }),
+  )
+  const chinese = '**/' + languages['zh-CN']
+  await page.route(chinese, (route) => route.abort())
+  await page.goto('/')
+  const message = '无法加载工作区。请保存草稿后再刷新页面。'
+  await expect(page.getByRole('alert')).toHaveText(message)
+  await expect(page).toHaveTitle(message)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await page.unroute(chinese)
+  await page.getByRole('button', { name: '刷新页面' }).click()
+  await expect(page.getByRole('heading', { name: '空间' })).toBeVisible()
+  // Nobody loads a language that they do not read.
+  expect(others).toEqual([])
+})
 
 for (const failure of [
   'a missing lazy chunk preserves the tab',

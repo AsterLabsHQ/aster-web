@@ -19,7 +19,7 @@ const adapters = new Map([
   ],
   [
     'packages/platform/src/browser.ts',
-    'document location history window console crypto URLSearchParams'.split(
+    'document location history window console crypto navigator URLSearchParams'.split(
       ' ',
     ),
   ],
@@ -56,7 +56,10 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/entry-parts.tsx' &&
       tag === 'form' &&
       ['onSubmit', 'method'].includes(name)) ||
-    (file === 'packages/ui/src/form-dialog.tsx' &&
+    ([
+      'packages/ui/src/form-dialog.tsx',
+      'packages/ui/src/page-form.tsx',
+    ].includes(file) &&
       tag === 'form' &&
       name === 'onSubmit') ||
     (file === 'packages/ui/src/text-edit.tsx' &&
@@ -78,6 +81,9 @@ export function formHandler(file, tag, name) {
 const formTags = new Map([
   ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
   ['packages/ui/src/place-list.tsx', ['ul', 'li']],
+  ['packages/ui/src/notice-list.tsx', ['ul', 'li']],
+  ['packages/ui/src/member-list.tsx', ['ul', 'li']],
+  ['packages/ui/src/action-list.tsx', ['ul', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
   ['packages/ui/src/block.tsx', ['h3']],
@@ -202,8 +208,11 @@ function shellLink(file, opening, bindings) {
   const href = attributes.get('href')
   if (skipHref(file, href, bindings)) return !attributes.has('onClick')
   if (
+    file !== 'packages/ui/src/action-list.tsx' &&
     file !== 'packages/ui/src/app-rail.tsx' &&
     file !== 'packages/ui/src/place-list.tsx' &&
+    file !== 'packages/ui/src/notice-list.tsx' &&
+    file !== 'packages/ui/src/search-dialog.tsx' &&
     file !== 'packages/ui/src/sidebar.tsx'
   )
     return false
