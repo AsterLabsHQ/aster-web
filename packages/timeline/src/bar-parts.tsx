@@ -153,6 +153,11 @@ export function barDomId(prefix: string, row: number, barId: string) {
   return prefix + '-bar-' + String(row) + '-' + barId
 }
 
+// Says in words what the active bar is.
+export function noteDomId(prefix: string) {
+  return prefix + '-active-desc'
+}
+
 export function triggerDomId(prefix: string, row: number, barId: string) {
   return prefix + '-trigger-' + String(row) + '-' + barId
 }

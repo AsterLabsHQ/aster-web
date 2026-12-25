@@ -15,10 +15,18 @@ const dataSurfaceChrome = new Map([
     new Set(['GridToggle', 'GridHeaderLabel']),
   ],
   ['packages/ui/src/grid-editor.tsx', new Set(['GridTextMessagePopup'])],
+  ['packages/ui/src/timeline-axis.tsx', new Set()],
+  ['packages/ui/src/timeline-bar.tsx', new Set()],
   [
-    'packages/ui/src/timeline-parts.tsx',
+    'packages/ui/src/timeline-card.tsx',
     new Set(['TimelineCardPopup', 'TimelineDisclosurePopup']),
   ],
+  ['packages/ui/src/timeline-empty.tsx', new Set()],
+  ['packages/ui/src/timeline-frame.tsx', new Set()],
+  ['packages/ui/src/timeline-lanes.tsx', new Set()],
+  ['packages/ui/src/timeline-pane.tsx', new Set()],
+  ['packages/ui/src/timeline-rows.tsx', new Set()],
+  ['packages/ui/src/timeline-schedule-strip.tsx', new Set()],
 ])
 
 export function isDataSurfaceBanned(file, node, parentOf) {
@@ -276,7 +284,7 @@ export function classes(
     variants,
   })
   function proposalMotion(node) {
-    if (file !== 'packages/ui/src/timeline-parts.tsx') return false
+    if (file !== 'packages/ui/src/timeline-bar.tsx') return false
     const attr =
       node.type === 'CallExpression' ? parentOf(parentOf(node)) : node
     if (attr?.type !== 'JSXAttribute' || attr.name.name !== 'className')
