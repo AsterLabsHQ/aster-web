@@ -49,6 +49,16 @@ export type RecordType = {
   }
 }
 
+// Who somebody is for an item, such as its reviewer.
+export type RecordRole = {
+  readonly id: string
+  readonly name: string
+  // Several people can have it.
+  readonly multiple?: boolean
+}
+// The people, by role.
+export type RoleAssignments = Readonly<Record<string, readonly string[]>>
+
 // Days as `YYYY-MM-DD`.
 export type RecordSchedule = {
   readonly startDate?: string
@@ -66,6 +76,8 @@ export type RecordSnapshot = {
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
   readonly assigneeIds: readonly string[]
+  readonly roleDefinitions?: readonly RecordRole[]
+  readonly roleAssignments?: RoleAssignments
   // Its nodes move the status forward.
   readonly hasNodeFlow?: boolean
   readonly workflow?: {
@@ -94,6 +106,8 @@ export type RecordDetail = {
   readonly record: RecordSnapshot
   readonly fields: readonly RecordField[]
   readonly members: readonly RecordMember[]
+  // This person decides who has which role.
+  readonly canAssignRoles: boolean
 }
 
 // Another field asks for something once it has the value.
@@ -121,13 +135,27 @@ export type RecordCreateForm = {
     readonly defaultBusinessLineId?: string
     readonly requiredWhen?: RequiredWhen
   }
+  // Only somebody who can assign roles gets to know them.
+  readonly canAssignRoles: boolean
+  readonly roleDefinitions?: readonly RecordRole[]
+  // A new item needs somebody for each of them.
+  readonly requiredRoleIds: readonly string[]
+  // The project finds the people for these by itself.
+  readonly roleDefaultRules?: readonly { readonly roleId: string }[]
+  // When an item has the role. Without a policy it always does.
+  readonly roleAppearancePolicies?: Readonly<
+    Record<string, { readonly mode: 'always' | 'manual' | 'conditional' }>
+  >
 }
 export type NewRecord = {
   readonly typeId: string
   readonly configRevision: number
   readonly title: string
   // `null` keeps a field empty that the project would fill.
-  readonly change: Pick<RecordChange, 'values' | 'schedule' | 'assigneeIds'>
+  readonly change: Pick<
+    RecordChange,
+    'values' | 'schedule' | 'assigneeIds' | 'roleAssignments'
+  >
 }
 
 export type RecordChange = {
@@ -139,6 +167,8 @@ export type RecordChange = {
   transitionValues?: RawValues
   schedule?: { startDate?: string; dueDate?: string; estimateMinutes?: number }
   assigneeIds?: string[]
+  // All roles at once.
+  roleAssignments?: Record<string, string[]>
 }
 type RawValues = Record<
   string,

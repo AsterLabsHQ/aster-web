@@ -17,6 +17,21 @@ const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
   { readOnly: z.boolean() },
 )
 const transition = z.object({ from: id, to: id })
+const roleDefinitions = z.exactOptional(
+  z.array(
+    z.object({
+      id,
+      name: z.string().check(z.minLength(1)),
+      multiple: z.exactOptional(z.boolean()),
+    }),
+  ),
+)
+type Roles = {
+  roleDefinitions?: (Pick<Schemas['ProjectRoleDefinition'], 'id' | 'name'> &
+    Partial<Pick<Schemas['ProjectRoleDefinition'], 'multiple'>>)[]
+}
+const people = z.array(id).check(z.maxLength(50))
+const roleAssignments = z.exactOptional(z.record(id, people))
 const record: z.ZodMiniType<
   Pick<
     Schemas['WorkItemSnapshot'],
@@ -28,17 +43,19 @@ const record: z.ZodMiniType<
     | 'values'
     | 'schedule'
     | 'assigneeIds'
+    | 'roleAssignments'
     | 'hasNodeFlow'
     | 'revision'
-  > & {
-    workflow?: {
-      statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
-      transitions: Schemas['WorkflowTransition'][]
+  > &
+    Roles & {
+      workflow?: {
+        statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
+        transitions: Schemas['WorkflowTransition'][]
+      }
+      flowTransitions?: (Schemas['WorkflowTransition'] & {
+        form?: { name: string; fields: FormField[] }
+      })[]
     }
-    flowTransitions?: (Schemas['WorkflowTransition'] & {
-      form?: { name: string; fields: FormField[] }
-    })[]
-  }
 > = z.object({
   id: recordId,
   displayCode: z.exactOptional(z.string().check(z.minLength(1))),
@@ -54,6 +71,8 @@ const record: z.ZodMiniType<
     }),
   ),
   assigneeIds: z.array(id),
+  roleDefinitions,
+  roleAssignments,
   hasNodeFlow: z.exactOptional(z.boolean()),
   workflow: z.exactOptional(
     z.object({
@@ -78,27 +97,38 @@ const record: z.ZodMiniType<
   ),
   revision: recordRevision,
 })
-const recordForm = z.object({ typeId: id, fields: z.array(formField) })
+const recordForm = z.object({
+  typeId: id,
+  fields: z.array(formField),
+  canAssignRoles: z.boolean(),
+})
+type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
 // The form of an item that does not exist yet.
 const requiredWhen = z.exactOptional(
   z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
 )
 const createForm: z.ZodMiniType<
-  Pick<Schemas['RecordForm'], 'configRevision' | 'conditionValues'> & {
-    fields: (FormField & {
-      readOnly: boolean
-      defaultValue?: Schemas['FieldValue']
-      requiredWhen?: Schemas['ProjectFormCondition']
-    })[]
-    crossSpaceFields?: Pick<
-      Schemas['RecordCrossSpaceField'],
-      'name' | 'required'
-    >[]
-    businessLine?: Pick<
-      Schemas['RecordBusinessLineCreateForm'],
-      'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
-    >
-  }
+  Pick<
+    Schemas['RecordForm'],
+    'configRevision' | 'conditionValues' | 'canAssignRoles' | 'requiredRoleIds'
+  > &
+    Roles & {
+      roleDefaultRules?: { roleId: string }[]
+      roleAppearancePolicies?: Record<string, { mode: RoleMode }>
+      fields: (FormField & {
+        readOnly: boolean
+        defaultValue?: Schemas['FieldValue']
+        requiredWhen?: Schemas['ProjectFormCondition']
+      })[]
+      crossSpaceFields?: Pick<
+        Schemas['RecordCrossSpaceField'],
+        'name' | 'required'
+      >[]
+      businessLine?: Pick<
+        Schemas['RecordBusinessLineCreateForm'],
+        'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
+      >
+    }
 > = z.object({
   configRevision: z.int().check(z.positive()),
   conditionValues: z.exactOptional(
@@ -120,6 +150,16 @@ const createForm: z.ZodMiniType<
       defaultBusinessLineId: z.exactOptional(id),
       requiredWhen,
     }),
+  ),
+  canAssignRoles: z.boolean(),
+  roleDefinitions,
+  requiredRoleIds: z.array(id),
+  roleDefaultRules: z.exactOptional(z.array(z.object({ roleId: id }))),
+  roleAppearancePolicies: z.exactOptional(
+    z.record(
+      id,
+      z.object({ mode: z.enum(['always', 'manual', 'conditional']) }),
+    ),
   ),
 })
 const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
@@ -169,7 +209,6 @@ const schedule = z.strictObject({
   estimateMinutes: z.exactOptional(z.int().check(z.gte(0), z.lte(525_600))),
 })
 const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
-const owners = z.array(id).check(z.maxLength(50))
 const recordChange: z.ZodMiniType<
   Pick<
     Body<'updateRecord'>,
@@ -180,6 +219,7 @@ const recordChange: z.ZodMiniType<
     | 'transitionValues'
     | 'schedule'
     | 'assigneeIds'
+    | 'roleAssignments'
   >
 > = z.strictObject({
   revision: recordRevision,
@@ -188,7 +228,8 @@ const recordChange: z.ZodMiniType<
   values: z.exactOptional(changedValues),
   transitionValues: z.exactOptional(changedValues),
   schedule: z.exactOptional(schedule),
-  assigneeIds: z.exactOptional(owners),
+  assigneeIds: z.exactOptional(people),
+  roleAssignments,
 })
 const newRecord: z.ZodMiniType<
   Pick<
@@ -199,6 +240,7 @@ const newRecord: z.ZodMiniType<
     | 'values'
     | 'schedule'
     | 'assigneeIds'
+    | 'roleAssignments'
   >
 > = z.strictObject({
   typeId: id,
@@ -206,7 +248,8 @@ const newRecord: z.ZodMiniType<
   title: changedTitle,
   values: z.exactOptional(changedValues),
   schedule: z.exactOptional(schedule),
-  assigneeIds: z.exactOptional(owners),
+  assigneeIds: z.exactOptional(people),
+  roleAssignments,
 })
 const commentText = {
   body: z.string().check(z.trim(), z.minLength(1)),

@@ -108,6 +108,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 `RecordPage` shows one item at an address of its own, `/s/<space>/p/<project>/r/<item>`. It has the title, the fields and the comments of the drawer, reads them from the public API and saves each change there. `record/definition.ts` turns the answer of the server into the schema and the values above, and a change back into a request.
 
 - **The type decides here too.** The fields are those of the detail form, in its order. A computed field is read only. A type of tasks adds the owners, the schedule and the estimate. The server counts an estimate in minutes, and the page shows hours.
+- **Roles** are fields that hold people, one for each role that the item has. Everybody sees them, and only an administrator of the project changes them. The server replaces the people of all roles at once, so a change sends those of the others along. `record/roles.ts` holds this.
 - **Status** offers the current one and those that the workflow allows next. If the step asks for fields, a dialog shows them with the values that the item has. The status changes together with them. Only what a person changed there is sent. If somebody else moves the item in the meantime, the dialog says so and sends nothing. If somebody else changed a text that this person changed too, it says so first, and the next press replaces it. A field without a kind here is left out, and the server says so if it needs it. An item with nodes moves through its nodes, so nobody picks its status.
 - **One save after the other.** Each save needs the revision that the one before it left. A new value shows at once, also while it waits for its turn.
 - **Somebody else was faster:** the server refuses the save, the page shows the new state of the item and says so. It never sends the change again by itself, because the person decided over an older value.
@@ -159,6 +160,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 - **What nobody can enter here** is left out. If the project requires such a field, the dialog names it and cannot be sent.
 - **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and then says so. An option that is gone is no choice any more.
 - **There are never two of an item.** Another try after a failure has the key of the first one, as long as the content is the same.
+- **Roles** appear for an administrator. A role that only some items have is left out, because it depends on values that are not there yet. If the type needs somebody for a role and the project has no rule that finds them, nobody else can make the item, and the dialog says so.
 - **Several in a row.** With "Create another" the dialog stays. The next item has the type and the values of the last one, without its title and its longer texts. The dialog names each item that it made, because a toast could cover it.
 - **After creating** a toast names the item and offers to open it. The focus goes back to the button that opened the dialog.
 

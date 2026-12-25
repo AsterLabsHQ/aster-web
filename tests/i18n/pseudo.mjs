@@ -607,6 +607,7 @@ try {
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
+      roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
       workflow: {
         initialStatusId: 'open',
@@ -617,6 +618,7 @@ try {
     },
     [recordPath + '/detail-form']: {
       typeId: 'story',
+      canAssignRoles: true,
       fields: ['reviewer', 'deputy'].map((id) => ({
         id,
         name: mark('brand'),

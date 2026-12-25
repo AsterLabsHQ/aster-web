@@ -274,6 +274,38 @@ async function lacks(page: Page) {
   expect(state.seen).toEqual([])
 }
 
+async function assigns(page: Page) {
+  const state = await open(page)
+  const { story } = createForms
+  state.forms.story = {
+    ...story,
+    fields: [],
+    requiredRoleIds: ['tester'],
+    canAssignRoles: true,
+    roleDefinitions: [{ id: 'tester', key: 'tester', name: 'Tester' }],
+  }
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, 'New item').click(firstPage)
+  await text(page, 'Title').fill('Plan the launch')
+  await send(page).click()
+  await expect(pick(page, 'Tester')).toBeFocused()
+  await pick(page, 'Tester').click()
+  await page.getByRole('option', { name: 'Liam Chen' }).click()
+  await send(page).click()
+  await expect(form(page)).toHaveCount(0)
+  expect(state.seen[0]?.body).toMatchObject({
+    roleAssignments: { tester: ['liam'] },
+  })
+  // Without the right to choose, nobody can make one here.
+  state.forms.story = { ...story, fields: [], requiredRoleIds: ['tester'] }
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, 'New item').click(firstPage)
+  await expect(form(page)).toContainText(
+    'only project administrators can choose them',
+  )
+  await expect(send(page)).toBeDisabled()
+}
+
 async function reads(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(
@@ -290,5 +322,6 @@ export const createFlows = [
   ['a new item stays as it is while it is sent', 'editor', sends],
   ['a new item asks for the fields of its type', 'editor', chooses],
   ['a new item says what it cannot take', 'editor', lacks],
+  ['a new item asks for the people of a role', 'admin', assigns],
   ['a viewer makes no items', 'viewer', reads],
 ] as const

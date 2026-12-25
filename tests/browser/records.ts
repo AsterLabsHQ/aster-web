@@ -77,6 +77,14 @@ const field = (id: string, name: string, kind: string, more = {}) => ({
   readOnly: false,
   ...more,
 })
+// Who the people are for the item.
+const roles = {
+  roleDefinitions: [
+    { id: 'lead', key: 'lead', name: 'Lead' },
+    { id: 'tester', key: 'tester', name: 'Tester', multiple: true },
+  ],
+  roleAssignments: { lead: [member.memberId] } as Record<string, string[]>,
+}
 export const recordForm = {
   typeId: 'story',
   context: 'detail',
@@ -189,12 +197,14 @@ type Body = Record<string, unknown> & {
 // A server with one work item. It remembers what the page sends.
 export async function serveRecord(page: Page) {
   const state = {
-    record: structuredClone(record),
+    record: structuredClone({ ...record, ...roles }),
     comments: structuredClone(comments),
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
     // The next changes wait for it.
     hold: undefined as Promise<void> | undefined,
+    // Only an administrator of the project can.
+    canAssignRoles: false,
     // Nothing can be read.
     unread: false,
     // How often the older comments were asked for.
@@ -223,7 +233,9 @@ export async function serveRecord(page: Page) {
     route.fulfill({ json: { items: members } }),
   )
   await page.route(base + '/detail-form', (route) =>
-    route.fulfill({ json: recordForm }),
+    route.fulfill({
+      json: { ...recordForm, canAssignRoles: state.canAssignRoles },
+    }),
   )
   await page.route(base, async (route) => {
     if (route.request().method() === 'GET') {

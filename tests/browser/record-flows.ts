@@ -593,6 +593,25 @@ async function limits(page: Page) {
   await expect(full).toBeVisible()
 }
 
+async function roles(page: Page) {
+  const { state } = await open(page)
+  // Everybody sees who has a role, but this person cannot change it.
+  await expect(page.locator('dd', { hasText: 'Maya Patel' })).toBeVisible()
+  await expect(button(page, /^Edit Tester/)).toHaveCount(0)
+  state.canAssignRoles = true
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, /^Edit Tester/).click(firstPage)
+  await page.getByRole('option', { name: 'Liam Chen' }).click()
+  await page.keyboard.press('Escape')
+  await expect(button(page, /^Edit Tester/)).toContainText('Liam Chen')
+  await settled(page)
+  // The server replaces all roles at once.
+  expect(state.record.roleAssignments).toEqual({
+    lead: ['maya'],
+    tester: ['liam'],
+  })
+}
+
 export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
   ['a value that is cut shows in full', 'editor', cut],
@@ -604,5 +623,6 @@ export const recordFlows = [
   ['a longer text and tags have limits', 'editor', limits],
   ['a step asks for what it needs', 'editor', step],
   ['a step keeps the changes of somebody else', 'editor', overtaken],
+  ['an administrator gives people a role', 'admin', roles],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const
