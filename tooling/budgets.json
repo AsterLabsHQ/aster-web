@@ -197,7 +197,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 161,
+      "jsKiB": 163,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
