@@ -235,7 +235,9 @@ function createRectStore() {
 }
 
 // Core owns the lifecycle of the size observer even for non-scrolling probes.
-export function useRect(element: HTMLElement | null): Rect {
+// Our own name: callers do not know the library that measures.
+export type Size = { readonly width: number; readonly height: number }
+export function useRect(element: HTMLElement | null): Size {
   const [store] = useState(createRectStore)
   useLayoutEffect(() => {
     if (element === null) return
