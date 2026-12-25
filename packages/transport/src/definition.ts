@@ -53,8 +53,19 @@ const itemType: z.ZodMiniType<
     Schemas['ProjectWorkItemType'],
     'id' | 'key' | 'name' | 'roleIds' | 'workflowIds'
   > &
-    Partial<Pick<Schemas['ProjectWorkItemType'], 'isTask' | 'disabled'>> & {
-      fieldBindings: Pick<Schemas['ProjectFieldBinding'], 'fieldId'>[]
+    Partial<
+      Pick<
+        Schemas['ProjectWorkItemType'],
+        'isTask' | 'disabled' | 'createFormId'
+      >
+    > & {
+      fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
+        Partial<
+          Pick<
+            Schemas['ProjectFieldBinding'],
+            'required' | 'readRoleIds' | 'readGroupIds'
+          >
+        >)[]
     }
 > = z.looseObject({
   id,
@@ -62,7 +73,17 @@ const itemType: z.ZodMiniType<
   name,
   isTask: z.exactOptional(z.boolean()),
   disabled: z.exactOptional(z.boolean()),
-  fieldBindings: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
+  fieldBindings: z
+    .array(
+      z.looseObject({
+        fieldId: id,
+        required: z.exactOptional(z.boolean()),
+        readRoleIds: z.exactOptional(z.array(id)),
+        readGroupIds: z.exactOptional(z.array(id)),
+      }),
+    )
+    .check(z.maxLength(80)),
+  createFormId: z.exactOptional(id),
   roleIds: z.array(id).check(z.maxLength(80)),
   workflowIds: z.array(id).check(z.maxLength(80)),
   defaultWorkflowId: z.exactOptional(id),
@@ -85,18 +106,38 @@ const layout: z.ZodMiniType<{
     }),
   ),
 })
+type FormFieldSchema = Schemas['ProjectForm']['fields'][number]
 const form: z.ZodMiniType<
-  Pick<Schemas['ProjectForm'], 'id' | 'typeId' | 'requiredRoleIds'> & {
+  Pick<
+    Schemas['ProjectForm'],
+    'id' | 'key' | 'name' | 'typeId' | 'requiredRoleIds'
+  > & {
     context: string
-    fields: Pick<Schemas['ProjectForm']['fields'][number], 'fieldId'>[]
+    fields: (Pick<FormFieldSchema, 'fieldId' | 'requiredWhen'> &
+      Partial<Pick<FormFieldSchema, 'required'>>)[]
     detailLayout?: z.output<typeof layout>
   }
 > = z.looseObject({
   id,
+  key: id,
+  name,
   typeId: id,
   context: z.string(),
   requiredRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
-  fields: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
+  fields: z
+    .array(
+      z.looseObject({
+        fieldId: id,
+        required: z.exactOptional(z.boolean()),
+        requiredWhen: z.exactOptional(
+          z.object({
+            fieldId: id,
+            equals: z.union([z.boolean(), z.string()]),
+          }),
+        ),
+      }),
+    )
+    .check(z.maxLength(80)),
   detailLayout: z.exactOptional(layout),
 })
 type RoleSchema = Schemas['ProjectRoleDefinition']

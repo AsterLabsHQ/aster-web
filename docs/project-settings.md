@@ -50,6 +50,16 @@ A role says who somebody is for an item, such as its owner. Rights and nodes of 
 - **A type** has the roles that somebody gives it. An item of that type then has a place for each, for one person or for several.
 - **Taking a role away** from a type also takes it from what a new item needs. Rights stay as they are: without the role, a field that only it could read would be open to everybody. The server refuses to publish until somebody changes the right, and the publish dialog says where.
 
+## New items
+
+Without a form of its own, a new item shows every field of its type. An administrator can choose instead what it asks for.
+
+- **The form** starts with the fields that a new item shows now. People take fields out, put them in order, and say when each one is required: never, always, or when another field has a certain value.
+- **A field that the type requires** stays in the form. The server computes formulas, so they are never in it.
+- **A condition** names a yes or no, or an option, of a field that is in the same form and that everybody can see. When that field or its value goes, the dialog asks to choose again.
+- **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
+- **Switching the form off** removes it. `new-items/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
+
 ## Navigation
 
 People find the items of a type through its entry. The entries are not part of the draft: a change applies to everybody at once, and the section says so.

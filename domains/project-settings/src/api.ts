@@ -31,6 +31,15 @@ export type Field = {
   readonly options?: readonly Option[]
 }
 
+type FieldBinding = {
+  readonly fieldId: string
+  // No item of the type goes without it.
+  readonly required?: boolean
+  // Only these can see the field.
+  readonly readRoleIds?: readonly string[]
+  readonly readGroupIds?: readonly string[]
+}
+
 export type ItemType = {
   readonly id: string
   // The public API calls the type by it. It never changes.
@@ -40,7 +49,9 @@ export type ItemType = {
   readonly isTask?: boolean
   // Nobody makes new items of it. Those that exist stay.
   readonly disabled?: boolean
-  readonly fieldBindings: readonly { readonly fieldId: string }[]
+  readonly fieldBindings: readonly FieldBinding[]
+  // What a new item asks for. Without it, for every field.
+  readonly createFormId?: string
   readonly roleIds: readonly string[]
   // Without one, the items use the workflow that every project has.
   readonly workflowIds: readonly string[]
@@ -89,14 +100,26 @@ export type FormTab = {
   readonly name: string
   readonly groups: readonly FormGroup[]
 }
+// Another field asks for this one when it has the value: a yes or no, or an option.
+export type Condition = {
+  readonly fieldId: string
+  readonly equals: boolean | string
+}
+export type FormField = {
+  readonly fieldId: string
+  readonly required?: boolean
+  readonly requiredWhen?: Condition
+}
 export type Form = {
   readonly id: string
+  readonly key: string
+  readonly name: string
   readonly typeId: string
-  // `detail` is the form of the page of an item.
+  // `detail` is the form of the page of an item, `create` that of a new one.
   readonly context: string
   // A new item needs somebody for each of them.
   readonly requiredRoleIds?: readonly string[]
-  readonly fields: readonly { readonly fieldId: string }[]
+  readonly fields: readonly FormField[]
   readonly detailLayout?: { readonly tabs: readonly FormTab[] }
 }
 

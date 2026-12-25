@@ -40,6 +40,7 @@ const shell = [
   'an administrator adds, retires and removes types',
   'an administrator changes a workflow and moves its items',
   'an administrator adds a role and removes another',
+  'an administrator chooses what a new item asks for',
   'an administrator orders the navigation of a project',
   'a draft survives other administrators and refusals',
   'an editor cannot change what a project tracks',

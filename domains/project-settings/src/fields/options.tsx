@@ -24,15 +24,17 @@ export function OptionsEditor({
   return (
     <OrderedEditor
       label={t('fieldOptions')}
-      addLabel={t('optionAdd')}
+      add={{
+        label: t('optionAdd'),
+        most: mostOptions,
+        newItem: () => ({ id: newId(), label: '' }),
+      }}
       error={error}
       disabled={disabled}
       items={options}
-      most={mostOptions}
       nameOf={({ label }, number) =>
         label.trim() || t('optionNumber', { number })
       }
-      newItem={() => ({ id: newId(), label: '' })}
       onChange={onChange}
       renderItem={({ item, name, focusRequest, onChange: change, onEnter }) => (
         <div className="w-full min-w-0">

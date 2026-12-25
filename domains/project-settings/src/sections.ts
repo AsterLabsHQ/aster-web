@@ -32,6 +32,13 @@ export const sections: readonly [Section, ...Section[]] = [
     ),
   },
   {
+    id: 'new-items',
+    text: (t) => t('newItems'),
+    Content: laterSection(
+      async () => (await import('./new-items/section')).NewItemsSection,
+    ),
+  },
+  {
     id: 'navigation',
     text: (t) => t('navigation'),
     Content: laterSection(

@@ -32,13 +32,15 @@ export function StatusesEditor({
   return (
     <OrderedEditor
       label={t('statuses')}
-      addLabel={t('statusAdd')}
+      add={{
+        label: t('statusAdd'),
+        most: mostStatuses,
+        newItem: () => ({ id: newId(), name: '', category: allStages[1] }),
+      }}
       error={error}
       disabled={disabled}
       items={statuses}
-      most={mostStatuses}
       nameOf={nameOf}
-      newItem={() => ({ id: newId(), name: '', category: allStages[1] })}
       onChange={onChange}
       renderItem={(controls) => (
         <StatusRow controls={controls} disabled={disabled} />
