@@ -40,7 +40,9 @@ export function usePublication(
     upgrade,
     look: () => {
       setPreview(undefined)
-      return lookAfter(undefined)
+      // Nobody decides about the items of others by what they chose last time.
+      setUpgrade(false)
+      return lookAfter(undefined, false)
     },
     onUpgrade: (next) => {
       // The answer on its way is about the other decision.

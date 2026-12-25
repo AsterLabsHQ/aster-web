@@ -515,11 +515,23 @@ async function workflows(page: Page) {
   await expect(dialog).toContainText('Every status needs a name')
   await added.fill('Review')
   await dialog.getByRole('switch', { name: 'From every status' }).click()
-  await button(dialog, 'Remove Review').first().click()
+  // Items no longer go straight from the first status to the new one. Another way stays.
+  await choose(page, 'From “Open” to', 'Review')
+  await page.keyboard.press('Escape')
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
   await expect(line).toContainText('Changed')
   await expect(line).toContainText('3 statuses')
+  expect(state.draft.workflows[0]).toMatchObject({
+    // The rest of a move stays, though the app does not know it.
+    transitions: [
+      { from: 'open', to: 'closed', roleIds: ['owner'] },
+      { from: 'closed', to: 'open' },
+      { from: expect.any(String), to: 'open' },
+      { from: expect.any(String), to: 'closed' },
+      { from: 'closed', to: expect.any(String) },
+    ],
+  })
 
   // Publishing leaves the items alone, unless somebody says otherwise.
   await button(page, 'Review and publish').click()
@@ -529,6 +541,13 @@ async function workflows(page: Page) {
   await upgrade.click()
   await expect(review).toContainText('9 items move.')
   await expect(review).toContainText('2 items stay')
+  // The next look starts without that decision.
+  await button(review, 'Cancel').click()
+  await expect(review).toHaveCount(0)
+  await button(page, 'Review and publish').click()
+  await expect(upgrade).not.toBeChecked()
+  await upgrade.click()
+  await expect(review).toContainText('9 items move.')
   await button(review, 'Publish').click()
   await expect(review).toHaveCount(0)
   await expect(page.getByText('The items move in the background')).toBeVisible()

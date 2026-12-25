@@ -28,7 +28,7 @@ export function MovesEditor({
     <FormGroup label={t('moves')} error={error}>
       <Switch
         label={t('movesFree')}
-        description={t('movesFreeDetail')}
+        description={free ? t('movesFreeDetail') : undefined}
         checked={free}
         disabled={disabled}
         onCheckedChange={(next) => {

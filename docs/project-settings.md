@@ -54,7 +54,7 @@ People find the items of a type through its entry. The entries are not part of t
 
 ## Adding a section
 
-A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it.
+A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. `laterSection` there loads it when somebody opens it, so the page does not grow with each section; it also needs a line in `loaders` and in `tooling/budgets.json`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it.
 
 ## Verification
 

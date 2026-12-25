@@ -1,10 +1,9 @@
 import type { useMessages } from '@aster/i18n/project-settings'
 import type { ComponentType } from 'react'
 import { FieldsSection } from './fields/section'
-import { NavigationSection } from './navigation/section'
+import { laterSection } from './later-section'
 import type { SectionProps } from './section-props'
 import { TypesSection } from './types/section'
-import { WorkflowsSection } from './workflows/section'
 
 type Section = {
   // It stands in the address.
@@ -21,11 +20,15 @@ export const sections: readonly [Section, ...Section[]] = [
   {
     id: 'workflows',
     text: (t) => t('workflows'),
-    Content: WorkflowsSection,
+    Content: laterSection(
+      async () => (await import('./workflows/section')).WorkflowsSection,
+    ),
   },
   {
     id: 'navigation',
     text: (t) => t('navigation'),
-    Content: NavigationSection,
+    Content: laterSection(
+      async () => (await import('./navigation/section')).NavigationSection,
+    ),
   },
 ]

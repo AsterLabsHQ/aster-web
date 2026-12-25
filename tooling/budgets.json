@@ -139,9 +139,24 @@
           "@base-ui/react/combobox",
           "@base-ui/react/radio",
           "@base-ui/react/radio-group",
-          "@base-ui/react/select",
           "@base-ui/react/switch"
         ]
+      }
+    },
+    "../../domains/project-settings/src/navigation/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 7,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
+      }
+    },
+    "../../domains/project-settings/src/workflows/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 14,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
       }
     },
     "src/settings.tsx": {
