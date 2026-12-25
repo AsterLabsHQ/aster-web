@@ -30,6 +30,18 @@ async function rename(page: Page, text: string) {
   await field.press('Enter')
 }
 
+// Every text that a part of the page shows from now on, also for a moment only.
+async function record(target: Locator) {
+  const texts = await target.evaluateHandle((node) => {
+    const seen = [node.textContent]
+    new MutationObserver(() => {
+      seen.push(node.textContent)
+    }).observe(node, { childList: true, characterData: true, subtree: true })
+    return seen
+  })
+  return async () => [...new Set(await texts.jsonValue())]
+}
+
 async function saves(page: Page) {
   const { state, holdChanges } = await open(page)
   await expect(page).toHaveTitle('STORY-42 Export the plan as a spreadsheet')
@@ -56,8 +68,13 @@ async function saves(page: Page) {
   await expect(button(page, /^Edit Effort/)).toContainText('12.5')
   await expect(title(page)).toHaveText('Export the roadmap')
   expect(state.seen).toHaveLength(1)
+  // The old value does not come back when the answers arrive.
+  const titles = await record(title(page))
+  const efforts = await record(button(page, /^Edit Effort/))
   answer()
   await settled(page)
+  expect(await titles()).toHaveLength(1)
+  expect(await efforts()).toHaveLength(1)
   await button(page, /^Edit Status/).click()
   await expect(page.getByRole('option')).toHaveText(['Open', 'In progress'])
   await page.getByRole('option', { name: 'In progress' }).click()
