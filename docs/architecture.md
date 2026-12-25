@@ -35,16 +35,16 @@ Each implementation has a TypeScript project and a public package entry. Tests a
 
 The shell knows every page, menu entry and tab from one list each. Extend the list instead of adding a branch somewhere.
 
-| To add                             | Extend                                                                                                   | What checks it                                                                   |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A page                             | Its address in `router.tsx` and its entry in `pages.tsx`                                                 | An address without an entry, or a page that reads another name, fails to compile |
-| An entry in the sidebar of a space | `space-menu.tsx`                                                                                         | It takes only addresses of pages of a space                                      |
-| An entry in the rail               | `rail.tsx`. Each page of the organization names its entry.                                               | The type of the entries                                                          |
-| A tab of an item                   | `tabs` in `record-parts.tsx`                                                                             | The type of the tab                                                              |
-| Something that loads on demand     | `part` for a page or a dialog, `later` for a part inside a page                                          | `loaders` in `tooling/deps/policy.mjs` and `tooling/budgets.json`                |
-| A kind of field                    | A file in `domains/work-items/src/fields/` with the shape in `kind.ts`, and its line in `kindOf`         | The shape, and the exhaustive `kindOf`                                           |
-| A text                             | Both languages in `packages/i18n/src/texts/<part>/`, and its values in `index.ts` there                  | `check:i18n`: a part uses all of its texts, and two parts use a shared one       |
-| The texts of a new part of the app | A folder in `texts/`, its lines in `en.ts`, `zh-CN.ts` and `stories.ts`, and its entry in `package.json` | `check:arch`: a part imports only its own texts                                  |
+| To add                             | Extend                                                                                                   | What checks it                                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A page                             | Its address in `router.tsx` and its entry in `pages.tsx`                                                 | An address without an entry, or a page that reads another name, fails to compile                       |
+| An entry in the sidebar of a space | `space-menu.tsx`                                                                                         | It takes only addresses of pages of a space                                                            |
+| An entry in the rail               | `rail.tsx`. Each page of the organization names its entry.                                               | The type of the entries                                                                                |
+| A tab of an item                   | `tabs` in `record-parts.tsx`                                                                             | The type of the tab                                                                                    |
+| Something that loads on demand     | `part` for a page or a dialog, `later` for a part inside a page                                          | `loaders` in `tooling/deps/policy.mjs` and `tooling/budgets.json`                                      |
+| A kind of field                    | A file in `domains/work-items/src/fields/` with the shape in `kind.ts`, and its line in `kindOf`         | The shape, and the exhaustive `kindOf`                                                                 |
+| A text                             | Both languages in `packages/i18n/src/texts/<part>/`, and its values in `index.ts` there                  | `check:i18n`: a part uses all of its texts, two parts use a shared one, and the values match the words |
+| The texts of a new part of the app | A folder in `texts/`, its lines in `en.ts`, `zh-CN.ts` and `stories.ts`, and its entry in `package.json` | `check:arch`: a part imports only its own texts. `check:i18n`: every folder is joined                  |
 
 - **A page** takes one prop, `place`: what its address names, such as `{ spaceId, projectId }`. Its type comes from the address. It takes the calls, the links and the member from `useFrame()`. Another address starts the page anew.
 - **A domain** never names a page of another domain. When it leads to one, the shell passes the link.

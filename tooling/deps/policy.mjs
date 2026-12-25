@@ -236,6 +236,12 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
+    // Only the file of a language brings its texts, so nobody loads another language.
+    const language = to.match(
+      /^packages\/i18n\/src\/texts\/.*\/(.+)\.json$/,
+    )?.[1]
+    if (language && !types && file !== 'packages/i18n/src/' + language + '.ts')
+      return 'ARCH-HEAVY'
     if (
       !dynamic &&
       !types &&

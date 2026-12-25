@@ -32,9 +32,8 @@ async function createSpace(page: Page) {
   expect(new URL(page.url()).pathname).toBe('/s/ops-4')
   // Reading goes on with the new page.
   await expect(page.getByRole('main')).toBeFocused()
-  expect(state.spaces).toEqual([
-    { name: 'Operations', key: expect.any(String) as string },
-  ])
+  expect(state.spaces).toMatchObject([{ name: 'Operations' }])
+  expect(state.spaces[0]?.key).toBeTruthy()
 
   const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
   await sidebar.getByRole('button', { name: /Operations/ }).click()

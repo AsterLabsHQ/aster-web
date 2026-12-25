@@ -9,7 +9,14 @@ import {
 } from '../deps/capabilities.mjs'
 import { scan as architecture } from '../deps/policy.mjs'
 import { checkPairs } from '../pairs.mjs'
-import { misplaced, textFolders } from '../texts.mjs'
+import {
+  areas,
+  languages,
+  misplaced,
+  textFolders,
+  unjoined,
+  valuesOf,
+} from '../texts.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
 import assert from 'node:assert/strict'
 import {
@@ -1025,35 +1032,113 @@ assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {
   message: 'I18N-EMPTY workspace',
 })
 // Nobody could tell which of two texts with the same name is shown.
-const texts = ['en', 'zh-CN'].map((name) => {
+const texts = languages.map((name) => {
   const files = textFolders.map((folder) => json(folder + name + '.json'))
   const all = Object.assign({}, ...files)
   const total = files.reduce((sum, file) => sum + Object.keys(file).length, 0)
   assert.equal(total, Object.keys(all).length, 'I18N-KEYS ' + name)
   return { files, all }
 })
-for (const [index, file] of texts[0].files.entries())
-  keys(file, texts[1].files[index])
-const count = keys(texts[0].all, texts[1].all)
+const [english, ...others] = texts
+for (const other of others)
+  for (const [index, file] of english.files.entries())
+    keys(file, other.files[index])
+const count = Object.keys(english.all).length
 const inputs = inputSet(sources())
-const code = new Map()
-for (const file of inputs) {
-  const [root, part] = file.split('/')
-  if (root === 'domains' || file.startsWith('apps/web/'))
-    code.set(part, (code.get(part) ?? '') + read(file))
+// The words that code can hand to a message. A type or an import only names something.
+function words(file, text) {
+  const { program } = parse(file, text)
+  const names = new Set()
+  const other = new Set()
+  visit(program, (n) => {
+    if (n.type === 'TSLiteralType') other.add(n.literal)
+    if (n.source) other.add(n.source)
+    if (n.type === 'Literal' && typeof n.value === 'string' && !other.has(n))
+      names.add(n.value)
+  })
+  return names
 }
-const example = (area) => (area === 'shared' ? { both: '' } : {})
-assert.deepEqual(misplaced(example, new Map([['web', "t('both')"]])), [
-  'shared/both',
-])
+assert.deepEqual(
+  words(
+    'domains/alpha/src/a.tsx',
+    'import a from "from";type T="type";/* "note" */t(\'said\');<A key="shown"/>',
+  ),
+  new Set(['said', 'shown']),
+)
+const used = new Map()
+for (const file of inputs) {
+  const [root, part, , layer] = file.split('/')
+  // The layers without a screen say nothing.
+  if (
+    (root === 'domains' && !['data', 'model'].includes(layer)) ||
+    file.startsWith('apps/web/')
+  )
+    used.set(part, words(file).union(used.get(part) ?? new Set()))
+}
+const textsOf = (area) => json('packages/i18n/src/texts/' + area + '/en.json')
 assert.deepEqual(
   misplaced(
-    (area) => json('packages/i18n/src/texts/' + area + '/en.json'),
-    code,
+    (area) => ({ [area]: '' }),
+    new Map([
+      ['web', new Set(areas)],
+      ['inbox', new Set(['inbox'])],
+    ]),
   ),
+  areas
+    .filter((area) => !['web', 'inbox'].includes(area))
+    .map((a) => a + '/' + a),
+)
+assert.deepEqual(
+  misplaced(textsOf, used),
   [],
   'I18N-OWNER Move the text to the part that uses it, or delete it',
 )
+assert.deepEqual(unjoined('', '', ''), areas)
+for (const [file, ending] of [
+  ...languages.map((name) => [name + '.ts', '/' + name + '.json']),
+  ['stories.ts', ''],
+])
+  assert.deepEqual(unjoined(file, ending), [], 'I18N-JOIN ' + file)
+
+// The names in a type such as `Variables`, as valuesOf writes them.
+function declared(file, name, text) {
+  const values = {}
+  visit(parse(file, text).program, (n) => {
+    if (n.type !== 'TSTypeAliasDeclaration' || n.id.name !== name) return
+    for (const { key, typeAnnotation } of n.typeAnnotation.members)
+      values[key.name] = typeAnnotation.typeAnnotation.members
+        .map((one) => one.key.name)
+        .toSorted((a, b) => a.localeCompare(b))
+  })
+  return values
+}
+assert.deepEqual(
+  valuesOf(
+    { a: '{{b}}', c_one: '1', c_other: '{{count, number}}', d: 'd' },
+    { a: '{{b}} {{a}}', c_other: '' },
+  ),
+  { a: ['a', 'b'], c: ['count'] },
+)
+assert.deepEqual(
+  declared('a.ts', 'V', 'type V = { a: { b: string; a: number } }'),
+  { a: ['a', 'b'] },
+)
+for (const [file, name, folder] of [
+  ...areas.map((area) => {
+    const folder = 'texts/' + area
+    return [folder + '/index.ts', 'Variables', folder]
+  }),
+  ['stories.ts', 'StoryVariables', 'stories'],
+])
+  assert.deepEqual(
+    declared('packages/i18n/src/' + file, name),
+    valuesOf(
+      ...languages.map((language) =>
+        json('packages/i18n/src/' + folder + '/' + language + '.json'),
+      ),
+    ),
+    'I18N-VALUES ' + folder,
+  )
 verify(
   inputs.flatMap((f) => literals(f)),
   'English and Chinese: ' + count + ' keys, ' + inputs.length + ' modules',
