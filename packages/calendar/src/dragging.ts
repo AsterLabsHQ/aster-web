@@ -8,15 +8,15 @@ export type Drag = {
   readonly part: DragPart
   // The day at which the pointer took the bar.
   readonly from: CalendarDate
-  // Before that it may still become a click.
-  readonly moving: boolean
+  // A pressed bar may still become a click. After giving up, the button is still down until the pointer lets go.
+  readonly phase: 'pressed' | 'moving' | 'given-up'
   readonly at?: CalendarDate | undefined
 }
 
 // The dates of a drop. An end never passes the other one.
-export function draftOf({ item, part, from, at }: Drag) {
+export function draftOf({ item, part, from, at, phase }: Drag) {
   const { start, end } = item
-  if (!at) return undefined
+  if (!at || phase === 'given-up') return undefined
   const dates =
     part === 'start'
       ? { start: compareDates(at, end) > 0 ? end : at, end }
