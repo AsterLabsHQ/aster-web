@@ -1,10 +1,10 @@
 # Work items
 
-The main page of a work item type, such as requirements or bugs: one query, shown as a table, a Gantt chart or a board, with the detail drawer beside it. `@aster/work-items` in `domains/work-items` puts the parts together. The parts have their own contracts: [the grid and the timeline](grid.md), [the board](board.md), [the view toolbar](view-query.md), [the drawer](detail-drawer.md), [the workflow](node-flow.md), [the activity](activity.md) and [the composer](editor.md).
+The main page of a work item type, such as requirements or bugs: one query, shown as a table, a Gantt chart, a board or a calendar, with the detail drawer beside it. `@aster/work-items` in `domains/work-items` puts the parts together. The parts have their own contracts: [the grid and the timeline](grid.md), [the board](board.md), [the calendar](calendar.md), [the view toolbar](view-query.md), [the drawer](detail-drawer.md), [the workflow](node-flow.md), [the activity](activity.md) and [the composer](editor.md).
 
 ## Decisions
 
-- **One query, three views.** Filter, sort, groups and search stay when a person changes the view. The table and the Gantt chart share one answer.
+- **One query, four views.** Filter, sort, groups and search stay when a person changes the view. The table and the Gantt chart share one answer.
 - **The caller owns the data.** The page knows neither the server nor a cache. It shows what it gets and reports what a person wants.
 - **An edit shows at once, a refusal says why.** The caller shows the new value while it saves, and restores the old one when the server refuses.
 - **The type decides the fields.** The page knows a title, a key and a status. All other fields come from the definition of the type, and each kind of field has one cell, one editor and one place in the filter. No code names a field.
@@ -72,11 +72,14 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Views
 
-The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline` and `@aster/board`. Other files use only their types. `view-list.tsx` names each view, says which items it fits and loads it with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
+The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline`, `@aster/board` and `@aster/calendar`. Other files use only their types. `view-list.tsx` names each view, says which items it fits and loads it with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
 
 - **Table:** title, status, the fields of the type and the key. The title stays at the start while the table scrolls.
 - **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today. Another scale goes on around the same days. An item without dates keeps its row and has no bar. A person who may change the schedule draws its first bar there, or presses the day of the start and chooses the end. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
 - **Board:** cards with key, title, priority, the fields of `card`, owner and due date. A yes shows the name of its field, a no shows nothing. A due date in the past says by how many days, unless the item is done.
+- **Calendar:** the items on the days of a month or a week. See [the calendar](calendar.md). The page offers it for a type with a schedule when the caller passes `days`. An item with only one date stands on that day. An item without dates is not here. A new item starts on the day where a person asked for it.
+
+The Gantt chart and the calendar read and save dates through `views/schedule.ts`. What a person chose in a view, such as the scale, stays in `view-looks.ts` until the page closes. A new view with choices adds its own look there.
 
 A selection offers "Mark done", and "Assign to me" for a type with an owner. When the query changes, a selection of all rows ends and a selection of single rows stays. Leaving a view ends its selection.
 
@@ -84,7 +87,7 @@ A selection offers "Mark done", and "Assign to me" for a type with an owner. Whe
 
 - **Cells and fields** show that they are saving until the answer is there. A refused one shows the old value and the reason until the next save of the same field, in the views and in the drawer. A toast says it too, so nobody misses a refusal after closing the drawer or changing the view. A request that fails without an answer counts as refused.
 - **Undo and redo** work in the table and in the table beside the Gantt chart, for cells that the server accepted. An undo is a save like any other. Nothing happens while one of its cells or another step still waits, and a refused step can be tried again. The history lasts as long as the view is shown.
-- **Dates in the Gantt chart** are saved when a person drops the bar, draws the first one or picks the dates. They are the field with the role `schedule`.
+- **Dates in the Gantt chart and the calendar** are saved when a person drops the bar, draws the first one or picks the dates. They are the field with the role `schedule`.
 - **Moving a card** goes through `board.onMove`, which settles as accepted or refused.
 - **Bulk changes** end with a toast. After a refusal the selection stays, so the person can try again.
 
