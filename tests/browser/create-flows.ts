@@ -69,6 +69,44 @@ async function creates(page: Page) {
   await expect(heading(page)).toHaveAccessibleName('STORY-42')
 }
 
+async function several(page: Page) {
+  const state = await open(page)
+  await text(page, 'Title').fill('Plan the launch')
+  await pick(page, 'Urgent (optional)').click()
+  await page.getByRole('option', { name: 'Yes' }).click()
+  await text(page, 'Reason').fill('The fair is in May')
+  const another = form(page).getByRole('checkbox', { name: 'Create another' })
+  await another.click()
+  await text(page, 'Title').press('Enter')
+  // The dialog stays, and what the items share stays in it.
+  const said = form(page).getByRole('status')
+  await expect(
+    said.filter({ hasText: '“STORY-42 Plan the launch” created' }),
+  ).toBeVisible()
+  // It would cover the dialog in a small window.
+  await expect(toast(page)).toHaveCount(0)
+  await expect(text(page, 'Title')).toHaveValue('')
+  await expect(text(page, 'Title')).toBeFocused()
+  await expect(form(page)).not.toContainText('Title cannot be empty')
+  await expect(pick(page, 'Urgent (optional)')).toContainText('Yes')
+  await expect(text(page, 'Reason')).toHaveValue('The fair is in May')
+  // The same title again is another item.
+  await page.keyboard.type('Plan the launch')
+  await another.click()
+  await text(page, 'Title').press('Enter')
+  await expect(form(page)).toHaveCount(0)
+  await expect(button(page, 'New item')).toBeFocused()
+  expect(state.seen).toHaveLength(2)
+  const [first, second] = state.seen
+  expect(second?.body).toEqual(first?.body)
+  expect(second?.key).not.toBe(first?.key)
+  // Nothing is left for the next time.
+  await button(page, 'New item').click()
+  await expect(text(page, 'Title')).toHaveValue('')
+  await expect(pick(page, 'Urgent (optional)')).not.toContainText('Yes')
+  await expect(another).not.toBeChecked()
+}
+
 async function refuses(page: Page) {
   const state = await open(page)
   await text(page, 'Title').fill('Plan the launch')
@@ -247,6 +285,7 @@ async function reads(page: Page) {
 
 export const createFlows = [
   ['a project makes a new item', 'editor', creates],
+  ['several new items come one after the other', 'editor', several],
   ['a new item keeps what a person wrote', 'editor', refuses],
   ['a new item stays as it is while it is sent', 'editor', sends],
   ['a new item asks for the fields of its type', 'editor', chooses],

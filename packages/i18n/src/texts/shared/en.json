@@ -85,5 +85,6 @@
   "inboxMoreFailed": "Couldn’t load more. Try again",
   "search": "Search",
   "searchFailed": "Couldn’t search",
-  "recordProject": "Go to the project"
+  "recordProject": "Go to the project",
+  "createDone": "“{{item}}” created"
 }

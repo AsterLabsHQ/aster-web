@@ -85,5 +85,6 @@
   "inboxMoreFailed": "加载失败，点此重试",
   "search": "搜索",
   "searchFailed": "搜索失败",
-  "recordProject": "前往项目"
+  "recordProject": "前往项目",
+  "createDone": "已创建“{{item}}”"
 }

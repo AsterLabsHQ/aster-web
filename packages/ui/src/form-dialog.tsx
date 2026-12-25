@@ -1,3 +1,4 @@
+import { CircleCheck } from '@aster/ui/icons'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, type ReactNode, type RefObject, type SubmitEvent } from 'react'
 import { ErrorMessage } from './controls'
@@ -21,9 +22,13 @@ export type FormDialogProps = {
   readonly onSubmit: () => void
   // Says what goes on while the form is sent. It cannot be closed then.
   readonly pending?: string | undefined
+  // Stands beside the buttons, such as a checkbox about what happens afterwards.
+  readonly beside?: ReactNode
   // The form cannot go yet, such as while its fields load. It can still be closed.
   readonly blocked?: boolean | undefined
   readonly error?: string | undefined
+  // What came of the last form, in a dialog that stays for the next one.
+  readonly done?: string | undefined
   // Holds the opener, or takes the focus itself when the opener is gone.
   readonly returnFocus?: RefObject<HTMLElement | null> | undefined
 }
@@ -40,14 +45,17 @@ export function FormDialog({
   cancelLabel,
   tone = 'primary',
   onSubmit,
+  beside,
   pending,
   blocked = false,
   error,
+  done,
   returnFocus,
 }: FormDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const busy = pending !== undefined
+  const said = busy || error !== undefined ? undefined : done
   function change(next: boolean, details: BaseDialog.Root.ChangeEventDetails) {
     // A press beside it must not throw away what the person wrote.
     if (busy || details.reason === 'outside-press') details.cancel()
@@ -84,8 +92,26 @@ export function FormDialog({
             <FormBusyContext value={busy}>{children}</FormBusyContext>
           </div>
           {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
-          <output className="sr-only">{pending}</output>
-          <div className="flex shrink-0 justify-end gap-2">
+          <output
+            className={
+              said === undefined
+                ? 'sr-only'
+                : 'flex items-start gap-2 text-body text-foreground'
+            }
+          >
+            {said === undefined ? (
+              pending
+            ) : (
+              <>
+                <span className="text-success-text">
+                  <CircleCheck />
+                </span>
+                {said}
+              </>
+            )}
+          </output>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {beside !== undefined && <div className="flex grow">{beside}</div>}
             {cancelLabel !== undefined && (
               <DialogAction
                 target={cancel}

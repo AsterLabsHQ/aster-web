@@ -55,8 +55,8 @@ export function SpaceSidebar({
 }: {
   places: Places
   spaceId: string
-  // The project on the screen, or a page beside its first one.
-  project?: { readonly id: string; readonly beside: boolean } | undefined
+  // The project on the screen, with its first page or another one.
+  project?: { readonly id: string; readonly first: boolean } | undefined
   // The pages of the space, which the shell knows.
   menu: readonly SpaceMenuItem[]
 }) {
@@ -144,9 +144,7 @@ export function SpaceSidebar({
               <ProjectItem
                 key={id}
                 to={links.project(spaceId, id)}
-                current={
-                  id === project?.id && (project.beside ? 'ancestor' : true)
-                }
+                current={id === project?.id && (project.first || 'ancestor')}
                 name={name}
               />
             ))}

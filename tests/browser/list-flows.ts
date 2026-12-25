@@ -242,14 +242,23 @@ async function makes(page: Page) {
   // The list has only one type.
   await expect(dialog.getByRole('combobox', { name: 'Area' })).toBeVisible()
   await expect(dialog.getByRole('combobox', { name: 'Type' })).toHaveCount(0)
+  // The list asks again after each item, also behind a dialog that stays.
+  const another = dialog.getByRole('checkbox', { name: 'Create another' })
+  await another.click()
   await title.fill('Plan the launch')
+  const before = state.questions.length
+  await title.press('Enter')
+  await expect(dialog.getByText('Plan the launch” created')).toBeVisible()
+  await expect.poll(() => state.questions.length).toBeGreaterThan(before)
+  await another.click()
+  await title.fill('Plan the party')
   const asked = state.questions.length
   await title.press('Enter')
   await expect(dialog).toHaveCount(0)
   await expect(button(page, 'New item')).toBeFocused()
-  expect(seen).toHaveLength(1)
-  // The list asks again, and the new item opens beside it.
+  expect(seen).toHaveLength(2)
   await expect.poll(() => state.questions.length).toBeGreaterThan(asked)
+  // The new item opens beside the list.
   await button(page.locator('[data-toast]'), 'Open').click()
   await expect(page).toHaveURL(address + '?record=' + recordId)
   await expect(page.getByRole('dialog', { name: record.title })).toBeVisible()

@@ -4,6 +4,7 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  createDone: { item: string }
   textMost: { most: number }
   gridMore: { count: number }
   gridMoreLabel: { count: number }

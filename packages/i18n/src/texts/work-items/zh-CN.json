@@ -388,6 +388,7 @@
   "createForbidden": "你没有在此新建工作项的权限",
   "createIncomplete": "此类型还需要填写其他信息，暂时无法在这里完成",
   "createMissing": "此类型还需要填写{{fields}}，目前无法在这里填写。",
+  "createAnother": "继续新建",
   "createLine": "业务线",
   "createStale": "此类型的字段刚刚有调整，请检查填写的内容后重试。",
   "timelinePeopleColumn": "人员",

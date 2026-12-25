@@ -18,7 +18,7 @@ export function NewItemPart({
 }: Omit<NewItemProps, 'server' | 'onCreated'> & {
   api: Api
   onOpenItem: (id: string) => void
-  // Besides the message that every place shows.
+  // After each one, also while the dialog stays for another.
   onCreated?: () => void
 }) {
   const t = useMessages()
@@ -41,8 +41,9 @@ export function NewItemPart({
           open={item.open}
           returnFocus={item.returnFocus}
           onClose={item.onClose}
-          onCreated={({ id, displayCode, title }) => {
+          onCreated={({ id, displayCode, title }, stays) => {
             onCreated?.()
+            if (stays) return
             show({
               tone: 'success',
               title: t('createDone', {

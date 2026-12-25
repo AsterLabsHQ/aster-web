@@ -26,8 +26,8 @@ type SpacePage = {
   readonly under?: SpaceAddress
 }
 type ProjectPage = {
-  // It stands beside the first page of its project.
-  readonly beside?: true
+  // The entry of the project in the sidebar leads here. The other pages stand below it.
+  readonly first?: true
 }
 
 type PageAt<At extends Address> = Entry<PlaceAt<At>> &
@@ -84,16 +84,15 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
     Page: later(async () => (await import('./audit')).AuditRoute),
     under: '/s/$spaceId/settings',
   },
-  '/s/$spaceId/p/$projectId': { Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId': { Page: ProjectRoute, first: true },
   '/s/$spaceId/p/$projectId/members': {
     Page: Members,
-    beside: true,
   },
   '/s/$spaceId/p/$projectId/m/$moduleId': {
     Page: later(async () => (await import('./list')).ListRoute),
   },
   // Until the pages of views exist, the address of a view shows its project.
-  '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute, first: true },
   '/s/$spaceId/p/$projectId/r/$recordId': {
     // The page of a work item brings the reader of Markdown with it.
     Page: later(async () => (await import('./record')).RecordRoute),

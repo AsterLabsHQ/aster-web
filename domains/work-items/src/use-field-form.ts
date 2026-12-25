@@ -49,6 +49,13 @@ export function useFieldForm(
     },
     changed: () => changedValues(fields, before, edits),
     restart,
+    // Starts the next one with the fields that it shares with this one, at the field `first`.
+    next: (shares: (field: WorkItemField) => boolean, first: string) => {
+      const shared = fields.filter(shares).map(({ id }) => id)
+      setEdits(new Map([...edits].filter(([id]) => shared.includes(id))))
+      setTried(false)
+      setFocus({ id: first })
+    },
     // Starts again, with nothing written.
     clear: () => {
       setEdits(new Map())

@@ -173,6 +173,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 - **What nobody can enter here** is left out. If the project requires such a field, the dialog names it and cannot be sent.
 - **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and then says so. An option that is gone is no choice any more.
 - **There are never two of an item.** Another try after a failure has the key of the first one, as long as the content is the same.
+- **Several in a row.** With "Create another" the dialog stays. The next item has the type and the values of the last one, without its title and its longer texts. The dialog names each item that it made, because a toast could cover it.
 - **After creating** a toast names the item and offers to open it, in a list in the drawer. The list asks again at once. The focus goes back to the button that opened the dialog.
 
 `create/definition.ts` turns the form of the server into fields and what a person wrote into a request.
