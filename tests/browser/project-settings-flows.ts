@@ -604,6 +604,60 @@ async function roles(page: Page) {
   await expect(button(review, 'Publish')).toBeDisabled()
 }
 
+async function newItems(page: Page) {
+  const state = await serveDefinition(page)
+  for (const one of [state.draft, state.published]) {
+    one.fields.push(
+      { id: 'goal', key: 'goal', name: 'Goal', kind: 'text' },
+      { id: 'urgent', key: 'urgent', name: 'Urgent', kind: 'boolean' },
+    )
+    Object.assign(one.types[0] ?? {}, {
+      fieldBindings: ['size', 'goal', 'urgent'].map((fieldId) => ({ fieldId })),
+    })
+  }
+  await open(page)
+  await page.getByRole('tab', { name: 'New items' }).click()
+  const line = row(page, 'Story', 'New items')
+  await expect(line).toContainText('Shows every field of the type')
+
+  await button(page, 'Edit “Story”').click()
+  const dialog = page.getByRole('dialog', { name: 'New items of “Story”' })
+  const own = dialog.getByRole('switch', { name: 'Choose what to ask for' })
+  await own.click()
+  await button(dialog, 'Remove “Size”').click()
+  await choose(page, 'When “Goal” is required', 'Required if…')
+  await expect(
+    dialog.getByRole('combobox', { name: 'The value that makes “Goal”' }),
+  ).toHaveText('Yes')
+  await choose(page, 'Roles that need somebody', 'Owner')
+  await page.keyboard.press('Escape')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'Edit “Story”')).toBeFocused()
+  await expect(line).toContainText('Asks for 2 fields')
+  await expect(line).toContainText('Changed')
+  expect(state.draft.forms.at(-1)).toMatchObject({
+    context: 'create',
+    fields: [
+      { fieldId: 'goal', requiredWhen: { fieldId: 'urgent', equals: true } },
+      { fieldId: 'urgent' },
+    ],
+    requiredRoleIds: ['owner'],
+  })
+
+  // Without the field that decides, somebody has to choose again.
+  await button(page, 'Edit “Story”').click()
+  await button(dialog, 'Remove “Urgent”').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose again when “Goal” is required')
+  await own.click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('Shows every field of the type')
+  expect(state.draft.forms).toHaveLength(start.forms.length)
+  expect(state.draft.types[0]).not.toHaveProperty('createFormId')
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -623,6 +677,7 @@ export const projectSettingsFlows = [
     workflows,
   ],
   ['an administrator adds a role and removes another', 'admin', roles],
+  ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],

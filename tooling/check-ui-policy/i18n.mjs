@@ -164,6 +164,14 @@ const closedProps = new Map([
     { 'Input.size': ['md'], 'Select.size': ['md'] },
   ],
   [
+    'domains/project-settings/src/new-items/asked.tsx',
+    { 'Select.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/new-items/condition.tsx',
+    { 'Select.size': ['md'] },
+  ],
+  [
     'domains/project-settings/src/part-list.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],

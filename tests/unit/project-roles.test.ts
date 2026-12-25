@@ -25,6 +25,8 @@ const type = (id: string, roleIds: string[]) => ({
 })
 const form = (typeId: string, requiredRoleIds?: string[]) => ({
   id: typeId + '-new',
+  key: typeId + '-new',
+  name: typeId,
   typeId,
   context: 'create',
   fields: [],

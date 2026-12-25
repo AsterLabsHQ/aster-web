@@ -15,37 +15,49 @@ export type EntryControls<Item extends Entry> = {
   readonly onEnter: () => void
 }
 
+type Add<Item> = {
+  readonly label: string
+  readonly most: number
+  readonly newItem: () => Item
+}
+
 // Entries of a form in an order that people set, such as the options of a field. It adds,
 // removes and moves them, and keeps the focus where the person works.
 export function OrderedEditor<Item extends Entry>({
   label,
-  addLabel,
+  add,
   error,
   disabled,
   items,
-  most,
   nameOf,
-  newItem,
+  isFixed,
   onChange,
+  onEmpty,
   renderItem,
+  children,
 }: {
   readonly label: string
-  readonly addLabel: string
+  // Without it, people choose what to add from `children` below the entries.
+  readonly add?: Add<Item>
   readonly error: string | undefined
   readonly disabled: boolean
   readonly items: readonly Item[]
-  readonly most: number
   readonly nameOf: (item: Item, number: number) => string
-  readonly newItem: () => Item
+  // Nobody can remove it. Without this, the last entry stays.
+  readonly isFixed?: (item: Item) => boolean
   readonly onChange: (items: readonly Item[]) => void
+  // The last entry went, so the focus needs another place.
+  readonly onEmpty?: () => void
   readonly renderItem: (controls: EntryControls<Item>) => ReactNode
+  readonly children?: ReactNode
 }) {
   const t = useMessages()
   const [focus, setFocus] = useState<Entry>()
-  const full = items.length >= most
   const indexOf = (id: string) => items.findIndex((item) => item.id === id)
+  const stays = (item: Item) => (isFixed ? isFixed(item) : items.length === 1)
   function addAfter(index: number) {
-    const item = newItem()
+    if (!add || items.length >= add.most) return
+    const item = add.newItem()
     onChange(items.toSpliced(index + 1, 0, item))
     setFocus({ id: item.id })
   }
@@ -54,6 +66,7 @@ export function OrderedEditor<Item extends Entry>({
     const next = items.at(index + 1) ?? items.at(index - 1)
     onChange(items.filter((item) => item.id !== id))
     if (next && next.id !== id) setFocus({ id: next.id })
+    else onEmpty?.()
   }
   return (
     <FormGroup label={label} error={error}>
@@ -84,13 +97,13 @@ export function OrderedEditor<Item extends Entry>({
                 onChange(items.map((one) => (one.id === id ? next : one)))
               },
               onEnter: () => {
-                if (!full && !disabled) addAfter(indexOf(id))
+                if (!disabled) addAfter(indexOf(id))
               },
             })}
             <IconButton
               icon="X"
               label={t('optionRemove', { name })}
-              disabled={disabled || items.length === 1}
+              disabled={disabled || stays(item)}
               keepsFocus
               onClick={() => {
                 remove(id)
@@ -99,19 +112,22 @@ export function OrderedEditor<Item extends Entry>({
           </>
         )}
       />
-      <div className="flex">
-        <Button
-          icon="Plus"
-          size="sm"
-          disabled={disabled || full}
-          keepsFocus
-          onClick={() => {
-            addAfter(items.length - 1)
-          }}
-        >
-          {addLabel}
-        </Button>
-      </div>
+      {add && (
+        <div className="flex">
+          <Button
+            icon="Plus"
+            size="sm"
+            disabled={disabled || items.length >= add.most}
+            keepsFocus
+            onClick={() => {
+              addAfter(items.length - 1)
+            }}
+          >
+            {add.label}
+          </Button>
+        </div>
+      )}
+      {children}
     </FormGroup>
   )
 }

@@ -14,6 +14,12 @@ export type Variables = {
   optionName: { name: string }
   optionRemove: { name: string }
   typeFields: { count: number }
+  newItemEdit: { type: string }
+  newItemAsks: { count: number }
+  needFor: { name: string }
+  conditionField: { name: string }
+  conditionAnswer: { name: string }
+  conditionBroken: { name: string }
   workflowStatuses: { count: number }
   statusNumber: { number: number }
   statusNames: { most: number }

@@ -58,6 +58,8 @@ const definition: Definition = {
   forms: [
     {
       id: 'story-page',
+      key: 'story-page',
+      name: 'Story',
       typeId: 'story',
       context: 'detail',
       fields: [{ fieldId: 'goal' }, { fieldId: 'size' }],
@@ -77,12 +79,21 @@ const definition: Definition = {
     },
     {
       id: 'story-new',
+      key: 'story-new',
+      name: 'Story',
       typeId: 'story',
       context: 'create',
       fields: [{ fieldId: 'goal' }],
     },
     // Somebody left the goal out of this page on purpose.
-    { id: 'task-page', typeId: 'task', context: 'detail', fields: [] },
+    {
+      id: 'task-page',
+      key: 'task-page',
+      name: 'Task',
+      typeId: 'task',
+      context: 'detail',
+      fields: [],
+    },
   ],
 }
 const ids = (items: readonly { id: string }[]) => items.map(({ id }) => id)
