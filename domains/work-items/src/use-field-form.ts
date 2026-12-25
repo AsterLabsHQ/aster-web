@@ -4,10 +4,12 @@ import { changedValues, kindOf } from './fields'
 import type { WorkItemField, WorkItemValue } from './types'
 import { editedValues, withEdit, type FieldValues } from './values'
 
+const emptyValues: FieldValues = new Map()
+
 // What a person writes into the fields of a form, and what is still wrong with it.
 export function useFieldForm(
   // What the fields have before anybody changes them.
-  before: FieldValues = new Map(),
+  before: FieldValues = emptyValues,
   // What is in one field can change what the others ask for.
   fieldsFor: (values: FieldValues) => readonly WorkItemField[],
 ) {

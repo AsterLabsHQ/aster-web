@@ -272,11 +272,6 @@ export function useDateField({
         : undefined
     return { ...parsed, refused }
   }
-  function change(x: string, y: string, commit: boolean) {
-    setStart(x)
-    setEnd(y)
-    if (commit && read(x, y).refused === undefined) finish(x, y)
-  }
   // An unfinished or refused text never reaches the caller.
   function finish(x: string, y: string) {
     setAnchor(null)
@@ -285,6 +280,11 @@ export function useDateField({
     // The focus left before the second date.
     if (whole && !start !== !end) return
     if (x !== opened.from || y !== opened.to) onChange(start, end)
+  }
+  function change(x: string, y: string, commit: boolean) {
+    setStart(x)
+    setEnd(y)
+    if (commit && read(x, y).refused === undefined) finish(x, y)
   }
   function exit(reason: Parameters<DateRangePickerProps['onExit']>[0]) {
     if (reason === 'escape') setAnchor(null)

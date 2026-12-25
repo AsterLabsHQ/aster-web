@@ -173,6 +173,18 @@ function textIn(item: WorkItem, field: string) {
   const value = item.values.get(field)
   return value?.kind === 'text' ? value.text : undefined
 }
+
+function computePositions(shown: readonly DisplayRow<WorkItem>[]) {
+  let items = 0
+  let hidden = 0
+  const result: number[] = []
+  for (const row of shown) {
+    if (row.kind === 'item') items++
+    else if (row.collapsed) hidden += row.count
+    result.push(items + hidden)
+  }
+  return result
+}
 // A small server: it answers after a pause and refuses the title “fail”.
 export function useWorkItemSource(
   locale: FormArgs['locale'],
@@ -255,15 +267,7 @@ export function useWorkItemSource(
     }
     return output
   }, [result, byId, collapsed])
-  const positions = useMemo(() => {
-    let items = 0
-    let hidden = 0
-    return shown.map((row) => {
-      if (row.kind === 'item') items++
-      else if (row.collapsed) hidden += row.count
-      return items + hidden
-    })
-  }, [shown])
+  const positions = useMemo(() => computePositions(shown), [shown])
   function patched(
     current: readonly WorkItem[],
     changes: readonly WorkItemChange[],
@@ -402,12 +406,9 @@ export function useWorkItemSource(
   }
   function detailOf(item: WorkItem): WorkItemsSource['detail'] {
     const { id } = item
-    const {
-      stage = stageOf(item.status),
-      following,
-      comments,
-      draft,
-    } = discussions.get(id) ?? untouched
+    const discussion = discussions.get(id) ?? untouched
+    const stage = discussion.stage ?? stageOf(item.status)
+    const { following, comments, draft } = discussion
     const stages = [
       t('flowDraft'),
       t('flowDesign'),

@@ -385,6 +385,7 @@ type WindowPartProps = Part & { flow: boolean } & (
   )
 
 function WindowPart(part: WindowPartProps) {
+  const { ref } = part
   const density = useDensity()
   const position = !part.flow
   const loading = part.role === roles.card && part.loading
@@ -392,7 +393,7 @@ function WindowPart(part: WindowPartProps) {
     return (
       <div
         role={part.role}
-        ref={part.ref}
+        ref={ref}
         data-aster-scroll={part.flow ? undefined : ''}
         data-board-list=""
         className={
@@ -413,7 +414,7 @@ function WindowPart(part: WindowPartProps) {
   return (
     <div
       role={part.role}
-      ref={part.ref}
+      ref={ref}
       id={part.id}
       data-index={part.index}
       data-active={part.active ? '' : undefined}

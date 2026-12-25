@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 163,
+      "jsKiB": 164,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -187,7 +187,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 160,
+      "jsKiB": 161,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -208,7 +208,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 151,
+      "jsKiB": 161,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],

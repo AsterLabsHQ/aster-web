@@ -107,6 +107,7 @@ export default function GanttView({ context: props }: ViewProps) {
   const dates = useDateLabels(locale)
   const texts = useDateTexts(today)
   const ticks = useTicks(texts)
+  const formatCount = useCount()
   const bar = useBar(props)
   const [width, setWidth] = useState(defaultWidth)
   const [before, after] = reach(scale)
@@ -127,7 +128,7 @@ export default function GanttView({ context: props }: ViewProps) {
     const { start, end } = datesOf(found.row, schedule)
     // One date alone makes a bar of one day.
     const [from, to] = [start ?? end, end ?? start]
-    const row = { kind: 'item' as const, id, label: title }
+    const item = { kind: 'item' as const, id, label: title }
     if (!from || !to) {
       const editable =
         planned !== undefined &&
@@ -136,15 +137,15 @@ export default function GanttView({ context: props }: ViewProps) {
         props.saves.state(id, planned.id) !== 'pending'
       return editable
         ? {
-            ...row,
+            ...item,
             unscheduled: { accessibleName: t('timelineNoDates', { title }) },
           }
-        : row
+        : item
     }
     // The renderer refuses an end before the start.
     return compareDates(from, to) <= 0
-      ? { ...row, bar: bar(found.row, from, to) }
-      : row
+      ? { ...item, bar: bar(found.row, from, to) }
+      : item
   }
   function move({ barId, start, end }: TimelineScheduleChange) {
     if (schedule === undefined) return
@@ -195,7 +196,7 @@ export default function GanttView({ context: props }: ViewProps) {
       focusRef={focusRef}
       formatUpperTick={ticks.upper}
       formatLowerTick={ticks.lower}
-      formatCount={useCount()}
+      formatCount={formatCount}
       formatClusterTitle={(count) => t('timelineClusterTitle', { count })}
       todayLabel={t('timelineToday')}
       onShowToday={period && !showsDay(period, today) ? showToday : undefined}

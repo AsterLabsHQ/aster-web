@@ -70,7 +70,7 @@ export function DetailDrawer({
   children,
 }: DetailDrawerProps) {
   const { host } = useScope()
-  const popup = useHandleFocus()
+  const { node: popupNode, attach: attachPopup } = useHandleFocus()
   const pane = useId()
   const [focused, setFocused] = useState(false)
   const [preview, setPreview] = useState<number>()
@@ -87,7 +87,7 @@ export function DetailDrawer({
   const current = ready ? Math.min(max, Math.max(min, preview ?? preferred)) : 0
 
   function focusDrawer() {
-    popup.node?.focus({ preventScroll: true })
+    popupNode?.focus({ preventScroll: true })
   }
   function resizeHandle(): ResizeHandleProps {
     return {
@@ -119,7 +119,7 @@ export function DetailDrawer({
   // before that would still go to the list.
   useLayoutEffect(() => {
     focusRequested()
-  }, [itemKey, focusRequest, popup.node])
+  }, [itemKey, focusRequest, popupNode])
 
   function change(nextOpen: boolean, details: Drawer.Root.ChangeEventDetails) {
     if (details.reason === 'escape-key' && !focused) {
@@ -156,7 +156,7 @@ export function DetailDrawer({
           <Drawer.Portal container={host}>
             <Drawer.Viewport ref={applyWidth}>
               <Drawer.Popup
-                ref={popup.attach}
+                ref={attachPopup}
                 finalFocus={returnFocus}
                 onFocusCapture={enter}
                 onBlurCapture={leave}

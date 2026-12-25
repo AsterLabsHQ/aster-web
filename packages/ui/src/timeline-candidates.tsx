@@ -85,6 +85,9 @@ export function TimelineCandidates({
   const inputId = useId()
   const searching = phase === 'searching'
   const failed = phase === 'failed'
+  function select(id: string, focusVisible: boolean) {
+    if (phase === 'ready') onPick(id, focusVisible)
+  }
   function pickFirst() {
     const first = items.find((item) => item.disabledReason === undefined)
     if (first) select(first.barId, true)
@@ -94,9 +97,6 @@ export function TimelineCandidates({
     searching,
     pickFirst,
   )
-  function select(id: string, focusVisible: boolean) {
-    if (phase === 'ready') onPick(id, focusVisible)
-  }
   return (
     <Combobox.Root<string>
       inline

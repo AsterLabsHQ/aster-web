@@ -10,6 +10,7 @@
     "apps/*/vite*.ts",
     "apps/storybook/.storybook/main.ts",
     "playwright.config.ts",
+    "tooling/vite-compiler.ts",
     "vitest.config.ts"
   ]
 }

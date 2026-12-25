@@ -106,10 +106,11 @@ export function Field({
     available !== undefined &&
     natural !== undefined &&
     natural > available
+  const descriptionParts: string[] = []
+  if (required !== undefined) descriptionParts.push(requiredId)
+  if (status) descriptionParts.push(statusId)
   const description =
-    [required !== undefined && requiredId, status && statusId]
-      .filter(Boolean)
-      .join(' ') || undefined
+    descriptionParts.length > 0 ? descriptionParts.join(' ') : undefined
   const actionDescription =
     description !== undefined ? valueId + ' ' + description : valueId
 

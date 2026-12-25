@@ -36,6 +36,8 @@ export function SearchInput({
 }) {
   const draft = useDelayedValue(field)
   const target = useRef<HTMLInputElement>(null)
+  const toolbarAttach = toolbar?.attach
+  const toolbarOnFocus = toolbar?.onFocus
   function clear() {
     target.current?.focus()
     draft.clear()
@@ -98,8 +100,8 @@ export function SearchInput({
       </span>
       {toolbar ? (
         <Toolbar.Input
-          ref={toolbar.attach}
-          onFocus={toolbar.onFocus}
+          ref={toolbarAttach}
+          onFocus={toolbarOnFocus}
           render={input}
         />
       ) : (
