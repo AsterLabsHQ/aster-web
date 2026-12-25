@@ -17,7 +17,7 @@ export default function CalendarView({ context }: { context: DaysContext }) {
   const { days, schema, looks, locale, today, onCreate } = context
   const { scale, day } = looks.days.value
   const t = useMessages()
-  const labels = useCalendarLabels(today)
+  const labels = useCalendarLabels(locale, today)
   const { weekStartsOn } = useDateLabels(locale)
   const schedule = scheduleOf(context)
   function shown(item: WorkItem): CalendarItem[] {
@@ -42,7 +42,6 @@ export default function CalendarView({ context }: { context: DaysContext }) {
   return (
     <Calendar
       label={t('gridItemsTitle')}
-      locale={locale}
       weekStartsOn={weekStartsOn}
       today={today}
       calendar={context.calendar}
