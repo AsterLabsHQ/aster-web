@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { useKept, useOnScreen } from '@aster/platform'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'

@@ -1,12 +1,18 @@
 // The texts of the examples. Only Storybook loads them.
 import { createMessages, createTexts, type Locale, type Plain } from './catalog'
-import en from './en.json'
-import type { Message as ProductMessage, Variables } from './index'
+import en from './en'
+import type * as identity from './texts/identity'
+import type * as inbox from './texts/inbox'
+import type * as search from './texts/search'
+import type * as shared from './texts/shared'
+import type * as spaces from './texts/spaces'
+import type * as web from './texts/web'
+import type * as workItems from './texts/work-items'
 import startEn from './start/en.json'
 import startZh from './start/zh-CN.json'
 import storiesEn from './stories/en.json'
 import storiesZh from './stories/zh-CN.json'
-import zh from './zh-CN.json'
+import zh from './zh-CN'
 
 export { LocaleProvider } from './catalog'
 export type { Locale } from './catalog'
@@ -85,7 +91,21 @@ type StoryVariables = {
   actionListRestoreOne: { name: string }
   actionListActionsOf: { name: string }
 }
+type Product = identity.Variables &
+  inbox.Variables &
+  search.Variables &
+  shared.Variables &
+  spaces.Variables &
+  web.Variables &
+  workItems.Variables
 export type Message =
-  ProductMessage | Plain<keyof typeof own.en, StoryVariables>
+  | identity.Message
+  | inbox.Message
+  | search.Message
+  | shared.Message
+  | spaces.Message
+  | web.Message
+  | workItems.Message
+  | Plain<keyof typeof own.en, StoryVariables>
 
-export const useMessages = createMessages<Message, Variables & StoryVariables>()
+export const useMessages = createMessages<Message, Product & StoryVariables>()

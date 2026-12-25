@@ -20,7 +20,6 @@ domains/<name>/
   routes/       route components and loaders
   components/   feature components (compose @aster/ui + layout primitives)
   views/        components that draw with grid, timeline or board
-  i18n/         domain message catalog (zh-CN, en)
 ```
 
 Add subdirectories as they acquire responsibilities.

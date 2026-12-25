@@ -2,13 +2,8 @@ import './validation'
 import { Component, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
-import {
-  LocaleProvider,
-  loadTexts,
-  startTexts,
-  type Message,
-  type Texts,
-} from '@aster/i18n'
+import { LocaleProvider, loadTexts, startTexts, type Texts } from '@aster/i18n'
+import { type Message } from '@aster/i18n/web'
 import {
   address,
   clearParameters,

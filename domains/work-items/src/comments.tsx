@@ -1,5 +1,5 @@
 import { CommentComposer, type ComposerMessage } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { MarkdownText } from '@aster/markdown'
 import {
   ActivityFeed,

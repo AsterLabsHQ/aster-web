@@ -1,4 +1,5 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { useOnScreen, usePages, useQueue } from '@aster/platform'
 import {
   ActionList,

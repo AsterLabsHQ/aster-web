@@ -3,8 +3,8 @@
     "entry": "index.html",
     "onReady": ["src/frame.tsx"],
     "languages": {
-      "en": "../../packages/i18n/src/en.json",
-      "zh-CN": "../../packages/i18n/src/zh-CN.json"
+      "en": "../../packages/i18n/src/en.ts",
+      "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "jsKiB": 275,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",

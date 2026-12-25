@@ -1,5 +1,5 @@
 import { bytes, TextEditor } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { Input, Textarea, TextEdit } from '@aster/ui'
 import { useState } from 'react'
 import { useComposerLabels } from '../composer-labels'

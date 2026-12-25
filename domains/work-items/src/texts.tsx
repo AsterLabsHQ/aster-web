@@ -1,5 +1,5 @@
 import { TextEditor } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { MarkdownText } from '@aster/markdown'
 import { TextSection } from '@aster/ui'
 import { useState } from 'react'

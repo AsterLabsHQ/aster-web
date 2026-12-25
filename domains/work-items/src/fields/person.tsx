@@ -1,5 +1,5 @@
 import type { GridPersonEdit } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { SearchSelect, useChoiceSearch, type Choice } from '@aster/ui'
 import type { PersonChoice } from '@aster/view-query'
 import { useState } from 'react'

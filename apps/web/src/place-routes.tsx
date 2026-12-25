@@ -1,5 +1,5 @@
 import type { PlaceAt } from './addresses'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import {
   ProjectPage,
   SpacePage,

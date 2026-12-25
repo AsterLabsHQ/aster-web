@@ -1,5 +1,5 @@
 import type { GridColumn } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
 import { kindOf, useFieldReading, type FieldKind } from '../fields'
 import type { WorkItem, WorkItemField } from '../types'

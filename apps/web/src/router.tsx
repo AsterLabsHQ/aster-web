@@ -13,7 +13,7 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import type { Session } from '@aster/identity'
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/web'
 import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
 import { Button, EntryPage } from '@aster/ui'

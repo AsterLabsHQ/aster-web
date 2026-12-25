@@ -1,4 +1,4 @@
-import type { Message } from '@aster/i18n'
+import type { Message } from '@aster/i18n/work-items'
 import type { IconName } from '@aster/ui/icons'
 import type { WorkItemFieldType, WorkItemValue } from '../types'
 import type {

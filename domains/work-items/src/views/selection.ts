@@ -5,7 +5,7 @@ import {
   type GridBulkBar,
   type GridSelection,
 } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'

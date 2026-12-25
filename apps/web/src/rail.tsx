@@ -1,5 +1,5 @@
 import { useUnread } from '@aster/inbox'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import type { NavTarget, RailItem } from '@aster/ui'
 import type { AppLinks } from './addresses'
 import type { Api } from './composition'

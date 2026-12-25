@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { useRefresh, type Answer } from '@aster/platform'
 import { EmptyState, PageHeader, PlaceSkeleton } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'

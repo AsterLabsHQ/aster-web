@@ -6,15 +6,16 @@ import { build, normalizePath } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { json, read } from '../../tooling/run.mjs'
+import { isTextFile, languages, textFolders } from '../../tooling/texts.mjs'
 
 const nonce = randomUUID().slice(0, 8)
 const mark = (key) => '[' + nonce + ':' + key + ']'
-const messages = ['', 'start/', 'stories/'].flatMap((folder) =>
-  Object.keys(json('packages/i18n/src/' + folder + 'en.json')).map(mark),
+const messages = textFolders.flatMap((folder) =>
+  Object.keys(json(folder + 'en.json')).map(mark),
 )
 // Preserve and verify list interpolation, including locale-specific punctuation.
 const reviewers = ['gridPersonA', 'gridPersonB', 'gridAgent', 'gridPersonC']
-for (const locale of ['en', 'zh-CN']) {
+for (const locale of languages) {
   const names = new Intl.ListFormat(locale)
   for (const participants of [
     ['avatarAlice', 'avatarBob', 'avatarAgent'],
@@ -50,11 +51,7 @@ const { output } = await build({
       },
       load(id) {
         if (id === entry) return read('tests/i18n/entry.tsx.txt')
-        if (
-          /\/packages\/i18n\/src\/(?:(?:start|stories)\/)?(?:en|zh-CN)\.json$/.test(
-            id,
-          )
-        ) {
+        if (isTextFile(id)) {
           const keys = Object.keys(json(id))
           return JSON.stringify(
             Object.fromEntries(
@@ -811,7 +808,7 @@ try {
     }
     return count
   }
-  for (locale of ['en', 'zh-CN']) {
+  for (locale of languages) {
     // The browser writes the moments of the inbox itself.
     messages.unshift(
       ...(await page.evaluate(

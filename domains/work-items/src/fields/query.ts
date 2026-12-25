@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { ViewField } from '@aster/view-query'
 import type { WorkItemSchema } from '../types'
 import { fieldIcon, kindOf } from './index'

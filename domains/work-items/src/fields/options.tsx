@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { GridOptionChoice } from '@aster/grid'
 import { SearchSelect } from '@aster/ui'
 import { usePickerLabels } from '../picker-labels'

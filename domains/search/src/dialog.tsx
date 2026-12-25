@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/search'
 import {
   SearchDialog,
   SearchResults,

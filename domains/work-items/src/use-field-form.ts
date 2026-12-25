@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
 import { changedValues, kindOf } from './fields'
 import type { WorkItemField, WorkItemValue } from './types'

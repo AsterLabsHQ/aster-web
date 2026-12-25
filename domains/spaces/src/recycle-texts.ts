@@ -1,4 +1,4 @@
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/spaces'
 import type { RecycleRefusal } from './data/recycle-bin'
 
 type Translate = ReturnType<typeof useMessages>

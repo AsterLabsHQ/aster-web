@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { NodeFlow } from '@aster/node-flow'
 import {
   Field,

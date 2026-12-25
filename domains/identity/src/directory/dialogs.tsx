@@ -1,4 +1,5 @@
-import { currentDay, useMessages, useMomentTexts } from '@aster/i18n'
+import { currentDay, useMomentTexts } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/identity'
 import { useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
   CopyField,

@@ -173,6 +173,10 @@
     ]
   },
   "domains/alpha/src/index.tsx": {
+    "ARCH-DEEP import {useMessages} from \"@aster/i18n/alpha\"": [
+      "^import {useMessages} from \"@aster/i18n/beta\"",
+      "^import {useMessages} from \"@aster/i18n/stories\""
+    ],
     "ARCH-EDGE import type { ButtonProps } from \"@aster/ui\"": "^import type { Client } from \"@aster/transport\"",
     "ARCH-HEAVY import type {BoardProps} from \"@aster/board\"": "^import \"@aster/board\"",
     "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [
@@ -771,5 +775,11 @@
       "export function TextList({start}){return ^<ol start={99}/>}",
       "export function Other({start}){return ^<ol start={start}/>}"
     ]
+  },
+  "packages/i18n/src/en.ts": {
+    "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
+  },
+  "packages/i18n/src/texts/web/index.ts": {
+    "ARCH-HEAVY import type en from \"./en.json\"": "^import en from \"./en.json\""
   }
 }

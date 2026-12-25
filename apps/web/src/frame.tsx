@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import { setTitle } from '@aster/platform/browser'
 import { SpaceSidebar } from '@aster/spaces'
 import { AppRail, AppShell, IconButton, Toaster } from '@aster/ui'

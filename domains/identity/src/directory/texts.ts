@@ -1,4 +1,4 @@
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/identity'
 import type { DirectoryRefusal, TenantRole } from '../data/directory'
 import { maxNameLength, type LoginFault, type NameFault } from './login'
 

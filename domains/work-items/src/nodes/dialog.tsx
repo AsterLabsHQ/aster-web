@@ -1,4 +1,5 @@
-import { useLocale, useMessages } from '@aster/i18n'
+import { useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { FormDialog, Select, Textarea, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import type { EditorPage } from '../fields'

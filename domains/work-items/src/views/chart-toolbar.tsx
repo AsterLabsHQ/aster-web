@@ -1,4 +1,4 @@
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/work-items'
 import { timelineScales, type TimelineScale } from '@aster/timeline'
 import {
   diffDays,

@@ -153,7 +153,7 @@ const loaders = new Map([
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/search-layer.tsx', ['./search']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
-  ['packages/i18n/src/index.ts', ['./en.json', './zh-CN.json']],
+  ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
   [
     'domains/work-items/src/lazy-views.ts',
     ['./views/table-view', './views/gantt-view', './views/board-view'],
@@ -164,15 +164,15 @@ const moduleEnd = /\.[cm]?[jt]sx?$/
 // Whatever loads later stays out of every static import.
 const deferred = new Set(
   [...loaders].flatMap(([file, specs]) =>
-    // The examples show the texts of every language at once.
-    specs
-      .filter((spec) => !spec.endsWith('.json'))
-      .map((spec) =>
-        posix.join(posix.dirname(file), spec).replace(moduleEnd, ''),
-      ),
+    specs.map((spec) =>
+      posix.join(posix.dirname(file), spec).replace(moduleEnd, ''),
+    ),
   ),
 )
-const isDeferred = (path) => deferred.has(path.replace(moduleEnd, ''))
+// The examples show the texts of every language at once.
+const isDeferred = (path, file) =>
+  file !== 'packages/i18n/src/stories.ts' &&
+  deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -230,10 +230,16 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
+    // Only the file of a language brings its texts, so nobody loads another language.
+    const language = to.match(
+      /^packages\/i18n\/src\/texts\/.*\/(.+)\.json$/,
+    )?.[1]
+    if (language && !types && file !== 'packages/i18n/src/' + language + '.ts')
+      return 'ARCH-HEAVY'
     if (
       !dynamic &&
       !types &&
-      (isDeferred(to) || (owner !== 'view' && layer(to) === 'view'))
+      (isDeferred(to, file) || (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)
@@ -289,6 +295,12 @@ export function edge(file, spec, dynamic = false, types = false) {
     spec.startsWith('@tiptap/')
   )
     return 'ARCH-HEAVY'
+  // Each part of the app has its own texts, and shares some with the others.
+  if (
+    ['web', 'domain', 'view'].includes(owner) &&
+    spec === '@aster/i18n/' + file.split('/')[1]
+  )
+    return
   if (matrix[owner]?.includes(spec)) return
   if (owner !== 'storybook' && heavy.test(spec)) return 'ARCH-HEAVY'
   if (spec.startsWith('@aster/') && spec.split('/').length > 2)

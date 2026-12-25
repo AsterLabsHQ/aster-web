@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { Input } from '@aster/ui'
 import { useState } from 'react'
 

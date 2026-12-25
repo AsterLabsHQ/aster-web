@@ -1,5 +1,5 @@
 import type { GridCellCommit, GridColumn, GridOptionChoice } from '@aster/grid'
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/work-items'
 import type { IconName } from '@aster/ui/icons'
 import type { PersonChoice, ViewField } from '@aster/view-query'
 import type { ReactNode } from 'react'

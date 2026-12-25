@@ -1,5 +1,5 @@
 import type { ComposerLabels } from '@aster/editor'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 
 export function useComposerLabels(correcting: boolean): ComposerLabels {
   const t = useMessages()

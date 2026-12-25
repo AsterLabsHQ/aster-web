@@ -1,4 +1,4 @@
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/work-items'
 import type { FlowNode } from '@aster/node-flow'
 import type { NodeCardProps } from '@aster/ui'
 import type { NodeRefusal, NodeState } from './api'

@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import { reload } from '@aster/platform/browser'
 import {
   AccountMenu,

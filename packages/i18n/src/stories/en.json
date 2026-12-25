@@ -770,5 +770,10 @@
   "formDestructiveTrigger": "Move to recycle bin",
   "formDestructiveTitle": "Move Apollo to recycle bin?",
   "formDestructiveDetail": "Enter Apollo to confirm.",
-  "formDestructiveMismatch": "Enter the exact name."
+  "formDestructiveMismatch": "Enter the exact name.",
+  "gridPriority": "Priority",
+  "gridStart": "Start date",
+  "gridTags": "Labels",
+  "gridEnd": "Due date",
+  "formDescription": "Description"
 }

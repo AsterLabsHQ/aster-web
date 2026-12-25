@@ -1,5 +1,5 @@
 import type { GridOptionChoice } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import {
   Field,
   FieldList,

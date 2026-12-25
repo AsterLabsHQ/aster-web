@@ -1,5 +1,5 @@
 import type { CellContent } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { toTag, type FieldDisplay } from '../fields'
 import { toPerson, useNames } from '../people'
 

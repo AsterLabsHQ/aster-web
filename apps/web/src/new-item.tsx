@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import type { Places, Workspace } from '@aster/spaces'
 import { Button, useToast, type FormDialogProps } from '@aster/ui'
 import { useEffect, useState } from 'react'

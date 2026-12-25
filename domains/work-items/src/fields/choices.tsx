@@ -1,5 +1,5 @@
 import type { GridOptionChoice } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { SearchSelect, type Choice } from '@aster/ui'
 import { useState } from 'react'
 import { usePickerLabels } from '../picker-labels'

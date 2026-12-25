@@ -8,7 +8,7 @@ import {
   type FieldKind,
   type Translate,
 } from './kind'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 
 function choiceOf(value: WorkItemValue | undefined, t: Translate) {
   if (value?.kind !== 'flag') return
