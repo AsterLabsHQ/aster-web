@@ -70,5 +70,7 @@
   "publishProjectDefinitionDraft",
   "listProjectDefinitionReleases",
   "getProjectDefinitionRelease",
-  "restoreProjectDefinitionDraft"
+  "restoreProjectDefinitionDraft",
+  "getProjectConfiguration",
+  "publishProjectConfiguration"
 ]

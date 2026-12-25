@@ -1,4 +1,4 @@
-import { moduleIcon } from '@aster/spaces'
+import { EntryIcon } from '@aster/ui'
 import { RecordLinks } from '@aster/work-items/links'
 import { useState } from 'react'
 import { openLinks } from './server/links'
@@ -24,7 +24,9 @@ export function LinksPart({
       types={types}
       relations={relations}
       readOnly={role === 'viewer'}
-      mark={(id) => moduleIcon(modules.find((one) => one.typeId === id)?.icon)}
+      mark={(id) => (
+        <EntryIcon icon={modules.find((one) => one.typeId === id)?.icon} />
+      )}
       linkToItem={(id) => places.links.record(project.spaceId, project.id, id)}
     />
   )

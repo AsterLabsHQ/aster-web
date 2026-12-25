@@ -1,4 +1,3 @@
-export { moduleIcon } from './module-icon'
 export {
   ProjectGate,
   ProjectPage,

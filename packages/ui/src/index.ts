@@ -142,6 +142,12 @@ export {
   type ReorderLabels,
   type ReorderListProps,
 } from './reorder-list'
+export {
+  OrderedList,
+  type OrderedListProps,
+  type OrderedRow,
+} from './ordered-list'
+export { EntryIcon, entryIconName, type EntryIconKey } from './entry-icon'
 export { SearchField, type SearchFieldProps } from './search-field'
 export {
   SearchDialog,

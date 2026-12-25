@@ -32,6 +32,15 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **The types** that use a field also show it on the pages of their items. A type that starts to use it gets it at the end of its page. One that stops loses it in all of its forms. A type that keeps the field keeps its forms as they are: somebody may have left the field out of one on purpose.
 - `fields/kinds.ts` holds everything these pages know about the kinds. Compound fields and formulas have parts that need an editor of their own, so nobody can make them here yet. They can get a new name, help text and types.
 
+## Navigation
+
+People find the items of a type through its entry. The entries are not part of the draft: a change applies to everybody at once, and the section says so.
+
+- **A new type** gets no entry by itself. Once it is published, the section lists it under the types without one. Types that only exist in the draft are named, because the server takes entries only for published ones.
+- **The version of the project** moves with every change. The app then reads the settings again, so the draft builds on the new version.
+- **The order** shows at once. If the server refuses it, the old one comes back with the reason. An entry that somebody else added meanwhile stays, at the end.
+- **Entries for some groups** keep their groups. Nothing here changes them yet.
+
 ## Adding a section
 
 A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it.
@@ -39,5 +48,5 @@ A section is a folder in `domains/project-settings/src/` and a line in `sections
 ## Verification
 
 - **Unit tests:** what counts as a change, and what happens to types and forms when a field or a type is added, changed or removed.
-- **Browser tests** of the app over a simulated server: a new field from the form to the publication, a type that is made, retired and removed, the section in the address, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
-- **Stories `UI/NoticeBar` and `UI/FormGroup`:** the parts that the page is made of.
+- **Browser tests** of the app over a simulated server: a new field from the form to the publication, a type that is made, retired and removed, the section in the address, the navigation with its order, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
+- **Stories `UI/NoticeBar`, `UI/FormGroup` and `UI/OrderedList`:** the parts that the page is made of.

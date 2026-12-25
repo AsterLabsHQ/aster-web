@@ -4,12 +4,12 @@ import { useState } from 'react'
 import type { Definition, ItemType, Refusal } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { kindOf } from '../fields/kinds'
-import { longestName } from '../limits'
+import { longestName, nameProblem } from '../limits'
 import type { PartDialogProps } from '../part-list'
 import { refusalText } from '../refusal-text'
 import type { SectionProps } from '../section-props'
 import { putType } from './edit'
-import { nameProblem, typeOf, valuesOf, type TypeValues } from './form'
+import { typeOf, valuesOf, type TypeValues } from './form'
 import { allKinds, lookOfKind } from './kinds'
 
 // Makes a new type, or changes the one that it gets.
@@ -30,7 +30,7 @@ export function TypeDialog({
   const [focus, setFocus] = useState<object>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<Refusal>()
-  const problem = nameProblem(values)
+  const problem = nameProblem(values.name)
   function change(patch: Partial<TypeValues>) {
     setValues({ ...values, ...patch })
     setRefusal(undefined)

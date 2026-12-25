@@ -5,6 +5,7 @@ import type {
   Refusal,
 } from '@aster/project-settings'
 import { HttpError } from '@aster/transport'
+import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
 import { settle, type Server } from './guard'
 
@@ -37,6 +38,12 @@ const toDraft = (draft: DraftAnswer) => ({
   projectRevision: draft.baseProjectRevision,
   definition: draft.configuration,
 })
+const toNavigation = ({
+  revision,
+  modules,
+}: Awaited<
+  ReturnType<ReturnType<typeof connectConfiguration>['readModules']>
+>) => ({ revision, entries: modules })
 // What a request builds on.
 const basis = ({ draft, projectRevision }: ProjectSettings) => ({
   revision: draft.revision,
@@ -48,6 +55,7 @@ export function openProjectSettings({
   guard,
 }: Server): ProjectSettingsApi {
   const api = connectDefinition(token)
+  const content = connectConfiguration(token)
   const settled = settle(guard, refusalOf)
   return {
     newId: newKey,
@@ -65,6 +73,14 @@ export function openProjectSettings({
           },
           draft: toDraft(draft),
         })),
+      ),
+    readNavigation: (projectId, signal) =>
+      guard(content.readModules(projectId, signal).then(toNavigation)),
+    saveNavigation: (projectId, { revision, entries }) =>
+      settled(
+        content
+          .saveModules(projectId, { revision, modules: [...entries] })
+          .then(toNavigation),
       ),
     save: (projectId, settings, configuration) =>
       settled(

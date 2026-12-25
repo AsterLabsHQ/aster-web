@@ -75,6 +75,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                                    | done   |
 | `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
 | `LoadMore`                                         | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
+| `OrderedList`                                      | Things in an order that people set by hand, each with an action and a way to remove it         | done   |
+| `EntryIcon`                                        | The symbol of an entry in the navigation of a project                                          | done   |
 | `NoticeBar`                                        | Says that something on the page waits for a decision, and offers it                            | done   |
 | `FormGroup`                                        | Controls of a form that belong together, below one label                                       | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                              | done   |

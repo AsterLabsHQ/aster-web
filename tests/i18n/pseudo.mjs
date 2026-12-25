@@ -530,6 +530,18 @@ try {
       revision: 1,
       configuration: { types: [], fields: [], forms: [] },
     },
+    '/open/v1/projects/test/configuration': {
+      revision: 1,
+      modules: [
+        {
+          id: 'story',
+          typeId: 'story',
+          name: mark('modules'),
+          hidden: true,
+          visibleGroupIds: ['leads'],
+        },
+      ],
+    },
     '/open/v1/projects/test/definition-draft': {
       revision: 1,
       baseProjectRevision: 1,
@@ -1027,6 +1039,21 @@ try {
     await check('new type')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=navigation')
+    await page
+      .getByRole('button', { name: mark('entryNew'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await check('new entry')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('optionRemove'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove an entry')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=fields')
     for (const [name, role, waitFor] of [
       ['fieldEdit', 'dialog', 'optionAdd'],

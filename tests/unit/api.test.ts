@@ -4,6 +4,7 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
 import { connectNodes } from '@aster/transport/nodes'
+import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
@@ -257,6 +258,16 @@ const configuration = {
   relations: [],
   workflows: [{ id: 'default' }],
 }
+const navigation = [
+  {
+    id: 'stories',
+    typeId: 'story',
+    name: 'Stories',
+    hidden: false,
+    // The app does not know it.
+    defaultViewId: 'main',
+  },
+]
 const definitionDraft = { revision: 0, baseProjectRevision: 4, configuration }
 const definitionPreview = {
   changes: [{ kind: 'field', id: 'goal', name: 'Goal', action: 'added' }],
@@ -325,6 +336,11 @@ const answers = new Map<string, unknown>([
   ['createLink', link],
   ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
   ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
+  ['getProjectConfiguration', { revision: 4, modules: navigation, types: [] }],
+  [
+    'publishProjectConfiguration',
+    { revision: 5, modules: navigation, types: [] },
+  ],
   ['getProjectDefinitionDraft', { ...definitionDraft, projectId: 'apollo' }],
   ['saveProjectDefinitionDraft', { ...definitionDraft, revision: 1 }],
   ['restoreProjectDefinitionDraft', { ...definitionDraft, revision: 2 }],
@@ -484,6 +500,7 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectNodes(token),
+    ...connectConfiguration(token),
     ...connectDefinition(token),
     ...connectMembers(token),
     ...connectPeople(token),
@@ -783,6 +800,16 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.saveDraft('apollo', definitionDraft)).toEqual({
     ...definitionDraft,
     revision: 1,
+  })
+  expect(await api.readModules('apollo', signal)).toEqual({
+    revision: 4,
+    modules: navigation,
+  })
+  expect(
+    await api.saveModules('apollo', { revision: 4, modules: navigation }),
+  ).toEqual({
+    revision: 5,
+    modules: navigation,
   })
   const revisions = { revision: 1, baseProjectRevision: 4 }
   expect(await api.restoreDraft('apollo', 3, revisions)).toEqual({

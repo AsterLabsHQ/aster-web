@@ -116,6 +116,7 @@ const privateProps = new Map([
 ])
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
+  ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
   [
     'packages/ui/src/calendar-day.tsx',
@@ -160,6 +161,10 @@ const closedProps = new Map([
   ['domains/project-settings/src/fields/options.tsx', { 'Input.size': ['md'] }],
   [
     'domains/project-settings/src/part-list.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/project-settings/src/navigation/section.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
   [

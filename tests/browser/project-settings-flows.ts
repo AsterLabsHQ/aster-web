@@ -57,6 +57,15 @@ const start: Configuration = {
   ],
 }
 
+const stories = {
+  id: 'stories',
+  typeId: 'story',
+  name: 'Stories',
+  hidden: false,
+  // The app does not know it.
+  defaultViewId: 'main',
+}
+
 // Keeps the configuration of one project in the way of the server.
 async function serveDefinition(page: Page) {
   const root = '/open/v1/projects/apollo/'
@@ -70,6 +79,7 @@ async function serveDefinition(page: Page) {
     issues: [] as Bag[],
     hash: 'first-look',
     restored: 0,
+    modules: [stories] as Bag[],
   }
   const draft = () => ({
     projectId: 'apollo',
@@ -98,6 +108,24 @@ async function serveDefinition(page: Page) {
       },
     }),
   )
+  await page.route(root + 'configuration', async (route) => {
+    const request = route.request()
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON() as {
+        revision: number
+        modules: Bag[]
+      }
+      if (body.revision !== state.project) {
+        await route.fulfill(conflict('stale_config_revision'))
+        return
+      }
+      state.project += 1
+      state.modules = body.modules
+    }
+    await route.fulfill({
+      json: { revision: state.project, modules: state.modules, types: [] },
+    })
+  })
   await page.route(root + 'definition-releases?*', (route) =>
     route.fulfill({ json: { items: [summary()] } }),
   )
@@ -377,6 +405,74 @@ async function kinds(page: Page) {
   ).toContainText('Remove that entry first')
 }
 
+async function navigation(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await page.getByRole('tab', { name: 'Navigation' }).click()
+  const entries = page.getByRole('region', { name: 'Entries' })
+  await expect(entries).toContainText('Stories')
+  const names = () => state.modules.map(({ name }) => name)
+
+  // People do not find the items of this type yet.
+  await button(page, 'Add an entry for “Task”').click()
+  const dialog = page.getByRole('dialog')
+  const name = dialog.getByRole('textbox', { name: 'Name' })
+  await expect(name).toHaveValue('Task')
+  await name.fill('Tasks')
+  await choose(page, 'Symbol', 'Board')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  // The button that opened the dialog is gone.
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page.getByText('Types without an entry')).toHaveCount(0)
+  expect(state.modules).toEqual([
+    stories,
+    {
+      id: state.modules[1]?.id,
+      name: 'Tasks',
+      typeId: 'task',
+      icon: 'board',
+      hidden: false,
+    },
+  ])
+
+  // What the section does not know stays when an entry changes or moves.
+  await button(page, 'Edit “Stories”').click()
+  await dialog.getByRole('switch', { name: 'Shown' }).click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(entries).toContainText('Hidden')
+  await entries.getByRole('button', { name: 'Move Stories' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(names).toEqual(['Tasks', 'Stories'])
+  expect(state.modules[1]).toEqual({ ...stories, icon: 'layers', hidden: true })
+
+  // Somebody else changed the project. The order comes back with the reason.
+  const move = entries.getByRole('button', { name: 'Move Tasks' })
+  await expect(move).toBeEnabled()
+  state.project += 1
+  await move.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(entries.getByRole('alert')).toContainText('Somebody else')
+  expect(names()).toEqual(['Tasks', 'Stories'])
+
+  await button(page, 'Remove “Tasks”').click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(entries).not.toContainText('Tasks')
+  await expect(page.getByText('Types without an entry')).toBeVisible()
+
+  // The draft builds on the new version of the project, so nothing is outdated.
+  await page.getByRole('tab', { name: 'Types' }).click()
+  await button(page, 'New type').click()
+  await name.fill('Bug')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Navigation' }).click()
+  await expect(
+    page.getByText('Publish first, then you can add an entry: Bug'),
+  ).toBeVisible()
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -390,6 +486,7 @@ async function closed(page: Page) {
 export const projectSettingsFlows = [
   ['an administrator adds a field and publishes it', 'admin', publish],
   ['an administrator adds, retires and removes types', 'admin', kinds],
+  ['an administrator orders the navigation of a project', 'admin', navigation],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],
 ] as const
