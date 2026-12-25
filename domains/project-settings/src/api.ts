@@ -48,6 +48,15 @@ export type ItemType = {
   readonly defaultWorkflowId?: string
 }
 
+// Who somebody is for an item, such as its owner. What they may do there depends on it.
+export type Role = {
+  readonly id: string
+  readonly key: string
+  readonly name: string
+  // Several people can have it for the same item.
+  readonly multiple?: boolean
+}
+
 // How far an item is, whatever the project calls the status.
 export type Stage = 'todo' | 'in_progress' | 'done'
 export type Status = {
@@ -85,6 +94,8 @@ export type Form = {
   readonly typeId: string
   // `detail` is the form of the page of an item.
   readonly context: string
+  // A new item needs somebody for each of them.
+  readonly requiredRoleIds?: readonly string[]
   readonly fields: readonly { readonly fieldId: string }[]
   readonly detailLayout?: { readonly tabs: readonly FormTab[] }
 }
@@ -95,8 +106,12 @@ export type Definition = {
   readonly fields: readonly Field[]
   readonly types: readonly ItemType[]
   readonly forms: readonly Form[]
+  readonly roles: readonly Role[]
   readonly workflows: readonly Workflow[]
 }
+
+// A change that also works for a newer definition than the person saw.
+export type Edit = (definition: Definition) => Definition
 
 export type Draft = {
   // 0: nobody has changed anything yet.

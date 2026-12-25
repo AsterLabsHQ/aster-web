@@ -86,7 +86,7 @@ const layout: z.ZodMiniType<{
   ),
 })
 const form: z.ZodMiniType<
-  Pick<Schemas['ProjectForm'], 'id' | 'typeId'> & {
+  Pick<Schemas['ProjectForm'], 'id' | 'typeId' | 'requiredRoleIds'> & {
     context: string
     fields: Pick<Schemas['ProjectForm']['fields'][number], 'fieldId'>[]
     detailLayout?: z.output<typeof layout>
@@ -95,8 +95,18 @@ const form: z.ZodMiniType<
   id,
   typeId: id,
   context: z.string(),
+  requiredRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
   fields: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
   detailLayout: z.exactOptional(layout),
+})
+type RoleSchema = Schemas['ProjectRoleDefinition']
+const role: z.ZodMiniType<
+  Omit<RoleSchema, 'multiple'> & Partial<Pick<RoleSchema, 'multiple'>>
+> = z.looseObject({
+  id,
+  key: id,
+  name,
+  multiple: z.exactOptional(z.boolean()),
 })
 type WorkflowSchema = Schemas['ProjectWorkflow']
 type StatusSchema = WorkflowSchema['statuses'][number]
@@ -131,6 +141,7 @@ const configuration = z.looseObject({
   types: z.array(itemType).check(z.maxLength(80)),
   fields: z.array(field).check(z.maxLength(320)),
   forms: z.array(form).check(z.maxLength(240)),
+  roles: z.array(role),
   workflows: z.array(workflow),
 })
 const draftRevision = z.int().check(z.nonnegative())

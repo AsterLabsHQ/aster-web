@@ -64,15 +64,14 @@ export function withFree(values: WorkflowValues, free: boolean) {
 export const movesOf = ({ statuses, moves, free }: WorkflowValues) =>
   free ? freeMoves(statuses, moves) : moves
 
-export type WorkflowProblem = 'name' | 'status' | 'unreachable' | 'moves'
+export type WorkflowProblem = 'status' | 'unreachable' | 'moves'
 
 export function problemsOf(
   values: WorkflowValues,
 ): ReadonlySet<WorkflowProblem> {
-  const { name, statuses, initialId } = values
+  const { statuses, initialId } = values
   const moves = movesOf(values)
   const problems = new Set<WorkflowProblem>()
-  if (nameProblem(name)) problems.add('name')
   if (statuses.some((status) => nameProblem(status.name)))
     problems.add('status')
   if (moves.length > mostMoves) problems.add('moves')

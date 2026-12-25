@@ -1,6 +1,6 @@
 import type { Definition, Field, FieldKindName, Option } from '../api'
 import { usersOf } from '../bindings'
-import { longestName, nameProblem } from '../limits'
+import { longestName } from '../limits'
 import { keyOf } from '../new-key'
 import { kindOf } from './kinds'
 
@@ -39,16 +39,14 @@ export function valuesOf(
   }
 }
 
-export type FieldProblem = 'name' | 'options' | 'optionLong' | 'help'
+export type FieldProblem = 'options' | 'optionLong' | 'help'
 
 export function problemsOf({
-  name,
   kind,
   options,
   helpText,
 }: FieldValues): ReadonlySet<FieldProblem> {
   const problems = new Set<FieldProblem>()
-  if (nameProblem(name)) problems.add('name')
   if (helpText.trim().length > longestHelp) problems.add('help')
   if (kindOf(kind).options === true) {
     const labels = options.map(({ label }) => label.trim())

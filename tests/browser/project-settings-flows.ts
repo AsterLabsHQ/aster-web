@@ -43,7 +43,7 @@ const start: Configuration = {
     { id: 'size', key: 'size', name: 'Size', kind: 'number', unit: 'points' },
     { id: 'sum', key: 'sum', name: 'Total', kind: 'formula', formula: {} },
   ],
-  roles: [{ id: 'owner', name: 'Owner' }],
+  roles: [{ id: 'owner', key: 'owner', name: 'Owner' }],
   relations: [],
   workflows: [
     {
@@ -561,6 +561,49 @@ async function workflows(page: Page) {
   expect(state.draft.types[0]).toMatchObject({ workflowIds: [] })
 }
 
+async function roles(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await page.getByRole('tab', { name: 'Roles' }).click()
+  const line = row(page, 'Owner', 'Roles')
+  await expect(line).toContainText('One person')
+  await expect(line).toContainText('Used by Story')
+
+  await button(page, 'New role').click()
+  const dialog = page.getByRole('dialog', { name: 'New role' })
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Enter a name')
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Reviewer')
+  await choose(page, 'Used by', 'Story')
+  await page.keyboard.press('Escape')
+  await dialog.getByRole('switch', { name: 'Several people' }).click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New role')).toBeFocused()
+  const added = row(page, 'Reviewer', 'Roles')
+  await expect(added).toContainText('Several people · New')
+  expect(state.draft.types[0]).toMatchObject({
+    roleIds: ['owner', expect.any(String)],
+  })
+
+  // Rights still name the role that goes, so publishing says what to change first.
+  await button(page, 'More for “Owner”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(line).toHaveCount(0)
+  state.issues = [
+    {
+      code: 'invalid_project_transition_role',
+      message: '',
+      location: { name: 'Default' },
+    },
+  ]
+  await button(page, 'Review and publish').click()
+  const review = page.getByRole('dialog', { name: 'Publish changes' })
+  await expect(review).toContainText('A move is meant for a role')
+  await expect(button(review, 'Publish')).toBeDisabled()
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -579,6 +622,7 @@ export const projectSettingsFlows = [
     'admin',
     workflows,
   ],
+  ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],

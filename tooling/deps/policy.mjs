@@ -162,7 +162,7 @@ const loaders = new Map([
   ['apps/web/src/search-layer.tsx', ['./search']],
   [
     'domains/project-settings/src/sections.ts',
-    ['./navigation/section', './workflows/section'],
+    ['./navigation/section', './roles/section', './workflows/section'],
   ],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   [

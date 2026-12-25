@@ -38,6 +38,7 @@ const plain = { key: 'type', roleIds: [], workflowIds: [] }
 const goal = field('goal')
 const size = field('size', { kind: 'number' })
 const definition: Definition = {
+  roles: [],
   workflows: [],
   fields: [goal, size],
   types: [
@@ -198,18 +199,17 @@ it('keeps what the form does not show when a field changes', () => {
 
 it('says what is missing in a field', () => {
   const values = valuesOf(definition, undefined, newId)
-  expect([...problemsOf(values)]).toEqual(['name'])
+  expect([...problemsOf(values)]).toEqual([])
   const choice = { ...values, name: 'Risk', kind: 'select' as const }
   expect([...problemsOf(choice)]).toEqual(['options'])
   const long = 'x'.repeat(121)
   expect([
     ...problemsOf({
       ...choice,
-      name: long,
       helpText: 'x'.repeat(501),
       options: [{ id: 'low', label: long }],
     }),
-  ]).toEqual(['name', 'help', 'optionLong'])
+  ]).toEqual(['help', 'optionLong'])
 })
 
 it('makes a type with fields that others use as well', () => {
