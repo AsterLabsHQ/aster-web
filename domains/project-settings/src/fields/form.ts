@@ -1,6 +1,6 @@
 import type { Definition, Field, FieldKindName, Option } from '../api'
+import { usersOf } from '../bindings'
 import { kindOf } from './kinds'
-import { usersOf } from './edit'
 
 // What a person enters about a field.
 export type FieldValues = {

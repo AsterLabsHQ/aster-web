@@ -1,4 +1,5 @@
 {
+  "sections": "Sections of the settings",
   "fields": "Fields",
   "fieldNew": "New field",
   "fieldEdit": "Edit “{{name}}”",

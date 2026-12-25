@@ -5,10 +5,10 @@ import {
   isChanged,
   same,
 } from '../../domains/project-settings/src/changes'
+import { usersOf } from '../../domains/project-settings/src/bindings'
 import {
   dropField,
   putField,
-  usersOf,
 } from '../../domains/project-settings/src/fields/edit'
 import {
   fieldOf,

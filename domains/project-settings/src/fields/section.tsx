@@ -11,12 +11,13 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
-import type { Field, ProjectSettings, Refusal } from '../api'
+import type { Field, Refusal } from '../api'
 import { changesOf } from '../changes'
 import { refusalText } from '../refusal-text'
-import type { SettingsActions } from '../use-settings'
+import type { SectionProps } from '../section-props'
 import { FieldDialog } from './dialog'
-import { dropField, usersOf } from './edit'
+import { dropField } from './edit'
+import { usersOf } from '../bindings'
 import { kindOf } from './kinds'
 
 type Opened = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
@@ -25,14 +26,10 @@ type Opened = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
 
 // The fields of a project. Several types can use the same one.
 export function FieldsSection({
+  api: { newId },
   settings: { published, draft },
   save,
-  newId,
-}: {
-  readonly settings: ProjectSettings
-  readonly save: SettingsActions['save']
-  readonly newId: () => string
-}) {
+}: SectionProps) {
   const t = useMessages()
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<Opened>()
