@@ -46,6 +46,21 @@ export function LaneSidebar({
   readonly lane: Chart['measures']['lane']
   readonly canvasRef: Ref<HTMLDivElement>
 }) {
+  function renderLane({ index, start }: WindowItem) {
+    const row = rows.get(index)
+    const layout = row?.kind === 'lane' ? row : undefined
+    return (
+      <LaneHeader
+        key={index}
+        index={index}
+        start={start}
+        layout={layout}
+        active={index === activeRow}
+        height={layout?.height ?? laneRowHeight(1, lane)}
+        laneStatSeparator={chart.laneStatSeparator}
+      />
+    )
+  }
   return (
     <TimelineLaneSidebar
       headerLabel={chart.laneHeaderLabel}
@@ -56,21 +71,7 @@ export function LaneSidebar({
       )}
       canvasRef={canvasRef}
     >
-      {items.map(({ index, start }) => {
-        const row = rows.get(index)
-        const layout = row?.kind === 'lane' ? row : undefined
-        return (
-          <LaneHeader
-            key={index}
-            index={index}
-            start={start}
-            layout={layout}
-            active={index === activeRow}
-            height={layout?.height ?? laneRowHeight(1, lane)}
-            laneStatSeparator={chart.laneStatSeparator}
-          />
-        )
-      })}
+      {items.map(renderLane)}
     </TimelineLaneSidebar>
   )
 }
