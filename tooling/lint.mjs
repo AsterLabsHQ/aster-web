@@ -44,8 +44,13 @@ try {
     assert(removed > 0, id)
     writeFileSync(file, bad)
   }
+  // A file of 800 lines is fine, and one more is too many.
+  const line = 'export {}\n'
+  writeFileSync(dir + '/good-long.ts', line.repeat(800))
+  writeFileSync(dir + '/bad-long.ts', line.repeat(801))
+  expected.push([dir + '/bad-long.ts', 'eslint(max-lines)', 801, 10])
   const probe = JSON.parse(pnpm([...flags, dir], { fail: true }))
-  assert.equal(probe.number_of_files, pairs.length * 2)
+  assert.equal(probe.number_of_files, pairs.length * 2 + 2)
   const actual = probe.diagnostics.map(
     ({ filename, code, labels: [{ span }] }) => [
       filename.replaceAll('\\', '/'),

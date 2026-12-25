@@ -326,11 +326,33 @@
       }
     },
     {
+      "files": [
+        "apps/web/src/**",
+        "domains/*/src/**",
+        "packages/*/src/**",
+        "tests/lint/check-*/**"
+      ],
+      "env": null,
+      "globals": null,
+      "plugins": null,
+      "rules": {
+        "max-lines": [
+          "deny",
+          {
+            "max": 800,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/transport/src/contract.ts"],
       "env": null,
       "globals": null,
       "plugins": null,
       "rules": {
+        "max-lines": "allow",
         "typescript/no-redundant-type-constituents": "allow"
       }
     }

@@ -49,6 +49,7 @@ The shell knows every page, menu entry and tab from one list each. Extend the li
 - **A page** takes one prop, `place`: what its address names, such as `{ spaceId, projectId }`. Its type comes from the address. It takes the calls, the links and the member from `useFrame()`. Another address starts the page anew.
 - **A domain** never names a page of another domain. When it leads to one, the shell passes the link.
 - `frame.tsx` only puts the parts around the page together. Nothing about a single page belongs there.
+- **A file** has one concern and at most 800 lines of code, which `pnpm run lint` checks. Split a longer one by what its parts do: state in a hook, the drawing in components, and calculations in plain functions.
 
 ## Reads, writes and identity
 
