@@ -347,6 +347,15 @@
       }
     },
     {
+      "files": ["packages/tokens/src/reference.ts"],
+      "env": null,
+      "globals": null,
+      "plugins": null,
+      "rules": {
+        "max-lines": "allow"
+      }
+    },
+    {
       "files": ["packages/transport/src/contract.ts"],
       "env": null,
       "globals": null,

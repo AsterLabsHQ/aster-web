@@ -188,6 +188,10 @@
       }
     },
     {
+      "files": ["packages/tokens/src/reference.ts"],
+      "rules": { "eslint/max-lines": "off" }
+    },
+    {
       "files": ["packages/transport/src/contract.ts"],
       "rules": {
         "eslint/max-lines": "off",
