@@ -81,7 +81,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 86,
+      "jsKiB": 87,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [

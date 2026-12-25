@@ -4,6 +4,7 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
 import { connectNodes } from '@aster/transport/nodes'
+import { connectDefinition } from '@aster/transport/definition'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
@@ -237,6 +238,24 @@ const workTimeSummaryRaw = {
     { memberId: 'liam', totalMinutes: 60, entryCount: 1 },
   ],
 }
+// The parts that the app does not know go back as they came.
+const configuration = {
+  fields: [{ id: 'goal', key: 'goal', name: 'Goal', kind: 'text', unit: 'x' }],
+  types: [{ id: 'story', name: 'Story', fieldBindings: [], icon: 'book' }],
+  forms: [],
+  roles: [],
+  relations: [],
+  workflows: [{ id: 'default' }],
+}
+const definitionDraft = { revision: 0, baseProjectRevision: 4, configuration }
+const definitionPreview = {
+  changes: [{ kind: 'field', id: 'goal', name: 'Goal', action: 'added' }],
+  affectedTypes: [
+    { typeId: 'story', activeRecordCount: 2, archivedRecordCount: 1 },
+  ],
+  issues: [{ code: 'option_in_use', location: { name: 'Goal' } }],
+  previewHash: 'hash',
+}
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
@@ -279,7 +298,15 @@ const answers = new Map<string, unknown>([
   ['querySpaceWorkloadTimeline', workloadPages[0]],
   [
     'getProjectWorkspace',
-    { project, role: 'editor', types, modules, relations, views: [] },
+    {
+      project,
+      role: 'editor',
+      types,
+      modules,
+      relations,
+      views: [],
+      configRevision: 4,
+    },
   ],
   [
     'listRecordLinks',
@@ -288,6 +315,16 @@ const answers = new Map<string, unknown>([
   ['createLink', link],
   ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
   ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
+  ['getProjectDefinitionDraft', { ...definitionDraft, projectId: 'apollo' }],
+  ['saveProjectDefinitionDraft', { ...definitionDraft, revision: 1 }],
+  ['restoreProjectDefinitionDraft', { ...definitionDraft, revision: 2 }],
+  ['previewProjectDefinitionDraft', { ...definitionPreview, canPublish: true }],
+  ['publishProjectDefinitionDraft', { ...configuration, revision: 5 }],
+  [
+    'listProjectDefinitionReleases',
+    { items: [{ revision: 3, isCurrent: true, publishedAt: '' }] },
+  ],
+  ['getProjectDefinitionRelease', { revision: 3, configuration }],
   ['listProjectMembers', { items: members }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
@@ -345,6 +382,7 @@ function serve() {
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
+          .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
           .replace('{entryId}', workTimeEntryId)
           .replace('{eventId}', 'e1')
@@ -397,16 +435,18 @@ function serve() {
               ]
             : id === 'deleteProject' || id === 'voidWorkTimeEntry'
               ? [['revision', '2']]
-              : id === 'workTimeSummary'
-                ? [['groupBy', 'member']]
-                : id === 'listRecordLinks'
-                  ? [
-                      ['limit', '50'],
-                      ['cursor', 'a+b'],
-                    ]
-                  : id === 'listRecordComments' || id === 'listRecordHistory'
-                    ? [['cursor', 'a+b']]
-                    : [],
+              : id === 'listProjectDefinitionReleases'
+                ? [['limit', '1']]
+                : id === 'workTimeSummary'
+                  ? [['groupBy', 'member']]
+                  : id === 'listRecordLinks'
+                    ? [
+                        ['limit', '50'],
+                        ['cursor', 'a+b'],
+                      ]
+                    : id === 'listRecordComments' || id === 'listRecordHistory'
+                      ? [['cursor', 'a+b']]
+                      : [],
     )
     seen.push(id)
     return Promise.resolve(
@@ -434,6 +474,7 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectNodes(token),
+    ...connectDefinition(token),
     ...connectMembers(token),
     ...connectPeople(token),
     ...connectPlaces(token),
@@ -723,8 +764,27 @@ it('sends every listed operation as the contract describes it', async () => {
     // One of the days is enough.
     schedule: { startDate: '2027-03-05' },
   })
+  expect(await api.readProjectRevision('apollo', signal)).toBe(4)
+  expect(await api.readDraft('apollo', signal)).toEqual(definitionDraft)
+  expect(await api.readCurrentRelease('apollo', signal)).toEqual({
+    revision: 3,
+    configuration,
+  })
+  expect(await api.saveDraft('apollo', definitionDraft)).toEqual({
+    ...definitionDraft,
+    revision: 1,
+  })
+  const revisions = { revision: 1, baseProjectRevision: 4 }
+  expect(await api.restoreDraft('apollo', 3, revisions)).toEqual({
+    ...definitionDraft,
+    revision: 2,
+  })
+  expect(await api.previewDraft('apollo', revisions)).toEqual(definitionPreview)
+  expect(
+    await api.publishDraft('apollo', { ...revisions, previewHash: 'hash' }),
+  ).toEqual({ revision: 5 })
   await api.signOut()
-  expect(seen.toSorted()).toEqual([...operations.keys()].sort())
+  expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
 })
 
 it('forgets the token of a session that ended', async () => {

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { holdsFocus } from './input-focus'
 import { FollowContext } from './nav-target'
+import { PageContext } from './page-context'
 import { PaneHandle, type ResizeHandleProps } from './resize-handle'
 import { DrawerScrim } from './scrim'
 import { useScope } from './scope'
@@ -200,7 +201,9 @@ export function AppShell(shell: AppShellProps) {
         id={pageId}
         className="flex min-w-0 flex-1 flex-col overflow-auto bg-background focus-visible:-outline-offset-2"
       >
-        {shell.children}
+        <PageContext.Provider value={main}>
+          {shell.children}
+        </PageContext.Provider>
       </main>
     </div>
   )

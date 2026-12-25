@@ -190,7 +190,7 @@ Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` u
 - `AgentQuestion` takes plain text and either a note or a controlled answer. Keep the draft until the server accepts it. While sending, set `pending`. Return an error in `answer.error`. The optional `answer.hint` describes the field and shows the shortcut beside the button. For a viewer who cannot answer, name the person who can in the state and note.
 - `AgentLog` is a controlled APG disclosure. Start with `open={false}`. Supply entries in time order and keep their ids when prepending history. The named scroll region accepts keyboard focus. Longer entries have their own disclosures. Unchanged entries skip rendering on append. Latest returns focus to the region and resumes following.
 
-For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`.
+For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`. If the button that opened a dialog is gone when it closes, the page takes the focus.
 
 See [the run contract](agent-run.md) for props and keys. UI/Agent run shows all eight states and a live example.
 

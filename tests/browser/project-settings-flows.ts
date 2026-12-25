@@ -228,6 +228,8 @@ async function publish(page: Page) {
   await button(review, 'Publish').click()
   await expect(review).toHaveCount(0)
   await expect(page.getByText('Changes published')).toBeVisible()
+  // The button that opened the dialog is gone.
+  await expect(page.getByRole('main')).toBeFocused()
   await expect(draft).toHaveCount(0)
   await expect(row(page, 'Risk')).not.toContainText('New')
   expect(state.published.fields).toHaveLength(3)
@@ -290,6 +292,7 @@ async function recover(page: Page) {
   await button(page.getByRole('alertdialog'), 'Discard').click()
   await expect(row(page, 'Size')).toHaveCount(1)
   await expect(button(page, 'Discard')).toHaveCount(0)
+  await expect(page.getByRole('main')).toBeFocused()
   expect(state.restored).toBe(1)
 }
 
