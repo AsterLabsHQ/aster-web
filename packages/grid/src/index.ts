@@ -27,6 +27,7 @@ export {
   sameIndices,
   useRect,
   useWindow,
+  type Size,
   type WindowAxis,
   type WindowItem,
   type WindowOffsets,
