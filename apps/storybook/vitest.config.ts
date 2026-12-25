@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 import tailwindcss from '@tailwindcss/vite'
-import { compiler } from './vite-compiler'
+import { reactCompiler } from '../../tooling/vite-compiler'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('.', import.meta.url))
 export default defineConfig({
@@ -17,7 +17,7 @@ export default defineConfig({
     ],
   },
   plugins: [
-    ...compiler(),
+    reactCompiler(),
     tailwindcss(),
     storybookTest({ configDir: root + '.storybook' }),
   ],

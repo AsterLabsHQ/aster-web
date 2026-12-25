@@ -66,11 +66,13 @@ type Queue = {
   answers: readonly { request: Request; result: 'accepted' | 'refused' }[]
 }
 
+function createIdentity() {
+  let id = 0
+  return () => ++id
+}
+
 function useMoves(source: BoardProps, activeId: string | undefined) {
-  const [identity] = useState(() => {
-    let id = 0
-    return () => ++id
-  })
+  const [identity] = useState(createIdentity)
   const [queue, setQueue] = useState<Queue>({ waiting: [], answers: [] })
   const [returned, setReturned] = useState<readonly Request[]>([])
   const [message, announce] = useState('')
@@ -154,6 +156,16 @@ function navigate(state: Navigation, change: Partial<Navigation>): Navigation {
   return { ...state, ...change }
 }
 
+function sameActive(a: Active | undefined, b: Active | undefined) {
+  return (
+    a?.id === b?.id &&
+    a?.index === b?.index &&
+    a?.columnId === b?.columnId &&
+    a?.laneId === b?.laneId &&
+    a?.part === b?.part
+  )
+}
+
 function Result({
   board: source,
   focused,
@@ -189,14 +201,7 @@ function Result({
   const nav = navigation(board, limits)
   const opened = nav.opened(board.opened)
   const active = nav.reconcile(cursor)
-  if (
-    cursor?.id !== active?.id ||
-    cursor?.index !== active?.index ||
-    cursor?.columnId !== active?.columnId ||
-    cursor?.laneId !== active?.laneId ||
-    cursor?.part !== active?.part
-  )
-    dispatch({ cursor: active })
+  if (!sameActive(cursor, active)) dispatch({ cursor: active })
   const current = columns.findIndex((c) => c.id === active?.columnId)
 
   const total = columns.reduce((sum, c) => sum + c.count, 0)
@@ -207,8 +212,9 @@ function Result({
     onSelectionChange,
   })
   const selected = selectedCount(selection, total) > 0
-  const scroller = useObservedRef<HTMLDivElement>()
-  const { width, height } = useRect(scroller.node)
+  const { node: scrollerNode, attach: attachScroller } =
+    useObservedRef<HTMLDivElement>()
+  const { width, height } = useRect(scrollerNode)
   const gap = useProbe()
   const laneProbe = useProbe()
   const heading = useProbe()
@@ -229,7 +235,7 @@ function Result({
     inset.width > 0 &&
     expanded.height > 0
   const { axis, view, offsets } = useWindow(
-    scroller.node,
+    scrollerNode,
     columns.length,
     current,
     (index) => layout.at(index) ?? 0,
@@ -391,7 +397,7 @@ function Result({
     session.drag,
     board,
     {
-      node: scroller.node,
+      node: scrollerNode,
       width,
       height,
       expanded: expanded.width - expanded.height,
@@ -596,7 +602,7 @@ function Result({
       }
       announcement={message}
       label={board.label}
-      ref={scroller.attach}
+      ref={attachScroller}
       trackRef={track}
       expandedRef={expanded.attach}
       collapsedRef={collapsed.attach}
@@ -629,7 +635,7 @@ function Result({
             limits={limits}
             selected={selected}
             busy={busy}
-            element={scroller.node}
+            element={scrollerNode}
             height={height}
             header={heading.height}
             laneHeader={laneProbe.height}

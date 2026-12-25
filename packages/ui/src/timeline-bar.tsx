@@ -495,6 +495,10 @@ export function TimelineBarPart({
   const linking = linkHandle !== undefined
   const outlined = active || linkRole === 'target'
   const pointerPassthrough = clustered && clusterOverlay === undefined
+  const clusterWidthRef = clusterOverlay?.widthRef
+  const clusterTriggerId = clusterOverlay?.triggerId
+  const clusterPayload = clusterOverlay?.payload
+  const clusterAccessibleName = clusterOverlay?.accessibleName
 
   return (
     <td
@@ -714,10 +718,10 @@ export function TimelineBarPart({
       )}
       {clusterOverlay !== undefined && (
         <BasePopover.Trigger
-          ref={clusterOverlay.widthRef}
+          ref={clusterWidthRef}
           handle={card.handle}
-          id={clusterOverlay.triggerId}
-          payload={clusterOverlay.payload}
+          id={clusterTriggerId}
+          payload={clusterPayload}
           openOnHover
           delay={250}
           closeDelay={100}
@@ -728,7 +732,7 @@ export function TimelineBarPart({
           onPointerDown={activateCluster}
           className="absolute top-0 left-0 block w-(--bar-width) cursor-pointer rounded-sm bg-transparent"
         >
-          <span className="sr-only">{clusterOverlay.accessibleName}</span>
+          <span className="sr-only">{clusterAccessibleName}</span>
         </BasePopover.Trigger>
       )}
     </td>

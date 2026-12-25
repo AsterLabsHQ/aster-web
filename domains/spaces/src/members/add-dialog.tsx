@@ -56,7 +56,8 @@ export function AddMembersDialog<Some extends Role>({
   async function add() {
     setPending(true)
     // One after the other: those who are in stay in, also when the next one fails.
-    for (const [index, { id, label }] of people.entries()) {
+    for (const entry of people.entries()) {
+      const [index, { id, label }] = entry
       if (!isOnScreen()) return
       const result = await group.api.set(group.id, id, role)
       if (typeof result === 'string') {

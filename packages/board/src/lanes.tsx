@@ -148,7 +148,7 @@ function cellNodes() {
     more: (node: HTMLDivElement | null) => {
       more = node
     },
-    items(top: number, size: number) {
+    items: (top: number, size: number) => {
       const rows = []
       for (let index = 0; index < size; index++) {
         const node = cards.get(index)
@@ -183,6 +183,16 @@ function isMore(current: Active | undefined) {
 function isHeader(active: Active | undefined, lane: BoardLane) {
   return active?.laneId === lane.id && active.part === 'lane'
 }
+function createContainer() {
+  let currentNode: HTMLDivElement | null = null
+  return {
+    attach: (node: HTMLDivElement | null) => {
+      currentNode = node
+    },
+    get: () => currentNode,
+  }
+}
+
 function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
   const layout = useContext(cells)
   if (!layout) throw Error('BOARD_LANE_REQUIRED')
@@ -214,20 +224,14 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
   const current = active && sameList(active, list) ? active : undefined
   const index = current?.index ?? -1
   const prefix = useId()
-  const [nodes] = useState(cellNodes)
-  const [container] = useState(() => {
-    let currentNode: HTMLDivElement | null = null
-    return {
-      attach: (node: HTMLDivElement | null) => {
-        currentNode = node
-      },
-      get: () => currentNode,
-    }
-  })
+  const [{ measure, finish, more: attachMore, items: readItems, button }] =
+    useState(cellNodes)
+  const [{ attach: attachContainer, get: getContainer }] =
+    useState(createContainer)
   useLayoutEffect(() => {
-    const node = container.get()
+    const node = getContainer()
     if (!node || column.collapsed || !element) return
-    const items = () => nodes.items(corner(node).y, size)
+    const items = () => readItems(corner(node).y, size)
     const midpoint = (i: number) => {
       const row = items().at(i)
       return row ? (row.start + row.end) / 2 : 0
@@ -235,11 +239,13 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
     const pageSize = height - header - laneHeader - padding
     const reveal = (i: number) => {
       const row = items().at(i)
-      const button = nodes.button()
+      const moreButtonNode = button()
       const top = corner(element).y + header + laneHeader
       const origin = corner(node).y - top
       const start =
-        i < 0 && button ? corner(button).y - top : origin + (row?.start ?? 0)
+        i < 0 && moreButtonNode
+          ? corner(moreButtonNode).y - top
+          : origin + (row?.start ?? 0)
       const end = i < 0 ? start + laneHeader : origin + (row?.end ?? 0)
       if (start < 0 || end > pageSize)
         session.drag.scrollY(start < 0 ? start : end - pageSize)
@@ -283,7 +289,7 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
       <BoardMore
         label={board.labels.showMore(Math.min(nextBatch, count - size))}
         active={isMore(current)}
-        ref={nodes.more}
+        ref={attachMore}
         focusRef={bind(session, focusKey(moreButton(list)))}
         returnRef={board.focusRef}
         onFocus={focusMore}
@@ -294,7 +300,7 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
   const label = [column.title, lane.title, board.labels.count(count)].join(' ')
   return (
     <BoardCell
-      ref={container.attach}
+      ref={attachContainer}
       column={cellColumn(column, count)}
       label={label}
       labels={board.labels}
@@ -320,9 +326,9 @@ function Cell({ lane, column }: { lane: BoardLane; column: BoardColumn }) {
         count={count}
         items={flowItems(size, estimate)}
         read={(i) => board.getCard(list, i)}
-        measure={nodes.measure}
+        measure={measure}
       />
-      <BoardSpace ref={nodes.finish} horizontal={false} />
+      <BoardSpace ref={finish} horizontal={false} />
     </BoardCell>
   )
 }

@@ -1418,6 +1418,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
       })
   }
 
+  const { attach: attachRoot, node: rootNode } = root
   const twoTierHeader = embeddedConfig?.twoTierHeader === true
   return (
     <GridFrame
@@ -1443,8 +1444,8 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     >
       <GridRoot
         fill={props.fill}
-        ref={root.attach}
-        rootNode={root.node}
+        ref={attachRoot}
+        rootNode={rootNode}
         embedded={embedded}
         panStrip={embeddedConfig?.horizontalStrip}
         label={props.label}

@@ -116,14 +116,21 @@ type Commands = {
   cancel: () => void
 }
 
+function* loadedRowIds<Row>(
+  rowCount: number,
+  getRow: GridProps<Row>['getRow'],
+) {
+  for (let index = 0; index < rowCount; index++) {
+    const row = getRow(index)
+    if (row?.kind === 'item') yield row.id
+  }
+}
+
 export function useRowSelection<Row>(props: GridProps<Row>) {
   const { selection, itemCount, getRow, rowCount } = props
   const [commands] = useState(createCommands)
-  function* loaded() {
-    for (let index = 0; index < rowCount; index++) {
-      const row = getRow(index)
-      if (row?.kind === 'item') yield row.id
-    }
+  function loaded() {
+    return loadedRowIds(rowCount, getRow)
   }
   const [pointer] = useState(() => {
     let anchor: ClickedRow | undefined

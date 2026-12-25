@@ -66,6 +66,9 @@ function PeriodValue({ value }: { value: ValueProps }) {
       label: labels.periods(periodKey(p)),
     }))
   }
+  function valid(text: string) {
+    return /^[1-9]\d{0,2}$/.test(text)
+  }
   function changeDays(text: string) {
     if (!period || period.kind === 'calendar') return
     setInput(text)
@@ -73,9 +76,6 @@ function PeriodValue({ value }: { value: ValueProps }) {
       ...row,
       period: { kind: period.kind, days: valid(text) ? Number(text) : 0 },
     })
-  }
-  function valid(text: string) {
-    return /^[1-9]\d{0,2}$/.test(text)
   }
   return (
     <FilterValuePair

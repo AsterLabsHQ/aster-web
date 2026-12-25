@@ -1,6 +1,6 @@
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
-import { compiler } from '../vite-compiler'
+import { reactCompiler } from '../../../tooling/vite-compiler'
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   core: { disableTelemetry: true },
@@ -14,7 +14,7 @@ const config: StorybookConfig = {
   },
   viteFinal(config) {
     config.plugins ??= []
-    config.plugins.push(...compiler(), tailwindcss())
+    config.plugins.push(reactCompiler(), tailwindcss())
     return config
   },
 }
