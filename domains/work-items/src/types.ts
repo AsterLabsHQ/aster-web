@@ -8,11 +8,12 @@ import type {
   ActivityGroup,
   ActivityFeed,
   CalendarDate,
+  FormDialogProps,
   SearchSignal,
   TypeIcon,
   WorkCalendar,
 } from '@aster/ui'
-import type { PersonChoice, ViewQuery } from '@aster/view-query'
+import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
@@ -69,6 +70,8 @@ export type WorkItem = {
   readonly title: string
   readonly status: string
   readonly values: ReadonlyMap<string, WorkItemValue>
+  // This person may not change it.
+  readonly readOnly?: boolean | undefined
 }
 
 export type WorkItemChange = {
@@ -112,6 +115,8 @@ export type WorkItemPeople = {
   ) => Promise<ReadonlyMap<string, PersonChoice>>
 }
 
+type FieldAbilities = Pick<ViewField, 'filterable' | 'sortable' | 'groupable'>
+
 export type WorkItemSchema = {
   readonly statuses: readonly WorkItemStatus[]
   // The fields of the type, in its order.
@@ -125,6 +130,10 @@ export type WorkItemSchema = {
   }
   // The other fields that a card on the board shows.
   readonly card: readonly string[]
+  // What the type is called.
+  readonly kind: string
+  // What the server can do with a field of a query. Without it, all that its kind allows.
+  readonly abilities?: ((id: string) => FieldAbilities) | undefined
   readonly people: WorkItemPeople
 }
 
@@ -233,7 +242,26 @@ export type WorkItemDetail = {
     | undefined
 }
 
-export type WorkItemView = 'table' | 'gantt' | 'board'
+// The answered items of the days that a person looks at. The caller loads them when the days change.
+export type WorkItemDays = {
+  readonly items: readonly WorkItem[]
+  readonly loading: boolean
+  readonly onRangeChange: (first: CalendarDate, last: CalendarDate) => void
+}
+
+// What a new item gets from the place where a person asked for it.
+export type WorkItemStart = Partial<BoardList> & {
+  readonly day?: CalendarDate | undefined
+}
+
+// Each one has its entry in `view-list.tsx`.
+export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
+
+// The server took some of the changes before it refused the next ones.
+type WorkItemRefusal = {
+  readonly reason: string
+  readonly saved: readonly WorkItemChange[]
+}
 
 // Everything that the page shows and changes. The caller owns the data.
 export type WorkItemsSource = {
@@ -246,18 +274,28 @@ export type WorkItemsSource = {
   readonly query: ViewQuery
   readonly onQueryChange: (query: ViewQuery) => void
   readonly busy: boolean
+  // Some rows are missing or old. The ones that came stay.
+  readonly onRetry?: (() => void) | undefined
   readonly rows: WorkItemRows
-  readonly board: WorkItemBoard
+  // Without it there is no board to show.
+  readonly board?: WorkItemBoard | undefined
+  // Without it there is no calendar to show.
+  readonly days?: WorkItemDays | undefined
   // Resolves to the reason when the server refuses. The caller restores the old values.
   readonly onChange: (
     changes: readonly WorkItemChange[],
-  ) => Promise<string | undefined>
+  ) => Promise<string | WorkItemRefusal | undefined>
   // A selection of all rows holds for the answered query. Only the server knows every item in it.
-  readonly onBulkChange: (
-    selection: GridSelection,
-    patch: WorkItemChange['patch'],
-  ) => Promise<string | undefined>
-  readonly onCreate: (list: Partial<BoardList>) => void
+  readonly onBulkChange?:
+    | ((
+        selection: GridSelection,
+        patch: WorkItemChange['patch'],
+      ) => Promise<string | undefined>)
+    | undefined
+  // `opener` gets the focus back afterwards.
+  readonly onCreate?:
+    | ((start: WorkItemStart, opener?: FormDialogProps['returnFocus']) => void)
+    | undefined
   readonly detail?: WorkItemDetail | undefined
   readonly onOpen: (id: string | undefined) => void
 }

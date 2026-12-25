@@ -1,6 +1,9 @@
 import { compareDates, type CalendarDate } from '@aster/ui'
 import type { WorkItemValue } from './types'
 
+// What the server keeps of a formatted text.
+export const maxTextBytes = 32_768
+
 export function textValue(text: string): WorkItemValue | undefined {
   return text === '' ? undefined : { kind: 'text', text }
 }

@@ -13,3 +13,4 @@ export {
   type Answer,
   type Reading,
 } from './query-scope'
+export { useSendKey } from './send-key'

@@ -118,6 +118,7 @@ export function RecordContent({
             fields: described.fields,
             roles: {},
             card: [],
+            kind: type.name,
             people,
           },
           saves,

@@ -5,19 +5,16 @@ export {
   type RecordProject,
 } from './record/drawer'
 export { RecordPage, type RecordPageProps } from './record/page'
-export {
-  PeopleSchedulePage,
-  type OpenedWork,
-  type PeopleSchedulePageProps,
-} from './people/page'
+export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
+export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
 export type {
   RecordComment,
   RecordDetail,
   RecordRefusal,
-  RecordsApi,
   RecordType,
+  RecordsApi,
 } from './record/api'
 export { useViewLabels } from './view-labels'
 export { useReorderLabels } from './reorder-labels'
@@ -28,6 +25,7 @@ export { useCalendarLabels } from './calendar-labels'
 export type {
   WorkItem,
   WorkItemBoard,
+  WorkItemStart,
   WorkItemChange,
   WorkItemComment,
   WorkItemDetail,

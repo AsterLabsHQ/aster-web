@@ -8,11 +8,12 @@ export const workItemPictures = [
   'gantt',
   'drawing',
   'board',
+  'calendar',
   'drawer',
   'bugs',
   'narrow',
 ] as const
-type Story = 'table' | 'grouped' | 'gantt' | 'board'
+type Story = 'table' | 'grouped' | 'gantt' | 'board' | 'calendar'
 
 const columns = {
   number: 1,
@@ -78,6 +79,7 @@ async function shown(page: Page, story: Story) {
     grouped: 'tr[data-index="1"]',
     gantt: '[data-timeline-bar-face]',
     board: '[data-board-card]',
+    calendar: '[data-calendar-bar]',
   }[story]
   // The view is loaded when it is shown, and a busy machine can take seconds.
   await page.locator(part).first().waitFor()
@@ -132,7 +134,7 @@ export async function workItemPicture(
   const story =
     state === 'drawing'
       ? 'gantt'
-      : state === 'gantt' || state === 'board'
+      : state === 'gantt' || state === 'board' || state === 'calendar'
         ? state
         : 'table'
   const scope = await open(page, book, story, theme, density, locale)
@@ -849,6 +851,48 @@ async function charting(page: Page, book: string) {
   await stays(before)
 }
 
+async function dating(page: Page, book: string) {
+  await begin(page, book, 'calendar')
+  const today = page.locator('[aria-current=date]')
+  const drawer = page.getByRole('dialog').filter({ hasText: 'WEB-' })
+  await page.locator('[data-calendar-bar]').first().click()
+  await expect(drawer).toBeVisible()
+  await settled(drawer)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(today).toBeFocused()
+  // A new item starts on the day where a person asked for it. February has none yet.
+  await button(page, 'Later dates').click()
+  await button(page, 'Later dates').click()
+  const month = page.getByText('February 2027', { exact: true })
+  await expect(month).toBeVisible()
+  await button(page, /^Tuesday, February 9, 2027, /).click()
+  const list = page.getByRole('dialog', { name: /February 9, 2027/ })
+  await button(list, 'New item').click()
+  await expect(drawer).toContainText('WEB-1069')
+  await expect(drawer).toContainText('2027-02-09')
+  await settled(drawer)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  // A drop saves the dates as the other views show them.
+  const bar = page.locator('[data-calendar-bar]')
+  await expect(bar).toHaveAccessibleName('Untitled, 2027-02-09, Planned')
+  const from = await box(bar)
+  const to = await box(button(page, /^Wednesday, February 17, 2027, /))
+  await page.mouse.move(from.x + 40, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 10, to.y + 60)
+  await page.mouse.move(to.x + 12, to.y + 60)
+  await page.mouse.up()
+  await expect(bar).toHaveAccessibleName('Untitled, 2027-02-17, Planned')
+  await tab(page, 'Table').click()
+  await expect(cell(page, 0, 'title')).toHaveText('Untitled')
+  await expect(cell(page, 0, 'schedule')).toContainText('2027-02-17')
+  // Its month stays while the person looks at another view.
+  await tab(page, 'Calendar').click()
+  await expect(month).toBeVisible()
+}
+
 export const workItemFlows = {
   renaming,
   refusing,
@@ -870,4 +914,5 @@ export const workItemFlows = {
   moving,
   numbers,
   failing,
+  dating,
 }

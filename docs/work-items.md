@@ -1,10 +1,10 @@
 # Work items
 
-The main page of a work item type, such as requirements or bugs: one query, shown as a table, a Gantt chart or a board, with the detail drawer beside it. `@aster/work-items` in `domains/work-items` puts the parts together. The parts have their own contracts: [the grid and the timeline](grid.md), [the board](board.md), [the view toolbar](view-query.md), [the drawer](detail-drawer.md), [the workflow](node-flow.md), [the activity](activity.md) and [the composer](editor.md).
+The main page of a work item type, such as requirements or bugs: one query, shown as a table, a Gantt chart, a board or a calendar, with the detail drawer beside it. `@aster/work-items` in `domains/work-items` puts the parts together. The parts have their own contracts: [the grid and the timeline](grid.md), [the board](board.md), [the calendar](calendar.md), [the view toolbar](view-query.md), [the drawer](detail-drawer.md), [the workflow](node-flow.md), [the activity](activity.md) and [the composer](editor.md).
 
 ## Decisions
 
-- **One query, three views.** Filter, sort, groups and search stay when a person changes the view. The table and the Gantt chart share one answer.
+- **One query, four views.** Filter, sort, groups and search stay when a person changes the view. The table and the Gantt chart share one answer.
 - **The caller owns the data.** The page knows neither the server nor a cache. It shows what it gets and reports what a person wants.
 - **An edit shows at once, a refusal says why.** The caller shows the new value while it saves, and restores the old one when the server refuses.
 - **The type decides the fields.** The page knows a title, a key and a status. All other fields come from the definition of the type, and each kind of field has one cell, one editor and one place in the filter. No code names a field.
@@ -24,18 +24,22 @@ type WorkItemsPageProps = {
 
 `source` holds everything that the page shows and changes:
 
-| Part                             | Meaning                                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                 |
-| `schema`                         | Statuses, [fields](#fields), roles and people. `done` marks the statuses that end an item.                     |
-| `view`, `onViewChange`           | The shown view                                                                                                 |
-| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                   |
-| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                       |
-| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself            |
-| `onChange(changes)`              | Saves fields of one or more items. It resolves to the reason when the server refuses, otherwise to `undefined` |
-| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                       |
-| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                            |
-| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.          |
+| Part                             | Meaning                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `locale`, `today`, `calendar`    | Language, the current day and the working days                                                                                                                                        |
+| `schema`                         | Statuses, [fields](#fields), roles, people and the name of the type. `done` marks the statuses that end an item.                                                                      |
+| `view`, `onViewChange`           | The shown view                                                                                                                                                                        |
+| `query`, `onQueryChange`, `busy` | The [query of the view](view-query.md), and whether its answer is on the way                                                                                                          |
+| `onRetry`                        | Set when some rows are missing or old after a failure. The toolbar offers another try.                                                                                                |
+| `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                                                                                              |
+| `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself                                                                                   |
+| `onChange(changes)`              | Saves fields of one or more items. It resolves to `undefined`, or to the reason when the server refuses. If the server took a part of a large change before, `saved` names that part. |
+| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                                                                                              |
+| `onCreate(start, opener)`        | Creates an item, on the board with the column and the lane, in the calendar with the day where the person pressed. The focus goes back to `opener`.                                   |
+| `days`                           | The items of the days that a person looks at in the calendar. `onRangeChange` tells the caller which days these are.                                                                  |
+| `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.                                                                                 |
+
+Without `board` the page has no board, without `days` no calendar, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
 
 An owner that `schema.people.find` does not know shows as an unknown value, not as nobody. In a group of the board, `blank` marks the items without a value.
 
@@ -69,11 +73,14 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Views
 
-The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline` and `@aster/board`. Other files use only their types. `lazy-views.ts` loads each view with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
+The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline`, `@aster/board` and `@aster/calendar`. Other files use only their types. `view-list.tsx` names each view, says which items it fits and loads it with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
 
 - **Table:** title, status, the fields of the type and the key. The title stays at the start while the table scrolls.
 - **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today. Another scale goes on around the same days. An item without dates keeps its row and has no bar. A person who may change the schedule draws its first bar there, or presses the day of the start and chooses the end. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
 - **Board:** cards with key, title, priority, the fields of `card`, owner and due date. A yes shows the name of its field, a no shows nothing. A due date in the past says by how many days, unless the item is done.
+- **Calendar:** the items on the days of a month or a week. See [the calendar](calendar.md). The page offers it for a type with a schedule when the caller passes `days`. An item with only one date stands on that day. An item without dates is not here. A new item starts on the day where a person asked for it.
+
+The Gantt chart and the calendar read and save dates through `views/schedule.ts`. What a person chose in a view, such as the scale, stays in `view-looks.ts` until the page closes. A new view with choices adds its own look there.
 
 A selection offers "Mark done", and "Assign to me" for a type with an owner. When the query changes, a selection of all rows ends and a selection of single rows stays. Leaving a view ends its selection.
 
@@ -81,7 +88,7 @@ A selection offers "Mark done", and "Assign to me" for a type with an owner. Whe
 
 - **Cells and fields** show that they are saving until the answer is there. A refused one shows the old value and the reason until the next save of the same field, in the views and in the drawer. A toast says it too, so nobody misses a refusal after closing the drawer or changing the view. A request that fails without an answer counts as refused.
 - **Undo and redo** work in the table and in the table beside the Gantt chart, for cells that the server accepted. An undo is a save like any other. Nothing happens while one of its cells or another step still waits, and a refused step can be tried again. The history lasts as long as the view is shown.
-- **Dates in the Gantt chart** are saved when a person drops the bar, draws the first one or picks the dates. They are the field with the role `schedule`.
+- **Dates in the Gantt chart and the calendar** are saved when a person drops the bar, draws the first one or picks the dates. They are the field with the role `schedule`.
 - **Moving a card** goes through `board.onMove`, which settles as accepted or refused.
 - **Bulk changes** end with a toast. After a refusal the selection stays, so the person can try again.
 
@@ -173,7 +180,6 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## Limits
 
-- The page has no state yet for an answer that failed to load, and no rights except for `readOnly` fields.
 - Attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
@@ -183,6 +189,6 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## Stories and tests
 
-- **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
+- **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
 - **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the form for a new item, and the lanes of the people.
 - **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.

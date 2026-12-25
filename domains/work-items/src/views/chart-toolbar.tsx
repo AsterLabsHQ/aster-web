@@ -11,7 +11,8 @@ import {
   StepSlider,
 } from '@aster/ui'
 import { useDateLabels, useDateTexts } from '../dates'
-import type { ChartLook, ViewContext } from '../view-props'
+import type { ChartLook, Look } from '../view-looks'
+import type { ViewContext } from '../view-props'
 import {
   chartPeriods,
   fittingScale,
@@ -126,12 +127,11 @@ export function ChartToolbar({
   locale,
   today,
   calendar,
-  chart: { scale, period, barColor },
-  onChartChange,
-}: Pick<
-  ViewContext,
-  'locale' | 'today' | 'calendar' | 'chart' | 'onChartChange'
->) {
+  look: { value, change },
+}: Pick<ViewContext, 'locale' | 'today' | 'calendar'> & {
+  readonly look: Look<ChartLook>
+}) {
+  const { scale, period, barColor } = value
   const t = useMessages()
   const display = t('chartDisplay')
   return (
@@ -146,9 +146,9 @@ export function ChartToolbar({
           days: longestPeriod.days,
           text: t('chartTooLong', { count: longestPeriod.years }),
         }}
-        onChange={onChartChange}
+        onChange={change}
       />
-      <ZoomSlider scale={scale} onChange={onChartChange} />
+      <ZoomSlider scale={scale} onChange={change} />
       <Menu
         label={display}
         trigger={{
@@ -163,7 +163,7 @@ export function ChartToolbar({
             <MenuRadioItem
               value="type"
               onSelect={() => {
-                onChartChange({ barColor: 'type' })
+                change({ barColor: 'type' })
               }}
             >
               {t('chartContentFirst')}
@@ -171,7 +171,7 @@ export function ChartToolbar({
             <MenuRadioItem
               value="status"
               onSelect={() => {
-                onChartChange({ barColor: 'status' })
+                change({ barColor: 'status' })
               }}
             >
               {t('chartColorFirst')}

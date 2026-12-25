@@ -154,7 +154,7 @@ type ViewToolbarProps = {
 ```
 
 - **One row,** 44 px high and never wrapped: Filter, Sort, Group, the chips, then the search field and `trailing` at the end.
-- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of toolbar width they show only the icon and the count, with a tooltip.
+- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Group is there only if a field can be grouped. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of toolbar width they show only the icon and the count, with a tooltip.
 - **Search** is a field of 200 px. Below 720 px it is an icon button. A press turns it into the field, which takes the room of the chips until the focus leaves it while it is empty. The text filters by title and key. The X clears it by pointer. `Escape` clears it, and a second `Escape` leaves it.
 - **Busy.** While results load, a spinner replaces the icon of the Filter button after 300 ms. Nothing moves and nothing is disabled.
 - **Keyboard.** An APG `toolbar` with one tab stop from Filter to the search field. Arrow keys, `Home` and `End` move inside it. Inside the search field they move the caret, and `ArrowLeft` at its start goes back to the control before it. `trailing` is beside the toolbar and keeps its own keys.

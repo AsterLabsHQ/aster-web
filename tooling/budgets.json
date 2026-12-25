@@ -81,10 +81,17 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 130,
+      "jsKiB": 82,
+      "owners": ["domains/work-items", "packages/editor"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/views/formatted-text.tsx": {
+      "parent": "src/create.tsx",
+      "jsKiB": 52,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
-        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
         "packages/markdown": [
           "mdast-util-from-markdown",
           "mdast-util-gfm",

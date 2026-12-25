@@ -52,6 +52,14 @@ const shell = [
   'the schedule asks for people, dates and an order',
   'the schedule goes on after a failure',
   'the schedule stays at its place after a change',
+  'a list opens at any place',
+  'a list asks for what the query says',
+  'a list saves a cell',
+  'a list changes several items together',
+  'a list opens an item beside it',
+  'a list goes on after a failure',
+  'a list makes a new item',
+  'a viewer reads a list',
   'the inbox shows what happened and opens it',
   'the inbox marks messages as read',
   'the inbox keeps what is new unread',
@@ -164,9 +172,16 @@ const textSections = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['table', 'gantt', 'drawing', 'board', 'drawer', 'bugs', 'narrow'].map(
-      (name) => 'work-items-' + name + '-' + cell,
-    ),
+    [
+      'table',
+      'gantt',
+      'drawing',
+      'board',
+      'calendar',
+      'drawer',
+      'bugs',
+      'narrow',
+    ].map((name) => 'work-items-' + name + '-' + cell),
 )
 const entry = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['start', 'refused', 'invitation', 'gone', 'narrow'].map(
@@ -298,6 +313,7 @@ const smokeProbes = [
     'moving',
     'numbers',
     'failing',
+    'dating',
   ].map((name) => 'work-items ' + name + ' @smoke'),
   ...['signing', 'refusing', 'revealing', 'inviting', 'retrying'].map(
     (name) => 'entry ' + name + ' @smoke',

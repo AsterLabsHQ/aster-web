@@ -10,9 +10,10 @@ export function useViewFields({
   fields,
   roles,
   people,
+  abilities,
 }: WorkItemSchema): readonly ViewField[] {
   const t = useMessages()
-  return [
+  const all: readonly ViewField[] = [
     {
       ...ungrouped,
       filterable: false,
@@ -51,4 +52,15 @@ export function useViewFields({
         .map((query) => ({ ...query, icon: fieldIcon(field, roles) })),
     ),
   ]
+  if (!abilities) return all
+  return all.flatMap((field) => {
+    const can = abilities(field.id)
+    const shown = {
+      ...field,
+      filterable: field.filterable && can.filterable,
+      sortable: field.sortable && can.sortable,
+      groupable: field.groupable && can.groupable,
+    }
+    return shown.filterable || shown.sortable || shown.groupable ? [shown] : []
+  })
 }

@@ -169,7 +169,7 @@ export function datesKind(type: DatesType): FieldKind {
       ]
     },
     column: {
-      width: single ? 124 : 240,
+      width: single ? 140 : 240,
       copy: (value, { dates }) => {
         const { start, end } = datesIn(value)
         if (single) return start ? formatCalendarDate(start) : ''

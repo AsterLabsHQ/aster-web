@@ -183,6 +183,7 @@
   "calendarAdd": "在{{day}}新建",
   "calendarEmpty": "这一天没有安排",
   "tabBoard": "看板",
+  "tabCalendar": "日历",
   "tabDetails": "基本信息",
   "tabActivity": "动态记录",
   "tabComments": "讨论评论",
