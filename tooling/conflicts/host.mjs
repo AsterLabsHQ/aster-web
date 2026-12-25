@@ -1516,7 +1516,7 @@ export function checkHost(files, overrides = new Map(), architecture = true) {
     if (!source) throw Error('ARCH-COVERAGE ' + file)
     const ui = file.startsWith('packages/ui/src/')
     const render =
-      /^packages\/(grid|timeline|board)\/src\//.test(file) &&
+      /^packages\/(grid|timeline|board|calendar)\/src\//.test(file) &&
       !/\.worker\.|\/workers?\//.test(file)
     const restricted = !ui && !grants[file]
     const allowed =

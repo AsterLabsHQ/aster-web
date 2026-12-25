@@ -541,7 +541,7 @@ pair(
   'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}',
   'function f(el:^HTMLInputElement){^el.select()}',
 )
-for (const owner of ['grid', 'timeline', 'board']) {
+for (const owner of ['grid', 'timeline', 'board', 'calendar']) {
   const file = 'packages/' + owner + '/src/'
   const refs = 'function f(el:HTMLElement,div:HTMLDivElement){return [el,div]}'
   for (const member of [

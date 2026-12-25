@@ -12,7 +12,12 @@ const ui = [
 ]
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
 const model = ['@aster/fields', '@aster/view-model', 'zod/mini']
-const render = ['@aster/grid', '@aster/timeline', '@aster/board']
+const render = [
+  '@aster/grid',
+  '@aster/timeline',
+  '@aster/board',
+  '@aster/calendar',
+]
 const renderer = [
   'react',
   '@aster/ui',
@@ -123,6 +128,7 @@ const matrix = {
     '@aster/tokens',
     '@aster/grid',
   ],
+  calendar: ['react', '@aster/ui', '@aster/tokens', '@aster/grid'],
   'plugin-sdk': ['zod/mini'],
   model,
   worker: model,
@@ -182,7 +188,7 @@ const exceptions = {
 const testInput =
   /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
 const heavy =
-  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline|board)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
+  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline|board|calendar)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
 
 function layer(file) {
   const [area, name] = file.split('/')

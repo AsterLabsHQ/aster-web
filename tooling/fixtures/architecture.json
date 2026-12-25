@@ -413,6 +413,17 @@
     "ARCH-DEEP import \"@aster/tokens\"": "^import \"@aster/tokens/reference\"",
     "ARCH-HEAVY import \"@aster/ui\"": "^import \"@aster/grid\""
   },
+  "packages/calendar/src/index.ts": {
+    "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/i18n\"",
+    "ARCH-DEEP import \"@aster/tokens\"": "^import \"@aster/tokens/reference\"",
+    "ARCH-EDGE import \"@aster/grid\"": [
+      "^import \"@tanstack/virtual-core\"",
+      "^import \"@aster/view-query\"",
+      "^import \"@aster/platform\""
+    ],
+    "ARCH-HEAVY import \"@aster/grid\"": "^import \"@aster/board\""
+  },
   "packages/board/src/index.ts": {
     "ARCH-EDGE import \"react\"": "^import \"react-dom\"",
     "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/i18n\"",

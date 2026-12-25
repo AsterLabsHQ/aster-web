@@ -104,7 +104,7 @@ const fontBytes = readFileSync(fontSource)
 const testing =
   /(?:^|[/.])(?:tests?|spec|__tests__|fixtures?|stories|storybook|tooling)(?:\/|\.|$)/i
 const large =
-  /(?:^|[/.])(?:grid|timeline|board|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i
+  /(?:^|[/.])(?:grid|timeline|board|packages\/calendar|designers?|date|tree|media|workers?|echarts|@tiptap|yjs|elkjs|@xyflow|@fullcalendar|hls\.js|konva|react-aria-components)(?:\/|\.|$)/i
 function checkModule(id, key, location, { allowed, owners, heavy }) {
   if (virtual.has(id)) return
   assert(

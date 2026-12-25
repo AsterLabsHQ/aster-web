@@ -22,6 +22,7 @@ Use this skill to build or change anything a user sees in aster-web.
 - Use `Switch` for a setting that applies at once, `Checkbox` for a choice that is saved with a form, `RadioGroup` for two to five choices that people compare, and `Breadcrumb` for a path.
 - Filter, sort, group and search of a list, table, Gantt chart or board come from `ViewToolbar` in `@aster/view-query`. Read `docs/view-query.md` first. Do not build another filter row. Use `ReorderList` wherever people order rows by hand, and `SearchField` for a search outside the toolbar.
 - Cards in columns come from `Board` in `@aster/board`. Read `docs/board.md` first. A card has no buttons of its own: the detail drawer edits.
+- Items on days come from `Calendar` in `@aster/calendar`. Read `docs/calendar.md` first. The Gantt chart is for plans and dependencies.
 - Use `NodeFlow` from `@aster/node-flow` for one item's workflow. Put actions in `NodeCard` and confirmations in `NodeOwners`. See `docs/node-flow.md`.
 - Use `AgentRunPanel` with `AgentPlan`, `AgentQuestion` and `AgentLog` for one run of an agent. See `docs/agent-run.md`.
 - Use `ActivityFeed` for a work item's comments, changes and change groups at the end of a drawer. See `docs/activity.md`.

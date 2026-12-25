@@ -1,7 +1,8 @@
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Fragment, type PointerEvent, type Ref } from 'react'
-import { addDays, compareDates, type CalendarDate } from './calendar'
-import { calendarName, dayState, monthWeeks } from './calendar-grid'
+import { compareDates, type CalendarDate } from './calendar'
+import { dayState, monthWeeks } from './calendar-grid'
+import { dayNames, monthName, weekdayNames } from './calendar-names'
 import { cn } from './cn'
 import type { DateRangeLabels, DateRangePickerProps } from './date-range-types'
 
@@ -34,31 +35,6 @@ export function focusButton(event: PointerEvent<HTMLElement>) {
 
 export function same(a: CalendarDate, b: CalendarDate) {
   return compareDates(a, b) === 0
-}
-
-function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: 'UTC',
-    calendar: 'gregory',
-  })
-}
-
-export function monthName(locale: string, date: CalendarDate) {
-  return calendarName(
-    formatter(locale, { year: 'numeric', month: 'long' }),
-    date,
-  )
-}
-
-function weekdayNames(locale: string, first: 0 | 1) {
-  const short = formatter(locale, { weekday: 'short' })
-  const long = formatter(locale, { weekday: 'long' })
-  const sunday = { year: 2024, month: 1, day: 7 }
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = addDays(sunday, index + first)
-    return { name: calendarName(long, date), text: calendarName(short, date) }
-  })
 }
 
 function accessibleName(
@@ -99,7 +75,7 @@ export function DateRangeDays({
   onChoose,
 }: DateRangeDaysProps) {
   const { start, end } = range
-  const full = formatter(locale, { dateStyle: 'full' })
+  const nameOf = dayNames(locale)
   function leave() {
     onHover(undefined)
   }
@@ -126,7 +102,7 @@ export function DateRangeDays({
         compareDates(from, to) <= 0)
     const fill = previewing ? 'bg-muted-hover' : 'bg-selected'
     const name = accessibleName(
-      calendarName(full, date),
+      nameOf(date),
       labels,
       isStart && !single,
       isEnd,

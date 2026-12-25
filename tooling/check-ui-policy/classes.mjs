@@ -8,8 +8,9 @@ import {
   utilityRule,
 } from './values.mjs'
 
-// Nothing moves in the parts of the table, the board and the chart, except in these.
-const dataSurface = /^packages\/ui\/src\/(?:board|grid|timeline)-[a-z-]+\.tsx$/
+// Nothing moves in the parts of the table, the board, the chart and the calendar, except in these.
+const dataSurface =
+  /^packages\/ui\/src\/(?:board|calendar|grid|timeline)-[a-z-]+\.tsx$/
 const dataSurfaceMotion = new Map([
   ['packages/ui/src/board-move-menu.tsx', new Set(['MoveMenu'])],
   ['packages/ui/src/board-return.tsx', new Set(['BoardReturn'])],
