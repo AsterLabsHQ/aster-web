@@ -14,6 +14,7 @@ export function useCalendarLabels(today: CalendarDate): CalendarLabels {
     more: (count) => t('calendarMore', { count }),
     add: (day) => t('calendarAdd', { day }),
     addHere: t('itemsNew'),
+    join: (first, second) => t('calendarJoined', { first, second }),
     itemCount: (count) => t('gridItems', { count }),
     emptyDay: t('calendarEmpty'),
     dates: (start, end) =>

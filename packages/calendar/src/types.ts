@@ -27,6 +27,8 @@ export type CalendarLabels = {
   readonly add: (day: string) => string
   // In the list of a day, which says the day already.
   readonly addHere: string
+  // Puts two parts of a spoken name together.
+  readonly join: (first: string, second: string) => string
   readonly itemCount: (count: number) => string
   readonly emptyDay: string
   readonly dates: (start: CalendarDate, end: CalendarDate) => string

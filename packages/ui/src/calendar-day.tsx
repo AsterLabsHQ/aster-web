@@ -42,6 +42,10 @@ const number = cva(
 
 type DayHandle<Payload> = ReturnType<typeof Popover.createHandle<Payload>>
 
+function currentDate(today: boolean) {
+  return today ? 'date' : undefined
+}
+
 export function CalendarDay<Payload>({
   column,
   number: text,
@@ -124,7 +128,7 @@ export function CalendarDay<Payload>({
             ref={target}
             tabIndex={tabbable ? 0 : -1}
             aria-label={name}
-            aria-current={look === 'today' ? 'date' : undefined}
+            aria-current={currentDate(look === 'today')}
             className={number({ look })}
           >
             {text}

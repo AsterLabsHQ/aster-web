@@ -5,6 +5,7 @@ import type en from './en.json'
 // The values that a text takes.
 export type Variables = {
   itemsChanged: { count: number }
+  calendarJoined: { first: string; second: string }
   calendarMore: { count: number }
   calendarAdd: { day: string }
   chartTooLong: { count: number }

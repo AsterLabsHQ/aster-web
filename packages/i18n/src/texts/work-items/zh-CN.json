@@ -178,6 +178,7 @@
   "tabsViewList": "视图切换",
   "tabsSectionList": "分区切换",
   "tabTable": "表格",
+  "calendarJoined": "{{first}}，{{second}}",
   "calendarMore": "还有 {{count, number}} 项",
   "calendarAdd": "在{{day}}新建",
   "calendarEmpty": "这一天没有安排",

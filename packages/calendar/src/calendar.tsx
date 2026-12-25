@@ -14,6 +14,7 @@ import {
   moveDay,
   useCalendarList,
   weekdayNames,
+  type CalendarColumn,
   type CalendarDate,
 } from '@aster/ui'
 import {
@@ -37,9 +38,6 @@ import {
   type Week,
   type WeekBar,
 } from './weeks'
-
-// The place that a dragged item would get. No item of the server is called like this.
-const draftId = ' draft'
 
 function same(one: CalendarDate, other: CalendarDate) {
   return compareDates(one, other) === 0
@@ -81,7 +79,7 @@ export function Calendar({
   const moving = drag?.moving === true
   const draft = drag && draftOf(drag)
   const planned: CalendarItem | undefined =
-    drag && draft ? { ...drag.item, ...draft, id: draftId } : undefined
+    drag && draft ? { ...drag.item, ...draft } : undefined
   const nameOf = dayNames(locale)
 
   const first = weeks[0]?.[0] ?? day
@@ -134,8 +132,12 @@ export function Calendar({
     const dates = draftOf({ ...drag, at: date })
     if (dates) onReschedule?.(drag.item.id, dates.start, dates.end)
   }
+  // The days tell where the pointer is, so no bar may lie above them. The taken one still waits for a click.
+  function lets(item: CalendarItem) {
+    return drag !== undefined && (moving || item.id !== drag.item.id)
+  }
   function lookOf(item: CalendarItem) {
-    if (item.id === draftId) return 'draft'
+    if (item === planned) return 'draft'
     if (drag && draft && item.id === drag.item.id) return 'old'
     if (item.pending === true) return 'pending'
     return item.id === opened ? 'opened' : 'plain'
@@ -150,11 +152,20 @@ export function Calendar({
       },
     }
   }
+  function lookOfDay(date: CalendarDate) {
+    if (same(date, today)) return 'today'
+    return scale === 'month' && date.month !== day.month ? 'muted' : 'plain'
+  }
+  function groundOf(date: CalendarDate) {
+    if (drag?.at && same(drag.at, date)) return 'target'
+    return calendar.isNonWorking(date) ? 'off' : 'plain'
+  }
   function renderBar(week: Week, bar: WeekBar) {
     const { item, fromBefore, goesOn } = bar
     const place = placeOf(bar)
     if (!place) return null
     const { start, end, status } = item
+    const name = labels.join(item.title, labels.dates(start, end))
     return (
       <CalendarBar
         key={item.id}
@@ -164,14 +175,12 @@ export function Calendar({
         begins={!fromBefore}
         ends={!goesOn}
         look={lookOf(item)}
-        through={moving}
+        through={lets(item)}
         movable={
           onReschedule !== undefined && item.editable && item.pending !== true
         }
         title={item.title}
-        name={[item.title, labels.dates(start, end), status?.label]
-          .filter(Boolean)
-          .join(', ')}
+        name={status ? labels.join(name, status.label) : name}
         type={item.type}
         status={status?.hue}
         onPress={() => {
@@ -190,65 +199,54 @@ export function Calendar({
   }
   function renderWeek(week: Week) {
     const packed = packWeek(items, week, lines)
-    const { hidden } = packed
+    const { bars, hidden } = packed
     const moved = planned && draftBar(planned, week, packed, lines)
-    const bars = moved ? [...packed.bars, moved] : packed.bars
+    function renderDay(column: CalendarColumn) {
+      const date = week.at(column)
+      if (!date) return null
+      const active = same(date, day)
+      // The place of a dragged item may need the line of the count.
+      const taken = moved?.line === lines - 1 && covers(moved, column)
+      const left = taken ? 0 : (hidden.at(column) ?? 0)
+      const line = calendarLines.at(lines - 1)
+      const name = nameOf(date)
+      const count = items.filter((item) => onDay(item, date)).length
+      return (
+        <CalendarDay
+          key={column}
+          column={column}
+          number={date.day}
+          name={labels.join(name, labels.itemCount(count))}
+          look={lookOfDay(date)}
+          ground={groundOf(date)}
+          handle={list}
+          payload={date}
+          focusRequest={active ? focusRequest : undefined}
+          focusRef={active ? focusRef : undefined}
+          tabbable={active}
+          more={
+            left > 0 && line !== undefined
+              ? { line, text: labels.more(left) }
+              : undefined
+          }
+          onOver={(event) => {
+            over(date, event)
+          }}
+          onDrop={() => {
+            drop(date)
+          }}
+          add={adding(date, name)}
+        >
+          {bars
+            .filter((bar) => bar.column === column)
+            .map((bar) => renderBar(week, bar))}
+          {moved?.column === column && renderBar(week, moved)}
+        </CalendarDay>
+      )
+    }
     return (
       <CalendarWeek key={formatCalendarDate(week.at(0) ?? day)}>
-        {calendarColumns.map((column) => {
-          const date = week.at(column)
-          if (!date) return null
-          const active = same(date, day)
-          // The place of a dragged item may need the line of the count.
-          const taken = moved?.line === lines - 1 && covers(moved, column)
-          const left = taken ? 0 : (hidden.at(column) ?? 0)
-          const lastLine = calendarLines.at(lines - 1)
-          const name = nameOf(date)
-          const count = items.filter((item) => onDay(item, date)).length
-          return (
-            <CalendarDay
-              key={column}
-              column={column}
-              number={date.day}
-              name={name + ', ' + labels.itemCount(count)}
-              look={
-                same(date, today)
-                  ? 'today'
-                  : scale === 'month' && date.month !== day.month
-                    ? 'muted'
-                    : 'plain'
-              }
-              ground={
-                drag?.at && same(drag.at, date)
-                  ? 'target'
-                  : calendar.isNonWorking(date)
-                    ? 'off'
-                    : 'plain'
-              }
-              handle={list}
-              payload={date}
-              focusRequest={active ? focusRequest : undefined}
-              focusRef={active ? focusRef : undefined}
-              tabbable={active}
-              more={
-                left > 0 && lastLine !== undefined
-                  ? { line: lastLine, text: labels.more(left) }
-                  : undefined
-              }
-              onOver={(event) => {
-                over(date, event)
-              }}
-              onDrop={() => {
-                drop(date)
-              }}
-              add={adding(date, name)}
-            >
-              {bars
-                .filter((bar) => bar.column === column)
-                .map((bar) => renderBar(week, bar))}
-            </CalendarDay>
-          )
-        })}
+        {calendarColumns.map(renderDay)}
       </CalendarWeek>
     )
   }

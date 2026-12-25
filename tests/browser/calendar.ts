@@ -26,7 +26,7 @@ async function lift(page: Page, target: Locator) {
 }
 async function over(page: Page, target: Locator) {
   const { x, y } = await middle(target)
-  // At once, as a quick hand does it.
+  // At once, as a quick hand does it, and onto another bar.
   await page.mouse.move(x, y + 60)
 }
 
@@ -202,7 +202,7 @@ export async function calendarPicture(
   }
   if (state === 'dragging') {
     const before = await bars(scope).count()
-    await lift(page, bar(scope, /, (?:Dec 3|12 月 3 日), /))
+    await lift(page, bar(scope, /(?:, Dec 3, |，12 月 3 日，)/))
     await over(page, day(scope, /December 22, 2026|2026年12月22日/))
     await expect(bars(scope)).toHaveCount(before + 1)
   }

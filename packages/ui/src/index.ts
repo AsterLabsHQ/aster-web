@@ -112,6 +112,7 @@ export {
   calendarColumns,
   calendarLines,
   calendarSpans,
+  type CalendarColumn,
 } from './calendar-places'
 export {
   DetailDrawer,
