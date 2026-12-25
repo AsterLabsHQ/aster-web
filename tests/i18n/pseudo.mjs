@@ -528,7 +528,7 @@ try {
     },
     '/open/v1/projects/test/definition-releases/1': {
       revision: 1,
-      configuration: { types: [], fields: [], forms: [] },
+      configuration: { types: [], fields: [], workflows: [], forms: [] },
     },
     '/open/v1/projects/test/configuration': {
       revision: 1,
@@ -569,7 +569,7 @@ try {
           {
             id: 'flow',
             key: 'flow',
-            name: mark('projects'),
+            name: mark('brand'),
             initialStatusId: 'open',
             statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
             transitions: [],
