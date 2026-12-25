@@ -1,10 +1,11 @@
-import { CircleAlert } from '@aster/ui/icons'
+import { CircleAlert, type IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { watchMessages } from './agent-log-size'
 import { SectionTitle } from './block'
 import { RowActionButton } from './controls'
+import { Glyph } from './glyph'
 import { IconFace } from './icon-button'
 import { MenuParts } from './menu'
 import { followLink, type NavTarget } from './nav-target'
@@ -26,6 +27,8 @@ export type ActionRowBody = {
 export type ActionRow = {
   readonly id: string
   readonly mark?: ReactNode
+  // Takes the place of a mark.
+  readonly icon?: IconName | undefined
   readonly name: string
   readonly meta?: string | undefined
   readonly detail?: string | undefined
@@ -124,6 +127,7 @@ function ActionItem({
   const [menuOpen, setMenuOpen] = useState(false)
   const errorId = useId()
   const { to } = row
+  const mark = row.icon ? <Glyph name={row.icon} size="sm" /> : row.mark
   const busy = row.pending !== undefined
   const hasError = row.error !== undefined
   const description = hasError ? errorId : undefined
@@ -151,9 +155,9 @@ function ActionItem({
   return (
     <li className="min-h-control-xl px-4 py-2">
       <div className="flex items-start gap-3">
-        {row.mark != null && row.mark !== false && (
+        {mark != null && mark !== false && (
           <span className="flex h-control-sm w-6 shrink-0 items-center justify-center text-muted-foreground">
-            {row.mark}
+            {mark}
           </span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">

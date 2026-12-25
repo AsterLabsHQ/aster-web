@@ -42,6 +42,9 @@ type Condition =
   | 'commentRevision'
   | 'lifecycleRevision'
   | 'entryRevision'
+  // 0: nobody has saved the draft yet.
+  | 'draftRevision'
+  | 'baseProjectRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
 
@@ -97,6 +100,7 @@ const protectedKeys = [
   'submissionRevision',
   'revision',
   'expectedConfigRevision',
+  'baseProjectRevision',
   'attempt',
   'idempotencyKey',
   'Idempotency-Key',
@@ -151,7 +155,8 @@ function validate(operation: Operation, input: RequestOptions['body']) {
       opaque ||
       field === 'commentRevision' ||
       field === 'lifecycleRevision' ||
-      field === 'entryRevision'
+      field === 'entryRevision' ||
+      field === 'draftRevision'
         ? 'revision'
         : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))
@@ -160,7 +165,9 @@ function validate(operation: Operation, input: RequestOptions['body']) {
     const value = body[key]
     const valid = opaque
       ? typeof value === 'string' && Boolean(value.trim())
-      : typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+      : typeof value === 'number' &&
+        Number.isSafeInteger(value) &&
+        (value > 0 || (value === 0 && field === 'draftRevision'))
     if (!valid) throw new Error('TRANSPORT_PRECONDITION')
   }
   if (

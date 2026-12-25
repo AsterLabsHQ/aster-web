@@ -75,6 +75,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                                    | done   |
 | `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
 | `LoadMore`                                         | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
+| `NoticeBar`                                        | Says that something on the page waits for a decision, and offers it                            | done   |
+| `FormGroup`                                        | Controls of a form that belong together, below one label                                       | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                              | done   |
 | `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                        | done   |
 | `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                             | done   |
@@ -646,7 +648,7 @@ Batch 3 contains the form parts and two containers that every workbench and draw
 - `Field` and `FieldList`
 - `Block` and `EmptyState`
 
-Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors.
+Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors. `onEnter` takes the place of sending the form, such as going on to the next line of a list. It does not run while an input method is composing.
 
 ### Textarea (`textarea.tsx`)
 

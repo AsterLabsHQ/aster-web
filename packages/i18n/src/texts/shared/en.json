@@ -85,5 +85,10 @@
   "inboxMoreFailed": "Couldn’t load more. Try again",
   "search": "Search",
   "searchFailed": "Couldn’t search",
-  "createDone": "“{{item}}” created"
+  "createDone": "“{{item}}” created",
+  "reorderMove": "Move {{name}}",
+  "reorderPosition": "{{name}}, position {{position, number}} of {{total, number}}",
+  "reorderUp": "Move up",
+  "reorderDown": "Move down",
+  "settingsOf": "Settings of {{name}}"
 }

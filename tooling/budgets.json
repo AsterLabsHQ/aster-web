@@ -6,7 +6,7 @@
       "en": "../../packages/i18n/src/en.ts",
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
-    "jsKiB": 276,
+    "jsKiB": 278,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -122,6 +122,16 @@
           "@base-ui/react/combobox",
           "@base-ui/react/radio",
           "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/project-settings.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox"
         ]
       }
     },

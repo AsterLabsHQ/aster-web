@@ -1,0 +1,28 @@
+import { createMessages, type Plain } from '../../catalog'
+import type * as shared from '../shared'
+import type en from './en.json'
+
+// The values that a text takes.
+export type Variables = {
+  fieldEdit: { name: string }
+  fieldMore: { name: string }
+  fieldAdded: { kind: string }
+  fieldUpdated: { kind: string }
+  fieldUsedBy: { types: string }
+  fieldRemove: { name: string }
+  optionNumber: { number: number }
+  optionName: { name: string }
+  optionRemove: { name: string }
+  changeAdded: { part: string }
+  changeUpdated: { part: string }
+  changeRemoved: { part: string }
+  changeAffects: { count: number }
+  issueOther: { code: string }
+}
+
+export type Message = shared.Message | Plain<keyof typeof en, Variables>
+
+export const useMessages = createMessages<
+  Message,
+  shared.Variables & Variables
+>()

@@ -63,5 +63,12 @@
   "getRecordNodeFlow",
   "actOnRecordNode",
   "listSpaceAudit",
-  "getSpaceAuditEvent"
+  "getSpaceAuditEvent",
+  "getProjectDefinitionDraft",
+  "saveProjectDefinitionDraft",
+  "previewProjectDefinitionDraft",
+  "publishProjectDefinitionDraft",
+  "listProjectDefinitionReleases",
+  "getProjectDefinitionRelease",
+  "restoreProjectDefinitionDraft"
 ]

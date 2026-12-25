@@ -140,6 +140,15 @@ export function ProjectRoute({
             label={t('members')}
             onClick={places.links.projectMembers(spaceId, projectId).onFollow}
           />
+          {workspace.role === 'admin' && (
+            <IconButton
+              icon="Settings"
+              label={t('settings')}
+              onClick={
+                places.links.projectSettings(spaceId, projectId).onFollow
+              }
+            />
+          )}
           <ProjectMore
             key={projectId}
             places={places}

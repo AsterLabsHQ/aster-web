@@ -6,6 +6,7 @@ export {
   SpacesPage,
   type PlaceActions,
 } from './pages'
+export { PlacePage, ready } from './place-page'
 export { SpaceSidebar, type SpaceMenuItem } from './sidebar'
 export { useAllProjects, useSpaces, useWorkspace } from './data/places'
 export type { Places } from './places'

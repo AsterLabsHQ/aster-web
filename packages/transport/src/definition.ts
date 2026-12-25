@@ -1,0 +1,296 @@
+import * as z from 'zod/mini'
+import { createTransport, type Cancellation, type Token } from './index'
+import {
+  id,
+  positiveRevision,
+  read,
+  send,
+  type Body,
+  type Registry,
+  type Schemas,
+} from './operations'
+
+const name = z.string().check(z.minLength(1), z.maxLength(120))
+const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
+  'text',
+  'rich_text',
+  'number',
+  'select',
+  'boolean',
+  'multi_select',
+  'tags',
+  'percentage',
+  'date',
+  'date_range',
+  'url',
+  'member',
+  'multi_member',
+  'attachment',
+  'compound',
+  'formula',
+])
+const option: z.ZodMiniType<Schemas['FieldOption']> = z.strictObject({
+  id,
+  label: name,
+})
+// The configuration goes back as a whole. These schemas name what the app reads or changes.
+// The rest of each object stays in it and goes back as it came.
+const field: z.ZodMiniType<
+  Pick<
+    Schemas['ProjectField'],
+    'id' | 'key' | 'name' | 'kind' | 'helpText' | 'options'
+  >
+> = z.looseObject({
+  id,
+  key: id,
+  name,
+  kind: fieldKind,
+  helpText: z.exactOptional(z.string().check(z.maxLength(500))),
+  options: z.exactOptional(z.array(option).check(z.maxLength(100))),
+})
+const itemType: z.ZodMiniType<
+  Pick<Schemas['ProjectWorkItemType'], 'id' | 'name'> &
+    Partial<Pick<Schemas['ProjectWorkItemType'], 'disabled'>> & {
+      fieldBindings: Pick<Schemas['ProjectFieldBinding'], 'fieldId'>[]
+    }
+> = z.looseObject({
+  id,
+  name,
+  disabled: z.exactOptional(z.boolean()),
+  fieldBindings: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
+})
+type Layout = Schemas['ProjectDetailLayout']
+const layout: z.ZodMiniType<{
+  tabs: Pick<Layout['tabs'][number], 'id' | 'name' | 'groups'>[]
+}> = z.looseObject({
+  tabs: z.array(
+    z.looseObject({
+      id,
+      name,
+      groups: z.array(
+        z.looseObject({
+          id,
+          name,
+          fieldIds: z.array(id).check(z.minLength(1)),
+        }),
+      ),
+    }),
+  ),
+})
+const form: z.ZodMiniType<
+  Pick<Schemas['ProjectForm'], 'id' | 'typeId'> & {
+    context: string
+    fields: Pick<Schemas['ProjectForm']['fields'][number], 'fieldId'>[]
+    detailLayout?: z.output<typeof layout>
+  }
+> = z.looseObject({
+  id,
+  typeId: id,
+  context: z.string(),
+  fields: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
+  detailLayout: z.exactOptional(layout),
+})
+const configuration = z.looseObject({
+  types: z.array(itemType).check(z.maxLength(80)),
+  fields: z.array(field).check(z.maxLength(320)),
+  forms: z.array(form).check(z.maxLength(240)),
+})
+const draftRevision = z.int().check(z.nonnegative())
+const draft = z.object({
+  revision: draftRevision,
+  baseProjectRevision: positiveRevision,
+  configuration,
+})
+const savedDraft = z.strictObject({
+  revision: draftRevision,
+  baseProjectRevision: positiveRevision,
+  configuration,
+})
+const release = z.object({ revision: positiveRevision, configuration })
+const releases = z.object({
+  items: z.array(
+    z.object({ revision: positiveRevision, isCurrent: z.boolean() }),
+  ),
+})
+const workspace = z.object({ configRevision: positiveRevision })
+
+const draftAt = {
+  revision: positiveRevision,
+  baseProjectRevision: positiveRevision,
+}
+const previewQuestion: z.ZodMiniType<
+  Omit<Body<'previewProjectDefinitionDraft'>, 'autoUpgradeUnfinished'>
+> = z.strictObject(draftAt)
+const publication: z.ZodMiniType<
+  Omit<Body<'publishProjectDefinitionDraft'>, 'autoUpgradeUnfinished'>
+> = z.strictObject({ ...draftAt, previewHash: z.exactOptional(z.string()) })
+const restoring: z.ZodMiniType<Body<'restoreProjectDefinitionDraft'>> =
+  z.strictObject({
+    revision: draftRevision,
+    baseProjectRevision: positiveRevision,
+  })
+
+type Preview = Schemas['ProjectDefinitionPublishPreview']
+const change: z.ZodMiniType<Preview['changes'][number]> = z.object({
+  kind: z.enum([
+    'type',
+    'field',
+    'role',
+    'relation',
+    'workflow',
+    'form',
+    'rollup',
+    'hierarchy_tree',
+    'aggregate_field',
+    'node_resource',
+    'task_resource',
+    'review_element',
+  ]),
+  id,
+  name: z.string(),
+  action: z.enum(['added', 'updated', 'removed']),
+})
+const impact: z.ZodMiniType<Preview['affectedTypes'][number]> = z.object({
+  typeId: id,
+  activeRecordCount: z.int().check(z.nonnegative()),
+  archivedRecordCount: z.int().check(z.nonnegative()),
+})
+const issue = z.object({
+  code: z.string(),
+  location: z.exactOptional(
+    z.object({
+      name: z.exactOptional(z.string()),
+      itemName: z.exactOptional(z.string()),
+    }),
+  ),
+})
+const preview = z.object({
+  changes: z.array(change),
+  affectedTypes: z.array(impact),
+  issues: z.array(issue),
+  previewHash: z.exactOptional(z.string()),
+})
+const published = z.object({ revision: positiveRevision })
+
+const draftPath = '/open/v1/projects/{projectId}/definition-draft'
+const releasesPath = '/open/v1/projects/{projectId}/definition-releases'
+const guarded = {
+  preconditions: ['draftRevision', 'baseProjectRevision'],
+  conflicts: {
+    stale_config_revision: 'diff',
+    stale_project_definition_draft: 'diff',
+  },
+} as const
+
+const registry: Registry = [
+  ['getProjectWorkspace', read('/open/v1/projects/{projectId}/workspace')],
+  ['getProjectDefinitionDraft', read(draftPath)],
+  [
+    'saveProjectDefinitionDraft',
+    { ...send('PUT', draftPath, savedDraft), ...guarded },
+  ],
+  [
+    'previewProjectDefinitionDraft',
+    { ...send('POST', draftPath + ':preview', previewQuestion), ...guarded },
+  ],
+  [
+    'publishProjectDefinitionDraft',
+    {
+      ...send('POST', draftPath + ':publish', publication),
+      ...guarded,
+      conflicts: {
+        ...guarded.conflicts,
+        stale_project_definition_preview: 'repreview',
+      },
+    },
+  ],
+  [
+    'listProjectDefinitionReleases',
+    { ...read(releasesPath), query: ['limit'] },
+  ],
+  ['getProjectDefinitionRelease', read(releasesPath + '/{definitionRevision}')],
+  [
+    'restoreProjectDefinitionDraft',
+    {
+      ...send(
+        'POST',
+        releasesPath + '/{definitionRevision}:restore-draft',
+        restoring,
+      ),
+      ...guarded,
+    },
+  ],
+]
+
+export function connectDefinition(token: Token) {
+  const request = createTransport(registry, token)
+  return {
+    // The version of the project that a draft builds on.
+    readProjectRevision: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('getProjectWorkspace', {
+        params: { projectId },
+        signal,
+      })
+      return workspace.parse(value).configRevision
+    },
+    readDraft: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('getProjectDefinitionDraft', {
+        params: { projectId },
+        signal,
+      })
+      return draft.parse(value)
+    },
+    readCurrentRelease: async (projectId: string, signal: Cancellation) => {
+      const { value } = await request('listProjectDefinitionReleases', {
+        params: { projectId },
+        query: { limit: '1' },
+        signal,
+      })
+      const current = releases.parse(value).items.find((one) => one.isCurrent)
+      if (!current) throw new Error('DEFINITION_RELEASE_MISSING')
+      const answer = await request('getProjectDefinitionRelease', {
+        params: { projectId, definitionRevision: String(current.revision) },
+        signal,
+      })
+      return release.parse(answer.value)
+    },
+    saveDraft: async (projectId: string, body: object) => {
+      const { value } = await request('saveProjectDefinitionDraft', {
+        params: { projectId },
+        body,
+      })
+      return draft.parse(value)
+    },
+    restoreDraft: async (
+      projectId: string,
+      definitionRevision: number,
+      body: Body<'restoreProjectDefinitionDraft'>,
+    ) => {
+      const { value } = await request('restoreProjectDefinitionDraft', {
+        params: { projectId, definitionRevision: String(definitionRevision) },
+        body,
+      })
+      return draft.parse(value)
+    },
+    previewDraft: async (
+      projectId: string,
+      body: z.input<typeof previewQuestion>,
+    ) => {
+      const { value } = await request('previewProjectDefinitionDraft', {
+        params: { projectId },
+        body,
+      })
+      return preview.parse(value)
+    },
+    publishDraft: async (
+      projectId: string,
+      body: z.input<typeof publication>,
+    ) => {
+      const { value } = await request('publishProjectDefinitionDraft', {
+        params: { projectId },
+        body,
+      })
+      return published.parse(value)
+    },
+  }
+}

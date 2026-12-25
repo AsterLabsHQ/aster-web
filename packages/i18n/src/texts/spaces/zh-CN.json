@@ -47,7 +47,6 @@
   "memberLastAdmin": "至少需要一名管理员。",
   "memberAssigned": "名下还有工作项，请先转交。",
   "memberStays": "仍通过部门保留成员身份。",
-  "settingsOf": "{{name}}的设置",
   "settingsGeneral": "基本设置",
   "settingsAdminOnly": "只有空间管理员可以修改设置",
   "settingsAdminOnlyDetail": "如需调整这里的内容，请联系此空间的管理员。",

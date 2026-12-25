@@ -828,6 +828,353 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/definition-draft": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectDefinitionDraft",
+        "tags": ["Configuration"],
+        "summary": "Read the editable business definitions for a project",
+        "description": "Requires a member who administers the project or its space. When no draft is\nsaved, returns revision 0 and a copy of the project's published definition.\n",
+        "responses": {
+          "200": {
+            "description": "The saved draft or the initial configuration for the first save.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionDraft"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "Existing project fields conflict when converted into reusable definitions for the draft.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "saveProjectDefinitionDraft",
+        "tags": ["Configuration"],
+        "summary": "Save a project business definition draft",
+        "description": "Requires a member who administers the project or its space. Send the complete\ndefinition configuration with the draft revision and the published project\nconfiguration revision it is based on. The first save uses draft revision 0.\nA save changes the draft only. This operation accepts a JSON body of up to 1 MiB.\nActive reused definitions are read-only and changes to them are rejected.\nIf the base is stale, review the current published configuration and use its\nrevision as the base for the reconciled draft.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProjectDefinitionDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved project definition draft.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionDraft"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The published project configuration or definition draft revision changed. See stale_config_revision and stale_project_definition_draft.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-draft:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewProjectDefinitionDraft",
+        "tags": ["Configuration"],
+        "summary": "Preview publishing a saved project definition draft",
+        "description": "Requires a member who administers the project or its space. Evaluates the exact\nsaved draft and base project configuration against current publication checks.\nReturns definition changes, active and archived work item counts for affected\ntypes, and any publication blockers. Counts exclude recycle bin entries and\ninclude affected types with zero work items in the current project. A deletion\nthat changes an affected count invalidates the preview hash. Work items retain\ntheir existing workflow pins on publication.\nA change of definition source can be blocked by links or field bindings that\nbelong to the existing source. Removing a type or workflow granted to an active\nproject-owned endpoint requires revoking the relation before publication.\nA publishable preview includes a hash that the same member can submit with the\npublication request. Preview is read-only. Cookie-authenticated requests\nrequire X-CSRF-Token.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewProjectDefinitionDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publication impact and validation result for the requested revisions.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionPublishPreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The base project or saved draft revision changed, or the requested draft was already published.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-draft:publish": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "publishProjectDefinitionDraft",
+        "tags": ["Configuration"],
+        "summary": "Publish the saved definitions as a version owned by this project",
+        "description": "Requires a member who administers the project or its space. Validates the exact\nsaved draft and its base project configuration. Publication applies the\ndefinitions to the current project and creates an immutable version for it.\nExisting work items retain their pinned workflow definitions until explicitly\nmigrated. The space or template that supplied the starting definitions is\nindependent of the published project definition.\nReview element references resolve against this draft's library. A missing\nentry returns 400 review_element_referenced with the affected nodes and\nresources. The publication preview identifies each location.\nAn authorized retry with the same draft and base revisions returns the original\npublication. Publication updates the draft's base project revision and retains\nits draft revision. Project-owned definitions can declare cross-space fields.\nRevoke the active cross-space relation before removing the type or workflow\ngranted to a project-owned endpoint.\nIf supplied, previewHash confirms a publishable preview for the same member,\ndraft revision, base project revision, and current publication impact. A retry\ncarrying a hash must use the hash that the same member verified in the original\npublication. A template upgrade draft with recorded conflicts requires this\nconfirmation. Other drafts can publish using the two revisions.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishProjectDefinitionDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published project configuration with its new project-owned definition source.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectConfiguration"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The project or draft revision changed, the definitions conflict with stored data, or the supplied preview did not match (stale_project_definition_preview).",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-releases": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectDefinitionReleases",
+        "tags": ["Configuration"],
+        "summary": "List immutable project-owned definition releases",
+        "description": "Requires a member who administers the project or its space. Lists releases in descending revision order. Reuse nextBeforeRevision as beforeRevision to continue.",
+        "parameters": [
+          {
+            "name": "beforeRevision",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Revision" },
+            "description": "Exclusive upper revision bound."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of releases owned by this project.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionReleasePage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-releases/{definitionRevision}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/ProjectDefinitionRevision" }
+      ],
+      "get": {
+        "operationId": "getProjectDefinitionRelease",
+        "tags": ["Configuration"],
+        "summary": "Read an exact project-owned definition release",
+        "description": "Requires a member who administers the project or its space. Returns publication metadata and the immutable business definition configuration.",
+        "responses": {
+          "200": {
+            "description": "The selected project definition release.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionRelease"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": {
+            "description": "The project is unavailable or it has no release at the requested revision (project_definition_release_not_found).",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-releases/{definitionRevision}:restore-draft": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/ProjectDefinitionRevision" }
+      ],
+      "post": {
+        "operationId": "restoreProjectDefinitionDraft",
+        "tags": ["Configuration"],
+        "summary": "Copy an immutable definition release into a new draft revision",
+        "description": "Requires a member who administers the project or its space. Supply the current\ndraft revision and current project configuration revision to replace the draft\nwith the selected release. Use draft revision 0 when the project has no saved\ndraft. The new draft records its source release. Replacing a draft discards\nany staged template upgrade attached to it. The regular publication operation\nvalidates and applies this draft to the live project.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreProjectDefinitionDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The editable draft created from the selected release.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionDraft"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": {
+            "description": "The project is unavailable or the source release is missing (project_definition_release_not_found).",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "The current project configuration or draft revision changed (stale_config_revision or stale_project_definition_draft).",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/me/notifications": {
       "get": {
         "operationId": "listMemberNotifications",
@@ -3560,1201 +3907,43 @@
         },
         "additionalProperties": false
       },
-      "MemberNotificationPage": {
-        "type": "object",
-        "required": ["items", "unreadCount"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/MemberNotification" },
-            "maxItems": 100
-          },
-          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 },
-          "unreadCount": { "type": "integer", "format": "int64", "minimum": 0 }
-        },
-        "description": "An unread work item notification can absorb another event for the same\nrecipient, work item, node, and source within ten minutes of its most\nrecent event. latestAt tracks the most recent event and mergeCount starts\nat one. Comment mentions have separate notifications.\n",
-        "additionalProperties": false
-      },
-      "MemberNotification": {
-        "oneOf": [
-          { "$ref": "#/components/schemas/MemberSpaceAccessNotification" },
-          {
-            "$ref": "#/components/schemas/MemberAutomationWorkItemNotification"
-          },
-          { "$ref": "#/components/schemas/MemberFollowedWorkItemNotification" },
-          { "$ref": "#/components/schemas/MemberCommentMentionNotification" },
-          { "$ref": "#/components/schemas/MemberMetricDigestNotification" },
-          { "$ref": "#/components/schemas/MemberRecordImportNotification" },
-          {
-            "$ref": "#/components/schemas/MemberNodeConsentRevokedNotification"
-          },
-          { "$ref": "#/components/schemas/MemberAgentNotification" }
-        ],
-        "discriminator": {
-          "propertyName": "kind",
-          "mapping": {
-            "space_access_review": "#/components/schemas/MemberSpaceAccessNotification",
-            "space_access_result": "#/components/schemas/MemberSpaceAccessNotification",
-            "automation_work_item": "#/components/schemas/MemberAutomationWorkItemNotification",
-            "followed_work_item": "#/components/schemas/MemberFollowedWorkItemNotification",
-            "comment_mention": "#/components/schemas/MemberCommentMentionNotification",
-            "metric_digest": "#/components/schemas/MemberMetricDigestNotification",
-            "record_import_completed": "#/components/schemas/MemberRecordImportNotification",
-            "node_consent_revoked": "#/components/schemas/MemberNodeConsentRevokedNotification",
-            "agent_question": "#/components/schemas/MemberAgentNotification",
-            "agent_completed": "#/components/schemas/MemberAgentNotification",
-            "agent_failed": "#/components/schemas/MemberAgentNotification"
-          }
-        }
-      },
-      "MemberSpaceAccessNotification": {
+      "ProjectDefinitionDraft": {
         "type": "object",
         "required": [
-          "id",
-          "kind",
-          "spaceId",
-          "requestId",
-          "status",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": {
-            "type": "string",
-            "enum": ["space_access_review", "space_access_result"]
-          },
-          "spaceId": { "$ref": "#/components/schemas/Id" },
-          "requestId": { "$ref": "#/components/schemas/Id" },
-          "status": { "$ref": "#/components/schemas/SpaceAccessRequestStatus" },
-          "actionable": {
-            "type": "boolean",
-            "description": "Whether the caller may still decide the pending request."
-          },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "minimum": 1 },
-          "triggerActor": {
-            "$ref": "#/components/schemas/MemberNotificationActor"
-          },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false
-      },
-      "SpaceAccessRequestStatus": {
-        "type": "string",
-        "enum": ["pending", "approved", "rejected", "superseded"]
-      },
-      "MemberNotificationActor": {
-        "type": "object",
-        "required": ["kind"],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["member", "application", "system"]
-          },
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" }
-        },
-        "additionalProperties": false
-      },
-      "MemberAutomationWorkItemNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
           "projectId",
-          "recordId",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "automation_work_item" },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "content": { "$ref": "#/components/schemas/NotificationContent" },
-          "actionable": { "type": "boolean" },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "minimum": 1 },
-          "triggerActor": {
-            "$ref": "#/components/schemas/MemberNotificationActor"
-          },
-          "sourceRule": {
-            "$ref": "#/components/schemas/MemberNotificationRule"
-          },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false,
-        "allOf": [
-          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
-        ]
-      },
-      "NotificationContent": {
-        "type": "object",
-        "required": ["title"],
-        "properties": {
-          "title": { "type": "string" },
-          "paragraphs": { "type": "array", "items": { "type": "string" } },
-          "fields": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": ["label", "value"],
-              "properties": {
-                "label": { "type": "string" },
-                "value": { "type": "string" }
-              },
-              "additionalProperties": false
-            }
-          },
-          "link": { "$ref": "#/components/schemas/NotificationLink" },
-          "digestUrl": {
-            "type": "string",
-            "description": "API URL for reading a metric digest's chart sections.",
-            "format": "uri-reference"
-          },
-          "errorReportUrl": {
-            "type": "string",
-            "description": "API URL for downloading the error report of a finished bulk import when any rows failed or were skipped.",
-            "format": "uri-reference"
-          },
-          "metricDigest": {
-            "$ref": "#/components/schemas/NotificationMetricDigest"
-          },
-          "actions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/NotificationAction" },
-            "description": "Available actions for the referenced active node attempt under the recipient's current permissions.",
-            "minItems": 1
-          }
-        },
-        "description": "Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as \"***\".",
-        "additionalProperties": false
-      },
-      "NotificationLink": {
-        "type": "object",
-        "required": ["projectId", "workItemId"],
-        "properties": {
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "workItemId": { "$ref": "#/components/schemas/WorkItemId" },
-          "nodeId": { "$ref": "#/components/schemas/Id" },
-          "nodeAttempt": { "type": "integer", "minimum": 1 },
-          "commentId": { "$ref": "#/components/schemas/RecordCommentId" },
-          "archived": {
-            "type": "boolean",
-            "description": "The work item link targets the archived list.",
-            "const": true
-          },
-          "recycleBin": {
-            "type": "boolean",
-            "description": "The work item link targets the recycle bin.",
-            "const": true
-          }
-        },
-        "additionalProperties": false,
-        "dependentRequired": {
-          "nodeId": ["nodeAttempt"],
-          "nodeAttempt": ["nodeId"]
-        },
-        "not": { "required": ["archived", "recycleBin"] },
-        "if": {
-          "anyOf": [
-            { "required": ["archived"] },
-            { "required": ["recycleBin"] }
-          ]
-        },
-        "then": {
-          "not": {
-            "anyOf": [{ "required": ["nodeId"] }, { "required": ["commentId"] }]
-          }
-        }
-      },
-      "RecordCommentId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        "not": { "const": "00000000-0000-0000-0000-000000000000" },
-        "description": "Nonzero UUID in canonical lowercase form."
-      },
-      "NotificationMetricDigest": {
-        "type": "object",
-        "required": ["scheduledFor", "charts"],
-        "properties": {
-          "scheduledFor": { "type": "string", "format": "date-time" },
-          "charts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationMetricDigestChart"
-            },
-            "minItems": 1,
-            "maxItems": 10
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationMetricDigestChart": {
-        "type": "object",
-        "required": ["available", "name"],
-        "properties": {
-          "available": { "type": "boolean" },
-          "name": {
-            "type": "string",
-            "description": "The chart name if available, or a generic placeholder."
-          },
-          "chart": { "$ref": "#/components/schemas/MetricDigestChartRef" },
-          "url": { "type": "string", "format": "uri-reference" },
-          "columns": {
-            "type": "array",
-            "items": { "type": "string" },
-            "minItems": 2,
-            "maxItems": 13
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "items": { "type": ["string", "null"], "maxLength": 128 },
-              "minItems": 2,
-              "maxItems": 13
-            },
-            "description": "At most three aggregate rows. Non-null cell text is capped at 128 UTF-8 bytes.",
-            "minItems": 1,
-            "maxItems": 3
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "Additional rows or longer cell values were omitted."
-          },
-          "snapshot": {
-            "$ref": "#/components/schemas/MetricChartSnapshotSummary"
-          }
-        },
-        "additionalProperties": false,
-        "if": { "properties": { "available": { "const": true } } },
-        "then": { "required": ["chart", "columns"] },
-        "else": {
-          "properties": {
-            "chart": false,
-            "url": false,
-            "columns": false,
-            "rows": false,
-            "truncated": false,
-            "snapshot": false
-          }
-        }
-      },
-      "MetricDigestChartRef": {
-        "$ref": "#/components/schemas/MetricChartRef",
-        "properties": {
-          "kind": { "enum": ["panorama_view", "project_view", "metric_board"] }
-        }
-      },
-      "MetricChartRef": {
-        "type": "object",
-        "required": ["kind", "chartId"],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "panorama_view",
-              "project_view",
-              "metric_board",
-              "work_item_type_detail"
-            ]
-          },
-          "chartId": { "$ref": "#/components/schemas/MetricChartIdentifier" },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "viewId": { "$ref": "#/components/schemas/Id" },
-          "boardId": { "$ref": "#/components/schemas/MetricBoardIdentifier" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
-        },
-        "additionalProperties": false,
-        "oneOf": [
-          {
-            "required": ["viewId"],
-            "properties": {
-              "kind": { "const": "panorama_view" },
-              "projectId": false,
-              "boardId": false,
-              "recordId": false
-            }
-          },
-          {
-            "required": ["projectId", "viewId"],
-            "properties": {
-              "kind": { "const": "project_view" },
-              "boardId": false,
-              "recordId": false
-            }
-          },
-          {
-            "required": ["boardId"],
-            "properties": {
-              "kind": { "const": "metric_board" },
-              "projectId": false,
-              "viewId": false,
-              "recordId": false
-            }
-          },
-          {
-            "required": ["projectId", "recordId"],
-            "properties": {
-              "kind": { "const": "work_item_type_detail" },
-              "viewId": false,
-              "boardId": false
-            }
-          }
-        ]
-      },
-      "MetricChartIdentifier": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-      },
-      "MetricChartSnapshotSummary": {
-        "type": "object",
-        "required": ["id", "capturedAt", "chartRevision"],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/MetricChartSnapshotIdentifier"
-          },
-          "capturedAt": { "type": "string", "format": "date-time" },
-          "chartRevision": { "$ref": "#/components/schemas/Revision" }
-        },
-        "additionalProperties": false
-      },
-      "MetricChartSnapshotIdentifier": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-      },
-      "NotificationAction": {
-        "type": "object",
-        "required": [
-          "action",
-          "nodeId",
-          "attempt",
           "revision",
-          "token",
-          "expiresAt"
+          "baseProjectRevision",
+          "configuration"
         ],
         "properties": {
-          "action": {
-            "type": "string",
-            "enum": ["confirm", "return", "override_confirm"]
-          },
-          "nodeId": { "$ref": "#/components/schemas/Id" },
-          "attempt": { "type": "integer", "minimum": 1 },
-          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
-          "targetNodeId": { "$ref": "#/components/schemas/Id" },
-          "token": {
-            "type": "string",
-            "description": "Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime.",
-            "minLength": 1
-          },
-          "expiresAt": { "type": "string", "format": "date-time" }
-        },
-        "description": "Send the action coordinates and this token through actOnRecordNodeFromNotification.\nSupply the operation's form values, conclusion or reason in the request body.\n",
-        "additionalProperties": false,
-        "if": { "properties": { "action": { "const": "return" } } },
-        "then": { "required": ["targetNodeId"] },
-        "else": { "not": { "required": ["targetNodeId"] } }
-      },
-      "RecordNodeRevision": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{64}$",
-        "description": "Opaque revision scoped to the caller, the pinned work item and one operation on the current node round."
-      },
-      "MemberNotificationRule": {
-        "type": "object",
-        "required": ["id", "name", "revision"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "revision": { "$ref": "#/components/schemas/Revision" }
-        },
-        "additionalProperties": false
-      },
-      "MemberWorkItemNotificationActions": {
-        "if": {
-          "required": ["actionable"],
-          "properties": { "actionable": { "const": true } }
-        },
-        "then": { "properties": { "content": { "required": ["actions"] } } },
-        "else": {
-          "properties": { "content": { "not": { "required": ["actions"] } } }
-        }
-      },
-      "MemberFollowedWorkItemNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "projectId",
-          "eventType",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "followed_work_item" },
           "projectId": { "$ref": "#/components/schemas/Id" },
-          "recordId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "Omitted for a deleted work item if the recipient cannot view it in the recycle bin."
-          },
-          "eventType": {
-            "type": "string",
-            "enum": [
-              "work_item.status_changed",
-              "work_item.workflow_migrated",
-              "work_item.node_completed",
-              "work_item.node_returned",
-              "work_item.assignees_changed",
-              "work_item.node_assignees_changed",
-              "work_item.roles_changed",
-              "work_item.comment_created",
-              "work_item.archived",
-              "work_item.restored",
-              "work_item.deleted",
-              "work_item.recovered"
-            ]
-          },
-          "content": { "$ref": "#/components/schemas/NotificationContent" },
-          "actionable": { "type": "boolean" },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "minimum": 1 },
-          "triggerActor": {
-            "$ref": "#/components/schemas/MemberNotificationActor"
-          },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false,
-        "allOf": [
-          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
-        ]
-      },
-      "MemberCommentMentionNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "projectId",
-          "recordId",
-          "eventType",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "comment_mention" },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "eventType": {
-            "type": "string",
-            "const": "work_item.comment_mentioned"
-          },
-          "content": {
-            "$ref": "#/components/schemas/NotificationContent",
-            "required": ["link"],
-            "not": { "required": ["actions"] },
-            "properties": {
-              "link": {
-                "not": {
-                  "anyOf": [
-                    { "required": ["nodeId"] },
-                    { "required": ["recycleBin"] }
-                  ]
-                },
-                "if": { "not": { "required": ["archived"] } },
-                "then": { "required": ["commentId"] }
-              }
-            }
-          },
-          "actionable": { "type": "boolean", "const": false },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "minimum": 1 },
-          "triggerActor": {
-            "$ref": "#/components/schemas/MemberNotificationActor"
-          },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "description": "A mention on a visible work item. The notice is hidden when the work item or comment is deleted or access is lost.",
-        "additionalProperties": false
-      },
-      "MemberMetricDigestNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "projectId",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "metric_digest" },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "content": {
-            "$ref": "#/components/schemas/NotificationContent",
-            "required": ["digestUrl"],
-            "properties": {
-              "metricDigest": false,
-              "paragraphs": false,
-              "fields": false,
-              "link": false,
-              "actions": false
-            }
-          },
-          "actionable": { "type": "boolean", "const": false },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "const": 1 },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false
-      },
-      "MemberRecordImportNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "projectId",
-          "importId",
-          "status",
-          "eventType",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "record_import_completed" },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "importId": { "$ref": "#/components/schemas/WorkItemId" },
-          "status": {
-            "type": "string",
-            "enum": ["succeeded", "partially_succeeded", "failed", "canceled"]
-          },
-          "eventType": {
-            "type": "string",
-            "const": "work_item.import_completed"
-          },
-          "content": { "$ref": "#/components/schemas/NotificationContent" },
-          "actionable": { "type": "boolean", "const": false },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "const": 1 },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false
-      },
-      "MemberNodeConsentRevokedNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": { "type": "string", "const": "node_consent_revoked" },
-          "content": {
-            "type": "object",
-            "required": ["title"],
-            "properties": { "title": { "type": "string" } },
-            "additionalProperties": false
-          },
-          "actionable": { "type": "boolean", "const": false },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "const": 1 },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false
-      },
-      "MemberAgentNotification": {
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "projectId",
-          "recordId",
-          "runId",
-          "activitySeq",
-          "content",
-          "actionable",
-          "createdAt",
-          "latestAt",
-          "mergeCount"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "kind": {
-            "type": "string",
-            "enum": ["agent_question", "agent_completed", "agent_failed"]
-          },
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "runId": { "$ref": "#/components/schemas/AgentRunId" },
-          "activitySeq": { "$ref": "#/components/schemas/Revision" },
-          "content": {
-            "type": "object",
-            "required": ["title"],
-            "properties": { "title": { "type": "string" } },
-            "additionalProperties": false
-          },
-          "actionable": { "type": "boolean", "const": false },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "latestAt": { "type": "string", "format": "date-time" },
-          "mergeCount": { "type": "integer", "const": 1 },
-          "readAt": { "type": "string", "format": "date-time" }
-        },
-        "additionalProperties": false
-      },
-      "AgentRunId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-      },
-      "Project": {
-        "type": "object",
-        "required": ["id", "name", "spaceId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "spaceId": { "$ref": "#/components/schemas/Id" },
-          "templateId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Custom template used at creation, when recorded."
-          },
-          "templateRevision": { "$ref": "#/components/schemas/Revision" },
-          "lifecycleRevision": {
-            "$ref": "#/components/schemas/Revision",
-            "description": "Current project lifecycle revision, independent of its configuration revision."
-          }
-        },
-        "dependentRequired": {
-          "templateId": ["templateRevision"],
-          "templateRevision": ["templateId"]
-        }
-      },
-      "CreateProject": {
-        "type": "object",
-        "required": ["name", "spaceId"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "spaceId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Space the project is created in and belongs to. The caller must be a member or administrator of the space."
-          },
-          "templateId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Project template, either built-in or a template of the same space. The new project receives its own copy of that template revision's definitions. Omit for an empty project."
-          },
-          "templateRevision": {
+          "revision": {
             "type": "integer",
-            "description": "Pin a specific published template revision. Omit or pass zero for the latest published revision. Built-in templates accept revision 1.",
+            "description": "Draft revision. Zero denotes the initial configuration before the first save.",
             "format": "int64",
             "minimum": 0
           },
-          "templateParts": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "modules",
-                "taskTemplates",
-                "sharedViews",
-                "automationTemplates"
-              ]
-            },
-            "description": "Omission copies all portable sections. Automation presets require separate activation in the destination project. An empty array copies only the base work item configuration. If shared views are left out, copied modules start without a default view. Ordering is immaterial.",
-            "maxItems": 4,
-            "uniqueItems": true
-          },
-          "includeSampleData": {
-            "type": "boolean",
-            "description": "Populate synthetic work items and links from a supported built-in template. Check sampleDataAvailable in the template catalog. Source project records are separate from sample data.",
-            "default": false
-          },
-          "groupMappings": {
-            "type": "object",
-            "additionalProperties": { "$ref": "#/components/schemas/Id" },
-            "description": "Map each selected source permission-group ID to an active group in the same tenant. Available for a space-scoped custom template. Omitted entries retain the source ID. Nonidentity mappings apply when the project materializes source definitions and template modules.",
-            "maxProperties": 128,
-            "propertyNames": { "$ref": "#/components/schemas/Id" }
-          },
-          "crossProjectDateRuleBindings": {
-            "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBindingList",
-            "description": "Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty."
-          },
-          "previewHash": {
-            "type": "string",
-            "description": "Confirmation digest from previewProjectCreation. Changes to the request, resolved source, related permission-group revisions, or bound peer work item revisions require a fresh preview.",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        },
-        "additionalProperties": false,
-        "dependentRequired": { "templateParts": ["templateId"] },
-        "allOf": [
-          {
-            "if": {
-              "required": ["templateRevision"],
-              "properties": { "templateRevision": { "minimum": 1 } }
-            },
-            "then": { "required": ["templateId"] }
-          },
-          {
-            "if": {
-              "required": ["includeSampleData"],
-              "properties": { "includeSampleData": { "const": true } }
-            },
-            "then": {
-              "required": ["templateId"],
-              "properties": {
-                "templateId": { "enum": ["software", "content"] }
-              }
-            }
-          },
-          {
-            "if": {
-              "required": ["groupMappings"],
-              "properties": { "groupMappings": { "minProperties": 1 } }
-            },
-            "then": { "required": ["spaceId", "templateId"] }
-          }
-        ]
-      },
-      "ProjectCrossProjectDateRuleBindingList": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBinding"
-        },
-        "maxItems": 128,
-        "uniqueItems": true,
-        "description": "The workflowId and key pair must be unique across bindings."
-      },
-      "ProjectCrossProjectDateRuleBinding": {
-        "type": "object",
-        "required": [
-          "workflowId",
-          "key",
-          "projectId",
-          "rootRecordId",
-          "activityId"
-        ],
-        "properties": {
-          "workflowId": { "$ref": "#/components/schemas/Id" },
-          "key": { "$ref": "#/components/schemas/Id" },
-          "projectId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Different project in the caller's tenant."
-          },
-          "rootRecordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "activityId": { "$ref": "#/components/schemas/PlanActivityId" }
-        },
-        "additionalProperties": false
-      },
-      "PlanActivityId": {
-        "type": "string",
-        "maxLength": 170,
-        "pattern": "^(record:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|node:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[a-zA-Z0-9_.-]{1,128})$",
-        "description": "A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node."
-      },
-      "ProjectRecycleBinEntry": {
-        "type": "object",
-        "required": ["id", "name", "spaceId", "revision"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "spaceId": { "$ref": "#/components/schemas/Id" },
-          "revision": { "$ref": "#/components/schemas/Revision" },
-          "deletedAt": { "type": "string", "format": "date-time" },
-          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
-        }
-      },
-      "ProjectRecycleBinPage": {
-        "type": "object",
-        "required": ["items"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProjectRecycleBinEntry" }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
-          }
-        }
-      },
-      "ProjectMember": {
-        "type": "object",
-        "required": ["id", "name", "role"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "role": { "$ref": "#/components/schemas/ProjectRole" }
-        }
-      },
-      "ProjectRole": {
-        "type": "string",
-        "enum": ["admin", "editor", "viewer"]
-      },
-      "Member": {
-        "type": "object",
-        "required": ["id", "name"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" }
-        }
-      },
-      "Space": {
-        "type": "object",
-        "required": ["id", "name", "role"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "lifecycleRevision": {
+          "baseProjectRevision": {
             "$ref": "#/components/schemas/Revision",
-            "description": "Current lifecycle revision, independent of space settings and configuration revisions."
+            "description": "Published project configuration revision on which this draft is based."
           },
-          "role": { "$ref": "#/components/schemas/SpaceRole" },
-          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" }
-        }
-      },
-      "SpaceRole": { "type": "string", "enum": ["admin", "member"] },
-      "SpaceIconKey": {
-        "type": "string",
-        "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
-        "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
-      },
-      "SpaceRecycleBinEntry": {
-        "type": "object",
-        "required": ["id", "name", "revision"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "revision": { "$ref": "#/components/schemas/Revision" },
-          "deletedAt": { "type": "string", "format": "date-time" },
-          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
-        }
-      },
-      "RecycleSpaceInput": {
-        "type": "object",
-        "required": ["revision", "confirmName"],
-        "properties": {
-          "revision": {
-            "allOf": [{ "$ref": "#/components/schemas/Revision" }],
-            "description": "Current lifecycle revision from the space catalog or lifecycle operation."
-          },
-          "confirmName": {
-            "type": "string",
-            "description": "Exact current space name, entered to confirm recycling.",
-            "minLength": 1,
-            "maxLength": 120
-          }
-        },
-        "additionalProperties": false
-      },
-      "SpaceRecycleBinPage": {
-        "type": "object",
-        "required": ["items"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SpaceRecycleBinEntry" }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
-          }
-        }
-      },
-      "SpaceSettings": {
-        "type": "object",
-        "required": [
-          "spaceId",
-          "name",
-          "iconKey",
-          "baseTimeZone",
-          "showLateNodes",
-          "revision"
-        ],
-        "properties": {
-          "spaceId": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
-          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
-          "showLateNodes": { "type": "boolean" },
-          "revision": { "$ref": "#/components/schemas/Revision" }
-        }
-      },
-      "SpaceBaseTimeZone": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 128,
-        "description": "UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness."
-      },
-      "UpdateSpaceSettings": {
-        "type": "object",
-        "required": [
-          "name",
-          "iconKey",
-          "baseTimeZone",
-          "showLateNodes",
-          "expectedRevision"
-        ],
-        "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
-          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
-          "showLateNodes": { "type": "boolean" },
-          "expectedRevision": { "$ref": "#/components/schemas/Revision" }
-        },
-        "additionalProperties": false
-      },
-      "SpaceMember": {
-        "type": "object",
-        "required": ["id", "name", "role"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "role": { "$ref": "#/components/schemas/SpaceRole" }
-        }
-      },
-      "SpaceAuditTimestamp": {
-        "type": "string",
-        "format": "date-time",
-        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
-        "description": "RFC 3339 timestamp with an explicit timezone and up to nine fractional digits."
-      },
-      "SpaceAuditPage": {
-        "type": "object",
-        "required": ["items"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SpaceAuditEntry" },
-            "maxItems": 100
-          },
-          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
-        },
-        "additionalProperties": false
-      },
-      "SpaceAuditEntry": {
-        "type": "object",
-        "required": ["id", "type", "occurredAt", "actor"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "type": { "$ref": "#/components/schemas/Id" },
-          "occurredAt": { "type": "string", "format": "date-time" },
-          "actor": { "$ref": "#/components/schemas/SpaceAuditActor" },
-          "resource": { "$ref": "#/components/schemas/SpaceAuditResource" }
-        }
-      },
-      "SpaceAuditActor": {
-        "type": "object",
-        "required": ["kind"],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["member", "system", "cross_space"]
-          },
-          "memberId": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" }
-        },
-        "additionalProperties": false
-      },
-      "SpaceAuditResource": {
-        "type": "object",
-        "required": ["type", "id"],
-        "properties": {
-          "type": { "$ref": "#/components/schemas/Id" },
-          "id": { "$ref": "#/components/schemas/Id" },
-          "revision": { "$ref": "#/components/schemas/Revision" }
-        },
-        "additionalProperties": false
-      },
-      "SpaceAuditDetail": {
-        "allOf": [
-          { "$ref": "#/components/schemas/SpaceAuditEntry" },
-          {
-            "type": "object",
-            "required": ["details"],
-            "properties": {
-              "details": {
-                "type": "object",
-                "description": "Approved event-specific metadata. Older and unrecognized events may return an empty object.",
-                "additionalProperties": true
-              }
-            }
-          }
-        ],
-        "unevaluatedProperties": false
-      },
-      "ProjectTemplate": {
-        "type": "object",
-        "required": ["id", "name"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "description": { "type": "string" },
-          "spaceId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Home space of a custom template. Built-in templates omit it."
-          },
-          "revision": {
+          "restoredFromRevision": {
             "$ref": "#/components/schemas/Revision",
-            "description": "Published revision. An initial draft has no published revision."
+            "description": "Project definition release from which the draft was restored."
           },
-          "lifecycleRevision": {
-            "$ref": "#/components/schemas/Revision",
-            "description": "Revision for deleting a custom template. Built-in templates omit this value."
+          "configuration": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BusinessDefinitionConfiguration"
+              },
+              { "required": ["revision"] }
+            ]
           },
-          "sampleDataAvailable": {
-            "type": "boolean",
-            "description": "Supports includeSampleData when creating a project.",
-            "default": false
-          }
-        }
-      },
-      "RecordCommentPage": {
-        "type": "object",
-        "required": ["items"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordComment" },
-            "maxItems": 100
-          },
-          "nextCursor": { "type": "string", "maxLength": 512 }
-        }
-      },
-      "RecordComment": {
-        "type": "object",
-        "required": [
-          "id",
-          "recordId",
-          "body",
-          "revision",
-          "createdAt",
-          "updatedAt",
-          "mentionMemberIds"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/RecordCommentId" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
-          "authorMemberId": { "$ref": "#/components/schemas/Id" },
-          "revision": { "$ref": "#/components/schemas/Revision" },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "mentionMemberIds": {
-            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
-            "description": "Current mention member identifiers in ascending order. An empty list represents zero mentions."
-          }
-        }
-      },
-      "RecordCommentBody": {
-        "type": "string",
-        "minLength": 1,
-        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed."
-      },
-      "RecordCommentMentionMemberIds": {
-        "type": "array",
-        "items": { "$ref": "#/components/schemas/Id" },
-        "maxItems": 20,
-        "uniqueItems": true
-      },
-      "CreateRecordCommentInput": {
-        "type": "object",
-        "required": ["body"],
-        "properties": {
-          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
-          "mentionMemberIds": {
-            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
-            "description": "Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions."
+          "templateUpgrade": {
+            "$ref": "#/components/schemas/ProjectDefinitionTemplateUpgrade"
           }
         },
         "additionalProperties": false
-      },
-      "UpdateRecordCommentInput": {
-        "type": "object",
-        "required": ["body", "revision"],
-        "properties": {
-          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
-          "revision": { "$ref": "#/components/schemas/Revision" },
-          "mentionMemberIds": {
-            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
-            "description": "Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation."
-          }
-        },
-        "additionalProperties": false
-      },
-      "Workspace": {
-        "type": "object",
-        "required": ["project", "role", "types", "modules", "relations"],
-        "properties": {
-          "project": { "$ref": "#/components/schemas/Project" },
-          "definition": {
-            "$ref": "#/components/schemas/ProjectDefinition",
-            "description": "Authorized projection of the project's published definition. Role-restricted defaults are available to project administrators."
-          },
-          "configRevision": { "$ref": "#/components/schemas/Revision" },
-          "role": { "$ref": "#/components/schemas/ProjectRole" },
-          "types": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordType" }
-          },
-          "modules": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProjectModule" }
-          },
-          "relations": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Relation" }
-          }
-        }
-      },
-      "ProjectDefinition": {
-        "allOf": [
-          { "$ref": "#/components/schemas/BusinessDefinitionConfiguration" },
-          {
-            "type": "object",
-            "required": ["revision"],
-            "properties": {
-              "revision": {
-                "$ref": "#/components/schemas/Revision",
-                "description": "Source draft or release revision."
-              }
-            }
-          }
-        ]
       },
       "BusinessDefinitionConfiguration": {
         "type": "object",
@@ -8584,6 +7773,317 @@
         ],
         "unevaluatedProperties": false
       },
+      "ProjectDefinitionTemplateUpgrade": {
+        "type": "object",
+        "required": ["templateId", "templateRevision", "conflicts"],
+        "properties": {
+          "templateId": { "$ref": "#/components/schemas/Id" },
+          "templateRevision": { "$ref": "#/components/schemas/Revision" },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateUpgradeChange"
+            },
+            "description": "Conflicts to review before confirming publication of the pending upgrade."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectTemplateUpgradeChange": {
+        "type": "object",
+        "required": ["id", "section", "objectId", "name", "action", "fields"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "section": { "type": "string" },
+          "objectId": { "type": "string" },
+          "name": { "type": "string" },
+          "action": {
+            "type": "string",
+            "enum": ["add", "update", "remove", "preserve", "conflict"]
+          },
+          "resolution": { "type": "string", "enum": ["project", "template"] },
+          "protected": { "type": "boolean" },
+          "fields": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "SaveProjectDefinitionDraft": {
+        "type": "object",
+        "required": ["revision", "baseProjectRevision", "configuration"],
+        "properties": {
+          "revision": { "type": "integer", "format": "int64", "minimum": 0 },
+          "baseProjectRevision": { "$ref": "#/components/schemas/Revision" },
+          "configuration": {
+            "$ref": "#/components/schemas/BusinessDefinitionConfiguration",
+            "description": "Complete replacement of the draft definitions. The server assigns the nested revision."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PreviewProjectDefinitionDraft": {
+        "type": "object",
+        "required": ["revision", "baseProjectRevision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "baseProjectRevision": { "$ref": "#/components/schemas/Revision" },
+          "autoUpgradeUnfinished": {
+            "type": "boolean",
+            "description": "Include the decision to schedule directly mappable unfinished work items in the confirmation.",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionPublishPreview": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "draftRevision",
+          "baseProjectRevision",
+          "canPublish",
+          "changes",
+          "affectedTypes",
+          "issues"
+        ],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "draftRevision": { "$ref": "#/components/schemas/Revision" },
+          "baseProjectRevision": { "$ref": "#/components/schemas/Revision" },
+          "restoredFromRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Project definition release from which the draft was restored."
+          },
+          "templateUpgrade": {
+            "$ref": "#/components/schemas/ProjectDefinitionTemplateUpgrade"
+          },
+          "canPublish": { "type": "boolean" },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDefinitionPublishChange"
+            }
+          },
+          "affectedTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDefinitionPublishTypeImpact"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDefinitionPublishIssue"
+            },
+            "maxItems": 50
+          },
+          "issuesTruncated": {
+            "type": "boolean",
+            "description": "True when additional publication issues exceeded the response limit."
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "workflowUpgrade": {
+            "$ref": "#/components/schemas/ProjectWorkflowUpgradeCounts"
+          },
+          "autoUpgradeUnfinished": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "canPublish": { "const": true } } },
+        "then": {
+          "required": ["previewHash"],
+          "properties": { "issues": { "maxItems": 0 } }
+        },
+        "else": {
+          "not": { "required": ["previewHash"] },
+          "properties": { "issues": { "minItems": 1 } }
+        }
+      },
+      "ProjectDefinitionPublishChange": {
+        "type": "object",
+        "required": ["kind", "id", "name", "action"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProjectDefinitionChangeKind"
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "action": {
+            "$ref": "#/components/schemas/ProjectDefinitionChangeAction"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionChangeKind": {
+        "type": "string",
+        "enum": [
+          "type",
+          "field",
+          "role",
+          "relation",
+          "workflow",
+          "form",
+          "rollup",
+          "hierarchy_tree",
+          "aggregate_field",
+          "node_resource",
+          "task_resource",
+          "review_element"
+        ]
+      },
+      "ProjectDefinitionChangeAction": {
+        "type": "string",
+        "enum": ["added", "updated", "removed"]
+      },
+      "ProjectDefinitionPublishTypeImpact": {
+        "type": "object",
+        "required": ["typeId", "activeRecordCount", "archivedRecordCount"],
+        "properties": {
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "activeRecordCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "archivedRecordCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionPublishIssue": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "location": {
+            "$ref": "#/components/schemas/TemplatePublicationLocation"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TemplatePublicationLocation": {
+        "type": "object",
+        "required": ["section", "id"],
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "types",
+              "fields",
+              "roles",
+              "workflows",
+              "forms",
+              "relations",
+              "rollups",
+              "hierarchyTrees",
+              "aggregateFields",
+              "nodeResources",
+              "taskResources",
+              "reviewElements",
+              "modules",
+              "taskTemplates",
+              "sharedViews",
+              "automationTemplates"
+            ]
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "itemId": {
+            "type": "string",
+            "description": "Stable nested item ID. Directed transitions and edges use their from/to identifiers.",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}(/[a-zA-Z0-9_.-]{1,128})?$"
+          },
+          "itemName": { "type": "string" },
+          "workItemTypeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Work item type whose binding to this workflow needs attention."
+          },
+          "workItemTypeName": { "type": "string" }
+        },
+        "description": "The configuration entry to edit. A nested item can identify a node, transition, field binding, or task within that entry."
+      },
+      "ProjectWorkflowUpgradeCounts": {
+        "type": "object",
+        "required": ["eligible", "needsConfirmation", "completed"],
+        "properties": {
+          "eligible": { "type": "integer", "format": "int64", "minimum": 0 },
+          "needsConfirmation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completed": { "type": "integer", "format": "int64", "minimum": 0 }
+        },
+        "additionalProperties": false
+      },
+      "PublishProjectDefinitionDraft": {
+        "type": "object",
+        "required": ["revision", "baseProjectRevision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "baseProjectRevision": { "$ref": "#/components/schemas/Revision" },
+          "autoUpgradeUnfinished": {
+            "type": "boolean",
+            "description": "Schedule work item upgrades after publication. Requires a matching preview that included this decision.",
+            "default": false
+          },
+          "previewHash": {
+            "type": "string",
+            "description": "Confirmation hash from a publishable preview for the same member and revisions. Required when requesting automatic workflow upgrades or resolving template upgrade conflicts.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "required": ["autoUpgradeUnfinished"],
+          "properties": { "autoUpgradeUnfinished": { "const": true } }
+        },
+        "then": { "required": ["previewHash"] }
+      },
+      "ProjectConfiguration": {
+        "type": "object",
+        "required": ["revision", "types", "relations"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "types": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordType" },
+            "maxItems": 80
+          },
+          "modules": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectModule" },
+            "description": "Published navigation entries in display order. Multiple entries may use the same type.",
+            "maxItems": 160
+          },
+          "relations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Relation" },
+            "maxItems": 150
+          },
+          "taskTemplates": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TaskTemplate" },
+            "description": "Omit on publish to preserve existing templates. Send an empty array to clear.",
+            "maxItems": 40
+          },
+          "automationTemplates": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AutomationTemplate" },
+            "description": "Portable rules adopted into the project configuration. The project automation API manages activation separately.",
+            "maxItems": 80
+          },
+          "recordNumberSeries": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordNumberSeries" },
+            "description": "Numbering definitions for newly created work items. Omit on publish to preserve existing definitions, or pass an empty array to disable future numbering. Each work item type can occur in at most one series. Assigned codes and reserved prefixes survive removal of a series.",
+            "maxItems": 50
+          }
+        },
+        "description": "The project's runtime configuration. Types and relations are materialized from the published project definition.",
+        "additionalProperties": false
+      },
       "RecordType": {
         "type": "object",
         "required": ["id", "key", "name", "isTask", "fields"],
@@ -8742,6 +8242,2510 @@
           }
         },
         "additionalProperties": false
+      },
+      "TaskTemplate": {
+        "type": "object",
+        "required": ["id", "name", "parentTypeId", "items"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentTypeId": { "$ref": "#/components/schemas/Id" },
+          "parentWorkflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A node workflow offered by the parent type. When supplied, automatic and explicit application require this actual workflow."
+          },
+          "nodeDependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskTemplateNodeDependency"
+            },
+            "description": "Dependencies between task items and nodes of the selected parent workflow, resolved to instance IDs within the application transaction.",
+            "maxItems": 250
+          },
+          "scheduleRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskTemplateScheduleRule"
+            },
+            "description": "Relative date rules among the new tasks and the selected parent workflow's nodes. Node references require parentWorkflowId. Rules become instance defaults when the tasks are generated.",
+            "maxItems": 250
+          },
+          "defaultOnCreate": {
+            "type": "boolean",
+            "description": "The single fallback for the parent type in this workflow scope. A matching workflow-specific fallback precedes a generic one when no condition matches.",
+            "default": false
+          },
+          "createCondition": {
+            "$ref": "#/components/schemas/TaskTemplateCreateCondition",
+            "description": "Automatic application rule for the parent work item. A conditional template also remains available for explicit selection when authorized."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "typeId"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "typeId": { "$ref": "#/components/schemas/Id" },
+                "resourceId": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Link a task resource from the published definition. Its child type, workflow, preset values, input fields and estimate are authoritative. When writing a linked item, callers may omit workflowId, values, inputFieldIds and estimateMinutes. The item keeps its local title, assignee rule, dependencies and business links."
+                },
+                "assigneeRoleId": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Optional workflow role bound to the parent type. Its active project members on the parent supply this child's assignee list at application time."
+                },
+                "ownerNodeId": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Optional human node in the template's declared parent workflow. The generated task belongs to the parent work item and this node."
+                },
+                "workflowId": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Optional workflow allowed for this child type by the project's published definition. Omission uses the child type's default."
+                },
+                "values": { "$ref": "#/components/schemas/Values" },
+                "inputFieldIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Child field IDs that the caller can supply at application time. Uploaded attachment IDs are instance inputs.",
+                  "maxItems": 80,
+                  "uniqueItems": true
+                },
+                "estimateMinutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 525600
+                },
+                "durationWorkdays": {
+                  "type": "integer",
+                  "description": "Baseline duration in workdays for automatic scheduling, independent of estimated effort. Pins to the generated task even when no dates are provided. Undeclared duration defaults to one workday when dates are calculated.",
+                  "minimum": 1,
+                  "maximum": 366
+                },
+                "dependsOn": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Sibling tasks that must complete before this task can start. Each predecessor participates in automatic scheduling unless its ID is also listed in scheduleExcludedPredecessorIds.",
+                  "maxItems": 49,
+                  "uniqueItems": true
+                },
+                "scheduleExcludedPredecessorIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "description": "Subset of dependsOn excluded from template date calculations and generated with scheduleLinked set to false. These dependencies still gate workflow execution. Omission or an empty list links all predecessors.",
+                  "maxItems": 49,
+                  "uniqueItems": true
+                },
+                "initialLinks": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskTemplateInitialLink"
+                  },
+                  "description": "Create configured business links to the parent or another item in this batch. Direction is relative to the item being generated. Links between the same endpoints may be declared only once per relation.",
+                  "maxItems": 40,
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "required": ["nodeDependencies"],
+          "properties": { "nodeDependencies": { "minItems": 1 } }
+        },
+        "then": { "required": ["parentWorkflowId"] },
+        "not": {
+          "required": ["defaultOnCreate", "createCondition"],
+          "properties": { "defaultOnCreate": { "const": true } }
+        }
+      },
+      "TaskTemplateNodeDependency": {
+        "type": "object",
+        "required": ["taskItemId", "nodeId", "direction", "kind"],
+        "properties": {
+          "taskItemId": { "$ref": "#/components/schemas/Id" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "direction": {
+            "type": "string",
+            "enum": ["node_before_task", "task_before_node"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["finish_to_start", "finish_to_finish"]
+          },
+          "scheduleLinked": {
+            "type": "boolean",
+            "description": "Whether the generated instance edge participates in plan date calculations. Enabled values may be omitted from stored definitions. The workflow gate always applies.",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaskTemplateScheduleRule": {
+        "type": "object",
+        "required": [
+          "source",
+          "sourceDate",
+          "target",
+          "targetDate",
+          "offsetWorkdays"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/TaskTemplateScheduleEndpoint"
+          },
+          "sourceDate": { "type": "string", "enum": ["start", "finish"] },
+          "target": {
+            "$ref": "#/components/schemas/TaskTemplateScheduleEndpoint"
+          },
+          "targetDate": { "type": "string", "enum": ["start", "finish"] },
+          "offsetWorkdays": {
+            "type": "integer",
+            "minimum": -366,
+            "maximum": 366
+          }
+        },
+        "description": "Use distinct activities with at least one task. Milestone nodes may only reference their finish date. Multiple rules may target an activity, provided their combined scheduling graph stays acyclic.",
+        "additionalProperties": false
+      },
+      "TaskTemplateScheduleEndpoint": {
+        "type": "object",
+        "properties": {
+          "taskItemId": { "$ref": "#/components/schemas/Id" },
+          "nodeId": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["taskItemId"] }, { "required": ["nodeId"] }]
+      },
+      "TaskTemplateCreateCondition": {
+        "type": "object",
+        "required": ["fieldId", "optionId", "priority"],
+        "properties": {
+          "fieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Bound single-select field on the parent work item type."
+          },
+          "optionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "An option on the selected field. The field and option combination must be unique among conditional templates for the parent type and the same workflow scope."
+          },
+          "priority": {
+            "type": "integer",
+            "description": "Lower numbers are evaluated first. The priority must be unique per parent type and workflow scope. At equal priority a matching workflow-specific rule precedes a generic one.",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaskTemplateInitialLink": {
+        "type": "object",
+        "required": ["relationId", "direction"],
+        "properties": {
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "direction": { "enum": ["forward", "reverse"] },
+          "targetItemId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Another item in this task template, which may appear later in the items array. Omit to link to the parent work item."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AutomationTemplate": {
+        "allOf": [{ "$ref": "#/components/schemas/AutomationTemplateFields" }],
+        "description": "Portable rule definition. A copied rule requires activation with an eligible application installation in the destination project. Channel messages and scheduled metric digests are configured on individual project rules.",
+        "unevaluatedProperties": false
+      },
+      "AutomationTemplateFields": {
+        "type": "object",
+        "required": ["id", "name", "trigger", "action"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "trigger": {
+            "$ref": "#/components/schemas/AutomationTrigger",
+            "properties": {
+              "eventType": {
+                "not": { "const": "automation.recurring_scheduled" }
+              }
+            }
+          },
+          "conditions": { "$ref": "#/components/schemas/AutomationConditions" },
+          "action": {
+            "$ref": "#/components/schemas/AutomationAction",
+            "properties": {
+              "kind": {
+                "not": {
+                  "enum": ["send_channel_message", "send_metric_digest"]
+                }
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AutomationCollectionConditionsRequired"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationNotificationTriggerAllowed"
+          }
+        ]
+      },
+      "AutomationTrigger": {
+        "type": "object",
+        "required": ["eventType"],
+        "properties": {
+          "eventType": {
+            "enum": [
+              "work_item.created",
+              "work_item.updated",
+              "work_item.status_changed",
+              "work_item.assignees_changed",
+              "work_item.node_activated",
+              "work_item.node_completed",
+              "work_item.date_reached",
+              "work_item.dwell_elapsed",
+              "automation.collection_scheduled",
+              "automation.recurring_scheduled"
+            ],
+            "description": "Date, dwell, collection and recurring triggers are evaluated by the automation scheduler."
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "fieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional stored field selector for work_item.updated. Required for a date_field deadline and identifies a stored date field readable by the project."
+          },
+          "statusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional destination status selector for work_item.status_changed. Required for a status dwell trigger and identifies a nonterminal status in a status-only workflow."
+          },
+          "nodeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional node selector for work_item.node_activated or work_item.node_completed. For a node-date or node-dwell trigger, selects one node in workflowId. Omit both nodeId and nodeIds to consider all eligible nodes in that workflow."
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Select specific nodes in workflowId for a node-date or node-dwell trigger. Mutually exclusive with nodeId. Each selected node must belong to that workflow.",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Optional workflow selector for work_item.node_activated, work_item.node_completed or a status dwell trigger. Required for node-date and node-dwell triggers and identifies a node workflow bound to the trigger work item type."
+          },
+          "includeImported": {
+            "type": "boolean",
+            "description": "Optional flag for work_item.created triggers. Defaults to false so bulk-imported work items do not trigger the rule unless explicitly opted in."
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/AutomationDeadline",
+            "description": "Scheduler settings for work_item.date_reached."
+          },
+          "dwell": {
+            "$ref": "#/components/schemas/AutomationDwell",
+            "description": "Elapsed-time settings for work_item.dwell_elapsed."
+          },
+          "collection": {
+            "$ref": "#/components/schemas/AutomationCollectionSchedule",
+            "description": "Calendar settings for automation.collection_scheduled."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/AutomationSchedule",
+            "description": "Record-independent calendar for automation.recurring_scheduled."
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "properties": { "eventType": { "const": "work_item.date_reached" } }
+        },
+        "then": {
+          "required": ["deadline"],
+          "not": { "required": ["statusId"] },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "deadline": {
+                    "properties": { "source": { "const": "date_field" } }
+                  }
+                }
+              },
+              "then": { "required": ["fieldId"] },
+              "else": { "not": { "required": ["fieldId"] } }
+            },
+            {
+              "if": {
+                "properties": {
+                  "deadline": {
+                    "properties": {
+                      "source": {
+                        "enum": ["node_planned_start", "node_planned_due"]
+                      }
+                    }
+                  }
+                }
+              },
+              "then": { "required": ["workflowId"] },
+              "else": {
+                "not": {
+                  "anyOf": [
+                    { "required": ["nodeId"] },
+                    { "required": ["nodeIds"] },
+                    { "required": ["workflowId"] }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "not": { "required": ["deadline"] },
+          "if": { "required": ["fieldId"] },
+          "then": {
+            "properties": { "eventType": { "const": "work_item.updated" } }
+          }
+        },
+        "allOf": [
+          { "not": { "required": ["nodeId", "nodeIds"] } },
+          {
+            "if": { "required": ["nodeIds"] },
+            "then": {
+              "properties": {
+                "eventType": {
+                  "enum": ["work_item.date_reached", "work_item.dwell_elapsed"]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "eventType": { "const": "work_item.dwell_elapsed" }
+              }
+            },
+            "then": {
+              "required": ["dwell"],
+              "not": {
+                "anyOf": [
+                  { "required": ["fieldId"] },
+                  { "required": ["deadline"] }
+                ]
+              },
+              "if": {
+                "properties": {
+                  "dwell": { "properties": { "source": { "const": "status" } } }
+                }
+              },
+              "then": {
+                "required": ["statusId"],
+                "not": {
+                  "anyOf": [
+                    { "required": ["nodeId"] },
+                    { "required": ["nodeIds"] }
+                  ]
+                }
+              },
+              "else": {
+                "required": ["workflowId"],
+                "not": { "required": ["statusId"] }
+              }
+            },
+            "else": { "not": { "required": ["dwell"] } }
+          },
+          {
+            "if": {
+              "properties": {
+                "eventType": { "const": "automation.collection_scheduled" }
+              }
+            },
+            "then": {
+              "required": ["collection"],
+              "not": {
+                "anyOf": [
+                  { "required": ["fieldId"] },
+                  { "required": ["statusId"] },
+                  { "required": ["nodeId"] },
+                  { "required": ["nodeIds"] },
+                  { "required": ["workflowId"] },
+                  { "required": ["deadline"] },
+                  { "required": ["dwell"] }
+                ]
+              }
+            },
+            "else": { "not": { "required": ["collection"] } }
+          },
+          {
+            "if": {
+              "properties": {
+                "eventType": { "const": "automation.recurring_scheduled" }
+              }
+            },
+            "then": {
+              "required": ["schedule"],
+              "properties": {
+                "typeId": false,
+                "fieldId": false,
+                "statusId": false,
+                "nodeId": false,
+                "nodeIds": false,
+                "workflowId": false,
+                "deadline": false,
+                "dwell": false,
+                "collection": false
+              }
+            },
+            "else": {
+              "required": ["typeId"],
+              "properties": { "schedule": false }
+            }
+          }
+        ]
+      },
+      "AutomationDeadline": {
+        "type": "object",
+        "required": ["source", "localTime", "timeZone"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "planned_due_date",
+              "date_field",
+              "node_planned_start",
+              "node_planned_due"
+            ],
+            "description": "Use the work item's planned due date, a stored date field, or a workflow node's planned start or due date."
+          },
+          "offsetDays": {
+            "type": "integer",
+            "description": "Signed number of calendar days to add to the selected date before applying localTime.",
+            "minimum": -365,
+            "maximum": 365,
+            "default": 0
+          },
+          "localTime": {
+            "type": "string",
+            "description": "Hour and minute in the rule's time zone.",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "examples": ["09:00"]
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "UTC or a case-sensitive IANA time zone name.",
+            "examples": ["UTC", "Asia/Shanghai", "America/Los_Angeles"]
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/AutomationDeadlineRecurrence",
+            "description": "Repeats the date trigger for any supported source. Omit for a one-shot rule."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AutomationDeadlineRecurrence": {
+        "type": "object",
+        "required": ["everyDays"],
+        "properties": {
+          "everyDays": {
+            "type": "integer",
+            "description": "Repeat interval in calendar days, preserving the rule's local time.",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "stopWhen": {
+            "$ref": "#/components/schemas/AutomationConditions",
+            "description": "Stop the recurrence when all supplied equality conditions match. Only public scalar work item fields are eligible.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "AutomationConditions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["fieldId", "equals"],
+          "properties": {
+            "fieldId": { "$ref": "#/components/schemas/Id" },
+            "equals": { "type": ["boolean", "number", "string"] }
+          },
+          "additionalProperties": false
+        },
+        "maxItems": 20,
+        "description": "All conditions must match the work item values at execution time."
+      },
+      "AutomationDwell": {
+        "type": "object",
+        "required": ["source", "durationMinutes"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["status", "node"],
+            "description": "Track the current continuous entry into a work item status or active workflow node attempt."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "Elapsed minutes from entry into the status or activation of the current node attempt.",
+            "minimum": 1,
+            "maximum": 525600
+          }
+        },
+        "additionalProperties": false
+      },
+      "AutomationCollectionSchedule": {
+        "type": "object",
+        "required": [
+          "frequency",
+          "every",
+          "startDate",
+          "localTime",
+          "timeZone"
+        ],
+        "properties": {
+          "frequency": { "enum": ["day", "week", "month"] },
+          "every": {
+            "type": "integer",
+            "description": "Number of calendar days, weeks or months between runs.",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "startDate": {
+            "type": "string",
+            "description": "Inclusive starting date and interval anchor in the selected time zone.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Inclusive final date in the selected time zone, no earlier than startDate.",
+            "format": "date"
+          },
+          "localTime": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "UTC or a case-sensitive IANA time zone name.",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "weekday": {
+            "type": "integer",
+            "description": "ISO weekday, from Monday (1) to Sunday (7). Week intervals are anchored to the ISO week containing startDate.",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "monthDay": {
+            "oneOf": [
+              { "type": "integer", "minimum": 1, "maximum": 31 },
+              { "type": "integer", "const": -1 }
+            ],
+            "description": "Calendar day of the month. Skip months without this date. Use -1 for the last day of every selected month."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationCollectionFilter"
+            },
+            "description": "Match all structured filters alongside the rule's equality conditions. The combined count must be 1 to 20.",
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "frequency": { "const": "week" } } },
+            "then": { "required": ["weekday"] },
+            "else": { "not": { "required": ["weekday"] } }
+          },
+          {
+            "if": { "properties": { "frequency": { "const": "month" } } },
+            "then": { "required": ["monthDay"] },
+            "else": { "not": { "required": ["monthDay"] } }
+          }
+        ]
+      },
+      "AutomationCollectionFilter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["kind", "operator", "statusIds"],
+            "properties": {
+              "kind": { "const": "status" },
+              "operator": { "enum": ["in", "not_in"] },
+              "workflowId": {
+                "$ref": "#/components/schemas/Id",
+                "description": "Required for a work item type with authored workflow bindings. Omit for a legacy workflow."
+              },
+              "statusIds": {
+                "$ref": "#/components/schemas/AutomationCollectionFilterIds"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["kind", "operator", "categories"],
+            "properties": {
+              "kind": { "const": "status_category" },
+              "operator": { "enum": ["in", "not_in"] },
+              "categories": {
+                "type": "array",
+                "items": { "enum": ["todo", "in_progress", "done"] },
+                "minItems": 1,
+                "maxItems": 3,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["kind", "workflowId", "nodeIds"],
+            "properties": {
+              "kind": {
+                "enum": ["active_node", "workflow_node"],
+                "description": "active_node requires a current active attempt at a selected node. workflow_node requires a selected node in the work item's pinned workflow graph in any state."
+              },
+              "workflowId": { "$ref": "#/components/schemas/Id" },
+              "nodeIds": {
+                "$ref": "#/components/schemas/AutomationCollectionFilterIds"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "$ref": "#/components/schemas/AutomationCollectionDateWindowFilter"
+          }
+        ]
+      },
+      "AutomationCollectionFilterIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "minItems": 1,
+        "maxItems": 50,
+        "uniqueItems": true
+      },
+      "AutomationCollectionDateWindowFilter": {
+        "type": "object",
+        "required": ["kind", "source", "fromDays", "toDays"],
+        "properties": {
+          "kind": { "const": "date_window" },
+          "source": {
+            "enum": [
+              "planned_start_date",
+              "planned_due_date",
+              "date_field",
+              "node_completed_date",
+              "node_planned_start_date",
+              "node_planned_due_date"
+            ]
+          },
+          "fromDays": {
+            "type": "integer",
+            "description": "Inclusive first day, relative to the occurrence's local date. Must be no later than toDays.",
+            "minimum": -365,
+            "maximum": 365
+          },
+          "toDays": {
+            "type": "integer",
+            "description": "Inclusive final day, relative to the occurrence's local date.",
+            "minimum": -365,
+            "maximum": 365
+          },
+          "fieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Stored date field readable by the project."
+          },
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "nodeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Node supplying its planned start date, planned due date, or the current completed attempt's date in the rule's time zone."
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "source": { "const": "date_field" } } },
+            "then": { "required": ["fieldId"] },
+            "else": { "not": { "required": ["fieldId"] } }
+          },
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "enum": [
+                    "node_completed_date",
+                    "node_planned_start_date",
+                    "node_planned_due_date"
+                  ]
+                }
+              }
+            },
+            "then": { "required": ["workflowId", "nodeId"] },
+            "else": {
+              "not": {
+                "anyOf": [
+                  { "required": ["workflowId"] },
+                  { "required": ["nodeId"] }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AutomationSchedule": {
+        "$ref": "#/components/schemas/AutomationCollectionSchedule",
+        "properties": { "filters": false }
+      },
+      "AutomationAction": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": [
+              "set_fields",
+              "create_record",
+              "transition_status",
+              "send_notification",
+              "send_channel_message",
+              "send_metric_digest"
+            ]
+          },
+          "typeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Work item type for create_record."
+          },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Named status workflow for transition_status. Omit for types using the project or built-in default status workflow without a named binding."
+          },
+          "fromStatusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Current status required for transition_status. A different active status or pinned workflow skips this action."
+          },
+          "toStatusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Target of a single direct transition with no required roles or required form inputs. Must differ from fromStatusId."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationNotificationRecipient"
+            },
+            "description": "One selector per kind. Recipients are deduplicated by member and must be active project members who can read the work item. The member who triggered the rule is excluded unless trigger_actor is included.",
+            "minItems": 1,
+            "maxItems": 8
+          },
+          "channelId": {
+            "$ref": "#/components/schemas/NotificationChannelId",
+            "description": "Enabled channel from the project's space for a channel message or metric digest."
+          },
+          "notificationTemplate": {
+            "$ref": "#/components/schemas/NotificationTemplate",
+            "description": "Channel messages mask fields with read restrictions as \"***\" and include a work item link."
+          },
+          "charts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MetricDigestChartRef" },
+            "description": "Ordered charts included by a metric digest. Each chart ID occurs at most once. Member delivery reads each chart as the current recipient. Channel delivery requires the rule revision's author to retain access to each chart source and the installation to retain its source project grants. A channel renders only project-public work items and fields. An unavailable section omits its chart identity and values.\n",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Active project members receiving a metric digest. Mutually exclusive with channelId.",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "create_record" } } },
+            "then": { "required": ["typeId", "title"] }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "set_fields" } } },
+            "then": {
+              "required": ["values"],
+              "properties": { "values": { "minProperties": 1 } },
+              "not": {
+                "anyOf": [{ "required": ["typeId"] }, { "required": ["title"] }]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": { "kind": { "const": "transition_status" } }
+            },
+            "then": {
+              "required": ["fromStatusId", "toStatusId"],
+              "not": {
+                "anyOf": [
+                  { "required": ["typeId"] },
+                  { "required": ["title"] },
+                  { "required": ["values"] }
+                ]
+              }
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  { "required": ["workflowId"] },
+                  { "required": ["fromStatusId"] },
+                  { "required": ["toStatusId"] }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": { "kind": { "const": "send_notification" } }
+            },
+            "then": {
+              "required": ["recipients", "notificationTemplate"],
+              "not": {
+                "anyOf": [
+                  { "required": ["typeId"] },
+                  { "required": ["title"] },
+                  { "required": ["values"] }
+                ]
+              }
+            },
+            "else": { "not": { "required": ["recipients"] } }
+          },
+          {
+            "if": {
+              "properties": { "kind": { "const": "send_channel_message" } }
+            },
+            "then": {
+              "required": ["channelId", "notificationTemplate"],
+              "not": {
+                "anyOf": [
+                  { "required": ["typeId"] },
+                  { "required": ["title"] },
+                  { "required": ["values"] }
+                ]
+              }
+            },
+            "else": {
+              "if": { "required": ["channelId"] },
+              "then": {
+                "properties": { "kind": { "const": "send_metric_digest" } }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": ["send_notification", "send_channel_message"]
+                }
+              }
+            },
+            "else": { "not": { "required": ["notificationTemplate"] } }
+          },
+          {
+            "if": {
+              "properties": { "kind": { "const": "send_metric_digest" } }
+            },
+            "then": {
+              "required": ["charts"],
+              "oneOf": [
+                { "required": ["memberIds"] },
+                { "required": ["channelId"] }
+              ],
+              "properties": { "typeId": false, "title": false, "values": false }
+            },
+            "else": { "properties": { "charts": false, "memberIds": false } }
+          }
+        ]
+      },
+      "NullableFieldValue": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FieldValue" },
+          { "type": "null" }
+        ]
+      },
+      "AutomationNotificationRecipient": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": [
+              "members",
+              "roles",
+              "record_assignees",
+              "trigger_node_assignees",
+              "active_node_assignees",
+              "followers",
+              "creator",
+              "trigger_actor"
+            ]
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "roleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "addedOnly": {
+            "type": "boolean",
+            "description": "For work_item.assignees_changed, notify only newly added record assignees who are still assigned when the rule runs.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": ["addedOnly"],
+              "properties": { "addedOnly": { "const": true } }
+            },
+            "then": {
+              "properties": { "kind": { "const": "record_assignees" } }
+            }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "members" } } },
+            "then": { "required": ["memberIds"] },
+            "else": { "not": { "required": ["memberIds"] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "roles" } } },
+            "then": { "required": ["roleIds"] },
+            "else": { "not": { "required": ["roleIds"] } }
+          }
+        ]
+      },
+      "NotificationChannelId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "NotificationTemplate": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "paragraphs": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 20
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "fieldId"],
+              "properties": {
+                "label": { "type": "string", "minLength": 1 },
+                "fieldId": { "$ref": "#/components/schemas/Id" }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          }
+        },
+        "description": "Up to 500 Unicode characters across the trimmed title, paragraphs, field\nlabels, and listed field identifiers. A template allows up to 20 total\ninline references and listed fields. References use {{name}} syntax.\nSupported names are workItem.title, workItem.number, workItem.type,\nworkItem.status, node, project.name, field.<id>, rule.name, and\ntriggerActor. Referenced fields must belong to the work item type.\n",
+        "additionalProperties": false
+      },
+      "MetricDigestChartRef": {
+        "$ref": "#/components/schemas/MetricChartRef",
+        "properties": {
+          "kind": { "enum": ["panorama_view", "project_view", "metric_board"] }
+        }
+      },
+      "MetricChartRef": {
+        "type": "object",
+        "required": ["kind", "chartId"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "panorama_view",
+              "project_view",
+              "metric_board",
+              "work_item_type_detail"
+            ]
+          },
+          "chartId": { "$ref": "#/components/schemas/MetricChartIdentifier" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "viewId": { "$ref": "#/components/schemas/Id" },
+          "boardId": { "$ref": "#/components/schemas/MetricBoardIdentifier" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["viewId"],
+            "properties": {
+              "kind": { "const": "panorama_view" },
+              "projectId": false,
+              "boardId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["projectId", "viewId"],
+            "properties": {
+              "kind": { "const": "project_view" },
+              "boardId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["boardId"],
+            "properties": {
+              "kind": { "const": "metric_board" },
+              "projectId": false,
+              "viewId": false,
+              "recordId": false
+            }
+          },
+          {
+            "required": ["projectId", "recordId"],
+            "properties": {
+              "kind": { "const": "work_item_type_detail" },
+              "viewId": false,
+              "boardId": false
+            }
+          }
+        ]
+      },
+      "MetricChartIdentifier": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "AutomationCollectionConditionsRequired": {
+        "if": {
+          "required": ["trigger"],
+          "properties": {
+            "trigger": {
+              "required": ["eventType"],
+              "properties": {
+                "eventType": { "const": "automation.collection_scheduled" }
+              }
+            }
+          }
+        },
+        "then": {
+          "description": "Match all equality conditions and structured filters. The combined count must be 1 to 20.",
+          "anyOf": [
+            {
+              "required": ["conditions"],
+              "properties": { "conditions": { "minItems": 1 } }
+            },
+            {
+              "properties": {
+                "trigger": {
+                  "required": ["collection"],
+                  "properties": {
+                    "collection": {
+                      "required": ["filters"],
+                      "properties": { "filters": { "minItems": 1 } }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "AutomationNotificationTriggerAllowed": {
+        "allOf": [
+          {
+            "if": {
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "required": ["recipients"],
+                  "properties": {
+                    "recipients": {
+                      "contains": {
+                        "required": ["addedOnly"],
+                        "properties": { "addedOnly": { "const": true } }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "trigger": {
+                  "properties": {
+                    "eventType": { "const": "work_item.assignees_changed" }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "required": ["recipients"],
+                  "properties": {
+                    "recipients": {
+                      "contains": {
+                        "required": ["kind"],
+                        "properties": {
+                          "kind": { "const": "trigger_node_assignees" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "trigger": {
+                  "$ref": "#/components/schemas/AutomationNodeNotificationTrigger"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "required": ["recipients"],
+                  "properties": {
+                    "recipients": {
+                      "contains": {
+                        "required": ["kind"],
+                        "properties": { "kind": { "const": "trigger_actor" } }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "trigger": {
+                  "properties": {
+                    "eventType": {
+                      "not": {
+                        "enum": [
+                          "work_item.created",
+                          "work_item.date_reached",
+                          "work_item.dwell_elapsed",
+                          "automation.collection_scheduled"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AutomationNodeNotificationTrigger": {
+        "type": "object",
+        "required": ["workflowId"],
+        "oneOf": [
+          {
+            "required": ["eventType", "nodeId"],
+            "not": { "required": ["nodeIds"] },
+            "properties": {
+              "eventType": { "const": "work_item.node_completed" }
+            }
+          },
+          {
+            "required": ["eventType"],
+            "not": { "required": ["nodeIds"] },
+            "properties": {
+              "eventType": { "const": "work_item.node_activated" }
+            }
+          },
+          {
+            "required": ["eventType", "deadline"],
+            "oneOf": [{ "required": ["nodeId"] }, { "required": ["nodeIds"] }],
+            "properties": {
+              "eventType": { "const": "work_item.date_reached" },
+              "deadline": {
+                "required": ["source"],
+                "properties": {
+                  "source": {
+                    "enum": ["node_planned_start", "node_planned_due"]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": ["eventType", "dwell"],
+            "oneOf": [{ "required": ["nodeId"] }, { "required": ["nodeIds"] }],
+            "properties": {
+              "eventType": { "const": "work_item.dwell_elapsed" },
+              "dwell": {
+                "required": ["source"],
+                "properties": { "source": { "const": "node" } }
+              }
+            }
+          }
+        ]
+      },
+      "RecordNumberSeries": {
+        "type": "object",
+        "required": ["id", "prefix", "typeIds"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "prefix": {
+            "type": "string",
+            "description": "A project-scoped prefix. Once registered, a series keeps its prefix.",
+            "pattern": "^[A-Z][A-Z0-9]{0,11}$",
+            "examples": ["REQ"]
+          },
+          "typeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 80,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionReleasePage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDefinitionReleaseSummary"
+            },
+            "maxItems": 100
+          },
+          "nextBeforeRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Exclusive revision bound for fetching more releases."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionReleaseSummary": {
+        "type": "object",
+        "required": ["revision", "publishedAt", "isCurrent"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "draftRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "The published draft revision. Project creation directly publishes the first definition without a draft."
+          },
+          "baseProjectRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Project configuration revision used as the publication's base. Absent in the first release created with the project."
+          },
+          "restoredFromRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Project definition release used to restore the published draft."
+          },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "isCurrent": {
+            "type": "boolean",
+            "description": "The project's live configuration currently uses this release."
+          },
+          "workflowUpgradeState": {
+            "$ref": "#/components/schemas/ProjectWorkflowUpgradeState"
+          }
+        }
+      },
+      "ProjectWorkflowUpgradeState": {
+        "type": "string",
+        "enum": ["pending", "finished", "superseded", "blocked"],
+        "description": "A blocked job has stopped. It may have lost authorization or reached the limit of 10 consecutive failed attempts."
+      },
+      "ProjectDefinitionRelease": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ProjectDefinitionReleaseSummary" },
+          {
+            "type": "object",
+            "required": ["configuration"],
+            "properties": {
+              "configuration": {
+                "$ref": "#/components/schemas/ProjectDefinition",
+                "description": "Published definition. Its revision is the project's configuration revision recorded by this release."
+              }
+            }
+          }
+        ]
+      },
+      "ProjectDefinition": {
+        "allOf": [
+          { "$ref": "#/components/schemas/BusinessDefinitionConfiguration" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": {
+                "$ref": "#/components/schemas/Revision",
+                "description": "Source draft or release revision."
+              }
+            }
+          }
+        ]
+      },
+      "RestoreProjectDefinitionDraft": {
+        "type": "object",
+        "required": ["revision", "baseProjectRevision"],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "Current draft revision. Use zero before the first draft save.",
+            "format": "int64",
+            "minimum": 0
+          },
+          "baseProjectRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "MemberNotificationPage": {
+        "type": "object",
+        "required": ["items", "unreadCount"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberNotification" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "unreadCount": { "type": "integer", "format": "int64", "minimum": 0 }
+        },
+        "description": "An unread work item notification can absorb another event for the same\nrecipient, work item, node, and source within ten minutes of its most\nrecent event. latestAt tracks the most recent event and mergeCount starts\nat one. Comment mentions have separate notifications.\n",
+        "additionalProperties": false
+      },
+      "MemberNotification": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/MemberSpaceAccessNotification" },
+          {
+            "$ref": "#/components/schemas/MemberAutomationWorkItemNotification"
+          },
+          { "$ref": "#/components/schemas/MemberFollowedWorkItemNotification" },
+          { "$ref": "#/components/schemas/MemberCommentMentionNotification" },
+          { "$ref": "#/components/schemas/MemberMetricDigestNotification" },
+          { "$ref": "#/components/schemas/MemberRecordImportNotification" },
+          {
+            "$ref": "#/components/schemas/MemberNodeConsentRevokedNotification"
+          },
+          { "$ref": "#/components/schemas/MemberAgentNotification" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "space_access_review": "#/components/schemas/MemberSpaceAccessNotification",
+            "space_access_result": "#/components/schemas/MemberSpaceAccessNotification",
+            "automation_work_item": "#/components/schemas/MemberAutomationWorkItemNotification",
+            "followed_work_item": "#/components/schemas/MemberFollowedWorkItemNotification",
+            "comment_mention": "#/components/schemas/MemberCommentMentionNotification",
+            "metric_digest": "#/components/schemas/MemberMetricDigestNotification",
+            "record_import_completed": "#/components/schemas/MemberRecordImportNotification",
+            "node_consent_revoked": "#/components/schemas/MemberNodeConsentRevokedNotification",
+            "agent_question": "#/components/schemas/MemberAgentNotification",
+            "agent_completed": "#/components/schemas/MemberAgentNotification",
+            "agent_failed": "#/components/schemas/MemberAgentNotification"
+          }
+        }
+      },
+      "MemberSpaceAccessNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "spaceId",
+          "requestId",
+          "status",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["space_access_review", "space_access_result"]
+          },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "requestId": { "$ref": "#/components/schemas/Id" },
+          "status": { "$ref": "#/components/schemas/SpaceAccessRequestStatus" },
+          "actionable": {
+            "type": "boolean",
+            "description": "Whether the caller may still decide the pending request."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessRequestStatus": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected", "superseded"]
+      },
+      "MemberNotificationActor": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["member", "application", "system"]
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "MemberAutomationWorkItemNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "automation_work_item" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "sourceRule": {
+            "$ref": "#/components/schemas/MemberNotificationRule"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
+        ]
+      },
+      "NotificationContent": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string" },
+          "paragraphs": { "type": "array", "items": { "type": "string" } },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "link": { "$ref": "#/components/schemas/NotificationLink" },
+          "digestUrl": {
+            "type": "string",
+            "description": "API URL for reading a metric digest's chart sections.",
+            "format": "uri-reference"
+          },
+          "errorReportUrl": {
+            "type": "string",
+            "description": "API URL for downloading the error report of a finished bulk import when any rows failed or were skipped.",
+            "format": "uri-reference"
+          },
+          "metricDigest": {
+            "$ref": "#/components/schemas/NotificationMetricDigest"
+          },
+          "actions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/NotificationAction" },
+            "description": "Available actions for the referenced active node attempt under the recipient's current permissions.",
+            "minItems": 1
+          }
+        },
+        "description": "Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as \"***\".",
+        "additionalProperties": false
+      },
+      "NotificationLink": {
+        "type": "object",
+        "required": ["projectId", "workItemId"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "workItemId": { "$ref": "#/components/schemas/WorkItemId" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "nodeAttempt": { "type": "integer", "minimum": 1 },
+          "commentId": { "$ref": "#/components/schemas/RecordCommentId" },
+          "archived": {
+            "type": "boolean",
+            "description": "The work item link targets the archived list.",
+            "const": true
+          },
+          "recycleBin": {
+            "type": "boolean",
+            "description": "The work item link targets the recycle bin.",
+            "const": true
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "nodeId": ["nodeAttempt"],
+          "nodeAttempt": ["nodeId"]
+        },
+        "not": { "required": ["archived", "recycleBin"] },
+        "if": {
+          "anyOf": [
+            { "required": ["archived"] },
+            { "required": ["recycleBin"] }
+          ]
+        },
+        "then": {
+          "not": {
+            "anyOf": [{ "required": ["nodeId"] }, { "required": ["commentId"] }]
+          }
+        }
+      },
+      "RecordCommentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "not": { "const": "00000000-0000-0000-0000-000000000000" },
+        "description": "Nonzero UUID in canonical lowercase form."
+      },
+      "NotificationMetricDigest": {
+        "type": "object",
+        "required": ["scheduledFor", "charts"],
+        "properties": {
+          "scheduledFor": { "type": "string", "format": "date-time" },
+          "charts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationMetricDigestChart"
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotificationMetricDigestChart": {
+        "type": "object",
+        "required": ["available", "name"],
+        "properties": {
+          "available": { "type": "boolean" },
+          "name": {
+            "type": "string",
+            "description": "The chart name if available, or a generic placeholder."
+          },
+          "chart": { "$ref": "#/components/schemas/MetricDigestChartRef" },
+          "url": { "type": "string", "format": "uri-reference" },
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 2,
+            "maxItems": 13
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": { "type": ["string", "null"], "maxLength": 128 },
+              "minItems": 2,
+              "maxItems": 13
+            },
+            "description": "At most three aggregate rows. Non-null cell text is capped at 128 UTF-8 bytes.",
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Additional rows or longer cell values were omitted."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/MetricChartSnapshotSummary"
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "available": { "const": true } } },
+        "then": { "required": ["chart", "columns"] },
+        "else": {
+          "properties": {
+            "chart": false,
+            "url": false,
+            "columns": false,
+            "rows": false,
+            "truncated": false,
+            "snapshot": false
+          }
+        }
+      },
+      "MetricChartSnapshotSummary": {
+        "type": "object",
+        "required": ["id", "capturedAt", "chartRevision"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MetricChartSnapshotIdentifier"
+          },
+          "capturedAt": { "type": "string", "format": "date-time" },
+          "chartRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "MetricChartSnapshotIdentifier": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "NotificationAction": {
+        "type": "object",
+        "required": [
+          "action",
+          "nodeId",
+          "attempt",
+          "revision",
+          "token",
+          "expiresAt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["confirm", "return", "override_confirm"]
+          },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
+          "targetNodeId": { "$ref": "#/components/schemas/Id" },
+          "token": {
+            "type": "string",
+            "description": "Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime.",
+            "minLength": 1
+          },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "Send the action coordinates and this token through actOnRecordNodeFromNotification.\nSupply the operation's form values, conclusion or reason in the request body.\n",
+        "additionalProperties": false,
+        "if": { "properties": { "action": { "const": "return" } } },
+        "then": { "required": ["targetNodeId"] },
+        "else": { "not": { "required": ["targetNodeId"] } }
+      },
+      "RecordNodeRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision scoped to the caller, the pinned work item and one operation on the current node round."
+      },
+      "MemberNotificationRule": {
+        "type": "object",
+        "required": ["id", "name", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "revision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "MemberWorkItemNotificationActions": {
+        "if": {
+          "required": ["actionable"],
+          "properties": { "actionable": { "const": true } }
+        },
+        "then": { "properties": { "content": { "required": ["actions"] } } },
+        "else": {
+          "properties": { "content": { "not": { "required": ["actions"] } } }
+        }
+      },
+      "MemberFollowedWorkItemNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "followed_work_item" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Omitted for a deleted work item if the recipient cannot view it in the recycle bin."
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "work_item.status_changed",
+              "work_item.workflow_migrated",
+              "work_item.node_completed",
+              "work_item.node_returned",
+              "work_item.assignees_changed",
+              "work_item.node_assignees_changed",
+              "work_item.roles_changed",
+              "work_item.comment_created",
+              "work_item.archived",
+              "work_item.restored",
+              "work_item.deleted",
+              "work_item.recovered"
+            ]
+          },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
+        ]
+      },
+      "MemberCommentMentionNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "comment_mention" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "eventType": {
+            "type": "string",
+            "const": "work_item.comment_mentioned"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContent",
+            "required": ["link"],
+            "not": { "required": ["actions"] },
+            "properties": {
+              "link": {
+                "not": {
+                  "anyOf": [
+                    { "required": ["nodeId"] },
+                    { "required": ["recycleBin"] }
+                  ]
+                },
+                "if": { "not": { "required": ["archived"] } },
+                "then": { "required": ["commentId"] }
+              }
+            }
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "minimum": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "A mention on a visible work item. The notice is hidden when the work item or comment is deleted or access is lost.",
+        "additionalProperties": false
+      },
+      "MemberMetricDigestNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "metric_digest" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContent",
+            "required": ["digestUrl"],
+            "properties": {
+              "metricDigest": false,
+              "paragraphs": false,
+              "fields": false,
+              "link": false,
+              "actions": false
+            }
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberRecordImportNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "importId",
+          "status",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "record_import_completed" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "importId": { "$ref": "#/components/schemas/WorkItemId" },
+          "status": {
+            "type": "string",
+            "enum": ["succeeded", "partially_succeeded", "failed", "canceled"]
+          },
+          "eventType": {
+            "type": "string",
+            "const": "work_item.import_completed"
+          },
+          "content": { "$ref": "#/components/schemas/NotificationContent" },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberNodeConsentRevokedNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "node_consent_revoked" },
+          "content": {
+            "type": "object",
+            "required": ["title"],
+            "properties": { "title": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MemberAgentNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "runId",
+          "activitySeq",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["agent_question", "agent_completed", "agent_failed"]
+          },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "runId": { "$ref": "#/components/schemas/AgentRunId" },
+          "activitySeq": { "$ref": "#/components/schemas/Revision" },
+          "content": {
+            "type": "object",
+            "required": ["title"],
+            "properties": { "title": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "AgentRunId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "Project": {
+        "type": "object",
+        "required": ["id", "name", "spaceId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "templateId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Custom template used at creation, when recorded."
+          },
+          "templateRevision": { "$ref": "#/components/schemas/Revision" },
+          "lifecycleRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Current project lifecycle revision, independent of its configuration revision."
+          }
+        },
+        "dependentRequired": {
+          "templateId": ["templateRevision"],
+          "templateRevision": ["templateId"]
+        }
+      },
+      "CreateProject": {
+        "type": "object",
+        "required": ["name", "spaceId"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Space the project is created in and belongs to. The caller must be a member or administrator of the space."
+          },
+          "templateId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Project template, either built-in or a template of the same space. The new project receives its own copy of that template revision's definitions. Omit for an empty project."
+          },
+          "templateRevision": {
+            "type": "integer",
+            "description": "Pin a specific published template revision. Omit or pass zero for the latest published revision. Built-in templates accept revision 1.",
+            "format": "int64",
+            "minimum": 0
+          },
+          "templateParts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "modules",
+                "taskTemplates",
+                "sharedViews",
+                "automationTemplates"
+              ]
+            },
+            "description": "Omission copies all portable sections. Automation presets require separate activation in the destination project. An empty array copies only the base work item configuration. If shared views are left out, copied modules start without a default view. Ordering is immaterial.",
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "includeSampleData": {
+            "type": "boolean",
+            "description": "Populate synthetic work items and links from a supported built-in template. Check sampleDataAvailable in the template catalog. Source project records are separate from sample data.",
+            "default": false
+          },
+          "groupMappings": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/components/schemas/Id" },
+            "description": "Map each selected source permission-group ID to an active group in the same tenant. Available for a space-scoped custom template. Omitted entries retain the source ID. Nonidentity mappings apply when the project materializes source definitions and template modules.",
+            "maxProperties": 128,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "crossProjectDateRuleBindings": {
+            "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBindingList",
+            "description": "Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty."
+          },
+          "previewHash": {
+            "type": "string",
+            "description": "Confirmation digest from previewProjectCreation. Changes to the request, resolved source, related permission-group revisions, or bound peer work item revisions require a fresh preview.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": { "templateParts": ["templateId"] },
+        "allOf": [
+          {
+            "if": {
+              "required": ["templateRevision"],
+              "properties": { "templateRevision": { "minimum": 1 } }
+            },
+            "then": { "required": ["templateId"] }
+          },
+          {
+            "if": {
+              "required": ["includeSampleData"],
+              "properties": { "includeSampleData": { "const": true } }
+            },
+            "then": {
+              "required": ["templateId"],
+              "properties": {
+                "templateId": { "enum": ["software", "content"] }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["groupMappings"],
+              "properties": { "groupMappings": { "minProperties": 1 } }
+            },
+            "then": { "required": ["spaceId", "templateId"] }
+          }
+        ]
+      },
+      "ProjectCrossProjectDateRuleBindingList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ProjectCrossProjectDateRuleBinding"
+        },
+        "maxItems": 128,
+        "uniqueItems": true,
+        "description": "The workflowId and key pair must be unique across bindings."
+      },
+      "ProjectCrossProjectDateRuleBinding": {
+        "type": "object",
+        "required": [
+          "workflowId",
+          "key",
+          "projectId",
+          "rootRecordId",
+          "activityId"
+        ],
+        "properties": {
+          "workflowId": { "$ref": "#/components/schemas/Id" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "projectId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Different project in the caller's tenant."
+          },
+          "rootRecordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "activityId": { "$ref": "#/components/schemas/PlanActivityId" }
+        },
+        "additionalProperties": false
+      },
+      "PlanActivityId": {
+        "type": "string",
+        "maxLength": 170,
+        "pattern": "^(record:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|node:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[a-zA-Z0-9_.-]{1,128})$",
+        "description": "A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node."
+      },
+      "ProjectRecycleBinEntry": {
+        "type": "object",
+        "required": ["id", "name", "spaceId", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "deletedAt": { "type": "string", "format": "date-time" },
+          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+        }
+      },
+      "ProjectRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRecycleBinEntry" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
+          }
+        }
+      },
+      "ProjectMember": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/ProjectRole" }
+        }
+      },
+      "ProjectRole": {
+        "type": "string",
+        "enum": ["admin", "editor", "viewer"]
+      },
+      "Member": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        }
+      },
+      "Space": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "lifecycleRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Current lifecycle revision, independent of space settings and configuration revisions."
+          },
+          "role": { "$ref": "#/components/schemas/SpaceRole" },
+          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" }
+        }
+      },
+      "SpaceRole": { "type": "string", "enum": ["admin", "member"] },
+      "SpaceIconKey": {
+        "type": "string",
+        "enum": ["", "building", "code", "film", "layers", "rocket", "shapes"],
+        "description": "An empty value selects the default space icon. The space summary can omit this field when the default is selected."
+      },
+      "SpaceRecycleBinEntry": {
+        "type": "object",
+        "required": ["id", "name", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "deletedAt": { "type": "string", "format": "date-time" },
+          "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+        }
+      },
+      "RecycleSpaceInput": {
+        "type": "object",
+        "required": ["revision", "confirmName"],
+        "properties": {
+          "revision": {
+            "allOf": [{ "$ref": "#/components/schemas/Revision" }],
+            "description": "Current lifecycle revision from the space catalog or lifecycle operation."
+          },
+          "confirmName": {
+            "type": "string",
+            "description": "Exact current space name, entered to confirm recycling.",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpaceRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SpaceRecycleBinEntry" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
+          }
+        }
+      },
+      "SpaceSettings": {
+        "type": "object",
+        "required": [
+          "spaceId",
+          "name",
+          "iconKey",
+          "baseTimeZone",
+          "showLateNodes",
+          "revision"
+        ],
+        "properties": {
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
+          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
+          "showLateNodes": { "type": "boolean" },
+          "revision": { "$ref": "#/components/schemas/Revision" }
+        }
+      },
+      "SpaceBaseTimeZone": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness."
+      },
+      "UpdateSpaceSettings": {
+        "type": "object",
+        "required": [
+          "name",
+          "iconKey",
+          "baseTimeZone",
+          "showLateNodes",
+          "expectedRevision"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "iconKey": { "$ref": "#/components/schemas/SpaceIconKey" },
+          "baseTimeZone": { "$ref": "#/components/schemas/SpaceBaseTimeZone" },
+          "showLateNodes": { "type": "boolean" },
+          "expectedRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceMember": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/SpaceRole" }
+        }
+      },
+      "SpaceAuditTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+        "description": "RFC 3339 timestamp with an explicit timezone and up to nine fractional digits."
+      },
+      "SpaceAuditPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SpaceAuditEntry" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAuditEntry": {
+        "type": "object",
+        "required": ["id", "type", "occurredAt", "actor"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "type": { "$ref": "#/components/schemas/Id" },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "actor": { "$ref": "#/components/schemas/SpaceAuditActor" },
+          "resource": { "$ref": "#/components/schemas/SpaceAuditResource" }
+        }
+      },
+      "SpaceAuditActor": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["member", "system", "cross_space"]
+          },
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAuditResource": {
+        "type": "object",
+        "required": ["type", "id"],
+        "properties": {
+          "type": { "$ref": "#/components/schemas/Id" },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAuditDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SpaceAuditEntry" },
+          {
+            "type": "object",
+            "required": ["details"],
+            "properties": {
+              "details": {
+                "type": "object",
+                "description": "Approved event-specific metadata. Older and unrecognized events may return an empty object.",
+                "additionalProperties": true
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "ProjectTemplate": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Home space of a custom template. Built-in templates omit it."
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Published revision. An initial draft has no published revision."
+          },
+          "lifecycleRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Revision for deleting a custom template. Built-in templates omit this value."
+          },
+          "sampleDataAvailable": {
+            "type": "boolean",
+            "description": "Supports includeSampleData when creating a project.",
+            "default": false
+          }
+        }
+      },
+      "RecordCommentPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordComment" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "RecordComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "recordId",
+          "body",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "mentionMemberIds"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/RecordCommentId" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "authorMemberId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Current mention member identifiers in ascending order. An empty list represents zero mentions."
+          }
+        }
+      },
+      "RecordCommentBody": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed."
+      },
+      "RecordCommentMentionMemberIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "maxItems": 20,
+        "uniqueItems": true
+      },
+      "CreateRecordCommentInput": {
+        "type": "object",
+        "required": ["body"],
+        "properties": {
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateRecordCommentInput": {
+        "type": "object",
+        "required": ["body", "revision"],
+        "properties": {
+          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "mentionMemberIds": {
+            "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
+            "description": "Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Workspace": {
+        "type": "object",
+        "required": ["project", "role", "types", "modules", "relations"],
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "definition": {
+            "$ref": "#/components/schemas/ProjectDefinition",
+            "description": "Authorized projection of the project's published definition. Role-restricted defaults are available to project administrators."
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "role": { "$ref": "#/components/schemas/ProjectRole" },
+          "types": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordType" }
+          },
+          "modules": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectModule" }
+          },
+          "relations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Relation" }
+          }
+        }
       },
       "RecordForm": {
         "type": "object",
@@ -9241,12 +11245,6 @@
           "properties": { "skipBusinessLineDefault": { "const": true } }
         },
         "then": { "not": { "required": ["businessLineId"] } }
-      },
-      "NullableFieldValue": {
-        "oneOf": [
-          { "$ref": "#/components/schemas/FieldValue" },
-          { "type": "null" }
-        ]
       },
       "CreateRecordCrossSpaceRelatedView": {
         "type": "object",
@@ -10346,6 +12344,13 @@
           "maximum": 100,
           "default": 50
         }
+      },
+      "ProjectDefinitionRevision": {
+        "name": "definitionRevision",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Revision" },
+        "required": true,
+        "description": "Revision of a project-owned definition release."
       },
       "NotificationProjectFilter": {
         "name": "projectId",

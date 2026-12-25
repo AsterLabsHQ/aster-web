@@ -1,0 +1,107 @@
+import { newKey } from '@aster/platform/browser'
+import type {
+  ProjectSettings,
+  ProjectSettingsApi,
+  Refusal,
+} from '@aster/project-settings'
+import { HttpError } from '@aster/transport'
+import { connectDefinition } from '@aster/transport/definition'
+import { settle, type Server } from './guard'
+
+function refusalOf(error: unknown): Refusal {
+  if (!(error instanceof HttpError))
+    // The contract does not allow it, so it was not even sent.
+    return error instanceof Error && error.message === 'TRANSPORT_BODY'
+      ? 'refused'
+      : 'failed'
+  if (error.recovery === 'diff') return 'stale'
+  if (error.recovery === 'repreview') return 'repreview'
+  switch (error.status) {
+    case 400:
+    case 409:
+      return 'refused'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'gone'
+    default:
+      return 'failed'
+  }
+}
+
+type DraftAnswer = Awaited<
+  ReturnType<ReturnType<typeof connectDefinition>['readDraft']>
+>
+const toDraft = (draft: DraftAnswer) => ({
+  revision: draft.revision,
+  projectRevision: draft.baseProjectRevision,
+  definition: draft.configuration,
+})
+// What a request builds on.
+const basis = ({ draft, projectRevision }: ProjectSettings) => ({
+  revision: draft.revision,
+  baseProjectRevision: projectRevision,
+})
+
+export function openProjectSettings({
+  token,
+  guard,
+}: Server): ProjectSettingsApi {
+  const api = connectDefinition(token)
+  const settled = settle(guard, refusalOf)
+  return {
+    newId: newKey,
+    read: (projectId, signal) =>
+      guard(
+        Promise.all([
+          api.readProjectRevision(projectId, signal),
+          api.readDraft(projectId, signal),
+          api.readCurrentRelease(projectId, signal),
+        ]).then(([projectRevision, draft, release]) => ({
+          projectRevision,
+          published: {
+            revision: release.revision,
+            definition: release.configuration,
+          },
+          draft: toDraft(draft),
+        })),
+      ),
+    save: (projectId, settings, configuration) =>
+      settled(
+        api
+          .saveDraft(projectId, { ...basis(settings), configuration })
+          .then(toDraft),
+      ),
+    discard: (projectId, settings) =>
+      settled(
+        api
+          .restoreDraft(projectId, settings.published.revision, basis(settings))
+          .then(toDraft),
+      ),
+    preview: (projectId, settings) =>
+      settled(
+        api.previewDraft(projectId, basis(settings)).then((preview) => ({
+          changes: preview.changes,
+          affectedTypes: preview.affectedTypes.map((type) => ({
+            typeId: type.typeId,
+            count: type.activeRecordCount + type.archivedRecordCount,
+          })),
+          issues: preview.issues.map(({ code, location }) => {
+            const place = [location?.name, location?.itemName]
+              .filter(Boolean)
+              .join(' · ')
+            return { code, ...(place !== '' && { place }) }
+          }),
+          ...(preview.previewHash !== undefined && {
+            hash: preview.previewHash,
+          }),
+        })),
+      ),
+    publish: (projectId, settings, previewHash) =>
+      settled(
+        api
+          .publishDraft(projectId, { ...basis(settings), previewHash })
+          .then(() => undefined),
+      ),
+  }
+}

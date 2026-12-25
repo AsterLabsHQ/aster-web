@@ -240,6 +240,27 @@ it('counts the revision of a comment and never takes one as text', async () => {
     )
 })
 
+it('takes the draft that nobody has saved yet as version 0', async () => {
+  const send = vi.fn(() => Promise.resolve(Response.json({ result: 'ok' })))
+  vi.stubGlobal('fetch', send)
+  const save = client({
+    ...write,
+    idempotency: false,
+    preconditions: ['draftRevision', 'baseProjectRevision'],
+    validateBody: fields('revision', 'baseProjectRevision'),
+  })
+  await save('submit', { body: { revision: 0, baseProjectRevision: 3 } })
+  expect(send).toHaveBeenCalledOnce()
+  for (const body of [
+    { revision: -1, baseProjectRevision: 3 },
+    { revision: 1, baseProjectRevision: 0 },
+    { revision: 1 },
+  ])
+    await expect(save('submit', { body })).rejects.toThrow(
+      'TRANSPORT_PRECONDITION',
+    )
+})
+
 it('owns the operation, its conditions and dispatch table before serialization', async () => {
   const send = vi.fn(() => Response.json({ result: 'ok' }))
   vi.stubGlobal('fetch', send)
