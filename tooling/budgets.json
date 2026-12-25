@@ -81,10 +81,14 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 82,
+      "jsKiB": 86,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
-        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+        "packages/ui": [
+          "@base-ui/react/checkbox",
+          "@base-ui/react/combobox",
+          "@base-ui/react/select"
+        ]
       }
     },
     "../../domains/work-items/src/views/formatted-text.tsx": {

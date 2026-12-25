@@ -21,6 +21,7 @@ const shell = [
   'a member retries a stale work time edit and voids the entry',
   'a viewer sees own work time without actions and disabled types hide the tab',
   'a project makes a new item',
+  'several new items come one after the other',
   'a new item keeps what a person wrote',
   'a new item stays as it is while it is sent',
   'a new item asks for the fields of its type',

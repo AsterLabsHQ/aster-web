@@ -60,7 +60,8 @@ export function NewItem({
               onClose={() => {
                 setOpen(false)
               }}
-              onCreated={({ id, displayCode, title }) => {
+              onCreated={({ id, displayCode, title }, stays) => {
+                if (stays) return
                 show({
                   tone: 'success',
                   title: t('createDone', {

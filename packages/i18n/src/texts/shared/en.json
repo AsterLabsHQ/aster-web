@@ -84,5 +84,6 @@
   "inboxMoreAll": "That’s everything",
   "inboxMoreFailed": "Couldn’t load more. Try again",
   "search": "Search",
-  "searchFailed": "Couldn’t search"
+  "searchFailed": "Couldn’t search",
+  "createDone": "“{{item}}” created"
 }

@@ -388,6 +388,7 @@
   "createForbidden": "You don’t have permission to create items here",
   "createIncomplete": "This type needs more details than can be entered here",
   "createMissing": "This type also needs {{fields}}, which can’t be entered here yet.",
+  "createAnother": "Create another",
   "createLine": "a business line",
   "createStale": "The fields of this type were just changed. Check your entries and try again.",
   "timelinePeopleColumn": "Assignee",

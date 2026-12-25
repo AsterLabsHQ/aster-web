@@ -14,7 +14,6 @@
   "signOutFailed": "Couldn’t sign out. Check your connection, or try again in a moment.",
   "sessionUnverified": "Couldn’t check your sign-in",
   "recycleMore": "More",
-  "createDone": "“{{item}}” created",
   "searchKeys": "Ctrl+K",
   "inboxCount_one": "{{count, number}} unread",
   "inboxCount_other": "{{count, number}} unread",
