@@ -72,7 +72,8 @@ export function Calendar({
     useRect(numbers).height,
     useRect(line).height,
   )
-  const moving = drag?.moving === true
+  // The bar was pressed and is no click any more.
+  const dragging = drag !== undefined && drag.phase !== 'pressed'
   const draft = drag && draftOf(drag)
   const planned: CalendarItem | undefined =
     drag && draft ? { ...drag.item, ...draft } : undefined
@@ -95,9 +96,9 @@ export function Calendar({
     go(stepDay(day, scale, weekStartsOn, direction), false)
   }
   function key(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && moving) {
+    if (event.key === 'Escape' && drag?.phase === 'moving') {
       event.preventDefault()
-      setDrag(undefined)
+      setDrag({ ...drag, phase: 'given-up' })
       return
     }
     if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -115,9 +116,8 @@ export function Calendar({
     setDrag((now) => {
       // The button went up outside of the calendar.
       if (!now || buttons === 0) return undefined
-      return now.at && same(now.at, date)
-        ? now
-        : { ...now, at: date, moving: true }
+      if (now.phase === 'given-up' || (now.at && same(now.at, date))) return now
+      return { ...now, at: date, phase: 'moving' }
     })
   }
   // The day under the pointer counts, also when no move told of it.
@@ -129,7 +129,7 @@ export function Calendar({
   }
   // The days tell where the pointer is, so no bar may lie above them. The taken one still waits for a click.
   function lets(item: CalendarItem) {
-    return drag !== undefined && (moving || item.id !== drag.item.id)
+    return drag !== undefined && (dragging || item.id !== drag.item.id)
   }
   function lookOf(item: CalendarItem) {
     if (item === planned) return 'draft'
@@ -139,7 +139,7 @@ export function Calendar({
   }
   // Nothing new starts while something is dragged.
   function adding(date: CalendarDate, name: string) {
-    if (!onCreate || moving) return undefined
+    if (!onCreate || dragging) return undefined
     return {
       label: labels.add(name),
       onPress: (opener: HTMLElement) => {
@@ -152,7 +152,8 @@ export function Calendar({
     return scale === 'month' && date.month !== day.month ? 'muted' : 'plain'
   }
   function groundOf(date: CalendarDate) {
-    if (drag?.at && same(drag.at, date)) return 'target'
+    if (drag?.phase === 'moving' && drag.at && same(drag.at, date))
+      return 'target'
     return calendar.isNonWorking(date) ? 'off' : 'plain'
   }
   function renderBar(week: Week, bar: WeekBar) {
@@ -184,10 +185,10 @@ export function Calendar({
         }}
         onTake={(part, column) => {
           const from = week.at(column)
-          if (from) setDrag({ item, part, from, moving: false })
+          if (from) setDrag({ item, part, from, phase: 'pressed' })
         }}
         onDrag={() => {
-          setDrag((now) => now && { ...now, moving: true })
+          setDrag((now) => now && { ...now, phase: 'moving' })
         }}
       />
     )
