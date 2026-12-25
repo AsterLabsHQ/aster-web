@@ -1378,44 +1378,42 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
   }
 
   function renderRows() {
-    return table
-      .getRowModel()
-      .rows.map(({ original: { position, display } }) => {
-        const { index } = position
+    return data.map(({ position, display }) => {
+      const { index } = position
 
-        const rowKey =
-          props.onCommit === undefined ? index : rowReactKey(display, index)
-        return (
-          <MountedRow
-            key={rowKey}
-            opened={display?.kind === 'item' && display.id === opened?.id}
-            actions={actions}
-            embedded={embedded}
-            tree={tree}
-            prefix={prefix}
-            pinned={pinned}
-            scrolling={scrolling}
-            selectionWidth={selectionWidth}
-            items={horizontal.view.items}
-            selectRowLabel={props.selectRowLabel}
-            rowNumbers={props.rowNumbers}
-            formatRowNumber={props.formatRowNumber}
-            formatCount={props.formatCount}
-            emptyText={props.emptyText}
-            pendingLabel={props.pendingLabel}
-            Subscribe={table.Subscribe}
-            rangeSelection={rangeSelection}
-            row={index}
-            start={position.start}
-            measureElement={axis.measureElement}
-            display={display}
-            activeColumn={activeRow === index ? activeColumn : undefined}
-            states={cellStates(display, index)}
-            editor={editor(index, position.start)}
-            editorInvalid={activeRow === index && editingInvalid}
-          />
-        )
-      })
+      const rowKey =
+        props.onCommit === undefined ? index : rowReactKey(display, index)
+      return (
+        <MountedRow
+          key={rowKey}
+          opened={display?.kind === 'item' && display.id === opened?.id}
+          actions={actions}
+          embedded={embedded}
+          tree={tree}
+          prefix={prefix}
+          pinned={pinned}
+          scrolling={scrolling}
+          selectionWidth={selectionWidth}
+          items={horizontal.view.items}
+          selectRowLabel={props.selectRowLabel}
+          rowNumbers={props.rowNumbers}
+          formatRowNumber={props.formatRowNumber}
+          formatCount={props.formatCount}
+          emptyText={props.emptyText}
+          pendingLabel={props.pendingLabel}
+          Subscribe={table.Subscribe}
+          rangeSelection={rangeSelection}
+          row={index}
+          start={position.start}
+          measureElement={axis.measureElement}
+          display={display}
+          activeColumn={activeRow === index ? activeColumn : undefined}
+          states={cellStates(display, index)}
+          editor={editor(index, position.start)}
+          editorInvalid={activeRow === index && editingInvalid}
+        />
+      )
+    })
   }
 
   const { attach: attachRoot, node: rootNode } = root

@@ -116,10 +116,10 @@ type Commands = {
   cancel: () => void
 }
 
-function* loadedRowIds<Row>(
-  rowCount: number,
-  getRow: GridProps<Row>['getRow'],
-) {
+// Rows can load while `getRow` stays the same. Only the revision tells.
+type Rows<Row> = Pick<GridProps<Row>, 'rowCount' | 'getRow' | 'layoutRevision'>
+
+function* loadedRowIds<Row>({ rowCount, getRow }: Rows<Row>) {
   for (let index = 0; index < rowCount; index++) {
     const row = getRow(index)
     if (row?.kind === 'item') yield row.id
@@ -128,10 +128,9 @@ function* loadedRowIds<Row>(
 
 export function useRowSelection<Row>(props: GridProps<Row>) {
   const { selection, itemCount, getRow, rowCount } = props
+  const { resultKey, layoutRevision } = props
+  const rows: Rows<Row> = { rowCount, getRow, layoutRevision }
   const [commands] = useState(createCommands)
-  function loaded() {
-    return loadedRowIds(rowCount, getRow)
-  }
   const [pointer] = useState(() => {
     let anchor: ClickedRow | undefined
 
@@ -143,7 +142,6 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
     }
   })
   const { busy, cancel, change, select } = useSelectionRange(props)
-  const { resultKey, layoutRevision } = props
   useLayoutEffect(() => {
     pointer.remember()
   }, [pointer, resultKey])
@@ -160,7 +158,7 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
   function all() {
     if (itemCount > 0) change(selectAll())
   }
-  const checked = headerState(selection, itemCount, loaded)
+  const checked = headerState(selection, itemCount, () => loadedRowIds(rows))
   function toggle() {
     if (!itemCount) return
     change(checked === true ? clearSelection() : selectAll())

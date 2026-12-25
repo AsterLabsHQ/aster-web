@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { build, type Plugin, type PluginOption, type UserConfig } from 'vite'
 
 type CompilerModule = {
@@ -46,10 +46,6 @@ async function loadCompiler() {
     '../../tooling/vite-compiler',
   )
   return mod.reactCompiler
-}
-
-function loadMocked<T>(specifier: string): Promise<T> {
-  return import(specifier) as Promise<T>
 }
 
 async function flattenPlugins(option: PluginOption): Promise<Plugin[]> {
@@ -107,11 +103,6 @@ async function buildFixture(source: string, plugin: PluginOption) {
   })
 }
 
-afterEach(() => {
-  vi.doUnmock('../../tooling/vite-compiler')
-  vi.resetModules()
-})
-
 it('emits react/compiler-runtime import for a compilable component', async () => {
   const reactCompiler = await loadCompiler()
   const result = await buildFixture(validComponent, reactCompiler())
@@ -162,31 +153,6 @@ it('reads a Markdown text again only when it changes', async () => {
   expect(JSON.stringify(result)).toMatch(
     /if \(\$\[\d+\] !== text\) \{[^}]*parse\(text\)/,
   )
-})
-
-it('wires the shared strict compiler plugin into web and Storybook configs', async () => {
-  const sentinel: Plugin = { name: 'aster:shared-compiler-sentinel' }
-  const spy = vi.fn(() => sentinel)
-  vi.resetModules()
-  vi.doMock('../../tooling/vite-compiler', () => ({ reactCompiler: spy }))
-
-  const webConfig = (
-    await loadMocked<ConfigModule>('../../apps/web/vite.config')
-  ).default
-  const storybookMain = (
-    await loadMocked<StorybookMainModule>(
-      '../../apps/storybook/.storybook/main',
-    )
-  ).default
-  const storybookVite = await storybookMain.viteFinal({ plugins: [] })
-  const storybookVitest = (
-    await loadMocked<ConfigModule>('../../apps/storybook/vitest.config')
-  ).default
-
-  expect(spy).toHaveBeenCalledTimes(3)
-  expect(await flattenPlugins(webConfig.plugins)).toContain(sentinel)
-  expect(await flattenPlugins(storybookVite.plugins)).toContain(sentinel)
-  expect(await flattenPlugins(storybookVitest.plugins)).toContain(sentinel)
 })
 
 it('rejects skipped components through the real web and Storybook configs', async () => {
