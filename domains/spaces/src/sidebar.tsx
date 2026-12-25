@@ -13,7 +13,8 @@ import {
   SpaceSwitcher,
   type NavTarget,
 } from '@aster/ui'
-import { Calendar, FolderKanban, Settings, User } from '@aster/ui/icons'
+import { FolderKanban } from '@aster/ui/icons'
+import type { ReactNode } from 'react'
 import { useProjects, useSpaces } from './data/places'
 import { spaceIcon, type Places } from './places'
 
@@ -37,18 +38,27 @@ function ProjectItem({
   )
 }
 
+export type SpaceMenuItem = Required<NavTarget> & {
+  readonly id: string
+  readonly mark: ReactNode
+  readonly text: string
+  // Only administrators of the space see it.
+  readonly admin: boolean
+}
+
 // The projects of the space, beside each of its pages.
 export function SpaceSidebar({
   places: { api, links },
   spaceId,
-  projectId,
-  page,
+  project,
+  menu,
 }: {
   places: Places
   spaceId: string
-  projectId?: string | undefined
-  // A page of the space, or of the project, beside its first one.
-  page: 'schedule' | 'members' | 'settings' | 'audit' | undefined
+  // The project on the screen, or a page beside its first one.
+  project?: { readonly id: string; readonly beside: boolean } | undefined
+  // The pages of the space, which the shell knows.
+  menu: readonly SpaceMenuItem[]
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -56,7 +66,6 @@ export function SpaceSidebar({
   const spaces = answer.state === 'ready' ? answer.value : []
   const space = spaces.find(({ id }) => id === spaceId)
   const failed = [answer, projects].filter(({ state }) => state === 'failed')
-  const place = page ? 'ancestor' : true
   function retry() {
     for (const one of failed) if (one.state === 'failed') one.onRetry()
   }
@@ -99,35 +108,18 @@ export function SpaceSidebar({
     >
       {space && (
         <SidebarGroup>
-          <SidebarItem
-            href={links.schedule(spaceId).href}
-            onFollow={links.schedule(spaceId).onFollow}
-            current={page === 'schedule'}
-            mark={<Calendar size="sm" />}
-            text={t('timelinePeopleTitle')}
-          />
-          <SidebarItem
-            href={links.members(spaceId).href}
-            onFollow={links.members(spaceId).onFollow}
-            current={page === 'members' && projectId === undefined}
-            mark={<User size="sm" />}
-            text={t('members')}
-          />
-          {space.role === 'admin' && (
-            <SidebarItem
-              href={links.settings(spaceId).href}
-              onFollow={links.settings(spaceId).onFollow}
-              current={
-                page === 'settings'
-                  ? true
-                  : page === 'audit'
-                    ? 'ancestor'
-                    : false
-              }
-              mark={<Settings size="sm" />}
-              text={t('settings')}
-            />
-          )}
+          {menu
+            .filter(({ admin }) => !admin || space.role === 'admin')
+            .map(({ id, href, onFollow, current, mark, text }) => (
+              <SidebarItem
+                key={id}
+                href={href}
+                onFollow={onFollow}
+                current={current}
+                mark={mark}
+                text={text}
+              />
+            ))}
         </SidebarGroup>
       )}
       {(space !== undefined || answer.state === 'failed') && (
@@ -152,7 +144,9 @@ export function SpaceSidebar({
               <ProjectItem
                 key={id}
                 to={links.project(spaceId, id)}
-                current={id === projectId && place}
+                current={
+                  id === project?.id && (project.beside ? 'ancestor' : true)
+                }
                 name={name}
               />
             ))}

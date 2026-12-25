@@ -1,15 +1,11 @@
 import { DirectoryPage } from '@aster/identity/directory'
 import { useState } from 'react'
 import { openDirectory } from './server/directory'
-import type { Surroundings } from './work'
+import { useFrame } from './surroundings'
 
 // Organization members, for organization administrators.
-export function DirectoryRoute({
-  places,
-  api,
-  me,
-  tenantAdmin,
-}: Surroundings & { tenantAdmin: boolean }) {
+export function DirectoryRoute() {
+  const { places, api, me, tenantAdmin } = useFrame()
   const [directory] = useState(() => openDirectory(api.server))
   return (
     <DirectoryPage

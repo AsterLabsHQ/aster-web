@@ -1,30 +1,57 @@
 import { useMessages } from '@aster/i18n'
-import type { Places, Workspace } from '@aster/spaces'
+import type { Workspace } from '@aster/spaces'
 import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
 import type { RecordDetail, RecordType } from '@aster/work-items'
-import type { Api } from './composition'
+import type { ComponentType, ReactNode } from 'react'
 import { later } from './later'
+import { useFrame, type OpenedRecord } from './surroundings'
 
-const bringLinks = async () => (await import('./links')).LinksPart
-const LaterLinks = later(bringLinks)
-const bringNodes = async () => (await import('./nodes')).NodesPart
-const LaterNodes = later(bringNodes)
-const bringWorkTime = async () => (await import('./work-time')).WorkTimePart
-const LaterWorkTime = later(bringWorkTime)
+const LaterNodes = later(async () => (await import('./nodes')).NodesPart)
 
-// Some types keep no work time, or only that of their nodes.
-function logsTime({ workTimeTracking = 'all' }: Workspace['types'][number]) {
-  return workTimeTracking === 'all' || workTimeTracking === 'work_item'
+type Tab = {
+  readonly id: string
+  readonly text: (t: ReturnType<typeof useMessages>) => string
+  // Without it, every item has the tab.
+  readonly shown?: (type: OpenedRecord['type']) => boolean
+  readonly Content: ComponentType<{ item: OpenedRecord }>
 }
 
+// Loads what a tab shows when somebody opens it.
+function tabPart(
+  bring: () => Promise<ComponentType<{ item: OpenedRecord }>>,
+): Tab['Content'] {
+  const Later = later(bring)
+  return function TabPart({ item }): ReactNode {
+    const t = useMessages()
+    return (
+      <Later waiting={<PlaceSkeleton label={t('placesLoading')} />}>
+        {(Loaded) => <Loaded item={item} />}
+      </Later>
+    )
+  }
+}
+
+// The tabs of an item beside its comments and activity, in their order.
+const tabs: readonly Tab[] = [
+  {
+    id: 'links',
+    text: (t) => t('linksTab'),
+    Content: tabPart(async () => (await import('./links')).LinksPart),
+  },
+  {
+    id: 'time',
+    text: (t) => t('workTimeTab'),
+    // Some types keep no work time, or only that of their nodes.
+    shown: ({ workTimeTracking = 'all' }) =>
+      workTimeTracking === 'all' || workTimeTracking === 'work_item',
+    Content: tabPart(async () => (await import('./work-time')).WorkTimePart),
+  },
+]
+
 // The parts of an item that load only when it has them, or when somebody opens them.
-export function useRecordParts(
-  places: Places,
-  api: Api,
-  me: string,
-  recordId: string,
-) {
+export function useRecordParts(recordId: string) {
   const t = useMessages()
+  const { api, me } = useFrame()
   return (workspace: Workspace) => ({
     flowOf: (detail: RecordDetail, type: RecordType) => (
       <LaterNodes waiting={<FlowSkeleton label={t('placesLoading')} />}>
@@ -40,45 +67,17 @@ export function useRecordParts(
         )}
       </LaterNodes>
     ),
-    tabsOf: (typeId: string) => [
-      {
-        id: 'links',
-        label: t('linksTab'),
-        content: (
-          <LaterLinks waiting={<PlaceSkeleton label={t('placesLoading')} />}>
-            {(LinksPart) => (
-              <LinksPart
-                places={places}
-                server={api.server}
-                workspace={workspace}
-                recordId={recordId}
-                typeId={typeId}
-              />
-            )}
-          </LaterLinks>
+    tabsOf: (typeId: string) =>
+      workspace.types
+        .filter(({ id }) => id === typeId)
+        .flatMap((type) =>
+          tabs
+            .filter(({ shown }) => !shown || shown(type))
+            .map(({ id, text, Content }) => ({
+              id,
+              label: text(t),
+              content: <Content item={{ workspace, type, recordId }} />,
+            })),
         ),
-      },
-      ...workspace.types
-        .filter((type) => type.id === typeId && logsTime(type))
-        .map(({ teamWorkTime = false }) => ({
-          id: 'time',
-          label: t('workTimeTab'),
-          content: (
-            <LaterWorkTime
-              waiting={<PlaceSkeleton label={t('placesLoading')} />}
-            >
-              {(WorkTimePart) => (
-                <WorkTimePart
-                  server={api.server}
-                  place={{ projectId: workspace.project.id, recordId }}
-                  me={me}
-                  readOnly={workspace.role === 'viewer'}
-                  teamSummary={teamWorkTime}
-                />
-              )}
-            </LaterWorkTime>
-          ),
-        })),
-    ],
   })
 }

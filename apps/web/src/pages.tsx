@@ -1,0 +1,122 @@
+import { useParams } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import {
+  useAddress,
+  usePath,
+  type Address,
+  type PlaceAt,
+  type SpaceAddress,
+} from './addresses'
+import { PlaceLoading } from './page-states'
+import { part } from './part'
+import { ProjectRoute, SpaceRoute, SpacesRoute } from './place-routes'
+import type { RailEntry } from './rail'
+
+type PageComponent<Place> = (props: { place: Place }) => ReactNode
+type Entry<Place> = {
+  // It takes what its address names.
+  readonly Page: PageComponent<Place>
+}
+type OrganizationPage = {
+  // The entry of the rail that it belongs to. `below`: that entry leads to another page.
+  readonly rail: { readonly entry: RailEntry; readonly below?: true }
+}
+type SpacePage = {
+  // The page whose entry in the sidebar leads here.
+  readonly under?: SpaceAddress
+}
+type ProjectPage = {
+  // It stands beside the first page of its project.
+  readonly beside?: true
+}
+
+type PageAt<At extends Address> = Entry<PlaceAt<At>> &
+  (At extends `/s/$spaceId/p/$projectId${string}`
+    ? ProjectPage
+    : At extends `/s/$spaceId${string}`
+      ? SpacePage
+      : OrganizationPage)
+
+// Shows the frame of a page until the page is there.
+function later<Place>(
+  bring: () => Promise<PageComponent<Place>>,
+): PageComponent<Place> {
+  const Later = part(bring)
+  return function LaterPage({ place }) {
+    return (
+      <Later waiting={<PlaceLoading />}>
+        {(Loaded) => <Loaded place={place} />}
+      </Later>
+    )
+  }
+}
+
+const Members = later(async () => (await import('./members')).MembersRoute)
+
+// Every page of the product. An address without a page does not compile. The entries of
+// the rail are in `rail.tsx`, those of the sidebar in `space-menu.tsx`.
+const pages: { readonly [At in Address]: PageAt<At> } = {
+  '/': { Page: SpacesRoute, rail: { entry: 'spaces' } },
+  '/inbox': {
+    // The rail shows only how many messages wait.
+    Page: later(async () => (await import('./inbox')).InboxRoute),
+    rail: { entry: 'inbox' },
+  },
+  '/members': {
+    Page: later(async () => (await import('./directory')).DirectoryRoute),
+    rail: { entry: 'directory' },
+  },
+  '/recycle-bin': {
+    Page: later(async () => (await import('./recycle-bin')).RecycleBinRoute),
+    rail: { entry: 'spaces', below: true },
+  },
+  '/s/$spaceId': { Page: SpaceRoute },
+  '/s/$spaceId/schedule': {
+    Page: later(async () => (await import('./schedule')).ScheduleRoute),
+  },
+  '/s/$spaceId/members': {
+    Page: Members,
+  },
+  '/s/$spaceId/settings': {
+    Page: later(async () => (await import('./settings')).SettingsRoute),
+  },
+  '/s/$spaceId/audit': {
+    Page: later(async () => (await import('./audit')).AuditRoute),
+    under: '/s/$spaceId/settings',
+  },
+  '/s/$spaceId/p/$projectId': { Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId/members': {
+    Page: Members,
+    beside: true,
+  },
+  // Until the pages of views exist, the address of a view shows its project.
+  '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId/r/$recordId': {
+    // The page of a work item brings the reader of Markdown with it.
+    Page: later(async () => (await import('./record')).RecordRoute),
+  },
+}
+
+// Every name in the addresses. A page reads only those of its own.
+type AnyPlace = {
+  readonly [Name in keyof ReturnType<typeof useNames>]-?: string
+}
+type AnyPage = Entry<AnyPlace> &
+  Partial<OrganizationPage & SpacePage & ProjectPage>
+const byAddress = new Map<string, AnyPage>(Object.entries(pages))
+export function pageAt(address: Address) {
+  const page = byAddress.get(address)
+  if (!page) throw new Error('PAGE_MISSING')
+  return page
+}
+
+const useNames = () => useParams({ strict: false })
+
+// The page at the address, inside the frame. Another address starts anew.
+export function Page(): ReactNode {
+  const { Page: Shown } = pageAt(useAddress())
+  const path = usePath()
+  // The router matched the address, so all of its names are there.
+  const place = useNames() as AnyPlace
+  return <Shown key={path} place={place} />
+}

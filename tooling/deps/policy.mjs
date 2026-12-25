@@ -132,25 +132,26 @@ const matrix = {
 const loaders = new Map([
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
   [
-    'apps/web/src/frame.tsx',
+    'apps/web/src/pages.tsx',
     [
       './audit',
       './directory',
       './inbox',
       './members',
-      './password',
       './record',
       './recycle-bin',
       './schedule',
-      './search',
       './settings',
     ],
   ],
+  ['apps/web/src/account.tsx', ['./password']],
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
+  ['apps/web/src/place-routes.tsx', ['./recycle-bin']],
   ['apps/web/src/record-parts.tsx', ['./links', './nodes', './work-time']],
   ['apps/web/src/schedule.tsx', ['./work']],
+  ['apps/web/src/search-layer.tsx', ['./search']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   ['packages/i18n/src/index.ts', ['./en.json', './zh-CN.json']],
   [
@@ -159,6 +160,19 @@ const loaders = new Map([
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
 ])
+const moduleEnd = /\.[cm]?[jt]sx?$/
+// Whatever loads later stays out of every static import.
+const deferred = new Set(
+  [...loaders].flatMap(([file, specs]) =>
+    // The examples show the texts of every language at once.
+    specs
+      .filter((spec) => !spec.endsWith('.json'))
+      .map((spec) =>
+        posix.join(posix.dirname(file), spec).replace(moduleEnd, ''),
+      ),
+  ),
+)
+const isDeferred = (path) => deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -219,11 +233,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:audit|create|create-place|directory|frame|inbox|links|members|nodes|password|record|recycle-bin|schedule|search|settings|work|work-time)(?:\.|$)/.test(
-        to,
-      ) ||
-        /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||
-        (owner !== 'view' && layer(to) === 'view'))
+      (isDeferred(to) || (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)

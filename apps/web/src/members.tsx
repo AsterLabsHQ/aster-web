@@ -1,16 +1,15 @@
 import { ProjectMembersPage, SpaceMembersPage } from '@aster/spaces/members'
 import { useState } from 'react'
 import { openMembers } from './server/members'
-import type { Surroundings } from './work'
+import { useFrame } from './surroundings'
 
 // Who belongs to a space, or to one of its projects.
 export function MembersRoute({
-  places,
-  api,
-  me,
-  spaceId,
-  projectId,
-}: Surroundings & { spaceId: string; projectId: string | undefined }) {
+  place: { spaceId, projectId },
+}: {
+  place: { readonly spaceId: string; readonly projectId?: string }
+}) {
+  const { places, api, me } = useFrame()
   const [members] = useState(() => openMembers(api.server))
   return projectId === undefined ? (
     <SpaceMembersPage places={places} api={members} me={me} spaceId={spaceId} />

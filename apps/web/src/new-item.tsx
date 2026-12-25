@@ -1,17 +1,12 @@
 import { useMessages } from '@aster/i18n'
 import type { Places, Workspace } from '@aster/spaces'
 import { Button, useToast, type FormDialogProps } from '@aster/ui'
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Api } from './composition'
 import { part } from './part'
 
 const bring = async () => (await import('./create')).NewItemDialog
-function dialogPart() {
-  return part(bring, () => {
-    NewItemDialog = dialogPart()
-  })
-}
-let NewItemDialog = dialogPart()
+const Later = part(bring)
 
 // Makes a new item in a project. Without the right to it there is no button.
 export function NewItem({
@@ -53,32 +48,37 @@ export function NewItem({
         {t('itemsNew')}
       </Button>
       {opener && (
-        <Suspense fallback={null}>
-          <NewItemDialog
-            server={api.server}
-            projectId={project.id}
-            types={[first, ...others]}
-            me={me}
-            open={open}
-            returnFocus={opener}
-            onClose={() => {
-              setOpen(false)
-            }}
-            onCreated={({ id, displayCode, title }) => {
-              show({
-                tone: 'success',
-                title: t('createDone', {
-                  item: [displayCode, title].filter(Boolean).join(' '),
-                }),
-                action: {
-                  label: t('createOpen'),
-                  onSelect: places.links.record(project.spaceId, project.id, id)
-                    .onFollow,
-                },
-              })
-            }}
-          />
-        </Suspense>
+        <Later waiting={null}>
+          {(NewItemDialog) => (
+            <NewItemDialog
+              server={api.server}
+              projectId={project.id}
+              types={[first, ...others]}
+              me={me}
+              open={open}
+              returnFocus={opener}
+              onClose={() => {
+                setOpen(false)
+              }}
+              onCreated={({ id, displayCode, title }) => {
+                show({
+                  tone: 'success',
+                  title: t('createDone', {
+                    item: [displayCode, title].filter(Boolean).join(' '),
+                  }),
+                  action: {
+                    label: t('createOpen'),
+                    onSelect: places.links.record(
+                      project.spaceId,
+                      project.id,
+                      id,
+                    ).onFollow,
+                  },
+                })
+              }}
+            />
+          )}
+        </Later>
       )}
     </>
   )
