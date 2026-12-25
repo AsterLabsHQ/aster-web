@@ -33,7 +33,7 @@ export type NewProject = {
   readonly includeSampleData?: boolean
 }
 export type PlaceRefusal = 'forbidden' | 'invalid' | 'gone' | 'failed'
-export type ModuleIconKey =
+type ModuleIconKey =
   'layers' | 'list' | 'board' | 'box' | 'bookmark' | 'clipboard'
 export type Module = {
   readonly id: string

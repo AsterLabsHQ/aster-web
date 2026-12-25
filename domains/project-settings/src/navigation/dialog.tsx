@@ -27,6 +27,7 @@ export function EntryDialog({
   open,
   returnFocus,
   onClose,
+  onSaved,
   onClosed,
 }: {
   readonly entry: Entry | undefined
@@ -36,6 +37,7 @@ export function EntryDialog({
   readonly newId: () => string
   readonly save: SaveNavigation
   readonly onClose: () => void
+  readonly onSaved: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
   const labels = useSelectLabels()
@@ -69,7 +71,7 @@ export function EntryDialog({
     const result = await save((entries) => putEntry(entries, next))
     setPending(false)
     if (result) setRefusal(result)
-    else onClose()
+    else onSaved()
   }
   return (
     <FormDialog

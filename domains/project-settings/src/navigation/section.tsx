@@ -10,6 +10,7 @@ import {
   OrderedList,
   PlaceSkeleton,
   ViewFilters,
+  type ButtonProps,
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
@@ -64,7 +65,13 @@ function Entries({
   const t = useMessages()
   const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
   const [dialog, setDialog] = useState<Opened>()
-  const [removal, setRemoval] = useState<{ entry: Entry; open: boolean }>()
+  const [removal, setRemoval] = useState<
+    Pick<Opened, 'open' | 'returnFocus'> & { readonly entry: Entry }
+  >()
+  // The row that somebody pressed can be gone afterwards. This button stays.
+  const [add] = useState<NonNullable<ButtonProps['triggerRef']>>({
+    current: null,
+  })
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<Refusal>()
   // The order that is on its way to the server.
@@ -88,7 +95,7 @@ function Entries({
     const refused = await save((now) => dropEntry(now, entry.id))
     setPending(false)
     setRefusal(refused)
-    if (!refused) setRemoval({ entry, open: false })
+    if (!refused) setRemoval({ entry, open: false, returnFocus: add })
   }
   function rowOf(entry: Entry) {
     const { id, name, typeId, icon, hidden, visibleGroupIds = [] } = entry
@@ -97,13 +104,11 @@ function Entries({
       id,
       name,
       icon: entryIconName(icon),
-      detail: list.format(
-        [
-          type?.name,
-          hidden ? t('entryHidden') : undefined,
-          visibleGroupIds.length > 0 ? t('entryGroups') : undefined,
-        ].filter((part) => part !== undefined),
-      ),
+      details: [
+        type?.name,
+        hidden ? t('entryHidden') : undefined,
+        visibleGroupIds.length > 0 ? t('entryGroups') : undefined,
+      ].filter((part) => part !== undefined),
       actionLabel: t('fieldChange'),
       actionAriaLabel: t('fieldEdit', { name }),
       onAction: () => {
@@ -123,8 +128,9 @@ function Entries({
         <Button
           icon="Plus"
           variant="secondary"
-          onClick={({ currentTarget }) => {
-            setDialog({ open: true, returnFocus: { current: currentTarget } })
+          triggerRef={add}
+          onClick={() => {
+            setDialog({ open: true, returnFocus: add })
           }}
         >
           {t('entryNew')}
@@ -190,6 +196,13 @@ function Entries({
           onClose={() => {
             setDialog({ ...dialog, open: false })
           }}
+          onSaved={() => {
+            setDialog({
+              ...dialog,
+              open: false,
+              returnFocus: dialog.type ? add : dialog.returnFocus,
+            })
+          }}
           onClosed={() => {
             setDialog(undefined)
           }}
@@ -199,6 +212,7 @@ function Entries({
         <ConfirmDialog
           tone="destructive"
           open={removal.open}
+          returnFocus={removal.returnFocus}
           onOpenChange={() => {
             setRefusal(undefined)
             setRemoval({ ...removal, open: false })

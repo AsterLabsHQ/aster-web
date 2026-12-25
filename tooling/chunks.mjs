@@ -140,6 +140,39 @@ function gzipped(files) {
   }, 0)
 }
 
+// The build puts the frame into a group of its own, so the manifest calls its file after
+// the group and not after the entry. This gives the entry its name back.
+export function nameEntries(manifest, owners, keys = shell.onReady) {
+  let named = manifest
+  for (const key of keys) {
+    if (Object.hasOwn(named, key)) continue
+    const group = Object.keys(named).filter(
+      (name) => name.startsWith('_') && owners[named[name].file]?.includes(key),
+    )
+    assert(group.length === 1, 'CHUNK_GROUP ' + key)
+    const rename = (name) => (name === group[0] ? key : name)
+    named = Object.fromEntries(
+      Object.entries(named).map(([name, item]) => [
+        rename(name),
+        {
+          ...item,
+          ...(name === group[0] && { src: key, isDynamicEntry: true }),
+          ...(item.imports && { imports: item.imports.map(rename) }),
+          ...(item.dynamicImports && {
+            dynamicImports: item.dynamicImports.map(rename),
+          }),
+        },
+      ]),
+    )
+  }
+  return named
+}
+const loadManifest = () =>
+  nameEntries(
+    load(dist + '.vite/manifest.json'),
+    load(dist + '.vite/owners.json'),
+  )
+
 export function inspect(
   manifest,
   owners,
@@ -390,7 +423,7 @@ export function checkWorker({ src, file }, owners) {
 }
 
 export function production() {
-  const manifest = load(dist + '.vite/manifest.json')
+  const manifest = loadManifest()
   const result = inspect(manifest, load(dist + '.vite/owners.json'))
   const workers = Object.values(manifest).filter((item) => item.isWorkerEntry)
   const expected = new Set([
@@ -417,7 +450,7 @@ export function production() {
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = production()
-  const m = load(dist + '.vite/manifest.json'),
+  const m = loadManifest(),
     o = load(dist + '.vite/owners.json')
   assert(
     Object.values(o)
@@ -435,6 +468,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const withEntry = (patch) => ({ ...m, [shell.entry]: { ...entry, ...patch } })
   const withModules = (ids) => ({ ...o, [entry.file]: ids })
   bad('CHUNK_MISSING src/frame.tsx', { ...m, 'src/frame.tsx': undefined })
+  // Without the group, the frame would be spread over many files.
+  assert.throws(
+    () => nameEntries({ [shell.entry]: entry }, o),
+    (e) => e.message === 'CHUNK_GROUP src/frame.tsx',
+  )
   bad('CHUNK_LIST index.html.css', withEntry({ css: entry.css[0] }))
   bad('CHUNK_ENTRY index.html', withEntry({ isEntry: false }))
   bad('UNKNOWN_MANIFEST ignored', { ...m, ignored: entry })

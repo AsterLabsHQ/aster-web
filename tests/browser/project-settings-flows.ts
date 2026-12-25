@@ -423,7 +423,7 @@ async function navigation(page: Page) {
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
   // The button that opened the dialog is gone.
-  await expect(page.getByRole('main')).toBeFocused()
+  await expect(button(page, 'New entry')).toBeFocused()
   await expect(page.getByText('Types without an entry')).toHaveCount(0)
   expect(state.modules).toEqual([
     stories,
@@ -458,7 +458,8 @@ async function navigation(page: Page) {
 
   await button(page, 'Remove “Tasks”').click()
   await button(page.getByRole('alertdialog'), 'Remove').click()
-  await expect(entries).not.toContainText('Tasks')
+  await expect(button(page, 'Edit “Tasks”')).toHaveCount(0)
+  await expect(button(page, 'New entry')).toBeFocused()
   await expect(page.getByText('Types without an entry')).toBeVisible()
 
   // The draft builds on the new version of the project, so nothing is outdated.

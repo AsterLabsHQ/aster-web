@@ -8,7 +8,8 @@ export type OrderedRow = {
   readonly id: string
   readonly name: string
   readonly icon: IconName
-  readonly detail?: string | undefined
+  // Each stands by itself, so no language has to join them.
+  readonly details: readonly string[]
   readonly actionLabel: string
   readonly actionAriaLabel: string
   readonly onAction: () => void
@@ -28,6 +29,14 @@ export type OrderedListProps = {
 }
 
 const ignore = () => undefined
+
+function Detail({ text }: { readonly text: string }) {
+  return (
+    <span className="text-body wrap-anywhere text-muted-foreground">
+      {text}
+    </span>
+  )
+}
 
 // Things in an order that people set by hand, each with an action and a way to remove it.
 export function OrderedList({
@@ -58,11 +67,9 @@ export function OrderedList({
               <span className="text-body font-medium wrap-anywhere">
                 {row.name}
               </span>
-              {row.detail !== undefined && (
-                <span className="text-body wrap-anywhere text-muted-foreground">
-                  {row.detail}
-                </span>
-              )}
+              {row.details.map((detail) => (
+                <Detail key={detail} text={detail} />
+              ))}
             </span>
             <RowActionButton
               label={row.actionLabel}

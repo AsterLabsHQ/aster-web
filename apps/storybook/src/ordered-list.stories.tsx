@@ -25,7 +25,7 @@ function Entries() {
           id,
           name,
           icon: id === 'tasks' ? symbols.tasks : symbols.stories,
-          detail: t('entryHidden'),
+          details: [t('entryHidden'), t('entryGroups')],
           actionLabel: t('fieldChange'),
           actionAriaLabel: t('fieldEdit', { name }),
           onAction,
