@@ -4,7 +4,12 @@ import { FolderKanban, Layers } from '@aster/ui/icons'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect } from 'storybook/test'
-import { FormExample, formArgs, type FormArgs } from './form-examples'
+import {
+  FormExample,
+  formArgs,
+  popupGone,
+  type FormArgs,
+} from './form-examples'
 
 type Item = {
   readonly id: string
@@ -377,6 +382,7 @@ export const WithMenuAndBody: Story = {
       name: zh ? '远航项目的操作' : 'Actions for Voyager',
     })
     await expect(secondMenu).toHaveFocus()
+    await popupGone(canvas)
   },
 }
 
