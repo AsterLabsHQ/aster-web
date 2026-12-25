@@ -1,6 +1,6 @@
 import type { Definition, Move, Status, Workflow } from '../api'
 import { nameProblem } from '../limits'
-import { firstFlow } from '../nodes/form'
+import { firstFlow } from '../nodes/first-flow'
 import { keyOf } from '../new-key'
 import { typesWith } from './edit'
 import { freeMoves, isFree, mostMoves, movesAmong, unreachable } from './moves'

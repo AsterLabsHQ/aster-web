@@ -19,6 +19,23 @@ import { isOwned, withFlow } from './form'
 import { canDrop, dropNode, isWhole, mostNodes, wayFrom } from './graph'
 import { cardStateOf, listIn, markOf, wayText } from './texts'
 
+type Text = { readonly id: string; readonly text: string }
+
+function Line({ text }: Pick<Text, 'text'>) {
+  return <div className="min-w-0">{text}</div>
+}
+
+// A rule can be long, so each way has a line of its own.
+function Lines({ lines }: { readonly lines: readonly Text[] }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {lines.map(({ id, text }) => (
+        <Line key={id} text={text} />
+      ))}
+    </div>
+  )
+}
+
 // The nodes of a workflow, drawn as people see them in an item. The card of the selected
 // one says what it is, and changes it.
 export function NodesPanel({
@@ -68,9 +85,10 @@ export function NodesPanel({
   const roles = definition.roles.filter(
     ({ id }) => node.roleIds?.includes(id) === true,
   )
-  const next = wayFrom(flow.edges, node.id).map((edge) =>
-    wayText(t, edge, nodeOf(edge.to)?.name ?? edge.to, definition.fields),
-  )
+  const next = wayFrom(flow.edges, node.id).map((edge) => ({
+    id: edge.to,
+    text: wayText(t, edge, nodeOf(edge.to)?.name ?? edge.to, definition.fields),
+  }))
   const full = flow.nodes.length >= mostNodes
   function add(side: Place['side']) {
     if (node) setDialog({ item: undefined, place: { side, node }, open: true })
@@ -146,7 +164,7 @@ export function NodesPanel({
               </Field>
             )}
             <Field label={t('flowNext')} emptyText={t('flowNextNone')}>
-              {next.length > 0 ? list.format(next) : undefined}
+              {next.length > 0 ? <Lines lines={next} /> : undefined}
             </Field>
             <Field label={t('flowBack')} emptyText={t('flowBackNone')}>
               {namesOf(node.returnToNodeIds)}

@@ -52,7 +52,8 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
 - **Removing** a node joins what came before it with what came after. Two ways to the same node become one, and the one that asks for less stays. A node stays when items could not go on without it.
 - **What the form does not know** stays as long as it fits, such as the review at the end of a node or how long it takes. A milestone is a day, so it takes out everything about time.
-- **Conditions of ways** show on the card. Nobody can change them here yet.
+- **Ways on** have a rule as soon as there are two: always, when a field has a value, or when no condition holds. Only fields decide that every item of the workflow has and that everybody can see. Items need a way that is open to all of them, so the form asks for one.
+- **A way after a review** keeps the conclusions that open it. The app cannot choose them yet.
 
 `nodes/graph.ts` holds the rules about nodes and ways and knows nothing of the page. After every change it takes out what lost its meaning, such as a way back to a node that is gone. The editor loads when somebody opens the nodes.
 

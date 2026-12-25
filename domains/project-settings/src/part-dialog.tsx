@@ -18,6 +18,7 @@ export function PartDialog<Values extends Named>({
   values,
   onChange,
   invalid = false,
+  problem: whole,
   commit,
   save,
   children,
@@ -31,6 +32,8 @@ export function PartDialog<Values extends Named>({
   readonly onChange: (values: Values) => void
   // Something besides the name still has to change.
   readonly invalid?: boolean
+  // The same, for something that has no place of its own in the form.
+  readonly problem?: string | undefined
   readonly commit: () => Edit
   readonly children: (form: EditForm) => ReactNode
 } & Pick<SectionProps, 'save'>) {
@@ -45,6 +48,7 @@ export function PartDialog<Values extends Named>({
       }
       values={values}
       invalid={invalid || problem !== undefined}
+      problem={whole}
       onTry={() => {
         if (problem) setFocus({})
       }}

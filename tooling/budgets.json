@@ -177,7 +177,7 @@
     },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 15,
+      "jsKiB": 16,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -193,7 +193,7 @@
     },
     "../../domains/project-settings/src/workflows/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 16,
+      "jsKiB": 15,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -201,7 +201,7 @@
     },
     "../../domains/project-settings/src/nodes/panel.tsx": {
       "parent": "../../domains/project-settings/src/workflows/section.tsx",
-      "jsKiB": 20,
+      "jsKiB": 23,
       "owners": ["domains/project-settings", "packages/node-flow"],
       "entries": {
         "packages/ui": [
@@ -273,7 +273,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 163,
+      "jsKiB": 164,
       "owners": [
         "domains/work-items",
         "packages/editor",

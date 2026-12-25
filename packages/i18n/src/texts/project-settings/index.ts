@@ -25,8 +25,12 @@ export type Variables = {
   flowNodesOf: { name: string }
   flowFollows: { names: string }
   flowStuck: { name: string }
+  flowLost: { name: string }
+  flowTo: { name: string }
+  flowAnswer: { name: string }
   flowWayWhen: { name: string; field: string; value: string }
   flowWayElse: { name: string }
+  flowWayLost: { name: string }
   flowWayReview: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }

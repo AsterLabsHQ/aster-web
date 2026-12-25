@@ -1172,6 +1172,20 @@ try {
     await check('edit a node')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    // The first node decides about its ways.
+    await page.getByRole('tab').nth(-4).click()
+    await page
+      .getByRole('tabpanel')
+      .last()
+      .getByRole('button', { name: mark('fieldChange'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('ways of a node')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=relations')
     await page
       .getByRole('button', { name: mark('relationNew'), exact: true })

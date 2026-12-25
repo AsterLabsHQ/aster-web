@@ -298,7 +298,7 @@
   "flowBefore": "前置节点",
   "flowPick": "选择节点",
   "flowBeforeMissing": "请至少选择一个节点",
-  "flowStuck": "条件都不满足时，工作项会停在“{{name}}”。请为它保留一条出路。",
+  "flowStuck": "条件都不满足时，工作项会停在“{{name}}”。请为它保留一条其他情况下的出路。",
   "flowBack": "可以退回到",
   "flowBackNone": "无",
   "flowNext": "下一步",
@@ -322,5 +322,14 @@
   "issueNodeGraph": "工作项到不了这个节点，或会反复回到它。",
   "issueNodeBranch": "这个节点只有带条件的出路，其他工作项无路可走。",
   "issueNodeCondition": "流程中有一条路径依赖的字段或选项已不存在。",
-  "issueNodeOrder": "这些节点互相等待。"
+  "issueNodeOrder": "这些节点互相等待。",
+  "flowTo": "进入“{{name}}”",
+  "flowWaysDetail": "完成这个节点后，工作项会进入所有符合条件的下一步。",
+  "flowAnswer": "进入“{{name}}”的条件值",
+  "flowRuleAlways": "总是",
+  "flowRuleCondition": "当某个字段为指定值时",
+  "flowRuleElse": "其他条件都不满足时",
+  "flowRuleReview": "评审得出指定结论后",
+  "flowLost": "决定是否进入“{{name}}”的字段或选项已不存在，请重新选择。",
+  "flowWayLost": "{{name}}（条件已失效）"
 }
