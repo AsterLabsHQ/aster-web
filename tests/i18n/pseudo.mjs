@@ -524,10 +524,28 @@ try {
       items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
     },
     '/open/v1/projects/test/definition-releases': {
-      items: [{ revision: 1, isCurrent: true }],
+      items: [
+        { revision: 2, isCurrent: true, publishedAt: '2026-12-02T00:00:00Z' },
+        {
+          revision: 1,
+          isCurrent: false,
+          publishedAt: '2026-12-01T00:00:00Z',
+          workflowUpgradeState: 'finished',
+        },
+      ],
     },
-    '/open/v1/projects/test/definition-releases/1': {
-      revision: 1,
+    '/open/v1/projects/test/definition-releases/1/workflow-upgrade': {
+      state: 'finished',
+      upgraded: 2,
+      needsConfirmation: 1,
+    },
+    '/open/v1/projects/test/definition-releases:compare': {
+      changes: [
+        { kind: 'field', id: 'size', name: mark('title'), action: 'added' },
+      ],
+    },
+    '/open/v1/projects/test/definition-releases/2': {
+      revision: 2,
       configuration: {
         types: [],
         fields: [],
@@ -1084,6 +1102,13 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=versions')
+    await page
+      .getByRole('button', { name: mark('versionShowOf'), exact: true })
+      .last()
+      .click()
+    await page.getByText(mark('versionMoved_other')).waitFor()
+    await check('versions')
     await visit('/s/demo/p/test/settings?section=navigation')
     await page
       .getByRole('button', { name: mark('entryNew'), exact: true })

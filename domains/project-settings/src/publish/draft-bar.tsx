@@ -22,7 +22,7 @@ export function DraftBar({
   actions,
 }: {
   readonly settings: ProjectSettings
-  readonly actions: Pick<SettingsActions, 'discard' | 'preview' | 'publish'>
+  readonly actions: Pick<SettingsActions, 'restore' | 'preview' | 'publish'>
 }) {
   const t = useMessages()
   const publication = usePublication(actions)
@@ -34,7 +34,7 @@ export function DraftBar({
   async function discard() {
     setPending(true)
     setRefusal(undefined)
-    const result = await actions.discard()
+    const result = await actions.restore(published.revision)
     setPending(false)
     if (typeof result === 'string') setRefusal(result)
     else setDiscarding((now) => now && { ...now, open: false })

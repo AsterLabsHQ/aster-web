@@ -60,6 +60,14 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `new-items/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
 
+## Versions
+
+Publishing makes a version that nobody can change. The section lists them, the newest first.
+
+- **Its changes** are those since the version before. The app asks for that one by itself, because the list may end above it.
+- **Items that were to follow their workflow** do so in the background. The version says how far that is, and how many kept their workflow.
+- **An earlier version** can become the draft. The dialog warns when that loses unpublished changes. Only publishing changes the project, so the preview shows what going back would do.
+
 ## Navigation
 
 People find the items of a type through its entry. The entries are not part of the draft: a change applies to everybody at once, and the section says so.

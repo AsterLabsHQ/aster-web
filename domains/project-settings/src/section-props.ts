@@ -8,4 +8,6 @@ export type SectionProps = {
   readonly settings: ProjectSettings
   // Changes the draft. A section that keeps something else does not need it.
   readonly save: SettingsActions['save']
+  // Makes an earlier version the draft.
+  readonly restore: SettingsActions['restore']
 }

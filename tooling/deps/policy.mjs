@@ -165,6 +165,7 @@ const loaders = new Map([
     [
       './navigation/section',
       './new-items/section',
+      './versions/section',
       './roles/section',
       './workflows/section',
     ],

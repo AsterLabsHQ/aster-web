@@ -45,4 +45,11 @@ export const sections: readonly [Section, ...Section[]] = [
       async () => (await import('./navigation/section')).NavigationSection,
     ),
   },
+  {
+    id: 'versions',
+    text: (t) => t('versions'),
+    Content: laterSection(
+      async () => (await import('./versions/section')).VersionsSection,
+    ),
+  },
 ]

@@ -1186,6 +1186,57 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/definition-releases:compare": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "compareProjectDefinitionReleases",
+        "tags": ["Configuration"],
+        "summary": "Compare two immutable definition releases in the project",
+        "description": "Requires a member who administers the project or its space. Returns changes from the first revision to the second. Comparing a revision to itself returns an empty change list. This operation is read-only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareProjectDefinitionReleases"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Directional changes between the selected revisions.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDefinitionReleaseComparison"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": {
+            "description": "The project is unavailable or one of the selected releases is missing (project_definition_release_not_found).",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/definition-releases/{definitionRevision}:restore-draft": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -1692,6 +1743,56 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/definition-releases/{definitionRevision}/workflow-upgrade": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/ProjectDefinitionRevision" }
+      ],
+      "get": {
+        "operationId": "getProjectWorkflowUpgrade",
+        "tags": ["Configuration"],
+        "summary": "Read the background work item upgrade for a definition release",
+        "description": "Counts and results are restricted to work items visible to the project or space administrator.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Work item identifier returned as nextAfter on the preceding page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current job state and a page of work item outcomes.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWorkflowUpgradeStatus"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -9729,6 +9830,53 @@
           }
         ]
       },
+      "CompareProjectDefinitionReleases": {
+        "type": "object",
+        "required": ["fromRevision", "toRevision"],
+        "properties": {
+          "fromRevision": { "$ref": "#/components/schemas/Revision" },
+          "toRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionReleaseComparison": {
+        "type": "object",
+        "required": ["fromRevision", "toRevision", "changes"],
+        "properties": {
+          "fromRevision": { "$ref": "#/components/schemas/Revision" },
+          "toRevision": { "$ref": "#/components/schemas/Revision" },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDefinitionReleaseChange"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDefinitionReleaseChange": {
+        "type": "object",
+        "required": ["kind", "id", "name", "action"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProjectDefinitionChangeKind"
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "action": {
+            "$ref": "#/components/schemas/ProjectDefinitionChangeAction"
+          },
+          "before": {
+            "type": "object",
+            "description": "Definition snapshot from the first release, present for removals and updates."
+          },
+          "after": {
+            "type": "object",
+            "description": "Definition snapshot from the second release, present for additions and updates."
+          }
+        },
+        "additionalProperties": false
+      },
       "RestoreProjectDefinitionDraft": {
         "type": "object",
         "required": ["revision", "baseProjectRevision"],
@@ -10525,6 +10673,63 @@
             "type": "string",
             "description": "Opaque continuation cursor for the current tenant and member, present when another page exists."
           }
+        }
+      },
+      "ProjectWorkflowUpgradeStatus": {
+        "type": "object",
+        "required": [
+          "definitionRevision",
+          "state",
+          "upgraded",
+          "needsConfirmation",
+          "completed",
+          "items"
+        ],
+        "properties": {
+          "definitionRevision": { "$ref": "#/components/schemas/Revision" },
+          "state": {
+            "$ref": "#/components/schemas/ProjectWorkflowUpgradeState"
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Reason the job stopped. Uses workflow_upgrade_retry_exhausted when the retry limit is reached."
+          },
+          "upgraded": { "type": "integer", "format": "int64", "minimum": 0 },
+          "needsConfirmation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completed": { "type": "integer", "format": "int64", "minimum": 0 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["recordId", "status", "issues"],
+              "properties": {
+                "recordId": { "type": "string", "format": "uuid" },
+                "status": {
+                  "type": "string",
+                  "enum": ["upgraded", "needs_confirmation", "completed"]
+                },
+                "issues": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ConfigurationIssue" }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "nextAfter": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "ConfigurationIssue": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
         }
       },
       "ProjectMember": {

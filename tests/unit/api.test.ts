@@ -358,7 +358,20 @@ const answers = new Map<string, unknown>([
   ['publishProjectDefinitionDraft', { ...configuration, revision: 5 }],
   [
     'listProjectDefinitionReleases',
-    { items: [{ revision: 3, isCurrent: true, publishedAt: '' }] },
+    {
+      items: [
+        {
+          revision: 3,
+          isCurrent: true,
+          publishedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    },
+  ],
+  ['compareProjectDefinitionReleases', { changes: [] }],
+  [
+    'getProjectWorkflowUpgrade',
+    { state: 'finished', upgraded: 2, needsConfirmation: 0 },
   ],
   ['getProjectDefinitionRelease', { revision: 3, configuration }],
   ['listProjectMembers', { items: members }],
@@ -471,7 +484,8 @@ function serve() {
               ]
             : id === 'deleteProject' || id === 'voidWorkTimeEntry'
               ? [['revision', '2']]
-              : id === 'listProjectDefinitionReleases'
+              : id === 'listProjectDefinitionReleases' ||
+                  id === 'getProjectWorkflowUpgrade'
                 ? [['limit', '1']]
                 : id === 'workTimeSummary'
                   ? [['groupBy', 'member']]
@@ -822,6 +836,18 @@ it('sends every listed operation as the contract describes it', async () => {
     modules: navigation,
   })
   const revisions = { revision: 1, baseProjectRevision: 4 }
+  expect(
+    await api.compareReleases(
+      'apollo',
+      { fromRevision: 2, toRevision: 3 },
+      signal,
+    ),
+  ).toEqual([])
+  expect(await api.readWorkflowUpgrade('apollo', 3, signal)).toEqual({
+    state: 'finished',
+    upgraded: 2,
+    needsConfirmation: 0,
+  })
   expect(await api.restoreDraft('apollo', 3, revisions)).toEqual({
     ...definitionDraft,
     revision: 2,

@@ -9,7 +9,7 @@ export function laterSection(
   bring: () => Promise<ComponentType<SectionProps>>,
 ): ComponentType<SectionProps> {
   const deferred = defer(bring)
-  return function LaterSection({ api, projectId, settings, save }) {
+  return function LaterSection({ api, projectId, settings, save, restore }) {
     const t = useMessages()
     const answer = useDeferred(deferred)
     switch (answer.state) {
@@ -21,6 +21,7 @@ export function laterSection(
             projectId={projectId}
             settings={settings}
             save={save}
+            restore={restore}
           />
         )
       }

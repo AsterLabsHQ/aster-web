@@ -21,6 +21,18 @@ export type Variables = {
   conditionAnswer: { name: string }
   conditionBroken: { name: string }
   workflowStatuses: { count: number }
+  versionName: { version: number }
+  versionPublished: { date: string }
+  versionPublishedFrom: { date: string; version: number }
+  versionShowOf: { version: number }
+  versionMore: { version: number }
+  versionRestoreTitle: { version: number }
+  versionRestored: { version: number }
+  versionMoving: { count: number }
+  versionMoved: { count: number }
+  versionMovedOn: { count: number }
+  versionMoveStopped: { count: number }
+  versionStaying: { count: number }
   statusNumber: { number: number }
   statusNames: { most: number }
   stageFor: { name: string }

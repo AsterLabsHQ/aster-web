@@ -197,10 +197,36 @@ const savedDraft = z.strictObject({
   configuration,
 })
 const release = z.object({ revision: positiveRevision, configuration })
+const upgradeState = z.enum(['pending', 'finished', 'superseded', 'blocked'])
+const releaseSummary: z.ZodMiniType<
+  Pick<
+    Schemas['ProjectDefinitionReleaseSummary'],
+    | 'revision'
+    | 'publishedAt'
+    | 'isCurrent'
+    | 'restoredFromRevision'
+    | 'workflowUpgradeState'
+  >
+> = z.object({
+  revision: positiveRevision,
+  publishedAt: z.iso.datetime({ offset: true }),
+  isCurrent: z.boolean(),
+  restoredFromRevision: z.exactOptional(positiveRevision),
+  workflowUpgradeState: z.exactOptional(upgradeState),
+})
 const releases = z.object({
-  items: z.array(
-    z.object({ revision: positiveRevision, isCurrent: z.boolean() }),
-  ),
+  items: z.array(releaseSummary),
+  nextBeforeRevision: z.exactOptional(positiveRevision),
+})
+const workflowUpgrade: z.ZodMiniType<
+  Pick<
+    Schemas['ProjectWorkflowUpgradeStatus'],
+    'state' | 'upgraded' | 'needsConfirmation'
+  >
+> = z.object({
+  state: upgradeState,
+  upgraded: z.int().check(z.nonnegative()),
+  needsConfirmation: z.int().check(z.nonnegative()),
 })
 const workspace = z.object({ configRevision: positiveRevision })
 
@@ -242,6 +268,12 @@ const change: z.ZodMiniType<Preview['changes'][number]> = z.object({
   name: z.string(),
   action: z.enum(['added', 'updated', 'removed']),
 })
+const comparing: z.ZodMiniType<Body<'compareProjectDefinitionReleases'>> =
+  z.strictObject({
+    fromRevision: positiveRevision,
+    toRevision: positiveRevision,
+  })
+const comparison = z.object({ changes: z.array(change) })
 const impact: z.ZodMiniType<Preview['affectedTypes'][number]> = z.object({
   typeId: id,
   activeRecordCount: z.int().check(z.nonnegative()),
@@ -305,9 +337,20 @@ const registry: Registry = [
   ],
   [
     'listProjectDefinitionReleases',
-    { ...read(releasesPath), query: ['limit'] },
+    { ...read(releasesPath), query: ['limit', 'beforeRevision'] },
   ],
   ['getProjectDefinitionRelease', read(releasesPath + '/{definitionRevision}')],
+  [
+    'compareProjectDefinitionReleases',
+    send('POST', releasesPath + ':compare', comparing),
+  ],
+  [
+    'getProjectWorkflowUpgrade',
+    {
+      ...read(releasesPath + '/{definitionRevision}/workflow-upgrade'),
+      query: ['limit'],
+    },
+  ],
   [
     'restoreProjectDefinitionDraft',
     {
@@ -323,7 +366,51 @@ const registry: Registry = [
 
 export function connectDefinition(token: Token) {
   const request = createTransport(registry, token)
+  async function listReleases(
+    projectId: string,
+    limit: number,
+    beforeRevision: number | undefined,
+    signal: Cancellation,
+  ) {
+    const { value } = await request('listProjectDefinitionReleases', {
+      params: { projectId },
+      query: {
+        limit: String(limit),
+        ...(beforeRevision !== undefined && {
+          beforeRevision: String(beforeRevision),
+        }),
+      },
+      signal,
+    })
+    return releases.parse(value)
+  }
   return {
+    listReleases,
+    compareReleases: async (
+      projectId: string,
+      body: z.input<typeof comparing>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('compareProjectDefinitionReleases', {
+        params: { projectId },
+        body,
+        signal,
+      })
+      return comparison.parse(value).changes
+    },
+    // Only the counts, so one item is enough.
+    readWorkflowUpgrade: async (
+      projectId: string,
+      definitionRevision: number,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('getProjectWorkflowUpgrade', {
+        params: { projectId, definitionRevision: String(definitionRevision) },
+        query: { limit: '1' },
+        signal,
+      })
+      return workflowUpgrade.parse(value)
+    },
     // The version of the project that a draft builds on.
     readProjectRevision: async (projectId: string, signal: Cancellation) => {
       const { value } = await request('getProjectWorkspace', {
@@ -340,12 +427,8 @@ export function connectDefinition(token: Token) {
       return draft.parse(value)
     },
     readCurrentRelease: async (projectId: string, signal: Cancellation) => {
-      const { value } = await request('listProjectDefinitionReleases', {
-        params: { projectId },
-        query: { limit: '1' },
-        signal,
-      })
-      const current = releases.parse(value).items.find((one) => one.isCurrent)
+      const { items } = await listReleases(projectId, 1, undefined, signal)
+      const current = items.find((one) => one.isCurrent)
       if (!current) throw new Error('DEFINITION_RELEASE_MISSING')
       const answer = await request('getProjectDefinitionRelease', {
         params: { projectId, definitionRevision: String(current.revision) },
