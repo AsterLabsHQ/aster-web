@@ -35,10 +35,11 @@ type WorkItemsPageProps = {
 | `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself                                                                                   |
 | `onChange(changes)`              | Saves fields of one or more items. It resolves to `undefined`, or to the reason when the server refuses. If the server took a part of a large change before, `saved` names that part. |
 | `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                                                                                              |
-| `onCreate(list)`                 | Creates an item, on the board with the column and the lane where the person pressed                                                                                                   |
+| `onCreate(start, opener)`        | Creates an item, on the board with the column and the lane, in the calendar with the day where the person pressed. The focus goes back to `opener`.                                   |
+| `days`                           | The items of the days that a person looks at in the calendar. `onRangeChange` tells the caller which days these are.                                                                  |
 | `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.                                                                                 |
 
-Without `board` the page has no board, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
+Without `board` the page has no board, without `days` no calendar, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
 
 An owner that `schema.people.find` does not know shows as an unknown value, not as nobody. In a group of the board, `blank` marks the items without a value.
 
@@ -204,6 +205,6 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## Stories and tests
 
-- **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt` and `Board` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
+- **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
 - **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, the form for a new item, and the lanes of the people.
 - **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The list of a project opens at its end, asks for what the query says, saves a cell, changes several items together and opens an item.

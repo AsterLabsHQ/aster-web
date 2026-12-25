@@ -257,13 +257,13 @@ export type WorkItemStart = Partial<BoardList> & {
 // Each one has its entry in `view-list.tsx`.
 export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
 
-// Everything that the page shows and changes. The caller owns the data.
 // The server took some of the changes before it refused the next ones.
 export type WorkItemRefusal = {
   readonly reason: string
   readonly saved: readonly WorkItemChange[]
 }
 
+// Everything that the page shows and changes. The caller owns the data.
 export type WorkItemsSource = {
   readonly locale: 'en' | 'zh-CN'
   readonly today: CalendarDate
