@@ -1,0 +1,52 @@
+import type { Message, useMessages } from '@aster/i18n/project-settings'
+import type { IconName } from '@aster/ui/icons'
+import type { Change, ChangeKind, Issue } from '../api'
+
+type Translate = ReturnType<typeof useMessages>
+
+// What the server calls the parts of the configuration.
+const parts: Readonly<Record<ChangeKind, Message>> = {
+  type: 'partType',
+  field: 'partField',
+  role: 'partRole',
+  relation: 'partRelation',
+  workflow: 'partWorkflow',
+  form: 'partForm',
+  rollup: 'partRollup',
+  hierarchy_tree: 'partHierarchy',
+  aggregate_field: 'partAggregate',
+  node_resource: 'partNode',
+  task_resource: 'partTask',
+  review_element: 'partReview',
+}
+
+export function changeLook(
+  t: Translate,
+  { kind, action }: Change,
+): { readonly icon: IconName; readonly text: string } {
+  const part = t(parts[kind])
+  switch (action) {
+    case 'added':
+      return { icon: 'Plus', text: t('changeAdded', { part }) }
+    case 'updated':
+      return { icon: 'Pencil', text: t('changeUpdated', { part }) }
+    case 'removed':
+      return { icon: 'X', text: t('changeRemoved', { part }) }
+  }
+}
+
+// The reasons that a person can do something about.
+const reasons = new Map<string, Message>([
+  ['field_in_use', 'issueFieldKind'],
+  ['option_in_use', 'issueOption'],
+  ['type_in_use', 'issueType'],
+  ['relation_in_use', 'issueRelation'],
+  ['compound_field_in_use', 'issueCompound'],
+  ['required_field_has_missing_values', 'issueRequired'],
+  ['pinned_attachment_field_in_use', 'issueAttachment'],
+])
+
+export function issueText(t: Translate, { code }: Issue) {
+  const reason = reasons.get(code)
+  return reason === undefined ? t('issueOther', { code }) : t(reason)
+}

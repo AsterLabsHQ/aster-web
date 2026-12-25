@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./identity": "./src/texts/identity/index.ts",
     "./inbox": "./src/texts/inbox/index.ts",
+    "./project-settings": "./src/texts/project-settings/index.ts",
     "./search": "./src/texts/search/index.ts",
     "./spaces": "./src/texts/spaces/index.ts",
     "./web": "./src/texts/web/index.ts",

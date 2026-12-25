@@ -36,8 +36,6 @@ export type Variables = {
   boardExpand: { column: string }
   boardLimit: { count: number; limit: number }
   boardExceeded: { count: number; over: number }
-  reorderMove: { name: string }
-  reorderPosition: { name: string; position: number; total: number }
   viewSortCount: { count: number }
   viewGroupCount: { count: number }
   viewDirection: { name: string }

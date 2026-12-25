@@ -1,0 +1,171 @@
+import type { CancellationSignal, Reading } from '@aster/platform'
+
+export type FieldKindName =
+  | 'text'
+  | 'rich_text'
+  | 'number'
+  | 'percentage'
+  | 'select'
+  | 'multi_select'
+  | 'tags'
+  | 'boolean'
+  | 'date'
+  | 'date_range'
+  | 'url'
+  | 'member'
+  | 'multi_member'
+  | 'attachment'
+  | 'compound'
+  | 'formula'
+
+export type Option = { readonly id: string; readonly label: string }
+
+export type Field = {
+  readonly id: string
+  // Formulas and the public API call the field by it. It never changes.
+  readonly key: string
+  readonly name: string
+  readonly kind: FieldKindName
+  readonly helpText?: string
+  readonly options?: readonly Option[]
+}
+
+export type ItemType = {
+  readonly id: string
+  readonly name: string
+  readonly disabled?: boolean
+  readonly fieldBindings: readonly { readonly fieldId: string }[]
+}
+
+type FormGroup = {
+  readonly id: string
+  readonly name: string
+  readonly fieldIds: readonly string[]
+}
+export type FormTab = {
+  readonly id: string
+  readonly name: string
+  readonly groups: readonly FormGroup[]
+}
+export type Form = {
+  readonly id: string
+  readonly typeId: string
+  // `detail` is the form of the page of an item.
+  readonly context: string
+  readonly fields: readonly { readonly fieldId: string }[]
+  readonly detailLayout?: { readonly tabs: readonly FormTab[] }
+}
+
+// What a project tracks. The server keeps more than these pages know, such as workflows.
+// Whoever changes it copies the object, so everything else goes back as it came.
+export type Definition = {
+  readonly fields: readonly Field[]
+  readonly types: readonly ItemType[]
+  readonly forms: readonly Form[]
+}
+
+export type Draft = {
+  // 0: nobody has changed anything yet.
+  readonly revision: number
+  // The version of the project that it was saved for.
+  readonly projectRevision: number
+  readonly definition: Definition
+}
+
+export type ProjectSettings = {
+  // The version of the project. The server refuses a change that was made to an older one.
+  readonly projectRevision: number
+  readonly published: {
+    readonly revision: number
+    readonly definition: Definition
+  }
+  readonly draft: Draft
+}
+
+export type ChangeKind =
+  | 'type'
+  | 'field'
+  | 'role'
+  | 'relation'
+  | 'workflow'
+  | 'form'
+  | 'rollup'
+  | 'hierarchy_tree'
+  | 'aggregate_field'
+  | 'node_resource'
+  | 'task_resource'
+  | 'review_element'
+
+export type Change = {
+  readonly kind: ChangeKind
+  readonly id: string
+  readonly name: string
+  readonly action: 'added' | 'updated' | 'removed'
+}
+
+// Why the server would refuse to publish, and what it is about.
+export type Issue = {
+  readonly code: string
+  readonly place?: string
+}
+
+export type Preview = {
+  readonly changes: readonly Change[]
+  readonly affectedTypes: readonly {
+    readonly typeId: string
+    readonly count: number
+  }[]
+  readonly issues: readonly Issue[]
+  // Publishing repeats it, so nobody publishes what they did not see. Without it, nothing
+  // can be published.
+  readonly hash?: string
+}
+
+export type Refusal =
+  | 'stale'
+  // What publishing would do is not what this person saw.
+  | 'repreview'
+  | 'forbidden'
+  | 'gone'
+  // It breaks a rule of the server, or something else needs what would go.
+  | 'refused'
+  | 'failed'
+
+export type ProjectSettingsApi = {
+  readonly read: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<ProjectSettings>
+  readonly save: (
+    projectId: string,
+    settings: ProjectSettings,
+    definition: Definition,
+  ) => Promise<Draft | Refusal>
+  // The draft becomes the published version again.
+  readonly discard: (
+    projectId: string,
+    settings: ProjectSettings,
+  ) => Promise<Draft | Refusal>
+  readonly preview: (
+    projectId: string,
+    settings: ProjectSettings,
+  ) => Promise<Preview | Refusal>
+  readonly publish: (
+    projectId: string,
+    settings: ProjectSettings,
+    hash: string,
+  ) => Promise<Refusal | undefined>
+  readonly newId: () => string
+}
+
+export function settingsReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<ProjectSettings> {
+  return {
+    kind: 'metadata',
+    staleTime: 0,
+    name: ['project-settings', projectId],
+    read: (signal) => api.read(projectId, signal),
+  }
+}

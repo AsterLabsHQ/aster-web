@@ -30,6 +30,11 @@ export function focusedBeyond(layer: HTMLElement | null, page: HTMLElement) {
   return !stillFocused(page.ownerDocument.body) && !(layer && holdsFocus(layer))
 }
 
+// Whether the page still has the element.
+export function isThere(element: HTMLElement) {
+  return element.ownerDocument.contains(element)
+}
+
 // Whether the key belongs to a composition. Then nobody else hears of it.
 export function keepComposition(event: KeyboardEvent<HTMLElement>) {
   if (!isNativeComposing(event) && !imeConfirmation(event)) return false

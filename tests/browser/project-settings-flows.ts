@@ -1,0 +1,313 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { member as me, projects, types } from './session'
+
+type Bag = Record<string, unknown>
+type Configuration = {
+  fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
+  types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
+  forms: (Bag & { fields: { fieldId: string }[] })[]
+} & Bag
+
+const firstPage = { timeout: 20_000 }
+const button = (scope: Page | Locator, name: string) =>
+  scope.getByRole('button', { name, exact: true })
+const row = (page: Page, name: string) =>
+  page
+    .getByRole('list', { name: 'Fields' })
+    .getByRole('listitem')
+    .filter({ hasText: name })
+
+const start: Configuration = {
+  types: [
+    { id: 'story', name: 'Story', color: 'blue', fieldBindings: [] },
+    {
+      id: 'task',
+      name: 'Task',
+      fieldBindings: [{ fieldId: 'size' }],
+    },
+  ],
+  fields: [
+    { id: 'size', key: 'size', name: 'Size', kind: 'number', unit: 'points' },
+    { id: 'sum', key: 'sum', name: 'Total', kind: 'formula', formula: {} },
+  ],
+  roles: [{ id: 'owner', name: 'Owner' }],
+  relations: [],
+  workflows: [{ id: 'default', name: 'Default' }],
+  forms: [
+    {
+      id: 'story-page',
+      key: 'story-page',
+      name: 'Story',
+      typeId: 'story',
+      context: 'detail',
+      fields: [],
+    },
+  ],
+}
+
+// Keeps the configuration of one project in the way of the server.
+async function serveDefinition(page: Page) {
+  const root = '/open/v1/projects/apollo/'
+  const state = {
+    project: 3,
+    revision: 0,
+    base: 3,
+    release: 3,
+    draft: structuredClone(start),
+    published: structuredClone(start),
+    issues: [] as Bag[],
+    hash: 'first-look',
+    restored: 0,
+  }
+  const draft = () => ({
+    projectId: 'apollo',
+    revision: state.revision,
+    baseProjectRevision: state.base,
+    configuration: { ...state.draft, revision: state.revision },
+  })
+  const summary = () => ({
+    revision: state.release,
+    publishedAt: '2026-12-01T00:00:00Z',
+    isCurrent: true,
+  })
+  const conflict = (code: string) => ({
+    status: 409,
+    json: { code, message: '' },
+  })
+  await page.route(root + 'workspace', (route) =>
+    route.fulfill({
+      json: {
+        project: projects[0],
+        role: 'admin',
+        types,
+        modules: [],
+        relations: [],
+        configRevision: state.project,
+      },
+    }),
+  )
+  await page.route(root + 'definition-releases?*', (route) =>
+    route.fulfill({ json: { items: [summary()] } }),
+  )
+  await page.route(root + 'definition-releases/*', async (route) => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      state.draft = structuredClone(state.published)
+      state.revision += 1
+      state.restored += 1
+      await route.fulfill({ json: draft() })
+      return
+    }
+    await route.fulfill({
+      json: { ...summary(), configuration: state.published },
+    })
+  })
+  await page.route(root + 'definition-draft', async (route) => {
+    const request = route.request()
+    if (request.method() === 'PUT') {
+      expect(request.headers()['x-csrf-token']).toBe(me.csrfToken)
+      const body = request.postDataJSON() as {
+        revision: number
+        baseProjectRevision: number
+        configuration: Configuration
+      }
+      if (body.baseProjectRevision !== state.project) {
+        await route.fulfill(conflict('stale_config_revision'))
+        return
+      }
+      if (body.revision !== state.revision) {
+        await route.fulfill(conflict('stale_project_definition_draft'))
+        return
+      }
+      state.draft = body.configuration
+      state.revision += 1
+      state.base = state.project
+    }
+    await route.fulfill({ json: draft() })
+  })
+  await page.route(root + 'definition-draft:preview', (route) =>
+    route.fulfill({
+      json: {
+        draftRevision: state.revision,
+        baseProjectRevision: state.base,
+        canPublish: state.issues.length === 0,
+        changes: state.draft.fields
+          .filter(({ id }) => state.published.fields.every((o) => o.id !== id))
+          .map(({ id, name }) => ({ kind: 'field', id, name, action: 'added' }))
+          .concat({
+            kind: 'type',
+            id: 'story',
+            name: 'Story',
+            action: 'updated',
+          }),
+        affectedTypes: [
+          { typeId: 'story', activeRecordCount: 11, archivedRecordCount: 1 },
+        ],
+        issues: state.issues,
+        ...(state.issues.length === 0 && { previewHash: state.hash }),
+      },
+    }),
+  )
+  await page.route(root + 'definition-draft:publish', async (route) => {
+    const body = route.request().postDataJSON() as Bag
+    if (body.previewHash !== state.hash) {
+      await route.fulfill(conflict('stale_project_definition_preview'))
+      return
+    }
+    state.project += 1
+    state.release = state.project
+    state.base = state.project
+    state.published = structuredClone(state.draft)
+    await route.fulfill({ json: { revision: state.project } })
+  })
+  return state
+}
+
+async function open(page: Page) {
+  await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
+  await button(page, 'Settings').click(firstPage)
+  await expect(page).toHaveURL('/s/design/p/apollo/settings')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    'Settings of Apollo',
+  )
+}
+
+async function choose(page: Page, field: string, name: string) {
+  await page.getByRole('combobox', { name: field }).click()
+  await page.getByRole('option', { name, exact: true }).click()
+}
+
+async function publish(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  const draft = page.getByRole('region', { name: 'Unpublished changes' })
+  await expect(row(page, 'Size')).toContainText('Used by Task')
+  await expect(draft).toHaveCount(0)
+
+  await button(page, 'New field').click()
+  const dialog = page.getByRole('dialog', { name: 'New field' })
+  await button(dialog, 'Save').click()
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true })
+  await expect(name).toBeFocused()
+  await expect(dialog).toContainText('Enter a name')
+  await name.fill('Risk')
+  await choose(page, 'Kind', 'Single choice')
+  // Enter goes on to the next option instead of sending the form.
+  await dialog.getByRole('textbox', { name: /Option 1/ }).fill('Low')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('textbox', { name: /Option 2/ })).toBeFocused()
+  await page.keyboard.type('High')
+  await choose(page, 'Used by', 'Story')
+  await page.keyboard.press('Escape')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New field')).toBeFocused()
+  await expect(row(page, 'Risk')).toContainText('Single choice · New')
+  await expect(row(page, 'Risk')).toContainText('Used by Story')
+
+  const [size, sum, risk] = state.draft.fields
+  // What this page does not know comes back as it was.
+  expect([size, sum]).toEqual(start.fields)
+  expect(risk?.options?.map(({ label }) => label)).toEqual(['Low', 'High'])
+  expect(state.draft.roles).toEqual(start.roles)
+  expect(state.draft.types[0]).toEqual({
+    ...start.types[0],
+    fieldBindings: [{ fieldId: risk?.id }],
+  })
+  expect(state.draft.forms[0]?.fields).toEqual([{ fieldId: risk?.id }])
+
+  await button(draft, 'Review and publish').click()
+  const review = page.getByRole('dialog', { name: 'Publish changes' })
+  const changes = review.getByRole('list', { name: 'What changes' })
+  await expect(changes.getByRole('listitem')).toHaveCount(2)
+  await expect(changes).toContainText('12 items use this type')
+  // Somebody makes an item meanwhile, so the person sees the effect again.
+  state.hash = 'second-look'
+  await button(review, 'Publish').click()
+  await expect(review.getByRole('alert')).toContainText('Look at it again')
+  await button(review, 'Publish').click()
+  await expect(review).toHaveCount(0)
+  await expect(page.getByText('Changes published')).toBeVisible()
+  // The button that opened the dialog is gone.
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(draft).toHaveCount(0)
+  await expect(row(page, 'Risk')).not.toContainText('New')
+  expect(state.published.fields).toHaveLength(3)
+
+  // The items may hold values, so the kind stays now.
+  await button(page, 'Edit “Risk”').click()
+  await expect(
+    page.getByRole('dialog').getByRole('combobox', { name: 'Kind' }),
+  ).toBeDisabled()
+}
+
+async function recover(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  // Another administrator changed the draft since.
+  await expect(row(page, 'Size')).toHaveCount(1)
+  state.revision = 5
+  state.draft.fields.push({
+    id: 'team',
+    key: 'team',
+    name: 'Team',
+    kind: 'text',
+  })
+  await button(page, 'Edit “Size”').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Cost')
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toContainText('Somebody else')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  // Nothing of theirs is lost.
+  await expect(row(page, 'Team')).toHaveCount(1)
+  await expect(row(page, 'Cost')).toContainText('Changed')
+
+  // The project went on, for example with its navigation. The draft follows.
+  state.project = 4
+  state.issues = [
+    {
+      code: 'option_in_use',
+      message: '',
+      location: { kind: 'field', id: 'size', name: 'Cost' },
+    },
+  ]
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, 'Review and publish').click(firstPage)
+  const review = page.getByRole('dialog', { name: 'Publish changes' })
+  const issues = review.getByRole('list', { name: 'What stops' })
+  await expect(issues).toContainText('Items still use an option')
+  await expect(button(review, 'Publish')).toBeDisabled()
+  expect(state.base).toBe(4)
+  await button(review, 'Cancel').click()
+
+  await button(page, 'More for “Cost”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(row(page, 'Cost')).toHaveCount(0)
+  expect(state.draft.types[1]?.fieldBindings).toEqual([])
+
+  await button(page, 'Discard').click()
+  await button(page.getByRole('alertdialog'), 'Discard').click()
+  await expect(row(page, 'Size')).toHaveCount(1)
+  await expect(button(page, 'Discard')).toHaveCount(0)
+  await expect(page.getByRole('main')).toBeFocused()
+  expect(state.restored).toBe(1)
+}
+
+async function closed(page: Page) {
+  await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
+  await expect(button(page, 'Members')).toBeVisible(firstPage)
+  await expect(button(page, 'Settings')).toHaveCount(0)
+  await page.goto('/s/design/p/apollo/settings', { waitUntil: 'commit' })
+  await expect(
+    page.getByText('Only project administrators can change settings'),
+  ).toBeVisible(firstPage)
+}
+
+export const projectSettingsFlows = [
+  ['an administrator adds a field and publishes it', 'admin', publish],
+  ['a draft survives other administrators and refusals', 'admin', recover],
+  ['an editor cannot change what a project tracks', 'editor', closed],
+] as const

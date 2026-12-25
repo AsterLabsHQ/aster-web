@@ -142,6 +142,7 @@ const pages = member.addChildren([
   page('/s/$spaceId/audit'),
   page('/s/$spaceId/p/$projectId'),
   page('/s/$spaceId/p/$projectId/members'),
+  page('/s/$spaceId/p/$projectId/settings'),
   view,
   page('/s/$spaceId/p/$projectId/r/$recordId'),
 ])
