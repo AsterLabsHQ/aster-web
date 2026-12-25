@@ -1,3 +1,4 @@
+import type { PlaceAt } from './addresses'
 import { useVisit } from '@aster/search'
 import { ProjectGate, moduleIcon } from '@aster/spaces'
 import { RecordPage } from '@aster/work-items'
@@ -5,13 +6,13 @@ import { useState } from 'react'
 import { useRecordParts } from './record-parts'
 import { openRecords } from './server/records'
 import { openSearch } from './server/search'
-import { useFrame, type OfRecord } from './surroundings'
+import { useFrame } from './surroundings'
 
 // The page of one work item, with the part of its project that it needs.
 export function RecordRoute({
   place: { spaceId, projectId, recordId },
 }: {
-  place: OfRecord
+  place: PlaceAt<'/s/$spaceId/p/$projectId/r/$recordId'>
 }) {
   const { places, api, me } = useFrame()
   const [records] = useState(() => openRecords(api.server))

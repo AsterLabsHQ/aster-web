@@ -2,12 +2,12 @@ import { useMessages } from '@aster/i18n'
 import { setTitle } from '@aster/platform/browser'
 import { SpaceSidebar } from '@aster/spaces'
 import { AppRail, AppShell, IconButton, Toaster } from '@aster/ui'
-import { Outlet, useMatches, useParams } from '@tanstack/react-router'
+import { Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Account, type AccountProps } from './account'
-import { useAddress, useLinks } from './addresses'
+import { useAddress, useLinks, usePath } from './addresses'
 import type { Api } from './composition'
-import { pageAt, railOf } from './pages'
+import { pageAt } from './pages'
 import { useRailItems } from './rail'
 import { SearchLayer, useSearchDialog } from './search-layer'
 import { useSpaceMenu } from './space-menu'
@@ -30,7 +30,7 @@ export function Frame({
   const t = useMessages()
   const { spaceId, projectId } = useParams({ strict: false })
   const at = pageAt(useAddress())
-  const page = useMatches({ select: (matches) => matches.at(-1)?.pathname })
+  const page = usePath()
   // On a small screen, the sidebar covers the page that it leads to.
   // It belongs to the page that opened it, also when the browser goes back.
   const [opener, setOpener] = useState<{
@@ -48,7 +48,7 @@ export function Frame({
     api,
     links,
     tenantAdmin: person.tenantAdmin,
-    current: railOf(at),
+    current: at.rail,
   })
   const menuOf = useSpaceMenu(links)
   const surroundings: Surroundings = {
@@ -104,7 +104,7 @@ export function Frame({
                   ? undefined
                   : {
                       id: projectId,
-                      beside: at.of === 'project' && at.beside === true,
+                      beside: at.beside === true,
                     }
               }
             />

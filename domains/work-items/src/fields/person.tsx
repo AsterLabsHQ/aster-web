@@ -144,7 +144,7 @@ export function personKind({
       )
       return first && { kind: 'people', people: [first, ...others], multiple }
     },
-    queries: ({ id, name }, _t, people) => [
+    queries: ({ id, name }, { people }) => [
       {
         ...everything,
         id,
@@ -154,7 +154,7 @@ export function personKind({
     ],
     column: {
       width: multiple ? 200 : 148,
-      edit: ({ id, required }, _t, people, personOf) => {
+      edit: ({ id, required }, { people, personOf }) => {
         const find = ({ values }: WorkItem) =>
           idsIn(values.get(id)).flatMap((one) => {
             const found = personOf(one)

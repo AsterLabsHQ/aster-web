@@ -81,7 +81,6 @@ export function optionsKind({
     ...common,
     icon: multiple ? 'Bookmark' : 'List',
     place: multiple ? 'row' : 'short',
-    choose,
     display: (value, { gone }) => {
       const ids = idsIn(value)
       const chosen =

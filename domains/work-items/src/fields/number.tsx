@@ -63,7 +63,7 @@ export function numberKind({ unit }: NumberType): FieldKind {
       width: 124,
       align: 'end',
       copy: textIn,
-      edit: (field, t) => ({
+      edit: (field, { t }) => ({
         kind: 'text',
         value: ({ values }) => textIn(values.get(field.id)),
         validate: (text) => kind.problem(textValue(text), field, t),

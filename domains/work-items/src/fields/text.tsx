@@ -123,6 +123,7 @@ export function textKind({ format, most = Infinity }: TextType): FieldKind {
     icon: link ? 'Link' : 'FileText',
     place: places[format],
     ...(link && { follows: true }),
+    written: true,
     display: (value) => {
       const text = textIn(value)
       if (text === '') return
@@ -137,14 +138,17 @@ export function textKind({ format, most = Infinity }: TextType): FieldKind {
         type: { kind: 'text' },
       },
     ],
-    column: {
-      width: 220,
-      edit: (field, t) => ({
-        kind: 'text',
-        value: ({ values }) => textIn(values.get(field.id)),
-        validate: (text) => kind.problem(textValue(text), field, t),
-      }),
-    },
+    // A long text has its place in the drawer.
+    ...(!long && {
+      column: {
+        width: 220,
+        edit: (field, { t }) => ({
+          kind: 'text',
+          value: ({ values }) => textIn(values.get(field.id)),
+          validate: (text) => kind.problem(textValue(text), field, t),
+        }),
+      },
+    }),
     editor: (props) => (
       <TextLineEditor props={props} kind={kind} multiline={long} />
     ),

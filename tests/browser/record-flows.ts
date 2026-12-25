@@ -77,6 +77,22 @@ async function saves(page: Page) {
   await expect(toast(page)).toHaveCount(0)
 }
 
+async function cut(page: Page) {
+  await open(page)
+  const long = 'Finance finds every number of the quarter in one place. '
+  const goal = long.repeat(8).trim()
+  await button(page, /^Edit Goal/).click()
+  const field = page.getByRole('textbox', { name: 'Goal' })
+  await field.fill(goal)
+  await field.press('Enter')
+  await settled(page)
+  const tip = page.getByRole('tooltip')
+  await button(page, /^Edit Goal/).hover()
+  await expect(tip).toHaveText(goal)
+  await button(page, /^Edit Effort/).hover()
+  await expect(tip).toHaveCount(0)
+}
+
 async function conflict(page: Page) {
   const { state, changeBehind, holdChanges } = await open(page)
   changeBehind({ title: 'Export everything' })
@@ -555,6 +571,7 @@ async function limits(page: Page) {
 
 export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
+  ['a value that is cut shows in full', 'editor', cut],
   ['a work item keeps the change of somebody else', 'editor', conflict],
   ['a comment is sent once', 'editor', comments],
   ['the activity shows changes and comments in order', 'editor', activity],

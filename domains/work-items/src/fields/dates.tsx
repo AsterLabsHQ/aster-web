@@ -149,7 +149,7 @@ export function datesKind(type: DatesType): FieldKind {
       if (!start && !end) return common.problem(undefined, field, t)
       return both && !(start && end) ? t('itemsBothDates') : undefined
     },
-    queries: ({ id, name }, t) => {
+    queries: ({ id, name }, { t }) => {
       if (single)
         return [{ ...everything, id, label: name, type: { kind: 'date' } }]
       const ends = rangeFields(id)
@@ -170,7 +170,7 @@ export function datesKind(type: DatesType): FieldKind {
     },
     column: {
       width: single ? 124 : 240,
-      copy: (value, dates) => {
+      copy: (value, { dates }) => {
         const { start, end } = datesIn(value)
         if (single) return start ? formatCalendarDate(start) : ''
         return start || end ? dates.range(start, end, formatCalendarDate) : ''

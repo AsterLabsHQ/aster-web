@@ -7,6 +7,7 @@ const shell = [
   'spaces and projects lead to each other',
   'a place that is not there says so',
   'a work item saves its fields one after the other',
+  'a value that is cut shows in full',
   'a work item keeps the change of somebody else',
   'a comment is sent once',
   'the activity shows changes and comments in order',

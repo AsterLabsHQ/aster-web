@@ -1,4 +1,4 @@
-import type { GridColumn, GridOptionChoice } from '@aster/grid'
+import type { GridCellCommit, GridColumn, GridOptionChoice } from '@aster/grid'
 import type { useMessages } from '@aster/i18n'
 import type { IconName } from '@aster/ui/icons'
 import type { PersonChoice, ViewField } from '@aster/view-query'
@@ -17,9 +17,13 @@ import type {
 export type Translate = ReturnType<typeof useMessages>
 export type EditorPage = Pick<WorkItemsSource, 'today' | 'calendar' | 'locale'>
 
-// What it takes to put a value into words.
-export type FieldReading = {
+// What a kind can ask for. A kind that needs more adds it here.
+type FieldContext = {
   readonly t: Translate
+  readonly people: WorkItemPeople
+}
+// What it takes to put a value into words.
+export type FieldReading = FieldContext & {
   readonly dates: ReturnType<typeof useDateTexts>
   readonly personOf: ReturnType<typeof usePersonOf>
   // Names an option that the field no longer has. Without it, nobody sees that option.
@@ -73,10 +77,12 @@ export type FieldControlProps = {
 export type FieldKind = {
   readonly icon: IconName
   // Where the drawer shows it: beside another field, in a row of its own, as several
-  // lines, or in a section of its own. The table shows only the first two.
+  // lines, or in a section of its own.
   readonly place: 'short' | 'row' | 'lines' | 'section'
   // A press on the value follows it, so another button opens the editor.
   readonly follows?: true
+  // Somebody wrote it, so nobody replaces a newer one without knowing.
+  readonly written?: true
   readonly display: (
     value: WorkItemValue | undefined,
     reading: FieldReading,
@@ -89,29 +95,27 @@ export type FieldKind = {
   ) => string | undefined
   // The value as the server gets it.
   readonly tidy: (value: WorkItemValue | undefined) => WorkItemValue | undefined
-  // The value for one choice of a list.
-  readonly choose: (id: string) => WorkItemValue | undefined
   // How a view filters, sorts and groups by it. Empty: it cannot.
   readonly queries: (
     field: WorkItemField,
-    t: Translate,
-    people: WorkItemPeople,
+    context: FieldContext,
   ) => readonly Omit<ViewField, 'icon'>[]
-  readonly column: {
+  // Without it, the table does not show the field.
+  readonly column?: {
     readonly width: number
     readonly align?: GridColumn<WorkItem>['align']
     // What the clipboard gets, when that is not what the cell shows.
     readonly copy?: (
       value: WorkItemValue | undefined,
-      dates: FieldReading['dates'],
+      reading: FieldReading,
     ) => string
     // Without it, nobody changes the value in the table.
     readonly edit?: (
       field: WorkItemField,
-      t: Translate,
-      people: WorkItemPeople,
-      personOf: FieldReading['personOf'],
+      reading: FieldReading,
     ) => NonNullable<GridColumn<WorkItem>['edit']>
+    // The value of a changed cell, when the cell does not hold it as it is.
+    readonly value?: (cell: GridCellCommit) => WorkItemValue | undefined
   }
   readonly editor: (props: FieldEditorProps) => ReactNode
   readonly control: (props: FieldControlProps) => ReactNode
@@ -130,7 +134,6 @@ export function missing(
 export const common = {
   problem: (value, field, t) => (value ? undefined : missing(field, t)),
   tidy: same,
-  choose: () => undefined,
 } as const satisfies Partial<FieldKind>
 
 export const everything = { filterable: true, sortable: true, groupable: true }

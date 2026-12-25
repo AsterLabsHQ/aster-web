@@ -47,7 +47,7 @@ export function useViewFields({
     },
     ...fields.flatMap((field) =>
       kindOf(field.type)
-        .queries(field, t, people)
+        .queries(field, { t, people })
         .map((query) => ({ ...query, icon: fieldIcon(field, roles) })),
     ),
   ]

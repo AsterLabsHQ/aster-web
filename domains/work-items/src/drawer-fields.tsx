@@ -30,7 +30,6 @@ import type {
 } from './types'
 import { StepDialog } from './step-form'
 import type { Saves } from './use-saves'
-import { textOf } from './values'
 
 export type FieldsPage = EditorPage &
   Pick<WorkItemsSource, 'schema'> & {
@@ -65,7 +64,8 @@ function Tags({ options }: { options: readonly GridOptionChoice[] }) {
   )
 }
 
-function FieldValue({ display }: { display: FieldDisplay }) {
+// No component: `Field` shows a cut text in full when it gets the plain text.
+function drawn(display: FieldDisplay): ReactNode {
   switch (display.kind) {
     case 'text':
     case 'number':
@@ -191,13 +191,14 @@ export function WorkItemFields({
             },
     }
     const display = kind.display(value, reading)
+    const shown = display && drawn(display)
     return kind.place === 'lines' ? (
       <Field key={id} {...common} multiline>
-        {textOf(item, id)}
+        {typeof shown === 'string' ? shown : ''}
       </Field>
     ) : (
       <Field key={id} {...common}>
-        {display && <FieldValue display={display} />}
+        {shown}
       </Field>
     )
   }

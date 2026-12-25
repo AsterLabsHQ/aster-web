@@ -60,12 +60,11 @@ export function flagKind(): FieldKind {
     ...common,
     icon: 'SquareCheck',
     place: 'short',
-    choose,
     display: (value, { t }) => {
       const choice = choiceOf(value, t)
       return choice && { kind: 'flag', on: choice.id === 'on', choice }
     },
-    queries: ({ id, name }, t) => {
+    queries: ({ id, name }, { t }) => {
       const { on, off } = flagsOf(t)
       return [
         {
@@ -82,15 +81,23 @@ export function flagKind(): FieldKind {
     },
     column: {
       width: 96,
-      edit: ({ id, required }, t) => {
+      edit: ({ id, required }, { t }) => {
         const { on, off } = flagsOf(t)
         return {
           kind: 'options',
           choices: [on, off],
           allowClear: required !== true,
-          value: ({ values }) => choiceOf(values.get(id), t)?.id ?? null,
+          value: ({ values }) => {
+            const value = values.get(id)
+            if (value?.kind !== 'flag') return null
+            return value.on ? 'on' : 'off'
+          },
         }
       },
+      value: (cell) =>
+        cell.kind === 'options-single' && cell.value !== null
+          ? choose(cell.value)
+          : undefined,
     },
     editor: (props) => <FlagEditor props={props} />,
     control: (props) => <FlagControl props={props} />,

@@ -19,7 +19,7 @@ import { personKind } from './person'
 import { tagsKind } from './tags'
 import { textKind } from './text'
 
-export type { EditorPage, FieldDisplay } from './kind'
+export type { EditorPage, FieldDisplay, FieldKind } from './kind'
 export { ChoiceEditor } from './choices'
 export { toTag } from './tags'
 export { maxTextBytes } from './text'
@@ -63,7 +63,7 @@ export function useFieldReading(
   const t = useMessages()
   const dates = useDateTexts(today)
   const personOf = usePersonOf(people)
-  return { t, dates, personOf }
+  return { t, people, dates, personOf }
 }
 
 // What a value shows, as words in a line.

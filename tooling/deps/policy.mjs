@@ -160,6 +160,7 @@ const loaders = new Map([
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
 ])
+const moduleEnd = /\.[cm]?[jt]sx?$/
 // Whatever loads later stays out of every static import.
 const deferred = new Set(
   [...loaders].flatMap(([file, specs]) =>
@@ -167,11 +168,11 @@ const deferred = new Set(
     specs
       .filter((spec) => !spec.endsWith('.json'))
       .map((spec) =>
-        posix.join(posix.dirname(file), spec).replace(/\.tsx?$/, ''),
+        posix.join(posix.dirname(file), spec).replace(moduleEnd, ''),
       ),
   ),
 )
-const isDeferred = (path) => deferred.has(path.replace(/\.tsx?$/, ''))
+const isDeferred = (path) => deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],

@@ -1,7 +1,7 @@
 import type { GridColumn } from '@aster/grid'
 import { useMessages } from '@aster/i18n'
 import { useState } from 'react'
-import { kindOf, useFieldReading } from '../fields'
+import { kindOf, useFieldReading, type FieldKind } from '../fields'
 import type { WorkItem, WorkItemField } from '../types'
 import type { ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
@@ -60,13 +60,15 @@ export function useColumns({
       },
     }
   }
-  function content({ id, type }: WorkItemField): Content {
-    const { display, column } = kindOf(type)
-    const { copy, align } = column
+  function content(
+    { id }: WorkItemField,
+    { display }: FieldKind,
+    { copy, align }: NonNullable<FieldKind['column']>,
+  ): Content {
     return {
       ...(align && { align }),
       ...(copy && {
-        copyText: ({ values }) => copy(values.get(id), reading.dates),
+        copyText: ({ values }) => copy(values.get(id), reading),
       }),
       cell: ({ values }) => {
         const shown = display(values.get(id), reading)
@@ -105,19 +107,19 @@ export function useColumns({
   })
   const rest = fields.flatMap((field) => {
     const { id, name, type, readOnly } = field
-    const { place, queries, column: shape } = kindOf(type)
-    // A long text has its place in the drawer.
-    if (place === 'lines' || place === 'section') return []
-    const shown = content(field)
+    const kind = kindOf(type)
+    const { queries, column: shape } = kind
+    if (!shape) return []
+    const shown = content(field, kind, shape)
     return [
       column(
         id,
         name,
         shape.width,
-        queries(field, t, people).find(({ sortable }) => sortable)?.id,
+        queries(field, reading).find(({ sortable }) => sortable)?.id,
         readOnly === true || !shape.edit
           ? shown
-          : { ...shown, edit: shape.edit(field, t, people, reading.personOf) },
+          : { ...shown, edit: shape.edit(field, reading) },
       ),
     ]
   })

@@ -36,8 +36,7 @@ const entries: readonly Entry[] = [
 export function useSpaceMenu(links: AppLinks) {
   const t = useMessages()
   const at = useAddress()
-  const page = pageAt(at)
-  const under = page.of === 'space' ? page.under : undefined
+  const { under } = pageAt(at)
   return (spaceId: string): readonly SpaceMenuItem[] =>
     entries.map(({ address, mark, text, admin = false }) => ({
       ...links.inSpace(address, spaceId),

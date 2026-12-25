@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
-import type { EditorPage } from './fields'
+import { kindOf, type EditorPage } from './fields'
 import { FormField } from './form-fields'
 import type {
   WorkItemDetail,
@@ -11,7 +11,7 @@ import type {
   WorkItemValue,
 } from './types'
 import { useFieldForm } from './use-field-form'
-import { textOf, type FieldValues } from './values'
+import { sameValue, type FieldValues } from './values'
 
 // Asks for what the workflow needs before the item gets the status. It stays open until
 // the server has accepted, so nothing that a person wrote is lost.
@@ -60,9 +60,9 @@ export function StepDialog({
     const changed = entry.changed()
     const overtaken = form.fields.find(
       ({ id, type }) =>
-        type.kind === 'text' &&
+        kindOf(type).written === true &&
         changed.has(id) &&
-        textOf({ values: before }, id) !== textOf({ values: seen }, id),
+        !sameValue(before.get(id), seen.get(id)),
     )
     if (overtaken) {
       see(overtaken.id)

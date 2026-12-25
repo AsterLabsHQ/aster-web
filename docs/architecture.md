@@ -35,16 +35,16 @@ Each implementation has a TypeScript project and a public package entry. Tests a
 
 The shell knows every page, menu entry and tab from one list each. Extend the list instead of adding a branch somewhere.
 
-| To add                             | Extend                                                                                           | What checks it                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| A page                             | Its address in `router.tsx` and its entry in `pages.tsx`                                         | An address without an entry, or with the wrong place, fails to compile |
-| An entry in the sidebar of a space | `space-menu.tsx`                                                                                 | It takes only addresses of pages of a space                            |
-| An entry in the rail               | `rail.tsx`. Each page of the organization names its entry.                                       | The type of the entries                                                |
-| A tab of an item                   | `tabs` in `record-parts.tsx`                                                                     | The type of the tab                                                    |
-| A kind of field                    | A file in `domains/work-items/src/fields/` with the shape in `kind.ts`, and its line in `kindOf` | The shape, and the exhaustive `kindOf`                                 |
-| Something that loads on demand     | `part` for a page or a dialog, `later` for a part inside a page                                  | `loaders` in `tooling/deps/policy.mjs` and `tooling/budgets.json`      |
+| To add                             | Extend                                                                                           | What checks it                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| A page                             | Its address in `router.tsx` and its entry in `pages.tsx`                                         | An address without an entry, or a page that reads another name, fails to compile |
+| An entry in the sidebar of a space | `space-menu.tsx`                                                                                 | It takes only addresses of pages of a space                                      |
+| An entry in the rail               | `rail.tsx`. Each page of the organization names its entry.                                       | The type of the entries                                                          |
+| A tab of an item                   | `tabs` in `record-parts.tsx`                                                                     | The type of the tab                                                              |
+| Something that loads on demand     | `part` for a page or a dialog, `later` for a part inside a page                                  | `loaders` in `tooling/deps/policy.mjs` and `tooling/budgets.json`                |
+| A kind of field                    | A file in `domains/work-items/src/fields/` with the shape in `kind.ts`, and its line in `kindOf` | The shape, and the exhaustive `kindOf`                                           |
 
-- **A page** takes one prop, `place`: the space, the project or the item that its address names. It takes the calls, the links and the member from `useFrame()`. Another place starts the page anew.
+- **A page** takes one prop, `place`: what its address names, such as `{ spaceId, projectId }`. Its type comes from the address. It takes the calls, the links and the member from `useFrame()`. Another address starts the page anew.
 - **A domain** never names a page of another domain. When it leads to one, the shell passes the link.
 - `frame.tsx` only puts the parts around the page together. Nothing about a single page belongs there.
 

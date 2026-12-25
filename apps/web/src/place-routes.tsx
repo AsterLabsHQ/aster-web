@@ -1,3 +1,4 @@
+import type { PlaceAt } from './addresses'
 import { useMessages } from '@aster/i18n'
 import {
   ProjectPage,
@@ -10,12 +11,7 @@ import { useState } from 'react'
 import { NewItem } from './new-item'
 import { NewProject, NewSpace } from './new-place'
 import { part } from './part'
-import {
-  useFrame,
-  type OfProject,
-  type OfSpace,
-  type Surroundings,
-} from './surroundings'
+import { useFrame, type Surroundings } from './surroundings'
 
 const RecycleProject = part(
   async () => (await import('./recycle-bin')).RecycleProjectDialog,
@@ -51,7 +47,11 @@ export function SpacesRoute() {
   )
 }
 
-export function SpaceRoute({ place: { spaceId } }: { place: OfSpace }) {
+export function SpaceRoute({
+  place: { spaceId },
+}: {
+  place: PlaceAt<'/s/$spaceId'>
+}) {
   const { places, api } = useFrame()
   return (
     <SpacePage
@@ -124,7 +124,7 @@ function ProjectMore({
 export function ProjectRoute({
   place: { spaceId, projectId },
 }: {
-  place: OfProject
+  place: PlaceAt<'/s/$spaceId/p/$projectId'>
 }) {
   const { places, api, me } = useFrame()
   const t = useMessages()

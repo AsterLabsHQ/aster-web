@@ -13,7 +13,7 @@ import { fieldIcon, fieldOf, kindOf, useFieldReading } from '../fields'
 import { useViewFields } from '../fields/query'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
-import { datesOf, idsOf } from '../values'
+import { datesOf } from '../values'
 import { useViewLabels } from '../view-labels'
 import type { ViewContext, ViewProps } from '../view-props'
 import { useFieldCell } from './cell-content'
@@ -60,16 +60,15 @@ function useCard({ schema, today }: ViewContext) {
   }
   return (item: WorkItem): BoardCard => {
     const person = ownerOf(item)
-    const [chosen] = idsOf(item, priority?.id)
+    const urgency =
+      priority &&
+      kindOf(priority.type).display(item.values.get(priority.id), reading)
     return {
       id: item.id,
       key: item.key,
       title: item.title,
       type: item.type,
-      priority:
-        priority?.type.kind === 'options'
-          ? priority.type.options.find(({ id }) => id === chosen)
-          : undefined,
+      priority: urgency?.kind === 'options' ? urgency.options[0] : undefined,
       facts: schema.card.flatMap((id): BoardFact[] => {
         const field = fields.find((one) => one.id === id)
         const shown = field && content(item, field)
