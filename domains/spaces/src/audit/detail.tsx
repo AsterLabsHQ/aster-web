@@ -124,11 +124,11 @@ function DetailFields({
         )
       break
     case 'space.user_group_updated': {
+      const beforeName = before?.name
+      const afterName = after?.name
       add(
         t('placeName'),
-        before?.name === after?.name
-          ? after?.name
-          : change(before?.name, after?.name),
+        beforeName === afterName ? afterName : change(beforeName, afterName),
       )
       const had = before?.memberIds ?? []
       const has = after?.memberIds ?? []

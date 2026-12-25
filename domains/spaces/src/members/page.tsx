@@ -137,16 +137,16 @@ function MembersPage<Some extends Role>({
   const [question, setQuestion] = useState<Question<Some>>()
   // The text stays while the dialog fades out.
   const [answered, setAnswered] = useState<'no' | 'yes'>()
+  function act({ member: { id }, role }: Question<Some>) {
+    if (role !== undefined) change(id, role)
+    // Without its member, this page would only say that it is gone.
+    else remove(id, id === me ? onLeft : undefined)
+  }
   function ask(next: Question<Some>) {
     // The last one still fades out.
     if (question && answered === 'yes') act(question)
     setQuestion(next)
     setAnswered(undefined)
-  }
-  function act({ member: { id }, role }: Question<Some>) {
-    if (role !== undefined) change(id, role)
-    // Without its member, this page would only say that it is gone.
-    else remove(id, id === me ? onLeft : undefined)
   }
   function questionText({ member: { id, name }, role }: Question<Some>) {
     const place = { name: group.name }

@@ -40,7 +40,7 @@ Three additional cases require manual review.
 
 - Factory detection resolves local constants. An exported namespace alias such as `export const R = React` can hide `R.createElement('span', {translate:'no'}, 'Save')` from this check. Pseudo-locale still checks sampled unmarked spans.
 - The Dialog motion probe exercises the scaling popup. Removing only the backdrop transition can pass both that probe and the final opacity assertion.
-- G1 checks separate compiler-runtime imports for controls, the grid story, grid renderer and window adapter. Review individual function coverage separately from module evidence, compiled interactions and the 40 production comparisons per engine.
+- Web and Storybook share `tooling/vite-compiler.ts` with `panicThreshold: 'all_errors'` so any skipped component or hook fails the build, while `check:chunks` verifies `react/compiler-runtime` in the production bundle. Review compiled interactions and the 40 production comparisons per engine separately.
 
 Check each workspace script table. The gate checks the root turbo.json and dry-run task IDs, commands and dependencies. Review package-level cache overrides separately. The policy does not prove what a command does internally. Verify dependencies and source changes separately.
 

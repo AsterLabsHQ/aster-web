@@ -5,25 +5,40 @@ import { useState } from 'react'
 import { expect } from 'storybook/test'
 import { formArgs, FormExample, type FormArgs } from './form-examples'
 
+function createEntry(
+  id: number,
+  time: string,
+  text: string,
+  kindText: string,
+  record?: (id: number) => void,
+): AgentLogProps['entries'][number] {
+  return {
+    id: String(id),
+    time,
+    kind: 'progress',
+    text,
+    // Only the row reads the label when the entry object stays the same.
+    get kindText() {
+      record?.(id)
+      return kindText
+    },
+  }
+}
+
 function Stream({ record }: { record?: (id: number) => void }) {
   const t = useMessages()
   const [open, setOpen] = useState(true)
   function entry(id: number): AgentLogProps['entries'][number] {
-    const kindText = t('runProgress')
-    return {
-      id: String(id),
-      time: t('runTime', {
+    return createEntry(
+      id,
+      t('runTime', {
         minutes: String(Math.floor(id / 60)).padStart(2, '0'),
         seconds: String(id % 60).padStart(2, '0'),
       }),
-      kind: 'progress',
-      text: t('runFound', { id }),
-      // Only the row reads the label when the entry object stays the same.
-      get kindText() {
-        record?.(id)
-        return kindText
-      },
-    }
+      t('runFound', { id }),
+      t('runProgress'),
+      record,
+    )
   }
   const [entries, setEntries] = useState(() =>
     Array.from({ length: 2000 }, (_, i) => entry(i + 1)),

@@ -82,7 +82,8 @@ export function AddLinksDialog({
   async function add() {
     setPending(true)
     // One after the other: those that are in stay in, also when the next one fails.
-    for (const [index, { id, label }] of chosen.entries()) {
+    for (const entry of chosen.entries()) {
+      const [index, { id, label }] = entry
       const reason = await onAdd(linkTo(end, place.recordId, id), label)
       if (reason !== undefined) {
         setChosen(chosen.slice(index))

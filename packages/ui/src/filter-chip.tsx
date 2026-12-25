@@ -110,6 +110,9 @@ export function ChipControl({
   const frame = useWidth(0, report)
   const probe = useWidth(1, report)
   const clipped = (widths.get(1) ?? 0) > (widths.get(0) ?? 0)
+  const toolbarAttach = toolbar?.attach
+  const toolbarOnFocus = toolbar?.onFocus
+  const toolbarOnClick = toolbar?.onClick
   const discard = toolbar?.onRemove ?? chip.onRemove
   function key(event: KeyboardEvent) {
     if (event.key === 'Backspace' || event.key === 'Delete') {
@@ -136,11 +139,11 @@ export function ChipControl({
           <Tooltip.Trigger
             render={
               <Popover.Trigger
-                onClick={toolbar.onClick}
+                onClick={toolbarOnClick}
                 render={
                   <Toolbar.Button
-                    ref={toolbar.attach}
-                    onFocus={toolbar.onFocus}
+                    ref={toolbarAttach}
+                    onFocus={toolbarOnFocus}
                     className={face}
                     onKeyDown={key}
                   >

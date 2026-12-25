@@ -33,6 +33,108 @@ function startPaste() {
   }
 }
 
+type PasteLatest<Row> = {
+  source: RangeSource<Row>
+  apply: (
+    origin: GridCommit['origin'],
+    proposals: readonly Proposal[],
+    outside?: number,
+    changed?: readonly GridSkippedCell[],
+  ) => void
+  select: (bounds: Bounds) => void
+  anchor: Cell
+  current: () => CellRange | undefined
+  onSkip: GridProps<Row>['onSkip']
+}
+
+function createPasteSession<Row>(
+  initial: PasteLatest<Row>,
+  setResolving: (value: boolean) => void,
+) {
+  let pending: ReturnType<typeof startPaste> | undefined
+  let latest = initial
+  return {
+    bind(next: PasteLatest<Row>) {
+      latest = next
+    },
+    read: () => latest,
+    active: (task: ReturnType<typeof startPaste>) => pending === task,
+    begin() {
+      pending = startPaste()
+      return pending
+    },
+    cancel: (completed?: ReturnType<typeof startPaste>) => {
+      const task = completed ?? pending
+      if (!task || task !== pending) return false
+      pending = undefined
+      task.finish(!completed)
+      setResolving(false)
+      return true
+    },
+  }
+}
+
+async function runPaste<Row>(
+  input: ClipboardInput,
+  session: ReturnType<typeof createPasteSession<Row>>,
+  source: RangeSource<Row>,
+  anchor: Cell,
+  current: () => CellRange | undefined,
+  dates: GridEditSnapshot<Row>['dates'],
+  setResolving: (value: boolean) => void,
+) {
+  session.cancel()
+  if (!corner(source, anchor)) return
+  const range = current()
+  const { captured, captureValues } = pasteWindow(
+    source,
+    range?.top ?? anchor.row,
+    range?.left ?? anchor.column,
+  )
+  const recheck = captureValues()
+  const task = session.begin()
+  try {
+    const doc = await parsePaste(input, task.signal).catch(() => undefined)
+    if (!session.active(task)) return
+    if (!doc) {
+      session.read().onSkip?.({
+        origin: 'paste',
+        cells: [],
+        outside: 0,
+        unreadable: true,
+      })
+      return
+    }
+    const plan = planPaste(captured, anchor, range, doc, dates)
+    if (!plan) return
+    if (plan.resolvers.size)
+      task.delay(() => {
+        setResolving(true)
+      })
+    const people = await resolvePeople(plan.resolvers, task.signal)
+    if (task.signal.aborted) return
+    const latest = session.read()
+    const { proposals, changed, moved } = recheck(
+      latest.source,
+      plan.proposals(people),
+    )
+    const selectPasted =
+      !moved &&
+      sameSelection(
+        captured,
+        anchor,
+        range,
+        latest.source,
+        latest.anchor,
+        latest.current(),
+      )
+    latest.apply('paste', proposals, plan.outside, changed)
+    if (selectPasted) latest.select(plan)
+  } finally {
+    session.cancel(task)
+  }
+}
+
 export function useGridWrites<Row>(
   props: Pick<GridProps<Row>, 'onSkip' | 'onUndo' | 'onRedo'>,
   root: ReturnType<typeof useGridFocus>,
@@ -45,53 +147,6 @@ export function useGridWrites<Row>(
   commit: (batch: GridCommit, indices: Iterable<number>) => void,
 ) {
   const [resolving, setResolving] = useState(false)
-  const [session] = useState(() => {
-    let pending: ReturnType<typeof startPaste> | undefined
-    let latest = {
-      source,
-      apply,
-      select,
-      anchor,
-      current,
-      onSkip: props.onSkip,
-    }
-    return {
-      bind(next: typeof latest) {
-        latest = next
-      },
-      read: () => latest,
-      active: (task: ReturnType<typeof startPaste>) => pending === task,
-      begin() {
-        pending = startPaste()
-        return pending
-      },
-      cancel: (completed?: ReturnType<typeof startPaste>) => {
-        const task = completed ?? pending
-        if (!task || task !== pending) return false
-        pending = undefined
-        task.finish(!completed)
-        setResolving(false)
-        return true
-      },
-    }
-  })
-  const { cancel } = session
-  useLayoutEffect(() => {
-    session.bind({
-      source,
-      apply,
-      select,
-      anchor,
-      current,
-      onSkip: props.onSkip,
-    })
-  })
-  useLayoutEffect(
-    () => () => {
-      cancel()
-    },
-    [source.resultKey, snapshot.enabled, cancel],
-  )
   function apply(
     origin: GridCommit['origin'],
     proposals: readonly Proposal[],
@@ -113,57 +168,46 @@ export function useGridWrites<Row>(
         unreadable: false,
       })
   }
-  async function paste(input: ClipboardInput) {
-    cancel()
-    if (!corner(source, anchor)) return
-    const range = current()
-    const { captured, captureValues } = pasteWindow(
+  const [session] = useState(() =>
+    createPasteSession(
+      {
+        source,
+        apply,
+        select,
+        anchor,
+        current,
+        onSkip: props.onSkip,
+      },
+      setResolving,
+    ),
+  )
+  const { cancel } = session
+  useLayoutEffect(() => {
+    session.bind({
       source,
-      range?.top ?? anchor.row,
-      range?.left ?? anchor.column,
+      apply,
+      select,
+      anchor,
+      current,
+      onSkip: props.onSkip,
+    })
+  })
+  useLayoutEffect(
+    () => () => {
+      cancel()
+    },
+    [source.resultKey, snapshot.enabled, cancel],
+  )
+  function paste(input: ClipboardInput) {
+    return runPaste(
+      input,
+      session,
+      source,
+      anchor,
+      current,
+      snapshot.dates,
+      setResolving,
     )
-    const recheck = captureValues()
-    const task = session.begin()
-    try {
-      const doc = await parsePaste(input, task.signal).catch(() => undefined)
-      if (!session.active(task)) return
-      if (!doc) {
-        session.read().onSkip?.({
-          origin: 'paste',
-          cells: [],
-          outside: 0,
-          unreadable: true,
-        })
-        return
-      }
-      const plan = planPaste(captured, anchor, range, doc, snapshot.dates)
-      if (!plan) return
-      if (plan.resolvers.size)
-        task.delay(() => {
-          setResolving(true)
-        })
-      const people = await resolvePeople(plan.resolvers, task.signal)
-      if (task.signal.aborted) return
-      const latest = session.read()
-      const { proposals, changed, moved } = recheck(
-        latest.source,
-        plan.proposals(people),
-      )
-      const selectPasted =
-        !moved &&
-        sameSelection(
-          captured,
-          anchor,
-          range,
-          latest.source,
-          latest.anchor,
-          latest.current(),
-        )
-      latest.apply('paste', proposals, plan.outside, changed)
-      if (selectPasted) latest.select(plan)
-    } finally {
-      cancel(task)
-    }
   }
   function clear(origin: 'cut' | 'clear') {
     cancel()
@@ -176,20 +220,20 @@ export function useGridWrites<Row>(
   }
   function key(event: KeyboardEvent) {
     if (!snapshot.enabled || event.altKey) return false
-    const key = event.key.toLowerCase()
-    if (key === 'escape' && cancel()) return true
+    const name = event.key.toLowerCase()
+    if (name === 'escape' && cancel()) return true
     const step = historyKey(event)
     if (step) {
       cancel()
       if (step === 'undo') props.onUndo?.()
       else props.onRedo?.()
     } else if (event.ctrlKey || event.metaKey) {
-      if (key !== 'd' || event.shiftKey) return false
+      if (name !== 'd' || event.shiftKey) return false
       const range = current()
       if (range) fill(range)
     } else if (
       !event.shiftKey &&
-      (key === 'backspace' || key === 'delete') &&
+      (name === 'backspace' || name === 'delete') &&
       corner(source, anchor)
     )
       clear('clear')

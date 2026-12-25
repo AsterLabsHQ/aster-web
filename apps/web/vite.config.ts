@@ -1,8 +1,8 @@
 import { relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import react, { reactCompilerPreset } from '@vitejs/plugin-react'
-import babel from '@rolldown/plugin-babel'
+import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { reactCompiler } from '../../tooling/vite-compiler'
 
 const modulePath = (id: string) =>
   relative(process.cwd(), id).replaceAll('\\', '/')
@@ -53,7 +53,7 @@ function ownership(worker = false): Plugin {
 export default defineConfig({
   plugins: [
     react(),
-    babel({ presets: [reactCompilerPreset()] }),
+    reactCompiler(),
     tailwindcss(),
     ownership(),
     {

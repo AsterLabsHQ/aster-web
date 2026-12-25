@@ -140,7 +140,13 @@ export function TimelineEmptyPart({
     if (event.detail === 0) onOpen(undefined)
     else if (!drawn) onOpen(placeOf(event))
   }
+  const ghostRef = ghost?.ref
+  const ghostAnchorRef = ghost?.anchorRef
   const draft = ghost?.draft
+  const draftRef = draft?.ref
+  const draftAbove = draft?.above === true
+  const draftRight = draft?.right === true
+  const draftLabel = draft?.label
   return (
     <td
       id={id}
@@ -168,14 +174,14 @@ export function TimelineEmptyPart({
       </BaseButton>
       {ghost && (
         <span
-          ref={ghost.ref}
+          ref={ghostRef}
           aria-hidden="true"
           data-timeline-ghost=""
           data-schedule-draft={draft ? '' : undefined}
           className="pointer-events-none absolute top-0 left-0 block w-(--bar-width) translate-x-(--bar-x) translate-y-(--lane-y)"
         >
           <span
-            ref={ghost.anchorRef}
+            ref={ghostAnchorRef}
             data-timeline-ghost-face=""
             className={cn(
               'flex items-center justify-center rounded-xs border border-primary bg-selected text-primary',
@@ -184,9 +190,9 @@ export function TimelineEmptyPart({
           >
             {!draft && <Plus size="sm" />}
           </span>
-          {draft && (
-            <DraftDates ref={draft.ref} above={draft.above} right={draft.right}>
-              {draft.label}
+          {draftLabel !== undefined && (
+            <DraftDates ref={draftRef} above={draftAbove} right={draftRight}>
+              {draftLabel}
             </DraftDates>
           )}
         </span>

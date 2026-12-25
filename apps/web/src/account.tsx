@@ -15,6 +15,26 @@ import type { Look } from './look'
 const bringPassword = async () =>
   (await import('./password')).ChangePasswordDialog
 
+async function requestSignOut(
+  onSignOut: Access['signOut'],
+  show: ReturnType<typeof useToast>['show'],
+  title: string,
+  retryLabel: string,
+) {
+  if (await onSignOut()) return
+  show({
+    id: 'sign-out',
+    tone: 'destructive',
+    title,
+    action: {
+      label: retryLabel,
+      onSelect: () => {
+        void requestSignOut(onSignOut, show, title, retryLabel)
+      },
+    },
+  })
+}
+
 export type AccountProps = {
   person: {
     readonly memberId: string
@@ -74,19 +94,8 @@ export function Account({
   function forgetPassword() {
     setPassword(undefined)
   }
-  async function signOut() {
-    if (await onSignOut()) return
-    show({
-      id: 'sign-out',
-      tone: 'destructive',
-      title: t('signOutFailed'),
-      action: {
-        label: t('drawerRetry'),
-        onSelect: () => {
-          void signOut()
-        },
-      },
-    })
+  function signOut() {
+    void requestSignOut(onSignOut, show, t('signOutFailed'), t('drawerRetry'))
   }
   return (
     <>
@@ -118,12 +127,7 @@ export function Account({
         <MenuItem icon="Pencil" onSelect={changePassword}>
           {t('passwordChangeTitle')}
         </MenuItem>
-        <MenuItem
-          icon="LogOut"
-          onSelect={() => {
-            void signOut()
-          }}
-        >
+        <MenuItem icon="LogOut" onSelect={signOut}>
           {t('signOut')}
         </MenuItem>
       </AccountMenu>
