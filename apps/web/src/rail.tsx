@@ -38,12 +38,13 @@ export function useRailItems({
   api,
   links,
   tenantAdmin,
-  current,
+  // The pages of a space lead back to the list of all spaces.
+  current = { entry: 'spaces', below: true },
 }: {
   api: Api
   links: AppLinks
   tenantAdmin: boolean
-  current: { readonly entry: RailEntry; readonly below?: true }
+  current: { readonly entry: RailEntry; readonly below?: true } | undefined
 }): readonly RailItem[] {
   const t = useMessages()
   const at = (entry: RailEntry): Current =>

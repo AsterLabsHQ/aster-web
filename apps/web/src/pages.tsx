@@ -1,42 +1,46 @@
 import { useParams } from '@tanstack/react-router'
-import type { ComponentType, ReactNode } from 'react'
-import { useAddress, type Address, type SpaceAddress } from './addresses'
+import type { ReactNode } from 'react'
+import {
+  useAddress,
+  usePath,
+  type Address,
+  type PlaceAt,
+  type SpaceAddress,
+} from './addresses'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
 import { ProjectRoute, SpaceRoute, SpacesRoute } from './place-routes'
 import type { RailEntry } from './rail'
-import type { OfProject, OfRecord, OfSpace } from './surroundings'
 
-type Entry<Of extends string, Place> = {
-  readonly of: Of
-  readonly Page: ComponentType<{ place: Place }>
+type PageComponent<Place> = (props: { place: Place }) => ReactNode
+type Entry<Place> = {
+  // It takes what its address names.
+  readonly Page: PageComponent<Place>
 }
-type OrganizationPage = Entry<'organization', undefined> & {
+type OrganizationPage = {
   // The entry of the rail that it belongs to. `below`: that entry leads to another page.
   readonly rail: { readonly entry: RailEntry; readonly below?: true }
 }
-type SpacePage = Entry<'space', OfSpace> & {
+type SpacePage = {
   // The page whose entry in the sidebar leads here.
   readonly under?: SpaceAddress
 }
-type ProjectPage = Entry<'project', OfProject> & {
+type ProjectPage = {
   // It stands beside the first page of its project.
   readonly beside?: true
 }
-type RecordPage = Entry<'record', OfRecord>
 
-type PageOf<At extends Address> = At extends `${string}/$recordId`
-  ? RecordPage
-  : At extends `${string}/$projectId${string}`
+type PageAt<At extends Address> = Entry<PlaceAt<At>> &
+  (At extends `/s/$spaceId/p/$projectId${string}`
     ? ProjectPage
-    : At extends `${string}/$spaceId${string}`
+    : At extends `/s/$spaceId${string}`
       ? SpacePage
-      : OrganizationPage
+      : OrganizationPage)
 
 // Shows the frame of a page until the page is there.
 function later<Place>(
-  bring: () => Promise<ComponentType<{ place: Place }>>,
-): ComponentType<{ place: Place }> {
+  bring: () => Promise<PageComponent<Place>>,
+): PageComponent<Place> {
   const Later = part(bring)
   return function LaterPage({ place }) {
     return (
@@ -47,83 +51,72 @@ function later<Place>(
   }
 }
 
+const Members = later(async () => (await import('./members')).MembersRoute)
+
 // Every page of the product. An address without a page does not compile. The entries of
 // the rail are in `rail.tsx`, those of the sidebar in `space-menu.tsx`.
-const pages: { readonly [At in Address]: PageOf<At> } = {
-  '/': { of: 'organization', Page: SpacesRoute, rail: { entry: 'spaces' } },
+const pages: { readonly [At in Address]: PageAt<At> } = {
+  '/': { Page: SpacesRoute, rail: { entry: 'spaces' } },
   '/inbox': {
-    of: 'organization',
     // The rail shows only how many messages wait.
     Page: later(async () => (await import('./inbox')).InboxRoute),
     rail: { entry: 'inbox' },
   },
   '/members': {
-    of: 'organization',
     Page: later(async () => (await import('./directory')).DirectoryRoute),
     rail: { entry: 'directory' },
   },
   '/recycle-bin': {
-    of: 'organization',
     Page: later(async () => (await import('./recycle-bin')).RecycleBinRoute),
     rail: { entry: 'spaces', below: true },
   },
-  '/s/$spaceId': { of: 'space', Page: SpaceRoute },
+  '/s/$spaceId': { Page: SpaceRoute },
   '/s/$spaceId/schedule': {
-    of: 'space',
     Page: later(async () => (await import('./schedule')).ScheduleRoute),
   },
   '/s/$spaceId/members': {
-    of: 'space',
-    Page: later(async () => (await import('./members')).SpaceMembersRoute),
+    Page: Members,
   },
   '/s/$spaceId/settings': {
-    of: 'space',
     Page: later(async () => (await import('./settings')).SettingsRoute),
   },
   '/s/$spaceId/audit': {
-    of: 'space',
     Page: later(async () => (await import('./audit')).AuditRoute),
     under: '/s/$spaceId/settings',
   },
-  '/s/$spaceId/p/$projectId': { of: 'project', Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId': { Page: ProjectRoute },
   '/s/$spaceId/p/$projectId/members': {
-    of: 'project',
-    Page: later(async () => (await import('./members')).ProjectMembersRoute),
+    Page: Members,
     beside: true,
   },
   // Until the pages of views exist, the address of a view shows its project.
-  '/s/$spaceId/p/$projectId/v/$viewId': { of: 'project', Page: ProjectRoute },
+  '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute },
   '/s/$spaceId/p/$projectId/r/$recordId': {
-    of: 'record',
     // The page of a work item brings the reader of Markdown with it.
     Page: later(async () => (await import('./record')).RecordRoute),
   },
 }
 
-const byAddress = new Map(Object.entries(pages))
+// Every name in the addresses. A page reads only those of its own.
+type AnyPlace = {
+  readonly [Name in keyof ReturnType<typeof useNames>]-?: string
+}
+type AnyPage = Entry<AnyPlace> &
+  Partial<OrganizationPage & SpacePage & ProjectPage>
+const byAddress = new Map<string, AnyPage>(Object.entries(pages))
 export function pageAt(address: Address) {
   const page = byAddress.get(address)
   if (!page) throw new Error('PAGE_MISSING')
   return page
 }
 
-// The pages of a space lead back to the list of all spaces.
-export const railOf = (
-  page: ReturnType<typeof pageAt>,
-): OrganizationPage['rail'] =>
-  page.of === 'organization' ? page.rail : { entry: 'spaces', below: true }
+const useNames = () => useParams({ strict: false })
 
-// The page at the address, inside the frame. Another place starts anew.
+// The page at the address, inside the frame. Another address starts anew.
 export function Page(): ReactNode {
-  const { spaceId, projectId, recordId } = useParams({ strict: false })
-  const page = pageAt(useAddress())
-  if (page.of === 'organization') return <page.Page place={undefined} />
-  if (spaceId === undefined) throw new Error('SPACE_MISSING')
-  if (page.of === 'space')
-    return <page.Page key={spaceId} place={{ spaceId }} />
-  if (projectId === undefined) throw new Error('PROJECT_MISSING')
-  if (page.of === 'project')
-    return <page.Page key={projectId} place={{ spaceId, projectId }} />
-  if (recordId === undefined) throw new Error('RECORD_MISSING')
-  return <page.Page key={recordId} place={{ spaceId, projectId, recordId }} />
+  const { Page: Shown } = pageAt(useAddress())
+  const path = usePath()
+  // The router matched the address, so all of its names are there.
+  const place = useNames() as AnyPlace
+  return <Shown key={path} place={place} />
 }

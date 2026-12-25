@@ -285,6 +285,7 @@
     ]
   },
   "apps/web/src/search-layer.tsx": {
+    "ARCH-HEAVY import type {A} from \"./search\"": "^import {A} from \"./search.js\"",
     "ARCH-LOADER import(\"./search\")": "^import(\"./create\")"
   },
   "apps/web/src/new-item.tsx": {

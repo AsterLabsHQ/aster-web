@@ -11,8 +11,18 @@ export type Address = Exclude<
   keyof RegisteredRouter['routesByPath'],
   '' | symbol | number
 >
-export type SpaceAddress = Extract<Address, `/s/$spaceId/${string}`> &
-  Exclude<Address, `${string}$projectId${string}`>
+// What an address names, such as a space and one of its projects.
+export type PlaceAt<At extends string> =
+  At extends `${string}$${infer Name}/${infer Rest}`
+    ? Readonly<Record<Name, string>> & PlaceAt<Rest>
+    : At extends `${string}$${infer Name}`
+      ? Readonly<Record<Name, string>>
+      : unknown
+// The pages of a space that need nothing but the space.
+export type SpaceAddress = Exclude<
+  Extract<Address, `/s/$spaceId/${string}`>,
+  `/s/$spaceId/${string}$${string}`
+>
 
 export function useAddress() {
   const address = useMatches({
@@ -21,6 +31,9 @@ export function useAddress() {
   if (address === undefined) throw new Error('ADDRESS_MISSING')
   return address
 }
+
+export const usePath = () =>
+  useMatches({ select: (matches) => matches.at(-1)?.pathname })
 
 export type AppLinks = Places['links'] & {
   readonly inbox: NavTarget

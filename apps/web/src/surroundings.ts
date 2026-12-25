@@ -11,11 +11,6 @@ export type Surroundings = {
   readonly tenantAdmin: boolean
 }
 
-// What a page shows about, which its address names.
-export type OfSpace = { readonly spaceId: string }
-export type OfProject = OfSpace & { readonly projectId: string }
-export type OfRecord = OfProject & { readonly recordId: string }
-
 // An item on the screen, with the part of its project that it needs.
 export type OpenedRecord = {
   readonly workspace: Workspace
