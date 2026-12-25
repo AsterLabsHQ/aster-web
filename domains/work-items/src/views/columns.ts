@@ -1,6 +1,7 @@
 import type { GridColumn } from '@aster/grid'
 import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
+import { useViewFields } from '../fields/query'
 import { kindOf, useFieldReading, type FieldKind } from '../fields'
 import type { WorkItem, WorkItemField } from '../types'
 import type { ViewContext } from '../view-props'
@@ -23,13 +24,16 @@ export function useColumns({
   const { statuses, fields, roles, people } = schema
   const reading = useFieldReading(today, people)
   const cellOf = useFieldCell()
+  const sortable = new Set(
+    useViewFields(schema).flatMap(({ id, sortable }) => (sortable ? [id] : [])),
+  )
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
   const [primary] = query.sort
   function column(
     id: string,
     header: string,
     width: number,
-    // Without it nobody can sort by the column.
+    // The field of a query that sorts by the column.
     sorted: string | undefined,
     rest: Content,
   ): Column {
@@ -41,7 +45,7 @@ export function useColumns({
       minWidth: 96,
       maxWidth: 560,
     }
-    if (sorted === undefined) return shape
+    if (sorted === undefined || !sortable.has(sorted)) return shape
     const direction =
       primary?.fieldId === sorted ? primary.direction : undefined
     return {
@@ -103,7 +107,10 @@ export function useColumns({
         ? { kind: 'empty' }
         : cellOf({ kind: 'options', options })
     },
-    edit: { kind: 'options', choices: statuses, value: (row) => row.status },
+    // One status alone is no choice.
+    ...(statuses.length > 1 && {
+      edit: { kind: 'options', choices: statuses, value: (row) => row.status },
+    }),
   })
   const rest = fields.flatMap((field) => {
     const { id, name, type, readOnly } = field

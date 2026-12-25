@@ -22,7 +22,6 @@ import { textKind } from './text'
 export type { EditorPage, FieldDisplay, FieldKind } from './kind'
 export { ChoiceEditor } from './choices'
 export { toTag } from './tags'
-export { maxTextBytes } from './text'
 
 // The only place that tells the kinds of fields apart. The rest of the app asks the kind.
 export function kindOf(type: WorkItemFieldType): FieldKind {

@@ -256,12 +256,19 @@ export function ViewToolbar({
         count: sort ? labels.countText(sort) : '',
         icon: 'ArrowUpDown',
       }}
-      group={{
-        label: order.group,
-        accessibleLabel: group ? order.groupingCount(group) : order.group,
-        count: group ? labels.countText(group) : '',
-        icon: 'Rows3',
-      }}
+      group={
+        group > 0 ||
+        fields.some(({ groupable }) => groupable) ||
+        // Its panel stays with the button that opened it.
+        active?.kind === 'group'
+          ? {
+              label: order.group,
+              accessibleLabel: group ? order.groupingCount(group) : order.group,
+              count: group ? labels.countText(group) : '',
+              icon: 'Rows3',
+            }
+          : undefined
+      }
       chips={items.map(makeChip)}
       separator={filter.match === 'any' ? labels.or : undefined}
       overflowText={labels.moreText}

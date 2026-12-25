@@ -96,3 +96,4 @@ export const Table: Story = { args: { view: 'table' } }
 export const Grouped: Story = { args: { view: 'table', group: ['status'] } }
 export const Gantt: Story = { args: { view: 'gantt' } }
 export const Board: Story = { args: { view: 'board' } }
+export const Calendar: Story = { args: { view: 'calendar' } }

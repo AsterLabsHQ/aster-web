@@ -3,7 +3,8 @@ import { useDateLabels } from '../dates'
 import type { ViewProps } from '../view-props'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
-import { useCount, useGridProps } from './grid-props'
+import { useGridProps } from './grid-props'
+import { useCount } from './use-count'
 
 export default function TableView({ context }: ViewProps) {
   const { rows, opened, focusRef, locale, today, calendar } = context

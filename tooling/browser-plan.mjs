@@ -164,9 +164,16 @@ const textSections = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['table', 'gantt', 'drawing', 'board', 'drawer', 'bugs', 'narrow'].map(
-      (name) => 'work-items-' + name + '-' + cell,
-    ),
+    [
+      'table',
+      'gantt',
+      'drawing',
+      'board',
+      'calendar',
+      'drawer',
+      'bugs',
+      'narrow',
+    ].map((name) => 'work-items-' + name + '-' + cell),
 )
 const entry = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
   ['start', 'refused', 'invitation', 'gone', 'narrow'].map(
@@ -298,6 +305,7 @@ const smokeProbes = [
     'moving',
     'numbers',
     'failing',
+    'dating',
   ].map((name) => 'work-items ' + name + ' @smoke'),
   ...['signing', 'refusing', 'revealing', 'inviting', 'retrying'].map(
     (name) => 'entry ' + name + ' @smoke',

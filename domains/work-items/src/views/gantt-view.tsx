@@ -6,21 +6,21 @@ import {
   type TimelineScale,
   type TimelineScheduleChange,
 } from '@aster/timeline'
-import { compareDates, type CalendarDate } from '@aster/ui'
+import type { CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
 import { fieldOf, kindOf, useDisplayText, useFieldReading } from '../fields'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
-import { useTypeLabel } from '../type-label'
-import { datesOf, datesValue } from '../values'
 import type { ViewContext, ViewProps } from '../view-props'
 import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
-import { useCount, useGridProps } from './grid-props'
+import { useGridProps } from './grid-props'
+import { scheduleOf } from './schedule'
 import { useTicks } from './ticks'
+import { useCount } from './use-count'
 
 const defaultWidth = 562
 
@@ -40,12 +40,11 @@ function reach(scale: TimelineScale): readonly [number, number] {
   }
 }
 
-function useBar({ schema, today, saves }: ViewContext) {
+function useBar(context: ViewContext) {
+  const { schema, today } = context
   const t = useMessages()
   const texts = useDateTexts(today)
-  const typeLabel = useTypeLabel()
-  const schedule = fieldOf(schema, schema.roles.schedule)
-  const editable = schedule !== undefined && schedule.readOnly !== true
+  const { editable } = scheduleOf(context)
   const reading = useFieldReading(today, schema.people)
   const textFor = useDisplayText()
   const ownerOf = useOwnerOf(schema)
@@ -62,10 +61,9 @@ function useBar({ schema, today, saves }: ViewContext) {
       kindOf(estimated.type).display(item.values.get(estimated.id), reading)
     const status = schema.statuses.find(({ id }) => id === item.status)
     const [from, to] = [texts.date(start), texts.date(due)]
-    const label = typeLabel(type)
     const node = status && { label: status.label, hue: status.hue }
     const description = t('timelineLinkSummary', {
-      value: label,
+      value: schema.kind,
       summary: status?.label ?? t('panelUnknownValue'),
     })
     const detail = {
@@ -83,11 +81,11 @@ function useBar({ schema, today, saves }: ViewContext) {
       id,
       title,
       type,
-      typeLabel: label,
+      typeLabel: schema.kind,
       typeHue: 'gray' as const,
       start,
       end: due,
-      editable: editable && saves.state(id, schedule.id) !== 'pending',
+      editable: editable(item),
       accessibleName: t('timelineBarName', { title, start: from, end: to }),
       accessibleDescription: description,
       detail,
@@ -97,8 +95,8 @@ function useBar({ schema, today, saves }: ViewContext) {
 }
 
 export default function GanttView({ context: props }: ViewProps) {
-  const { rows, opened, focusRef, locale, today, calendar, chart } = props
-  const { scale, period, barColor } = chart
+  const { rows, opened, focusRef, locale, today, calendar, looks } = props
+  const { scale, period, barColor } = looks.chart.value
   const t = useMessages()
   const columns = useColumns(props)
   const shared = useGridProps(props)
@@ -111,12 +109,11 @@ export default function GanttView({ context: props }: ViewProps) {
   const [width, setWidth] = useState(defaultWidth)
   const [before, after] = reach(scale)
   const first = { ...today, day: 1 }
-  const { schedule } = props.schema.roles
-  const planned = fieldOf(props.schema, schedule)
+  const schedule = scheduleOf(props)
   const index = opened === undefined ? undefined : rows.locate(opened)
   const pane = t('gridItemsTitle')
   function showToday() {
-    if (period) props.onChartChange({ period: periodAt(period, today) })
+    if (period) looks.chart.change({ period: periodAt(period, today) })
   }
   function row(at: number): TimelineItemRow | undefined {
     const found = rows.row(at)
@@ -124,38 +121,24 @@ export default function GanttView({ context: props }: ViewProps) {
     const { id } = found
     if (found.kind === 'group') return { kind: 'group', id, label: found.label }
     const { title } = found.row
-    const { start, end } = datesOf(found.row, schedule)
-    // One date alone makes a bar of one day.
-    const [from, to] = [start ?? end, end ?? start]
+    const days = schedule.days(found.row)
     const item = { kind: 'item' as const, id, label: title }
-    if (!from || !to) {
-      const editable =
-        planned !== undefined &&
-        planned.readOnly !== true &&
-        props.saves.state(id, planned.id) !== 'pending'
-      return editable
-        ? {
-            ...item,
-            unscheduled: { accessibleName: t('timelineNoDates', { title }) },
-          }
-        : item
+    switch (days) {
+      case 'impossible':
+        return item
+      case 'none':
+        return schedule.editable(found.row)
+          ? {
+              ...item,
+              unscheduled: { accessibleName: t('timelineNoDates', { title }) },
+            }
+          : item
+      default:
+        return { ...item, bar: bar(found.row, days.start, days.end) }
     }
-    // The renderer refuses an end before the start.
-    return compareDates(from, to) <= 0
-      ? { ...item, bar: bar(found.row, from, to) }
-      : item
   }
   function move({ barId, start, end }: TimelineScheduleChange) {
-    if (schedule === undefined) return
-    void props.saves.save(
-      [{ id: barId, field: schedule }],
-      [
-        {
-          id: barId,
-          patch: { values: new Map([[schedule, datesValue({ start, end })]]) },
-        },
-      ],
-    )
+    schedule.save(barId, start, end)
   }
   return (
     <Timeline
@@ -169,8 +152,7 @@ export default function GanttView({ context: props }: ViewProps) {
           locale={locale}
           today={today}
           calendar={calendar}
-          chart={chart}
-          onChartChange={props.onChartChange}
+          look={looks.chart}
         />
       }
       barColor={barColor}

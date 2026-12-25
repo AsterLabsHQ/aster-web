@@ -1,6 +1,6 @@
 import { currentDay, useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
-import { useOnScreen } from '@aster/platform'
+import { useOnScreen, useSendKey } from '@aster/platform'
 import {
   DateField,
   FormDialog,
@@ -74,10 +74,7 @@ export function WorkTimeDialog({
   const [refusal, setRefusal] = useState<WorkTimeRefusal | 'moved'>()
   const [focus, setFocus] = useState<{ readonly field: Field }>()
   // The same payload keeps its key, so retrying never creates two entries.
-  const [sent, setSent] = useState<{
-    readonly item: string
-    readonly key: string
-  }>()
+  const { keyFor } = useSendKey(newKey)
 
   const parsedMinutes = parseHoursToMinutes(hoursText)
   const dateMissing = date === undefined
@@ -125,10 +122,7 @@ export function WorkTimeDialog({
     }
     setPending(true)
     if (entry === undefined) {
-      const content = JSON.stringify(payload)
-      const key = sent?.item === content ? sent.key : newKey()
-      setSent({ item: content, key })
-      const result = await onCreate(key, payload)
+      const result = await onCreate(keyFor(payload), payload)
       if (!isOnScreen()) return
       if (typeof result === 'string') {
         setPending(false)

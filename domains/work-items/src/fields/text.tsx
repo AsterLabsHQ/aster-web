@@ -1,25 +1,21 @@
-import { bytes, TextEditor } from '@aster/editor'
+import { bytes } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
 import { Input, Textarea, TextEdit } from '@aster/ui'
-import { useState } from 'react'
-import { useComposerLabels } from '../composer-labels'
+import { PartLoader } from '../part-loader'
 import type { WorkItemFieldType } from '../types'
-import { textIn, textValue } from '../values'
+import { maxTextBytes, textIn, textValue } from '../values'
 import {
   common,
   missing,
   ungrouped,
-  type FieldControlProps,
   type FieldEditorProps,
   type FieldKind,
   type Translate,
 } from './kind'
+import { formattedText } from './formatted-part'
 import { isWebAddress } from './numbers'
 
 type TextType = Extract<WorkItemFieldType, { kind: 'text' }>
-
-// What the server keeps of a formatted text.
-export const maxTextBytes = 32_768
 
 const places = {
   line: 'row',
@@ -49,42 +45,6 @@ export function TextLineEditor({
         if (textIn(next) !== textIn(value)) onChange(next)
       }}
       onClose={onClose}
-    />
-  )
-}
-
-function FormattedControl({
-  value: written,
-  label,
-  error,
-  focusRequest,
-  mentions,
-  onChange,
-}: FieldControlProps) {
-  const t = useMessages()
-  const labels = useComposerLabels(false)
-  const value = textIn(written)
-  // The editor reads its text once. Another text comes from the server.
-  const [shown, setShown] = useState({ text: value, round: 0 })
-  const { round } = shown
-  if (value !== shown.text) setShown({ text: value, round: round + 1 })
-  return (
-    <TextEditor
-      key={round}
-      text={value}
-      maxBytes={maxTextBytes}
-      required={false}
-      people={mentions}
-      focusRequest={focusRequest}
-      labels={{ ...labels, text: label, placeholder: t('textPlaceholder') }}
-      onTextChange={(next) => {
-        // An editor that goes away reports its last text, which the next one has to show.
-        setShown((current) =>
-          current.round === round ? { text: next, round } : current,
-        )
-        onChange(textValue(next))
-      }}
-      actions={{ error }}
     />
   )
 }
@@ -159,19 +119,7 @@ export function textKind({ format, most = Infinity }: TextType): FieldKind {
       }
       switch (format) {
         case 'formatted':
-          return (
-            <FormattedControl
-              field={props.field}
-              value={value}
-              label={label}
-              error={error}
-              focusRequest={focusRequest}
-              page={props.page}
-              people={props.people}
-              mentions={props.mentions}
-              onChange={onChange}
-            />
-          )
+          return <PartLoader part={formattedText} context={props} />
         case 'link':
           return (
             <Input

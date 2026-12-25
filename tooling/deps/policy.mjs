@@ -161,10 +161,19 @@ const loaders = new Map([
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
   [
-    'domains/work-items/src/lazy-views.ts',
-    ['./views/table-view', './views/gantt-view', './views/board-view'],
+    'domains/work-items/src/view-list.tsx',
+    [
+      './views/table-view',
+      './views/gantt-view',
+      './views/board-view',
+      './views/calendar-view',
+    ],
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
+  [
+    'domains/work-items/src/fields/formatted-part.ts',
+    ['../views/formatted-text'],
+  ],
 ])
 const moduleEnd = /\.[cm]?[jt]sx?$/
 // Whatever loads later stays out of every static import.

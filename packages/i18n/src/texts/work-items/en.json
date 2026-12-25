@@ -183,6 +183,7 @@
   "calendarAdd": "New item on {{day}}",
   "calendarEmpty": "Nothing is planned for this day",
   "tabBoard": "Board",
+  "tabCalendar": "Calendar",
   "tabDetails": "Details",
   "tabActivity": "Activity",
   "tabComments": "Comments",

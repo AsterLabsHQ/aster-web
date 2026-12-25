@@ -1,16 +1,7 @@
-import type { TimelineScale } from '@aster/timeline'
 import type { useListFocus } from '@aster/ui'
-import type { WorkItemsSource } from './types'
+import type { WorkItemBoard, WorkItemDays, WorkItemsSource } from './types'
 import type { Saves } from './use-saves'
-import type { ChartPeriod } from './chart-period'
-
-// How a person looks at the Gantt chart. It stays when the view changes.
-export type ChartLook = {
-  readonly scale: TimelineScale
-  // Without one the chart reaches from the past into the future.
-  readonly period: ChartPeriod | undefined
-  readonly barColor: 'type' | 'status'
-}
+import type { ViewLooks } from './view-looks'
 
 export type ViewContext = Omit<
   WorkItemsSource,
@@ -20,8 +11,9 @@ export type ViewContext = Omit<
   readonly opened: string | undefined
   readonly onOpen: (id: string) => void
   readonly focusRef: ReturnType<typeof useListFocus>['attach']
-  readonly chart: ChartLook
-  readonly onChartChange: (change: Partial<ChartLook>) => void
+  readonly looks: ViewLooks
 }
 
 export type ViewProps = { readonly context: ViewContext }
+export type BoardContext = ViewContext & { readonly board: WorkItemBoard }
+export type DaysContext = ViewContext & { readonly days: WorkItemDays }

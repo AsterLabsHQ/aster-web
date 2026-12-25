@@ -14,8 +14,8 @@ import { useViewFields } from '../fields/query'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
 import { datesOf } from '../values'
-import { useViewLabels } from '../view-labels'
-import type { ViewContext, ViewProps } from '../view-props'
+import { useJoinValues } from '../join-values'
+import type { BoardContext, ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
 import { useSelection } from './selection'
 
@@ -100,11 +100,19 @@ function toggled(ids: ReadonlySet<string>, id: string) {
   return next
 }
 
-export default function BoardView({ context: props }: ViewProps) {
+function ignore() {
+  return undefined
+}
+
+export default function BoardView({
+  context: props,
+}: {
+  context: BoardContext
+}) {
   const { board, schema, query, opened, focusRef, onOpen, onCreate } = props
   const t = useMessages()
   const fields = useViewFields(schema)
-  const { joinValues } = useViewLabels()
+  const joinValues = useJoinValues()
   const card = useCard(props)
   const selected = useSelection(
     board.key,
@@ -140,7 +148,7 @@ export default function BoardView({ context: props }: ViewProps) {
       title: shown?.kind === 'unassigned' ? t('boardUnassigned') : group.title,
       mark: shown,
       collapsed: collapsed.has(group.id),
-      addable: true,
+      addable: onCreate !== undefined,
     }
   }
   const { laneField } = board
@@ -168,7 +176,7 @@ export default function BoardView({ context: props }: ViewProps) {
     onColumnToggle: (id: string) => {
       setClosed(toggled(closed, id))
     },
-    onAdd: onCreate,
+    onAdd: onCreate ?? ignore,
     selection: selected.selection,
     onSelectionChange: selected.onSelectionChange,
     bulkBar: selected.bulkBar,
