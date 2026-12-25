@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { assertValidMaxLength } from '../../packages/grid/src/write'
 import {
   canStartEditing,
-  diffCommitErrors,
-  idleEditSession,
   isCellEditable,
-  isEnterCommitAllowed,
-  isImeKeyEvent,
-  isPrintableEditKey,
-  reduceEditSession,
+} from '../../packages/grid/src/edit-access'
+import { diffCommitErrors } from '../../packages/grid/src/cell-errors'
+import {
+  idleEditSession,
   type ActiveTextEditSession,
   type EditEvent,
   type GridEditSnapshot,
-} from '../../packages/grid/src/editing'
+} from '../../packages/grid/src/edit-session'
+import {
+  isEnterCommitAllowed,
+  isImeKeyEvent,
+  isPrintableEditKey,
+} from '../../packages/grid/src/edit-keys'
+import { reduceEditSession } from '../../packages/grid/src/editing'
 import type {
   DisplayRow,
   GridCellStatus,

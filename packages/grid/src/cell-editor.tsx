@@ -1,7 +1,7 @@
 import { GridTextEditor } from '@aster/ui'
 import { useCallback, useState, type KeyboardEvent } from 'react'
 import { need } from './columns'
-import type { EditEvent, EditSession } from './editing'
+import type { EditEvent, EditSession } from './edit-session'
 import {
   setGridHeight,
   setPinnedStart,

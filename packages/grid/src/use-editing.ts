@@ -5,13 +5,13 @@ import {
   type KeyboardEvent,
 } from 'react'
 import type { CellCursor } from './cell-cursor'
-import {
-  isImeKeyEvent,
-  reduceEditSession,
-  type EditEvent,
-  type EditTransition,
-  type GridEditSnapshot,
-} from './editing'
+import { isImeKeyEvent } from './edit-keys'
+import { reduceEditSession } from './editing'
+import type {
+  EditEvent,
+  EditTransition,
+  GridEditSnapshot,
+} from './edit-session'
 import type { GridCommit } from './types'
 import type { GridView, SurfaceProps } from './use-grid'
 

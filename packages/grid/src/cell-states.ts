@@ -1,4 +1,5 @@
-import { isCellEditable, type GridEditSnapshot } from './editing'
+import { isCellEditable } from './edit-access'
+import type { GridEditSnapshot } from './edit-session'
 import type { GridView } from './use-grid'
 import { isCommitPending } from './write'
 

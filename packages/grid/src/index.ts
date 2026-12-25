@@ -11,7 +11,7 @@ export {
 } from './row-selection'
 export { setGridHeight, setRowY, setSpacerWidth } from './geometry'
 export { createHistory, historyKey, invertCells } from './history'
-export { isImeKeyEvent } from './editing'
+export { isImeKeyEvent } from './edit-keys'
 export { useGridSearch } from './person-search'
 export { Grid } from './grid'
 export { useMountedRows } from './mounted-rows'
