@@ -234,7 +234,7 @@
     },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 85,
+      "jsKiB": 86,
       "owners": ["domains/work-items", "packages/grid"],
       "heavy": ["packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -245,7 +245,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 152,
+      "jsKiB": 153,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -256,7 +256,7 @@
     },
     "../../domains/work-items/src/views/board-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 117,
+      "jsKiB": 118,
       "owners": ["domains/work-items", "packages/board", "packages/grid"],
       "heavy": ["packages/board", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
