@@ -2,6 +2,7 @@ import { currentDay, useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, useKept, useSendKey, type Reading } from '@aster/platform'
 import {
+  Checkbox,
   EmptyState,
   FormDialog,
   FormSkeleton,
@@ -11,6 +12,7 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
+import { kindOf } from '../fields'
 import { FormField } from '../form-fields'
 import type {
   RecordCreateForm,
@@ -35,7 +37,8 @@ export type NewItemProps = {
   // What a person wrote is still there when it opens again.
   readonly open: boolean
   readonly onClose: () => void
-  readonly onCreated: (record: RecordSnapshot) => void
+  // `stays`: the dialog is there for the next one, and names this one itself.
+  readonly onCreated: (record: RecordSnapshot, stays: boolean) => void
 } & Pick<FormDialogProps, 'returnFocus'>
 
 type Needed = {
@@ -118,6 +121,8 @@ export function NewItemDialog({
   const [request, setRequest] = useState<
     'idle' | 'pending' | 'done' | { readonly refusal: string }
   >('idle')
+  const [another, setAnother] = useState(false)
+  const [made, setMade] = useState<string>()
   // The same item keeps its key, so trying again never makes two of them.
   const { keyFor, forget } = useSendKey(api.newKey)
   if (open && request === 'done') {
@@ -155,8 +160,20 @@ export function NewItemDialog({
       setRequest({ refusal: refusalText(result) })
       return
     }
+    onCreated(result, another)
+    if (another) {
+      setMade([result.displayCode, result.title].filter(Boolean).join(' '))
+      // Items that come one after the other differ in their texts.
+      entry.next(
+        ({ id, type }) => id !== title.id && kindOf(type).place !== 'section',
+        title.id,
+      )
+      forget()
+      setRequest('idle')
+      return
+    }
     setRequest('done')
-    onCreated(result)
+    setMade(undefined)
     onClose()
   }
   const people = peopleOf(needed?.members ?? [], me)
@@ -166,6 +183,7 @@ export function NewItemDialog({
       open={open}
       onOpenChange={() => {
         forgetRefusal()
+        setMade(undefined)
         onClose()
       }}
       returnFocus={returnFocus}
@@ -173,9 +191,18 @@ export function NewItemDialog({
       description={t('createDetail')}
       submitLabel={t('createSubmit')}
       cancelLabel={t('stepCancel')}
+      beside={
+        <Checkbox
+          label={t('createAnother')}
+          checked={another}
+          onCheckedChange={setAnother}
+          disabled={request === 'pending'}
+        />
+      }
       pending={request === 'pending' ? t('createPending') : undefined}
       blocked={!needed || lacking.length > 0}
       error={request === 'pending' ? undefined : problem}
+      done={made === undefined ? undefined : t('createDone', { item: made })}
       onSubmit={() => {
         if (needed) void submit(needed.form)
       }}

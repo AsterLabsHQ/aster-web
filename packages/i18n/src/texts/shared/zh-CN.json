@@ -84,5 +84,6 @@
   "inboxMoreAll": "已全部加载",
   "inboxMoreFailed": "加载失败，点此重试",
   "search": "搜索",
-  "searchFailed": "搜索失败"
+  "searchFailed": "搜索失败",
+  "createDone": "已创建“{{item}}”"
 }
