@@ -209,9 +209,12 @@ async function readAndExpandAudit(page: Page) {
 
   // Load the next page to reveal an older day group.
   const more = button(main, 'Load more')
-  await more.click()
-  await more.click()
+  await more.press('Enter')
+  await expect(more).toBeFocused()
+  await expect(more).toBeEnabled()
+  await more.press('Enter')
   await expect(more).toHaveCount(0)
+  await expect(main.getByText('That’s everything')).toBeFocused()
   await expect(main).toContainText('Moved the space to the recycle bin')
   await expect(main).toContainText('Member from another space')
 

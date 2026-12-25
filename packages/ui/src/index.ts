@@ -175,6 +175,7 @@ export {
   type ButtonProps,
 } from './controls'
 export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
+export { LoadMore, type LoadMoreProps } from './load-more'
 export { useDensity } from './scope'
 export {
   GridRoot,

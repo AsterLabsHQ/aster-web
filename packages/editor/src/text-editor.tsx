@@ -27,12 +27,16 @@ export function TextEditor({
   if (!('onSave' in actions))
     return (
       <FormControl group label={labels.text} error={actions.error}>
-        {({ invalid, description }) => (
+        {({ invalid, description, busy }) => (
           <Composer
             composer={{
               ...shared,
               onSend: nothing,
-              rules: { maxBytes, required, form: { invalid, description } },
+              rules: {
+                maxBytes,
+                required,
+                form: { invalid, description, busy },
+              },
             }}
           />
         )}

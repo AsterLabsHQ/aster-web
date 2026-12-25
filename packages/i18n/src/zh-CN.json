@@ -678,6 +678,7 @@
   "inboxAgentDone": "智能体执行完成",
   "inboxAgentFailed": "智能体执行失败",
   "inboxConsent": "你的会签确认已失效",
+  "inboxMoreAll": "已全部加载",
   "inboxMoreFailed": "加载失败，点此重试",
   "search": "搜索",
   "searchKeys": "Ctrl+K",

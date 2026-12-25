@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorMessage,
   Inline,
+  LoadMore,
   PageBody,
   PlaceSkeleton,
   SearchSelect,
@@ -376,18 +377,15 @@ function AuditContent({
                   rows={rowsOf(group)}
                 />
               ))}
-              {pages.more && (
-                <div className="flex">
-                  <Button
-                    variant="ghost"
-                    disabled={pages.more.busy}
-                    keepsFocus
-                    onClick={pages.more.onLoad}
-                  >
-                    {pages.more.failed ? t('inboxMoreFailed') : t('inboxMore')}
-                  </Button>
-                </div>
-              )}
+              <LoadMore
+                key={JSON.stringify(asked)}
+                more={pages.more}
+                labels={{
+                  load: t('inboxMore'),
+                  failed: t('inboxMoreFailed'),
+                  all: t('inboxMoreAll'),
+                }}
+              />
             </div>
           )}
         </PageBody>

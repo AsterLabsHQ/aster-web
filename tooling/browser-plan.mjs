@@ -21,6 +21,7 @@ const shell = [
   'a viewer sees own work time without actions and disabled types hide the tab',
   'a project makes a new item',
   'a new item keeps what a person wrote',
+  'a new item stays as it is while it is sent',
   'a new item asks for the fields of its type',
   'a new item says what it cannot take',
   'a viewer makes no items',

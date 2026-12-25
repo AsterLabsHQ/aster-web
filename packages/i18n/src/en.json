@@ -678,6 +678,7 @@
   "inboxAgentDone": "An agent finished its work",
   "inboxAgentFailed": "An agent could not finish its work",
   "inboxConsent": "Your sign-off no longer counts",
+  "inboxMoreAll": "That’s everything",
   "inboxMoreFailed": "Couldn’t load more. Try again",
   "search": "Search",
   "searchKeys": "Ctrl+K",

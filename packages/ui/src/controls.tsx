@@ -267,16 +267,19 @@ export function RowActionButton({
   description,
   expanded,
   busy,
+  quiet = false,
   onFocus,
   onBlur,
   onClick,
 }: {
-  readonly attach: (element: HTMLButtonElement | null) => void
+  readonly attach?: (element: HTMLButtonElement | null) => void
   readonly label: string
   readonly ariaLabel?: string | undefined
   readonly description?: string | undefined
   readonly expanded?: boolean | undefined
   readonly busy: boolean
+  // Stands below a list and not in a row.
+  readonly quiet?: boolean
   readonly onFocus: () => void
   readonly onBlur: () => void
   readonly onClick: () => void
@@ -294,7 +297,11 @@ export function RowActionButton({
       onFocus={onFocus}
       onBlur={onBlur}
       onClick={onClick}
-      className={button({ variant: 'secondary', size: 'sm' })}
+      className={
+        quiet
+          ? button({ variant: 'ghost', size: 'md' })
+          : button({ variant: 'secondary', size: 'sm' })
+      }
     >
       {label}
     </BaseButton>

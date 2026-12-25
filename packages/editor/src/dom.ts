@@ -41,6 +41,12 @@ export function isMainPress(event: MouseEvent) {
   return event.button === 0
 }
 
+// The browser does nothing with it either.
+export function refuse(event: Event) {
+  event.preventDefault()
+  return true
+}
+
 export type KeyPress = KeyboardEvent
 
 export function readKey(event: KeyPress) {

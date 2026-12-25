@@ -443,6 +443,8 @@ export function DateRangePicker(props: DateRangePickerProps) {
     returnFocus = false,
   } = props
   const endText = single ? '' : props.endText
+  // A single day is no start, so its text box is called like the field.
+  const firstLabel = single ? props.label : labels.startLabel
   const { host } = useScope()
   const localStart = useRef<HTMLInputElement>(null)
   const startRef = props.inputRef ?? localStart
@@ -716,7 +718,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
     const name = accessibleName(
       calendarName(formats.full, date),
       labels,
-      isStart,
+      isStart && !single,
       isEnd,
       inside,
       marked,
@@ -870,10 +872,10 @@ export function DateRangePicker(props: DateRangePickerProps) {
               <div className="min-w-0 grow">
                 <div className={cn('grid gap-2', !single && 'grid-cols-2')}>
                   <label className="flex min-w-0 flex-col gap-2 text-caption font-medium">
-                    {labels.startLabel}
+                    {firstLabel}
                     <BaseInput
                       ref={startRef}
-                      aria-label={labels.startLabel}
+                      aria-label={firstLabel}
                       aria-invalid={invalid && (invalidStart || !invalidEnd)}
                       aria-describedby={described}
                       value={startText}

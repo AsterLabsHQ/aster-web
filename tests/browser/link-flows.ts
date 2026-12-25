@@ -187,8 +187,9 @@ async function addsAndRemoves(page: Page) {
 
   const blocks = list(page, 'Blocks')
   await expect(blocks.getByRole('listitem')).toHaveCount(1)
-  await button(page, 'Load more').click()
+  await button(page, 'Load more').press('Enter')
   await expect(blocks.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByText('That’s everything')).toBeFocused()
 
   // A refusal stands in the row, the next try works, and somebody can undo it.
   const unlink = button(blocks, 'Unlink Plan the trailer')
