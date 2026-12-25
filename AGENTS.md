@@ -35,7 +35,7 @@ Run from the repository root. Build Web before chunk and browser checks. Build S
 
 | Checks and fixture coverage                                                                                             | Commands                                                                                             |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Importer set, catalog specifiers, extra React and old lock                                                              | `pnpm run check:workspace`                                                                           |
+| Importer set, catalog specifiers, declared side effects, extra React and old lock                                       | `pnpm run check:workspace`                                                                           |
 | Missing root project, strict options and platform declaration invalidation in an isolated identity build                | `pnpm run typecheck`, `pnpm run test:build-graph`                                                    |
 | Effective Oxlint configuration and positive and negative diagnostics for the additional rules                           | `pnpm run lint`                                                                                      |
 | Resolved edges, cycles, DOM member declarations, native JSX aliases and tested loader, Worker and suppression syntax    | `pnpm run test:guards`, `pnpm run check:arch`                                                        |

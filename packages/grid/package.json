@@ -2,6 +2,9 @@
   "name": "@aster/grid",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "./src/worker/entry.ts"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },

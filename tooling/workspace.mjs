@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, globSync } from 'node:fs'
 import { workspace, lock, projects, reconcile, sections } from './projects.mjs'
 import assert from 'node:assert/strict'
 import { json, read } from './run.mjs'
@@ -96,9 +96,22 @@ function verifyPins(path, pkg) {
     }
   }
 }
+// Without this the bundler keeps a whole package for one small function of it.
+// A domain has an entry for each page instead.
+function verifyEffects(path, { sideEffects }) {
+  if (!path.startsWith('packages/')) return
+  assert(
+    sideEffects === false ||
+      (Array.isArray(sideEffects) &&
+        sideEffects.length > 0 &&
+        sideEffects.every((glob) => globSync(path + '/' + glob).length > 0)),
+    'WORKSPACE_SIDE_EFFECTS ' + path,
+  )
+}
 for (const path of projects) {
   const pkg = json(path + '/package.json')
   assert.equal(pkg.private, true)
+  verifyEffects(path, pkg)
   verifyPins(path, pkg)
   for (const section of sections.installed) {
     const entries = pkg[section] ?? {}
@@ -120,6 +133,11 @@ for (const path of projects) {
     }
   }
 }
+for (const sideEffects of [undefined, true, [], ['./src/gone.ts']])
+  assert.throws(
+    () => verifyEffects('packages/grid', { sideEffects }),
+    /WORKSPACE_SIDE_EFFECTS packages\/grid/,
+  )
 for (const section of sections.all) {
   verifyPins('.', { [section]: { react: 'catalog:' } })
   assert.throws(
