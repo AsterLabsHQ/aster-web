@@ -232,9 +232,12 @@ function shellLink(file, opening, bindings) {
 
 export function timelineHandler(file, tag, name) {
   return (
-    file === 'packages/ui/src/timeline-parts.tsx' &&
-    ((tag === 'table' && name === 'onBlur') ||
-      (tag === 'td' && name === 'onPointerLeave'))
+    (file === 'packages/ui/src/timeline-pane.tsx' &&
+      tag === 'table' &&
+      name === 'onBlur') ||
+    (file === 'packages/ui/src/timeline-bar.tsx' &&
+      tag === 'td' &&
+      name === 'onPointerLeave')
   )
 }
 
@@ -1231,9 +1234,11 @@ export function capabilities(source, owner, receivers) {
         const grant = tags.get(tag)
         const list =
           ui &&
-          file === 'packages/ui/src/timeline-parts.tsx' &&
           tag === n.name.name &&
-          (tag === 'ul' || tag === 'li' || tag === 'del' || tag === 'ins')
+          ((file === 'packages/ui/src/timeline-card.tsx' &&
+            (tag === 'ul' || tag === 'li')) ||
+            (file === 'packages/ui/src/timeline-schedule-strip.tsx' &&
+              (tag === 'ul' || tag === 'del' || tag === 'ins')))
         if (
           !navigation &&
           !external &&

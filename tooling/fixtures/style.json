@@ -430,7 +430,7 @@
       "<div ^className=\"motion-safe:animate-pulse\"/>"
     ]
   },
-  "packages/ui/src/timeline-parts.tsx": {
+  "packages/ui/src/timeline-bar.tsx": {
     "UI-GEOMETRY <path d='M0 0L1 1'/>": "<path ^d={line.d}/>",
     "prefix": "import {cva} from \"class-variance-authority\";import {cn} from './cn';const barCell=cva('block');\n",
     "UI-DATA-SURFACE export function TimelineBarPart({animate}){return (<td className={cn(barCell(),animate && 'motion-safe:transition-[translate,width] motion-safe:duration-base motion-safe:ease-enter')}/>)}": [
@@ -439,13 +439,39 @@
       "export function TimelineBarPart({animate}){return <td ^className={^cn(barCell(),animate && 'motion-safe:transition-colors')}/>}",
       "export function TimelineBarPart(){return <td ^className='motion-safe:transition-[translate,width]'/>}"
     ],
-    "UI-DATA-SURFACE function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
-      "export function TimelineRowPart(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
-      "export function TimelineLaneHeaderRow(){return <div ^className=\"motion-safe:animate-pulse\"/>}",
+    "UI-DATA-SURFACE export function TimelineBarPart(){return <button className=\"hover:shadow-raised\"/>}": [
       "export function TimelineBarPart(){return <button ^className=\"motion-safe:transition-colors\"/>}",
       "export function TimelineBarPart(){return <button ^className=\"transition-none\"/>}",
-      "const barTrigger=^cva(\"motion-safe:transition-colors\")"
+      "const barTrigger=^cva(\"motion-safe:transition-colors\")",
+      "function TimelineCardPopup(){return <div ^className=^\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}"
     ]
+  },
+  "packages/ui/src/timeline-card.tsx": {
+    "UI-DATA-SURFACE export function TimelineCardPopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>} export function TimelineDisclosurePopup(){return <div className=\"transition-[opacity,scale] motion-reduce:transition-opacity\"/>}": [
+      "export function DetailTypeBadge(){return <span ^className=\"motion-safe:transition-colors\"/>}",
+      "export function TimelineLinkRow(){return <li ^className=\"motion-safe:animate-pulse\"/>}"
+    ]
+  },
+  "packages/ui/src/timeline-rows.tsx": {
+    "UI-DATA-SURFACE export function TimelineRowPart(){return <tr className=\"block\"/>}": "export function TimelineRowPart(){return <tr ^className=\"motion-safe:transition-colors\"/>}"
+  },
+  "packages/ui/src/timeline-lanes.tsx": {
+    "UI-DATA-SURFACE export function TimelineLaneHeaderRow(){return <div className=\"block\"/>}": "export function TimelineLaneHeaderRow(){return <div ^className=\"motion-safe:animate-pulse\"/>}"
+  },
+  "packages/ui/src/timeline-axis.tsx": {
+    "UI-DATA-SURFACE export function TimelineUpperTick(){return <div className=\"block\"/>}": "export function TimelineUpperTick(){return <div ^className=\"motion-safe:transition-colors\"/>}"
+  },
+  "packages/ui/src/timeline-pane.tsx": {
+    "UI-DATA-SURFACE export function TimelinePane(){return <div className=\"block\"/>}": "export function TimelinePane(){return <div ^className=\"motion-safe:transition-colors\"/>}"
+  },
+  "packages/ui/src/timeline-frame.tsx": {
+    "UI-DATA-SURFACE export function TimelineFrame(){return <div className=\"block\"/>}": "export function TimelineFrame(){return <div ^className=\"motion-safe:transition-colors\"/>}"
+  },
+  "packages/ui/src/timeline-schedule-strip.tsx": {
+    "UI-DATA-SURFACE export function ScheduleStrip(){return <section className=\"block\"/>}": "export function ScheduleStrip(){return <section ^className=\"motion-safe:transition-colors\"/>}"
+  },
+  "packages/ui/src/timeline-empty.tsx": {
+    "UI-DATA-SURFACE export function TimelineEmptyPart(){return <td className=\"block\"/>}": "export function TimelineEmptyPart(){return <td ^className=\"motion-safe:transition-colors\"/>}"
   },
   "domains/alpha/src/theme.ts": {
     "UI-COLOR const paint=\"var(--primary)\"": [

@@ -467,11 +467,23 @@
       "^// @vite-ignore"
     ]
   },
-  "packages/ui/src/timeline-parts.tsx": {
-    "ARCH-NETWORK <><del/><ins/></>": "^<s/>",
-    "ARCH-NETWORK <ul><li/></ul>": "^<ol/>",
-    "ARCH-NETWORK <table onBlur={()=>{}}/>": "^<td onBlur={()=>{}}/>",
-    "ARCH-NETWORK <td onPointerLeave={()=>{}}/>": "^<table onPointerLeave={()=>{}}/>"
+  "packages/ui/src/timeline-card.tsx": {
+    "ARCH-NETWORK <ul><li/></ul>": ["^<ol/>", "^<del/>", "^<ins/>"]
+  },
+  "packages/ui/src/timeline-schedule-strip.tsx": {
+    "ARCH-NETWORK <><ul/><del/><ins/></>": ["^<s/>", "^<ol/>", "^<li/>"]
+  },
+  "packages/ui/src/timeline-pane.tsx": {
+    "ARCH-NETWORK <table onBlur={()=>{}}/>": [
+      "^<td onBlur={()=>{}}/>",
+      "^<td onPointerLeave={()=>{}}/>"
+    ]
+  },
+  "packages/ui/src/timeline-bar.tsx": {
+    "ARCH-NETWORK <td onPointerLeave={()=>{}}/>": [
+      "^<table onPointerLeave={()=>{}}/>",
+      "^<table onBlur={()=>{}}/>"
+    ]
   },
   "packages/ui/src/controls.tsx": {
     "ARCH-NETWORK function call(){};call()": [
