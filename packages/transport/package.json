@@ -5,6 +5,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./configuration": "./src/configuration.ts",
     "./definition": "./src/definition.ts",
     "./directory": "./src/directory.ts",
     "./inbox": "./src/inbox.ts",

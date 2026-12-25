@@ -2,6 +2,7 @@
   "name": "@aster/identity",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./password": "./src/change-password-dialog.tsx",

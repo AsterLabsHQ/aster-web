@@ -3,9 +3,13 @@ import { useMessages } from '@aster/i18n/web'
 import { ProjectSettingsPage } from '@aster/project-settings'
 import { PlacePage, ProjectGate, ready } from '@aster/spaces'
 import { EmptyState } from '@aster/ui'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { openProjectSettings } from './server/project-settings'
 import { useFrame } from './surroundings'
+
+const address = '/s/$spaceId/p/$projectId/settings'
+const route = `/member${address}` as const
 
 // What a project tracks, for its administrators.
 export function ProjectSettingsRoute({
@@ -15,6 +19,8 @@ export function ProjectSettingsRoute({
 }) {
   const { places, api } = useFrame()
   const t = useMessages()
+  const { section } = useSearch({ from: route })
+  const navigate = useNavigate({ from: address })
   const [settings] = useState(() => openProjectSettings(api.server))
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
@@ -24,6 +30,10 @@ export function ProjectSettingsRoute({
             key={projectId}
             api={settings}
             project={project}
+            section={section}
+            onSection={(next) => {
+              void navigate({ search: { section: next } })
+            }}
             frame={({ title, answer, children }) => (
               <PlacePage
                 places={places}

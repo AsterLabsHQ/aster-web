@@ -49,15 +49,22 @@ const field: z.ZodMiniType<
   options: z.exactOptional(z.array(option).check(z.maxLength(100))),
 })
 const itemType: z.ZodMiniType<
-  Pick<Schemas['ProjectWorkItemType'], 'id' | 'name'> &
-    Partial<Pick<Schemas['ProjectWorkItemType'], 'disabled'>> & {
+  Pick<
+    Schemas['ProjectWorkItemType'],
+    'id' | 'key' | 'name' | 'roleIds' | 'workflowIds'
+  > &
+    Partial<Pick<Schemas['ProjectWorkItemType'], 'isTask' | 'disabled'>> & {
       fieldBindings: Pick<Schemas['ProjectFieldBinding'], 'fieldId'>[]
     }
 > = z.looseObject({
   id,
+  key: id,
   name,
+  isTask: z.exactOptional(z.boolean()),
   disabled: z.exactOptional(z.boolean()),
   fieldBindings: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
+  roleIds: z.array(id).check(z.maxLength(80)),
+  workflowIds: z.array(id).check(z.maxLength(80)),
 })
 type Layout = Schemas['ProjectDetailLayout']
 const layout: z.ZodMiniType<{

@@ -144,6 +144,8 @@ export function ActionTrigger({
 
 export type ButtonProps = {
   focusRequest?: object | undefined
+  // Where a dialog can put the focus when it closes.
+  triggerRef?: RefObject<HTMLButtonElement | null> | undefined
   children: string
   variant?: ButtonVariant
   size?: ButtonSize
@@ -205,6 +207,7 @@ export function ToolbarAction({
 
 export function Button({
   focusRequest,
+  triggerRef,
   children,
   variant = 'secondary',
   size = 'md',
@@ -216,7 +219,7 @@ export function Button({
   onClick,
   testId,
 }: ButtonProps) {
-  const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
+  const target = useRequestedFocus(focusRequest, triggerRef)
   return (
     <BaseButton
       ref={target}

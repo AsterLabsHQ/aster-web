@@ -5,11 +5,19 @@ import {
   isChanged,
   same,
 } from '../../domains/project-settings/src/changes'
+import { usersOf } from '../../domains/project-settings/src/bindings'
 import {
   dropField,
   putField,
-  usersOf,
 } from '../../domains/project-settings/src/fields/edit'
+import {
+  dropType,
+  putType,
+} from '../../domains/project-settings/src/types/edit'
+import {
+  typeOf,
+  valuesOf as valuesOfType,
+} from '../../domains/project-settings/src/types/form'
 import {
   fieldOf,
   problemsOf,
@@ -26,6 +34,7 @@ const field = (id: string, more: Partial<Field> = {}): Field => ({
 // Parts that these pages do not know have to stay, such as these.
 const required = { required: true }
 const related = { relatedViews: ['parts'] }
+const plain = { key: 'type', roleIds: [], workflowIds: [] }
 const goal = field('goal')
 const size = field('size', { kind: 'number' })
 const definition: Definition = {
@@ -33,10 +42,16 @@ const definition: Definition = {
   types: [
     {
       id: 'story',
+      ...plain,
       name: 'Story',
       fieldBindings: [{ fieldId: 'goal', ...required }, { fieldId: 'size' }],
     },
-    { id: 'task', name: 'Task', fieldBindings: [{ fieldId: 'goal' }] },
+    {
+      id: 'task',
+      ...plain,
+      name: 'Task',
+      fieldBindings: [{ fieldId: 'goal' }],
+    },
   ],
   forms: [
     {
@@ -194,4 +209,63 @@ it('says what is missing in a field', () => {
       options: [{ id: 'low', label: long }],
     }),
   ]).toEqual(['name', 'help', 'optionLong'])
+})
+
+it('makes a type with fields that others use as well', () => {
+  const next = putType(
+    definition,
+    typeOf(
+      { name: ' Bug ', kind: 'item', offered: true, fieldIds: [] },
+      undefined,
+      () => '0198-aaaabbbb',
+    ),
+    new Set(['size']),
+  )
+  expect(next.types.at(-1)).toEqual({
+    id: '0198-aaaabbbb',
+    key: 'type_aaaabbbb',
+    name: 'Bug',
+    fieldBindings: [{ fieldId: 'size' }],
+    roleIds: [],
+    workflowIds: [],
+  })
+  expect(next.types.slice(0, -1)).toEqual(definition.types)
+  expect(next.forms).toEqual(definition.forms)
+})
+
+it('changes a type and keeps what the form does not know', () => {
+  const [story] = definition.types
+  if (!story) throw new Error('no type')
+  const values = valuesOfType(definition, story)
+  expect(values).toEqual({
+    name: 'Story',
+    kind: 'item',
+    offered: true,
+    fieldIds: ['goal', 'size'],
+  })
+  const same = typeOf(values, story, () => '')
+  expect(putType(definition, same, new Set(values.fieldIds))).toEqual(
+    definition,
+  )
+  const next = putType(
+    definition,
+    typeOf({ ...values, offered: false }, story, () => ''),
+    new Set(['goal']),
+  )
+  expect(next.types[0]).toEqual({
+    ...story,
+    disabled: true,
+    fieldBindings: [{ fieldId: 'goal', ...required }],
+  })
+  // The page of its items shows only what they have.
+  expect(next.forms.find(({ typeId }) => typeId === 'story')?.fields).toEqual([
+    { fieldId: 'goal' },
+  ])
+})
+
+it('removes a type with its forms and keeps the fields', () => {
+  const next = dropType(definition, 'story')
+  expect(next.types.map(({ id }) => id)).toEqual(['task'])
+  expect(next.forms.some(({ typeId }) => typeId === 'story')).toBe(false)
+  expect(next.fields).toEqual(definition.fields)
 })

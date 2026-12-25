@@ -1,4 +1,5 @@
 import type { CancellationSignal, Reading } from '@aster/platform'
+import type { EntryIconKey } from '@aster/ui'
 
 export type FieldKindName =
   | 'text'
@@ -32,9 +33,17 @@ export type Field = {
 
 export type ItemType = {
   readonly id: string
+  // The public API calls the type by it. It never changes.
+  readonly key: string
   readonly name: string
+  // Its items are the tasks of other items.
+  readonly isTask?: boolean
+  // Nobody makes new items of it. Those that exist stay.
   readonly disabled?: boolean
   readonly fieldBindings: readonly { readonly fieldId: string }[]
+  readonly roleIds: readonly string[]
+  // Without one, the items use the workflow that every project has.
+  readonly workflowIds: readonly string[]
 }
 
 type FormGroup = {
@@ -80,6 +89,22 @@ export type ProjectSettings = {
     readonly definition: Definition
   }
   readonly draft: Draft
+}
+
+// An entry in the navigation of the project. It leads to the items of a type.
+export type Entry = {
+  readonly id: string
+  readonly name: string
+  readonly typeId: string
+  readonly icon?: EntryIconKey
+  readonly hidden: boolean
+  // Only these groups and the administrators see it.
+  readonly visibleGroupIds?: string[]
+}
+export type Navigation = {
+  // The version of the project, as in the settings.
+  readonly revision: number
+  readonly entries: readonly Entry[]
 }
 
 export type ChangeKind =
@@ -155,6 +180,14 @@ export type ProjectSettingsApi = {
     settings: ProjectSettings,
     hash: string,
   ) => Promise<Refusal | undefined>
+  readonly readNavigation: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<Navigation>
+  readonly saveNavigation: (
+    projectId: string,
+    navigation: Navigation,
+  ) => Promise<Navigation | Refusal>
   readonly newId: () => string
 }
 
@@ -167,5 +200,17 @@ export function settingsReading(
     staleTime: 0,
     name: ['project-settings', projectId],
     read: (signal) => api.read(projectId, signal),
+  }
+}
+
+export function navigationReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<Navigation> {
+  return {
+    kind: 'metadata',
+    staleTime: 0,
+    name: ['project-navigation', projectId],
+    read: (signal) => api.readNavigation(projectId, signal),
   }
 }

@@ -1,6 +1,7 @@
 import type { PlaceAt } from './addresses'
 import { useVisit } from '@aster/search'
-import { ProjectGate, moduleIcon } from '@aster/spaces'
+import { ProjectGate } from '@aster/spaces'
+import { EntryIcon } from '@aster/ui'
 import { RecordPage } from '@aster/work-items'
 import { useState } from 'react'
 import { useRecordParts } from './record-parts'
@@ -28,11 +29,13 @@ export function RecordRoute({
           types={workspace.types}
           readOnly={workspace.role === 'viewer'}
           me={me}
-          mark={(typeId) =>
-            moduleIcon(
-              workspace.modules.find((one) => one.typeId === typeId)?.icon,
-            )
-          }
+          mark={(typeId) => (
+            <EntryIcon
+              icon={
+                workspace.modules.find((one) => one.typeId === typeId)?.icon
+              }
+            />
+          )}
           flowOf={partsOf(workspace).flowOf}
           tabsOf={partsOf(workspace).tabsOf}
           sidebarButton={places.sidebarButton}

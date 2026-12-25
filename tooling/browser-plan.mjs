@@ -35,6 +35,8 @@ const shell = [
   'an administrator changes space settings',
   'stale space settings keep local edits and non-admins have no entry',
   'an administrator adds a field and publishes it',
+  'an administrator adds, retires and removes types',
+  'an administrator orders the navigation of a project',
   'a draft survives other administrators and refusals',
   'an editor cannot change what a project tracks',
   'a space administrator reads the audit log and opens event details',

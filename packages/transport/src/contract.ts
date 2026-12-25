@@ -1462,6 +1462,18 @@ export interface components {
       taskTemplates?: components['schemas']['TaskTemplate'][]
       types: components['schemas']['RecordType'][]
     }
+    /** @description Project content published without changing the project definition. Omit a section to preserve it. */
+    ProjectContent: {
+      /** @description Portable rules adopted into the project configuration. The project automation API manages activation separately. */
+      automationTemplates?: components['schemas']['AutomationTemplate'][]
+      /** @description Navigation entries in display order. Multiple entries may use the same type. */
+      modules?: components['schemas']['ProjectModule'][]
+      /** @description Numbering definitions for newly created work items. Pass an empty array to disable future numbering. */
+      recordNumberSeries?: components['schemas']['RecordNumberSeries'][]
+      revision: components['schemas']['Revision']
+      /** @description Send an empty array to clear. */
+      taskTemplates?: components['schemas']['TaskTemplate'][]
+    }
     ProjectCrossProjectDateRuleBinding: {
       activityId: components['schemas']['PlanActivityId']
       key: components['schemas']['Id']
@@ -4306,6 +4318,78 @@ export interface operations {
           'application/json': components['schemas']['Error']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  getProjectConfiguration: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Configuration and current revision used for optimistic concurrency. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectConfiguration']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  publishProjectConfiguration: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProjectContent']
+      }
+    }
+    responses: {
+      /** @description Published configuration with its new revision. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectConfiguration']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The revision is stale or the requested changes conflict with stored data. */
+      409: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

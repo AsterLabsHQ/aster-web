@@ -44,6 +44,7 @@ type Condition =
   | 'entryRevision'
   // 0: nobody has saved the draft yet.
   | 'draftRevision'
+  | 'configurationRevision'
   | 'baseProjectRevision'
   | 'attempt'
 type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
@@ -95,6 +96,18 @@ type RequestOptions = {
   signal?: Cancellation
 }
 
+// What the body calls `revision`. Some are texts that nobody reads, the others count.
+const opaqueRevisions: ReadonlySet<Condition> = new Set([
+  'submissionRevision',
+  'workItemRevision',
+])
+const plainRevisions: ReadonlySet<Condition> = new Set([
+  'commentRevision',
+  'lifecycleRevision',
+  'entryRevision',
+  'draftRevision',
+  'configurationRevision',
+])
 const protectedKeys = [
   'workItemRevision',
   'submissionRevision',
@@ -149,16 +162,8 @@ function validate(operation: Operation, input: RequestOptions['body']) {
     throw new Error('TRANSPORT_BODY')
   const expected = new Set<string>()
   for (const field of operation.preconditions) {
-    const opaque =
-      field === 'submissionRevision' || field === 'workItemRevision'
-    const key =
-      opaque ||
-      field === 'commentRevision' ||
-      field === 'lifecycleRevision' ||
-      field === 'entryRevision' ||
-      field === 'draftRevision'
-        ? 'revision'
-        : field
+    const opaque = opaqueRevisions.has(field)
+    const key = opaque || plainRevisions.has(field) ? 'revision' : field
     if (expected.has(key) || !isObject(body) || !Object.hasOwn(body, key))
       throw new Error('TRANSPORT_PRECONDITION')
     expected.add(key)

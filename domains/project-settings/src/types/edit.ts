@@ -1,0 +1,42 @@
+import type { Definition, ItemType } from '../api'
+import { giveTo, usersOf } from '../bindings'
+
+export function fieldsOf(definition: Definition, typeId: string) {
+  return definition.fields.filter(({ id }) =>
+    usersOf(definition, id).some((type) => type.id === typeId),
+  )
+}
+
+// Adds the type or takes the place of the one with its id, and gives it these fields.
+// Which fields the other types use stays.
+export function putType(
+  definition: Definition,
+  { fieldBindings: _bindings, ...type }: ItemType,
+  fieldIds: ReadonlySet<string>,
+): Definition {
+  const before = definition.types.find(({ id }) => id === type.id)
+  // The fields may have changed since the person opened the form.
+  const next = { ...type, fieldBindings: before?.fieldBindings ?? [] }
+  const typed: Definition = {
+    ...definition,
+    types: before
+      ? definition.types.map((one) => (one === before ? next : one))
+      : [...definition.types, next],
+  }
+  return definition.fields.reduce((now, { id }) => {
+    const users = new Set(usersOf(now, id).map((one) => one.id))
+    if (users.has(type.id) === fieldIds.has(id)) return now
+    if (fieldIds.has(id)) users.add(type.id)
+    else users.delete(type.id)
+    return giveTo(now, id, users)
+  }, typed)
+}
+
+// Its forms go too: they are the pages of its items. Its fields stay for other types.
+export function dropType(definition: Definition, typeId: string): Definition {
+  return {
+    ...definition,
+    types: definition.types.filter(({ id }) => id !== typeId),
+    forms: definition.forms.filter((form) => form.typeId !== typeId),
+  }
+}

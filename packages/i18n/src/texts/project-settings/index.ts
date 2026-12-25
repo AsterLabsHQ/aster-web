@@ -13,6 +13,9 @@ export type Variables = {
   optionNumber: { number: number }
   optionName: { name: string }
   optionRemove: { name: string }
+  typeFields: { count: number }
+  entryAddFor: { name: string }
+  entryUnpublished: { types: string }
   changeAdded: { part: string }
   changeUpdated: { part: string }
   changeRemoved: { part: string }

@@ -1,21 +1,16 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import {
-  FormDialog,
-  Input,
-  SearchSelect,
-  Textarea,
-  type Choice,
-  type FormDialogProps,
-} from '@aster/ui'
+import { FormDialog, Input, SearchSelect, Textarea } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, Field, FieldKindName, Refusal } from '../api'
+import { choiceOf, useSelectLabels } from '../choices'
+import { longestName } from '../limits'
+import type { PartDialogProps } from '../part-list'
 import { refusalText } from '../refusal-text'
-import type { SettingsActions } from '../use-settings'
+import type { SectionProps } from '../section-props'
 import { putField } from './edit'
 import {
   fieldOf,
   longestHelp,
-  longestName,
   problemsOf,
   valuesOf,
   type FieldValues,
@@ -25,25 +20,17 @@ import { OptionsEditor } from './options'
 
 // Makes a new field, or changes the one that it gets.
 export function FieldDialog({
+  dialog: { item: field, published, open, returnFocus, onClose, onClosed },
   definition,
-  field,
-  published,
   newId,
   save,
-  open,
-  returnFocus,
-  onClose,
-  onClosed,
 }: {
+  readonly dialog: PartDialogProps<Field>
   readonly definition: Definition
-  readonly field?: Field | undefined
-  // Items may hold values already, so its kind stays.
-  readonly published: boolean
   readonly newId: () => string
-  readonly save: SettingsActions['save']
-  readonly onClose: () => void
-} & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
+} & Pick<SectionProps, 'save'>) {
   const t = useMessages()
+  const labels = useSelectLabels()
   const [values, setValues] = useState(() => valuesOf(definition, field, newId))
   const [tried, setTried] = useState(false)
   const [focus, setFocus] = useState<object>()
@@ -51,6 +38,7 @@ export function FieldDialog({
   const [refusal, setRefusal] = useState<Refusal>()
   const problems = tried ? problemsOf(values) : new Set()
   const busy = pending
+  // Items may hold values already, so the kind stays.
   const fixed =
     published ||
     (field !== undefined && !newKinds.some((kind) => kind === field.kind))
@@ -58,27 +46,14 @@ export function FieldDialog({
     setValues({ ...values, ...patch })
     setRefusal(undefined)
   }
-  const kindChoice = (kind: FieldKindName): Choice => ({
-    kind: 'option',
-    id: kind,
-    label: t(kindOf(kind).name),
-    icon: kindOf(kind).icon,
-  })
+  const kindChoice = (kind: FieldKindName) =>
+    choiceOf(kind, t(kindOf(kind).name), kindOf(kind).icon)
   const typeChoices = definition.types
     // Nobody can make items of the others any more.
     .filter(
       ({ id, disabled }) => disabled !== true || values.typeIds.includes(id),
     )
-    .map(({ id, name }): Choice => ({ kind: 'option', id, label: name }))
-  const labels = {
-    search: t('gridFilterOptions'),
-    empty: t('gridNoMatches'),
-    searching: t('gridSearching'),
-    failed: t('gridSearchFailed'),
-    clear: t('gridClearSelection'),
-    overflowText: (count: number) => t('gridMore', { count }),
-    overflowLabel: (count: number) => t('gridMoreLabel', { count }),
-  }
+    .map(({ id, name }) => choiceOf(id, name))
   async function send() {
     setPending(true)
     setRefusal(undefined)

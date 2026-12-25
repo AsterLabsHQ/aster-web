@@ -1,6 +1,8 @@
 import type { Definition, Field, FieldKindName, Option } from '../api'
+import { usersOf } from '../bindings'
+import { longestName, nameProblem } from '../limits'
+import { keyOf } from '../new-key'
 import { kindOf } from './kinds'
-import { usersOf } from './edit'
 
 // What a person enters about a field.
 export type FieldValues = {
@@ -11,7 +13,6 @@ export type FieldValues = {
   readonly typeIds: readonly string[]
 }
 
-export const longestName = 120
 export const longestHelp = 500
 
 export function valuesOf(
@@ -47,8 +48,7 @@ export function problemsOf({
   helpText,
 }: FieldValues): ReadonlySet<FieldProblem> {
   const problems = new Set<FieldProblem>()
-  if (name.trim() === '' || name.trim().length > longestName)
-    problems.add('name')
+  if (nameProblem(name)) problems.add('name')
   if (helpText.trim().length > longestHelp) problems.add('help')
   if (kindOf(kind).options === true) {
     const labels = options.map(({ label }) => label.trim())
@@ -72,8 +72,7 @@ export function fieldOf(
     ...rest
   } = before ?? {
     id,
-    // Nobody types it, but formulas and the public API show it.
-    key: 'field_' + id.replaceAll('-', '').slice(-8),
+    key: keyOf('field', id),
   }
   const help = helpText.trim()
   return {

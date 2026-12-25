@@ -5,16 +5,20 @@ import {
   useLayoutEffect,
   useRef,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { cva } from 'class-variance-authority'
 
 export function useRequestedFocus<T extends HTMLElement>(
   request: object | undefined,
+  // The one of the caller, who wants the element too.
+  given?: RefObject<T | null>,
 ) {
-  const target = useRef<T>(null)
+  const own = useRef<T>(null)
+  const target = given ?? own
   useLayoutEffect(() => {
     if (request) target.current?.focus()
-  }, [request])
+  }, [request, target])
   return target
 }
 
