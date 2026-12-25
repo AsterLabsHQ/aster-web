@@ -1,6 +1,7 @@
 // The texts of the examples. Only Storybook loads them.
 import { createMessages, createTexts, type Locale, type Plain } from './catalog'
 import en from './en'
+import laterEn from './en-later'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
 import type * as projectSettings from './texts/project-settings'
@@ -14,13 +15,19 @@ import startZh from './start/zh-CN.json'
 import storiesEn from './stories/en.json'
 import storiesZh from './stories/zh-CN.json'
 import zh from './zh-CN'
+import laterZh from './zh-CN-later'
 
 export { LocaleProvider } from './catalog'
 export type { Locale } from './catalog'
 
 const own = { en: storiesEn, zh: storiesZh }
-const english = createTexts('en', { ...startEn, ...en, ...own.en })
-const chinese = createTexts('zh-CN', { ...startZh, ...zh, ...own.zh })
+const english = createTexts('en', { ...startEn, ...en, ...laterEn, ...own.en })
+const chinese = createTexts('zh-CN', {
+  ...startZh,
+  ...zh,
+  ...laterZh,
+  ...own.zh,
+})
 export const textsOf = (locale: Locale) => (locale === 'en' ? english : chinese)
 
 type StoryVariables = {

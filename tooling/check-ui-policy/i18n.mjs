@@ -14,7 +14,7 @@ import {
   languages,
   misplaced,
   textFolders,
-  unjoined,
+  wrongJoins,
   valuesOf,
 } from '../texts.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
@@ -1132,12 +1132,21 @@ assert.deepEqual(
   [],
   'I18N-OWNER Move the text to the part that uses it, or delete it',
 )
-assert.deepEqual(unjoined('', '', ''), areas)
-for (const [file, ending] of [
-  ...languages.map((name) => [name + '.ts', '/' + name + '.json']),
-  ['stories.ts', ''],
+const joinText = (file) => read('packages/i18n/src/' + file)
+assert.deepEqual(wrongJoins(joinText), [], 'I18N-JOIN')
+for (const [file, from, to, found] of [
+  ['en.ts', './texts/web/', './web/', ['en']],
+  ['zh-CN-later.ts', './texts/search/', './search/', ['zh-CN', 'zh-CN-later']],
+  ['stories.ts', './texts/inbox', './inbox', ['stories']],
+  ['texts/inbox/index.ts', 'createLaterMessages<', 'other<', ['inbox']],
+  ['texts/web/index.ts', 'createMessages<', 'createLaterMessages<', ['web']],
 ])
-  assert.deepEqual(unjoined(file, ending), [], 'I18N-JOIN ' + file)
+  assert.deepEqual(
+    wrongJoins((name) =>
+      name === file ? joinText(name).replace(from, to) : joinText(name),
+    ),
+    found,
+  )
 
 // The names in a type such as `Variables`, as valuesOf writes them.
 function declared(file, name, text) {

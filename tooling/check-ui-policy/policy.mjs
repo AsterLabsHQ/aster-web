@@ -142,7 +142,7 @@ function paintValues(program, { constant, local, parent }) {
 }
 
 const factories = new Set(['createElement', 'cloneElement'])
-function factory(n, { binding, constant, parent }, file) {
+function factory(n, { binding, constant }) {
   const member = n.type === 'MemberExpression'
   const pattern =
     n.type === 'VariableDeclarator' && n.id.type === 'ObjectPattern'
@@ -155,19 +155,7 @@ function factory(n, { binding, constant, parent }, file) {
     if (!['*', 'default'].includes(origin.name)) return false
     return (pattern ? n.id.properties : [n]).some((p) => factories.has(key(p)))
   }
-  if (!factories.has(origin.name)) return false
-  const call = parent(n)
-  return !(
-    file === 'packages/i18n/src/catalog.ts' &&
-    origin.name === 'createElement' &&
-    call.type === 'CallExpression' &&
-    call.callee === n &&
-    call.arguments.length === 3 &&
-    binding(call.arguments[0])?.from === 'react-i18next' &&
-    binding(call.arguments[0]).name === 'I18nextProvider' &&
-    parent(call).type === 'ReturnStatement' &&
-    parent(parent(parent(call))).id?.name === 'LocaleProvider'
-  )
+  return factories.has(origin.name)
 }
 
 export function scan(file, text) {
@@ -248,8 +236,7 @@ export function scan(file, text) {
         'UI-GEOMETRY',
         'Supply a routed dependency path through DependencyPath',
       )
-    if (factory(n, bindings, file))
-      report(n, 'UI-STYLE', 'Use checked JSX props')
+    if (factory(n, bindings)) report(n, 'UI-STYLE', 'Use checked JSX props')
     if (
       n.type === 'ImportDeclaration' &&
       /\.css$/.test(n.source.value) &&

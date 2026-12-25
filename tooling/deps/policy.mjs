@@ -161,7 +161,10 @@ const loaders = new Map([
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/search-layer.tsx', ['./search']],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
-  ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
+  [
+    'packages/i18n/src/index.ts',
+    ['./en', './zh-CN', './en-later', './zh-CN-later'],
+  ],
   [
     'domains/work-items/src/view-list.tsx',
     [
@@ -247,11 +250,15 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
-    // Only the file of a language brings its texts, so nobody loads another language.
+    // Only the files of a language bring its texts, so nobody loads another language.
     const language = to.match(
       /^packages\/i18n\/src\/texts\/.*\/(.+)\.json$/,
     )?.[1]
-    if (language && !types && file !== 'packages/i18n/src/' + language + '.ts')
+    if (
+      language &&
+      !types &&
+      file.replace(/(?:-later)?\.ts$/, '') !== 'packages/i18n/src/' + language
+    )
       return 'ARCH-HEAVY'
     if (
       !dynamic &&

@@ -18,14 +18,35 @@ export const isTextFile = (id) =>
     languages.some((name) => id.endsWith('/' + folder + name + '.json')),
   )
 
-// What the file of a language, or the examples, leaves out. A folder that is not joined
-// there would show the names of its texts.
-export function unjoined(file, ending, text = read(root + file)) {
-  const joined = Array.from(
-    text.matchAll(/ from '([^']+)'/g),
-    ([, spec]) => spec,
-  )
-  return areas.filter((area) => !joined.includes('./texts/' + area + ending))
+// The folders that a file joins.
+const joinedIn = (text, ending) =>
+  Array.from(text.matchAll(/ from '([^']+)'/g), ([, spec]) => spec)
+    .filter((spec) => spec.startsWith('./texts/') && spec.endsWith(ending))
+    .map((spec) => spec.slice('./texts/'.length, spec.length - ending.length))
+// Those whose texts load beside the first page. `apps/web` shows them only in parts that
+// load by themselves.
+export const laterAreas = joinedIn(read(root + 'en-later.ts'), '/en.json')
+
+// What is wrong with the way the folders are joined. A folder that is not joined would show
+// the names of its texts, and so would one that does not wait for its file.
+export function wrongJoins(textOf) {
+  const wrong = []
+  const check = (ok, message) => ok || wrong.push(message)
+  const same = (a, b) => a.toSorted().join() === b.toSorted().join()
+  for (const name of languages) {
+    const first = joinedIn(textOf(name + '.ts'), '/' + name + '.json')
+    const later = joinedIn(textOf(name + '-later.ts'), '/' + name + '.json')
+    check(same([...first, ...later], areas), name)
+    check(same(later, laterAreas), name + '-later')
+  }
+  check(same(joinedIn(textOf('stories.ts'), ''), areas), 'stories')
+  for (const area of areas) {
+    const waits = textOf('texts/' + area + '/index.ts').includes(
+      'createLaterMessages<',
+    )
+    check(waits === laterAreas.includes(area), area)
+  }
+  return wrong
 }
 
 // The texts that stand in the wrong folder. Each part of the app uses all of its own, and

@@ -135,7 +135,7 @@ async function start() {
   async function open() {
     let texts
     try {
-      texts = await loadTexts(locale)
+      texts = await loadTexts(locale, () => new AssetLoadFailure())
     } catch {
       reportError(new AssetLoadFailure())
       render(startTexts(locale), <Failure messageKey="loadFailure" />)
