@@ -1,13 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { member as me, projects, types } from './session'
-
-type Bag = Record<string, unknown>
-type Configuration = {
-  fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
-  types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
-  forms: (Bag & { fields: { fieldId: string }[] })[]
-  workflows: (Bag & { id: string; name: string })[]
-} & Bag
+import { serveDefinition, start, stories } from './project-definitions'
 
 const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
@@ -17,214 +9,6 @@ const row = (page: Page, name: string, list = 'Fields') =>
     .getByRole('list', { name: list })
     .getByRole('listitem')
     .filter({ hasText: name })
-
-const start: Configuration = {
-  types: [
-    {
-      id: 'story',
-      key: 'story',
-      name: 'Story',
-      color: 'blue',
-      fieldBindings: [],
-      roleIds: ['owner'],
-      workflowIds: ['default'],
-    },
-    {
-      id: 'task',
-      key: 'task',
-      name: 'Task',
-      isTask: true,
-      roleIds: [],
-      workflowIds: [],
-      fieldBindings: [{ fieldId: 'size' }],
-    },
-  ],
-  fields: [
-    { id: 'size', key: 'size', name: 'Size', kind: 'number', unit: 'points' },
-    { id: 'sum', key: 'sum', name: 'Total', kind: 'formula', formula: {} },
-  ],
-  roles: [{ id: 'owner', key: 'owner', name: 'Owner' }],
-  relations: [],
-  workflows: [
-    {
-      id: 'default',
-      key: 'default',
-      name: 'Default',
-      initialStatusId: 'open',
-      statuses: [
-        { id: 'open', name: 'Open', category: 'todo' },
-        { id: 'closed', name: 'Closed', category: 'done' },
-      ],
-      transitions: [
-        // The app does not know who may do it.
-        { from: 'open', to: 'closed', roleIds: ['owner'] },
-        { from: 'closed', to: 'open' },
-      ],
-    },
-  ],
-  forms: [
-    {
-      id: 'story-page',
-      key: 'story-page',
-      name: 'Story',
-      typeId: 'story',
-      context: 'detail',
-      fields: [],
-    },
-  ],
-}
-
-const stories = {
-  id: 'stories',
-  typeId: 'story',
-  name: 'Stories',
-  hidden: false,
-  // The app does not know it.
-  defaultViewId: 'main',
-}
-
-// Keeps the configuration of one project in the way of the server.
-async function serveDefinition(page: Page) {
-  const root = '/open/v1/projects/apollo/'
-  const state = {
-    project: 3,
-    revision: 0,
-    base: 3,
-    release: 3,
-    draft: structuredClone(start),
-    published: structuredClone(start),
-    issues: [] as Bag[],
-    hash: 'first-look',
-    restored: 0,
-    upgraded: false,
-    modules: [stories] as Bag[],
-  }
-  const draft = () => ({
-    projectId: 'apollo',
-    revision: state.revision,
-    baseProjectRevision: state.base,
-    configuration: { ...state.draft, revision: state.revision },
-  })
-  const summary = () => ({
-    revision: state.release,
-    publishedAt: '2026-12-01T00:00:00Z',
-    isCurrent: true,
-  })
-  const conflict = (code: string) => ({
-    status: 409,
-    json: { code, message: '' },
-  })
-  await page.route(root + 'workspace', (route) =>
-    route.fulfill({
-      json: {
-        project: projects[0],
-        role: 'admin',
-        types,
-        modules: [],
-        relations: [],
-        configRevision: state.project,
-      },
-    }),
-  )
-  await page.route(root + 'configuration', async (route) => {
-    const request = route.request()
-    if (request.method() === 'PUT') {
-      const body = request.postDataJSON() as {
-        revision: number
-        modules: Bag[]
-      }
-      if (body.revision !== state.project) {
-        await route.fulfill(conflict('stale_config_revision'))
-        return
-      }
-      state.project += 1
-      state.modules = body.modules
-    }
-    await route.fulfill({
-      json: { revision: state.project, modules: state.modules, types: [] },
-    })
-  })
-  await page.route(root + 'definition-releases?*', (route) =>
-    route.fulfill({ json: { items: [summary()] } }),
-  )
-  await page.route(root + 'definition-releases/*', async (route) => {
-    const request = route.request()
-    if (request.method() === 'POST') {
-      state.draft = structuredClone(state.published)
-      state.revision += 1
-      state.restored += 1
-      await route.fulfill({ json: draft() })
-      return
-    }
-    await route.fulfill({
-      json: { ...summary(), configuration: state.published },
-    })
-  })
-  await page.route(root + 'definition-draft', async (route) => {
-    const request = route.request()
-    if (request.method() === 'PUT') {
-      expect(request.headers()['x-csrf-token']).toBe(me.csrfToken)
-      const body = request.postDataJSON() as {
-        revision: number
-        baseProjectRevision: number
-        configuration: Configuration
-      }
-      if (body.baseProjectRevision !== state.project) {
-        await route.fulfill(conflict('stale_config_revision'))
-        return
-      }
-      if (body.revision !== state.revision) {
-        await route.fulfill(conflict('stale_project_definition_draft'))
-        return
-      }
-      state.draft = body.configuration
-      state.revision += 1
-      state.base = state.project
-    }
-    await route.fulfill({ json: draft() })
-  })
-  await page.route(root + 'definition-draft:preview', (route) => {
-    const { autoUpgradeUnfinished } = route.request().postDataJSON() as Bag
-    return route.fulfill({
-      json: {
-        draftRevision: state.revision,
-        baseProjectRevision: state.base,
-        canPublish: state.issues.length === 0,
-        changes: state.draft.fields
-          .filter(({ id }) => state.published.fields.every((o) => o.id !== id))
-          .map(({ id, name }) => ({ kind: 'field', id, name, action: 'added' }))
-          .concat({
-            kind: 'type',
-            id: 'story',
-            name: 'Story',
-            action: 'updated',
-          }),
-        affectedTypes: [
-          { typeId: 'story', activeRecordCount: 11, archivedRecordCount: 1 },
-        ],
-        issues: state.issues,
-        ...(autoUpgradeUnfinished === true && {
-          workflowUpgrade: { eligible: 9, needsConfirmation: 2, completed: 0 },
-        }),
-        ...(state.issues.length === 0 && { previewHash: state.hash }),
-      },
-    })
-  })
-  await page.route(root + 'definition-draft:publish', async (route) => {
-    const body = route.request().postDataJSON() as Bag
-    if (body.previewHash !== state.hash) {
-      await route.fulfill(conflict('stale_project_definition_preview'))
-      return
-    }
-    state.project += 1
-    state.release = state.project
-    state.base = state.project
-    state.published = structuredClone(state.draft)
-    state.upgraded = body.autoUpgradeUnfinished === true
-    await route.fulfill({ json: { revision: state.project } })
-  })
-  return state
-}
 
 async function open(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
@@ -362,7 +146,7 @@ async function recover(page: Page) {
   await expect(row(page, 'Size')).toHaveCount(1)
   await expect(button(page, 'Discard')).toHaveCount(0)
   await expect(page.getByRole('main')).toBeFocused()
-  expect(state.restored).toBe(1)
+  expect(state.restored).toEqual(['3'])
 }
 
 async function kinds(page: Page) {
@@ -658,6 +442,45 @@ async function newItems(page: Page) {
   expect(state.draft.types[0]).not.toHaveProperty('createFormId')
 }
 
+async function versions(page: Page) {
+  const state = await serveDefinition(page)
+  const publishedAt = '2026-11-02T09:30:00Z'
+  state.releases = [
+    ...state.releases,
+    {
+      revision: 2,
+      publishedAt,
+      workflowUpgradeState: 'finished',
+      restoredFromRevision: 1,
+    },
+    { revision: 1, publishedAt },
+  ]
+  await open(page)
+  await page.getByRole('tab', { name: 'Versions' }).click()
+  await expect(row(page, 'Version 3', 'Versions')).toContainText('In use')
+  await expect(button(page, 'More for version 3')).toHaveCount(0)
+
+  await button(page, 'Changes in version 2').click()
+  const line = row(page, 'Version 2', 'Versions')
+  await expect(line).toContainText('from version 1')
+  await expect(line).toContainText('Risk')
+  await expect(line).toContainText('9 items moved to their new workflow')
+  await expect(line).toContainText('2 items kept their workflow')
+  expect(state.compared).toEqual([{ fromRevision: 1, toRevision: 2 }])
+  await button(page, 'Changes in version 1').click()
+  await expect(page.getByText('This is the first version')).toBeVisible()
+
+  await button(page, 'More for version 2').click()
+  await page.getByRole('menuitem', { name: 'Use as draft' }).click()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText('Nothing changes for others')
+  await button(question, 'Use as draft').click()
+  await expect(question).toHaveCount(0)
+  await expect(page.getByText('Version 2 is the draft now')).toBeVisible()
+  await expect(button(page, 'More for version 2')).toBeFocused()
+  expect(state.restored).toEqual(['2'])
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -679,6 +502,7 @@ export const projectSettingsFlows = [
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
+  ['an administrator goes back to an earlier version', 'admin', versions],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],
 ] as const

@@ -283,6 +283,10 @@ export interface components {
     }
     /** Format: int64 */
     BusinessLineDirectoryRevision: number
+    CompareProjectDefinitionReleases: {
+      fromRevision: components['schemas']['Revision']
+      toRevision: components['schemas']['Revision']
+    }
     CompoundFieldChild: {
       /** @description Reference links shown with the child field when the caller may read the containing compound field. */
       helpLinks?: components['schemas']['FieldHelpLinks']
@@ -326,6 +330,10 @@ export interface components {
       string,
       components['schemas']['ScalarFieldValue']
     >[]
+    ConfigurationIssue: {
+      code: string
+      message: string
+    }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
       crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
@@ -1582,6 +1590,21 @@ export interface components {
       /** @description Published definition. Its revision is the project's configuration revision recorded by this release. */
       configuration: components['schemas']['ProjectDefinition']
     }
+    ProjectDefinitionReleaseChange: {
+      action: components['schemas']['ProjectDefinitionChangeAction']
+      /** @description Definition snapshot from the second release, present for additions and updates. */
+      after?: Record<string, never>
+      /** @description Definition snapshot from the first release, present for removals and updates. */
+      before?: Record<string, never>
+      id: components['schemas']['Id']
+      kind: components['schemas']['ProjectDefinitionChangeKind']
+      name: string
+    }
+    ProjectDefinitionReleaseComparison: {
+      changes: components['schemas']['ProjectDefinitionReleaseChange'][]
+      fromRevision: components['schemas']['Revision']
+      toRevision: components['schemas']['Revision']
+    }
     ProjectDefinitionReleasePage: {
       items: components['schemas']['ProjectDefinitionReleaseSummary'][]
       /** @description Exclusive revision bound for fetching more releases. */
@@ -2318,6 +2341,27 @@ export interface components {
      */
     ProjectWorkflowUpgradeState:
       'pending' | 'finished' | 'superseded' | 'blocked'
+    ProjectWorkflowUpgradeStatus: {
+      /** Format: int64 */
+      completed: number
+      definitionRevision: components['schemas']['Revision']
+      /** @description Reason the job stopped. Uses workflow_upgrade_retry_exhausted when the retry limit is reached. */
+      errorCode?: string
+      items: {
+        issues: components['schemas']['ConfigurationIssue'][]
+        /** Format: uuid */
+        recordId: string
+        /** @enum {string} */
+        status: 'upgraded' | 'needs_confirmation' | 'completed'
+      }[]
+      /** Format: int64 */
+      needsConfirmation: number
+      /** Format: uuid */
+      nextAfter?: string
+      state: components['schemas']['ProjectWorkflowUpgradeState']
+      /** Format: int64 */
+      upgraded: number
+    }
     ProjectWorkItemBaselinePolicy: {
       /** @description Project roles bound to this work item type that can create, rename, and delete plan baselines. Project administrators can always manage baselines. */
       editorRoleIds?: components['schemas']['Id'][]
@@ -4595,6 +4639,49 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  compareProjectDefinitionReleases: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CompareProjectDefinitionReleases']
+      }
+    }
+    responses: {
+      /** @description Directional changes between the selected revisions. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectDefinitionReleaseComparison']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      /** @description The project is unavailable or one of the selected releases is missing (project_definition_release_not_found). */
+      404: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getProjectDefinitionRelease: {
     parameters: {
       query?: never
@@ -4686,6 +4773,40 @@ export interface operations {
       }
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectWorkflowUpgrade: {
+    parameters: {
+      query?: {
+        /** @description Work item identifier returned as nextAfter on the preceding page. */
+        after?: string
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description Revision of a project-owned definition release. */
+        definitionRevision: components['parameters']['ProjectDefinitionRevision']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current job state and a page of work item outcomes. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectWorkflowUpgradeStatus']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

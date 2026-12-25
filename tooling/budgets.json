@@ -151,6 +151,14 @@
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
       }
     },
+    "../../domains/project-settings/src/versions/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/menu"]
+      }
+    },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 15,

@@ -70,6 +70,8 @@
   "publishProjectDefinitionDraft",
   "listProjectDefinitionReleases",
   "getProjectDefinitionRelease",
+  "compareProjectDefinitionReleases",
+  "getProjectWorkflowUpgrade",
   "restoreProjectDefinitionDraft",
   "getProjectConfiguration",
   "publishProjectConfiguration"

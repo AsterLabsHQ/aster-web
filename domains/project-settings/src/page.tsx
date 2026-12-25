@@ -59,6 +59,7 @@ export function ProjectSettingsPage({
                   projectId={id}
                   settings={settings}
                   save={actions.save}
+                  restore={actions.restore}
                 />
               </ItemPanel>
             </TabPanel>

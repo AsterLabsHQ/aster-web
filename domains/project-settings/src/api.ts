@@ -232,6 +232,30 @@ export type Refusal =
   | 'refused'
   | 'failed'
 
+// Each time somebody publishes, the project gets a version that nobody can change.
+export type Version = {
+  readonly revision: number
+  readonly publishedAt: string
+  readonly current: boolean
+  readonly restoredFrom?: number
+  // Whoever published it wanted unfinished items to follow their workflow.
+  readonly movesItems: boolean
+}
+type VersionPage = {
+  readonly items: readonly Version[]
+  readonly nextCursor?: string
+}
+export type VersionDetail = {
+  // Compared with the version before. The first one has none.
+  readonly changes?: readonly Change[]
+  readonly upgrade?: {
+    // `superseded`: a later version went on with the items.
+    readonly state: 'pending' | 'finished' | 'superseded' | 'blocked'
+    readonly moved: number
+    readonly staying: number
+  }
+}
+
 export type ProjectSettingsApi = {
   readonly read: (
     projectId: string,
@@ -242,11 +266,22 @@ export type ProjectSettingsApi = {
     settings: ProjectSettings,
     definition: Definition,
   ) => Promise<Draft | Refusal>
-  // The draft becomes the published version again.
-  readonly discard: (
+  // The draft becomes what the project used in this version.
+  readonly restore: (
     projectId: string,
     settings: ProjectSettings,
+    version: number,
   ) => Promise<Draft | Refusal>
+  readonly listVersions: (
+    projectId: string,
+    cursor: string | undefined,
+    signal: CancellationSignal,
+  ) => Promise<VersionPage>
+  readonly readVersion: (
+    projectId: string,
+    version: Version,
+    signal: CancellationSignal,
+  ) => Promise<VersionDetail>
   readonly preview: (
     projectId: string,
     settings: ProjectSettings,
@@ -289,5 +324,28 @@ export function navigationReading(
     staleTime: 0,
     name: ['project-navigation', projectId],
     read: (signal) => api.readNavigation(projectId, signal),
+  }
+}
+
+export function versionsReading(api: ProjectSettingsApi, projectId: string) {
+  return {
+    kind: 'metadata' as const,
+    staleTime: 0,
+    name: ['project-versions', projectId] as const,
+    read: (cursor: string | undefined, signal: CancellationSignal) =>
+      api.listVersions(projectId, cursor, signal),
+  }
+}
+
+export function versionReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+  version: Version,
+): Reading<VersionDetail> {
+  return {
+    kind: 'metadata',
+    staleTime: 0,
+    name: ['project-version', projectId, version.revision],
+    read: (signal) => api.readVersion(projectId, version, signal),
   }
 }

@@ -30,6 +30,8 @@ function refusalOf(error: unknown): Refusal {
   }
 }
 
+const versionsPerPage = 20
+
 type DraftAnswer = Awaited<
   ReturnType<ReturnType<typeof connectDefinition>['readDraft']>
 >
@@ -88,11 +90,62 @@ export function openProjectSettings({
           .saveDraft(projectId, { ...basis(settings), configuration })
           .then(toDraft),
       ),
-    discard: (projectId, settings) =>
+    restore: (projectId, settings, version) =>
       settled(
+        api.restoreDraft(projectId, version, basis(settings)).then(toDraft),
+      ),
+    listVersions: (projectId, cursor, signal) =>
+      guard(
         api
-          .restoreDraft(projectId, settings.published.revision, basis(settings))
-          .then(toDraft),
+          .listReleases(
+            projectId,
+            versionsPerPage,
+            cursor === undefined ? undefined : Number(cursor),
+            signal,
+          )
+          .then(({ items, nextBeforeRevision }) => ({
+            items: items.map((one) => ({
+              revision: one.revision,
+              publishedAt: one.publishedAt,
+              current: one.isCurrent,
+              movesItems: one.workflowUpgradeState !== undefined,
+              ...(one.restoredFromRevision !== undefined && {
+                restoredFrom: one.restoredFromRevision,
+              }),
+            })),
+            ...(nextBeforeRevision !== undefined && {
+              nextCursor: String(nextBeforeRevision),
+            }),
+          })),
+      ),
+    readVersion: (projectId, { revision, movesItems }, signal) =>
+      guard(
+        Promise.all([
+          // The list may end before the version that came before this one.
+          api
+            .listReleases(projectId, 1, revision, signal)
+            .then(({ items: [before] }) =>
+              before
+                ? api.compareReleases(
+                    projectId,
+                    { fromRevision: before.revision, toRevision: revision },
+                    signal,
+                  )
+                : undefined,
+            ),
+          movesItems
+            ? api.readWorkflowUpgrade(projectId, revision, signal)
+            : undefined,
+        ]).then(([changes, upgrade]) => ({
+          ...(changes && { changes }),
+          ...(upgrade && {
+            upgrade: {
+              state: upgrade.state,
+              moved: upgrade.upgraded,
+              staying: upgrade.needsConfirmation,
+            },
+          }),
+        })),
       ),
     preview: (projectId, settings, autoUpgradeUnfinished) =>
       settled(

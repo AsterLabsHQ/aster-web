@@ -40,7 +40,8 @@ export function useProjectSettings(api: ProjectSettingsApi, projectId: string) {
       store((settings) =>
         api.save(projectId, settings, change(settings.draft.definition)),
       ),
-    discard: () => store((settings) => api.discard(projectId, settings)),
+    restore: (version: number) =>
+      store((settings) => api.restore(projectId, settings, version)),
     preview: async (upgrade: boolean): Promise<Preview | Refusal> => {
       const settings = await store((now) =>
         // The project went on since, though not with what it tracks. The same draft,
