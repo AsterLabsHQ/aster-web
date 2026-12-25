@@ -44,6 +44,30 @@ export type ItemType = {
   readonly roleIds: readonly string[]
   // Without one, the items use the workflow that every project has.
   readonly workflowIds: readonly string[]
+  // The one for a new item, unless a rule of the type says something else.
+  readonly defaultWorkflowId?: string
+}
+
+// How far an item is, whatever the project calls the status.
+export type Stage = 'todo' | 'in_progress' | 'done'
+export type Status = {
+  readonly id: string
+  readonly name: string
+  readonly category: Stage
+  // An item that gets there goes to the archive.
+  readonly archiveOnEnter?: boolean
+}
+// The server also keeps who may do it, and what it asks for.
+export type Move = { readonly from: string; readonly to: string }
+export type Workflow = {
+  readonly id: string
+  readonly key: string
+  readonly name: string
+  readonly initialStatusId: string
+  readonly statuses: readonly Status[]
+  readonly transitions: readonly Move[]
+  // Its steps are nodes, and those drive the status.
+  readonly nodeFlow?: object
 }
 
 type FormGroup = {
@@ -65,12 +89,13 @@ export type Form = {
   readonly detailLayout?: { readonly tabs: readonly FormTab[] }
 }
 
-// What a project tracks. The server keeps more than these pages know, such as workflows.
+// What a project tracks. The server keeps more than these pages know, such as relations.
 // Whoever changes it copies the object, so everything else goes back as it came.
 export type Definition = {
   readonly fields: readonly Field[]
   readonly types: readonly ItemType[]
   readonly forms: readonly Form[]
+  readonly workflows: readonly Workflow[]
 }
 
 export type Draft = {
@@ -141,9 +166,22 @@ export type Preview = {
     readonly count: number
   }[]
   readonly issues: readonly Issue[]
+  // What happens to unfinished items, if they are to follow their workflow.
+  readonly upgrade?: {
+    readonly moving: number
+    // Their status has no counterpart, so somebody has to decide.
+    readonly staying: number
+  }
   // Publishing repeats it, so nobody publishes what they did not see. Without it, nothing
   // can be published.
   readonly hash?: string
+}
+
+// What a person decides after they saw the preview.
+export type Decision = {
+  readonly hash: string
+  // Unfinished items follow their workflow. Otherwise they keep the one that they started with.
+  readonly upgrade: boolean
 }
 
 export type Refusal =
@@ -174,11 +212,12 @@ export type ProjectSettingsApi = {
   readonly preview: (
     projectId: string,
     settings: ProjectSettings,
+    upgrade: boolean,
   ) => Promise<Preview | Refusal>
   readonly publish: (
     projectId: string,
     settings: ProjectSettings,
-    hash: string,
+    decision: Decision,
   ) => Promise<Refusal | undefined>
   readonly readNavigation: (
     projectId: string,

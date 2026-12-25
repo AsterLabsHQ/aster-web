@@ -51,6 +51,7 @@ it('names the types that people cannot find', () => {
   const definition: Definition = {
     fields: [],
     forms: [],
+    workflows: [],
     types: [type('story'), type('bug'), type('idea', true)],
   }
   const missing = typesWithoutEntry(definition, [stories])

@@ -553,7 +553,7 @@ try {
             name: mark('modules'),
             fieldBindings: [{ fieldId: 'size' }],
             roleIds: [],
-            workflowIds: [],
+            workflowIds: ['flow'],
           },
         ],
         fields: [
@@ -563,6 +563,16 @@ try {
             name: mark('title'),
             kind: 'select',
             options: [{ id: 'small', label: mark('brand') }],
+          },
+        ],
+        workflows: [
+          {
+            id: 'flow',
+            key: 'flow',
+            name: mark('projects'),
+            initialStatusId: 'open',
+            statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+            transitions: [],
           },
         ],
         forms: [],
@@ -1037,6 +1047,14 @@ try {
       .click()
     await page.getByRole('radiogroup').waitFor()
     await check('new type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=workflows')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').click()
+    await check('edit a workflow')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=navigation')

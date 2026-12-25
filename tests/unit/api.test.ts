@@ -256,7 +256,16 @@ const configuration = {
   forms: [],
   roles: [],
   relations: [],
-  workflows: [{ id: 'default' }],
+  workflows: [
+    {
+      id: 'default',
+      key: 'default',
+      name: 'Default',
+      initialStatusId: 'open',
+      statuses: [{ id: 'open', name: 'Open', category: 'todo', color: 'x' }],
+      transitions: [],
+    },
+  ],
 }
 const navigation = [
   {
@@ -275,6 +284,7 @@ const definitionPreview = {
     { typeId: 'story', activeRecordCount: 2, archivedRecordCount: 1 },
   ],
   issues: [{ code: 'option_in_use', location: { name: 'Goal' } }],
+  workflowUpgrade: { eligible: 2, needsConfirmation: 1 },
   previewHash: 'hash',
 }
 const answers = new Map<string, unknown>([
@@ -816,9 +826,18 @@ it('sends every listed operation as the contract describes it', async () => {
     ...definitionDraft,
     revision: 2,
   })
-  expect(await api.previewDraft('apollo', revisions)).toEqual(definitionPreview)
   expect(
-    await api.publishDraft('apollo', { ...revisions, previewHash: 'hash' }),
+    await api.previewDraft('apollo', {
+      ...revisions,
+      autoUpgradeUnfinished: true,
+    }),
+  ).toEqual(definitionPreview)
+  expect(
+    await api.publishDraft('apollo', {
+      ...revisions,
+      previewHash: 'hash',
+      autoUpgradeUnfinished: true,
+    }),
   ).toEqual({ revision: 5 })
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())

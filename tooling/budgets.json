@@ -139,6 +139,7 @@
           "@base-ui/react/combobox",
           "@base-ui/react/radio",
           "@base-ui/react/radio-group",
+          "@base-ui/react/select",
           "@base-ui/react/switch"
         ]
       }

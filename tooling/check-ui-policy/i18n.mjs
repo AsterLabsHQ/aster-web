@@ -160,6 +160,10 @@ const closedProps = new Map([
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   ['domains/project-settings/src/fields/options.tsx', { 'Input.size': ['md'] }],
   [
+    'domains/project-settings/src/workflows/statuses.tsx',
+    { 'Input.size': ['md'], 'Select.size': ['md'] },
+  ],
+  [
     'domains/project-settings/src/part-list.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],

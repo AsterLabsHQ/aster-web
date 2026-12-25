@@ -6,6 +6,7 @@ type Configuration = {
   fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
   types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
   forms: (Bag & { fields: { fieldId: string }[] })[]
+  workflows: (Bag & { id: string; name: string })[]
 } & Bag
 
 const firstPage = { timeout: 20_000 }
@@ -44,7 +45,23 @@ const start: Configuration = {
   ],
   roles: [{ id: 'owner', name: 'Owner' }],
   relations: [],
-  workflows: [{ id: 'default', name: 'Default' }],
+  workflows: [
+    {
+      id: 'default',
+      key: 'default',
+      name: 'Default',
+      initialStatusId: 'open',
+      statuses: [
+        { id: 'open', name: 'Open', category: 'todo' },
+        { id: 'closed', name: 'Closed', category: 'done' },
+      ],
+      transitions: [
+        // The app does not know who may do it.
+        { from: 'open', to: 'closed', roleIds: ['owner'] },
+        { from: 'closed', to: 'open' },
+      ],
+    },
+  ],
   forms: [
     {
       id: 'story-page',
@@ -79,6 +96,7 @@ async function serveDefinition(page: Page) {
     issues: [] as Bag[],
     hash: 'first-look',
     restored: 0,
+    upgraded: false,
     modules: [stories] as Bag[],
   }
   const draft = () => ({
@@ -165,8 +183,9 @@ async function serveDefinition(page: Page) {
     }
     await route.fulfill({ json: draft() })
   })
-  await page.route(root + 'definition-draft:preview', (route) =>
-    route.fulfill({
+  await page.route(root + 'definition-draft:preview', (route) => {
+    const { autoUpgradeUnfinished } = route.request().postDataJSON() as Bag
+    return route.fulfill({
       json: {
         draftRevision: state.revision,
         baseProjectRevision: state.base,
@@ -184,10 +203,13 @@ async function serveDefinition(page: Page) {
           { typeId: 'story', activeRecordCount: 11, archivedRecordCount: 1 },
         ],
         issues: state.issues,
+        ...(autoUpgradeUnfinished === true && {
+          workflowUpgrade: { eligible: 9, needsConfirmation: 2, completed: 0 },
+        }),
         ...(state.issues.length === 0 && { previewHash: state.hash }),
       },
-    }),
-  )
+    })
+  })
   await page.route(root + 'definition-draft:publish', async (route) => {
     const body = route.request().postDataJSON() as Bag
     if (body.previewHash !== state.hash) {
@@ -198,6 +220,7 @@ async function serveDefinition(page: Page) {
     state.release = state.project
     state.base = state.project
     state.published = structuredClone(state.draft)
+    state.upgraded = body.autoUpgradeUnfinished === true
     await route.fulfill({ json: { revision: state.project } })
   })
   return state
@@ -474,6 +497,51 @@ async function navigation(page: Page) {
   ).toBeVisible()
 }
 
+async function workflows(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await page.getByRole('tab', { name: 'Workflows' }).click()
+  const line = row(page, 'Default', 'Workflows')
+  await expect(line).toContainText('2 statuses')
+  await expect(line).toContainText('Used by Story')
+
+  await button(page, 'Edit “Default”').click()
+  const dialog = page.getByRole('dialog', { name: 'Edit “Default”' })
+  // A new status can follow every other, because so far they all can.
+  await dialog.getByRole('textbox', { name: 'Name of “Open”' }).press('Enter')
+  const added = dialog.getByRole('textbox', { name: 'Name of “Status 2”' })
+  await expect(added).toBeFocused()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Every status needs a name')
+  await added.fill('Review')
+  await dialog.getByRole('switch', { name: 'From every status' }).click()
+  await button(dialog, 'Remove Review').first().click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('Changed')
+  await expect(line).toContainText('3 statuses')
+
+  // Publishing leaves the items alone, unless somebody says otherwise.
+  await button(page, 'Review and publish').click()
+  const review = page.getByRole('dialog', { name: 'Publish changes' })
+  const upgrade = review.getByRole('switch', { name: 'Move unfinished items' })
+  await expect(upgrade).not.toBeChecked()
+  await upgrade.click()
+  await expect(review).toContainText('9 items move.')
+  await expect(review).toContainText('2 items stay')
+  await button(review, 'Publish').click()
+  await expect(review).toHaveCount(0)
+  await expect(page.getByText('The items move in the background')).toBeVisible()
+  expect(state.upgraded).toBe(true)
+
+  // Types without a workflow use the standard one.
+  await button(page, 'More for “Default”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(line).toHaveCount(0)
+  expect(state.draft.types[0]).toMatchObject({ workflowIds: [] })
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -487,6 +555,11 @@ async function closed(page: Page) {
 export const projectSettingsFlows = [
   ['an administrator adds a field and publishes it', 'admin', publish],
   ['an administrator adds, retires and removes types', 'admin', kinds],
+  [
+    'an administrator changes a workflow and moves its items',
+    'admin',
+    workflows,
+  ],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],

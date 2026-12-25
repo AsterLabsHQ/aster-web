@@ -32,6 +32,17 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **The types** that use a field also show it on the pages of their items. A type that starts to use it gets it at the end of its page. One that stops loses it in all of its forms. A type that keeps the field keeps its forms as they are: somebody may have left the field out of one on purpose.
 - `fields/kinds.ts` holds everything these pages know about the kinds. Compound fields and formulas have parts that need an editor of their own, so nobody can make them here yet. They can get a new name, help text and types.
 
+## Workflows
+
+A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Several types can use the same one. A type without any uses the standard workflow of the server.
+
+- **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the roles that may take it.
+- **Before saving**, the form names a status that nothing leads to, and stops at 500 moves, because the server would refuse to publish both.
+- **A workflow with nodes** keeps its nodes. Here people change only its name and the types that use it.
+- **Items that exist** keep the workflow that they started with. The publish dialog offers to move the unfinished ones, and says how many move and how many stay because their status has no counterpart. The server moves them in the background.
+
+`OrderedEditor` holds what the statuses share with the options of a field: adding, removing and moving entries, and where the focus goes.
+
 ## Navigation
 
 People find the items of a type through its entry. The entries are not part of the draft: a change applies to everybody at once, and the section says so.

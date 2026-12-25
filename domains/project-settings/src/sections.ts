@@ -4,6 +4,7 @@ import { FieldsSection } from './fields/section'
 import { NavigationSection } from './navigation/section'
 import type { SectionProps } from './section-props'
 import { TypesSection } from './types/section'
+import { WorkflowsSection } from './workflows/section'
 
 type Section = {
   // It stands in the address.
@@ -17,6 +18,11 @@ type Section = {
 export const sections: readonly [Section, ...Section[]] = [
   { id: 'types', text: (t) => t('types'), Content: TypesSection },
   { id: 'fields', text: (t) => t('fields'), Content: FieldsSection },
+  {
+    id: 'workflows',
+    text: (t) => t('workflows'),
+    Content: WorkflowsSection,
+  },
   {
     id: 'navigation',
     text: (t) => t('navigation'),
