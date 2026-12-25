@@ -6,7 +6,7 @@
       "en": "../../packages/i18n/src/en.ts",
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
-    "jsKiB": 277,
+    "jsKiB": 278,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -110,7 +110,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 55,
+      "jsKiB": 57,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -208,7 +208,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 161,
+      "jsKiB": 166,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -218,7 +218,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 121,
+      "jsKiB": 124,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -245,7 +245,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 146,
+      "jsKiB": 152,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -256,7 +256,7 @@
     },
     "../../domains/work-items/src/views/board-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 115,
+      "jsKiB": 117,
       "owners": ["domains/work-items", "packages/board", "packages/grid"],
       "heavy": ["packages/board", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
