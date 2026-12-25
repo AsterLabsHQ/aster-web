@@ -331,5 +331,11 @@
   "flowRuleElse": "其他条件都不满足时",
   "flowRuleReview": "评审得出指定结论后",
   "flowLost": "决定是否进入“{{name}}”的字段或选项已不存在，请重新选择。",
-  "flowWayLost": "{{name}}（条件已失效）"
+  "flowWayLost": "{{name}}（条件已失效）",
+  "typeWorkflow": "新工作项使用的工作流",
+  "limits": "仅限部分人的流转",
+  "limitsNone": "能修改工作项的人都可以流转",
+  "limitWho": "谁可以从“{{from}}”流转到“{{to}}”",
+  "limitWhoMissing": "请选择角色，或从上面的列表中去掉这条流转",
+  "moveName": "{{from}} → {{to}}"
 }

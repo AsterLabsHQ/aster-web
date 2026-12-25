@@ -26,7 +26,7 @@ async function openFields(page: Page) {
 }
 
 async function choose(page: Page, field: string, name: string) {
-  await page.getByRole('combobox', { name: field }).click()
+  await page.getByRole('combobox', { name: field, exact: true }).click()
   await page.getByRole('option', { name, exact: true }).click()
 }
 
@@ -309,15 +309,20 @@ async function workflows(page: Page) {
   // Items no longer go straight from the first status to the new one. Another way stays.
   await choose(page, 'From “Open” to', 'Review')
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  // The owner of an item closes it already. Now only they open it again.
+  await pick(page, 'Moves for some people only', 'Closed → Open')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose a role, or take the move off')
+  await pick(page, 'Who can move an item from “Closed” to “Open”', 'Owner')
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
   await expect(line).toContainText('Changed')
   await expect(line).toContainText('3 statuses')
   expect(state.draft.workflows[0]).toMatchObject({
-    // The rest of a move stays, though the app does not know it.
     transitions: [
       { from: 'open', to: 'closed', roleIds: ['owner'] },
-      { from: 'closed', to: 'open' },
+      { from: 'closed', to: 'open', roleIds: ['owner'] },
       { from: expect.any(String), to: 'open' },
       { from: expect.any(String), to: 'closed' },
       { from: 'closed', to: expect.any(String) },
@@ -437,6 +442,7 @@ async function branches(page: Page) {
   })
   state.draft.types[0]?.fieldBindings.push({ fieldId: 'urgent' })
   state.draft.types[0]?.workflowIds.push('delivery')
+  Object.assign(state.draft.types[0] ?? {}, { defaultWorkflowId: 'default' })
   state.draft.workflows.push({
     id: 'delivery',
     key: 'delivery',
@@ -461,6 +467,17 @@ async function branches(page: Page) {
   })
   const edges = () => state.draft.workflows.at(-1)?.nodeFlow?.edges
   await open(page)
+  // The type has two workflows, so somebody says which one new items use.
+  await button(page, 'Edit “Story”').click()
+  const type = page.getByRole('dialog', { name: 'Edit “Story”' })
+  await choose(page, 'Workflow of new items', 'Delivery')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(type, 'Save').click()
+  await expect(type).toHaveCount(0)
+  expect(state.draft.types[0]).toMatchObject({
+    workflowIds: ['default', 'delivery'],
+    defaultWorkflowId: 'delivery',
+  })
   await page.getByRole('tab', { name: 'Workflows' }).click()
   await button(page, 'Nodes of “Delivery”').click()
   const card = row(page, 'Delivery', 'Workflows').getByRole('tabpanel')

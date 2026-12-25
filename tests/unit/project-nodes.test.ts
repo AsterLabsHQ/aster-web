@@ -18,7 +18,6 @@ import {
   nodeOf,
   placesOf,
   problemOf,
-  rolesFor,
   valuesOf,
 } from '../../domains/project-settings/src/nodes/form'
 import {
@@ -301,35 +300,6 @@ it('says what stops a node', () => {
   // The start has nothing before it.
   const plan = flow.nodes[0] ?? node('plan')
   expect(problemOf(flow, plan, valuesOf(flow, plan), [urgency])).toBeUndefined()
-})
-
-it('offers the roles that every type of the workflow has', () => {
-  const type = (id: string, roleIds: string[], workflowIds: string[]) => ({
-    id,
-    key: id,
-    name: id,
-    fieldBindings: [],
-    roleIds,
-    workflowIds,
-  })
-  const role = (id: string) => ({ id, key: id, name: id })
-  const definition = {
-    relations: [],
-    fields: [],
-    forms: [],
-    workflows: [],
-    roles: ['owner', 'tester', 'writer'].map(role),
-    types: [
-      type('story', ['owner', 'tester'], ['main']),
-      type('bug', ['owner'], ['main']),
-      type('page', ['writer'], []),
-    ],
-  }
-  const ids = (workflowId: string, chosen: string[] = []) =>
-    rolesFor(definition, workflowId, chosen).map(({ id }) => id)
-  expect(ids('main')).toEqual(['owner'])
-  expect(ids('main', ['writer'])).toEqual(['owner', 'writer'])
-  expect(ids('unused')).toEqual(['owner', 'tester', 'writer'])
 })
 
 it('changes when an item takes a way', () => {

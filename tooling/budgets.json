@@ -131,7 +131,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 84,
+      "jsKiB": 93,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -139,6 +139,7 @@
           "@base-ui/react/combobox",
           "@base-ui/react/radio",
           "@base-ui/react/radio-group",
+          "@base-ui/react/select",
           "@base-ui/react/switch"
         ]
       }
@@ -161,7 +162,7 @@
     },
     "../../domains/project-settings/src/item-page/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 17,
+      "jsKiB": 9,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -169,7 +170,7 @@
     },
     "../../domains/project-settings/src/relations/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 13,
+      "jsKiB": 4,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -177,7 +178,7 @@
     },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 16,
+      "jsKiB": 8,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -193,7 +194,7 @@
     },
     "../../domains/project-settings/src/workflows/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 15,
+      "jsKiB": 7,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]

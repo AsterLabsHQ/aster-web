@@ -18,6 +18,16 @@ export type WorkflowValues = {
   readonly nodes: boolean
 }
 
+// The server says in two ways that everybody may make a move. A role that is gone leaves the
+// move without anybody, so the person has to choose again.
+function knownRoles({ roles }: Definition, move: Move): Move {
+  const { roleIds, ...open } = move
+  if (!roleIds) return move
+  if (roleIds.length === 0) return open
+  const known = roleIds.filter((id) => roles.some((role) => role.id === id))
+  return known.length === roleIds.length ? move : { ...move, roleIds: known }
+}
+
 export function valuesOf(
   definition: Definition,
   workflow: Workflow | undefined,
@@ -41,7 +51,7 @@ export function valuesOf(
     statuses,
     initialId: initialStatusId,
     free: isFree(statuses, transitions),
-    moves: transitions,
+    moves: transitions.map((move) => knownRoles(definition, move)),
     nodes: nodeFlow !== undefined,
   }
 }
@@ -69,7 +79,7 @@ export function withFree(values: WorkflowValues, free: boolean) {
 export const movesOf = ({ statuses, moves, free }: WorkflowValues) =>
   free ? freeMoves(statuses, moves) : moves
 
-export type WorkflowProblem = 'status' | 'unreachable' | 'moves'
+export type WorkflowProblem = 'status' | 'unreachable' | 'moves' | 'limits'
 
 export function problemsOf(
   values: WorkflowValues,
@@ -81,6 +91,7 @@ export function problemsOf(
   const problems = new Set<WorkflowProblem>()
   if (statuses.some((status) => nameProblem(status.name)))
     problems.add('status')
+  if (moves.some(({ roleIds }) => roleIds?.length === 0)) problems.add('limits')
   if (moves.length > mostMoves) problems.add('moves')
   else if (unreachable(statuses, moves, initialId).length > 0)
     problems.add('unreachable')

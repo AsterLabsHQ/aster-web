@@ -1,9 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { RadioGroup, SearchSelect, Switch } from '@aster/ui'
+import { RadioGroup, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, Edit, ItemType } from '../api'
-import { choiceOf, useSelectLabels } from '../choices'
 import { kindOf } from '../fields/kinds'
+import { PartChoice } from '../part-choice'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
@@ -23,11 +23,10 @@ export function TypeDialog({
   readonly newId: () => string
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
-  const labels = useSelectLabels()
   const { item: type, published } = dialog
   const [values, setValues] = useState(() => valuesOf(definition, type))
-  const fieldChoices = definition.fields.map(({ id, name, kind }) =>
-    choiceOf(id, name, kindOf(kind).icon),
+  const workflows = definition.workflows.filter(
+    ({ id }) => type?.workflowIds.includes(id) === true,
   )
   function commit(): Edit {
     const next = typeOf(values, type, newId)
@@ -58,21 +57,34 @@ export function TypeDialog({
               setValues({ ...values, kind })
             }}
           />
-          <SearchSelect
-            multiple
-            allowClear
+          <PartChoice
             label={t('fields')}
             placeholder={t('typeFieldsNone')}
-            items={fieldChoices}
-            value={fieldChoices.filter(({ id }) =>
-              values.fieldIds.includes(id),
-            )}
+            parts={definition.fields.map(({ id, name, kind }) => ({
+              id,
+              name,
+              icon: kindOf(kind).icon,
+            }))}
+            value={values.fieldIds}
             disabled={pending}
-            labels={labels}
-            onValueChange={(choices) => {
-              setValues({ ...values, fieldIds: choices.map(({ id }) => id) })
+            onChange={(fieldIds) => {
+              setValues({ ...values, fieldIds })
             }}
           />
+          {workflows.length > 1 && (
+            <Select
+              label={t('typeWorkflow')}
+              disabled={pending}
+              options={workflows.map(({ id, name }) => ({
+                value: id,
+                label: name,
+              }))}
+              value={values.workflowId}
+              onValueChange={(workflowId) => {
+                setValues({ ...values, workflowId })
+              }}
+            />
+          )}
           <Switch
             label={t('typeOffered')}
             description={t('typeOfferedDetail')}

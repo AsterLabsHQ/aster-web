@@ -48,6 +48,25 @@ export const leadTo = (
     .map((to) => ({ from, to })),
 ]
 
+export const keyOfMove = ({ from, to }: Move) => from + '>' + to
+
+export const isLimited = ({ roleIds }: Move) => roleIds !== undefined
+
+// Leaves exactly these moves to some people. Who they are comes next.
+export const limit = (moves: Moves, keys: readonly string[]): Moves =>
+  moves.map((move) => {
+    const { roleIds, ...open } = move
+    if (!keys.includes(keyOfMove(move))) return open
+    return roleIds ? move : { ...move, roleIds: [] }
+  })
+
+export const letRoles = (
+  moves: Moves,
+  key: string,
+  roleIds: readonly string[],
+): Moves =>
+  moves.map((move) => (keyOfMove(move) === key ? { ...move, roleIds } : move))
+
 // The statuses that no item can get to. The server refuses to publish them.
 export function unreachable<One extends Pick<Status, 'id'>>(
   statuses: readonly One[],

@@ -34,6 +34,8 @@ export type Variables = {
   flowWayReview: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }
+  limitWho: { from: string; to: string }
+  moveName: { from: string; to: string }
   relationMost: { one: string; others: string }
   limitMost: { count: number }
   relationPreview: { from: string; name: string; to: string; reverse: string }

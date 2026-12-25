@@ -331,5 +331,11 @@
   "flowRuleElse": "When no condition holds",
   "flowRuleReview": "After certain conclusions of the review",
   "flowLost": "The field or the value that decides about the way to “{{name}}” is gone. Choose again.",
-  "flowWayLost": "{{name}} (its condition is gone)"
+  "flowWayLost": "{{name}} (its condition is gone)",
+  "typeWorkflow": "Workflow of new items",
+  "limits": "Moves for some people only",
+  "limitsNone": "Everybody who can change an item can move it",
+  "limitWho": "Who can move an item from “{{from}}” to “{{to}}”",
+  "limitWhoMissing": "Choose a role, or take the move off the list above",
+  "moveName": "{{from}} → {{to}}"
 }

@@ -5,6 +5,7 @@ import {
   putRole,
   typesWith,
 } from '../../domains/project-settings/src/roles/edit'
+import { fittingRoles } from '../../domains/project-settings/src/roles/fitting'
 import { roleOf, valuesOf } from '../../domains/project-settings/src/roles/form'
 
 const owner: Role = { id: 'owner', key: 'owner', name: 'Owner' }
@@ -88,4 +89,16 @@ it('never opens a field to everybody because a role goes', () => {
   expect(dropRole(definition, 'owner').types[0]?.fieldBindings).toEqual(
     definition.types[0]?.fieldBindings,
   )
+})
+
+it('offers the roles that every type has', () => {
+  const ids = (typeIds: string[], chosen: string[] = []) =>
+    fittingRoles(
+      definition,
+      definition.types.filter(({ id }) => typeIds.includes(id)),
+      chosen,
+    ).map(({ id }) => id)
+  expect(ids(['story', 'bug'])).toEqual(['owner'])
+  expect(ids(['story', 'bug'], ['tester'])).toEqual(['owner', 'tester'])
+  expect(ids([])).toEqual(['owner', 'tester'])
 })
