@@ -88,11 +88,13 @@ export function useFormChoices(longName = false) {
 }
 
 // A popup keeps its focus guards until it has faded out, and the accessibility check would report them.
-export async function popupGone(canvas: {
-  queryByRole: (role: string) => unknown
-}) {
+export async function popupGone(
+  canvas: {
+    queryByRole: (role: string) => unknown
+  },
+  roles: readonly string[] = ['dialog', 'listbox', 'menu'],
+) {
   await waitFor(async () => {
-    await expect(canvas.queryByRole('dialog')).toBeNull()
-    await expect(canvas.queryByRole('listbox')).toBeNull()
+    for (const role of roles) await expect(canvas.queryByRole(role)).toBeNull()
   })
 }
