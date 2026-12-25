@@ -157,7 +157,7 @@ const loaders = new Map([
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
   [
-    'domains/work-items/src/lazy-views.ts',
+    'domains/work-items/src/view-list.tsx',
     ['./views/table-view', './views/gantt-view', './views/board-view'],
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],

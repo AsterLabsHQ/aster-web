@@ -14,7 +14,7 @@ export type ChartLook = {
 
 export type ViewContext = Omit<
   WorkItemsSource,
-  'view' | 'onViewChange' | 'busy' | 'board' | 'detail' | 'onOpen' | 'onChange'
+  'view' | 'onViewChange' | 'busy' | 'detail' | 'onOpen' | 'onChange'
 > & {
   readonly saves: Saves
   readonly opened: string | undefined

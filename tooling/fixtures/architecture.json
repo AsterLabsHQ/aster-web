@@ -672,7 +672,7 @@
       "^<section onBlur={()=>{}}/>"
     ]
   },
-  "domains/work-items/src/lazy-views.ts": {
+  "domains/work-items/src/view-list.tsx": {
     "ARCH-LOADER import(\"./views/board-view\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./views/board-view\"": [
       "^import {A} from \"./views/board-view\"",
@@ -695,7 +695,7 @@
     "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import {A} from \"./work\""
   },
   "domains/work-items/src/page.tsx": {
-    "ARCH-LOADER import {TableView} from \"./lazy-views\"": "^import(\"./views/table-view\")"
+    "ARCH-LOADER import {TableView} from \"./view-list\"": "^import(\"./views/table-view\")"
   },
   "domains/work-items/src/views/board-view.tsx": {
     "ARCH-EDGE import {Board} from \"@aster/board\"": [

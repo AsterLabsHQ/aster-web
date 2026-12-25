@@ -13,11 +13,10 @@ import { ViewToolbar } from '@aster/view-query'
 import { useState, type ReactNode } from 'react'
 import { useDateLabels } from './dates'
 import { useViewFields } from './fields/query'
-import { boardView, ganttView, tableView } from './lazy-views'
-import { PartLoader } from './part-loader'
 import type { WorkItemsSource } from './types'
 import type { Saves } from './use-saves'
 import { useViewLabels } from './view-labels'
+import { views } from './view-list'
 import type { ChartLook } from './view-props'
 
 export type ItemViewsProps = {
@@ -33,7 +32,7 @@ export type ItemViewsProps = {
   readonly notice?: ReactNode
 }
 
-// The items of one type as a table, a Gantt chart or a board, with one query for all.
+// The items of one type in each view that fits them, with one query for all.
 export function ItemViews({
   title,
   mark,
@@ -45,14 +44,7 @@ export function ItemViews({
   focusRef,
   notice,
 }: ItemViewsProps) {
-  const { query, schema, today, calendar, board, onCreate } = source
-  const planned = schema.roles.schedule !== undefined
-  const possible = {
-    table: true,
-    gantt: planned,
-    board: board !== undefined,
-  }
-  const view = possible[source.view] ? source.view : 'table'
+  const { query, schema, today, calendar, onCreate } = source
   const t = useMessages()
   const fields = useViewFields(schema)
   const dates = useDateLabels(source.locale)
@@ -72,24 +64,15 @@ export function ItemViews({
       setChart((current) => ({ ...current, ...change }))
     },
   }
-  function content() {
-    if (notice !== undefined) return notice
-    if (view === 'board' && board)
-      return <PartLoader part={boardView} context={{ ...context, board }} />
-    return (
-      <PartLoader
-        key={view}
-        part={view === 'gantt' ? ganttView : tableView}
-        context={context}
-      />
-    )
-  }
+  const offered = views.filter(({ fits }) => fits(context))
+  const shown = offered.find(({ id }) => id === source.view) ?? offered[0]
+  const current = shown?.id ?? source.view
   return (
     <Tabs
-      value={view}
+      value={current}
       onValueChange={(next) => {
-        if (next === 'table' || next === 'gantt' || next === 'board')
-          source.onViewChange(next)
+        const view = offered.find(({ id }) => id === next)
+        if (view) source.onViewChange(view.id)
       }}
     >
       <PageHeader
@@ -98,9 +81,11 @@ export function ItemViews({
         sidebarButton={sidebarButton}
         tabs={
           <TabList label={t('tabsViewList')}>
-            <Tab value="table">{t('tabTable')}</Tab>
-            {planned && <Tab value="gantt">{t('itemsGantt')}</Tab>}
-            {board && <Tab value="board">{t('tabBoard')}</Tab>}
+            {offered.map(({ id, name }) => (
+              <Tab key={id} value={id}>
+                {t(name)}
+              </Tab>
+            ))}
           </TabList>
         }
         actions={
@@ -118,7 +103,7 @@ export function ItemViews({
           )
         }
       />
-      <TabPanel value={view} focusable={false}>
+      <TabPanel value={current} focusable={false}>
         <ViewFrame
           fill
           toolbar={
@@ -146,7 +131,7 @@ export function ItemViews({
             />
           }
         >
-          {content()}
+          {notice ?? shown?.render(context)}
         </ViewFrame>
       </TabPanel>
     </Tabs>

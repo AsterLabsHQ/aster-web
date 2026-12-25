@@ -242,6 +242,7 @@ export type WorkItemDetail = {
     | undefined
 }
 
+// Each one has its entry in `view-list.tsx`.
 export type WorkItemView = 'table' | 'gantt' | 'board'
 
 // Everything that the page shows and changes. The caller owns the data.
