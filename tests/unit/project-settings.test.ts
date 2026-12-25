@@ -38,6 +38,7 @@ const plain = { key: 'type', roleIds: [], workflowIds: [] }
 const goal = field('goal')
 const size = field('size', { kind: 'number' })
 const definition: Definition = {
+  relations: [],
   roles: [],
   workflows: [],
   fields: [goal, size],

@@ -14,6 +14,7 @@ type Named = { readonly name: string }
 export function PartDialog<Values extends Named>({
   dialog,
   addTitle,
+  nameLabel,
   values,
   onChange,
   invalid = false,
@@ -24,6 +25,8 @@ export function PartDialog<Values extends Named>({
   readonly dialog: PartDialogProps<Named>
   // Of the dialog that makes a new part.
   readonly addTitle: string
+  // Where "Name" does not say enough.
+  readonly nameLabel?: string
   readonly values: Values
   readonly onChange: (values: Values) => void
   // Something besides the name still has to change.
@@ -51,7 +54,7 @@ export function PartDialog<Values extends Named>({
       {(form) => (
         <>
           <Input
-            label={t('fieldName')}
+            label={nameLabel ?? t('fieldName')}
             value={values.name}
             onChange={(name) => {
               onChange({ ...values, name })

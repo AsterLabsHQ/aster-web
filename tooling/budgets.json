@@ -167,6 +167,14 @@
         "packages/ui": ["@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/relations/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 13,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 15,

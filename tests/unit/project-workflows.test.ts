@@ -50,6 +50,7 @@ const type = (id: string, workflowIds: string[], first?: string) => ({
   ...(first !== undefined && { defaultWorkflowId: first }),
 })
 const definition: Definition = {
+  relations: [],
   fields: [],
   forms: [],
   roles: [],

@@ -78,6 +78,7 @@ const storyForm = {
   hint: 'Keep it short',
 } satisfies Form & { hint: string }
 const definition: Definition = {
+  relations: [],
   fields: [
     field('goal', 'text'),
     field('urgent', 'boolean'),

@@ -49,6 +49,7 @@ it('names the types that people cannot find', () => {
     ...(disabled && { disabled }),
   })
   const definition: Definition = {
+    relations: [],
     fields: [],
     forms: [],
     roles: [],

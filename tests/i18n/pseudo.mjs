@@ -550,6 +550,7 @@ try {
         types: [],
         fields: [],
         roles: [],
+        relations: [],
         workflows: [],
         forms: [],
       },
@@ -602,6 +603,7 @@ try {
         roles: [
           { id: 'owner', key: 'owner', name: mark('brand'), multiple: true },
         ],
+        relations: [],
         forms: [],
       },
     },
@@ -1127,6 +1129,17 @@ try {
       .getByRole('button', { name: mark('pageGroupAdd'), exact: true })
       .click()
     await check('edit the page of an item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=relations')
+    await page
+      .getByRole('button', { name: mark('relationNew'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('new relation')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=versions')

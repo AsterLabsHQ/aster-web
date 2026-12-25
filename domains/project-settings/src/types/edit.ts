@@ -32,11 +32,16 @@ export function putType(
   }, typed)
 }
 
-// Its forms go too: they are the pages of its items. Its fields stay for other types.
+// Its forms go too: they are the pages of its items. So do its relations, which would
+// otherwise lead nowhere. Its fields stay for other types.
 export function dropType(definition: Definition, typeId: string): Definition {
   return {
     ...definition,
     types: definition.types.filter(({ id }) => id !== typeId),
     forms: definition.forms.filter((form) => form.typeId !== typeId),
+    relations: definition.relations.filter(
+      ({ sourceTypeId, targetTypeId }) =>
+        sourceTypeId !== typeId && targetTypeId !== typeId,
+    ),
   }
 }

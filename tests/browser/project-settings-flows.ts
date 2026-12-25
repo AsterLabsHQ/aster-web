@@ -345,6 +345,65 @@ async function workflows(page: Page) {
   expect(state.draft.types[0]).toMatchObject({ workflowIds: [] })
 }
 
+async function relations(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await page.getByRole('tab', { name: 'Relations' }).click()
+  await expect(page.getByText('No relations yet')).toBeVisible()
+
+  await button(page, 'New relation').click()
+  const dialog = page.getByRole('dialog', { name: 'New relation' })
+  const name = dialog.getByRole('textbox', { name: 'of the first type' })
+  const reverse = dialog.getByRole('textbox', { name: 'of the second type' })
+  await name.fill('Tasks')
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByText('Choose a type', { exact: true })).toHaveCount(
+    4,
+  )
+  await choose(page, 'First type', 'Story')
+  // The list of the first field takes a moment to go.
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Second type', 'Task')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await reverse.fill('Story of the task')
+  await expect(dialog).toContainText(
+    '“Story” shows “Tasks”, and “Task” shows “Story of the task”.',
+  )
+  await choose(page, 'How many of “Story” one “Task” can have', '1 at most')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New relation')).toBeFocused()
+  const line = row(page, 'Tasks', 'Relations')
+  await expect(line).toContainText('Link · New')
+  await expect(line).toContainText('Story to Task')
+  const [made] = state.draft.relations
+  expect(made).toEqual({
+    id: made?.id,
+    name: 'Tasks',
+    reverseName: 'Story of the task',
+    sourceTypeId: 'story',
+    targetTypeId: 'task',
+    targetMax: 1,
+  })
+
+  // A parent has any number of children, and a child has one parent.
+  await button(page, 'Edit “Tasks”').click()
+  await page.getByRole('switch', { name: 'Parent and children' }).click()
+  await expect(page.getByRole('combobox', { name: 'How many' })).toHaveCount(0)
+  await button(page.getByRole('dialog'), 'Save').click()
+  await expect(line).toContainText('Parent and children')
+  expect(state.draft.relations).toEqual([{ ...made, hierarchy: true }])
+
+  // A relation without one of its types would lead nowhere.
+  await page.getByRole('tab', { name: 'Types' }).click()
+  await button(page, 'More for “Task”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('its relations go')
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(row(page, 'Task', 'Types')).toHaveCount(0)
+  expect(state.draft.relations).toEqual([])
+}
+
 async function roles(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -555,6 +614,7 @@ export const projectSettingsFlows = [
     workflows,
   ],
   ['an administrator adds a role and removes another', 'admin', roles],
+  ['an administrator says how items belong together', 'admin', relations],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['an administrator arranges the page of an item', 'admin', itemPage],
