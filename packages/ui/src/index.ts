@@ -238,9 +238,9 @@ export {
 export {
   TimelineBarPart,
   TimelineOldBar,
-  type TimelineBarTier,
   type TimelineClusterOverlay,
 } from './timeline-bar'
+export type { TimelineBarTier } from './timeline-bar-face'
 export { TimelineEmptyPart } from './timeline-empty'
 export {
   useTimelineCard,
