@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": ".types",
+    "rootDir": "."
+  },
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    {
+      "path": "../../packages/grid"
+    },
+    {
+      "path": "../../packages/tokens"
+    },
+    {
+      "path": "../../packages/ui"
+    }
+  ]
+}

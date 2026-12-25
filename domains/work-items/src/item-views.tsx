@@ -10,14 +10,14 @@ import {
   type useListFocus,
 } from '@aster/ui'
 import { ViewToolbar } from '@aster/view-query'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useDateLabels } from './dates'
 import { useViewFields } from './fields/query'
 import type { WorkItemsSource } from './types'
 import type { Saves } from './use-saves'
 import { useViewLabels } from './view-labels'
 import { views } from './view-list'
-import type { ChartLook } from './view-props'
+import { useLooks } from './view-looks'
 
 export type ItemViewsProps = {
   readonly title: string
@@ -48,21 +48,14 @@ export function ItemViews({
   const t = useMessages()
   const fields = useViewFields(schema)
   const dates = useDateLabels(source.locale)
-  const [chart, setChart] = useState<ChartLook>({
-    scale: 'day',
-    period: undefined,
-    barColor: 'type',
-  })
+  const looks = useLooks(today)
   const context = {
     ...source,
     saves,
     opened,
     onOpen,
     focusRef,
-    chart,
-    onChartChange: (change: Partial<ChartLook>) => {
-      setChart((current) => ({ ...current, ...change }))
-    },
+    looks,
   }
   const offered = views.filter(({ fits }) => fits(context))
   const shown = offered.find(({ id }) => id === source.view) ?? offered[0]

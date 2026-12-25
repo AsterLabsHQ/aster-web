@@ -1,12 +1,12 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { assertEditLabels } from '../../packages/grid/src/edit-labels'
 import {
-  assertEditLabels,
   idleEditSession,
-  reduceEditSession,
   type EditEvent,
   type EditSession,
   type GridEditSnapshot,
-} from '../../packages/grid/src/editing'
+} from '../../packages/grid/src/edit-session'
+import { reduceEditSession } from '../../packages/grid/src/editing'
 import type {
   GridColumn,
   GridDateRangeValue,

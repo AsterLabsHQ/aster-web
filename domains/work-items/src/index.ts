@@ -24,9 +24,11 @@ export { useReorderLabels } from './reorder-labels'
 export { usePickerLabels } from './picker-labels'
 export { useComposerLabels } from './composer-labels'
 export { useDateLabels } from './dates'
+export { useCalendarLabels } from './calendar-labels'
 export type {
   WorkItem,
   WorkItemBoard,
+  WorkItemStart,
   WorkItemChange,
   WorkItemComment,
   WorkItemDetail,

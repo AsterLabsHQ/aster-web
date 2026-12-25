@@ -3,7 +3,7 @@ import type { ComponentType, ReactElement } from 'react'
 import { createPart } from './part'
 import { PartLoader } from './part-loader'
 import type { WorkItemView } from './types'
-import type { BoardContext, ViewContext } from './view-props'
+import type { BoardContext, DaysContext, ViewContext } from './view-props'
 
 type View<Id extends WorkItemView = WorkItemView> = {
   readonly id: Id
@@ -53,6 +53,15 @@ const all: { readonly [Id in WorkItemView]: View<Id> } = {
     ({ board, ...context }): BoardContext | undefined =>
       board && { ...context, board },
     () => import('./views/board-view'),
+  ),
+  calendar: view(
+    'calendar',
+    'tabCalendar',
+    ({ days, ...context }): DaysContext | undefined =>
+      days && context.schema.roles.schedule !== undefined
+        ? { ...context, days }
+        : undefined,
+    () => import('./views/calendar-view'),
   ),
 }
 

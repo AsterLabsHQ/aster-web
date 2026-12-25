@@ -14,6 +14,9 @@
       "path": "../packages/board"
     },
     {
+      "path": "../packages/calendar"
+    },
+    {
       "path": "../packages/node-flow"
     },
     {

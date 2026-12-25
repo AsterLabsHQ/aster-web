@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
-import { cellKey, diffCommitErrors } from './editing'
+import { cellKey, diffCommitErrors } from './cell-errors'
 import type { GridCellStatus, GridCommit } from './types'
 import type { GridView, SurfaceProps } from './use-grid'
 

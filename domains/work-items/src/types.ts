@@ -242,8 +242,20 @@ export type WorkItemDetail = {
     | undefined
 }
 
+// The answered items of the days that a person looks at. The caller loads them when the days change.
+export type WorkItemDays = {
+  readonly items: readonly WorkItem[]
+  readonly loading: boolean
+  readonly onRangeChange: (first: CalendarDate, last: CalendarDate) => void
+}
+
+// What a new item gets from the place where a person asked for it.
+export type WorkItemStart = Partial<BoardList> & {
+  readonly day?: CalendarDate | undefined
+}
+
 // Each one has its entry in `view-list.tsx`.
-export type WorkItemView = 'table' | 'gantt' | 'board'
+export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
 
 // Everything that the page shows and changes. The caller owns the data.
 // The server took some of the changes before it refused the next ones.
@@ -267,6 +279,8 @@ export type WorkItemsSource = {
   readonly rows: WorkItemRows
   // Without it there is no board to show.
   readonly board?: WorkItemBoard | undefined
+  // Without it there is no calendar to show.
+  readonly days?: WorkItemDays | undefined
   // Resolves to the reason when the server refuses. The caller restores the old values.
   readonly onChange: (
     changes: readonly WorkItemChange[],
@@ -280,10 +294,7 @@ export type WorkItemsSource = {
     | undefined
   // `opener` gets the focus back afterwards.
   readonly onCreate?:
-    | ((
-        list: Partial<BoardList>,
-        opener?: FormDialogProps['returnFocus'],
-      ) => void)
+    | ((start: WorkItemStart, opener?: FormDialogProps['returnFocus']) => void)
     | undefined
   readonly detail?: WorkItemDetail | undefined
   readonly onOpen: (id: string | undefined) => void

@@ -8,7 +8,7 @@ import {
   type Bounds,
 } from './bulk'
 import type { copyCells } from './clipboard'
-import type { GridEditSnapshot } from './editing'
+import type { GridEditSnapshot } from './edit-session'
 import { historyKey } from './history'
 import type { Cell } from './navigation'
 import { planPaste, resolvePeople, type ClipboardInput } from './paste'

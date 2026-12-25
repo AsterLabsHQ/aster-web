@@ -421,8 +421,7 @@ function boardAttribute(opening, attr, { parent, direct }) {
   if (event !== 'onContextMenu' && event !== 'onPointerLeave') return false
   const frame = component(opening, parent, 'BoardFrame')
   const owner =
-    frame ??
-    (event === 'onContextMenu' && component(opening, parent, 'Card', 'Program'))
+    frame ?? (event === 'onContextMenu' && component(opening, parent, 'Card'))
   return (
     !!owner &&
     opening.attributes.some(
@@ -1254,11 +1253,14 @@ export function capabilities(source, owner, receivers) {
       }
       const board =
         ui &&
-        file === 'packages/ui/src/board-parts.tsx' &&
+        [
+          'packages/ui/src/board-frame.tsx',
+          'packages/ui/src/board-card.tsx',
+          'packages/ui/src/board-window.tsx',
+        ].includes(file) &&
         tag === 'div' &&
         n.name.name === tag
-      const listPart =
-        board && component(n, bindings.parent, 'WindowPart', 'Program')
+      const listPart = board && component(n, bindings.parent, 'WindowPart')
       if (external) return
       for (const attr of n.attributes) {
         if (listPart && listProps.has(attr.name?.name)) {

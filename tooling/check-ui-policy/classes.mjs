@@ -8,37 +8,33 @@ import {
   utilityRule,
 } from './values.mjs'
 
-const dataSurfaceChrome = new Map([
-  ['packages/ui/src/board-parts.tsx', new Set(['MoveMenu'])],
-  [
-    'packages/ui/src/grid-parts.tsx',
-    new Set(['GridToggle', 'GridHeaderLabel']),
-  ],
+// Nothing moves in the parts of the table, the board, the chart and the calendar, except in these.
+const dataSurface =
+  /^packages\/ui\/src\/(?:board|calendar|grid|timeline)-[a-z-]+\.tsx$/
+const dataSurfaceMotion = new Map([
+  ['packages/ui/src/board-move-menu.tsx', new Set(['MoveMenu'])],
+  ['packages/ui/src/board-return.tsx', new Set(['BoardReturn'])],
+  ['packages/ui/src/grid-controls.tsx', new Set(['GridToggle'])],
   ['packages/ui/src/grid-editor.tsx', new Set(['GridTextMessagePopup'])],
-  ['packages/ui/src/timeline-axis.tsx', new Set()],
-  ['packages/ui/src/timeline-bar.tsx', new Set()],
+  ['packages/ui/src/grid-labels.tsx', new Set(['GridHeaderLabel'])],
+  ['packages/ui/src/grid-picker.tsx', new Set(['GridPicker'])],
   [
     'packages/ui/src/timeline-card.tsx',
     new Set(['TimelineCardPopup', 'TimelineDisclosurePopup']),
   ],
-  ['packages/ui/src/timeline-empty.tsx', new Set()],
-  ['packages/ui/src/timeline-frame.tsx', new Set()],
-  ['packages/ui/src/timeline-lanes.tsx', new Set()],
-  ['packages/ui/src/timeline-pane.tsx', new Set()],
-  ['packages/ui/src/timeline-rows.tsx', new Set()],
-  ['packages/ui/src/timeline-schedule-strip.tsx', new Set()],
+  ['packages/ui/src/timeline-links.tsx', new Set(['DependencyPath'])],
 ])
 
 export function isDataSurfaceBanned(file, node, parentOf) {
-  const exempt = dataSurfaceChrome.get(file)
-  if (!exempt) return false
+  if (!dataSurface.test(file)) return false
+  const exempt = dataSurfaceMotion.get(file)
   for (let cur = node; cur; cur = parentOf(cur)) {
     const p = parentOf(cur)
     if (
       cur.type === 'FunctionDeclaration' &&
       (p?.type === 'Program' || p?.type === 'ExportNamedDeclaration') &&
       cur.id?.name &&
-      exempt.has(cur.id.name)
+      exempt?.has(cur.id.name)
     )
       return false
   }
@@ -156,7 +152,7 @@ export function classes(
         'select',
         'search-select',
         'search-field',
-        'date-range-picker',
+        'date-range-field',
       ],
     ],
     [
@@ -168,7 +164,7 @@ export function classes(
         'select',
         'search-select',
         'popover',
-        'board-parts',
+        'board-move-menu',
         'composer-parts',
         'space-switcher',
       ],
@@ -319,8 +315,9 @@ export function classes(
     )
   }
   function forbiddenFade(attr) {
+    const column = file === 'packages/ui/src/board-column.tsx'
     if (
-      file !== 'packages/ui/src/board-parts.tsx' ||
+      (!column && file !== 'packages/ui/src/board-lane.tsx') ||
       attr.type !== 'JSXAttribute'
     )
       return false
@@ -333,7 +330,7 @@ export function classes(
       owner = parentOf(owner)
     if (!owner || parentOf(owner).type !== 'ExportNamedDeclaration')
       return false
-    if (owner.id?.name === 'BoardColumnFrame') return true
+    if (column) return owner.id?.name === 'BoardColumnFrame'
     if (tag.name.name !== 'div') return false
     const marker =
       owner.id?.name === 'BoardLaneFrame'
@@ -486,7 +483,9 @@ export function classes(
       )
     if (
       file === 'packages/ui/src/activity-feed.tsx' ||
-      file === 'packages/ui/src/board-parts.tsx' ||
+      file === 'packages/ui/src/board-card.tsx' ||
+      file === 'packages/ui/src/board-column.tsx' ||
+      file === 'packages/ui/src/board-lane.tsx' ||
       file === 'packages/ui/src/breadcrumb.tsx' ||
       file === 'packages/ui/src/field.tsx' ||
       file === 'packages/ui/src/page-header.tsx'

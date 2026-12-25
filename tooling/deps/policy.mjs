@@ -12,7 +12,12 @@ const ui = [
 ]
 const foundations = ['@aster/platform', '@aster/fields', '@aster/view-model']
 const model = ['@aster/fields', '@aster/view-model', 'zod/mini']
-const render = ['@aster/grid', '@aster/timeline', '@aster/board']
+const render = [
+  '@aster/grid',
+  '@aster/timeline',
+  '@aster/board',
+  '@aster/calendar',
+]
 const renderer = [
   'react',
   '@aster/ui',
@@ -123,6 +128,7 @@ const matrix = {
     '@aster/tokens',
     '@aster/grid',
   ],
+  calendar: ['react', '@aster/ui', '@aster/tokens', '@aster/grid'],
   'plugin-sdk': ['zod/mini'],
   model,
   worker: model,
@@ -158,7 +164,12 @@ const loaders = new Map([
   ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
   [
     'domains/work-items/src/view-list.tsx',
-    ['./views/table-view', './views/gantt-view', './views/board-view'],
+    [
+      './views/table-view',
+      './views/gantt-view',
+      './views/board-view',
+      './views/calendar-view',
+    ],
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
   [
@@ -188,7 +199,7 @@ const exceptions = {
 const testInput =
   /(?:^|\/)(?:tests?|__tests__|fixtures|tooling|apps\/storybook)(?:\/|$)|\.(?:test|spec|stories)(?:\.|$)/
 const heavy =
-  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline|board)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
+  /(?:^@aster\/(?:ui\/(?:date|tree)|grid|timeline|board|calendar)|^(?:echarts|elkjs|yjs|hls.js|konva|@tiptap|@xyflow|@fullcalendar)(?:\/|$))/
 
 function layer(file) {
   const [area, name] = file.split('/')

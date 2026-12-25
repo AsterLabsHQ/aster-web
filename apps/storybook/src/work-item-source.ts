@@ -11,7 +11,9 @@ import type {
   WorkItemField,
   WorkItemSchema,
   WorkItemsSource,
+  WorkItemStart,
   WorkItemType,
+  WorkItemValue,
   WorkItemView,
 } from '@aster/work-items'
 import { useEffect, useMemo, useState } from 'react'
@@ -354,8 +356,9 @@ export function useWorkItemSource(
       settle('accepted')
     })
   }
-  function onCreate(list: Partial<BoardList>) {
+  function onCreate({ day, ...list }: WorkItemStart) {
     const id = String(1001 + items.length)
+    const { schedule } = schema.roles
     const blank: WorkItem = {
       id,
       key: t('gridRecord', { id }),
@@ -364,18 +367,22 @@ export function useWorkItemSource(
       status: 'planned',
       // A required field starts with its last option, or with this person.
       values: new Map(
-        schema.fields.flatMap(({ id, type, required }) => {
-          if (required !== true) return []
-          const first =
-            type.kind === 'options'
-              ? type.options.at(-1)?.id
-              : type.kind === 'person'
-                ? schema.people.me
-                : undefined
-          return first === undefined
-            ? []
-            : [[id, { kind: 'ids', ids: [first] }]]
-        }),
+        schema.fields.flatMap(
+          ({ id, type, required }): [string, WorkItemValue][] => {
+            if (day && id === schedule)
+              return [[id, { kind: 'dates', start: day, end: day }]]
+            if (required !== true) return []
+            const first =
+              type.kind === 'options'
+                ? type.options.at(-1)?.id
+                : type.kind === 'person'
+                  ? schema.people.me
+                  : undefined
+            return first === undefined
+              ? []
+              : [[id, { kind: 'ids', ids: [first] }]]
+          },
+        ),
       ),
     }
     // It gets the values of the column and the lane that it starts in.
@@ -560,6 +567,13 @@ export function useWorkItemSource(
           signal,
         ),
       onMove,
+    },
+    days: {
+      items: result.ordered.flatMap((row) =>
+        row.kind === 'item' ? (byId.get(row.id) ?? []) : [],
+      ),
+      loading: query !== answer.query,
+      onRangeChange: () => undefined,
     },
     onChange,
     onBulkChange,

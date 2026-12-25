@@ -20,7 +20,7 @@ import {
   idleEditSession,
   type EditSession,
   type EditTransition,
-} from './editing'
+} from './edit-session'
 import { setGridX } from './geometry'
 import { useMountedRows } from './mounted-rows'
 import { overscan, windowRange } from './navigation'

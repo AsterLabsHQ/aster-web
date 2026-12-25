@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 164,
+      "jsKiB": 165,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -134,7 +134,7 @@
       }
     },
     "src/audit.tsx": {
-      "jsKiB": 60,
+      "jsKiB": 61,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
@@ -187,7 +187,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 161,
+      "jsKiB": 162,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -259,6 +259,17 @@
       "jsKiB": 118,
       "owners": ["domains/work-items", "packages/board", "packages/grid"],
       "heavy": ["packages/board", "packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/fieldset", "@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      }
+    },
+    "../../domains/work-items/src/views/calendar-view.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 118,
+      "owners": ["domains/work-items", "packages/calendar", "packages/grid"],
+      "heavy": ["packages/calendar", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
       "entries": {
         "packages/ui": ["@base-ui/react/fieldset", "@base-ui/react/toolbar"],

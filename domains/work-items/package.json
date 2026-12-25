@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@aster/board": "workspace:*",
+    "@aster/calendar": "workspace:*",
     "@aster/editor": "workspace:*",
     "@aster/grid": "workspace:*",
     "@aster/i18n": "workspace:*",

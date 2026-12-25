@@ -11,6 +11,7 @@ Aster Web is one client-side application built from reviewed first-party package
 | packages/grid, packages/timeline  | Reserved virtualized renderers                                                                                                                                               | UI, tokens, React and TanStack Virtual. Grid uses Table. Timeline may compose grid.                                    |
 | packages/node-flow                | Layout and selection for one item in the [workflow graph](node-flow.md)                                                                                                      | UI, tokens and React                                                                                                   |
 | packages/board                    | The virtualized board of cards in columns. See [the board](board.md).                                                                                                        | Grid (selection and windows), UI, tokens and React                                                                     |
+| packages/calendar                 | Work items on the days of a month or a week. See [the calendar](calendar.md).                                                                                                |
 | packages/view-query               | The model of a view's filter, sort and groups, and the toolbar that edits it                                                                                                 | UI and React                                                                                                           |
 | packages/markdown                 | Reads, writes and shows the Markdown of comments. See [the contract](markdown.md).                                                                                           | UI, React, and the `mdast` and `micromark` libraries, which nothing else may import                                    |
 | packages/editor                   | The [composer](editor.md) for comments. Its entry is small and loads the editor when it is shown.                                                                            | UI, markdown, React and Tiptap, which nothing else may import                                                          |
@@ -50,6 +51,7 @@ The shell knows every page, menu entry and tab from one list each. Extend the li
 - **A page** takes one prop, `place`: what its address names, such as `{ spaceId, projectId }`. Its type comes from the address. It takes the calls, the links and the member from `useFrame()`. Another address starts the page anew.
 - **A domain** never names a page of another domain. When it leads to one, the shell passes the link.
 - `frame.tsx` only puts the parts around the page together. Nothing about a single page belongs there.
+- **A file** has one concern and at most 800 lines of code, which `pnpm run lint` checks for all but generated files. Split a longer one by what its parts do: state in a hook, the drawing in components, and calculations in plain functions.
 
 ## Reads, writes and identity
 

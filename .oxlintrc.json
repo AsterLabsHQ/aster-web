@@ -174,8 +174,29 @@
       }
     },
     {
+      "files": [
+        "apps/web/src/**",
+        "domains/*/src/**",
+        "packages/*/src/**",
+        "tests/lint/check-*/**"
+      ],
+      "rules": {
+        "eslint/max-lines": [
+          "error",
+          { "max": 800, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    },
+    {
+      "files": ["packages/tokens/src/reference.ts"],
+      "rules": { "eslint/max-lines": "off" }
+    },
+    {
       "files": ["packages/transport/src/contract.ts"],
-      "rules": { "typescript/no-redundant-type-constituents": "off" }
+      "rules": {
+        "eslint/max-lines": "off",
+        "typescript/no-redundant-type-constituents": "off"
+      }
     }
   ]
 }
