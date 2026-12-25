@@ -413,6 +413,55 @@ it('sends the schedule of a task as a whole', () => {
   })
 })
 
+it('shows the people of each role and sends all of them', () => {
+  const roles = {
+    ...detail,
+    canAssignRoles: true,
+    record: {
+      ...detail.record,
+      roleDefinitions: [
+        { id: 'lead', name: 'Lead' },
+        { id: 'tester', name: 'Tester', multiple: true },
+      ],
+      roleAssignments: { lead: ['maya'] },
+    },
+  }
+  const field = (one: RecordDetail, name: string) =>
+    describeRecord(one, story, names, false).fields.find(
+      (shown) => shown.name === name,
+    )
+  expect(field(roles, 'Tester')).toMatchObject({
+    type: { kind: 'person', multiple: true },
+    readOnly: false,
+  })
+  // Only an administrator of the project decides that.
+  expect(field({ ...roles, canAssignRoles: false }, 'Lead')).toMatchObject({
+    type: { kind: 'person', multiple: false },
+    readOnly: true,
+  })
+  const { item } = describeRecord(roles, story, names, false)
+  expect(item.values.get('role/lead')).toEqual({ kind: 'ids', ids: ['maya'] })
+  const sent = (id: string, value: WorkItemValue | undefined) =>
+    toRecordChange(roles, story, one(id, value))
+  expect(sent('role/tester', { kind: 'ids', ids: ['liam'] })).toEqual({
+    roleAssignments: { lead: ['maya'], tester: ['liam'] },
+  })
+  expect(sent('role/lead', undefined)).toEqual({ roleAssignments: {} })
+  expect(sent('field/goal', text('Fast'))).toEqual({
+    values: { goal: 'Fast' },
+  })
+  const event = {
+    id: 'e',
+    type: 'work_item.roles_changed',
+    occurredAt: '2026-12-01T09:00:00Z',
+    actor: { id: 'maya', name: 'Maya Patel' },
+    data: { roleIds: ['tester', 'gone'] },
+  }
+  expect(stepsOf(event, roles, story)).toEqual([
+    { name: { field: 'Tester' }, icon: 'User' },
+  ])
+})
+
 it('shows a change before the server answers', () => {
   const { item } = describeRecord(detail, story, names, false)
   const next = applyPatch(item, {

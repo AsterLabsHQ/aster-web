@@ -18,6 +18,7 @@ import type {
   RecordSnapshot,
   RecordType,
 } from './api'
+import { assignmentsAfter, roleField, roleValues } from './roles'
 
 export type RecordItem = Omit<WorkItem, 'type'>
 
@@ -307,7 +308,7 @@ function statusesOf(
 
 // How the page shows a record: its fields, its values and its statuses.
 export function describeRecord(
-  { record, fields }: RecordDetail,
+  { record, fields, canAssignRoles }: RecordDetail,
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
@@ -318,6 +319,11 @@ export function describeRecord(
   if (type.isTask)
     for (const [id, value] of taskValues(record))
       if (value) values.set(id, value)
+  const { roleDefinitions: roles = [], roleAssignments } = record
+  for (const role of roles)
+    shown.push(roleField(role, { readOnly: readOnly || !canAssignRoles }))
+  for (const [id, value] of roleValues(roles, roleAssignments))
+    values.set(id, value)
   for (const field of fields) {
     const described = describeField(field, type, record)
     if (!described) continue
@@ -419,7 +425,11 @@ export function toRecordChange(
   }: {
     readonly record: Pick<
       RecordSnapshot,
-      'status' | 'schedule' | 'flowTransitions'
+      | 'status'
+      | 'schedule'
+      | 'flowTransitions'
+      | 'roleDefinitions'
+      | 'roleAssignments'
     >
     readonly fields: readonly StepField[]
   },
@@ -448,6 +458,12 @@ export function toRecordChange(
     else change.values = raw
   if (values.has(task.owner))
     change.assigneeIds = [...idsOf({ values }, task.owner)]
+  const people = assignmentsAfter(
+    record.roleDefinitions ?? [],
+    record.roleAssignments,
+    values,
+  )
+  if (people) change.roleAssignments = people
   if (values.has(task.schedule) || values.has(task.estimate)) {
     // The server replaces the schedule as a whole.
     const { startDate, dueDate, estimateMinutes } = record.schedule ?? {}

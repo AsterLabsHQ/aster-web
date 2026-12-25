@@ -50,7 +50,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 165,
+      "jsKiB": 166,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -86,7 +86,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 87,
+      "jsKiB": 88,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [

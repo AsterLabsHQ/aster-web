@@ -386,6 +386,7 @@
   "createMissing": "此类型还需要填写{{fields}}，目前无法在这里填写。",
   "createAnother": "继续新建",
   "createLine": "业务线",
+  "createRoles": "此类型要求指定角色的人员，只有项目管理员可以指定。",
   "createStale": "此类型的字段刚刚有调整，请检查填写的内容后重试。",
   "timelinePeopleColumn": "人员",
   "timelineLaneDetails": "当前人员详情",

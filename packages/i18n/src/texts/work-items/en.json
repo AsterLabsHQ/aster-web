@@ -386,6 +386,7 @@
   "createMissing": "This type also needs {{fields}}, which can’t be entered here yet.",
   "createAnother": "Create another",
   "createLine": "a business line",
+  "createRoles": "This type needs people for its roles, and only project administrators can choose them.",
   "createStale": "The fields of this type were just changed. Check your entries and try again.",
   "timelinePeopleColumn": "Assignee",
   "timelineLaneDetails": "Active assignee details",

@@ -137,14 +137,17 @@ export function NewItemDialog({
       ? [t('createLine')]
       : []),
   ]
+  // Nobody can make this item here, whatever they write.
+  function unfitText() {
+    if (described?.lacksRole === true) return t('createRoles')
+    if (lacking.length === 0) return undefined
+    return t('createMissing', {
+      fields: new Intl.ListFormat(locale).format(lacking),
+    })
+  }
+  const unfit = unfitText()
   const problem =
-    lacking.length > 0
-      ? t('createMissing', {
-          fields: new Intl.ListFormat(locale).format(lacking),
-        })
-      : typeof request === 'object'
-        ? request.refusal
-        : undefined
+    unfit ?? (typeof request === 'object' ? request.refusal : undefined)
   function forgetRefusal() {
     if (typeof request === 'object') setRequest('idle')
   }
@@ -200,7 +203,7 @@ export function NewItemDialog({
         />
       }
       pending={request === 'pending' ? t('createPending') : undefined}
-      blocked={!needed || lacking.length > 0}
+      blocked={!needed || unfit !== undefined}
       error={request === 'pending' ? undefined : problem}
       done={made === undefined ? undefined : t('createDone', { item: made })}
       onSubmit={() => {
