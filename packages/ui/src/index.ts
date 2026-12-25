@@ -96,6 +96,25 @@ export {
 } from './board-data'
 export { BoardReturn } from './board-return'
 export {
+  CalendarBar,
+  type CalendarBarLook,
+  type CalendarBarPart,
+} from './calendar-bar'
+export { CalendarDay } from './calendar-day'
+export { CalendarFrame, CalendarWeek } from './calendar-frame'
+export {
+  CalendarDayList,
+  useCalendarList,
+  type CalendarListItem,
+} from './calendar-list'
+export { dayNames, monthName, weekdayNames } from './calendar-names'
+export {
+  calendarColumns,
+  calendarLines,
+  calendarSpans,
+  type CalendarColumn,
+} from './calendar-places'
+export {
   DetailDrawer,
   DrawerBody,
   type DetailDrawerProps,
@@ -156,7 +175,7 @@ export { TimelineCandidates } from './timeline-candidates'
 export { DateRangePicker } from './date-range-picker'
 export { DateField, DateRangeTrigger } from './date-range-field'
 export type { DateRangeLabels, DateRangePickerProps } from './date-range-types'
-export { parseDateRange } from './calendar-grid'
+export { moveDay, parseDateRange } from './calendar-grid'
 export { RangeControl, type RangeControlProps } from './range-control'
 export { StepSlider, type StepSliderProps } from './step-slider'
 export { GridPicker, GridPickerAnchor } from './grid-picker'

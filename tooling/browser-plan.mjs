@@ -121,6 +121,12 @@ const board = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap((cell) =>
     'swimlanes-narrow',
   ].map((name) => 'board-' + name + '-' + cell),
 )
+const calendar = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['month', 'week', 'narrow', 'list', 'dragging'].map(
+      (name) => 'calendar-' + name + '-' + cell,
+    ),
+)
 const confirmPictures = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
     ['primary', 'destructive', 'failing'].map(
@@ -445,6 +451,16 @@ const smokeProbes = [
     'opened-columns',
   ].map((name) => 'board ' + name + ' @smoke'),
   ...[
+    'moving',
+    'resizing',
+    'giving',
+    'clicking',
+    'locked',
+    'crowded',
+    'creating',
+    'fitting',
+  ].map((name) => 'calendar ' + name + ' @smoke'),
+  ...[
     'calendar',
     'busy',
     'people',
@@ -656,6 +672,7 @@ const baselines = engines.flatMap((engine) => [
   ),
   ...[
     ...board,
+    ...calendar,
     ...confirmPictures,
     ...activity,
     ...markdown,
@@ -716,6 +733,7 @@ function plan(matrix) {
         ...[
           ...probes,
           ...board,
+          ...calendar,
           ...confirmPictures,
           ...activity,
           ...markdown,
@@ -777,6 +795,7 @@ function comparisons(matrix, engine, spec) {
     return []
   if (
     board.includes(spec.title) ||
+    calendar.includes(spec.title) ||
     confirmPictures.includes(spec.title) ||
     activity.includes(spec.title) ||
     markdown.includes(spec.title) ||
@@ -1010,6 +1029,7 @@ export function fixtures() {
                 toast.length +
                 drawer.length +
                 board.length +
+                calendar.length +
                 confirmPictures.length +
                 activity.length +
                 markdown.length +
@@ -1029,6 +1049,7 @@ export function fixtures() {
             toast.length +
             drawer.length +
             board.length +
+            calendar.length +
             confirmPictures.length +
             activity.length +
             markdown.length +

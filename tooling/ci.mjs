@@ -269,6 +269,7 @@ const dependencies = {
     'grid',
     'timeline',
     'board',
+    'calendar',
     'node-flow',
     'view-query',
     'markdown',
@@ -283,6 +284,7 @@ const dependencies = {
     'grid',
     'timeline',
     'board',
+    'calendar',
     'node-flow',
     'view-query',
     'markdown',
@@ -290,6 +292,7 @@ const dependencies = {
   ],
   'node-flow': ['tokens', 'ui'],
   board: ['grid', 'tokens', 'ui'],
+  calendar: ['grid', 'tokens', 'ui'],
   grid: ['tokens', 'ui'],
   'view-query': ['ui'],
   markdown: ['ui'],
@@ -312,6 +315,7 @@ function graph(tasks, root, paths = projects) {
           'grid',
           'timeline',
           'board',
+          'calendar',
           'node-flow',
           'view-query',
           'markdown',
@@ -359,6 +363,7 @@ if (mode === 'test') {
     'grid',
     'timeline',
     'board',
+    'calendar',
     'node-flow',
     'view-query',
     'markdown',
@@ -383,7 +388,7 @@ if (mode === 'test') {
         ),
       )
     }
-    if (owner === 'timeline' || owner === 'board') {
+    if (['timeline', 'board', 'calendar'].includes(owner)) {
       paths.push('packages/' + owner)
       render.push(task(owner, 'ui', 'tokens', 'grid'))
     }

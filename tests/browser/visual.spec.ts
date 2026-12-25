@@ -17,6 +17,7 @@ import { activityFlows, activityPictures, activityPicture } from './activity'
 import { confirmFlows, confirmPictures, confirmPicture } from './confirm-dialog'
 import { agentFlows, agentPictures, agentPicture } from './agent-run'
 import { boardFlows, boardPictures, boardPicture, boardTouch } from './board'
+import { calendarFlows, calendarPictures, calendarPicture } from './calendar'
 import { workflowFlows, workflowPictures, workflowPicture } from './workflow'
 import { appFlows, appPictures, appPicture, shellSheet } from './app-shell'
 import { choiceFlows, choicePictures, choicePicture } from './choice'
@@ -326,6 +327,11 @@ for (const [name, run] of Object.entries(workflowFlows)) {
     await run(page, storybook)
   })
 }
+for (const [name, run] of Object.entries(calendarFlows)) {
+  storyTest('calendar ' + name + ' @smoke', async ({ page, storybook }) => {
+    await run(page, storybook)
+  })
+}
 for (const [name, run] of Object.entries(viewFlows)) {
   storyTest('view ' + name + ' @smoke', async ({ page, storybook }) => {
     await run(page, storybook)
@@ -451,6 +457,7 @@ for (const [theme, density, locale] of [
     })
   }
   registerPictures('board', boardPictures, boardPicture)
+  registerPictures('calendar', calendarPictures, calendarPicture)
   registerPictures('confirm', confirmPictures, confirmPicture)
   registerPictures('activity', activityPictures, activityPicture)
   registerPictures('markdown', markdownPictures, markdownPicture)

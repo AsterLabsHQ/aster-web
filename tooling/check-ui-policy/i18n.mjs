@@ -116,6 +116,31 @@ const privateProps = new Map([
 ])
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
+  ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
+  [
+    'packages/ui/src/calendar-day.tsx',
+    { 'IconFace.icon': ['Plus'], 'IconFace.size': ['xs'] },
+  ],
+  [
+    'packages/ui/src/calendar-frame.tsx',
+    {
+      'IconButton.icon': ['ChevronLeft', 'ChevronRight'],
+      'Button.variant': ['outline'],
+      'Button.size': ['sm'],
+    },
+  ],
+  [
+    'packages/ui/src/calendar-list.tsx',
+    {
+      'PopoverContent.size': ['popover'],
+      'PopoverContent.side': ['bottom'],
+      'PopoverContent.align': ['start'],
+      'TypeIcon.size': ['sm'],
+      'Button.variant': ['ghost'],
+      'Button.size': ['sm'],
+      'Button.icon': ['Plus'],
+    },
+  ],
   [
     'packages/ui/src/range-control.tsx',
     {
