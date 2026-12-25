@@ -453,7 +453,8 @@ it('maps work time refusals and returns null when summary is forbidden', async (
     [409, 'work_time_entry_voided', 'voided'],
     [409, 'idempotency_conflict', 'failed'],
     [409, 'stale_work_time_entry_revision', 'stale'],
-    [409, 'stale_revision', 'stale'],
+    [409, 'record_archived', 'gone'],
+    [409, 'a_new_conflict', 'failed'],
     [400, 'invalid_minutes', 'failed'],
     [500, 'internal', 'failed'],
   ] as const) {
