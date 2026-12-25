@@ -12,7 +12,8 @@ export function declarations(file) {
         .flatMap((f) =>
           ts.getOutputFileNames(config, f, !ts.sys.useCaseSensitiveFileNames),
         )
-        .filter((f) => /\.d\.[cm]?ts$/.test(f))
+        // The words of the app are part of its types.
+        .filter((f) => /\.(d\.[cm]?ts|json)$/.test(f))
     : []
   if (!outputs.length && !config.projectReferences?.length) return
   const program = ts.createProgram({
