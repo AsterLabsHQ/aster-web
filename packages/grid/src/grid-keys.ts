@@ -1,13 +1,9 @@
 import { isNativeComposing } from '@aster/ui'
 import type { KeyboardEvent } from 'react'
 import type { CellCursor } from './cell-cursor'
-import {
-  canStartEditing,
-  isImeKeyEvent,
-  isPrintableEditKey,
-  type EditEvent,
-  type GridEditSnapshot,
-} from './editing'
+import { canStartEditing } from './edit-access'
+import { isImeKeyEvent, isPrintableEditKey } from './edit-keys'
+import type { EditEvent, GridEditSnapshot } from './edit-session'
 import { navigate } from './navigation'
 import { corner, type RangeSource } from './range'
 import type { GridView, SurfaceProps } from './use-grid'

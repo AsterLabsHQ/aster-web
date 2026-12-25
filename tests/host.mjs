@@ -201,7 +201,7 @@ for (const bad of [
   reveal.replace('FlowFrame()', 'FlowFrame(Math:unknown)'),
 ])
   pair(flow, centered, bad)
-const boardParts = 'packages/ui/src/board-parts.tsx'
+const boardParts = 'packages/ui/src/board-frame.tsx'
 inputs.set(
   boardParts,
   'export {}\nfunction titleClipped(element:Element){return element.scrollHeight>element.clientHeight}\n',
@@ -425,6 +425,12 @@ pair(
   'function f(node:HTMLElement, child:HTMLElement){return node.contains(child)}',
   'function f(node:HTMLElement){return ^node.parentNode}',
 )
+for (const name of ['days', 'field', 'presets'])
+  pair(
+    `packages/ui/src/date-range-${name}.tsx`,
+    'function f(node:HTMLElement){node.focus()}',
+    'function f(node:HTMLElement,child:HTMLElement){return ^node.contains(child)}',
+  )
 pair(
   'packages/ui/src/grid-picker.tsx',
   'function f(node:HTMLElement){node.focus()}',

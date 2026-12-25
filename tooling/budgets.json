@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 164,
+      "jsKiB": 165,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -81,7 +81,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 128,
+      "jsKiB": 130,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
@@ -127,7 +127,7 @@
       }
     },
     "src/audit.tsx": {
-      "jsKiB": 60,
+      "jsKiB": 61,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
@@ -176,7 +176,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 161,
+      "jsKiB": 162,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -197,7 +197,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 163,
+      "jsKiB": 165,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],

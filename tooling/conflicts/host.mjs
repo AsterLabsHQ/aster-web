@@ -163,8 +163,11 @@ const grants = {
   'packages/ui/src/composer-parts.tsx':
     'Element.ownerDocument DocumentOrShadowRoot.activeElement Element.scrollIntoView Node.contains HTMLInputElement.value',
   'packages/ui/src/field.tsx': 'HTMLOrSVGElement.focus Element.matches',
+  'packages/ui/src/date-range-days.tsx': 'HTMLOrSVGElement.focus',
+  'packages/ui/src/date-range-field.tsx': 'HTMLOrSVGElement.focus',
   'packages/ui/src/date-range-picker.tsx':
     'Node.contains HTMLOrSVGElement.focus',
+  'packages/ui/src/date-range-presets.tsx': 'HTMLOrSVGElement.focus',
   'packages/ui/src/grid-editor.tsx':
     'HTMLOrSVGElement.focus HTMLInputElement.value',
   [INPUT_FOCUS]:
@@ -587,7 +590,7 @@ function gridMembers(file, source, checker) {
     visit(source)
     return approved
   }
-  if (file === 'packages/ui/src/board-parts.tsx') {
+  if (file === 'packages/ui/src/board-frame.tsx') {
     for (const fn of source.statements) {
       if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'titleClipped')
         continue

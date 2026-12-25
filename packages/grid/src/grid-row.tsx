@@ -28,7 +28,7 @@ import { ariaIndices, type Cell } from './navigation'
 import { RowCheckbox, SelectionHeader } from './selection-controls'
 import type { GridSelection } from './row-selection'
 import { Content } from './content'
-import type { EditEvent } from './editing'
+import type { EditEvent } from './edit-session'
 import {
   setColumnWidth,
   setPinnedStart,
