@@ -86,6 +86,15 @@ function settingsPart() {
   )
 }
 let SettingsRoute = settingsPart()
+function auditPart() {
+  return part(
+    async () => (await import('./audit')).AuditRoute,
+    () => {
+      AuditRoute = auditPart()
+    },
+  )
+}
+let AuditRoute = auditPart()
 function recycleBinPart() {
   return part(
     async () => (await import('./recycle-bin')).RecycleBinRoute,
@@ -131,6 +140,7 @@ const bringPassword = async () =>
 const schedule = '/member/s/$spaceId/schedule'
 const spaceMembers = '/member/s/$spaceId/members'
 const spaceSettings = '/member/s/$spaceId/settings'
+const spaceAudit = '/member/s/$spaceId/audit'
 const projectMembers = '/member/s/$spaceId/p/$projectId/members'
 const inbox = '/member/inbox'
 const directory = '/member/members'
@@ -141,6 +151,7 @@ function useSpecialPage() {
   const ofSpace = useMatch({ from: spaceMembers, shouldThrow: false })
   const ofProject = useMatch({ from: projectMembers, shouldThrow: false })
   const settings = useMatch({ from: spaceSettings, shouldThrow: false })
+  const audit = useMatch({ from: spaceAudit, shouldThrow: false })
   return {
     beside: planning
       ? ('schedule' as const)
@@ -148,7 +159,9 @@ function useSpecialPage() {
         ? ('members' as const)
         : settings
           ? ('settings' as const)
-          : undefined,
+          : audit
+            ? ('audit' as const)
+            : undefined,
     reading: useMatch({ from: inbox, shouldThrow: false }) !== undefined,
     inDirectory:
       useMatch({ from: directory, shouldThrow: false }) !== undefined,
@@ -240,6 +253,13 @@ function useLinks(onFollowed: () => void): Places['links'] & {
       link(
         router.buildLocation({
           to: '/s/$spaceId/settings',
+          params: { spaceId },
+        }),
+      ),
+    audit: (spaceId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/audit',
           params: { spaceId },
         }),
       ),
@@ -757,6 +777,12 @@ export function Page(): ReactNode {
     return (
       <Suspense fallback={<PlaceLoading />}>
         <SettingsRoute places={places} api={api} me={me} spaceId={spaceId} />
+      </Suspense>
+    )
+  if (beside === 'audit')
+    return (
+      <Suspense fallback={<PlaceLoading />}>
+        <AuditRoute places={places} api={api} me={me} spaceId={spaceId} />
       </Suspense>
     )
   if (beside === 'schedule')

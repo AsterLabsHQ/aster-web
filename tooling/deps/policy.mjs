@@ -39,6 +39,7 @@ const matrix = {
     '@aster/inbox',
     '@aster/search',
     '@aster/spaces',
+    '@aster/spaces/audit',
     '@aster/spaces/create',
     '@aster/spaces/members',
     '@aster/spaces/recycle-bin',
@@ -133,6 +134,7 @@ const loaders = new Map([
   [
     'apps/web/src/frame.tsx',
     [
+      './audit',
       './directory',
       './inbox',
       './members',
@@ -217,7 +219,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     if (
       !dynamic &&
       !types &&
-      (/^apps\/web\/src\/(?:create|create-place|directory|frame|inbox|links|members|nodes|password|record|recycle-bin|schedule|search|settings|work|work-time)(?:\.|$)/.test(
+      (/^apps\/web\/src\/(?:audit|create|create-place|directory|frame|inbox|links|members|nodes|password|record|recycle-bin|schedule|search|settings|work|work-time)(?:\.|$)/.test(
         to,
       ) ||
         /^packages\/editor\/src\/composer-editor(?:\.|$)/.test(to) ||

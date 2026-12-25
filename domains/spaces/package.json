@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./audit": "./src/audit/index.ts",
     "./create": "./src/create/index.ts",
     "./members": "./src/members/index.ts",
     "./recycle-bin": "./src/recycle-bin/index.ts",

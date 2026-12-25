@@ -51,14 +51,16 @@ export type SearchSelectProps = {
     overflowText: (hidden: number) => string
     overflowLabel: (hidden: number) => string
   }
-  search?: {
-    readonly local?: Choice | undefined
-    readonly query: string
-    readonly onQueryChange: (query: string) => void
-    readonly phase: 'searching' | 'failed' | 'ready'
-    // Why no other choice can be added.
-    readonly note?: string | undefined
-  }
+  search?:
+    | {
+        readonly local?: Choice | undefined
+        readonly query: string
+        readonly onQueryChange: (query: string) => void
+        readonly phase: 'searching' | 'failed' | 'ready'
+        // Why no other choice can be added.
+        readonly note?: string | undefined
+      }
+    | undefined
   allowClear?: boolean
 } & (
   | {

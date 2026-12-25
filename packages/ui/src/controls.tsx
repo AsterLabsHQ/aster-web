@@ -265,6 +265,7 @@ export function RowActionButton({
   label,
   ariaLabel,
   description,
+  expanded,
   busy,
   onFocus,
   onBlur,
@@ -274,6 +275,7 @@ export function RowActionButton({
   readonly label: string
   readonly ariaLabel?: string | undefined
   readonly description?: string | undefined
+  readonly expanded?: boolean | undefined
   readonly busy: boolean
   readonly onFocus: () => void
   readonly onBlur: () => void
@@ -286,6 +288,7 @@ export function RowActionButton({
       disabled={busy}
       focusableWhenDisabled
       aria-busy={busy || undefined}
+      aria-expanded={expanded}
       aria-label={ariaLabel}
       aria-describedby={description}
       onFocus={onFocus}

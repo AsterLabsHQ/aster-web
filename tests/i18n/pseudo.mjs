@@ -418,6 +418,30 @@ try {
       showLateNodes: false,
       revision: 1,
     },
+    '/open/v1/spaces/demo/audit': {
+      items: [
+        {
+          id: 'e1',
+          type: 'space.membership_updated',
+          occurredAt: moment,
+          actor: { kind: 'member', memberId: 'maya', name: mark('brand') },
+          resource: { type: 'space_member', id: 'maya' },
+        },
+      ],
+    },
+    '/open/v1/spaces/demo/audit/e1': {
+      id: 'e1',
+      type: 'space.membership_updated',
+      occurredAt: moment,
+      actor: { kind: 'member', memberId: 'maya', name: mark('brand') },
+      resource: { type: 'space_member', id: 'maya' },
+      details: {
+        memberId: 'maya',
+        action: 'role_changed',
+        previousRole: 'member',
+        role: 'admin',
+      },
+    },
     '/open/v1/spaces/demo/lifecycle': {
       id: 'demo',
       name: mark('brand'),
@@ -747,6 +771,7 @@ try {
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
+    '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
     '/member/s/$spaceId/p/$projectId/members': [
       '/s/demo/p/test/members',
       'membersOf',
@@ -794,6 +819,7 @@ try {
           [
             { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23' },
             { dateStyle: 'medium' },
+            { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
           ].map((style) =>
             new Intl.DateTimeFormat(language, style).format(new Date(at)),
           ),
@@ -944,6 +970,10 @@ try {
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/audit')
+    await page.locator('[data-action-list] button').first().click()
+    await page.locator('dl').waitFor()
+    await check('space audit detail')
     await visit('/s/demo/p/test')
     await page
       .getByRole('button', { name: mark('recycleMore'), exact: true })

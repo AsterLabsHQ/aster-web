@@ -158,6 +158,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/members`  | [The members of the project](#members)                                       |
 | `/s/<space>/members`              | [The members of the space](#members)                                         |
 | `/s/<space>/settings`             | [The settings of the space](#space-settings)                                 |
+| `/s/<space>/audit`                | [The log of a space](#the-log-of-a-space)                                    |
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                                 |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)                          |
 
@@ -199,6 +200,14 @@ type PageHeaderProps = {
 - The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
 - After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
 - Below the settings form, a "Move to recycle bin" block opens a destructive `FormDialog` that requires typing the exact space name before recycling.
+
+## The log of a space
+
+- **Access:** reached from the "Audit log" block above "Move to recycle bin" on `/s/<space>/settings`. There is no separate sidebar or space-menu entry; opening `/s/<space>/audit` without space administrator rights shows the same administrator-only state as settings.
+- **Page and filters:** `domains/spaces/src/audit` loads on demand through `apps/web/src/audit.tsx`. Filter state stays in component state (never the URL): actor (`SearchSelect`, single, clearable), action type (`SearchSelect`, single, clearable, ordered by settings and permissions, projects and templates, views and charts), and date range (`DateField`, converted in the viewer's time zone to an inclusive `from` and exclusive next-day `to`). A new filter starts with the first page and a loading state; one that was shown a moment ago comes back at once and is read again. While the members are missing, the actor filter says so, and opening it again tries again.
+- **Entries:** newest first, 20 per page, grouped by the day of the person who looks. A row says what happened, whom or what it is about when this space knows the name, who did it and when. An event that the page does not know reads as a generic change.
+- **Details:** six kinds of events have some. "Details" opens them inside the row (`panel` and `actionExpanded` of `ActionList`) below the button, over the whole width of the row, and reads `getSpaceAuditEvent` the first time. They show only what changed, with the values before and after. The server sends an empty role for a member who was just added or removed.
+- **Rights:** when the server refuses the log, the page hides it at once, reads the spaces again and shows the administrator-only state.
 
 ## Recycle bin
 

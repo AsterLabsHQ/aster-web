@@ -9,6 +9,7 @@ export {
 export { SpaceSidebar } from './sidebar'
 export { useAllProjects, useSpaces, useWorkspace } from './data/places'
 export type { Places } from './places'
+export type { SpaceAuditApi } from './data/audit'
 export type { MemberRefusal, Membership, MembersApi } from './data/members'
 export type {
   RecycleBinApi,

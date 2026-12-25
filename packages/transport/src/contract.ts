@@ -2684,6 +2684,38 @@ export interface components {
     }
     /** @enum {string} */
     SpaceAccessRequestStatus: 'pending' | 'approved' | 'rejected' | 'superseded'
+    SpaceAuditActor: {
+      /** @enum {string} */
+      kind: 'member' | 'system' | 'cross_space'
+      memberId?: components['schemas']['Id']
+      name?: string
+    }
+    SpaceAuditDetail: components['schemas']['SpaceAuditEntry'] & {
+      /** @description Approved event-specific metadata. Older and unrecognized events may return an empty object. */
+      details: Record<string, unknown>
+    }
+    SpaceAuditEntry: {
+      actor: components['schemas']['SpaceAuditActor']
+      id: components['schemas']['Id']
+      /** Format: date-time */
+      occurredAt: string
+      resource?: components['schemas']['SpaceAuditResource']
+      type: components['schemas']['Id']
+    }
+    SpaceAuditPage: {
+      items: components['schemas']['SpaceAuditEntry'][]
+      nextCursor?: string
+    }
+    SpaceAuditResource: {
+      id: components['schemas']['Id']
+      revision?: components['schemas']['Revision']
+      type: components['schemas']['Id']
+    }
+    /**
+     * Format: date-time
+     * @description RFC 3339 timestamp with an explicit timezone and up to nine fractional digits.
+     */
+    SpaceAuditTimestamp: string
     /** @description UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness. */
     SpaceBaseTimeZone: string
     /**
@@ -4639,6 +4671,69 @@ export interface operations {
           'application/json': components['schemas']['Error']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceAudit: {
+    parameters: {
+      query?: {
+        /** @description Exact local member actor. Cross-space copies and system events are excluded by this filter. */
+        actorMemberId?: components['schemas']['Id']
+        /** @description Opaque nextCursor for the same space and filters. */
+        cursor?: string
+        /** @description Exact event type, such as space.settings_updated. */
+        eventType?: components['schemas']['Id']
+        /** @description Inclusive lower timestamp bound. */
+        from?: components['schemas']['SpaceAuditTimestamp']
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Exclusive upper timestamp bound. When both bounds are present, it must be later than from. */
+        to?: components['schemas']['SpaceAuditTimestamp']
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of authorized space audit summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAuditPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAuditEvent: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        eventId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The audit summary and projected detail for an event in this space. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAuditDetail']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

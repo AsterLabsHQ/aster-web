@@ -48,7 +48,7 @@ export function SpaceSidebar({
   spaceId: string
   projectId?: string | undefined
   // A page of the space, or of the project, beside its first one.
-  page: 'schedule' | 'members' | 'settings' | undefined
+  page: 'schedule' | 'members' | 'settings' | 'audit' | undefined
 }) {
   const t = useMessages()
   const answer = useSpaces(api)
@@ -117,7 +117,13 @@ export function SpaceSidebar({
             <SidebarItem
               href={links.settings(spaceId).href}
               onFollow={links.settings(spaceId).onFollow}
-              current={page === 'settings'}
+              current={
+                page === 'settings'
+                  ? true
+                  : page === 'audit'
+                    ? 'ancestor'
+                    : false
+              }
               mark={<Settings size="sm" />}
               text={t('settings')}
             />

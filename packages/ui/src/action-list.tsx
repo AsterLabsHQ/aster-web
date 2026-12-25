@@ -31,11 +31,14 @@ export type ActionRow = {
   readonly detail?: string | undefined
   // A longer text below the others. After three lines it can be opened.
   readonly body?: ActionRowBody | undefined
+  // What the action of the row opens below its texts, with `actionExpanded`.
+  readonly panel?: ReactNode
   // The name leads there.
   readonly to?: NavTarget | undefined
   // Without an action and a menu, the row only shows something.
   readonly actionLabel?: string | undefined
   readonly actionAriaLabel?: string | undefined
+  readonly actionExpanded?: boolean | undefined
   readonly onAction?: (() => void) | undefined
   readonly menu?: ActionRowMenu | undefined
   readonly pending?: string | undefined
@@ -146,93 +149,99 @@ function ActionItem({
       </BaseMenu.Trigger>
     ) : undefined
   return (
-    <li className="flex min-h-control-xl items-start gap-3 px-4 py-2">
-      {row.mark != null && row.mark !== false && (
-        <span className="flex h-control-sm w-6 shrink-0 items-center justify-center text-muted-foreground">
-          {row.mark}
-        </span>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-          <span className="text-body font-medium wrap-anywhere text-foreground tabular-nums">
-            {to ? (
-              <a
-                href={to.href}
-                onClick={followLink(to, null)}
-                className="flex min-h-6 min-w-6 items-center rounded-sm hover:underline"
-              >
-                {row.name}
-              </a>
-            ) : (
-              row.name
-            )}
+    <li className="min-h-control-xl px-4 py-2">
+      <div className="flex items-start gap-3">
+        {row.mark != null && row.mark !== false && (
+          <span className="flex h-control-sm w-6 shrink-0 items-center justify-center text-muted-foreground">
+            {row.mark}
           </span>
-          {row.meta !== undefined && (
-            <span className="text-body wrap-anywhere text-muted-foreground tabular-nums">
-              {row.meta}
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="text-body font-medium wrap-anywhere text-foreground tabular-nums">
+              {to ? (
+                <a
+                  href={to.href}
+                  onClick={followLink(to, null)}
+                  className="flex min-h-6 min-w-6 items-center rounded-sm hover:underline"
+                >
+                  {row.name}
+                </a>
+              ) : (
+                row.name
+              )}
+            </span>
+            {row.meta !== undefined && (
+              <span className="text-body wrap-anywhere text-muted-foreground tabular-nums">
+                {row.meta}
+              </span>
+            )}
+          </div>
+          {row.detail !== undefined && (
+            <span className="min-w-0 text-caption wrap-anywhere text-muted-foreground tabular-nums">
+              {row.detail}
             </span>
           )}
+          {row.body !== undefined && (
+            <ExpandableBody body={row.body} watch={watch} />
+          )}
+          {hasError && (
+            <p
+              id={errorId}
+              role="alert"
+              className="flex min-w-0 items-start gap-1.5 text-caption wrap-anywhere text-destructive-text"
+            >
+              <span className="mt-0.5 shrink-0">
+                <CircleAlert size="sm" />
+              </span>
+              <span>{row.error}</span>
+            </p>
+          )}
         </div>
-        {row.detail !== undefined && (
-          <span className="min-w-0 text-caption wrap-anywhere text-muted-foreground tabular-nums">
-            {row.detail}
-          </span>
-        )}
-        {row.body !== undefined && (
-          <ExpandableBody body={row.body} watch={watch} />
-        )}
-        {hasError && (
-          <p
-            id={errorId}
-            role="alert"
-            className="flex min-w-0 items-start gap-1.5 text-caption wrap-anywhere text-destructive-text"
-          >
-            <span className="mt-0.5 shrink-0">
-              <CircleAlert size="sm" />
-            </span>
-            <span>{row.error}</span>
-          </p>
+        {hasTrailing && (
+          <div className="flex min-h-control-sm shrink-0 items-center gap-2">
+            {row.pending !== undefined && (
+              <output className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
+                <SpinnerArc size="sm" />
+                <span>{row.pending}</span>
+              </output>
+            )}
+            {row.actionLabel !== undefined && (
+              <RowActionButton
+                attach={attach}
+                label={row.actionLabel}
+                ariaLabel={row.actionAriaLabel}
+                description={description}
+                expanded={row.actionExpanded}
+                busy={busy}
+                onFocus={onEnter}
+                onBlur={onLeave}
+                onClick={() => {
+                  if (!busy) row.onAction?.()
+                }}
+              />
+            )}
+            {menu !== undefined && menuTrigger !== undefined && (
+              <MenuParts
+                align="end"
+                trigger={menu.label}
+                toolbarTrigger={menuTrigger}
+                label={menu.label}
+                open={busy ? false : menuOpen}
+                onOpenChange={(next) => {
+                  if (busy && next) return
+                  setMenuOpen(next)
+                  if (next) onEnter()
+                }}
+              >
+                {menu.items}
+              </MenuParts>
+            )}
+          </div>
         )}
       </div>
-      {hasTrailing && (
-        <div className="flex min-h-control-sm shrink-0 items-center gap-2">
-          {row.pending !== undefined && (
-            <output className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
-              <SpinnerArc size="sm" />
-              <span>{row.pending}</span>
-            </output>
-          )}
-          {row.actionLabel !== undefined && (
-            <RowActionButton
-              attach={attach}
-              label={row.actionLabel}
-              ariaLabel={row.actionAriaLabel}
-              description={description}
-              busy={busy}
-              onFocus={onEnter}
-              onBlur={onLeave}
-              onClick={() => {
-                if (!busy) row.onAction?.()
-              }}
-            />
-          )}
-          {menu !== undefined && menuTrigger !== undefined && (
-            <MenuParts
-              align="end"
-              trigger={menu.label}
-              toolbarTrigger={menuTrigger}
-              label={menu.label}
-              open={busy ? false : menuOpen}
-              onOpenChange={(next) => {
-                if (busy && next) return
-                setMenuOpen(next)
-                if (next) onEnter()
-              }}
-            >
-              {menu.items}
-            </MenuParts>
-          )}
-        </div>
+      {row.panel != null && row.panel !== false && (
+        <div className="min-w-0 pt-2">{row.panel}</div>
       )}
     </li>
   )
