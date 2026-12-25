@@ -1161,6 +1161,8 @@ try {
     await page
       .getByRole('button', { name: mark('flowNodesOf'), exact: true })
       .click()
+    // The nodes come on demand, below the tabs of the settings.
+    await page.getByRole('tablist').nth(1).waitFor()
     await page.getByRole('tab').last().click()
     await check('nodes of a workflow')
     await page
