@@ -179,11 +179,34 @@ const workflow: z.ZodMiniType<
     .check(z.maxLength(500)),
   nodeFlow: z.exactOptional(z.looseObject({})),
 })
+const relation: z.ZodMiniType<
+  Pick<
+    Schemas['Relation'],
+    | 'id'
+    | 'name'
+    | 'reverseName'
+    | 'sourceTypeId'
+    | 'targetTypeId'
+    | 'sourceMax'
+    | 'targetMax'
+  > &
+    Partial<Pick<Schemas['Relation'], 'hierarchy'>>
+> = z.looseObject({
+  id,
+  name,
+  reverseName: name,
+  sourceTypeId: id,
+  targetTypeId: id,
+  sourceMax: z.exactOptional(z.int().check(z.positive())),
+  targetMax: z.exactOptional(z.int().check(z.positive())),
+  hierarchy: z.exactOptional(z.boolean()),
+})
 const configuration = z.looseObject({
   types: z.array(itemType).check(z.maxLength(80)),
   fields: z.array(field).check(z.maxLength(320)),
   forms: z.array(form).check(z.maxLength(240)),
   roles: z.array(role),
+  relations: z.array(relation).check(z.maxLength(150)),
   workflows: z.array(workflow),
 })
 const draftRevision = z.int().check(z.nonnegative())

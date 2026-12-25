@@ -21,6 +21,10 @@ export type Variables = {
   pageNameOf: { name: string }
   pageLoose: { name: string }
   pageEmpty: { name: string }
+  relationMost: { one: string; others: string }
+  limitMost: { count: number }
+  relationPreview: { from: string; name: string; to: string; reverse: string }
+  relationEnds: { from: string; to: string; reverse: string }
   newItemEdit: { type: string }
   newItemAsks: { count: number }
   needFor: { name: string }

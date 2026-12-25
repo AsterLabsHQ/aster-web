@@ -70,6 +70,7 @@ const page = {
   },
 }
 const definition: Definition = {
+  relations: [],
   fields: [field('goal'), field('cost', 'number'), field('sum', 'formula')],
   workflows: [],
   roles: [],

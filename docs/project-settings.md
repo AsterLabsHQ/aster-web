@@ -20,7 +20,7 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **The list** says whether the items of a type stand on their own or belong to another item, how many fields they have, and whether people can make new ones.
 - **A new type** needs a name. It uses the workflow that every project has until it gets one of its own. Its entry in the navigation of the project is not part of the draft.
 - **Item or task** stays once the type is published, because items already stand somewhere.
-- **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it.
+- **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it. Its forms and its relations go too.
 - **Its fields** are the same choice as the types of a field, seen from the other side. `bindings.ts` changes both, with the forms.
 
 ## Fields
@@ -49,6 +49,16 @@ A role says who somebody is for an item, such as its owner. Rights and nodes of 
 
 - **A type** has the roles that somebody gives it. An item of that type then has a place for each, for one person or for several.
 - **Taking a role away** from a type also takes it from what a new item needs. Rights stay as they are: without the role, a field that only it could read would be open to everybody. The server refuses to publish until somebody changes the right, and the publish dialog says where.
+
+## Relations
+
+A relation says how items of two types belong together. Its two types can be the same one. The tab "Links" of an item offers the relations of its type, see [work items](work-items.md).
+
+- **Both sides have a name**, because each item shows the relation from its own side: a story "blocks" another, which is "blocked by" it. The form shows a sentence with both names as soon as it can.
+- **A limit** says how many items of the other type one item can have. The form offers any number or one. Another number from a template stays until somebody chooses again.
+- **Parent and children** make a tree. A child has one parent, so the form asks for no limits then.
+- **Removing** a relation, or giving it other types, works only while no items are linked by it. A type takes its relations along when it goes.
+- **A category** that the server keeps for a relation stays as long as the second type does. The app cannot choose one yet.
 
 ## New items
 

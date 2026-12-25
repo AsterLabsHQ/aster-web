@@ -33,6 +33,7 @@ const form = (typeId: string, requiredRoleIds?: string[]) => ({
   ...(requiredRoleIds && { requiredRoleIds }),
 })
 const definition: Definition = {
+  relations: [],
   fields: [],
   workflows: [],
   roles: [owner, testers],

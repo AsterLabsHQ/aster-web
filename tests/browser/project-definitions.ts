@@ -6,6 +6,7 @@ type Configuration = {
   fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
   types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
   forms: (Bag & { fields: { fieldId: string }[] })[]
+  relations: Bag[]
   workflows: (Bag & { id: string; name: string })[]
 } & Bag
 

@@ -125,13 +125,29 @@ export type Form = {
   readonly detailLayout?: { readonly tabs: readonly FormTab[] }
 }
 
-// What a project tracks. The server keeps more than these pages know, such as relations.
+// How an item of one type can belong to an item of another. Both can be the same type.
+export type Relation = {
+  readonly id: string
+  // What the page of the first item calls it.
+  readonly name: string
+  readonly reverseName: string
+  readonly sourceTypeId: string
+  readonly targetTypeId: string
+  // How many items of the other type one item can have. Without it, any number.
+  readonly sourceMax?: number
+  readonly targetMax?: number
+  // The first item is the parent of the second one.
+  readonly hierarchy?: boolean
+}
+
+// What a project tracks. The server keeps more than these pages know, such as rollups.
 // Whoever changes it copies the object, so everything else goes back as it came.
 export type Definition = {
   readonly fields: readonly Field[]
   readonly types: readonly ItemType[]
   readonly forms: readonly Form[]
   readonly roles: readonly Role[]
+  readonly relations: readonly Relation[]
   readonly workflows: readonly Workflow[]
 }
 
