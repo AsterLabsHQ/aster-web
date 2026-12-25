@@ -1,20 +1,16 @@
 import { InboxPage } from '@aster/inbox'
 import { useAllProjects, useSpaces } from '@aster/spaces'
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { part } from './part'
 import { openInbox } from './server/inbox'
-import type { Surroundings } from './work'
+import { useFrame } from './surroundings'
 
 // The messages need no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
-function workPart() {
-  return part(bring, () => {
-    WorkDrawer = workPart()
-  })
-}
-let WorkDrawer = workPart()
+const Work = part(bring)
 
-export function InboxRoute({ places, api, me }: Surroundings) {
+export function InboxRoute() {
+  const { places, api } = useFrame()
   useEffect(() => {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
@@ -46,9 +42,9 @@ export function InboxRoute({ places, api, me }: Surroundings) {
         )
       }}
       renderItem={(opened) => (
-        <Suspense fallback={null}>
-          <WorkDrawer places={places} api={api} me={me} opened={opened} />
-        </Suspense>
+        <Work waiting={null}>
+          {(WorkDrawer) => <WorkDrawer opened={opened} />}
+        </Work>
       )}
     />
   )

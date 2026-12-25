@@ -1,25 +1,16 @@
 import { PeopleSchedulePage } from '@aster/work-items'
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { part } from './part'
 import { openWorkload } from './server/workload'
-import type { Surroundings } from './work'
+import { useFrame, type OfSpace } from './surroundings'
 
 // The chart needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
-function workPart() {
-  return part(bring, () => {
-    WorkDrawer = workPart()
-  })
-}
-let WorkDrawer = workPart()
+const Work = part(bring)
 
 // The plan of the people in a space.
-export function ScheduleRoute({
-  places,
-  api,
-  me,
-  spaceId,
-}: Surroundings & { spaceId: string }) {
+export function ScheduleRoute({ place: { spaceId } }: { place: OfSpace }) {
+  const { places, api } = useFrame()
   useEffect(() => {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
@@ -32,9 +23,9 @@ export function ScheduleRoute({
       sidebarButton={places.sidebarButton}
       onTitle={places.onTitle}
       renderItem={(opened) => (
-        <Suspense fallback={null}>
-          <WorkDrawer places={places} api={api} me={me} opened={opened} />
-        </Suspense>
+        <Work waiting={null}>
+          {(WorkDrawer) => <WorkDrawer opened={opened} />}
+        </Work>
       )}
     />
   )

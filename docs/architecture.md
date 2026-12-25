@@ -31,6 +31,22 @@ Each implementation has a TypeScript project and a public package entry. Tests a
 
 `@aster/transport` has one entry for each part of the app, such as `@aster/transport/members`. It lists the operations of that part and checks their answers. `apps/web/src/server/` has a file next to each: it turns refusals into the reasons that a domain knows, and watches the session. The composition root opens only what the frame needs, which is the session, the places and the number of unread messages. A page that loads on demand opens its own calls, so a new page adds nothing to the first load.
 
+## Adding to the app
+
+The shell knows every page, menu entry and tab from one list each. Extend the list instead of adding a branch somewhere.
+
+| To add                             | Extend                                                          | What checks it                                                         |
+| ---------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| A page                             | Its address in `router.tsx` and its entry in `pages.tsx`        | An address without an entry, or with the wrong place, fails to compile |
+| An entry in the sidebar of a space | `space-menu.tsx`                                                | It takes only addresses of pages of a space                            |
+| An entry in the rail               | `rail.tsx`. Each page of the organization names its entry.      | The type of the entries                                                |
+| A tab of an item                   | `tabs` in `record-parts.tsx`                                    | The type of the tab                                                    |
+| Something that loads on demand     | `part` for a page or a dialog, `later` for a part inside a page | `loaders` in `tooling/deps/policy.mjs` and `tooling/budgets.json`      |
+
+- **A page** takes one prop, `place`: the space, the project or the item that its address names. It takes the calls, the links and the member from `useFrame()`. Another place starts the page anew.
+- **A domain** never names a page of another domain. When it leads to one, the shell passes the link.
+- `frame.tsx` only puts the parts around the page together. Nothing about a single page belongs there.
+
 ## Reads, writes and identity
 
 Every authenticated principal receives a new QueryClient. Keys start with tenant, member and session epoch. Retire the previous query scope before publishing a masked state. Advance the epoch, abort work and dispose producers before draining each cache independently. Retired clients ignore late setQueryData calls. Their caches reject builds, adds and new subscriptions. ResourceOwner.run prevents late commits through its own callback. Mutation success callbacks can still run after retirement. Guard their effects by owner or generation before the first business write. Publish the masked state before notifying a snapshot of listeners. Collect synchronous failures across notifications and all cleanup steps before reporting them. Active routes own their subscriptions and pending tasks. A route releases its resources on exit. Sensitive data stays out of links and diagnostics.

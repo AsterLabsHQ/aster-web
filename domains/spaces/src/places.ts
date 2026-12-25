@@ -8,7 +8,6 @@ export type Places = {
   readonly api: SpacesApi
   readonly links: {
     readonly spaces: NavTarget
-    readonly recycleBin: NavTarget
     readonly space: (spaceId: string) => NavTarget
     readonly project: (spaceId: string, projectId: string) => NavTarget
     readonly record: (
@@ -16,11 +15,6 @@ export type Places = {
       projectId: string,
       recordId: string,
     ) => NavTarget
-    // What everybody in the space does, and when.
-    readonly schedule: (spaceId: string) => NavTarget
-    // Without a project, those of the space.
-    readonly members: (spaceId: string, projectId?: string) => NavTarget
-    readonly settings: (spaceId: string) => NavTarget
     readonly audit: (spaceId: string) => NavTarget
   }
   readonly sidebarButton: ReactNode

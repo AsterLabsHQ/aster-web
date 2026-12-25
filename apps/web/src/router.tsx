@@ -113,84 +113,16 @@ function MemberGate() {
     )
   return <Loading />
 }
-const index = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const inbox = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/inbox',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const directory = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/members',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const recycleBin = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/recycle-bin',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const space = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const schedule = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/schedule',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const spaceMembers = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/members',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const spaceSettings = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/settings',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const spaceAudit = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/audit',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const project = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-const projectMembers = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/members',
-  validateSearch: validateEmpty,
-  component: Page,
-})
-// Until the pages of views exist, the address of a view shows its project.
+// `pages.tsx` says what each address shows.
+function page<const Path extends string>(path: Path) {
+  return createRoute({
+    getParentRoute: () => member,
+    errorComponent: PageFailure,
+    path,
+    validateSearch: validateEmpty,
+    component: Page,
+  })
+}
 const view = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -198,33 +130,25 @@ const view = createRoute({
   validateSearch: validateDrawer,
   component: Page,
 })
-const record = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/r/$recordId',
-  validateSearch: validateEmpty,
-  component: Page,
-})
+const pages = member.addChildren([
+  page('/'),
+  page('/inbox'),
+  page('/members'),
+  page('/recycle-bin'),
+  page('/s/$spaceId'),
+  page('/s/$spaceId/schedule'),
+  page('/s/$spaceId/members'),
+  page('/s/$spaceId/settings'),
+  page('/s/$spaceId/audit'),
+  page('/s/$spaceId/p/$projectId'),
+  page('/s/$spaceId/p/$projectId/members'),
+  view,
+  page('/s/$spaceId/p/$projectId/r/$recordId'),
+])
 
 export function createShell(context: Context) {
   return createRouter({
-    routeTree: root.addChildren([
-      member.addChildren([
-        index,
-        inbox,
-        directory,
-        recycleBin,
-        space,
-        schedule,
-        spaceMembers,
-        spaceSettings,
-        spaceAudit,
-        project,
-        projectMembers,
-        view,
-        record,
-      ]),
-    ]),
+    routeTree: root.addChildren([pages]),
     context,
     parseSearch,
     defaultPreload: false,

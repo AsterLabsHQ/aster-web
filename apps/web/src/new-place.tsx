@@ -1,29 +1,16 @@
 import { useMessages } from '@aster/i18n'
 import type { PlaceActions, Places, Space } from '@aster/spaces'
 import { Button, type ButtonProps, type FormDialogProps } from '@aster/ui'
-import { Suspense, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Api } from './composition'
 import { part } from './part'
 
-function spacePart() {
-  return part(
-    async () => (await import('./create-place')).NewSpaceDialog,
-    () => {
-      NewSpaceDialog = spacePart()
-    },
-  )
-}
-let NewSpaceDialog = spacePart()
-
-function projectPart() {
-  return part(
-    async () => (await import('./create-place')).NewProjectDialog,
-    () => {
-      NewProjectDialog = projectPart()
-    },
-  )
-}
-let NewProjectDialog = projectPart()
+const LaterSpace = part(
+  async () => (await import('./create-place')).NewSpaceDialog,
+)
+const LaterProject = part(
+  async () => (await import('./create-place')).NewProjectDialog,
+)
 
 type Press = Parameters<NonNullable<ButtonProps['onClick']>>[0]
 type Opened = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
@@ -57,20 +44,17 @@ function Offer({
         ),
         empty: { label, onClick: open },
       })}
-      {state && (
-        <Suspense fallback={null}>
-          {dialog({
-            ...state,
-            onClose: () => {
-              setState({ ...state, open: false })
-            },
-            // The next opening starts with an empty form.
-            onClosed: () => {
-              setState(undefined)
-            },
-          })}
-        </Suspense>
-      )}
+      {state &&
+        dialog({
+          ...state,
+          onClose: () => {
+            setState({ ...state, open: false })
+          },
+          // The next opening starts with an empty form.
+          onClosed: () => {
+            setState(undefined)
+          },
+        })}
     </>
   )
 }
@@ -89,16 +73,20 @@ export function NewSpace({
     <Offer
       label={t('spaceNew')}
       dialog={({ open, returnFocus, onClose, onClosed }) => (
-        <NewSpaceDialog
-          api={api.spaces}
-          open={open}
-          returnFocus={returnFocus}
-          onClose={onClose}
-          onClosed={onClosed}
-          onCreated={({ id }) => {
-            links.space(id).onFollow()
-          }}
-        />
+        <LaterSpace waiting={null}>
+          {(NewSpaceDialog) => (
+            <NewSpaceDialog
+              api={api.spaces}
+              open={open}
+              returnFocus={returnFocus}
+              onClose={onClose}
+              onClosed={onClosed}
+              onCreated={({ id }) => {
+                links.space(id).onFollow()
+              }}
+            />
+          )}
+        </LaterSpace>
       )}
     >
       {children}
@@ -122,17 +110,21 @@ export function NewProject({
     <Offer
       label={t('projectNew')}
       dialog={({ open, returnFocus, onClose, onClosed }) => (
-        <NewProjectDialog
-          api={api.spaces}
-          space={space}
-          open={open}
-          returnFocus={returnFocus}
-          onClose={onClose}
-          onClosed={onClosed}
-          onCreated={({ id, spaceId }) => {
-            links.project(spaceId, id).onFollow()
-          }}
-        />
+        <LaterProject waiting={null}>
+          {(NewProjectDialog) => (
+            <NewProjectDialog
+              api={api.spaces}
+              space={space}
+              open={open}
+              returnFocus={returnFocus}
+              onClose={onClose}
+              onClosed={onClosed}
+              onCreated={({ id, spaceId }) => {
+                links.project(spaceId, id).onFollow()
+              }}
+            />
+          )}
+        </LaterProject>
       )}
     >
       {children}

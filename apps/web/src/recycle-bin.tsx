@@ -6,10 +6,11 @@ import {
 import type { ConfirmDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import { openRecycleBin } from './server/recycle-bin'
-import type { Surroundings } from './work'
+import { useFrame, type Surroundings } from './surroundings'
 
 // Spaces and projects in the recycle bin, for their administrators.
-export function RecycleBinRoute({ places, api }: Surroundings) {
+export function RecycleBinRoute() {
+  const { places, api } = useFrame()
   const [bin] = useState(() => openRecycleBin(api.server))
   return <RecycleBinPage places={places} api={bin} />
 }
@@ -22,7 +23,7 @@ export function RecycleProjectDialog({
   returnFocus,
   onClose,
   onClosed,
-}: Omit<Surroundings, 'me'> & {
+}: Pick<Surroundings, 'places' | 'api'> & {
   readonly project: Project
   readonly onClose: () => void
 } & Pick<ConfirmDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {

@@ -1,29 +1,26 @@
-import { moduleIcon, type Places, type Workspace } from '@aster/spaces'
+import { moduleIcon } from '@aster/spaces'
 import { RecordLinks } from '@aster/work-items/links'
 import { useState } from 'react'
 import { openLinks } from './server/links'
-import type { Server } from './server/guard'
+import { useFrame, type OpenedRecord } from './surroundings'
 
 // The items that belong to one item, in its project.
 export function LinksPart({
-  places,
-  server,
-  workspace: { project, role, types, modules, relations },
-  recordId,
-  typeId,
+  item: {
+    workspace: { project, role, types, modules, relations },
+    type,
+    recordId,
+  },
 }: {
-  places: Places
-  server: Server
-  workspace: Workspace
-  recordId: string
-  typeId: string
+  item: OpenedRecord
 }) {
-  const [links] = useState(() => openLinks(server))
+  const { places, api } = useFrame()
+  const [links] = useState(() => openLinks(api.server))
   return (
     <RecordLinks
       api={links}
       place={{ projectId: project.id, recordId }}
-      typeId={typeId}
+      typeId={type.id}
       types={types}
       relations={relations}
       readOnly={role === 'viewer'}
