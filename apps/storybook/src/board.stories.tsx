@@ -31,7 +31,7 @@ import {
 } from 'react'
 import { expect, waitFor } from 'storybook/test'
 import { useDateConfig } from './date-examples'
-import { formArgs, type FormArgs } from './form-examples'
+import { formArgs, popupGone, type FormArgs } from './form-examples'
 import { bulkActions, useRowSelection } from './grid-selection'
 import { ItemDrawer } from './item-drawer'
 import { OpenedPanel } from './opened-panel'
@@ -764,6 +764,8 @@ export const WithToolbar: Story = {
       await canvas.findByRole('listbox', { name: /^(Planned|待开始)/ }),
     ).toHaveTextContent('WEB-4013')
     await canvas.findByText(/WEB-4013.*(Planned|待开始)/)
+    // The columns are lists too.
+    await popupGone(canvas, ['menu'])
   },
 }
 
@@ -832,5 +834,7 @@ export const MovingSorted: Story = {
     await expect(
       canvas.getByRole('listbox', { name: /^(Planned|待开始)/ }),
     ).toHaveTextContent('WEB-1')
+    // The columns are lists too.
+    await popupGone(canvas, ['menu'])
   },
 }

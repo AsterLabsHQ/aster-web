@@ -3,7 +3,12 @@ import { Button, MemberList, MenuItem, Stack, type MemberRow } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, waitFor } from 'storybook/test'
-import { FormExample, formArgs, type FormArgs } from './form-examples'
+import {
+  FormExample,
+  formArgs,
+  popupGone,
+  type FormArgs,
+} from './form-examples'
 
 type Role = 'admin' | 'member' | 'viewer'
 
@@ -471,6 +476,7 @@ export const WithMenuAndTags: Story = {
     await expect(
       canvas.getByText(zh ? '未激活' : 'Not activated'),
     ).toBeVisible()
+    await popupGone(canvas)
   },
 }
 
