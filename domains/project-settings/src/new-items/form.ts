@@ -1,11 +1,5 @@
 import type { Definition, Form, ItemType } from '../api'
-import {
-  askedOf,
-  fieldOf,
-  fieldsOf,
-  isComputed,
-  type Asked,
-} from '../forms/asked'
+import { askable, askedOf, fieldOf, type Asked } from '../forms/asked'
 import { formIn, newItemSlot, startForm } from '../forms/edit'
 
 // What a person enters about the form for a new item.
@@ -15,10 +9,6 @@ export type NewItemValues = {
   readonly asked: readonly Asked[]
   readonly roleIds: readonly string[]
 }
-
-// The fields of the type that a person can fill in.
-export const askable = (definition: Definition, type: ItemType) =>
-  fieldsOf(definition, type).filter((field) => !isComputed(field))
 
 export function valuesOf(
   definition: Definition,

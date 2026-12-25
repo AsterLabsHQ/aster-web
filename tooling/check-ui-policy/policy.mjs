@@ -192,6 +192,16 @@ export function scan(file, text) {
         return
       // The value of a type is never a class.
       if (parent?.type === 'TSLiteralType') return
+      // The API calls the form of a workflow step so.
+      if (
+        value === 'transition' &&
+        file.startsWith('domains/') &&
+        parent?.type === 'Property' &&
+        parent.value === n &&
+        !parent.computed &&
+        parent.key.name === 'context'
+      )
+        return
       for (const token of value.split(/\s+/)) {
         if (/^\[[^\]:]+\]$/.test(token)) continue
         const id = utilityRule(token, undefined, context)

@@ -9,11 +9,12 @@ type Configuration = {
     fieldBindings: { fieldId: string }[]
     workflowIds: string[]
   })[]
-  forms: (Bag & { fields: { fieldId: string }[] })[]
+  forms: (Bag & { id: string; fields: { fieldId: string }[] })[]
   relations: Bag[]
   workflows: (Bag & {
     id: string
     name: string
+    transitions: Bag[]
     nodeFlow?: Bag & { edges?: Bag[] }
   })[]
 } & Bag

@@ -85,6 +85,17 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
 
+## Step forms
+
+An item can ask for something on its way: why it is closed, or which version it ships with. A step form says for one type which fields come up, and at which steps: a move from one status to another, or the end of a node. [Work items](work-items.md) shows it to the person who takes the step.
+
+- **Several steps can ask for the same form.** Each step has room for one, so the dialog offers only those without another.
+- **A workflow of several types** cannot ask for anything, because the server takes a form only from the one type that uses it. The dialog says so when no step is free.
+- **A node that nobody finishes** has no form. One that shares its settings with others keeps what the server knows.
+- **Removing** a form, or its type, takes it away from its steps in the same change.
+
+`step-forms/steps.ts` treats moves and nodes alike, so the dialog does not know how a workflow is built.
+
 ## Item page
 
 Without a page of its own, a type shows every field, one after the other. An administrator can choose what the page shows and where.

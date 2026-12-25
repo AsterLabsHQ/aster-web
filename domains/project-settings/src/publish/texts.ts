@@ -48,6 +48,7 @@ const reasons = new Map<string, Message>([
   ['invalid_field_access_roles', 'issueFieldRole'],
   ['invalid_project_form_condition', 'issueCondition'],
   ['invalid_project_node_role', 'issueNodeRole'],
+  ['invalid_project_node_form', 'issueNodeForm'],
   ['invalid_project_node_graph', 'issueNodeGraph'],
   ['invalid_project_node_branch', 'issueNodeBranch'],
   ['invalid_project_node_condition', 'issueNodeCondition'],

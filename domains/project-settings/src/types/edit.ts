@@ -1,5 +1,6 @@
 import type { Definition, ItemType } from '../api'
 import { giveTo, usersOf } from '../bindings'
+import { withoutForms } from '../step-forms/steps'
 
 export function fieldsOf(definition: Definition, typeId: string) {
   return definition.fields.filter(({ id }) =>
@@ -45,13 +46,18 @@ export function putType(
   }, typed)
 }
 
-// Its forms go too: they are the pages of its items. So do its relations, which would
+// Its forms go too, also where a step asks for one. So do its relations, which would
 // otherwise lead nowhere. Its fields stay for other types.
 export function dropType(definition: Definition, typeId: string): Definition {
+  const forms = definition.forms.filter((form) => form.typeId === typeId)
   return {
     ...definition,
+    workflows: withoutForms(
+      definition.workflows,
+      new Set(forms.map(({ id }) => id)),
+    ),
     types: definition.types.filter(({ id }) => id !== typeId),
-    forms: definition.forms.filter((form) => form.typeId !== typeId),
+    forms: definition.forms.filter((form) => !forms.includes(form)),
     relations: definition.relations.filter(
       ({ sourceTypeId, targetTypeId }) =>
         sourceTypeId !== typeId && targetTypeId !== typeId,

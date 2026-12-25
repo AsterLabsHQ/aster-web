@@ -52,7 +52,7 @@ export function startForm(
 }
 
 // Fields and roles can have left the type since the person opened the form.
-function fitting(form: Form, type: ItemType): Form {
+export function fitting(form: Form, type: ItemType): Form {
   const { requiredRoleIds = [], ...rest } = fitFields(form, type)
   const roles = requiredRoleIds.filter((id) => type.roleIds.includes(id))
   return { ...rest, ...(roles.length > 0 && { requiredRoleIds: roles }) }

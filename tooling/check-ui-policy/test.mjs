@@ -73,6 +73,18 @@ assert.throws(() => verifyExports(barrel.replace('./cn', './custom')), {
   message: 'UI-EXPORT packages/ui/src/index.ts cn',
 })
 const file = 'domains/alpha/src/route.tsx'
+const purpose = "const form = { context: 'transition' }"
+assert.deepEqual(scan(file, purpose).diagnostics, [])
+for (const [path, input] of [
+  ['packages/ui/src/example.tsx', purpose],
+  [file, purpose.replace('context', 'className')],
+  [file, purpose.replace("'transition'", "'transition-all'")],
+  [file, "const context = 'transition'"],
+])
+  assert.deepEqual(
+    scan(path, input).diagnostics.map(({ id }) => id),
+    ['UI-TRANSITION'],
+  )
 const internal = 'packages/ui/src/control.tsx'
 checkPairs('style', 340, (file, src) =>
   file.endsWith('.css') ? scanCss(file, src) : scan(file, src).diagnostics,

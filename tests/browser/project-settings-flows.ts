@@ -526,6 +526,57 @@ async function branches(page: Page) {
   ])
 }
 
+async function stepForms(page: Page) {
+  const state = await serveDefinition(page)
+  for (const [id, name, kind] of [
+    ['reason', 'Reason', 'text'],
+    ['urgent', 'Urgent', 'boolean'],
+  ] as const) {
+    state.draft.fields.push({ id, key: id, name, kind })
+    state.draft.types[0]?.fieldBindings.push({ fieldId: id })
+  }
+  const moves = () => state.draft.workflows[0]?.transitions
+  const before = moves()
+  await open(page)
+  await page.getByRole('tab', { name: 'Step forms' }).click()
+  await expect(page.getByText('No step asks for anything yet')).toBeVisible()
+  await button(page, 'New step form').click()
+  const dialog = page.getByRole('dialog', { name: /^(?:New|Edit) / })
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Why it is done')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose a type')
+  await choose(page, 'Type of the items', 'Story')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Add at least one field')
+  await choose(page, 'Add a field', 'Reason')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'When “Reason” is required', 'Required')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await pick(page, 'Asked at these steps', 'Default: Open → Closed')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const line = row(page, 'Why it is done', 'Step forms')
+  await expect(line).toContainText('Asks for 1 field · 1 step')
+  const form = state.draft.forms.at(-1)
+  expect(form).toMatchObject({
+    name: 'Why it is done',
+    typeId: 'story',
+    context: 'transition',
+    fields: [{ fieldId: 'reason', required: true }],
+  })
+  // Who may make the move stays.
+  expect(moves()).toMatchObject([
+    { from: 'open', to: 'closed', roleIds: ['owner'], formId: form?.id },
+    { from: 'closed', to: 'open' },
+  ])
+
+  await button(page, 'More for “Why it is done”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(line).toHaveCount(0)
+  expect(moves()).toEqual(before)
+}
+
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -798,6 +849,7 @@ export const projectSettingsFlows = [
   ['an administrator says which way an item takes', 'admin', branches],
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator says how items belong together', 'admin', relations],
+  ['an administrator says what a step asks for', 'admin', stepForms],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['an administrator arranges the page of an item', 'admin', itemPage],

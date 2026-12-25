@@ -176,6 +176,14 @@
         "packages/ui": ["@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/step-forms/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 10,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 8,
