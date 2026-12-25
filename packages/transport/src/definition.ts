@@ -56,7 +56,7 @@ const itemType: z.ZodMiniType<
     Partial<
       Pick<
         Schemas['ProjectWorkItemType'],
-        'isTask' | 'disabled' | 'createFormId'
+        'isTask' | 'disabled' | 'createFormId' | 'detailFormId'
       >
     > & {
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
@@ -84,6 +84,7 @@ const itemType: z.ZodMiniType<
     )
     .check(z.maxLength(80)),
   createFormId: z.exactOptional(id),
+  detailFormId: z.exactOptional(id),
   roleIds: z.array(id).check(z.maxLength(80)),
   workflowIds: z.array(id).check(z.maxLength(80)),
   defaultWorkflowId: z.exactOptional(id),

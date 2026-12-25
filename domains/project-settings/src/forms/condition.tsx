@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Select } from '@aster/ui'
 import type { Condition, Field } from '../api'
-import type { answersOf as answers } from './form'
+import type { answersOf as answers } from './asked'
 import { conditionOn } from './needs'
 
 // Which answer to another field makes this one required.

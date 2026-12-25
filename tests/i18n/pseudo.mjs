@@ -1118,6 +1118,17 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=item-page')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').click()
+    await page
+      .getByRole('button', { name: mark('pageGroupAdd'), exact: true })
+      .click()
+    await check('edit the page of an item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=versions')
     await page
       .getByRole('button', { name: mark('versionShowOf'), exact: true })

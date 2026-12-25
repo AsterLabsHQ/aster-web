@@ -14,6 +14,13 @@ export type Variables = {
   optionName: { name: string }
   optionRemove: { name: string }
   typeFields: { count: number }
+  itemPageEdit: { type: string }
+  itemPageShows: { count: number }
+  pageTabNumber: { number: number }
+  pageGroupNumber: { number: number }
+  pageNameOf: { name: string }
+  pageLoose: { name: string }
+  pageEmpty: { name: string }
   newItemEdit: { type: string }
   newItemAsks: { count: number }
   needFor: { name: string }

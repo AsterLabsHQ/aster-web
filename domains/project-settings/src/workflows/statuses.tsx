@@ -32,11 +32,13 @@ export function StatusesEditor({
   return (
     <OrderedEditor
       label={t('statuses')}
-      add={{
-        label: t('statusAdd'),
-        most: mostStatuses,
-        newItem: () => ({ id: newId(), name: '', category: allStages[1] }),
-      }}
+      adds={[
+        {
+          label: t('statusAdd'),
+          full: statuses.length >= mostStatuses,
+          newItem: () => ({ id: newId(), name: '', category: allStages[1] }),
+        },
+      ]}
       error={error}
       disabled={disabled}
       items={statuses}

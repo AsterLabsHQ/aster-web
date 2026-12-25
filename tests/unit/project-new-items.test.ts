@@ -6,14 +6,18 @@ import type {
   ItemType,
 } from '../../domains/project-settings/src/api'
 import {
-  createFormOf,
-  putCreateForm,
-} from '../../domains/project-settings/src/new-items/edit'
-import {
   answersOf,
-  askable,
   brokenConditions,
   deciders,
+  type Asked,
+} from '../../domains/project-settings/src/forms/asked'
+import {
+  formIn,
+  newItemSlot,
+  putForm,
+} from '../../domains/project-settings/src/forms/edit'
+import {
+  askable,
   formOf,
   valuesOf,
   type NewItemValues,
@@ -88,7 +92,12 @@ const definition: Definition = {
 }
 const newId = () => '0000-abcdefgh'
 const put = (values: NewItemValues, type: ItemType) =>
-  putCreateForm(definition, type.id, formOf(values, definition, type, newId))
+  putForm(
+    definition,
+    type.id,
+    newItemSlot,
+    formOf(values, definition, type, newId),
+  )
 
 it('changes nothing when somebody only opens and saves the form', () => {
   for (const type of definition.types)
@@ -135,14 +144,14 @@ it('leaves out what the type lost since the dialog opened', () => {
     types: [{ ...story, fieldBindings: [{ fieldId: 'goal' }], roleIds: [] }],
   }
   const form = formOf(valuesOf(definition, story), definition, story, newId)
-  const next = putCreateForm(now, 'story', form)
+  const next = putForm(now, 'story', newItemSlot, form)
   const [type] = next.types
-  const saved = type && createFormOf(next, type)
+  const saved = type && formIn(next, type, newItemSlot)
   expect(saved?.fields).toEqual([{ fieldId: 'goal', required: true }])
   expect(saved).not.toHaveProperty('requiredRoleIds')
   // The type itself can be gone too.
   const none = { ...definition, types: [] }
-  expect(putCreateForm(none, 'story', form)).toBe(none)
+  expect(putForm(none, 'story', newItemSlot, form)).toBe(none)
 })
 
 it('offers only fields that everybody sees and that have fixed answers', () => {
@@ -169,14 +178,11 @@ it('offers only fields that everybody sees and that have fixed answers', () => {
 
 it('finds a condition that nobody can meet any more', () => {
   const values = valuesOf(definition, story)
-  const broken = (asked: NewItemValues['asked'], own = true) =>
-    brokenConditions(definition.fields, story, { ...values, own, asked }).map(
-      ({ id }) => id,
-    )
+  const broken = (asked: readonly Asked[]) =>
+    brokenConditions(definition.fields, story, asked).map(({ id }) => id)
   expect(broken(values.asked)).toEqual([])
   const rest = values.asked.filter(({ id }) => id !== 'urgent')
   expect(broken(rest)).toEqual(['size'])
-  expect(broken(rest, false)).toEqual([])
   const gone = { fieldId: 'size', equals: 'huge' }
   expect(
     broken([

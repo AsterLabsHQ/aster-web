@@ -159,6 +159,14 @@
         "packages/ui": ["@base-ui/react/menu"]
       }
     },
+    "../../domains/project-settings/src/item-page/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 17,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 15,

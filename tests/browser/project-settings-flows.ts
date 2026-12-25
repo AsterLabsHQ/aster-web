@@ -388,8 +388,8 @@ async function roles(page: Page) {
   await expect(button(review, 'Publish')).toBeDisabled()
 }
 
-async function newItems(page: Page) {
-  const state = await serveDefinition(page)
+// Stories get a few fields.
+function giveFields(state: Awaited<ReturnType<typeof serveDefinition>>) {
   for (const one of [state.draft, state.published]) {
     one.fields.push(
       { id: 'goal', key: 'goal', name: 'Goal', kind: 'text' },
@@ -399,6 +399,11 @@ async function newItems(page: Page) {
       fieldBindings: ['size', 'goal', 'urgent'].map((fieldId) => ({ fieldId })),
     })
   }
+}
+
+async function newItems(page: Page) {
+  const state = await serveDefinition(page)
+  giveFields(state)
   await open(page)
   await page.getByRole('tab', { name: 'New items' }).click()
   const line = row(page, 'Story', 'New items')
@@ -440,6 +445,56 @@ async function newItems(page: Page) {
   await expect(line).toContainText('Shows every field of the type')
   expect(state.draft.forms).toHaveLength(start.forms.length)
   expect(state.draft.types[0]).not.toHaveProperty('createFormId')
+}
+
+async function itemPage(page: Page) {
+  const state = await serveDefinition(page)
+  giveFields(state)
+  await open(page)
+  await page.getByRole('tab', { name: 'Item page' }).click()
+  const line = row(page, 'Story', 'Item page')
+  await expect(line).toContainText('Shows every field of the type')
+
+  await button(page, 'Edit “Story”').click()
+  const dialog = page.getByRole('dialog', { name: 'Page of “Story”' })
+  await dialog.getByRole('switch').click()
+  await button(dialog, 'Add group').click()
+  const name = dialog.getByRole('textbox')
+  await expect(name).toBeFocused()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Put a group above “Size”')
+  await name.fill('Planning')
+  const move = button(dialog, 'Move Planning')
+  await move.press('ArrowUp')
+  await move.press('ArrowUp')
+  await move.press('ArrowUp')
+  await button(dialog, 'Add tab').click()
+  await dialog.getByRole('textbox').last().fill('Later')
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toBeInViewport()
+  await expect(dialog.getByRole('alert')).toContainText('“Later” is empty')
+  // The form is higher than the window now. It scrolls, and nothing in it gets smaller.
+  expect(
+    await dialog
+      .getByRole('switch')
+      .evaluate((own) => own.scrollHeight - own.clientHeight),
+  ).toBe(0)
+  await button(dialog, 'Remove “Later”').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'Edit “Story”')).toBeFocused()
+  await expect(line).toContainText('Shows 3 fields')
+  expect(state.draft.forms.at(-1)).toMatchObject({
+    context: 'detail',
+    detailLayout: {
+      tabs: [
+        {
+          name: 'Details',
+          groups: [{ name: 'Planning', fieldIds: ['size', 'goal', 'urgent'] }],
+        },
+      ],
+    },
+  })
 }
 
 async function versions(page: Page) {
@@ -502,6 +557,7 @@ export const projectSettingsFlows = [
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
+  ['an administrator arranges the page of an item', 'admin', itemPage],
   ['an administrator goes back to an earlier version', 'admin', versions],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],
