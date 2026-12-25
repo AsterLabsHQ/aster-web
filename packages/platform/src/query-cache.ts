@@ -1,6 +1,7 @@
 import {
   type InferDataFromTag,
   MutationCache,
+  notifyManager,
   QueryCache,
   QueryClient,
   type QueryKey,
@@ -200,7 +201,14 @@ class SessionClient extends QueryClient {
   }
 }
 
+// The page learns of a changed answer before anything that follows the change. The usual
+// timer is later, and a page that drops its unsaved value then shows the old one in between.
+function notifyAtOnce(notify: () => void) {
+  void Promise.resolve().then(notify)
+}
+
 export function queryScope(principal: Principal, epoch: number) {
+  notifyManager.setScheduler(notifyAtOnce)
   const prefix = [principal.tenantId, principal.memberId, epoch] as const
   const session = new SessionClient()
   const client: QueryClient = session
