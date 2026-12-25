@@ -97,10 +97,18 @@ const record: z.ZodMiniType<
   ),
   revision: recordRevision,
 })
+const detailTab: z.ZodMiniType<
+  Pick<Schemas['RecordDetailLayout']['tabs'][number], 'id' | 'name' | 'groups'>
+> = z.object({
+  id,
+  name: z.string(),
+  groups: z.array(z.object({ id, name: z.string(), fieldIds: z.array(id) })),
+})
 const recordForm = z.object({
   typeId: id,
   fields: z.array(formField),
   canAssignRoles: z.boolean(),
+  detailLayout: z.exactOptional(z.object({ tabs: z.array(detailTab) })),
 })
 type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
 // The form of an item that does not exist yet.

@@ -21,7 +21,6 @@ import {
 } from './fields'
 import type {
   WorkItem,
-  WorkItemChange,
   WorkItemDetail,
   WorkItemField,
   WorkItemsSource,
@@ -93,36 +92,74 @@ function drawn(display: FieldDisplay): ReactNode {
   }
 }
 
-export function WorkItemFields({
+type Item = Pick<WorkItem, 'id' | 'status' | 'values'>
+
+// One editor is open at a time, wherever its field stands.
+type Editing = {
+  readonly field: string | undefined
+  readonly onChange: (field: string | undefined) => void
+}
+
+type Place = {
+  readonly item: Item
+  readonly page: FieldsPage
+  readonly editing: Editing
+}
+
+function useFieldState({ item, page, editing }: Place) {
+  const t = useMessages()
+  const { state } = page.saves
+  return {
+    progress: (field: string): FieldProps['status'] => {
+      const saved = state(item.id, field)
+      if (saved === undefined) return undefined
+      return saved === 'pending'
+        ? { kind: 'saving', label: t('gridSaving') }
+        : { kind: 'error', text: saved.error }
+    },
+    edit: (
+      field: string,
+      label: string,
+      editor: ReactNode,
+    ): NonNullable<FieldProps['edit']> => ({
+      label: t('formEdit', { field: label }),
+      editing: editing.field === field,
+      onEditingChange: (open) => {
+        editing.onChange(open ? field : undefined)
+      },
+      editor,
+    }),
+  }
+}
+
+function StatusField({
+  mentions,
   item,
   page,
-  mentions,
-}: {
-  item: Pick<WorkItem, 'id' | 'status' | 'values'>
-  page: FieldsPage
+  editing,
+}: Place & {
   // The people that a formatted text can name.
-  mentions: WorkItemDetail['mentions']
+  readonly mentions: WorkItemDetail['mentions']
 }) {
   const t = useMessages()
   const { statuses, fields, people } = page.schema
-  const reading = useFieldReading(page.today, people)
-  const [active, setActive] = useState<string>()
+  const { progress, edit } = useFieldState({ item, page, editing })
   // The status that a person chose, while its form is open.
   const [step, setStep] = useState<{
     status: WorkItemStatus
     form: WorkItemStepForm
   }>()
-  const statusField: FieldProps['target'] = useRef(null)
-  const { save, ask, state } = page.saves
-  const empty = t('formEmpty')
+  const target: FieldProps['target'] = useRef(null)
+  const { save, ask } = page.saves
   const status = statuses.find(({ id }) => id === item.status)
-  function send(field: string, patch: WorkItemChange['patch']) {
-    void save([{ id: item.id, field }], [{ id: item.id, patch }])
-  }
-  function changeStatus(id: string | undefined) {
+  function change(id: string | undefined) {
     const next = statuses.find((one) => one.id === id)
     if (next?.form) setStep({ status: next, form: next.form })
-    else if (next) send('status', { status: next.id })
+    else if (next)
+      void save(
+        [{ id: item.id, field: 'status' }],
+        [{ id: item.id, patch: { status: next.id } }],
+      )
   }
   // The item can change while the form is open. The person then sees its present values,
   // and a step from another status is no longer the same step.
@@ -137,37 +174,90 @@ export function WorkItemFields({
       }),
     )
   }
-  function close() {
-    setActive(undefined)
-  }
-  function progress(field: string): FieldProps['status'] {
-    const saved = state(item.id, field)
-    if (saved === undefined) return undefined
-    return saved === 'pending'
-      ? { kind: 'saving', label: t('gridSaving') }
-      : { kind: 'error', text: saved.error }
-  }
-  function edit(
-    field: string,
-    label: string,
-    editor: ReactNode,
-  ): NonNullable<FieldProps['edit']> {
-    return {
-      label: t('formEdit', { field: label }),
-      editing: active === field,
-      onEditingChange: (editing) => {
-        setActive(editing ? field : undefined)
-      },
-      editor,
-    }
-  }
+  return (
+    <>
+      <Field
+        label={t('gridStatus')}
+        emptyText={t('formEmpty')}
+        target={target}
+        status={progress('status')}
+        edit={
+          page.locked?.status === true
+            ? undefined
+            : edit(
+                'status',
+                t('gridStatus'),
+                <ChoiceEditor
+                  label={t('gridStatus')}
+                  allowClear={false}
+                  choices={statuses}
+                  value={status?.id}
+                  onChange={change}
+                  onClose={() => {
+                    editing.onChange(undefined)
+                  }}
+                />,
+              )
+        }
+      >
+        {status && (
+          <Tag hue={status.hue} variant={status.variant}>
+            {status.label}
+          </Tag>
+        )}
+      </Field>
+      {step && (
+        <StepDialog
+          status={step.status}
+          form={now && !moved ? now : step.form}
+          before={present(now && !moved ? now : step.form)}
+          moved={moved}
+          returnFocus={target}
+          page={page}
+          people={people}
+          mentions={mentions}
+          onSubmit={(values) => {
+            const { status: next, form } = step
+            const patch = { status: next.id, from: form.from, values }
+            return ask(
+              [{ id: item.id, field: 'status' }],
+              [{ id: item.id, patch }],
+            )
+          }}
+          onClose={() => {
+            setStep(undefined)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+// Some fields of an item under one title. The longer texts are not here.
+export function FieldSection({
+  title,
+  fields,
+  status,
+  item,
+  page,
+  editing,
+}: Place & {
+  readonly title: string
+  readonly fields: readonly WorkItemField[]
+  // Where the status stands, before the fields.
+  readonly status?: Pick<WorkItemDetail, 'mentions'>
+}) {
+  const t = useMessages()
+  const { people } = page.schema
+  const reading = useFieldReading(page.today, people)
+  const { progress, edit } = useFieldState({ item, page, editing })
   function show(field: WorkItemField) {
     const { id, name, readOnly } = field
     const value = item.values.get(id)
     const kind = kindOf(field.type)
     const common = {
       label: name,
-      emptyText: empty,
+      emptyText: t('formEmpty'),
       status: progress(id),
       edit:
         readOnly === true
@@ -182,9 +272,15 @@ export function WorkItemFields({
                   page,
                   people,
                   onChange: (next) => {
-                    send(id, { values: new Map([[id, next]]) })
+                    const patch = { values: new Map([[id, next]]) }
+                    void page.saves.save(
+                      [{ id: item.id, field: id }],
+                      [{ id: item.id, patch }],
+                    )
                   },
-                  onClose: close,
+                  onClose: () => {
+                    editing.onChange(undefined)
+                  },
                 }),
               ),
               via: kind.follows ? ('button' as const) : ('value' as const),
@@ -202,63 +298,25 @@ export function WorkItemFields({
       </Field>
     )
   }
+  const short = fields.filter(isShort)
+  const wide = fields.filter(isWide)
+  if (!status && short.length + wide.length === 0) return null
   return (
-    <ItemSection title={t('drawerSummary')}>
-      <FieldList columns={2}>
-        <Field
-          label={t('gridStatus')}
-          emptyText={empty}
-          target={statusField}
-          status={progress('status')}
-          edit={
-            page.locked?.status === true
-              ? undefined
-              : edit(
-                  'status',
-                  t('gridStatus'),
-                  <ChoiceEditor
-                    label={t('gridStatus')}
-                    allowClear={false}
-                    choices={statuses}
-                    value={status?.id}
-                    onChange={changeStatus}
-                    onClose={close}
-                  />,
-                )
-          }
-        >
+    <ItemSection title={title}>
+      {(status !== undefined || short.length > 0) && (
+        <FieldList columns={2}>
           {status && (
-            <Tag hue={status.hue} variant={status.variant}>
-              {status.label}
-            </Tag>
+            <StatusField
+              item={item}
+              page={page}
+              editing={editing}
+              mentions={status.mentions}
+            />
           )}
-        </Field>
-        {fields.filter(isShort).map(show)}
-      </FieldList>
-      <FieldList>{fields.filter(isWide).map(show)}</FieldList>
-      {step && (
-        <StepDialog
-          status={step.status}
-          form={now && !moved ? now : step.form}
-          before={present(now && !moved ? now : step.form)}
-          moved={moved}
-          returnFocus={statusField}
-          page={page}
-          people={people}
-          mentions={mentions}
-          onSubmit={(values) => {
-            const { status, form } = step
-            const patch = { status: status.id, from: form.from, values }
-            return ask(
-              [{ id: item.id, field: 'status' }],
-              [{ id: item.id, patch }],
-            )
-          }}
-          onClose={() => {
-            setStep(undefined)
-          }}
-        />
+          {short.map(show)}
+        </FieldList>
       )}
+      {wide.length > 0 && <FieldList>{wide.map(show)}</FieldList>}
     </ItemSection>
   )
 }

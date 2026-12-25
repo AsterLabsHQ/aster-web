@@ -17,6 +17,7 @@ const shell = [
   'a step asks for what it needs',
   'a step keeps the changes of somebody else',
   'an administrator gives people a role',
+  'an item follows the layout of its project',
   'a viewer reads a work item',
   'a member logs work time after validation and daily limit refusals',
   'a member retries a stale work time edit and voids the entry',

@@ -612,6 +612,56 @@ async function roles(page: Page) {
   })
 }
 
+async function layout(page: Page) {
+  const { state } = await open(page)
+  await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible()
+  state.detailLayout = {
+    tabs: [
+      {
+        id: 'plan',
+        name: 'Plan',
+        groups: [
+          { id: 'why', name: 'Why', fieldIds: ['goal', 'notes'] },
+          { id: 'when', name: 'When', fieldIds: ['due', 'effort'] },
+        ],
+      },
+      // The project may call it like another tab.
+      {
+        id: 'comments',
+        name: 'Extra',
+        groups: [
+          { id: 'more', name: 'More', fieldIds: ['area', 'reviewers'] },
+          // The page has nothing for its only field yet.
+          { id: 'none', name: 'Parts list', fieldIds: ['parts'] },
+        ],
+      },
+      // Only for views that the page does not have yet.
+      { id: 'views', name: 'Views', groups: [] },
+    ],
+  }
+  await page.reload({ waitUntil: 'commit' })
+  const plan = page.getByRole('tab', { name: 'Plan' })
+  await expect(plan).toHaveAttribute('aria-selected', 'true', firstPage)
+  await expect(page.getByRole('tab')).toContainText(['Plan', 'Extra'])
+  await expect(page.getByRole('tab', { name: 'Views' })).toHaveCount(0)
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+    'Overview',
+    'Why',
+    'Notes',
+    'When',
+  ])
+  await expect(button(page, /^Edit Status/)).toBeVisible()
+  await expect(button(page, /^Edit Area/)).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Extra' }).click()
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['More'])
+  await button(page, /^Edit Area/).click()
+  await page.getByRole('option', { name: 'App' }).click()
+  await settled(page)
+  expect(state.record.values.area).toBe('app')
+}
+
 export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
   ['a value that is cut shows in full', 'editor', cut],
@@ -624,5 +674,6 @@ export const recordFlows = [
   ['a step asks for what it needs', 'editor', step],
   ['a step keeps the changes of somebody else', 'editor', overtaken],
   ['an administrator gives people a role', 'admin', roles],
+  ['an item follows the layout of its project', 'editor', layout],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const

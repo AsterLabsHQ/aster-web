@@ -16,10 +16,11 @@ import {
   Tabs,
   Tag,
 } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Feed, useCorrections } from './comments'
 import { useDateTexts } from './dates'
-import { WorkItemFields, type FieldsPage } from './drawer-fields'
+import { FieldSection, type FieldsPage } from './drawer-fields'
+import { arrange, type FieldGroup, type ItemLayout } from './layout'
 import { toPerson, useOwnerOf } from './people'
 import type { WorkItemDetail } from './types'
 import { useItemTexts, WorkItemTexts } from './texts'
@@ -142,6 +143,9 @@ function Title({
   )
 }
 
+// The project chose the ID, so it could be that of another tab.
+const layoutTab = (id: string) => 'layout/' + id
+
 // What another part of the app knows about the item.
 export type ItemTab = {
   readonly id: string
@@ -156,6 +160,7 @@ export function WorkItemContent({
   kind,
   flow,
   tabs = [],
+  layout,
 }: {
   detail: ItemDetail
   page: FieldsPage
@@ -164,6 +169,8 @@ export function WorkItemContent({
   // The nodes that it passes, from another part of the app.
   flow?: ReactNode
   tabs?: readonly ItemTab[] | undefined
+  // Without it, one tab shows all fields.
+  layout?: ItemLayout | undefined
 }) {
   const t = useMessages()
   const [section, setSection] = useState<string | null>('details')
@@ -175,6 +182,35 @@ export function WorkItemContent({
     t('recordCommentSending'),
   )
   const texts = useItemTexts(item, page.schema, page.saves)
+  const [field, setField] = useState<string>()
+  const editing = { field, onChange: setField }
+  const {
+    rest,
+    tabs: [first, ...others],
+  } = arrange(page.schema.fields, layout)
+  const { mentions } = detail
+  function textsOf(fields: FieldGroup['fields']) {
+    return (
+      <WorkItemTexts
+        item={item}
+        fields={fields}
+        mentions={mentions}
+        corrections={texts}
+      />
+    )
+  }
+  const groupOf = ({ id, name, fields }: FieldGroup) => (
+    <Fragment key={id}>
+      <FieldSection
+        title={name}
+        fields={fields}
+        item={item}
+        page={page}
+        editing={editing}
+      />
+      {textsOf(fields)}
+    </Fragment>
+  )
   const status = page.schema.statuses.find(({ id }) => id === item.status)
   return (
     <ItemBody>
@@ -195,7 +231,12 @@ export function WorkItemContent({
       {flow}
       <Tabs variant="section" value={section} onValueChange={setSection}>
         <TabList label={t('tabsSectionList')}>
-          <Tab value="details">{t('tabDetails')}</Tab>
+          <Tab value="details">{first?.name ?? t('tabDetails')}</Tab>
+          {others.map(({ id, name }) => (
+            <Tab key={id} value={layoutTab(id)}>
+              {name}
+            </Tab>
+          ))}
           {detail.activity && <Tab value="activity">{t('tabActivity')}</Tab>}
           <Tab value="comments">{t('tabComments')}</Tab>
           {tabs.map(({ id, label }) => (
@@ -206,19 +247,23 @@ export function WorkItemContent({
         </TabList>
         <TabPanel value="details" focusable={false}>
           <ItemPanel>
-            <WorkItemFields
+            <FieldSection
+              title={t('drawerSummary')}
+              fields={rest}
+              status={detail}
               item={item}
               page={page}
-              mentions={detail.mentions}
+              editing={editing}
             />
-            <WorkItemTexts
-              item={item}
-              schema={page.schema}
-              mentions={detail.mentions}
-              corrections={texts}
-            />
+            {textsOf(rest)}
+            {first?.groups.map(groupOf)}
           </ItemPanel>
         </TabPanel>
+        {others.map(({ id, groups }) => (
+          <TabPanel key={id} value={layoutTab(id)} focusable={false}>
+            <ItemPanel>{groups.map(groupOf)}</ItemPanel>
+          </TabPanel>
+        ))}
         {detail.activity && (
           <TabPanel value="activity" focusable={false}>
             <ItemPanel>

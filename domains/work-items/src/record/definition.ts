@@ -9,6 +9,7 @@ import type {
   WorkItemValue,
 } from '../types'
 import { hoursOf } from '../fields/numbers'
+import type { ItemLayout } from '../layout'
 import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
 import type {
   RecordChange,
@@ -308,7 +309,7 @@ function statusesOf(
 
 // How the page shows a record: its fields, its values and its statuses.
 export function describeRecord(
-  { record, fields, canAssignRoles }: RecordDetail,
+  { record, fields, canAssignRoles, layout }: RecordDetail,
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
@@ -345,6 +346,15 @@ export function describeRecord(
   return {
     item,
     fields: shown,
+    layout: layout?.map(({ id, name, groups }): ItemLayout[number] => ({
+      id,
+      name,
+      groups: groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        fields: group.fieldIds.map((fieldId) => fieldPrefix + fieldId),
+      })),
+    })),
     statuses,
     readOnly: {
       title: readOnly,

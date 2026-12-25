@@ -11,6 +11,7 @@ import type {
   RecordField,
   RecordType,
 } from '../../domains/work-items/src/record/api'
+import { arrange } from '../../domains/work-items/src/layout'
 import { isAmount } from '../../domains/work-items/src/fields/numbers'
 import type {
   WorkItemField,
@@ -411,6 +412,15 @@ it('sends the schedule of a task as a whole', () => {
   expect(toRecordChange(planned, task, one('task/owner', undefined))).toEqual({
     assigneeIds: [],
   })
+})
+
+it('knows its fields in the layout of the project', () => {
+  const groups = [{ id: 'why', name: 'Why', fieldIds: ['goal', 'parts'] }]
+  const layout = [{ id: 'plan', name: 'Plan', groups }]
+  const shown = describeRecord({ ...detail, layout }, story, names, false)
+  const { rest, tabs } = arrange(shown.fields, shown.layout)
+  expect(tabs[0]?.groups[0]?.fields).toMatchObject([{ name: 'Goal' }])
+  expect(rest.map(({ name }) => name)).not.toContain('Goal')
 })
 
 it('shows the people of each role and sends all of them', () => {
