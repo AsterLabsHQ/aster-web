@@ -134,6 +134,8 @@ async function sends(page: Page) {
   await page.keyboard.press('Enter')
   await page.keyboard.type('[ ] Call the hall')
   const task = notes.getByRole('checkbox')
+  // There is always an empty line after a list.
+  const lines = notes.locator('p')
   await expect(task).not.toBeChecked()
   state.refuse = { status: 503, code: 'unavailable' }
   state.held = true
@@ -143,8 +145,8 @@ async function sends(page: Page) {
   await notes.click()
   await page.keyboard.type(' and more')
   await expect(notes).toBeFocused()
-  await expect(notes).toHaveText('Bring the posterCall the hall')
-  await task.click()
+  await expect(lines).toHaveText(['Bring the poster', 'Call the hall', ''])
+  await notes.locator('label').click()
   await expect(task).not.toBeChecked()
   await notes.press('ControlOrMeta+a')
   await page.keyboard.press('ControlOrMeta+k')
@@ -155,11 +157,15 @@ async function sends(page: Page) {
     'Something went wrong. Try again in a moment.',
   )
   await expect(notes).not.toHaveAttribute('aria-readonly')
-  await task.click()
+  await notes.locator('label').click()
   await expect(task).toBeChecked()
-  await notes.press('ControlOrMeta+End')
-  await page.keyboard.type('s')
-  await expect(notes).toHaveText('Bring the posterCall the halls')
+  await lines.last().click()
+  await page.keyboard.type('Then rest')
+  await expect(lines).toHaveText([
+    'Bring the poster',
+    'Call the hall',
+    'Then rest',
+  ])
 }
 
 async function chooses(page: Page) {
