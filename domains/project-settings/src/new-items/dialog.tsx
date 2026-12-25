@@ -7,8 +7,8 @@ import { EditDialog } from '../edit-dialog'
 import { askable, brokenConditions, isNeeded } from '../forms/asked'
 import { AskedFields } from '../forms/asked-fields'
 import { newItemSlot, putForm } from '../forms/edit'
-import type { TypeDialog } from '../forms/type-list'
 import type { SectionProps } from '../section-props'
+import type { TypeDialog } from '../type-list'
 import { formOf, valuesOf } from './form'
 
 // What a new item of a type asks for.

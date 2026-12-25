@@ -1146,6 +1146,20 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=access')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('combobox', { name: mark('accessFields') }).click()
+    await page.getByRole('option').first().click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('access to a type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=step-forms')
     await page
       .getByRole('button', { name: mark('stepFormNew'), exact: true })

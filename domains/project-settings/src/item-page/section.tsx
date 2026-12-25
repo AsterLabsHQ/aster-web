@@ -1,16 +1,16 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { itemPageSlot } from '../forms/edit'
-import { TypeForms } from '../forms/type-list'
+import { formIn, itemPageSlot } from '../forms/edit'
 import type { SectionProps } from '../section-props'
+import { TypeList } from '../type-list'
 import { ItemPageDialog } from './dialog'
 
 // What the page of an item shows, for each type.
 export function ItemPageSection({ api, settings, save }: SectionProps) {
   const t = useMessages()
   return (
-    <TypeForms
+    <TypeList
       settings={settings}
-      slot={itemPageSlot}
+      partOf={(definition, type) => formIn(definition, type, itemPageSlot)}
       label={t('itemPage')}
       description={t('itemPageDetail')}
       detailOf={(form) =>

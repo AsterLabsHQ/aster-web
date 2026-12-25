@@ -170,6 +170,7 @@ const loaders = new Map([
       './versions/section',
       './relations/section',
       './step-forms/section',
+      './access/section',
       './roles/section',
       './workflows/section',
     ],
