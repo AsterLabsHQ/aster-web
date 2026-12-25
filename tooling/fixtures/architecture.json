@@ -775,5 +775,11 @@
       "export function TextList({start}){return ^<ol start={99}/>}",
       "export function Other({start}){return ^<ol start={start}/>}"
     ]
+  },
+  "packages/i18n/src/en.ts": {
+    "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
+  },
+  "packages/i18n/src/texts/web/index.ts": {
+    "ARCH-HEAVY import type en from \"./en.json\"": "^import en from \"./en.json\""
   }
 }
