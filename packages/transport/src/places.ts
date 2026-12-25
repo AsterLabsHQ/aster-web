@@ -55,12 +55,24 @@ const module: z.ZodMiniType<Module> = z.object({
   ),
   hidden: z.exactOptional(z.boolean()),
 })
+const workTimeTracking = z.enum(['disabled', 'work_item', 'node', 'all'])
 const recordType: z.ZodMiniType<
-  Pick<Schemas['RecordType'], 'id' | 'name' | 'isTask' | 'overallSchedule'>
+  Pick<
+    Schemas['RecordType'],
+    'id' | 'name' | 'isTask' | 'overallSchedule' | 'workTimeTracking'
+  > & {
+    actionPolicy?: { teamWorkTime?: Record<string, unknown> }
+  }
 > = z.object({
   id,
   name: z.string().check(z.minLength(1)),
   isTask: z.boolean(),
+  workTimeTracking: z.exactOptional(workTimeTracking),
+  actionPolicy: z.exactOptional(
+    z.object({
+      teamWorkTime: z.exactOptional(z.object({})),
+    }),
+  ),
   overallSchedule: z.exactOptional(
     z.object({
       dateRangeFieldId: id,
@@ -157,7 +169,16 @@ export function connectPlaces(token: Token) {
         params: { projectId },
         signal,
       })
-      return workspace.parse(value)
+      const parsed = workspace.parse(value)
+      return {
+        ...parsed,
+        types: parsed.types.map(({ actionPolicy, ...rest }) => ({
+          ...rest,
+          ...(actionPolicy?.teamWorkTime !== undefined && {
+            teamWorkTime: true,
+          }),
+        })),
+      }
     },
   }
 }

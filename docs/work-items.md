@@ -132,6 +132,16 @@ The tab "Links" of an item shows the items of the same project that belong to it
 - Every change reads the item again, because its computed fields can depend on its links.
 - **A viewer** sees the links without buttons.
 
+## Work time
+
+The tab "Work time" shows what a person logged on the item: the day, the duration and a description of up to three lines that can be opened. It stands beside the links on the page and in the drawer. A type that keeps no work time, or only that of its nodes, has no such tab.
+
+- **Totals.** The page adds up the own entries once all of them are there. For a type with a `teamWorkTime` rule, the server gives the own total and that of the team. A person who may not see the team's total gets the own one, without an error. Both count what was logged on the item itself. An entry of a node stands in the list with a note and is not counted. A saved change goes into the totals at once.
+- **Logging.** The dialog starts with today. It takes hours with decimals and sends whole minutes, at most one day. The refusal of a full day stands below the hours. Trying again with the same content uses the same `Idempotency-Key`, so nothing is logged twice.
+- **Changing.** Changes of one person go one after the other. When an entry has another revision by now, the list is read again, the dialog keeps what the person wrote, and the next try goes to the new revision. When the entry is not in the list any more, the dialog says to open it again. When the right to log went in the meantime, the page is read again after the dialog closed, so nothing that a person wrote disappears.
+- **Voiding** asks first, because it cannot be undone.
+- **A viewer** of the project sees the own entries without the actions.
+
 ## A new item
 
 `NewItemDialog` asks for a new item on the page of a project, with "New item" at the top. The app loads it as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.

@@ -1,7 +1,7 @@
 import { Scope } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
-import { formArgs, type FormArgs } from './form-examples'
+import { formArgs, popupGone, type FormArgs } from './form-examples'
 import { StoryLocale } from './story-locale'
 import { WorkspaceFrame, type WorkspaceExample } from './workspace-frame'
 
@@ -104,6 +104,7 @@ export const NoSidebar: Story = {
     await expect(
       canvas.getByRole('heading', { level: 1, name: zh ? '收件箱' : 'Inbox' }),
     ).toBeVisible()
+    await popupGone(canvas)
   },
 }
 

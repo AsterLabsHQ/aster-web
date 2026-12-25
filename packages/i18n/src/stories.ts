@@ -83,6 +83,7 @@ type StoryVariables = {
   memberListRemoveLabel: { name: string }
   memberListMenuLabel: { name: string }
   actionListRestoreOne: { name: string }
+  actionListActionsOf: { name: string }
 }
 export type Message =
   ProductMessage | Plain<keyof typeof own.en, StoryVariables>

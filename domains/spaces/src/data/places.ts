@@ -48,6 +48,8 @@ type ItemType = {
   readonly id: string
   readonly name: string
   readonly isTask: boolean
+  readonly workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
+  readonly teamWorkTime?: boolean
   readonly overallSchedule?: {
     readonly dateRangeFieldId: string
     readonly estimateFieldId: string

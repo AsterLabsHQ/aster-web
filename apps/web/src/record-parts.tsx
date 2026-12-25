@@ -9,6 +9,13 @@ const bringLinks = async () => (await import('./links')).LinksPart
 const LaterLinks = later(bringLinks)
 const bringNodes = async () => (await import('./nodes')).NodesPart
 const LaterNodes = later(bringNodes)
+const bringWorkTime = async () => (await import('./work-time')).WorkTimePart
+const LaterWorkTime = later(bringWorkTime)
+
+// Some types keep no work time, or only that of their nodes.
+function logsTime({ workTimeTracking = 'all' }: Workspace['types'][number]) {
+  return workTimeTracking === 'all' || workTimeTracking === 'work_item'
+}
 
 // The parts of an item that load only when it has them, or when somebody opens them.
 export function useRecordParts(
@@ -51,6 +58,27 @@ export function useRecordParts(
           </LaterLinks>
         ),
       },
+      ...workspace.types
+        .filter((type) => type.id === typeId && logsTime(type))
+        .map(({ teamWorkTime = false }) => ({
+          id: 'time',
+          label: t('workTimeTab'),
+          content: (
+            <LaterWorkTime
+              waiting={<PlaceSkeleton label={t('placesLoading')} />}
+            >
+              {(WorkTimePart) => (
+                <WorkTimePart
+                  server={api.server}
+                  place={{ projectId: workspace.project.id, recordId }}
+                  me={me}
+                  readOnly={workspace.role === 'viewer'}
+                  teamSummary={teamWorkTime}
+                />
+              )}
+            </LaterWorkTime>
+          ),
+        })),
     ],
   })
 }

@@ -219,6 +219,14 @@
         ],
         "packages/markdown": ["mdast-util-to-markdown"]
       }
+    },
+    "src/work-time.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 15,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
     }
   },
   "unverified": {
