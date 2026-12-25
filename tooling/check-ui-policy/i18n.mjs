@@ -159,7 +159,7 @@ const closedProps = new Map([
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   ['domains/project-settings/src/fields/options.tsx', { 'Input.size': ['md'] }],
   [
-    'domains/project-settings/src/fields/section.tsx',
+    'domains/project-settings/src/part-list.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
   [
@@ -357,7 +357,6 @@ const shownKeys = new Set('label text detail description'.split(' '))
 const codeNames = new Map([
   ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   ['apps/web/src/work.tsx', ['ready']],
-  ['domains/project-settings/src/fields/dialog.tsx', ['option']],
   ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/item-views.tsx', ['table']],

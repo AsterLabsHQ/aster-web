@@ -131,12 +131,15 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 60,
+      "jsKiB": 78,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
           "@base-ui/react/alert-dialog",
-          "@base-ui/react/combobox"
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/switch"
         ]
       }
     },

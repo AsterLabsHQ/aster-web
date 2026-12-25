@@ -40,6 +40,7 @@ const reasons = new Map<string, Message>([
   ['field_in_use', 'issueFieldKind'],
   ['option_in_use', 'issueOption'],
   ['type_in_use', 'issueType'],
+  ['invalid_module', 'issueNavigation'],
   ['relation_in_use', 'issueRelation'],
   ['compound_field_in_use', 'issueCompound'],
   ['required_field_has_missing_values', 'issueRequired'],

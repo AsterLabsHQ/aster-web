@@ -11,18 +11,30 @@ type Configuration = {
 const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
-const row = (page: Page, name: string) =>
+const row = (page: Page, name: string, list = 'Fields') =>
   page
-    .getByRole('list', { name: 'Fields' })
+    .getByRole('list', { name: list })
     .getByRole('listitem')
     .filter({ hasText: name })
 
 const start: Configuration = {
   types: [
-    { id: 'story', name: 'Story', color: 'blue', fieldBindings: [] },
+    {
+      id: 'story',
+      key: 'story',
+      name: 'Story',
+      color: 'blue',
+      fieldBindings: [],
+      roleIds: ['owner'],
+      workflowIds: ['default'],
+    },
     {
       id: 'task',
+      key: 'task',
       name: 'Task',
+      isTask: true,
+      roleIds: [],
+      workflowIds: [],
       fieldBindings: [{ fieldId: 'size' }],
     },
   ],
@@ -172,6 +184,12 @@ async function open(page: Page) {
   )
 }
 
+async function openFields(page: Page) {
+  await open(page)
+  await page.getByRole('tab', { name: 'Fields' }).click()
+  await expect(page).toHaveURL('/s/design/p/apollo/settings?section=fields')
+}
+
 async function choose(page: Page, field: string, name: string) {
   await page.getByRole('combobox', { name: field }).click()
   await page.getByRole('option', { name, exact: true }).click()
@@ -179,7 +197,7 @@ async function choose(page: Page, field: string, name: string) {
 
 async function publish(page: Page) {
   const state = await serveDefinition(page)
-  await open(page)
+  await openFields(page)
   const draft = page.getByRole('region', { name: 'Unpublished changes' })
   await expect(row(page, 'Size')).toContainText('Used by Task')
   await expect(draft).toHaveCount(0)
@@ -243,7 +261,7 @@ async function publish(page: Page) {
 
 async function recover(page: Page) {
   const state = await serveDefinition(page)
-  await open(page)
+  await openFields(page)
   // Another administrator changed the draft since.
   await expect(row(page, 'Size')).toHaveCount(1)
   state.revision = 5
@@ -296,6 +314,69 @@ async function recover(page: Page) {
   expect(state.restored).toBe(1)
 }
 
+async function kinds(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await expect(page.getByRole('tab', { name: 'Types' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(row(page, 'Task', 'Types')).toContainText('1 field')
+
+  await button(page, 'New type').click()
+  const dialog = page.getByRole('dialog', { name: 'New type' })
+  await button(dialog, 'Save').click()
+  const name = dialog.getByRole('textbox', { name: 'Name' })
+  await expect(name).toBeFocused()
+  await name.fill('Bug')
+  await choose(page, 'Fields', 'Size')
+  await page.keyboard.press('Escape')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'New type')).toBeFocused()
+  await expect(row(page, 'Bug', 'Types')).toContainText('Item · New')
+  const bug = state.draft.types.at(-1)
+  expect(bug?.key).toMatch(/^type_[0-9a-f]{8}$/)
+  expect(bug).toEqual({
+    id: bug?.id,
+    key: bug?.key,
+    name: 'Bug',
+    fieldBindings: [{ fieldId: 'size' }],
+    roleIds: [],
+    workflowIds: [],
+  })
+  expect(state.draft.types.slice(0, 2)).toEqual(start.types)
+
+  // The project uses it, so its items stand where they stand.
+  await button(page, 'Edit “Story”').click()
+  const story = page.getByRole('dialog')
+  await expect(story.getByRole('radio', { name: 'Task' })).toBeDisabled()
+  await story.getByRole('switch', { name: 'People can make new items' }).click()
+  await button(story, 'Save').click()
+  await expect(story).toHaveCount(0)
+  await expect(row(page, 'Story', 'Types')).toContainText('No new items')
+  expect(state.draft.types[0]).toEqual({ ...start.types[0], disabled: true })
+
+  // The address names the section, so it can be shared, and Back leads to the one before.
+  await page.getByRole('tab', { name: 'Fields' }).click()
+  await expect(row(page, 'Size')).toContainText('Used by Task, Bug')
+  await page.reload({ waitUntil: 'commit' })
+  await expect(row(page, 'Size')).toBeVisible(firstPage)
+  await page.goBack()
+  await expect(row(page, 'Bug', 'Types')).toBeVisible(firstPage)
+
+  await button(page, 'More for “Story”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(row(page, 'Story', 'Types')).toHaveCount(0)
+  expect(state.draft.forms).toEqual([])
+  state.issues = [{ code: 'invalid_module', message: '' }]
+  await button(page, 'Review and publish').click()
+  await expect(
+    page.getByRole('dialog').getByRole('list', { name: 'What stops' }),
+  ).toContainText('Remove that entry first')
+}
+
 async function closed(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(button(page, 'Members')).toBeVisible(firstPage)
@@ -308,6 +389,7 @@ async function closed(page: Page) {
 
 export const projectSettingsFlows = [
   ['an administrator adds a field and publishes it', 'admin', publish],
+  ['an administrator adds, retires and removes types', 'admin', kinds],
   ['a draft survives other administrators and refusals', 'admin', recover],
   ['an editor cannot change what a project tracks', 'editor', closed],
 ] as const

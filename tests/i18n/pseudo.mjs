@@ -537,8 +537,11 @@ try {
         types: [
           {
             id: 'story',
+            key: 'story',
             name: mark('modules'),
             fieldBindings: [{ fieldId: 'size' }],
+            roleIds: [],
+            workflowIds: [],
           },
         ],
         fields: [
@@ -1017,6 +1020,14 @@ try {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings')
+    await page
+      .getByRole('button', { name: mark('typeNew'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('new type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=fields')
     for (const [name, role, waitFor] of [
       ['fieldEdit', 'dialog', 'optionAdd'],
       ['fieldNew', 'dialog', 'fieldKind'],

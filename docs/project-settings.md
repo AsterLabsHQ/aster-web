@@ -1,6 +1,6 @@
 # The settings of a project
 
-`ProjectSettingsPage` of `@aster/project-settings` changes what a project tracks, at `/s/:spaceId/p/:projectId/settings`. Only the administrators of the project see the button that leads there. Somebody else who opens the address reads who can help.
+`ProjectSettingsPage` of `@aster/project-settings` changes what a project tracks, at `/s/:spaceId/p/:projectId/settings`. Only the administrators of the project see the button that leads there. Somebody else who opens the address reads who can help. Each section is a tab, and the address names it with `?section=`.
 
 ## The draft
 
@@ -15,6 +15,14 @@ The server says what publishing would do: what is new, changed or removed, how m
 
 `publish/texts.ts` words the reasons that a person can do something about. The others show their code.
 
+## Types
+
+- **The list** says whether the items of a type stand on their own or belong to another item, how many fields they have, and whether people can make new ones.
+- **A new type** needs a name. It uses the workflow that every project has until it gets one of its own. Its entry in the navigation of the project is not part of the draft.
+- **Item or task** stays once the type is published, because items already stand somewhere.
+- **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it.
+- **Its fields** are the same choice as the types of a field, seen from the other side. `bindings.ts` changes both, with the forms.
+
 ## Fields
 
 - **The list** has the kind of each field, the types that use it, and whether it is new or changed in the draft.
@@ -26,10 +34,10 @@ The server says what publishing would do: what is new, changed or removed, how m
 
 ## Adding a section
 
-A section is a folder in `domains/project-settings/src/`. It takes the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts or the publication.
+A section is a folder in `domains/project-settings/src/` and a line in `sections.ts`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it.
 
 ## Verification
 
-- **Unit tests:** what counts as a change, and what happens to types and forms when a field is added, changed or removed.
-- **Browser tests** of the app over a simulated server: a new field from the form to the publication, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
+- **Unit tests:** what counts as a change, and what happens to types and forms when a field or a type is added, changed or removed.
+- **Browser tests** of the app over a simulated server: a new field from the form to the publication, a type that is made, retired and removed, the section in the address, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
 - **Stories `UI/NoticeBar` and `UI/FormGroup`:** the parts that the page is made of.

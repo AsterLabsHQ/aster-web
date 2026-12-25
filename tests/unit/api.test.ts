@@ -241,7 +241,17 @@ const workTimeSummaryRaw = {
 // The parts that the app does not know go back as they came.
 const configuration = {
   fields: [{ id: 'goal', key: 'goal', name: 'Goal', kind: 'text', unit: 'x' }],
-  types: [{ id: 'story', name: 'Story', fieldBindings: [], icon: 'book' }],
+  types: [
+    {
+      id: 'story',
+      key: 'story',
+      name: 'Story',
+      fieldBindings: [],
+      roleIds: [],
+      workflowIds: ['default'],
+      icon: 'book',
+    },
+  ],
   forms: [],
   roles: [],
   relations: [],

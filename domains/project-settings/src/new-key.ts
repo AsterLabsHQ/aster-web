@@ -1,0 +1,3 @@
+// Nobody types it, but formulas and the public API show it.
+export const keyOf = (prefix: 'field' | 'type', id: string) =>
+  prefix + '_' + id.replaceAll('-', '').slice(-8)

@@ -32,9 +32,17 @@ export type Field = {
 
 export type ItemType = {
   readonly id: string
+  // The public API calls the type by it. It never changes.
+  readonly key: string
   readonly name: string
+  // Its items are the tasks of other items.
+  readonly isTask?: boolean
+  // Nobody makes new items of it. Those that exist stay.
   readonly disabled?: boolean
   readonly fieldBindings: readonly { readonly fieldId: string }[]
+  readonly roleIds: readonly string[]
+  // Without one, the items use the workflow that every project has.
+  readonly workflowIds: readonly string[]
 }
 
 type FormGroup = {

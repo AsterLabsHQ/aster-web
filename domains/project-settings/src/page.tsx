@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import type { Answer } from '@aster/platform'
-import { PageBody, Tab, TabList, TabPanel, Tabs } from '@aster/ui'
+import { ItemPanel, PageBody, Tab, TabList, TabPanel, Tabs } from '@aster/ui'
 import type { ReactNode } from 'react'
 import type { ProjectSettings, ProjectSettingsApi } from './api'
 import { DraftBar } from './publish/draft-bar'
@@ -53,12 +53,14 @@ export function ProjectSettingsPage({
           </TabList>
           {sections.map(({ id: one, Content }) => (
             <TabPanel key={one} value={one} focusable={false}>
-              <Content
-                api={api}
-                projectId={id}
-                settings={settings}
-                save={actions.save}
-              />
+              <ItemPanel>
+                <Content
+                  api={api}
+                  projectId={id}
+                  settings={settings}
+                  save={actions.save}
+                />
+              </ItemPanel>
             </TabPanel>
           ))}
         </Tabs>

@@ -1,5 +1,7 @@
 import type { Definition, Field, FieldKindName, Option } from '../api'
 import { usersOf } from '../bindings'
+import { longestName } from '../limits'
+import { keyOf } from '../new-key'
 import { kindOf } from './kinds'
 
 // What a person enters about a field.
@@ -11,7 +13,6 @@ export type FieldValues = {
   readonly typeIds: readonly string[]
 }
 
-export const longestName = 120
 export const longestHelp = 500
 
 export function valuesOf(
@@ -72,8 +73,7 @@ export function fieldOf(
     ...rest
   } = before ?? {
     id,
-    // Nobody types it, but formulas and the public API show it.
-    key: 'field_' + id.replaceAll('-', '').slice(-8),
+    key: keyOf('field', id),
   }
   const help = helpText.trim()
   return {
