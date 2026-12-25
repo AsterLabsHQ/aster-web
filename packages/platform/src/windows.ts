@@ -74,6 +74,20 @@ type Shown<Question> = {
   readonly kept: readonly number[]
 }
 
+// An answer that was dropped is asked for again.
+async function untilAnswered<Answer>(
+  ask: () => Promise<Answer>,
+  isActive: () => boolean,
+): Promise<Answer> {
+  try {
+    return await ask()
+  } catch (error) {
+    if (error instanceof CancelledError && isActive())
+      return untilAnswered(ask, isActive)
+    throw error
+  }
+}
+
 // A long list that opens at any place. The server gives it in windows of one size. The
 // answer to the question before stays until the new one is here.
 export function useWindows<
@@ -186,17 +200,11 @@ export function useWindows<
     ...(answered ? [] : [first]),
     ...parts.slice(0, view.length),
   ].filter(({ status }) => status === 'error')
-  // An answer that was dropped is asked for again.
   async function load(of: Question, index: number): Promise<Answer> {
-    try {
-      return await client.query({
-        ...part(of, index),
-        staleTime: Infinity,
-      })
-    } catch (error) {
-      if (error instanceof CancelledError && isActive()) return load(of, index)
-      throw error
-    }
+    return untilAnswered(
+      () => client.query({ ...part(of, index), staleTime: Infinity }),
+      isActive,
+    )
   }
   return {
     // The question that the items answer. Without one there is no answer yet.

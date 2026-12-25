@@ -279,13 +279,11 @@ export function useRecordList({
       if (row && !changing.has(id)) changing.set(id, row)
       chainOf(id).join(row?.revision)
     }
-    try {
-      return await enqueue(() => send(changes))
-    } finally {
+    return enqueue(() => send(changes)).finally(() => {
       for (const { id } of changes)
         if (chainOf(id).leave() === 0) changing.delete(id)
       setWaiting((current) => current.filter((one) => !changes.includes(one)))
-    }
+    })
   }
   async function chosen(selection: GridSelection) {
     if (selection.mode === 'some') {

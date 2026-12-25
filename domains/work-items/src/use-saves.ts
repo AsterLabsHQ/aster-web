@@ -56,11 +56,11 @@ export function useSaves(onChange: WorkItemsSource['onChange']) {
       for (const { id, field } of fields) next.set(keyOf(id, field), pending)
       return next
     })
-    let saved: readonly WorkItemChange[] = []
+    const saved: WorkItemChange[] = []
     async function send() {
       const refusal = await onChange(wanted)
       if (typeof refusal !== 'object') return refusal
-      ;({ saved } = refusal)
+      saved.push(...refusal.saved)
       return refusal.reason
     }
     const error = await ask(send())
