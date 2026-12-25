@@ -224,7 +224,7 @@
       "function f(B){return <B icon=^'X'/>}"
     ]
   },
-  "packages/ui/src/date-range-picker.tsx": {
+  "packages/ui/src/date-range-field.tsx": {
     "prefix": "import {Button as Trigger} from '@base-ui/react/button';\n",
     "I18N-LITERAL <Trigger aria-haspopup='dialog'/>": [
       "<Trigger aria-haspopup=^'Save'/>",

@@ -58,7 +58,7 @@
     "prefix": "import {Input} from '@base-ui/react/input';import {credentialBox} from './form-control';\n",
     "UI-VARIANT <Input className={credentialBox({secret:true})}/>": "<Input ^className={credentialBox({secret:'huge'})}/>"
   },
-  "packages/ui/src/date-range-picker.tsx": {
+  "packages/ui/src/date-range-field.tsx": {
     "prefix": "import {Button} from '@base-ui/react/button';import {controlBox} from './form-control';\n",
     "UI-VARIANT <Button className={controlBox({size:'md',trigger:true})}/>": "<Button ^className={controlBox({size:'huge',trigger:true})}/>"
   },

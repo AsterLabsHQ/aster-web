@@ -151,7 +151,7 @@ export function classes(
         'select',
         'search-select',
         'search-field',
-        'date-range-picker',
+        'date-range-field',
       ],
     ],
     [

@@ -126,7 +126,7 @@ const closedProps = new Map([
   ],
   ['packages/ui/src/step-slider.tsx', { 'IconButton.icon': ['Minus', 'Plus'] }],
   [
-    'packages/ui/src/date-range-picker.tsx',
+    'packages/ui/src/date-range-field.tsx',
     { 'DateRangeButton.look': ['plain', 'field'] },
   ],
   ['domains/work-items/src/fields/number.tsx', { 'Input.size': ['md'] }],
@@ -563,7 +563,7 @@ function literals(file, text) {
     )
       return
     if (
-      file === 'packages/ui/src/date-range-picker.tsx' &&
+      file === 'packages/ui/src/date-range-field.tsx' &&
       name === 'aria-haspopup' &&
       n?.value === 'dialog' &&
       imported(tag, new Map([['@base-ui/react/button', ['Button']]])) ===

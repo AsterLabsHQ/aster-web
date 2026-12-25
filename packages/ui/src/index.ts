@@ -153,13 +153,9 @@ export { Block, type BlockProps } from './block'
 export { EmptyState, type EmptyStateProps } from './empty-state'
 export { BulkBar, type BulkAction, type GridBulkBar } from './bulk-bar'
 export { TimelineCandidates } from './timeline-candidates'
-export {
-  DateRangePicker,
-  DateField,
-  DateRangeTrigger,
-  type DateRangeLabels,
-  type DateRangePickerProps,
-} from './date-range-picker'
+export { DateRangePicker } from './date-range-picker'
+export { DateField, DateRangeTrigger } from './date-range-field'
+export type { DateRangeLabels, DateRangePickerProps } from './date-range-types'
 export { parseDateRange } from './calendar-grid'
 export { RangeControl, type RangeControlProps } from './range-control'
 export { StepSlider, type StepSliderProps } from './step-slider'
