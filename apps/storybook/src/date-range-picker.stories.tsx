@@ -105,7 +105,7 @@ export const Single: StoryObj<typeof meta> = {
     const trigger = canvas.getByRole('button', { name: 'Choose dates' })
     await userEvent.click(trigger)
     const dialog = await canvas.findByRole('dialog', { name: 'Schedule' })
-    const input = within(dialog).getByRole('textbox')
+    const input = within(dialog).getByRole('textbox', { name: 'Schedule' })
     await waitFor(async () => {
       await expect(input).toHaveFocus()
     })

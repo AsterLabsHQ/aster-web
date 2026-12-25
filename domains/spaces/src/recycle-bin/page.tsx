@@ -252,7 +252,11 @@ export function RecycleBinPage({
                 rows={spaceRows}
                 empty={t('recycleSpacesEmpty')}
                 footer={
-                  <LoadMore more={spacesPages.more} labels={moreLabels} />
+                  <LoadMore
+                    empty={spaceRows.length === 0}
+                    more={spacesPages.more}
+                    labels={moreLabels}
+                  />
                 }
               />
             </SectionBody>
@@ -271,7 +275,11 @@ export function RecycleBinPage({
                 rows={projectRows}
                 empty={t('recycleProjectsEmpty')}
                 footer={
-                  <LoadMore more={projectsPages.more} labels={moreLabels} />
+                  <LoadMore
+                    empty={projectRows.length === 0}
+                    more={projectsPages.more}
+                    labels={moreLabels}
+                  />
                 }
               />
             </SectionBody>

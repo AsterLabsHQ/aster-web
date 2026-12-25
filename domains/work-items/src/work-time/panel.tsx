@@ -221,6 +221,7 @@ export function WorkTimePanel({
         rows={rows}
         footer={
           <LoadMore
+            empty={rows.length === 0}
             more={pages.more}
             labels={{
               load: t('inboxMore'),

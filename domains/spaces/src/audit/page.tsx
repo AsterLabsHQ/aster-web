@@ -378,6 +378,7 @@ function AuditContent({
                 />
               ))}
               <LoadMore
+                key={JSON.stringify(asked)}
                 more={pages.more}
                 labels={{
                   load: t('inboxMore'),

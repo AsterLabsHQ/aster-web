@@ -1585,7 +1585,7 @@ export const Dates: Story = {
     ).toBeNull()
     await waitFor(async () => {
       await expect(
-        within(review).getByRole('textbox', { name: 'Review dates' }),
+        within(review).getByRole('textbox', { name: 'Start' }),
       ).toHaveFocus()
     })
     await userEvent.keyboard('{Escape}')

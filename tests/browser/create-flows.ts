@@ -131,6 +131,10 @@ async function sends(page: Page) {
   const notes = text(page, 'Notes (optional)')
   await notes.click()
   await page.keyboard.type('Bring the poster')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('[ ] Call the hall')
+  const task = notes.getByRole('checkbox')
+  await expect(task).not.toBeChecked()
   state.refuse = { status: 503, code: 'unavailable' }
   state.held = true
   await send(page).click()
@@ -139,15 +143,23 @@ async function sends(page: Page) {
   await notes.click()
   await page.keyboard.type(' and more')
   await expect(notes).toBeFocused()
-  await expect(notes).toHaveText('Bring the poster')
+  await expect(notes).toHaveText('Bring the posterCall the hall')
+  await task.click()
+  await expect(task).not.toBeChecked()
+  await notes.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByRole('toolbar')).toHaveCount(0)
+  await expect(notes).toBeFocused()
   state.held = false
   await expect(form(page).getByRole('alert')).toHaveText(
     'Something went wrong. Try again in a moment.',
   )
   await expect(notes).not.toHaveAttribute('aria-readonly')
-  await notes.press('End')
+  await task.click()
+  await expect(task).toBeChecked()
+  await notes.press('ControlOrMeta+End')
   await page.keyboard.type('s')
-  await expect(notes).toHaveText('Bring the posters')
+  await expect(notes).toHaveText('Bring the posterCall the halls')
 }
 
 async function chooses(page: Page) {

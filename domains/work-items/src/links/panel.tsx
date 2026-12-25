@@ -122,6 +122,7 @@ export function RecordLinks({
         />
       ))}
       <LoadMore
+        empty={groups.length === 0}
         more={more}
         labels={{
           load: t('inboxMore'),
