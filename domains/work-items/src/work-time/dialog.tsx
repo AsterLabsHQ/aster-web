@@ -1,4 +1,5 @@
-import { currentDay, useLocale, useMessages } from '@aster/i18n'
+import { currentDay, useLocale } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useOnScreen } from '@aster/platform'
 import {
   DateField,

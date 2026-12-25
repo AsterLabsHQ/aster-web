@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import { onSearchKeys, reload } from '@aster/platform/browser'
 import { useToast, type FormDialogProps, type RailAction } from '@aster/ui'
 import { useEffect, useEffectEvent, useState } from 'react'

@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { CalendarDate } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
 import { useDateTexts } from '../dates'

@@ -1,4 +1,4 @@
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/spaces'
 import type { Choice, SpaceIconOption } from '@aster/ui'
 import type { SpaceIconKey } from '../data/places'
 import type { SettingsRefusal } from '../data/settings'

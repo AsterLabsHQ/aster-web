@@ -13,10 +13,10 @@ import {
 import type { SpaceAuditEntry } from '../../domains/spaces/src/data/audit'
 
 const en = JSON.parse(
-  readFileSync('packages/i18n/src/en.json', 'utf8'),
+  readFileSync('packages/i18n/src/texts/spaces/en.json', 'utf8'),
 ) as Record<string, string>
 const zh = JSON.parse(
-  readFileSync('packages/i18n/src/zh-CN.json', 'utf8'),
+  readFileSync('packages/i18n/src/texts/spaces/zh-CN.json', 'utf8'),
 ) as Record<string, string>
 
 it('maps every listed audit event type to a distinct translated message and falls back for unknown types', () => {

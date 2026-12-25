@@ -770,5 +770,10 @@
   "formDestructiveTrigger": "移到回收站",
   "formDestructiveTitle": "把“阿波罗”移到回收站？",
   "formDestructiveDetail": "请输入“阿波罗”以确认。",
-  "formDestructiveMismatch": "请输入完整名称。"
+  "formDestructiveMismatch": "请输入完整名称。",
+  "gridPriority": "优先级",
+  "gridStart": "开始日期",
+  "gridTags": "标签",
+  "gridEnd": "截止日期",
+  "formDescription": "描述"
 }

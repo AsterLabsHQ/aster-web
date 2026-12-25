@@ -173,6 +173,10 @@
     ]
   },
   "domains/alpha/src/index.tsx": {
+    "ARCH-DEEP import {useMessages} from \"@aster/i18n/alpha\"": [
+      "^import {useMessages} from \"@aster/i18n/beta\"",
+      "^import {useMessages} from \"@aster/i18n/stories\""
+    ],
     "ARCH-EDGE import type { ButtonProps } from \"@aster/ui\"": "^import type { Client } from \"@aster/transport\"",
     "ARCH-HEAVY import type {BoardProps} from \"@aster/board\"": "^import \"@aster/board\"",
     "ARCH-HEAVY import type {Grid} from \"@aster/grid\"": [

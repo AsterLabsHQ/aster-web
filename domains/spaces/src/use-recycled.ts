@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { useForget, useKept, useRefresh } from '@aster/platform'
 import { useToast } from '@aster/ui'
 import { projectsReading, spacesReading, type SpacesApi } from './data/places'

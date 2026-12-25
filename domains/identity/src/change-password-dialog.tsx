@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/identity'
 import { CredentialField, FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import { passwordFault } from './password'

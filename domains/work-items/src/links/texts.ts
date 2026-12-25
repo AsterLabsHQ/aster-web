@@ -1,4 +1,4 @@
-import type { useMessages } from '@aster/i18n'
+import type { useMessages } from '@aster/i18n/work-items'
 import type { LinkRefusal } from './api'
 
 export function linkRefusalText(

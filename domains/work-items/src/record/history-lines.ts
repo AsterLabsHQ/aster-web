@@ -1,4 +1,5 @@
-import { useMessages, type useMomentTexts } from '@aster/i18n'
+import { type useMomentTexts } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type {
   ActivityChange,
   ActivityGroup,

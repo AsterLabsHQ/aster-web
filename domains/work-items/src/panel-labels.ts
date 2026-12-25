@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { PanelLabels } from '@aster/view-query'
 import { usePickerLabels } from './picker-labels'
 

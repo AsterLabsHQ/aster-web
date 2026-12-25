@@ -1,5 +1,5 @@
 import type { GridPerson } from '@aster/grid'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import type { PersonChoice } from '@aster/view-query'
 import type { WorkItem, WorkItemPeople, WorkItemSchema } from './types'
 import { idsOf } from './values'

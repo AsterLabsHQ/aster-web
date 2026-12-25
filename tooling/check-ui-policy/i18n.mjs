@@ -9,6 +9,7 @@ import {
 } from '../deps/capabilities.mjs'
 import { scan as architecture } from '../deps/policy.mjs'
 import { checkPairs } from '../pairs.mjs'
+import { misplaced, textFolders } from '../texts.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
 import assert from 'node:assert/strict'
 import {
@@ -361,7 +362,10 @@ function literals(file, text) {
     local,
   } = bindings
   const translations = new Map([
-    [story ? '@aster/i18n/stories' : '@aster/i18n', ['useMessages']],
+    [
+      '@aster/i18n/' + (story ? 'stories' : file.split('/')[1]),
+      ['useMessages'],
+    ],
   ])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -1018,12 +1022,9 @@ assert.deepEqual(inputSet(['apps/web/src/main.tsx']), ['apps/web/src/main.tsx'])
 assert.throws(() => inputSet(['apps/storybook/src/a.tsx']), {
   message: 'I18N-EMPTY workspace',
 })
-const base = 'packages/i18n/src/'
 // Nobody could tell which of two texts with the same name is shown.
 const texts = ['en', 'zh-CN'].map((name) => {
-  const files = ['', 'start/', 'stories/'].map((folder) =>
-    json(base + folder + name + '.json'),
-  )
+  const files = textFolders.map((folder) => json(folder + name + '.json'))
   const all = Object.assign({}, ...files)
   const total = files.reduce((sum, file) => sum + Object.keys(file).length, 0)
   assert.equal(total, Object.keys(all).length, 'I18N-KEYS ' + name)
@@ -1033,6 +1034,24 @@ for (const [index, file] of texts[0].files.entries())
   keys(file, texts[1].files[index])
 const count = keys(texts[0].all, texts[1].all)
 const inputs = inputSet(sources())
+const code = new Map()
+for (const file of inputs) {
+  const [root, part] = file.split('/')
+  if (root === 'domains' || file.startsWith('apps/web/'))
+    code.set(part, (code.get(part) ?? '') + read(file))
+}
+const example = (area) => (area === 'shared' ? { both: '' } : {})
+assert.deepEqual(misplaced(example, new Map([['web', "t('both')"]])), [
+  'shared/both',
+])
+assert.deepEqual(
+  misplaced(
+    (area) => json('packages/i18n/src/texts/' + area + '/en.json'),
+    code,
+  ),
+  [],
+  'I18N-OWNER Move the text to the part that uses it, or delete it',
+)
 verify(
   inputs.flatMap((f) => literals(f)),
   'English and Chinese: ' + count + ' keys, ' + inputs.length + ' modules',

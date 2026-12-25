@@ -1,5 +1,5 @@
 import type { Answer } from '@aster/platform'
-import type { Message, useMessages } from '@aster/i18n'
+import type { Message, useMessages } from '@aster/i18n/spaces'
 import type { Choice } from '@aster/ui'
 import type { SpaceAuditEntry } from '../data/audit'
 import type { Member, SpaceRole } from '../data/members'

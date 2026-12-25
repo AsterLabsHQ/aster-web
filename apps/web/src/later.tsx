@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import { EmptyState } from '@aster/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 

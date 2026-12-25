@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import { kindOf, type EditorPage } from './fields'

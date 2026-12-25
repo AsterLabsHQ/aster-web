@@ -1,5 +1,5 @@
 import type { GridDatesConfig } from '@aster/grid'
-import { useMessages, type Message } from '@aster/i18n'
+import { useMessages, type Message } from '@aster/i18n/work-items'
 import {
   formatCalendarDate,
   parseDateRange,

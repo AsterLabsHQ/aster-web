@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { useOnScreen } from '@aster/platform'
 import {
   FormDialog,

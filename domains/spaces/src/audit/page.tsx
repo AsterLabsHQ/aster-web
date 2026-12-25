@@ -1,4 +1,5 @@
-import { currentDay, useLocale, useMessages, useMomentTexts } from '@aster/i18n'
+import { currentDay, useLocale, useMomentTexts } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/spaces'
 import { useAnswer, usePages, useRefreshOf } from '@aster/platform'
 import {
   ActionList,

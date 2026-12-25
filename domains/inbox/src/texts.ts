@@ -1,4 +1,5 @@
-import { useMessages, useMomentTexts, type currentDay } from '@aster/i18n'
+import { useMomentTexts, type currentDay } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/inbox'
 import type { Notification } from './api'
 
 // `undefined`: this person does not see it, or nobody knows yet.

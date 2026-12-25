@@ -1,0 +1,13 @@
+{
+  "searchHint": "Search titles, descriptions and comments",
+  "searchResults": "Results",
+  "searchRecent": "Recently opened",
+  "searchItems": "Work items",
+  "searchStart": "What you open appears here.",
+  "searchNone": "No results. Try other words.",
+  "searchShort": "No results. One or two characters only find titles that start with them.",
+  "searchPartial": "There are more results. Write more to narrow them down.",
+  "searchBusy": "Searching…",
+  "searchCount_one": "{{count, number}} result",
+  "searchCount_other": "{{count, number}} results"
+}

@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import type { Workspace } from '@aster/spaces'
 import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
 import type { RecordDetail, RecordType } from '@aster/work-items'

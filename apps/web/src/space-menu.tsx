@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/web'
 import type { SpaceMenuItem } from '@aster/spaces'
 import { Calendar, Settings, User } from '@aster/ui/icons'
 import type { ReactNode } from 'react'

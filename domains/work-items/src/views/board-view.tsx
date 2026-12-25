@@ -5,7 +5,7 @@ import {
   type BoardFact,
   type BoardList,
 } from '@aster/board'
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/work-items'
 import { diffDays } from '@aster/ui'
 import { useState } from 'react'
 import { useDateTexts } from '../dates'

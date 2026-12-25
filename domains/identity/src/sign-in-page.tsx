@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n'
+import { useMessages } from '@aster/i18n/identity'
 import { CredentialField, EntryForm, EntryPage } from '@aster/ui'
 import { useState } from 'react'
 import { useSubmit } from './use-submit'
