@@ -27,6 +27,12 @@ export type CalendarLabels = {
   readonly add: (day: string) => string
   // In the list of a day, which says the day already.
   readonly addHere: string
+  // The shown days of a month or a week, above them.
+  readonly month: (day: CalendarDate) => string
+  // In the order of the columns: in full for a screen reader, and short for the eye.
+  readonly weekdays: readonly { readonly name: string; readonly text: string }[]
+  readonly dayNumber: (day: CalendarDate) => string
+  readonly dayName: (day: CalendarDate) => string
   // Puts two parts of a spoken name together.
   readonly join: (first: string, second: string) => string
   readonly itemCount: (count: number) => string
@@ -36,7 +42,6 @@ export type CalendarLabels = {
 
 export type CalendarProps = {
   readonly label: string
-  readonly locale: string
   readonly weekStartsOn: 0 | 1
   readonly today: CalendarDate
   readonly calendar: WorkCalendar

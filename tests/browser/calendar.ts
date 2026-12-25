@@ -142,7 +142,7 @@ async function creating(page: Page, book: string) {
   const add = scope.getByRole('button', { name: /^New item on .*December 7/ })
   await expect(add).toHaveCSS('opacity', '1')
   await add.click()
-  await expect(page.getByTestId('created')).toHaveText('7')
+  await expect(page.getByTestId('created')).toHaveText('2026-12-07')
 }
 
 async function fitting(page: Page, book: string) {

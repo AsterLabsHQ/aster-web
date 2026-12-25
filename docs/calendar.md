@@ -21,17 +21,18 @@ The frame, a day, a bar and the list of a day live in `@aster/ui`, in the files 
 
 `Calendar` is controlled. The caller owns the shown day, the scale and the items.
 
-| Property                                      | Meaning                                                               |
-| --------------------------------------------- | --------------------------------------------------------------------- |
-| `day`, `onDayChange`                          | The day of the cursor. Its month or its week shows.                   |
-| `scale`                                       | `month` or `week`                                                     |
-| `items`                                       | The items that touch the shown days, in the order of the view         |
-| `onRangeChange`                               | Reports the first and the last shown day, so the caller can load them |
-| `loading`                                     | The items of the shown days are not all here yet                      |
-| `opened`, `onOpen`                            | The item in the detail drawer, and the wish to open one               |
-| `onReschedule`                                | Asks for new dates. Without it, nothing can be dragged.               |
-| `onCreate`                                    | Asks for a new item on a day. Without it, no day offers one.          |
-| `calendar`, `today`, `weekStartsOn`, `locale` | Days off, the current day, the first day of a week and the language   |
+| Property                            | Meaning                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `day`, `onDayChange`                | The day of the cursor. Its month or its week shows.                            |
+| `scale`                             | `month` or `week`                                                              |
+| `items`                             | The items that touch the shown days, in the order of the view                  |
+| `onRangeChange`                     | Reports the first and the last shown day, so the caller can load them          |
+| `loading`                           | The items of the shown days are not all here yet                               |
+| `opened`, `onOpen`                  | The item in the detail drawer, and the wish to open one                        |
+| `onReschedule`                      | Asks for new dates. Without it, nothing can be dragged.                        |
+| `onCreate`                          | Asks for a new item on a day. Without it, no day offers one.                   |
+| `calendar`, `today`, `weekStartsOn` | Days off, the current day and the first day of a week                          |
+| `labels`                            | Every text, also the names of months and days. The calendar knows no language. |
 
 An item says with `editable` whether this member may move it, and with `pending` that the server has not answered yet. A pending item cannot be moved again.
 

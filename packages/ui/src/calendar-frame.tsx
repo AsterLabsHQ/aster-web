@@ -77,8 +77,8 @@ export function CalendarFrame({
         >
           <thead className="block">
             <tr className="grid grid-cols-7">
-              {weekdays.map((day) => (
-                <Fragment key={day.name}>
+              {weekdays.map((day, index) => (
+                <Fragment key={index}>
                   <th
                     aria-label={day.name}
                     className="px-2 py-1 text-left text-caption font-normal text-muted-foreground"
