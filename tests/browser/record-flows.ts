@@ -46,6 +46,10 @@ async function saves(page: Page) {
   const { state, holdChanges } = await open(page)
   await expect(page).toHaveTitle('STORY-42 Export the plan as a spreadsheet')
   await expect(heading(page)).toHaveAccessibleName('STORY-42')
+  // The item is a page below its project.
+  await expect(
+    page.getByRole('link', { name: 'Apollo' }).first(),
+  ).toHaveAttribute('aria-current', 'true')
   // The server computes it.
   await expect(page.locator('dd', { hasText: '12.50' })).toBeVisible()
   await expect(button(page, /^Edit Score/)).toHaveCount(0)
@@ -53,6 +57,9 @@ async function saves(page: Page) {
   const answer = holdChanges()
   await rename(page, 'Export the roadmap')
   await expect(title(page)).toHaveText('Export the roadmap')
+  // The focus stays, but nobody can edit the title before the answer.
+  await expect(button(page, 'Edit title')).toBeDisabled()
+  await expect(button(page, 'Edit title')).toBeFocused()
   await expect.poll(() => state.seen.length).toBe(1)
   await button(page, /^Edit Effort/).click()
   const effort = page.getByRole('textbox', { name: 'Effort' })

@@ -130,8 +130,10 @@ export function ItemTitle({
             icon="Pencil"
             label={editLabel}
             focusRequest={focusRequest}
+            disabled={savingText !== undefined}
+            keepsFocus
             onClick={() => {
-              if (savingText === undefined) setEditing(true)
+              setEditing(true)
             }}
           />
         )}

@@ -181,7 +181,12 @@ function MemberItem<Role extends string>({
         </div>
         <div
           data-member-role=""
-          className="flex min-h-control-sm min-w-0 flex-wrap items-center gap-2"
+          className={
+            roleEdit !== undefined && !busy
+              ? // The name of the role stands below the name of the person, not its frame.
+                '-ml-2 flex min-h-control-sm min-w-0 flex-wrap items-center gap-2'
+              : 'flex min-h-control-sm min-w-0 flex-wrap items-center gap-2'
+          }
         >
           {member.pending !== undefined && (
             <output className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
