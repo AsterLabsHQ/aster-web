@@ -128,12 +128,12 @@ describe('the lines of a week', () => {
 
 describe('dragging', () => {
   const bar = item('a', on(6, 29), on(7, 1))
-  const moving = true
+  const phase = 'moving'
   it('moves both dates by whole days', () => {
     expect(
       draftOf({
         item: bar,
-        moving,
+        phase,
         part: 'bar',
         from: on(6, 30),
         at: on(7, 2),
@@ -143,22 +143,31 @@ describe('dragging', () => {
   it('asks for nothing where it began', () => {
     const from = on(6, 30)
     expect(
-      draftOf({ item: bar, moving, part: 'bar', from, at: from }),
+      draftOf({ item: bar, phase, part: 'bar', from, at: from }),
     ).toBeUndefined()
-    expect(draftOf({ item: bar, moving, part: 'end', from })).toBeUndefined()
+    expect(draftOf({ item: bar, phase, part: 'end', from })).toBeUndefined()
+    expect(
+      draftOf({
+        item: bar,
+        phase: 'given-up',
+        part: 'end',
+        from,
+        at: on(6, 2),
+      }),
+    ).toBeUndefined()
   })
   it('stops one end at the other', () => {
     expect(
       draftOf({
         item: bar,
-        moving,
+        phase,
         part: 'start',
         from: on(6, 29),
         at: on(7, 9),
       }),
     ).toEqual({ start: on(7, 1), end: on(7, 1) })
     expect(
-      draftOf({ item: bar, moving, part: 'end', from: on(7, 1), at: on(6, 2) }),
+      draftOf({ item: bar, phase, part: 'end', from: on(7, 1), at: on(6, 2) }),
     ).toEqual({ start: on(6, 29), end: on(6, 29) })
   })
 })
