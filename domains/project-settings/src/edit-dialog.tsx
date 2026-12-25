@@ -19,6 +19,7 @@ export function EditDialog({
   title,
   values,
   invalid = false,
+  problem,
   onTry,
   commit,
   save,
@@ -30,6 +31,9 @@ export function EditDialog({
   readonly values: object
   // Something still has to change before it can be saved.
   readonly invalid?: boolean
+  // The same, for the form as a whole. After a try it stands beside the buttons, so a
+  // person sees it however long the form is.
+  readonly problem?: string | undefined
   readonly onTry?: () => void
   // Runs once per try. Saving may apply what it returns to a newer definition.
   readonly commit: () => Edit
@@ -60,12 +64,16 @@ export function EditDialog({
       cancelLabel={t('stepCancel')}
       pending={pending ? t('memberSaving') : undefined}
       error={
-        refused?.values === values ? refusalText(t, refused.reason) : undefined
+        refused?.values === values
+          ? refusalText(t, refused.reason)
+          : tried
+            ? problem
+            : undefined
       }
       onSubmit={() => {
         setTried(true)
         onTry?.()
-        if (!invalid) void send()
+        if (!invalid && problem === undefined) void send()
       }}
     >
       {children({ tried, pending })}

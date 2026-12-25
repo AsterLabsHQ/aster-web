@@ -1,6 +1,6 @@
 import type { Message } from '@aster/i18n/project-settings'
 import type { Condition, Field } from '../api'
-import { answersOf, type Need } from './form'
+import { answersOf, type Need } from './asked'
 
 export const allNeeds = [
   'optional',

@@ -64,6 +64,16 @@ function place(
   return rest.length > 0 ? { ...layout, tabs: rest } : undefined
 }
 
+// The form without the fields that its type no longer has.
+export function fitFields(form: Form, { fieldBindings }: ItemType): Form {
+  const bound = new Set(fieldBindings.map(({ fieldId }) => fieldId))
+  return form.fields.reduce(
+    (kept, { fieldId }) =>
+      bound.has(fieldId) ? kept : show(kept, fieldId, false),
+    form,
+  )
+}
+
 // A form names its fields. Without this, a new field would never appear on the page of an
 // item. The forms for a new item and for a step ask only for what somebody chose there.
 function show(form: Form, fieldId: string, used: boolean): Form {

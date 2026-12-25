@@ -52,6 +52,8 @@ export type ItemType = {
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string
+  // What the page of an item shows. Without it, every field.
+  readonly detailFormId?: string
   readonly roleIds: readonly string[]
   // Without one, the items use the workflow that every project has.
   readonly workflowIds: readonly string[]

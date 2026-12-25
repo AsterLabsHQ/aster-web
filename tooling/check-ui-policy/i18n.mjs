@@ -164,11 +164,15 @@ const closedProps = new Map([
     { 'Input.size': ['md'], 'Select.size': ['md'] },
   ],
   [
-    'domains/project-settings/src/new-items/asked.tsx',
+    'domains/project-settings/src/item-page/lines.tsx',
+    { 'Input.size': ['md'], 'Tag.hue': ['gray'] },
+  ],
+  [
+    'domains/project-settings/src/forms/asked-row.tsx',
     { 'Select.size': ['md'] },
   ],
   [
-    'domains/project-settings/src/new-items/condition.tsx',
+    'domains/project-settings/src/forms/condition.tsx',
     { 'Select.size': ['md'] },
   ],
   [

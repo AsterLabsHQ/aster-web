@@ -24,11 +24,13 @@ export function OptionsEditor({
   return (
     <OrderedEditor
       label={t('fieldOptions')}
-      add={{
-        label: t('optionAdd'),
-        most: mostOptions,
-        newItem: () => ({ id: newId(), label: '' }),
-      }}
+      adds={[
+        {
+          label: t('optionAdd'),
+          full: options.length >= mostOptions,
+          newItem: () => ({ id: newId(), label: '' }),
+        },
+      ]}
       error={error}
       disabled={disabled}
       items={options}

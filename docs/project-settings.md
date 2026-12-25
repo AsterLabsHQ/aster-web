@@ -58,7 +58,19 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **A field that the type requires** stays in the form. The server computes formulas, so they are never in it.
 - **A condition** names a yes or no, or an option, of a field that is in the same form and that everybody can see. When that field or its value goes, the dialog asks to choose again.
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
-- **Switching the form off** removes it. `new-items/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
+- **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
+
+## Item page
+
+Without a page of its own, a type shows every field, one after the other. An administrator can choose what the page shows and where.
+
+- **One list** holds the tabs, the groups and the fields, in the order in which people see them. A field belongs to the group above it, and a group to the tab above it. Whoever moves a line moves it on the page.
+- **Without tabs and groups** the page shows the fields one after the other. A group without a tab goes into a tab "Details", because the server wants a tab around every group.
+- **A line that the server would refuse** stops the dialog, which names it: a field above the first group, an empty group or tab, or one without a name.
+- **A tab with related items** stays where it is needed. The app cannot make one yet, so nobody can remove it here.
+- **Fields can be required** here too, in the same way as for a new item.
+
+`forms/` holds what the page and the form for a new item share: which field is required when, and how a type gets a form of its own. [Work items](work-items.md) shows the result.
 
 ## Versions
 

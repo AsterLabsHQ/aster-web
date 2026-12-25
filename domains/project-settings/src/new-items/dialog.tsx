@@ -4,11 +4,12 @@ import { useState } from 'react'
 import type { Definition, Edit, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { EditDialog } from '../edit-dialog'
-import type { PartDialogProps } from '../part-list'
+import { brokenConditions } from '../forms/asked'
+import { newItemSlot, putForm } from '../forms/edit'
+import type { TypeDialog } from '../forms/type-list'
 import type { SectionProps } from '../section-props'
 import { AskedFields } from './asked'
-import { putCreateForm } from './edit'
-import { askable, brokenConditions, formOf, valuesOf } from './form'
+import { askable, formOf, valuesOf } from './form'
 
 // What a new item of a type asks for.
 export function NewItemDialog({
@@ -19,7 +20,7 @@ export function NewItemDialog({
   save,
 }: {
   readonly type: ItemType
-  readonly dialog: Omit<PartDialogProps<ItemType>, 'item' | 'published'>
+  readonly dialog: TypeDialog
   readonly definition: Definition
   readonly newId: () => string
 } & Pick<SectionProps, 'save'>) {
@@ -28,24 +29,29 @@ export function NewItemDialog({
   const [values, setValues] = useState(() => valuesOf(definition, type))
   const { own, asked, roleIds } = values
   const fields = askable(definition, type)
-  const [broken] = brokenConditions(fields, type, values)
+  const [broken] = own ? brokenConditions(fields, type, asked) : []
   const roles = definition.roles
     .filter(({ id }) => type.roleIds.includes(id))
     .map(({ id, name }) => choiceOf(id, name))
   function commit(): Edit {
     const next = formOf(values, definition, type, newId)
-    return (now) => putCreateForm(now, type.id, next)
+    return (now) => putForm(now, type.id, newItemSlot, next)
   }
   return (
     <EditDialog
       dialog={dialog}
       title={t('newItemEdit', { type: type.name })}
       values={values}
-      invalid={broken !== undefined}
+      problem={
+        broken &&
+        t('conditionBroken', {
+          name: fields.find(({ id }) => id === broken.id)?.name ?? broken.id,
+        })
+      }
       commit={commit}
       save={save}
     >
-      {({ tried, pending }) => (
+      {({ pending }) => (
         <>
           <Switch
             label={t('newItemOwn')}
@@ -61,15 +67,6 @@ export function NewItemDialog({
               type={type}
               fields={fields}
               asked={asked}
-              error={
-                tried && broken
-                  ? t('conditionBroken', {
-                      name:
-                        fields.find(({ id }) => id === broken.id)?.name ??
-                        broken.id,
-                    })
-                  : undefined
-              }
               disabled={pending}
               onChange={(next) => {
                 setValues({ ...values, asked: next })

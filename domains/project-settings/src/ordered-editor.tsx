@@ -17,15 +17,18 @@ export type EntryControls<Item extends Entry> = {
 
 type Add<Item> = {
   readonly label: string
-  readonly most: number
+  // So many entries of its kind can be there.
+  readonly full: boolean
   readonly newItem: () => Item
 }
+
+const none: readonly never[] = []
 
 // Entries of a form in an order that people set, such as the options of a field. It adds,
 // removes and moves them, and keeps the focus where the person works.
 export function OrderedEditor<Item extends Entry>({
   label,
-  add,
+  adds = none,
   error,
   disabled,
   items,
@@ -37,9 +40,10 @@ export function OrderedEditor<Item extends Entry>({
   children,
 }: {
   readonly label: string
-  // Without it, people choose what to add from `children` below the entries.
-  readonly add?: Add<Item>
-  readonly error: string | undefined
+  // Enter adds one of the first kind. Without any, people choose what to add from
+  // `children` below the entries.
+  readonly adds?: readonly Add<Item>[]
+  readonly error?: string | undefined
   readonly disabled: boolean
   readonly items: readonly Item[]
   readonly nameOf: (item: Item, number: number) => string
@@ -55,8 +59,8 @@ export function OrderedEditor<Item extends Entry>({
   const [focus, setFocus] = useState<Entry>()
   const indexOf = (id: string) => items.findIndex((item) => item.id === id)
   const stays = (item: Item) => (isFixed ? isFixed(item) : items.length === 1)
-  function addAfter(index: number) {
-    if (!add || items.length >= add.most) return
+  function addAfter(index: number, add: Add<Item> | undefined) {
+    if (!add || add.full) return
     const item = add.newItem()
     onChange(items.toSpliced(index + 1, 0, item))
     setFocus({ id: item.id })
@@ -97,7 +101,7 @@ export function OrderedEditor<Item extends Entry>({
                 onChange(items.map((one) => (one.id === id ? next : one)))
               },
               onEnter: () => {
-                if (!disabled) addAfter(indexOf(id))
+                if (!disabled) addAfter(indexOf(id), adds.at(0))
               },
             })}
             <IconButton
@@ -112,19 +116,22 @@ export function OrderedEditor<Item extends Entry>({
           </>
         )}
       />
-      {add && (
-        <div className="flex">
-          <Button
-            icon="Plus"
-            size="sm"
-            disabled={disabled || items.length >= add.most}
-            keepsFocus
-            onClick={() => {
-              addAfter(items.length - 1)
-            }}
-          >
-            {add.label}
-          </Button>
+      {adds.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {adds.map((add) => (
+            <Button
+              key={add.label}
+              icon="Plus"
+              size="sm"
+              disabled={disabled || add.full}
+              keepsFocus
+              onClick={() => {
+                addAfter(items.length - 1, add)
+              }}
+            >
+              {add.label}
+            </Button>
+          ))}
         </div>
       )}
       {children}
