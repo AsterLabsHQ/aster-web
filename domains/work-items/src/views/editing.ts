@@ -10,7 +10,7 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import { usePickerLabels } from '../picker-labels'
-import { fieldOf } from '../field-kinds'
+import { fieldOf, kindOf } from '../fields'
 import type {
   WorkItem,
   WorkItemChange,
@@ -30,9 +30,7 @@ function valueOf(
       return textValue(cell.value.trim())
     case 'options-single':
       if (cell.value === null) return undefined
-      return field?.type.kind === 'flag'
-        ? { kind: 'flag', on: cell.value === 'on' }
-        : idsValue([cell.value])
+      return field && kindOf(field.type).choose(cell.value)
     case 'options-multiple':
       return idsValue(cell.value)
     case 'person-single':

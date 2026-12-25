@@ -220,7 +220,7 @@ export function NewItemDialog({
             <FormField
               key={field.id}
               field={field}
-              values={entry.values}
+              value={entry.values.get(field.id)}
               error={entry.errorOf(field)}
               focusRequest={entry.focusOf(field)}
               page={page}

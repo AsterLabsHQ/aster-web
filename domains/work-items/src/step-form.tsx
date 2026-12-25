@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
-import type { EditorPage } from './field-editors'
+import type { EditorPage } from './fields'
 import { FormField } from './form-fields'
 import type {
   WorkItemDetail,
@@ -96,7 +96,7 @@ export function StepDialog({
         <FormField
           key={field.id}
           field={field}
-          values={entry.values}
+          value={entry.values.get(field.id)}
           error={entry.errorOf(field)}
           focusRequest={entry.focusOf(field)}
           page={page}

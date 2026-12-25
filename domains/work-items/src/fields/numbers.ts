@@ -1,4 +1,4 @@
-import type { WorkItemFieldType } from './types'
+import type { WorkItemFieldType } from '../types'
 
 type Unit = Extract<WorkItemFieldType, { kind: 'number' }>['unit']
 

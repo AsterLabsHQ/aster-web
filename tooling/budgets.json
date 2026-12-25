@@ -45,7 +45,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 160,
+      "jsKiB": 163,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -81,7 +81,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 125,
+      "jsKiB": 128,
       "owners": ["domains/work-items", "packages/editor", "packages/markdown"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"],
@@ -176,7 +176,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 157,
+      "jsKiB": 160,
       "owners": [
         "domains/work-items",
         "packages/editor",
