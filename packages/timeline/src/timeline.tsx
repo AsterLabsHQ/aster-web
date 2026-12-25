@@ -279,7 +279,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   function selectRow(row: number) {
     cursor.go(row)
   }
-  // Goes to a bar that the keys or a line lead to.
+  // Goes where the keys lead.
   function goTo(row: number, barId: string | undefined) {
     const there = getRowBarsState(props, row, proposed)
     const bar =
@@ -522,9 +522,12 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
   ) {
     card.closeWithoutRestore()
     pane.focus(focusVisible)
-    const { status } = getRowBarsState(props, row, proposed)
-    if (status === 'bars') goTo(row, barId)
-    else if (status === 'unloaded')
+    const there = getRowBarsState(props, row, proposed)
+    if (there.status === 'bars') {
+      // It can lie outside the days of the chart.
+      const bar = there.bars.find(({ id }) => id === barId)
+      if (bar) selectBar(row, bar, true)
+    } else if (there.status === 'unloaded')
       waitFor(
         {
           targetRow: row,
