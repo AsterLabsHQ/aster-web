@@ -222,35 +222,44 @@ export {
 } from './split-pane'
 export {
   TimelineFrame,
-  TimelineLaneSidebar,
-  TimelineLaneHeaderRow,
-  TimelinePane,
-  TimelineUpperTick,
-  TimelineLowerTick,
-  TimelineNonWorkingColumn,
-  TimelineGridColumn,
-  TimelineRowPart,
-  TimelineRowSurface,
-  TimelineRowPlaceholder,
-  TimelineBarPart,
-  TimelineEmptyPart,
-  TimelineOldBar,
   TimelineStripRow,
   TimelineHorizontalStrip,
   TimelineStripSpacer,
   TimelineStripGroup,
   TimelineStripDivider,
-  useTimelineFocus,
-  useTimelineCard,
+} from './timeline-frame'
+export {
+  TimelineLaneSidebar,
+  TimelineLaneHeaderRow,
+  type TimelineLaneDisclosure,
+} from './timeline-lanes'
+export { TimelinePane, useTimelineFocus } from './timeline-pane'
+export {
+  TimelineUpperTick,
+  TimelineLowerTick,
+  TimelineNonWorkingColumn,
+  TimelineGridColumn,
+} from './timeline-axis'
+export {
+  TimelineRowPart,
+  TimelineRowSurface,
+  TimelineRowPlaceholder,
+} from './timeline-rows'
+export {
+  TimelineBarPart,
+  TimelineOldBar,
   type TimelineBarTier,
+  type TimelineClusterOverlay,
+} from './timeline-bar'
+export { TimelineEmptyPart } from './timeline-empty'
+export {
+  useTimelineCard,
   type TimelineCardPayload,
   type TimelineCardHandle,
   type TimelineClusterCardItem,
   type TimelineClusterCardPayload,
-  type TimelineClusterOverlay,
   type TimelineItemCardPayload,
-  type TimelineLaneDisclosure,
-} from './timeline-parts'
+} from './timeline-card'
 export { cn } from './cn'
 export {
   addDays,
