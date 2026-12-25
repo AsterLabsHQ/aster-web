@@ -501,6 +501,7 @@ try {
     },
     '/open/v1/projects/test/workspace': {
       project,
+      configRevision: 1,
       role: 'admin',
       types: [
         {
@@ -521,6 +522,48 @@ try {
     },
     '/open/v1/projects/test/members': {
       items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
+    },
+    '/open/v1/projects/test/definition-releases': {
+      items: [{ revision: 1, isCurrent: true }],
+    },
+    '/open/v1/projects/test/definition-releases/1': {
+      revision: 1,
+      configuration: { types: [], fields: [], forms: [] },
+    },
+    '/open/v1/projects/test/definition-draft': {
+      revision: 1,
+      baseProjectRevision: 1,
+      configuration: {
+        types: [
+          {
+            id: 'story',
+            name: mark('modules'),
+            fieldBindings: [{ fieldId: 'size' }],
+          },
+        ],
+        fields: [
+          {
+            id: 'size',
+            key: 'size',
+            name: mark('title'),
+            kind: 'select',
+            options: [{ id: 'small', label: mark('brand') }],
+          },
+        ],
+        forms: [],
+      },
+    },
+    '/open/v1/projects/test/definition-draft:preview': {
+      draftRevision: 1,
+      baseProjectRevision: 1,
+      canPublish: false,
+      changes: [
+        { kind: 'field', id: 'size', name: mark('title'), action: 'added' },
+      ],
+      affectedTypes: [
+        { typeId: 'story', activeRecordCount: 2, archivedRecordCount: 0 },
+      ],
+      issues: [{ code: 'unknown' }],
     },
     [recordPath]: {
       id: recordId,
@@ -773,6 +816,10 @@ try {
       '/s/demo/p/test/members',
       'membersOf',
     ],
+    '/member/s/$spaceId/p/$projectId/settings': [
+      '/s/demo/p/test/settings',
+      'settingsOf',
+    ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
@@ -841,6 +888,8 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (path.endsWith('/test/settings')) {
+        await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {
         await page.getByRole('radiogroup').waitFor()
       } else if (!keys.includes('notFound'))
@@ -967,6 +1016,30 @@ try {
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings')
+    for (const [name, role, waitFor] of [
+      ['fieldEdit', 'dialog', 'optionAdd'],
+      ['fieldNew', 'dialog', 'fieldKind'],
+      ['draftReview', 'dialog', 'issueOther'],
+      ['draftDiscard', 'alertdialog', 'draftDiscardDetail'],
+    ]) {
+      await page.getByRole('button', { name: mark(name), exact: true }).click()
+      const dialog = page.getByRole(role)
+      await dialog.getByText(mark(waitFor), { exact: true }).first().waitFor()
+      await check('project settings ' + name)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+    }
+    await page
+      .getByRole('button', { name: mark('fieldMore'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('panelRemoveItem'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove a field')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/audit')
     await page.locator('[data-action-list] button').first().click()
     await page.locator('dl').waitFor()
