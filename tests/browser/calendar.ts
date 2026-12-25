@@ -83,6 +83,14 @@ async function giving(page: Page, book: string) {
   await expect(bars(scope)).toHaveCount(before)
   await page.mouse.up()
   await expect(bar(scope, small)).toHaveCount(1)
+  // Letting go over the bar after giving up is no click on it.
+  const old = await middle(bar(scope, small))
+  await lift(page, bar(scope, small))
+  await over(page, day(scope, /December 22, 2026/))
+  await page.mouse.move(old.x, old.y)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(bar(scope, small)).not.toHaveAttribute('aria-current')
   // The button goes up outside of the calendar.
   await lift(page, bar(scope, small))
   await over(page, day(scope, /December 22, 2026/))
