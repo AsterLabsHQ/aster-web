@@ -587,7 +587,7 @@ function gridMembers(file, source, checker) {
     visit(source)
     return approved
   }
-  if (file === 'packages/ui/src/board-parts.tsx') {
+  if (file === 'packages/ui/src/board-frame.tsx') {
     for (const fn of source.statements) {
       if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'titleClipped')
         continue

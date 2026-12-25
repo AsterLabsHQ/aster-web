@@ -201,7 +201,7 @@ for (const bad of [
   reveal.replace('FlowFrame()', 'FlowFrame(Math:unknown)'),
 ])
   pair(flow, centered, bad)
-const boardParts = 'packages/ui/src/board-parts.tsx'
+const boardParts = 'packages/ui/src/board-frame.tsx'
 inputs.set(
   boardParts,
   'export {}\nfunction titleClipped(element:Element){return element.scrollHeight>element.clientHeight}\n',

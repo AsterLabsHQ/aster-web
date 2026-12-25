@@ -327,19 +327,34 @@
       "<div ^className=\"w-(--active-tab-width)\"/>"
     ]
   },
-  "packages/ui/src/grid-parts.tsx": {
-    "prefix": "import {cva} from \"class-variance-authority\"\n",
+  "packages/ui/src/grid-controls.tsx": {
     "UI-FOCUS <input className=\"outline-ring\"/>": [
       "<input ^className=\"outline-none\"/>",
       "<button ^className=\"focus-visible:outline-none\"/>"
     ],
-    "UI-DATA-SURFACE export function GridToggle(){return <span className=\"motion-safe:transition-transform\"/>} export function GridHeaderLabel(){return <span className=\"motion-safe:transition-transform\"/>}": [
-      "export function GridRow(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
+    "UI-DATA-SURFACE export function GridToggle(){return <span className=\"motion-safe:transition-transform\"/>}": "export function GridCheckbox(){return <span ^className=\"motion-safe:transition-transform\"/>}"
+  },
+  "packages/ui/src/grid-labels.tsx": {
+    "UI-DATA-SURFACE export function GridHeaderLabel(){return <span className=\"motion-safe:transition-transform\"/>}": "export function GridCount(){return <span ^className=\"motion-safe:transition-transform\"/>}"
+  },
+  "packages/ui/src/grid-cell.tsx": {
+    "UI-DATA-SURFACE export function GridCell(){return <td/>}": [
       "export function GridCell(){return <td ^className=\"motion-safe:transition-opacity\"/>}",
-      "export function GridCell(){return <td ^className=\"motion-safe:animate-pulse\"/>}",
-      "export function GridValue(){return <span ^className=\"transition-none\"/>}",
+      "export function GridCell(){return <td ^className=\"motion-safe:animate-pulse\"/>}"
+    ]
+  },
+  "packages/ui/src/grid-table.tsx": {
+    "prefix": "import {cva} from \"class-variance-authority\"\n",
+    "UI-DATA-SURFACE export function GridRow(){return <tr/>}": [
+      "export function GridRow(){return <tr ^className=\"motion-safe:transition-colors\"/>}",
       "const row=^cva(\"motion-safe:transition-colors\")"
     ]
+  },
+  "packages/ui/src/grid-value.tsx": {
+    "UI-DATA-SURFACE export function GridValue(){return <span/>}": "export function GridValue(){return <span ^className=\"transition-none\"/>}"
+  },
+  "packages/ui/src/timeline-new.tsx": {
+    "UI-DATA-SURFACE export function New(){return <span/>}": "export function New(){return <span ^className=\"motion-safe:transition-opacity\"/>}"
   },
   "packages/ui/src/picker-parts.tsx": {
     "prefix": "import {Combobox} from '@base-ui/react/combobox'\n",
@@ -396,29 +411,7 @@
       "<Tooltip.Trigger ^render={<span tabIndex={0}/>}/>"
     ]
   },
-  "packages/ui/src/board-parts.tsx": {
-    "UI-DATA-SURFACE export function BoardLaneFrame(){return <div data-board-lane-actions='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
-      "export function BoardLaneFrame(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
-      "export function BoardLaneFrame(){return <div data-board-lane-actions='' ^className='motion-safe:transition-opacity'/>}",
-      "export function BoardCell(){return <div data-board-lane-actions='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
-    ],
-    "UI-DATA-SURFACE export function BoardCell(){return <div data-board-cell='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
-      "export function BoardCell(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
-      "export function BoardCell(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-transform'/>}",
-      "export function Card(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
-    ],
-    "UI-VARIANT import {popupSurface} from './popup-surface';function MoveMenu(){return <div className={popupSurface({kind:'menu'})}/>}": "import {popupSurface} from './popup-surface';function MoveMenu(){return <div ^className={popupSurface({kind:'unknown'})}/>}",
-    "UI-DATA-SURFACE function MoveMenu(){return <div className='motion-safe:transition-opacity'/>}": "function Card(){return <div ^className='motion-safe:transition-opacity'/>}",
-    "UI-DATA-SURFACE export function BoardColumnFrame(){return <div data-forbidden='' className='motion-safe:transition-opacity'/>}": [
-      "export function BoardColumnFrame(){return <div ^className='motion-safe:transition-opacity'/>}",
-      "export function BoardColumnFrame(){return <div data-forbidden='' ^className='motion-safe:transition-transform'/>}",
-      "export function Card(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
-    ],
-    "UI-DATA-SURFACE import {Button} from '@base-ui/react/button';export function BoardColumnFrame(){return <Button data-forbidden='' className='motion-safe:transition-opacity'/>}": "import {Button} from '@base-ui/react/button';export function BoardColumnFrame(Button){return <Button data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
-    "UI-ARBITRARY <div className='translate-x-(--board-x) translate-y-(--board-y)'/>": [
-      "<div ^className='translate-x-(--board-y)'/>",
-      "<div ^className='translate-y-(--board-x)'/>"
-    ],
+  "packages/ui/src/board-card.tsx": {
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
     "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
       "<Tooltip.Trigger ^render={<button/>}/>",
@@ -428,6 +421,48 @@
     "UI-DATA-SURFACE <div className=\"hover:shadow-raised\"/>": [
       "<div ^className=\"motion-safe:transition-colors\"/>",
       "<div ^className=\"motion-safe:animate-pulse\"/>"
+    ]
+  },
+  "packages/ui/src/board-column.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
+      "<Tooltip.Trigger ^render={<button/>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<span/>}/>}",
+      "<Tooltip.Trigger ^render={<span id='x'/>}/>"
+    ],
+    "UI-DATA-SURFACE export function BoardColumnFrame(){return <div data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardColumnFrame(){return <div ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardColumnFrame(){return <div data-forbidden='' ^className='motion-safe:transition-transform'/>}",
+      "export function Card(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ],
+    "UI-DATA-SURFACE import {Button} from '@base-ui/react/button';export function BoardColumnFrame(){return <Button data-forbidden='' className='motion-safe:transition-opacity'/>}": "import {Button} from '@base-ui/react/button';export function BoardColumnFrame(Button){return <Button data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+  },
+  "packages/ui/src/board-lane.tsx": {
+    "prefix": "import {Tooltip} from '@base-ui/react/tooltip'\n",
+    "UI-STYLE <Tooltip.Trigger render={<span/>}/>": [
+      "<Tooltip.Trigger ^render={<button/>}/>",
+      "function f(Tooltip){return <Tooltip.Trigger ^render={<span/>}/>}",
+      "<Tooltip.Trigger ^render={<span id='x'/>}/>"
+    ],
+    "UI-DATA-SURFACE export function BoardLaneFrame(){return <div data-board-lane-actions='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardLaneFrame(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardLaneFrame(){return <div data-board-lane-actions='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardCell(){return <div data-board-lane-actions='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ],
+    "UI-DATA-SURFACE export function BoardCell(){return <div data-board-cell='' data-forbidden='' className='motion-safe:transition-opacity'/>}": [
+      "export function BoardCell(){return <div data-forbidden='' ^className='motion-safe:transition-opacity'/>}",
+      "export function BoardCell(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-transform'/>}",
+      "export function Card(){return <div data-board-cell='' data-forbidden='' ^className='motion-safe:transition-opacity'/>}"
+    ]
+  },
+  "packages/ui/src/board-move-menu.tsx": {
+    "UI-VARIANT import {popupSurface} from './popup-surface';function MoveMenu(){return <div className={popupSurface({kind:'menu'})}/>}": "import {popupSurface} from './popup-surface';function MoveMenu(){return <div ^className={popupSurface({kind:'unknown'})}/>}",
+    "UI-DATA-SURFACE function MoveMenu(){return <div className='motion-safe:transition-opacity'/>}": "function Card(){return <div ^className='motion-safe:transition-opacity'/>}"
+  },
+  "packages/ui/src/board-overlay.tsx": {
+    "UI-ARBITRARY <div className='translate-x-(--board-x) translate-y-(--board-y)'/>": [
+      "<div ^className='translate-x-(--board-y)'/>",
+      "<div ^className='translate-y-(--board-x)'/>"
     ]
   },
   "packages/ui/src/timeline-bar.tsx": {

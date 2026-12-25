@@ -1,6 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useState } from 'react'
 import { afterBoardReturn, positionBoardOverlay } from './board-drag'
-import { BoardPicture, type BoardCardData } from './board-parts'
+import { BoardPicture } from './board-overlay'
+import { type BoardCardData } from './board-data'
 import { position } from './edge-scroll'
 import { usePrefersReducedMotion } from './motion'
 

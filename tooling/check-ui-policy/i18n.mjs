@@ -739,36 +739,38 @@ function literals(file, text) {
           return inspectSlot(n, [])
       }
     }
-    if (file === 'packages/ui/src/board-parts.tsx') {
-      if (
-        control?.from === './type-icon' &&
+    if (
+      file === 'packages/ui/src/board-card.tsx' &&
+      ((control?.from === './type-icon' &&
         control.name === 'TypeIcon' &&
         name === 'size' &&
-        n?.value === 'sm'
-      )
-        return
-      if (
-        control?.from === './skeleton' &&
-        control.name === 'Skeleton' &&
-        ((name === 'shape' && ['text', 'circle'].includes(n?.value)) ||
-          (name === 'size' && ['md', 'sm'].includes(n?.value)))
-      )
-        return
-      if (
-        control?.from === './tag' &&
-        control.name === 'Tag' &&
-        name === 'hue' &&
-        n?.value === 'blue'
-      )
-        return
-      if (
-        control?.from === './icon-button' &&
-        control.name === 'IconButtonControl' &&
-        name === 'action' &&
-        ['Plus', 'FoldHorizontal'].includes(fields(n)?.get('icon')?.value)
-      )
-        return inspectSlot(n, ['icon'])
-    }
+        n?.value === 'sm') ||
+        (control?.from === './tag' &&
+          control.name === 'Tag' &&
+          name === 'hue' &&
+          n?.value === 'blue'))
+    )
+      return
+    if (
+      file === 'packages/ui/src/board-window.tsx' &&
+      control?.from === './skeleton' &&
+      control.name === 'Skeleton' &&
+      ((name === 'shape' && ['text', 'circle'].includes(n?.value)) ||
+        (name === 'size' && ['md', 'sm'].includes(n?.value)))
+    )
+      return
+    const boardAction = new Map([
+      ['packages/ui/src/board-column.tsx', ['Plus', 'FoldHorizontal']],
+      ['packages/ui/src/board-lane.tsx', ['Plus']],
+    ]).get(file)
+    if (
+      boardAction &&
+      control?.from === './icon-button' &&
+      control.name === 'IconButtonControl' &&
+      name === 'action' &&
+      boardAction.includes(fields(n)?.get('icon')?.value)
+    )
+      return inspectSlot(n, ['icon'])
     if (file === 'packages/ui/src/filter-toolbar.tsx') {
       if (
         control?.from === './icon-button' &&
