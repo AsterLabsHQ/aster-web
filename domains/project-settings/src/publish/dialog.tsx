@@ -1,8 +1,10 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import {
   ActionList,
+  Description,
   FormDialog,
   FormSkeleton,
+  Switch,
   useToast,
   type FormDialogProps,
 } from '@aster/ui'
@@ -58,9 +60,43 @@ function Issues({ issues }: { readonly issues: Preview['issues'] }) {
   )
 }
 
+// Items keep the workflow that they started with, unless somebody decides otherwise here.
+function Upgrade({
+  publication: { preview, step, upgrade, onUpgrade },
+}: {
+  readonly publication: Publication
+}) {
+  const t = useMessages()
+  const counts = upgrade ? preview?.upgrade : undefined
+  return (
+    <>
+      <Switch
+        label={t('upgradeItems')}
+        description={
+          counts
+            ? t('upgradeMoving', { count: counts.moving })
+            : t('upgradeItemsDetail')
+        }
+        checked={upgrade}
+        disabled={step === 'publishing'}
+        onCheckedChange={onUpgrade}
+      />
+      {counts && counts.staying > 0 && (
+        <Description>
+          {t('upgradeStaying', { count: counts.staying })}
+        </Description>
+      )}
+    </>
+  )
+}
+
+// Which workflow an item has comes from its type.
+const touchesWorkflows = ({ changes }: Preview) =>
+  changes.some(({ kind }) => kind === 'workflow' || kind === 'type')
+
 // Shows what publishing would do, and publishes exactly that.
 export function PublishDialog({
-  publication: { preview, step, refusal, look, publish },
+  publication,
   open,
   returnFocus,
   onClose,
@@ -71,12 +107,17 @@ export function PublishDialog({
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
   const { show } = useToast()
+  const { preview, step, refusal, upgrade, look, publish } = publication
   const hash = preview?.hash
   const looking = step === 'looking'
   async function send() {
     if (hash === undefined) return look()
     if (!(await publish(hash))) return
-    show({ tone: 'success', title: t('published') })
+    show({
+      tone: 'success',
+      title: t('published'),
+      ...(upgrade && { detail: t('upgradeStarted') }),
+    })
     onClose()
   }
   return (
@@ -100,6 +141,7 @@ export function PublishDialog({
         <>
           {preview.issues.length > 0 && <Issues issues={preview.issues} />}
           <Changes preview={preview} />
+          {touchesWorkflows(preview) && <Upgrade publication={publication} />}
         </>
       ) : (
         looking && <FormSkeleton label={t('placesLoading')} />

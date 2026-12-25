@@ -65,6 +65,7 @@ const itemType: z.ZodMiniType<
   fieldBindings: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
   roleIds: z.array(id).check(z.maxLength(80)),
   workflowIds: z.array(id).check(z.maxLength(80)),
+  defaultWorkflowId: z.exactOptional(id),
 })
 type Layout = Schemas['ProjectDetailLayout']
 const layout: z.ZodMiniType<{
@@ -97,10 +98,40 @@ const form: z.ZodMiniType<
   fields: z.array(z.looseObject({ fieldId: id })).check(z.maxLength(80)),
   detailLayout: z.exactOptional(layout),
 })
+type WorkflowSchema = Schemas['ProjectWorkflow']
+type StatusSchema = WorkflowSchema['statuses'][number]
+const status: z.ZodMiniType<
+  Omit<StatusSchema, 'archiveOnEnter'> &
+    Partial<Pick<StatusSchema, 'archiveOnEnter'>>
+> = z.looseObject({
+  id,
+  name,
+  category: z.enum(['todo', 'in_progress', 'done']),
+  archiveOnEnter: z.exactOptional(z.boolean()),
+})
+const workflow: z.ZodMiniType<
+  Pick<WorkflowSchema, 'id' | 'key' | 'name' | 'initialStatusId'> & {
+    statuses: z.output<typeof status>[]
+    transitions: Pick<WorkflowSchema['transitions'][number], 'from' | 'to'>[]
+    nodeFlow?: object
+  }
+> = z.looseObject({
+  id,
+  key: id,
+  name,
+  // Empty while somebody still works on it.
+  initialStatusId: z.string(),
+  statuses: z.array(status).check(z.maxLength(50)),
+  transitions: z
+    .array(z.looseObject({ from: id, to: id }))
+    .check(z.maxLength(500)),
+  nodeFlow: z.exactOptional(z.looseObject({})),
+})
 const configuration = z.looseObject({
   types: z.array(itemType).check(z.maxLength(80)),
   fields: z.array(field).check(z.maxLength(320)),
   forms: z.array(form).check(z.maxLength(240)),
+  workflows: z.array(workflow),
 })
 const draftRevision = z.int().check(z.nonnegative())
 const draft = z.object({
@@ -125,12 +156,14 @@ const draftAt = {
   revision: positiveRevision,
   baseProjectRevision: positiveRevision,
 }
-const previewQuestion: z.ZodMiniType<
-  Omit<Body<'previewProjectDefinitionDraft'>, 'autoUpgradeUnfinished'>
-> = z.strictObject(draftAt)
-const publication: z.ZodMiniType<
-  Omit<Body<'publishProjectDefinitionDraft'>, 'autoUpgradeUnfinished'>
-> = z.strictObject({ ...draftAt, previewHash: z.exactOptional(z.string()) })
+const previewQuestion: z.ZodMiniType<Body<'previewProjectDefinitionDraft'>> =
+  z.strictObject({ ...draftAt, autoUpgradeUnfinished: z.boolean() })
+const publication: z.ZodMiniType<Body<'publishProjectDefinitionDraft'>> =
+  z.strictObject({
+    ...draftAt,
+    previewHash: z.exactOptional(z.string()),
+    autoUpgradeUnfinished: z.boolean(),
+  })
 const restoring: z.ZodMiniType<Body<'restoreProjectDefinitionDraft'>> =
   z.strictObject({
     revision: draftRevision,
@@ -176,6 +209,13 @@ const preview = z.object({
   affectedTypes: z.array(impact),
   issues: z.array(issue),
   previewHash: z.exactOptional(z.string()),
+  // Only an answer about an upgrade counts the items.
+  workflowUpgrade: z.exactOptional(
+    z.object({
+      eligible: z.int().check(z.nonnegative()),
+      needsConfirmation: z.int().check(z.nonnegative()),
+    }),
+  ),
 })
 const published = z.object({ revision: positiveRevision })
 

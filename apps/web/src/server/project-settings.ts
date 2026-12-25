@@ -94,29 +94,44 @@ export function openProjectSettings({
           .restoreDraft(projectId, settings.published.revision, basis(settings))
           .then(toDraft),
       ),
-    preview: (projectId, settings) =>
-      settled(
-        api.previewDraft(projectId, basis(settings)).then((preview) => ({
-          changes: preview.changes,
-          affectedTypes: preview.affectedTypes.map((type) => ({
-            typeId: type.typeId,
-            count: type.activeRecordCount + type.archivedRecordCount,
-          })),
-          issues: preview.issues.map(({ code, location }) => {
-            const place = [location?.name, location?.itemName]
-              .filter(Boolean)
-              .join(' · ')
-            return { code, ...(place !== '' && { place }) }
-          }),
-          ...(preview.previewHash !== undefined && {
-            hash: preview.previewHash,
-          }),
-        })),
-      ),
-    publish: (projectId, settings, previewHash) =>
+    preview: (projectId, settings, autoUpgradeUnfinished) =>
       settled(
         api
-          .publishDraft(projectId, { ...basis(settings), previewHash })
+          .previewDraft(projectId, {
+            ...basis(settings),
+            autoUpgradeUnfinished,
+          })
+          .then((preview) => ({
+            changes: preview.changes,
+            affectedTypes: preview.affectedTypes.map((type) => ({
+              typeId: type.typeId,
+              count: type.activeRecordCount + type.archivedRecordCount,
+            })),
+            issues: preview.issues.map(({ code, location }) => {
+              const place = [location?.name, location?.itemName]
+                .filter(Boolean)
+                .join(' · ')
+              return { code, ...(place !== '' && { place }) }
+            }),
+            ...(preview.workflowUpgrade && {
+              upgrade: {
+                moving: preview.workflowUpgrade.eligible,
+                staying: preview.workflowUpgrade.needsConfirmation,
+              },
+            }),
+            ...(preview.previewHash !== undefined && {
+              hash: preview.previewHash,
+            }),
+          })),
+      ),
+    publish: (projectId, settings, { hash, upgrade }) =>
+      settled(
+        api
+          .publishDraft(projectId, {
+            ...basis(settings),
+            previewHash: hash,
+            autoUpgradeUnfinished: upgrade,
+          })
           .then(() => undefined),
       ),
   }

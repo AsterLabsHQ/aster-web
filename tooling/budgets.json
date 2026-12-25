@@ -143,6 +143,22 @@
         ]
       }
     },
+    "../../domains/project-settings/src/navigation/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 7,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
+      }
+    },
+    "../../domains/project-settings/src/workflows/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 14,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
     "src/settings.tsx": {
       "jsKiB": 51,
       "owners": ["domains/spaces"],

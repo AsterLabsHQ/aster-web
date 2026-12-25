@@ -1,6 +1,7 @@
 import { useAnswer, useKept, useRefresh, useRefreshOf } from '@aster/platform'
 import {
   settingsReading,
+  type Decision,
   type Definition,
   type Draft,
   type Preview,
@@ -40,7 +41,7 @@ export function useProjectSettings(api: ProjectSettingsApi, projectId: string) {
         api.save(projectId, settings, change(settings.draft.definition)),
       ),
     discard: () => store((settings) => api.discard(projectId, settings)),
-    preview: async (): Promise<Preview | Refusal> => {
+    preview: async (upgrade: boolean): Promise<Preview | Refusal> => {
       const settings = await store((now) =>
         // The project went on since, though not with what it tracks. The same draft,
         // saved again, builds on the version of today.
@@ -49,12 +50,14 @@ export function useProjectSettings(api: ProjectSettingsApi, projectId: string) {
           : api.save(projectId, now, now.draft.definition),
       )
       if (typeof settings === 'string') return settings
-      return heed(await api.preview(projectId, settings))
+      return heed(await api.preview(projectId, settings, upgrade))
     },
-    publish: async (hash: string): Promise<Refusal | undefined> => {
+    publish: async (decision: Decision): Promise<Refusal | undefined> => {
       const settings = kept.get()
       if (!settings) return 'failed'
-      const refused = await heed(await api.publish(projectId, settings, hash))
+      const refused = await heed(
+        await api.publish(projectId, settings, decision),
+      )
       // Every page of the project shows its types and fields.
       if (refused === undefined) await refresh()
       return refused

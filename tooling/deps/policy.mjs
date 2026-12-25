@@ -160,6 +160,10 @@ const loaders = new Map([
   ['apps/web/src/record-parts.tsx', ['./links', './nodes', './work-time']],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/search-layer.tsx', ['./search']],
+  [
+    'domains/project-settings/src/sections.ts',
+    ['./navigation/section', './workflows/section'],
+  ],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   [
     'packages/i18n/src/index.ts',

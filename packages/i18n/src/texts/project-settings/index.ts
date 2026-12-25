@@ -14,6 +14,15 @@ export type Variables = {
   optionName: { name: string }
   optionRemove: { name: string }
   typeFields: { count: number }
+  workflowStatuses: { count: number }
+  statusNumber: { number: number }
+  statusNames: { most: number }
+  stageFor: { name: string }
+  movesFrom: { name: string }
+  movesMissing: { name: string }
+  movesMost: { most: number }
+  upgradeMoving: { count: number }
+  upgradeStaying: { count: number }
   entryAddFor: { name: string }
   entryUnpublished: { types: string }
   changeAdded: { part: string }
