@@ -599,6 +599,32 @@ try {
             statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
             transitions: [],
           },
+          {
+            id: 'steps',
+            key: 'steps',
+            name: mark('modules'),
+            initialStatusId: 'open',
+            statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+            transitions: [],
+            nodeFlow: {
+              startNodeId: 'one',
+              inProgressStatusId: 'open',
+              completedStatusId: 'open',
+              nodes: ['one', 'two', 'three', 'four'].map((id) => ({
+                id,
+                name: mark('title'),
+              })),
+              edges: [
+                {
+                  from: 'one',
+                  to: 'two',
+                  condition: { fieldId: 'gone', equals: true },
+                },
+                { from: 'one', to: 'three', conclusionIds: ['passed'] },
+                { from: 'one', to: 'four', otherwise: true },
+              ],
+            },
+          },
         ],
         roles: [
           { id: 'owner', key: 'owner', name: mark('brand'), multiple: true },
@@ -1129,6 +1155,21 @@ try {
       .getByRole('button', { name: mark('pageGroupAdd'), exact: true })
       .click()
     await check('edit the page of an item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=workflows')
+    await page
+      .getByRole('button', { name: mark('flowNodesOf'), exact: true })
+      .click()
+    await page.getByRole('tab').last().click()
+    await check('nodes of a workflow')
+    await page
+      .getByRole('tabpanel')
+      .last()
+      .getByRole('button', { name: mark('fieldChange'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await check('edit a node')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=relations')

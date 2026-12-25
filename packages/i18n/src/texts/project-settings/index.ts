@@ -21,6 +21,15 @@ export type Variables = {
   pageNameOf: { name: string }
   pageLoose: { name: string }
   pageEmpty: { name: string }
+  flowNodes: { count: number }
+  flowNodesOf: { name: string }
+  flowFollows: { names: string }
+  flowStuck: { name: string }
+  flowWayWhen: { name: string; field: string; value: string }
+  flowWayElse: { name: string }
+  flowWayReview: { name: string }
+  flowNewAfter: { name: string }
+  flowNewBeside: { name: string }
   relationMost: { one: string; others: string }
   limitMost: { count: number }
   relationPreview: { from: string; name: string; to: string; reverse: string }

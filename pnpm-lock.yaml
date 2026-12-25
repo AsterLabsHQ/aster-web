@@ -465,6 +465,9 @@ importers:
       '@aster/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@aster/node-flow':
+        specifier: workspace:*
+        version: link:../../packages/node-flow
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform

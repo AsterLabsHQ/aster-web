@@ -38,10 +38,23 @@ A workflow has statuses in an order, one of them for new items, and the ways fro
 
 - **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the roles that may take it.
 - **Before saving**, the form names a status that nothing leads to, and stops at 500 moves, because the server would refuse to publish both.
-- **A workflow with nodes** keeps its nodes. Here people change only its name and the types that use it.
+- **A new workflow** moves items by status or by nodes. That stays, because items already stand somewhere in it.
 - **Items that exist** keep the workflow that they started with. The publish dialog offers to move the unfinished ones, and says how many move and how many stay because their status has no counterpart. The server moves them in the background.
 
 `OrderedEditor` holds what the statuses share with the options of a field: adding, removing and moving entries, and where the focus goes.
+
+### Nodes
+
+The nodes of a workflow open below its row. `NodeFlow` draws them as people see them in an [item](work-items.md), so nobody has to learn a second picture. The card of the selected node says what it is and changes it.
+
+- **A node after** another takes over its ways on. Ways with a condition stay with the node that decides them. **A node beside** another has the same nodes before and after it, so people work on both at the same time.
+- **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
+- **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
+- **Removing** a node joins what came before it with what came after. Two ways to the same node become one, and the one that asks for less stays. A node stays when items could not go on without it.
+- **What the form does not know** stays as long as it fits, such as the review at the end of a node or how long it takes. A milestone is a day, so it takes out everything about time.
+- **Conditions of ways** show on the card. Nobody can change them here yet.
+
+`nodes/graph.ts` holds the rules about nodes and ways and knows nothing of the page. After every change it takes out what lost its meaning, such as a way back to a node that is gone. The editor loads when somebody opens the nodes.
 
 ## Roles
 

@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Description, Select } from '@aster/ui'
+import { Description, RadioGroup, Select } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, Edit, Workflow } from '../api'
 import { longestName } from '../limits'
@@ -9,7 +9,7 @@ import type { SectionProps } from '../section-props'
 import { TypeChoice } from '../type-choice'
 import { putWorkflow } from './edit'
 import { movesOf, problemsOf, valuesOf, withStatuses, workflowOf } from './form'
-import { allStages, stageText } from './kinds'
+import { allStages, kindOf, stageText, workflowKinds } from './kinds'
 import { mostMoves, unreachable } from './moves'
 import { MovesEditor } from './moves-editor'
 import { StatusesEditor, useStatusName } from './statuses'
@@ -39,10 +39,8 @@ export function WorkflowDialog({
       })),
     ),
   )
-  // The nodes of this one are the business of another page.
-  const nodes = workflow?.nodeFlow !== undefined
   const problems = problemsOf(values)
-  const { statuses, initialId } = values
+  const { statuses, initialId, nodes } = values
   function movesError() {
     if (problems.has('moves')) return t('movesMost', { most: mostMoves })
     if (!problems.has('unreachable')) return undefined
@@ -53,7 +51,7 @@ export function WorkflowDialog({
     )
   }
   function commit(): Edit {
-    const next = workflowOf(values, workflow, newId)
+    const next = workflowOf(values, workflow, newId, t('flowFirst'))
     return (now) => putWorkflow(now, next, new Set(values.typeIds))
   }
   return (
@@ -62,7 +60,7 @@ export function WorkflowDialog({
       addTitle={t('workflowNew')}
       values={values}
       onChange={setValues}
-      invalid={!nodes && problems.size > 0}
+      invalid={problems.size > 0}
       commit={commit}
       save={save}
     >
@@ -76,6 +74,17 @@ export function WorkflowDialog({
               setValues({ ...values, typeIds })
             }}
           />
+          {!workflow && (
+            <RadioGroup
+              label={t('workflowKind')}
+              options={workflowKinds(t)}
+              value={kindOf(nodes)}
+              disabled={pending}
+              onValueChange={(next) => {
+                setValues({ ...values, nodes: next === kindOf(true) })
+              }}
+            />
+          )}
           {nodes ? (
             <Description>{t('workflowNodesDetail')}</Description>
           ) : (

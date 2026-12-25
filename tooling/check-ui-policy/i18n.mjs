@@ -180,7 +180,7 @@ const closedProps = new Map([
     { 'ConfirmDialog.tone': ['destructive', 'primary'] },
   ],
   [
-    'domains/project-settings/src/part-list.tsx',
+    'domains/project-settings/src/use-removal.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
   [

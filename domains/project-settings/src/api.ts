@@ -81,6 +81,40 @@ export type Status = {
 }
 // The server also keeps who may do it, and what it asks for.
 export type Move = { readonly from: string; readonly to: string }
+// A step of a workflow.
+export type FlowNode = {
+  readonly id: string
+  readonly name: string
+  // Who has to say that it is done: one of its owners, all of them, or nobody.
+  readonly completion?: 'any' | 'all' | 'automatic'
+  // Where its owners come from. Without it, everybody with one of its roles.
+  readonly assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
+  readonly roleIds?: readonly string[]
+  readonly milestone?: boolean
+  // The project keeps everything but its name in one place for several nodes.
+  readonly resourceId?: string
+  readonly returnToNodeIds?: readonly string[]
+}
+
+// The way from one node to the next. Without a condition, an item always takes it.
+export type FlowEdge = {
+  readonly from: string
+  readonly to: string
+  readonly condition?: Condition
+  // The review at the end of the node has to come to one of these conclusions.
+  readonly conclusionIds?: readonly string[]
+  // None of the conditions of the others holds.
+  readonly otherwise?: boolean
+}
+
+export type NodeFlow = {
+  readonly startNodeId: string
+  readonly inProgressStatusId: string
+  readonly completedStatusId: string
+  readonly nodes: readonly FlowNode[]
+  readonly edges: readonly FlowEdge[]
+}
+
 export type Workflow = {
   readonly id: string
   readonly key: string
@@ -89,7 +123,7 @@ export type Workflow = {
   readonly statuses: readonly Status[]
   readonly transitions: readonly Move[]
   // Its steps are nodes, and those drive the status.
-  readonly nodeFlow?: object
+  readonly nodeFlow?: NodeFlow
 }
 
 type FormGroup = {

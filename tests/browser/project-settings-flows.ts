@@ -30,6 +30,13 @@ async function choose(page: Page, field: string, name: string) {
   await page.getByRole('option', { name, exact: true }).click()
 }
 
+// One of a list that stays open for more. The list takes a moment to go.
+async function pick(page: Page, field: string, name: string) {
+  await choose(page, field, name)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+}
+
 async function publish(page: Page) {
   const state = await serveDefinition(page)
   await openFields(page)
@@ -345,6 +352,81 @@ async function workflows(page: Page) {
   expect(state.draft.types[0]).toMatchObject({ workflowIds: [] })
 }
 
+async function nodes(page: Page) {
+  const state = await serveDefinition(page)
+  const flow = () => state.draft.workflows.at(-1)?.nodeFlow
+  await open(page)
+  await page.getByRole('tab', { name: 'Workflows' }).click()
+  await button(page, 'New workflow').click()
+  // The list of a field is a dialog too.
+  const dialog = page.getByRole('dialog', { name: /^(?:New|Edit) / })
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true })
+  await name.fill('Delivery')
+  await dialog.getByRole('radio', { name: 'By nodes' }).click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const line = row(page, 'Delivery', 'Workflows')
+  await expect(line).toContainText('1 node · New')
+
+  // The nodes look as they do in an item. The card of one changes it.
+  await button(page, 'Nodes of “Delivery”').click()
+  const graph = line.getByRole('tablist', { name: 'Nodes of “Delivery”' })
+  await expect(graph.getByRole('tab', { name: 'Start' })).toBeVisible(firstPage)
+  async function add(beside: string, side: string, title: string) {
+    await button(page, 'More for “' + beside + '”').click()
+    await page.getByRole('menuitem', { name: side }).click()
+    await expect(dialog).toHaveAccessibleName(title)
+  }
+  await add('Start', 'Add a node after it', 'New node after “Start”')
+  await name.fill('Build')
+  await choose(page, 'Owners', 'Everybody with one of these roles')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose a role, or let anybody')
+  await pick(page, 'Roles', 'Owner')
+  await choose(page, 'Finished when', 'All owners confirm')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const build = graph.getByRole('tab', { name: 'Build' })
+  await expect(build).toHaveAttribute('aria-selected', 'true')
+  await expect(line).toContainText('All owners confirm')
+
+  await add('Build', 'Add a node beside it', 'New node beside “Build”')
+  await name.fill('Check')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('3 nodes')
+
+  // The check has to wait for the build, and can send it back.
+  await button(line, 'Edit').click()
+  await pick(page, 'Comes after', 'Start')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose at least one node')
+  await pick(page, 'Comes after', 'Build')
+  await pick(page, 'Work can go back to', 'Build')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  expect(flow()).toMatchObject({
+    nodes: [
+      { name: 'Start', assigneeMode: 'direct', completion: 'any' },
+      { name: 'Build', roleIds: ['owner'], completion: 'all' },
+      { name: 'Check', returnToNodeIds: [expect.any(String)] },
+    ],
+    edges: [{ from: expect.any(String) }, { from: expect.any(String) }],
+  })
+
+  // What came before a node goes on to what came after it.
+  await build.click()
+  await button(page, 'More for “Build”').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await button(page.getByRole('alertdialog'), 'Remove').click()
+  await expect(build).toHaveCount(0)
+  await expect(line).toContainText('2 nodes')
+  expect(flow()).toMatchObject({
+    nodes: [{ name: 'Start' }, { name: 'Check' }],
+    edges: [{ to: expect.any(String) }],
+  })
+}
+
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -613,6 +695,7 @@ export const projectSettingsFlows = [
     'admin',
     workflows,
   ],
+  ['an administrator builds a workflow of nodes', 'admin', nodes],
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator says how items belong together', 'admin', relations],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
