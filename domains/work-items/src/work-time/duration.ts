@@ -1,4 +1,4 @@
-import { hoursOf, isAmount } from '../numbers'
+import { hoursOf, isAmount } from '../fields/numbers'
 import type { WorkTimeEntry, WorkTimePage, WorkTimeSummary } from './api'
 
 export const maxDescriptionLength = 2000

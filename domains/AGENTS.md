@@ -36,6 +36,6 @@ Add subdirectories as they acquire responsibilities.
 - **Forms.**
   - Use React Hook Form + Zod, with `useWatch`.
   - Conditional requirements, defaults, and layout come from the server's form projection.
-  - Field rendering, editing, and validation go through the `packages/fields` registry, never per-domain switch statements over field kinds.
+  - Everything about one kind of field (icon, display, validation, editors, table column, filters) is one file in `domains/work-items/src/fields/`, and `kindOf` is the only switch over the kinds. Ask the kind; never tell the kinds apart elsewhere. When a second domain needs fields, the folder becomes a package.
 - **Styling.** Domains write no visual styles. Layout classes are allowed on layout primitives and approved native containers (div, main, section, nav, header, footer and aside), and only from the whitelist (see `packages/ui/AGENTS.md`).
 - **Heavy features.** Load grid canvas, timeline, charts, flow designers, editors, and media through deferred route or interaction entries, never through static imports. Only files in `views/` may import `@aster/grid`, `@aster/timeline` and `@aster/board`, apart from their types. Load each view with `import()` from a file that is registered in `loaders` in `tooling/deps/policy.mjs`.

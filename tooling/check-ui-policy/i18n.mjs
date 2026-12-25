@@ -121,7 +121,8 @@ const closedProps = new Map([
     'packages/ui/src/date-range-picker.tsx',
     { 'DateRangeButton.look': ['plain', 'field'] },
   ],
-  ['domains/work-items/src/form-fields.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/fields/number.tsx', { 'Input.size': ['md'] }],
+  ['domains/work-items/src/fields/text.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   [
     'domains/spaces/src/create/project-dialog.tsx',
@@ -232,7 +233,7 @@ const closedProps = new Map([
     'domains/identity/src/change-password-dialog.tsx',
     { 'CredentialField.kind': ['password', 'newPassword'] },
   ],
-  ['domains/work-items/src/field-editors.tsx', { 'GridValue.tone': ['date'] }],
+  ['domains/work-items/src/fields/dates.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
     'packages/ui/src/account-menu.tsx',

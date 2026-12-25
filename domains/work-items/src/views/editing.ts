@@ -10,7 +10,7 @@ import { useMessages } from '@aster/i18n'
 import { useToast } from '@aster/ui'
 import { useState } from 'react'
 import { usePickerLabels } from '../picker-labels'
-import { fieldOf } from '../field-kinds'
+import { fieldOf, kindOf } from '../fields'
 import type {
   WorkItem,
   WorkItemChange,
@@ -21,18 +21,13 @@ import type {
 import { datesValue, idsValue, textValue } from '../values'
 import type { ViewContext } from '../view-props'
 
-function valueOf(
-  cell: GridCellCommit,
-  field: WorkItemField | undefined,
-): WorkItemValue | undefined {
+// What most cells hold. A kind of field that needs another value makes it itself.
+function valueIn(cell: GridCellCommit): WorkItemValue | undefined {
   switch (cell.kind) {
     case 'text':
       return textValue(cell.value.trim())
     case 'options-single':
-      if (cell.value === null) return undefined
-      return field?.type.kind === 'flag'
-        ? { kind: 'flag', on: cell.value === 'on' }
-        : idsValue([cell.value])
+      return idsValue(cell.value === null ? [] : [cell.value])
     case 'options-multiple':
       return idsValue(cell.value)
     case 'person-single':
@@ -42,6 +37,11 @@ function valueOf(
     case 'dateRange':
       return datesValue(cell.value)
   }
+}
+
+function valueOf(cell: GridCellCommit, field: WorkItemField | undefined) {
+  const own = field && kindOf(field.type).column?.value
+  return own ? own(cell) : valueIn(cell)
 }
 
 function patchOf(

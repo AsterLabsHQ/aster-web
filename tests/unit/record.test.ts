@@ -11,13 +11,14 @@ import type {
   RecordField,
   RecordType,
 } from '../../domains/work-items/src/record/api'
-import { isAmount } from '../../domains/work-items/src/numbers'
+import { isAmount } from '../../domains/work-items/src/fields/numbers'
 import type {
   WorkItemField,
   WorkItemValue,
 } from '../../domains/work-items/src/types'
-import { typedTag } from '../../domains/work-items/src/tags'
-import { changedValues, withEdit } from '../../domains/work-items/src/values'
+import { typedTag } from '../../domains/work-items/src/fields/words'
+import { changedValues } from '../../domains/work-items/src/fields'
+import { withEdit } from '../../domains/work-items/src/values'
 import {
   mergeByTime,
   stepsOf,

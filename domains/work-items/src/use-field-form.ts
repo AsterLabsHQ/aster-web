@@ -1,14 +1,8 @@
 import { useMessages } from '@aster/i18n'
 import { useState } from 'react'
-import { useFieldTexts } from './field-kinds'
+import { changedValues, kindOf } from './fields'
 import type { WorkItemField, WorkItemValue } from './types'
-import {
-  changedValues,
-  editedValues,
-  tidy,
-  withEdit,
-  type FieldValues,
-} from './values'
+import { editedValues, withEdit, type FieldValues } from './values'
 
 // What a person writes into the fields of a form, and what is still wrong with it.
 export function useFieldForm(
@@ -18,7 +12,6 @@ export function useFieldForm(
   fieldsFor: (values: FieldValues) => readonly WorkItemField[],
 ) {
   const t = useMessages()
-  const { validate } = useFieldTexts()
   const [edits, setEdits] = useState<FieldValues>(new Map())
   // The fields show what is wrong only after the first attempt.
   const [tried, setTried] = useState(false)
@@ -27,19 +20,9 @@ export function useFieldForm(
   const values = editedValues(before, edits)
   const fields = fieldsFor(values)
   function check(field: WorkItemField) {
+    const { problem, tidy } = kindOf(field.type)
     const written = values.get(field.id)
-    if (written?.kind === 'text') return validate(field)(written.text)
-    const value = edits.has(field.id) ? tidy(field, written) : written
-    if (!value)
-      return field.required === true
-        ? t('itemsRequired', { field: field.name })
-        : undefined
-    return field.type.kind === 'dateRange' &&
-      field.type.open !== true &&
-      value.kind === 'dates' &&
-      !(value.start && value.end)
-      ? t('itemsBothDates')
-      : undefined
+    return problem(edits.has(field.id) ? tidy(written) : written, field, t)
   }
   // Shows nothing wrong until the next attempt. What the person wrote stays.
   function restart() {

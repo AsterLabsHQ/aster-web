@@ -1,7 +1,7 @@
 import { useLocale, useMessages } from '@aster/i18n'
 import { FormDialog, Select, Textarea, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
-import type { EditorPage } from '../field-editors'
+import type { EditorPage } from '../fields'
 import { FormField } from '../form-fields'
 import type { RecordDetail, RecordType } from '../record/api'
 import { toRecordChange } from '../record/definition'
@@ -252,7 +252,7 @@ export function NodeActionDialog({
         <FormField
           key={field.id}
           field={field}
-          values={entry.values}
+          value={entry.values.get(field.id)}
           error={entry.errorOf(field)}
           focusRequest={entry.focusOf(field)}
           page={page}

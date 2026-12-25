@@ -9,7 +9,7 @@ import type {
   RecordType,
 } from '../../domains/work-items/src/record/api'
 import type { WorkItemValue } from '../../domains/work-items/src/types'
-import { changedValues } from '../../domains/work-items/src/values'
+import { changedValues } from '../../domains/work-items/src/fields'
 import { createForms } from '../browser/creates'
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }

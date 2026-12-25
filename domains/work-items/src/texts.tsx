@@ -5,7 +5,7 @@ import { TextSection } from '@aster/ui'
 import { useState } from 'react'
 import { useCorrections } from './comments'
 import { useComposerLabels } from './composer-labels'
-import { isFormatted, maxTextBytes } from './field-kinds'
+import { kindOf, maxTextBytes } from './fields'
 import type { WorkItemDetail, WorkItemField, WorkItemSchema } from './types'
 import type { Saves } from './use-saves'
 import { textOf, textValue } from './values'
@@ -135,7 +135,7 @@ export function WorkItemTexts({
   corrections,
 }: TextsProps) {
   return schema.fields
-    .filter(({ type }) => isFormatted(type))
+    .filter(({ type }) => kindOf(type).place === 'section')
     .map((field) => (
       <FormattedText
         key={field.id}
