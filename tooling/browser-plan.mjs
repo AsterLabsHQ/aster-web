@@ -85,6 +85,7 @@ const shell = [
   'reload after missing configuration',
   'reload after offline import',
   'a language that cannot load says so in its own words',
+  'a page waits for its texts, and the ones before do not',
   'a missing lazy chunk preserves the tab',
   'offline import',
   'module execution error',

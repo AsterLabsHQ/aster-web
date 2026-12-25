@@ -47,12 +47,8 @@ for (const [file, good, bad] of [
       'import R from "react";const alias=R;^alias.createElement("span")',
       'import R from "react";const ^{createElement:el}=R;el("span")',
       'import {createElement as el} from "react";^el("span")',
+      'import {createElement} from "react";^createElement("span")',
     ],
-  ],
-  [
-    'packages/i18n/src/catalog.ts',
-    read('packages/i18n/src/catalog.ts'),
-    ['import {createElement} from "react";^createElement("span")'],
   ],
 ]) {
   assert.deepEqual(scan(file, good).diagnostics, [])

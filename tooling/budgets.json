@@ -6,7 +6,12 @@
       "en": "../../packages/i18n/src/en.ts",
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
-    "jsKiB": 278,
+    "later": {
+      "en": "../../packages/i18n/src/en-later.ts",
+      "zh-CN": "../../packages/i18n/src/zh-CN-later.ts"
+    },
+    "laterKiB": 12,
+    "jsKiB": 271,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -136,7 +141,7 @@
       }
     },
     "src/settings.tsx": {
-      "jsKiB": 50,
+      "jsKiB": 51,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [

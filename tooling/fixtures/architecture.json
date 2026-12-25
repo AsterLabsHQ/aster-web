@@ -810,6 +810,9 @@
   "packages/i18n/src/en.ts": {
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
+  "packages/i18n/src/zh-CN-later.ts": {
+    "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
+  },
   "packages/i18n/src/texts/web/index.ts": {
     "ARCH-HEAVY import type en from \"./en.json\"": "^import en from \"./en.json\""
   }
