@@ -208,7 +208,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 168,
+      "jsKiB": 171,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -234,7 +234,7 @@
     },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 86,
+      "jsKiB": 88,
       "owners": ["domains/work-items", "packages/grid"],
       "heavy": ["packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -245,7 +245,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 154,
+      "jsKiB": 156,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -256,7 +256,7 @@
     },
     "../../domains/work-items/src/views/board-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 118,
+      "jsKiB": 69,
       "owners": ["domains/work-items", "packages/board", "packages/grid"],
       "heavy": ["packages/board", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -267,7 +267,7 @@
     },
     "../../domains/work-items/src/views/calendar-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 90,
+      "jsKiB": 27,
       "owners": ["domains/work-items", "packages/calendar", "packages/grid"],
       "heavy": ["packages/calendar", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
