@@ -64,7 +64,7 @@ export function CalendarDay<Payload>({
   children,
 }: {
   column: CalendarColumn
-  number: number
+  number: string
   // The whole date, and how many items the day has.
   name: string
   look: 'plain' | 'muted' | 'today'

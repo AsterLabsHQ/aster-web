@@ -8,12 +8,9 @@ import {
   calendarColumns,
   calendarLines,
   compareDates,
-  dayNames,
   formatCalendarDate,
-  monthName,
   moveDay,
   useCalendarList,
-  weekdayNames,
   type CalendarColumn,
   type CalendarDate,
 } from '@aster/ui'
@@ -45,7 +42,6 @@ function same(one: CalendarDate, other: CalendarDate) {
 
 export function Calendar({
   label,
-  locale,
   weekStartsOn,
   today,
   calendar,
@@ -80,7 +76,6 @@ export function Calendar({
   const draft = drag && draftOf(drag)
   const planned: CalendarItem | undefined =
     drag && draft ? { ...drag.item, ...draft } : undefined
-  const nameOf = dayNames(locale)
 
   const first = weeks[0]?.[0] ?? day
   const last = weeks.at(-1)?.at(-1) ?? day
@@ -209,13 +204,13 @@ export function Calendar({
       const taken = moved?.line === lines - 1 && covers(moved, column)
       const left = taken ? 0 : (hidden.at(column) ?? 0)
       const line = calendarLines.at(lines - 1)
-      const name = nameOf(date)
+      const name = labels.dayName(date)
       const count = items.filter((item) => onDay(item, date)).length
       return (
         <CalendarDay
           key={column}
           column={column}
-          number={date.day}
+          number={labels.dayNumber(date)}
           name={labels.join(name, labels.itemCount(count))}
           look={lookOfDay(date)}
           ground={groundOf(date)}
@@ -254,13 +249,13 @@ export function Calendar({
     <>
       <CalendarFrame
         label={label}
-        title={monthName(locale, day)}
+        title={labels.month(day)}
         previousLabel={labels.previous}
         nextLabel={labels.next}
         todayLabel={labels.today}
         busyLabel={loading ? labels.loading : undefined}
         toolbar={toolbar}
-        weekdays={weekdayNames(locale, weekStartsOn)}
+        weekdays={labels.weekdays}
         bodyRef={attachBody}
         lineRef={attachLine}
         numberRef={attachNumbers}
@@ -279,7 +274,7 @@ export function Calendar({
       </CalendarFrame>
       <CalendarDayList
         handle={list}
-        title={nameOf}
+        title={labels.dayName}
         emptyText={labels.emptyDay}
         items={(date) =>
           items

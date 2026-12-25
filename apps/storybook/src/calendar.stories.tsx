@@ -6,6 +6,7 @@ import {
 import { useMessages } from '@aster/i18n/stories'
 import {
   addDays,
+  formatCalendarDate,
   Scope,
   Tab,
   TabList,
@@ -93,18 +94,17 @@ function View({ settings }: { settings: Args }) {
   const { locale, scale: initial, loading, locked, narrow } = settings
   const t = useMessages()
   const dates = useDateConfig(locale)
-  const labels = useCalendarLabels(dates.today)
+  const labels = useCalendarLabels(locale, dates.today)
   const { items, move } = useItems(locked)
   const [day, setDay] = useState(dates.today)
   const [scale, setScale] = useState(initial)
   const [opened, setOpened] = useState<string>()
   const [created, setCreated] = useState<CalendarDate>()
-  const [range, setRange] = useState('')
+  const [range, setRange] = useState<{ from: CalendarDate; to: CalendarDate }>()
   return (
     <ViewFrame narrow={narrow} toolbar={undefined}>
       <WorkCalendar
         label={t('gridItemsTitle')}
-        locale={locale}
         weekStartsOn={dates.weekStartsOn}
         today={dates.today}
         calendar={dates.calendar}
@@ -115,7 +115,7 @@ function View({ settings }: { settings: Args }) {
         items={items}
         loading={loading}
         onRangeChange={(from, to) => {
-          setRange([from.month, from.day, to.month, to.day].join(' '))
+          setRange({ from, to })
         }}
         opened={opened}
         onOpen={setOpened}
@@ -136,8 +136,18 @@ function View({ settings }: { settings: Args }) {
           </Tabs>
         }
       />
-      <output data-testid="range">{range}</output>
-      <output data-testid="created">{created?.day}</output>
+      <output data-testid="range">
+        {' '}
+        {range &&
+          t('timelineDateRange', {
+            start: formatCalendarDate(range.from),
+            end: formatCalendarDate(range.to),
+          })}
+      </output>
+      <output data-testid="created">
+        {' '}
+        {created && t('viewDate', { date: formatCalendarDate(created) })}
+      </output>
     </ViewFrame>
   )
 }
@@ -177,7 +187,7 @@ export const Keys: Story = {
   play: async ({ canvas, userEvent }) => {
     const day = (name: RegExp) => canvas.findByRole('button', { name })
     const range = await canvas.findByTestId('range')
-    await expect(range).toHaveTextContent('11 29 1 2')
+    await expect(range).toHaveTextContent('2026-11-29 → 2027-01-02')
     // One day is a stop for the Tab key: the current one.
     const today = await day(/^Friday, December 18, 2026, /)
     await expect(today).toHaveAttribute('aria-current', 'date')
@@ -190,7 +200,7 @@ export const Keys: Story = {
     // The page follows the day.
     await userEvent.keyboard('{ArrowRight}')
     await expect(await day(/^Sunday, January 3, 2027, /)).toHaveFocus()
-    await expect(range).toHaveTextContent('12 27 2 6')
+    await expect(range).toHaveTextContent('2026-12-27 → 2027-02-06')
     await userEvent.keyboard('{PageUp}')
     const third = await day(/^Thursday, December 3, 2026, 3 work items$/)
     await expect(third).toHaveFocus()
@@ -201,9 +211,9 @@ export const Keys: Story = {
     await waitFor(() => expect(third).toHaveFocus())
     // A page of a week is a week.
     await userEvent.click(await canvas.findByRole('tab', { name: 'Week' }))
-    await expect(range).toHaveTextContent('11 29 12 5')
+    await expect(range).toHaveTextContent('2026-11-29 → 2026-12-05')
     await userEvent.click(await day(/^Later dates$/))
-    await expect(range).toHaveTextContent('12 6 12 12')
+    await expect(range).toHaveTextContent('2026-12-06 → 2026-12-12')
     await day(/^Thursday, December 10, 2026, /)
   },
 }
