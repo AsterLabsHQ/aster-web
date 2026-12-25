@@ -58,12 +58,15 @@ export function openRecords({ token, guard }: Server): RecordsApi {
             api.readRecord(place, signal),
             api.readRecordForm(place, signal),
             people.listMembers(place.projectId, signal),
-          ]).then(([record, { fields, canAssignRoles }, members]) => ({
-            record,
-            fields,
-            canAssignRoles,
-            members,
-          })),
+          ]).then(
+            ([record, { fields, canAssignRoles, detailLayout }, members]) => ({
+              record,
+              fields,
+              canAssignRoles,
+              members,
+              ...(detailLayout && { layout: detailLayout.tabs }),
+            }),
+          ),
         ),
       ),
     change: (place, revision, change) =>

@@ -643,6 +643,22 @@ try {
         kind: 'member',
         readOnly: false,
       })),
+      detailLayout: {
+        tabs: [
+          {
+            id: 'plan',
+            name: mark('modules'),
+            groups: [
+              { id: 'who', name: mark('title'), fieldIds: ['reviewer'] },
+            ],
+          },
+          {
+            id: 'more',
+            name: mark('brand'),
+            groups: [{ id: 'who', name: mark('title'), fieldIds: ['deputy'] }],
+          },
+        ],
+      },
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },

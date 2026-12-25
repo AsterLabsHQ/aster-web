@@ -205,6 +205,8 @@ export async function serveRecord(page: Page) {
     hold: undefined as Promise<void> | undefined,
     // Only an administrator of the project can.
     canAssignRoles: false,
+    // How the project arranges the fields.
+    detailLayout: undefined as { tabs: unknown[] } | undefined,
     // Nothing can be read.
     unread: false,
     // How often the older comments were asked for.
@@ -234,7 +236,11 @@ export async function serveRecord(page: Page) {
   )
   await page.route(base + '/detail-form', (route) =>
     route.fulfill({
-      json: { ...recordForm, canAssignRoles: state.canAssignRoles },
+      json: {
+        ...recordForm,
+        canAssignRoles: state.canAssignRoles,
+        detailLayout: state.detailLayout,
+      },
     }),
   )
   await page.route(base, async (route) => {

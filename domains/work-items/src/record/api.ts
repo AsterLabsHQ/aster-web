@@ -102,12 +102,24 @@ type RecordTransition = { readonly from: string; readonly to: string }
 
 export type RecordMember = { readonly id: string; readonly name: string }
 
+type RecordTab = {
+  readonly id: string
+  readonly name: string
+  readonly groups: readonly {
+    readonly id: string
+    readonly name: string
+    readonly fieldIds: readonly string[]
+  }[]
+}
+
 export type RecordDetail = {
   readonly record: RecordSnapshot
   readonly fields: readonly RecordField[]
   readonly members: readonly RecordMember[]
   // This person decides who has which role.
   readonly canAssignRoles: boolean
+  // The tabs of the page, with their groups of fields.
+  readonly layout?: readonly RecordTab[]
 }
 
 // Another field asks for something once it has the value.
