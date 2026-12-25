@@ -26,7 +26,7 @@ Aster Web is one client-side application built from reviewed first-party package
 | packages/tokens and packages/i18n | Generated design values and localized messages, in one folder for each part of the app. `@aster/i18n/stories` adds the texts of the examples, which only Storybook may load. | No domains or network                                                                                                  |
 | tooling and tests                 | Policy checks and test harnesses                                                                                                                                             | Kept outside production bundles                                                                                        |
 
-Each implementation has a TypeScript project and a public package entry. Tests and Node configuration have their own projects. Introduce a separate Worker project when adding the first Worker. Package exports define the public surface. No path aliases into other packages are allowed. Domains communicate through capabilities injected by the shell.
+Each implementation has a TypeScript project and a public package entry. Tests and Node configuration have their own projects. Introduce a separate Worker project when adding the first Worker. Package exports define the public surface. Each package in `packages/` names in `sideEffects` the files that run code when they are imported, or says `false`. A part of the app then loads only what it uses from the package, and `check:workspace` refuses a package without it. A domain has an entry for each page instead. No path aliases into other packages are allowed. Domains communicate through capabilities injected by the shell.
 
 ## Calls to the server
 
