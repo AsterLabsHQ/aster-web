@@ -224,6 +224,9 @@ function exampleValue(
         : { kind: 'dates', start, end: addDays(start, 2 + ((i * 5) % 11)) }
     case 'flag':
       return i % 4 === 3 ? undefined : { kind: 'flag', on: i % 4 === 0 }
+    // The stories have no storage.
+    case 'files':
+      return undefined
   }
 }
 

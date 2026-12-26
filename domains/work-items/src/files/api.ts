@@ -1,4 +1,4 @@
-import type { UploadApi } from '@aster/platform'
+import type { CancellationSignal, UploadApi } from '@aster/platform'
 
 export type FileRefusal =
   | 'tooLarge'
@@ -11,6 +11,9 @@ export type FileRefusal =
   | 'gone'
   | 'failed'
 
+// Why a file is not where the person wants it. A field answers in its own words.
+export type FileReason = FileRefusal | { readonly text: string }
+
 export type RecordFile = {
   readonly id: string
   readonly name: string
@@ -20,6 +23,11 @@ export type RecordFile = {
 }
 
 export type FilesApi = {
+  // Those in the fields of an item. A comment names its own.
+  readonly list: (
+    place: { readonly projectId: string; readonly recordId: string },
+    signal: CancellationSignal,
+  ) => Promise<readonly RecordFile[]>
   readonly uploads: (projectId: string) => UploadApi<FileRefusal>
   // The browser saves the file.
   readonly download: (

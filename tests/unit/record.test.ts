@@ -320,9 +320,7 @@ it('leaves out what the form of a step cannot show', () => {
       false,
     ).statuses[1]?.form
   expect(
-    formOf('compound', 'text', 'attachment', 'formula')?.fields.map(
-      ({ id }) => id,
-    ),
+    formOf('compound', 'text', 'formula')?.fields.map(({ id }) => id),
   ).toEqual(['field/text'])
   // What is off has a value, so it is not empty.
   expect(formOf('boolean')?.values.get('field/boolean')).toEqual({
@@ -330,7 +328,33 @@ it('leaves out what the form of a step cannot show', () => {
     on: false,
   })
   // Then there is nothing to ask for.
-  expect(formOf('attachment', 'compound')).toBeUndefined()
+  expect(formOf('compound')).toBeUndefined()
+})
+
+it('adds and removes one file, whatever else the field has by then', () => {
+  const kept = withField({ kind: 'attachment' }, ['a', 'b'])
+  const { fields, item } = describeRecord(kept, story, names, false)
+  expect(fields[0]?.type).toEqual({ kind: 'files' })
+  const field = 'field/f'
+  const patch = (change: 'add' | 'remove', id: string) => ({
+    files: { field, change, id },
+  })
+  expect(toRecordChange(kept, story, patch('add', 'c'))).toEqual({
+    values: { f: ['a', 'b', 'c'] },
+  })
+  expect(toRecordChange(kept, story, patch('remove', 'a'))).toEqual({
+    values: { f: ['b'] },
+  })
+  // A new file shows among those on their way until the server has it.
+  expect(applyPatch(item, patch('add', 'c')).values).toEqual(item.values)
+  expect(applyPatch(item, patch('remove', 'a')).values.get(field)).toEqual({
+    kind: 'files',
+    ids: ['b'],
+  })
+  const one = withField({ kind: 'attachment' }, ['a'])
+  expect(toRecordChange(one, story, patch('remove', 'a'))).toEqual({
+    values: { f: null },
+  })
 })
 
 it('reads and writes formatted texts and tags', () => {

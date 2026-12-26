@@ -71,6 +71,15 @@ export function openFiles({ token, guard }: Server): FilesApi {
         },
       }
     },
+    list: async (place, signal) => {
+      const found = await guard(files.listAttachments(place, signal))
+      return found.map(({ id, fileName, sizeBytes, contentType }) => ({
+        id,
+        name: fileName,
+        size: sizeBytes,
+        contentType,
+      }))
+    },
     download: async (place, id) => {
       const answer = await settled(files.readDownload(place, id))
       if (typeof answer === 'string') return answer

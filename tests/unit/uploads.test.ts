@@ -215,3 +215,29 @@ test('nothing stays on the server of a file that somebody takes away', async () 
   uploads.dispose()
   expect(discard).toHaveBeenCalledTimes(1)
 })
+
+test('puts a file into its place and tries only that again', async () => {
+  const send = vi.fn(() => Promise.resolve({ id: 'u1' }))
+  const discard = vi.fn()
+  const api: UploadApi<string> = { newKey: () => 'k1', send, discard }
+  const uploads = createUploads(api)
+  const after = vi
+    .fn<() => Promise<string | undefined>>()
+    .mockResolvedValueOnce('changed')
+    .mockResolvedValueOnce(undefined)
+  uploads.add('field', [{ name: 'plan.csv', size: 10, type: '' }], after)
+  await vi.waitFor(() => {
+    expect(uploads.of('field')[0]?.state).toEqual({
+      phase: 'failed',
+      reason: 'changed',
+    })
+  })
+  uploads.retry('field', 'k1')
+  await vi.waitFor(() => {
+    expect(uploads.of('field')).toEqual([])
+  })
+  expect(send).toHaveBeenCalledTimes(2)
+  // The place has it, so nobody takes it back from the server.
+  uploads.dispose()
+  expect(discard).not.toHaveBeenCalled()
+})

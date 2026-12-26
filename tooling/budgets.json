@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 186,
+      "jsKiB": 187,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -123,7 +123,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 95,
+      "jsKiB": 99,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -132,6 +132,14 @@
           "@base-ui/react/select",
           "@base-ui/react/progress"
         ]
+      }
+    },
+    "../../domains/work-items/src/views/files-control.tsx": {
+      "parent": "src/create.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/progress"]
       }
     },
     "../../domains/work-items/src/views/formatted-text.tsx": {
@@ -420,7 +428,7 @@
     },
     "../../domains/work-items/src/records/move-dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 11,
+      "jsKiB": 14,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [

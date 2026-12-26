@@ -83,6 +83,13 @@ export const record = {
   ],
   revision: revision(1),
 }
+export const contracts = {
+  id: 'contracts',
+  key: 'contracts',
+  name: 'Contracts',
+  kind: 'attachment',
+  readOnly: false,
+}
 const field = (
   id: string,
   name: string,
@@ -243,6 +250,8 @@ export async function serveRecord(page: Page) {
     // Only an administrator of the project can.
     canAssignRoles: false,
     // How the project arranges the fields.
+    // Fields that only some flows need.
+    moreFields: [] as (typeof recordForm.fields)[number][],
     detailLayout: undefined as { tabs: unknown[] } | undefined,
     // Nothing can be read.
     unread: false,
@@ -275,6 +284,7 @@ export async function serveRecord(page: Page) {
     route.fulfill({
       json: {
         ...recordForm,
+        fields: [...recordForm.fields, ...state.moreFields],
         recordRevision: state.record.revision,
         canAssignRoles: state.canAssignRoles,
         detailLayout: state.detailLayout,
@@ -330,6 +340,30 @@ export async function serveRecord(page: Page) {
     const id = route.request().url().split('/').at(-1) ?? ''
     return route.fulfill({ json: files.downloadOf(id) })
   })
+  await page.route(
+    '/open/v1/projects/apollo/records:attachments',
+    async (route) => {
+      const ids = Reflect.get(state.record.values, 'contracts') as unknown
+      const kept = Array.isArray(ids) ? (ids as string[]) : []
+      await route.fulfill({
+        json: {
+          items: [
+            {
+              recordId,
+              attachments: files.filesOf(kept).map((file) => ({
+                id: file.id,
+                fieldId: 'contracts',
+                fileName: file.name,
+                sizeBytes: file.size,
+                contentType: file.contentType,
+                uploadedAt: '2026-12-01T09:00:00Z',
+              })),
+            },
+          ],
+        },
+      })
+    },
+  )
   await serveTalk(page, base, state, { first: comment, oldest, refused, files })
   return {
     state,

@@ -1,5 +1,5 @@
 import { useMessages, type Message } from '@aster/i18n/work-items'
-import type { FileRefusal } from './api'
+import type { FileReason, FileRefusal } from './api'
 
 const refusals: Readonly<Record<FileRefusal, Message>> = {
   tooLarge: 'fileTooLarge',
@@ -25,6 +25,7 @@ export function useFileWords() {
       if (bytes < 1e9) return t('fileMegabytes', { size: rounded(bytes / 1e6) })
       return t('fileGigabytes', { size: rounded(bytes / 1e9) })
     },
-    refusal: (reason: FileRefusal) => t(refusals[reason]),
+    refusal: (reason: FileReason) =>
+      typeof reason === 'string' ? t(refusals[reason]) : reason.text,
   }
 }

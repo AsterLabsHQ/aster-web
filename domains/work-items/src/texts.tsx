@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useCorrections } from './comments'
 import { useComposerLabels } from './composer-labels'
 import { kindOf } from './fields'
+import { FilesField } from './files/field'
 import type { WorkItemDetail, WorkItemField, WorkItemSchema } from './types'
 import type { Saves } from './use-saves'
 import { maxTextBytes, textOf, textValue } from './values'
@@ -127,22 +128,34 @@ function FormattedText({
   )
 }
 
-// Each longer text of an item has a section of its own.
-export function WorkItemTexts({
+// Each longer text of an item has a section of its own, and so have files.
+export function WorkItemSections({
   item,
   fields,
   mentions,
   corrections,
-}: TextsProps) {
-  return fields
-    .filter(({ type }) => kindOf(type).place === 'section')
-    .map((field) => (
-      <FormattedText
-        key={field.id}
-        field={field}
-        item={item}
-        mentions={mentions}
-        corrections={corrections}
-      />
-    ))
+  saves,
+}: TextsProps & { readonly saves: Saves }) {
+  return fields.flatMap((field) => {
+    switch (kindOf(field.type).place) {
+      case 'section':
+        return (
+          <FormattedText
+            key={field.id}
+            field={field}
+            item={item}
+            mentions={mentions}
+            corrections={corrections}
+          />
+        )
+      case 'files':
+        return (
+          <FilesField key={field.id} field={field} item={item} saves={saves} />
+        )
+      case 'short':
+      case 'row':
+      case 'lines':
+        return []
+    }
+  })
 }

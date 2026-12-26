@@ -56,6 +56,21 @@ export async function serveFiles(page: Page) {
           : { ...upload, parts: undefined },
     })
   }
+  let count = 0
+  function add(fileName: string, sizeBytes: number, phase: string) {
+    count += 1
+    const upload: Upload = {
+      id: `9c4e5f60-7a8b-4c9d-8e0f-1a2b3c4d5e${String(count).padStart(2, '0')}`,
+      state: phase,
+      fileName,
+      sizeBytes,
+      partBytes,
+      expiresAt,
+      parts: [],
+    }
+    state.uploads.set(upload.id, upload)
+    return upload
+  }
   const uploadOf = (route: Route) =>
     state.uploads.get(
       /file-uploads\/([^/:?]+)/.exec(route.request().url())?.[1] ?? '',
@@ -77,18 +92,7 @@ export async function serveFiles(page: Page) {
       fileName: string
       sizeBytes: number
     }
-    const number = String(state.uploads.size + 1).padStart(2, '0')
-    const upload: Upload = {
-      id: `9c4e5f60-7a8b-4c9d-8e0f-1a2b3c4d5e${number}`,
-      state: 'uploading',
-      fileName,
-      sizeBytes,
-      partBytes,
-      expiresAt,
-      parts: [],
-    }
-    state.uploads.set(upload.id, upload)
-    await answer(route, upload, 202)
+    await answer(route, add(fileName, sizeBytes, 'uploading'), 202)
   })
   await page.route(base + '/*', async (route) => {
     const upload = uploadOf(route)
@@ -152,6 +156,8 @@ export async function serveFiles(page: Page) {
   })
   return {
     state,
+    // One that is there from the start.
+    keep: (name: string, size: number) => add(name, size, 'committed').id,
     // What the server tells about the files that a comment or a field names.
     filesOf: (ids: readonly string[]): SavedFile[] =>
       ids.flatMap((id) => {

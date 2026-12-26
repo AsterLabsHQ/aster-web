@@ -139,6 +139,8 @@ export type Variables = {
   fileMegabytes: { size: number }
   fileGigabytes: { size: number }
   fileMost: { count: number }
+  fileCount: { count: number }
+  fileAddTo: { field: string }
   workTimeActionsOf: { date: string; duration: string }
 }
 

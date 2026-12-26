@@ -25,9 +25,17 @@ export type UploadApi<Reason> = {
   readonly discard: (id: string) => void
 }
 
+// What happens to a file once the server has it, such as putting it into a field. The
+// file stays on the list until this is done, and trying again repeats it.
+export type AfterUpload<Reason> = (
+  id: string,
+  file: LocalFile,
+) => Promise<Reason | undefined>
+
 export type Uploading<Reason> = {
   readonly key: string
   readonly file: LocalFile
+  readonly after?: AfterUpload<Reason> | undefined
   readonly state:
     | { readonly phase: 'waiting' }
     // All bytes are out as soon as `sent` is the size. The server checks them then.
@@ -65,7 +73,27 @@ export function createUploads<Reason>(api: UploadApi<Reason>) {
       of(place).map((one) => (one.key === key ? { ...one, state } : one)),
     )
   }
-  async function send(place: string, { key, file }: Uploading<Reason>) {
+  function take(place: string, key: string) {
+    put(
+      place,
+      of(place).filter((one) => one.key !== key),
+    )
+  }
+  async function finish(
+    place: string,
+    { key, file, after }: Uploading<Reason>,
+    id: string,
+  ) {
+    if (!after) {
+      change(place, key, { phase: 'ready', id })
+      return
+    }
+    const reason = await after(id, file)
+    if (reason === undefined) take(place, key)
+    else change(place, key, { phase: 'failed', reason })
+  }
+  async function send(place: string, one: Uploading<Reason>) {
+    const { key, file } = one
     const owner = new ResourceOwner()
     owners.set(key, owner)
     change(place, key, { phase: 'sending', sent: 0 })
@@ -79,13 +107,8 @@ export function createUploads<Reason>(api: UploadApi<Reason>) {
           },
         }),
       (answer) => {
-        change(
-          place,
-          key,
-          'id' in answer
-            ? { phase: 'ready', id: answer.id }
-            : { phase: 'failed', reason: answer.refused },
-        )
+        if ('id' in answer) void finish(place, one, answer.id)
+        else change(place, key, { phase: 'failed', reason: answer.refused })
       },
     )
     owners.delete(key)
@@ -111,12 +134,17 @@ export function createUploads<Reason>(api: UploadApi<Reason>) {
       }
     },
     of,
-    add: (place: string, files: readonly LocalFile[]) => {
+    add: (
+      place: string,
+      files: readonly LocalFile[],
+      after?: AfterUpload<Reason>,
+    ) => {
       put(place, [
         ...of(place),
         ...files.map((file) => ({
           key: api.newKey(),
           file,
+          after,
           state: { phase: 'waiting' as const },
         })),
       ])
@@ -129,10 +157,7 @@ export function createUploads<Reason>(api: UploadApi<Reason>) {
     remove: (place: string, key: string) => {
       const found = of(place).find((one) => one.key === key)
       if (found === undefined) return
-      put(
-        place,
-        of(place).filter((one) => one !== found),
-      )
+      take(place, key)
       drop(found)
     },
     // The person gave up what they belong to.

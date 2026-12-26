@@ -26,7 +26,7 @@ import { FieldSection, type FieldsPage } from './drawer-fields'
 import { arrange, type FieldGroup, type ItemLayout } from './layout'
 import { toPerson, useOwnerOf } from './people'
 import type { WorkItemDetail } from './types'
-import { useItemTexts, WorkItemTexts } from './texts'
+import { useItemTexts, WorkItemSections } from './texts'
 import { datesOf } from './values'
 import { useJoinValues } from './join-values'
 
@@ -187,13 +187,14 @@ export function WorkItemContent({
     tabs: [first, ...others],
   } = arrange(page.schema.fields, layout)
   const { mentions } = detail
-  function textsOf(fields: FieldGroup['fields']) {
+  function sectionsOf(fields: FieldGroup['fields']) {
     return (
-      <WorkItemTexts
+      <WorkItemSections
         item={item}
         fields={fields}
         mentions={mentions}
         corrections={texts}
+        saves={page.saves}
       />
     )
   }
@@ -206,7 +207,7 @@ export function WorkItemContent({
         page={page}
         editing={editing}
       />
-      {textsOf(fields)}
+      {sectionsOf(fields)}
     </Fragment>
   )
   const status = page.schema.statuses.find(({ id }) => id === item.status)
@@ -258,7 +259,7 @@ export function WorkItemContent({
               page={page}
               editing={editing}
             />
-            {textsOf(rest)}
+            {sectionsOf(rest)}
             {first?.groups.map(groupOf)}
           </ItemPanel>
         </TabPanel>

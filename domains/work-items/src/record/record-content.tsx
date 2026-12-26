@@ -10,6 +10,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { useComposerFiles } from '../files/comment-files'
+import { FilesScope } from '../files/scope'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
@@ -132,48 +133,62 @@ export function RecordContent({
       </DrawerFooterBar>
     ),
     content: (
-      <WorkItemContent
-        notices={
-          <RecordBars item={actions} act={act} detail={detail} today={today} />
-        }
-        kind={type.name}
-        flow={
-          detail.record.hasNodeFlow === true &&
-          flowOf?.(detail, type, !access.edit)
-        }
-        tabs={tabsOf?.(type.id, !access.edit)}
-        layout={described.layout}
-        detail={{
-          item,
-          mentions,
-          recordFeed: {
-            detail,
-            type,
-            people,
+      <FilesScope
+        scope={{
+          api: api.files,
+          desk: comments.desk,
+          projectId: place.projectId,
+          recordId: place.recordId,
+        }}
+      >
+        <WorkItemContent
+          notices={
+            <RecordBars
+              item={actions}
+              act={act}
+              detail={detail}
+              today={today}
+            />
+          }
+          kind={type.name}
+          flow={
+            detail.record.hasNodeFlow === true &&
+            flowOf?.(detail, type, !access.edit)
+          }
+          tabs={tabsOf?.(type.id, !access.edit)}
+          layout={described.layout}
+          detail={{
+            item,
+            mentions,
+            recordFeed: {
+              detail,
+              type,
+              people,
+              today,
+              comments,
+              history,
+              readOnly: !access.comments,
+              moderates: role === 'admin',
+            },
+            onCorrect: access.comments ? comments.correct : undefined,
+          }}
+          page={{
+            locale,
             today,
-            comments,
-            history,
-            readOnly: !access.comments,
-            moderates: role === 'admin',
-          },
-          onCorrect: access.comments ? comments.correct : undefined,
-        }}
-        page={{
-          locale,
-          today,
-          calendar: { isNonWorking: isWeekend },
-          schema: {
-            statuses: described.statuses,
-            fields: described.fields,
-            roles: {},
-            card: [],
-            kind: type.name,
-            people,
-          },
-          saves,
-          locked: described.readOnly,
-        }}
-      />
+            calendar: { isNonWorking: isWeekend },
+            schema: {
+              statuses: described.statuses,
+              fields: described.fields,
+              roles: {},
+              card: [],
+              kind: type.name,
+              people,
+            },
+            saves,
+            locked: described.readOnly,
+          }}
+        />
+      </FilesScope>
     ),
   })
 }

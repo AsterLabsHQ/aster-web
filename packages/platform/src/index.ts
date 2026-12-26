@@ -19,6 +19,7 @@ export { useSendKey } from './send-key'
 export {
   createUploads,
   useUploads,
+  type AfterUpload,
   type LocalFile,
   type UploadApi,
   type Uploading,

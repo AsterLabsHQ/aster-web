@@ -42,6 +42,7 @@ function configured(
     case 'number':
     case 'date':
     case 'dateRange':
+    case 'files':
     case undefined:
       return []
   }

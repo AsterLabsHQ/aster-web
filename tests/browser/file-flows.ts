@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { recordPath, serveRecord } from './records'
+import { serveCreating } from './creates'
+import { contracts, recordPath, serveRecord } from './records'
 
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
@@ -27,14 +28,19 @@ async function open(page: Page) {
     .first()
   return { ...server, feed, footer }
 }
-async function choose(page: Page, scope: Locator, files: (typeof plan)[]) {
+async function choose(
+  page: Page,
+  scope: Page | Locator,
+  files: (typeof plan)[],
+  label = 'Attach files',
+) {
   const chooser = page.waitForEvent('filechooser')
-  await button(scope, 'Attach files').click()
+  await button(scope, label).click()
   await (await chooser).setFiles(files)
 }
-const fileNamed = (scope: Locator, name: string) =>
+const fileNamed = (scope: Page | Locator, name: string, list = 'Files') =>
   scope
-    .getByRole('list', { name: 'Files' })
+    .getByRole('list', { name: list })
     .getByRole('listitem')
     .filter({ hasText: name })
 
@@ -104,7 +110,80 @@ async function drops(page: Page) {
   await expect.poll(() => files.state.cancelled).toEqual(['cover.png'])
 }
 
+async function fields(page: Page) {
+  const { state, files } = await serveRecord(page)
+  const old = files.keep('signed.csv', 1200)
+  state.moreFields.push(contracts)
+  Object.assign(state.record.values, { contracts: [old] })
+  const values = () => new Map(Object.entries(state.record.values))
+  const named = (name: string) => fileNamed(page, name, 'Contracts')
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(named('signed.csv')).toBeVisible({ timeout: 20_000 })
+  const add = 'Add files to Contracts'
+  await choose(page, page, [cover], add)
+  await expect(named('cover.png').getByRole('progressbar')).toHaveCount(0)
+  await expect
+    .poll(() => files.filesOf(values().get('contracts') as string[]))
+    .toMatchObject([{ name: 'signed.csv' }, { name: 'cover.png' }])
+  // A refused file stays on the list, and trying again needs no new upload.
+  state.refuse = { status: 409, code: 'stale_revision' }
+  const { parts } = files.state
+  await choose(page, page, [plan], add)
+  await expect(named('plan.csv')).toContainText('Somebody else changed')
+  const sent = files.state.parts
+  expect(sent).toBe(parts + 3)
+  await button(named('plan.csv'), 'Upload plan.csv again').click()
+  await expect(named('plan.csv').getByText('2.5 KB')).toBeVisible()
+  expect(files.state.parts).toBe(sent)
+  await expect(page.getByRole('list', { name: 'Contracts' })).toHaveCount(1)
+  await expect(named('')).toHaveCount(3)
+  // Somebody else adds one meanwhile, and removing another does not lose it.
+  const theirs = files.keep('theirs.csv', 900)
+  const now = values().get('contracts') as string[]
+  Object.assign(state.record.values, { contracts: [...now, theirs] })
+  await button(named('signed.csv'), 'Remove signed.csv').click()
+  await expect(named('signed.csv')).toHaveCount(0)
+}
+
+async function creates(page: Page) {
+  const { files } = await serveRecord(page)
+  const state = await serveCreating(page)
+  const { story } = state.forms
+  state.forms.story = {
+    ...story,
+    fields: story.fields.map((one) =>
+      one.id === 'files' ? { ...one, required: true } : one,
+    ),
+  }
+  await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
+  await button(page, 'New item').click({ timeout: 20_000 })
+  const form = page.getByRole('dialog', { name: /^New / })
+  await form.getByRole('textbox', { name: 'Title', exact: true }).fill('Launch')
+  await button(form, 'Create').click()
+  await expect(form).toContainText('Files cannot be empty')
+  await expect(button(form, 'Attach files')).toBeFocused()
+  const release = files.holdParts()
+  await choose(page, form, [plan, cover])
+  await button(form, 'Create').click()
+  await expect(form).toContainText('Files are still uploading')
+  expect(state.seen).toEqual([])
+  release()
+  await expect(form).not.toContainText('Files are still uploading')
+  await button(form, 'Remove cover.png').click()
+  await button(form, 'Create').click()
+  await expect(form).toHaveCount(0)
+  expect(
+    files.filesOf(state.seen[0]?.body.values?.files as string[]),
+  ).toMatchObject([{ name: 'plan.csv' }])
+  // The next item starts without them.
+  await button(page, 'New item').click()
+  await expect(button(form, 'Attach files')).toBeVisible()
+  await expect(form.getByRole('list', { name: 'Files' })).toHaveCount(0)
+}
+
 export const fileFlows = [
+  ['a field of an item keeps files', 'editor', fields],
+  ['a new item waits for its files', 'editor', creates],
   ['a comment waits for its files and shows them', 'editor', comments],
   ['files can be dropped, sent again and removed', 'editor', drops],
 ] as const

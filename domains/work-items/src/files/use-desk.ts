@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import {
   createUploads,
   useUploads,
+  type AfterUpload,
   type LocalFile,
   type Uploading,
   type Uploads,
@@ -9,21 +10,26 @@ import {
 import type { FileItem } from '@aster/ui'
 import { useEffect, useState } from 'react'
 import { useRefusalToast } from '../use-saves'
-import type { FileRefusal, FilesApi, RecordFile } from './api'
+import type { FileReason, FilesApi, RecordFile } from './api'
 import { fileIcon } from './looks'
 import { useFileWords } from './words'
 
-export type FileDesk = Uploads<FileRefusal>
+export type FileDesk = Uploads<FileReason>
 
 // Where the files of one item go out. They stop when the person leaves the item.
 export function useFileDesk(api: FilesApi, projectId: string): FileDesk {
-  const [desk] = useState(() => createUploads(api.uploads(projectId)))
+  const [desk] = useState(() =>
+    createUploads<FileReason>(api.uploads(projectId)),
+  )
   useEffect(() => desk.dispose, [desk])
   return desk
 }
 
-type Ready = Extract<Uploading<FileRefusal>['state'], { phase: 'ready' }>
-export function readyFiles(files: readonly Uploading<FileRefusal>[]) {
+// Where the files of a field wait while a form is open.
+export const formPlace = (field: string) => 'form/' + field
+
+type Ready = Extract<Uploading<FileReason>['state'], { phase: 'ready' }>
+export function readyFiles(files: readonly Uploading<FileReason>[]) {
   return files.flatMap(({ file: { name, size, type }, state }): RecordFile[] =>
     state.phase === 'ready'
       ? [{ id: (state satisfies Ready).id, name, size, contentType: type }]
@@ -32,13 +38,26 @@ export function readyFiles(files: readonly Uploading<FileRefusal>[]) {
 }
 
 // The files that one place collects, such as the draft of a comment.
-export function useCollected(desk: FileDesk, place: string, most: number) {
+export function useCollected(
+  desk: FileDesk,
+  place: string,
+  {
+    most,
+    taken = 0,
+    after,
+  }: {
+    readonly most: number
+    // How many are there besides these.
+    readonly taken?: number
+    readonly after?: AfterUpload<FileReason>
+  },
+) {
   const t = useMessages()
   const words = useFileWords()
   const refuse = useRefusalToast(t('fileNotAdded'))
   const files = useUploads(desk, place)
 
-  function detailOf({ file, state }: Uploading<FileRefusal>) {
+  function detailOf({ file, state }: Uploading<FileReason>) {
     switch (state.phase) {
       case 'waiting':
         return t('fileQueued')
@@ -55,7 +74,7 @@ export function useCollected(desk: FileDesk, place: string, most: number) {
         return words.refusal(state.reason)
     }
   }
-  function toItem(one: Uploading<FileRefusal>): FileItem {
+  function toItem(one: Uploading<FileReason>): FileItem {
     const { key, file, state } = one
     const { name } = file
     return {
@@ -96,10 +115,10 @@ export function useCollected(desk: FileDesk, place: string, most: number) {
         ? t('fileWaiting')
         : undefined,
     add: (chosen: readonly LocalFile[]) => {
-      const room = Math.max(0, most - files.length)
+      const room = Math.max(0, most - taken - files.length)
       if (chosen.length > room)
         void refuse(Promise.resolve(t('fileMost', { count: most })))
-      if (room > 0) desk.add(place, chosen.slice(0, room))
+      if (room > 0) desk.add(place, chosen.slice(0, room), after)
     },
   }
 }

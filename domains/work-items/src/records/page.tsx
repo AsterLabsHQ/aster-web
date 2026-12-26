@@ -35,6 +35,7 @@ import type { MoveContext } from './move-dialog'
 import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
 import { useViewTools, type ViewSelection } from './view-tools'
+import type { FilesApi } from '../files/api'
 import type { SavedViewsApi } from './view-types'
 import { isCalendar } from '../view-looks'
 
@@ -47,7 +48,7 @@ const moves = createPart<MoveContext>(loadMoves)
 export type RecordListPageProps = {
   readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
     RecordListApi &
-    SavedViewsApi
+    SavedViewsApi & { readonly files: FilesApi }
   readonly views: ViewSelection
   readonly projectId: string
   readonly type: RecordType

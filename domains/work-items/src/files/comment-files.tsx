@@ -2,16 +2,16 @@ import type { ComposerFiles } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
 import { FileList } from '@aster/ui'
 import type { RecordFile } from './api'
+import { mostFiles } from './limits'
 import { fileIcon } from './looks'
 import { useCollected, type FileDesk } from './use-desk'
 import { useFileWords } from './words'
 
-// As many as the server takes with one comment.
-const most = 10
-
 export function useComposerFiles(desk: FileDesk, place: string): ComposerFiles {
   const t = useMessages()
-  const { items, waiting, add } = useCollected(desk, place, most)
+  const { items, waiting, add } = useCollected(desk, place, {
+    most: mostFiles.comment,
+  })
   return {
     attach: t('fileAttach'),
     drop: t('fileDrop'),

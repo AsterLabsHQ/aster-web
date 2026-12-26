@@ -16,12 +16,14 @@ export function FileButton({
   label,
   compact = false,
   disabled = false,
+  focusRequest,
   onChoose,
 }: {
   readonly label: string
   // Only the icon, with the label as its tooltip.
   readonly compact?: boolean
-  readonly disabled?: boolean
+  readonly disabled?: boolean | undefined
+  readonly focusRequest?: object | undefined
   readonly onChoose: Choose
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -50,6 +52,7 @@ export function FileButton({
           icon="Paperclip"
           label={label}
           disabled={disabled}
+          focusRequest={focusRequest}
           onClick={open}
         />
       ) : (
@@ -58,6 +61,7 @@ export function FileButton({
           size="sm"
           icon="Paperclip"
           disabled={disabled}
+          focusRequest={focusRequest}
           onClick={open}
         >
           {label}
