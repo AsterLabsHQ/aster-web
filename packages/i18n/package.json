@@ -12,7 +12,9 @@
     "./spaces": "./src/texts/spaces/index.ts",
     "./web": "./src/texts/web/index.ts",
     "./work-items": "./src/texts/work-items/index.ts",
-    "./stories": "./src/stories.ts"
+    "./stories": "./src/stories.ts",
+    "./identity-settings": "./src/texts/identity-settings/index.ts",
+    "./inbox-preferences": "./src/texts/inbox-preferences/index.ts"
   },
   "dependencies": {
     "i18next": "catalog:",

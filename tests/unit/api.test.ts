@@ -9,9 +9,11 @@ import { connectDefinition } from '@aster/transport/definition'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
+import { connectPreferences } from '@aster/transport/preferences'
 import { connectRecords } from '@aster/transport/records'
 import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
+import { connectSecurity } from '@aster/transport/security'
 import { connectSession } from '@aster/transport/session'
 import { connectSettings } from '@aster/transport/settings'
 import { connectSpaceAudit } from '@aster/transport/space-audit'
@@ -103,6 +105,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const connectionId = '48aa1150-542b-4b79-b25e-f73f7fa298eb'
+const sessionId = '46e3f367-11d0-4ddd-8afe-d6b44318a444'
+const email = {
+  mode: 'instant' as const,
+  kinds: ['comment_mention'],
+  timeZone: 'Asia/Shanghai',
+  dailyHour: 9,
+}
+const preferences = { mutedKinds: [], mutedProjectIds: ['apollo'], email }
 const candidate = { id: 'bot', name: 'Reviewer', kind: 'agent' }
 const spaceSettings = {
   spaceId: 'design',
@@ -331,6 +342,43 @@ const definitionPreview = {
 }
 const answers = new Map<string, unknown>([
   ['getMemberSession', session],
+  ['renewMemberSession', session],
+  [
+    'getSignInMethods',
+    {
+      password: true,
+      tenantName: 'Orbit Labs',
+      connections: [{ id: connectionId, name: 'Orbit' }],
+    },
+  ],
+  ['listOwnIdentityLinks', { items: [] }],
+  [
+    'startOwnIdentityLink',
+    { url: 'https://login.example/start', expiresAt: session.expiresAt },
+  ],
+  [
+    'listOwnSessions',
+    {
+      items: [
+        {
+          id: '932ca053-52bf-4918-aada-f3fe926af36b',
+          current: true,
+          method: 'password',
+          signedInAt: new Date(Date.now() - 60_000).toISOString(),
+          expiresAt: session.expiresAt,
+        },
+        {
+          id: sessionId,
+          current: false,
+          method: 'password',
+          signedInAt: new Date(Date.now() - 120_000).toISOString(),
+          expiresAt: session.expiresAt,
+        },
+      ],
+    },
+  ],
+  ['getMemberNotificationPreferences', { ...preferences, revision: 1 }],
+  ['updateMemberNotificationPreferences', { ...preferences, revision: 2 }],
   ['inspectPasswordSetup', invitation],
   ['listTenantMembers', { items: [tenantMemberRaw] }],
   ['createTenantMember', tenantMemberRaw],
@@ -472,6 +520,8 @@ function serve() {
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace('{memberId}', 'maya')
+          .replace('{connectionId}', connectionId)
+          .replace('{sessionId}', sessionId)
           .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
           .replace('{entryId}', workTimeEntryId)
@@ -578,9 +628,11 @@ function createApi() {
     ...connectMembers(token),
     ...connectPeople(token),
     ...connectPlaces(token),
+    ...connectPreferences(token),
     ...connectRecords(token),
     ...connectRecycleBin(token),
     ...connectSearch(token),
+    ...connectSecurity(token),
     ...connectSettings(token),
     ...connectSpaceAudit(token),
     ...connectUnread(token),
@@ -600,6 +652,34 @@ it('sends every listed operation as the contract describes it', async () => {
     login: 'maya.patel',
     tenantAdmin: false,
   })
+  expect(await api.renewSession(signal)).toEqual({
+    tenantId: 'north',
+    memberId: 'maya',
+    name: 'Maya Patel',
+    login: 'maya.patel',
+    tenantAdmin: false,
+  })
+  expect(await api.getSignInMethods(signal)).toEqual(
+    answers.get('getSignInMethods'),
+  )
+  expect(await api.listOwnIdentityLinks(signal)).toEqual([])
+  expect(await api.startOwnIdentityLink({ connectionId })).toEqual(
+    answers.get('startOwnIdentityLink'),
+  )
+  await api.removeOwnIdentityLink(connectionId)
+  expect(await api.listOwnSessions(signal)).toMatchObject([
+    { current: true },
+    { id: sessionId, current: false },
+  ])
+  await api.endOwnSession(sessionId)
+  await api.endOtherOwnSessions()
+  expect(await api.readPreferences(signal)).toEqual({
+    ...preferences,
+    revision: 1,
+  })
+  expect(
+    await api.updatePreferences({ ...preferences, expectedRevision: 1 }),
+  ).toEqual({ ...preferences, revision: 2 })
   expect(await api.inspectInvitation({ token: 'secret' }, signal)).toEqual(
     invitation,
   )

@@ -13,6 +13,7 @@ import {
   areas,
   languages,
   misplaced,
+  textArea,
   textFolders,
   wrongJoins,
   valuesOf,
@@ -444,10 +445,7 @@ function literals(file, text) {
     local,
   } = bindings
   const translations = new Map([
-    [
-      '@aster/i18n/' + (story ? 'stories' : file.split('/')[1]),
-      ['useMessages'],
-    ],
+    ['@aster/i18n/' + (story ? 'stories' : textArea(file)), ['useMessages']],
   ])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -1142,7 +1140,8 @@ assert.deepEqual(
 )
 const used = new Map()
 for (const file of inputs) {
-  const [root, part, , layer] = file.split('/')
+  const [root, , , layer] = file.split('/')
+  const part = textArea(file)
   // The layers without a screen say nothing.
   if (
     (root === 'domains' && !['data', 'model'].includes(layer)) ||
@@ -1150,6 +1149,16 @@ for (const file of inputs) {
   )
     used.set(part, words(file).union(used.get(part) ?? new Set()))
 }
+assert.deepEqual(
+  misplaced(
+    (area) => (area === 'shared' ? { word: '' } : {}),
+    new Map([
+      ['identity', new Set(['word'])],
+      ['identity-settings', new Set(['word'])],
+    ]),
+  ),
+  ['shared/word'],
+)
 const textsOf = (area) => json('packages/i18n/src/texts/' + area + '/en.json')
 assert.deepEqual(
   misplaced(

@@ -1,13 +1,16 @@
 import type { Places, Workspace } from '@aster/spaces'
 import { createContext, useContext } from 'react'
 import type { AppLinks } from './addresses'
-import type { Api } from './composition'
+import type { Access, Api } from './composition'
 
 // What the frame gives to every page.
 export type Surroundings = {
   readonly places: Omit<Places, 'links'> & { readonly links: AppLinks }
   readonly api: Api
   readonly me: string
+  readonly login: string | undefined
+  readonly changePassword: Access['changePassword']
+  readonly signInError: string | undefined
   readonly tenantAdmin: boolean
 }
 

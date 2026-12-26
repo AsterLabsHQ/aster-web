@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/identity'
+import { useMessages } from '@aster/i18n/identity-settings'
 import {
   useAnswer,
   useKept,

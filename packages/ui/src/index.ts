@@ -182,6 +182,7 @@ export {
   type SearchSelectProps,
 } from './search-select'
 export type { Choice } from './picker-items'
+export { timeZone, timeZones } from './time-zones'
 export { Field, FieldList, type FieldProps, type FieldListProps } from './field'
 export { Block, type BlockProps } from './block'
 export { EmptyState, type EmptyStateProps } from './empty-state'

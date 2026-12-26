@@ -2,7 +2,7 @@ import { capabilities } from './capabilities.mjs'
 import { posix } from 'node:path'
 import { key } from '../conflicts/scope.mjs'
 import { parse, visit } from './source.mjs'
-import { languageFiles } from '../texts.mjs'
+import { languageFiles, textArea } from '../texts.mjs'
 
 const ui = [
   '@aster/ui',
@@ -146,6 +146,7 @@ const loaders = new Map([
       './directory',
       './inbox',
       './members',
+      './personal',
       './project-settings',
       './record',
       './recycle-bin',
@@ -153,7 +154,16 @@ const loaders = new Map([
       './settings',
     ],
   ],
-  ['apps/web/src/account.tsx', ['./password']],
+  ['apps/web/src/use-password.tsx', ['./password']],
+  ['apps/web/src/composition.ts', ['./server/renewal']],
+  [
+    'apps/web/src/personal.tsx',
+    [
+      './personal-notifications',
+      './personal-security',
+      './personal-appearance',
+    ],
+  ],
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
@@ -295,6 +305,25 @@ export function edge(file, spec, dynamic = false, types = false) {
     /^@aster\/transport(?:\/[a-z-]+)?$/.test(spec)
   )
     return
+  if (owner === 'web') {
+    if (
+      spec === '@aster/identity/renewal' &&
+      file === 'apps/web/src/server/renewal.ts'
+    )
+      return
+    if (
+      spec === '@aster/identity/security' &&
+      (file === 'apps/web/src/personal-security.tsx' ||
+        (types && file === 'apps/web/src/server/security.ts'))
+    )
+      return
+    if (
+      spec === '@aster/inbox/preferences' &&
+      (file === 'apps/web/src/personal-notifications.tsx' ||
+        (types && file === 'apps/web/src/server/preferences.ts'))
+    )
+      return
+  }
   // The pages with work items load later. The rest of the app knows only its types.
   if (owner === 'web' && spec === '@aster/work-items')
     return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
@@ -336,7 +365,7 @@ export function edge(file, spec, dynamic = false, types = false) {
   // Each part of the app has its own texts, and shares some with the others.
   if (
     ['web', 'domain', 'view'].includes(owner) &&
-    spec === '@aster/i18n/' + file.split('/')[1]
+    spec === '@aster/i18n/' + textArea(file)
   )
     return
   if (matrix[owner]?.includes(spec)) return

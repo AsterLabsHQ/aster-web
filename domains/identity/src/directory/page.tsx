@@ -1,5 +1,5 @@
 import { useLocale } from '@aster/i18n'
-import { useMessages } from '@aster/i18n/identity'
+import { useMessages } from '@aster/i18n/identity-settings'
 import { useRefresh } from '@aster/platform'
 import {
   Button,

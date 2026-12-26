@@ -1,12 +1,13 @@
 import { useMessages } from '@aster/i18n/web'
+import type { Principal } from '@aster/platform'
 import { setTitle } from '@aster/platform/browser'
 import { SpaceSidebar } from '@aster/spaces'
-import { AppRail, AppShell, IconButton, Toaster } from '@aster/ui'
+import { AppRail, AppShell, ErrorMessage, IconButton, Toaster } from '@aster/ui'
 import { Outlet, useParams } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Account, type AccountProps } from './account'
+import { useEffect, useState } from 'react'
+import { Account } from './account'
 import { useAddress, useLinks, usePath } from './addresses'
-import type { Api } from './composition'
+import type { Access, Api } from './composition'
 import { pageAt } from './pages'
 import { useRailItems } from './rail'
 import { SearchLayer, useSearchDialog } from './search-layer'
@@ -16,18 +17,25 @@ import { FrameContext, type Surroundings } from './surroundings'
 export { PageFailure } from './page-states'
 export { Page } from './pages'
 
-export type FrameProps = AccountProps & { api: Api }
+type FrameProps = {
+  api: Api
+  person: Principal
+  signInError: string | undefined
+  onChangePassword: Access['changePassword']
+  onSignOut: Access['signOut']
+}
 
 // Everything around the pages of the product. It stays while the page changes.
 export function Frame({
   api,
   person,
-  look,
-  onLookChange,
+  signInError,
   onChangePassword,
   onSignOut,
 }: FrameProps) {
   const t = useMessages()
+  const [expiring, setExpiring] = useState(false)
+  useEffect(() => api.maintain(setExpiring), [api])
   const { spaceId, projectId } = useParams({ strict: false })
   const at = pageAt(useAddress())
   const page = usePath()
@@ -54,6 +62,9 @@ export function Frame({
   const surroundings: Surroundings = {
     api,
     me: person.memberId,
+    login: person.login,
+    changePassword: onChangePassword,
+    signInError,
     tenantAdmin: person.tenantAdmin,
     places: {
       api: api.spaces,
@@ -85,9 +96,7 @@ export function Frame({
             account={
               <Account
                 person={person}
-                look={look}
-                onLookChange={onLookChange}
-                onChangePassword={onChangePassword}
+                onSettings={links.personal().onFollow}
                 onSignOut={onSignOut}
               />
             }
@@ -122,6 +131,7 @@ export function Frame({
         }}
       >
         <FrameContext value={surroundings}>
+          {expiring && <ErrorMessage>{t('sessionExpiring')}</ErrorMessage>}
           <Outlet />
         </FrameContext>
       </AppShell>

@@ -1,5 +1,11 @@
 import { useMessages } from '@aster/i18n/stories'
-import { Button, SearchSelect, type Choice } from '@aster/ui'
+import {
+  Button,
+  SearchSelect,
+  timeZone,
+  timeZones,
+  type Choice,
+} from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { useState } from 'react'
@@ -266,4 +272,41 @@ export const Pending: Story = {
       <Searches held />
     </FormExample>
   ),
+}
+
+function ZoneChoice() {
+  const t = useMessages()
+  const { labels } = useFormChoices()
+  const [zone, setZone] = useState<string>()
+  return (
+    <SearchSelect
+      label={t('settingsTimeZone')}
+      labels={{ ...labels, search: t('settingsTimeZoneSearch') }}
+      placeholder={t('settingsTimeZoneChoose')}
+      items={timeZones(zone ?? 'UTC')}
+      value={zone === undefined ? null : timeZone(zone)}
+      onValueChange={(choice) => {
+        setZone(choice?.id)
+      }}
+    />
+  )
+}
+
+export const TimeZone: Story = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <ZoneChoice />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const trigger = canvas.getByRole('combobox', {
+      name: args.locale === 'zh-CN' ? '时区' : 'Time zone',
+    })
+    await userEvent.click(trigger)
+    await userEvent.keyboard('Singapore')
+    const match = await canvas.findByRole('option', { name: /Asia\/Singapore/ })
+    await userEvent.click(match)
+    await expect(trigger).toHaveTextContent('Asia/Singapore (GMT+08:00)')
+    await popupGone(canvas)
+  },
 }

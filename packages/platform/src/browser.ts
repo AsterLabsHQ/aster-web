@@ -1,3 +1,5 @@
+import { focusManager, timeoutManager } from '@tanstack/react-query'
+
 export function mount<Options, Root>(
   factory: (element: HTMLElement, options: Options) => Root,
   options: Options,
@@ -105,4 +107,26 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// Share Query's visibility source and timer provider with session maintenance.
+export const renewalHost = {
+  visible: () => focusManager.isFocused(),
+  onVisibility: (change: () => void) => focusManager.subscribe(change),
+  onActivity(active: () => void) {
+    const events = ['keydown', 'pointerdown', 'input', 'wheel']
+    for (const event of events) window.addEventListener(event, active, true)
+    return () => {
+      for (const event of events)
+        window.removeEventListener(event, active, true)
+    }
+  },
+  after(ms: number, task: () => void) {
+    const timer = timeoutManager.setTimeout(task, ms)
+    return () => {
+      timeoutManager.clearTimeout(timer)
+    }
+  },
+  exclusive: (task: () => Promise<void>) =>
+    navigator.locks.request('aster-member-renewal', task),
 }

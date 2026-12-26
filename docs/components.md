@@ -721,6 +721,8 @@ Use this APG editable combobox as the only content of a filter or order popover.
 
 APG editable combobox with list autocomplete. For fields, options and people. It wraps Base UI Combobox with the input inside the popup.
 
+For a time zone picker, pass `timeZones(current)` as the items and `timeZone(current)` as the value. The choices include UTC and the browser’s time zones with their current offsets. The stored zone stays selectable even when this browser does not know its offset.
+
 ```ts
 type Choice =
   | {

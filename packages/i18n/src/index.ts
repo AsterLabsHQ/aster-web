@@ -52,6 +52,12 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
       ),
     ],
     [
+      'account',
+      group('on-demand', () =>
+        locale === 'en' ? import('./en-account') : import('./zh-CN-account'),
+      ),
+    ],
+    [
       'settings',
       group('on-demand', () =>
         locale === 'en' ? import('./en-settings') : import('./zh-CN-settings'),

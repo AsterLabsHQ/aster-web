@@ -12,7 +12,11 @@ type Authenticated = {
   queries: ReturnType<typeof queryScope>
   resources: ResourceOwner
 }
-type Masked = { state: 'unknown' | 'anonymous' | 'locked'; epoch: number }
+type Masked = {
+  state: 'unknown' | 'anonymous' | 'locked'
+  epoch: number
+  expired?: true
+}
 export type SessionSnapshot = Authenticated | Masked
 
 export type SessionAdapter = {
@@ -52,7 +56,7 @@ export class Session {
     if (failures.length) throw new AggregateError(failures, 'SESSION_PUBLISH')
   }
 
-  #mask(state: Masked['state']) {
+  #mask(state: Masked['state'], expired = false) {
     const previous = this.#snapshot
     const epoch = previous.epoch + 1
     const pending = this.#pending
@@ -69,7 +73,9 @@ export class Session {
         previous.resources.dispose()
       }, clearRetired)
     }
-    this.#publish({ state, epoch }, cleanup)
+    const next: Masked = { state, epoch }
+    if (expired) next.expired = true
+    this.#publish(next, cleanup)
     return epoch
   }
 
@@ -92,23 +98,37 @@ export class Session {
     if (this.#snapshot.state !== 'authenticated')
       return Promise.reject(new Error('SESSION_MASKED'))
     // An earlier read can only tell us about the old cookie.
-    if (reason === 'passwordChanged') {
-      this.#pending?.dispose()
-      this.#renewal = undefined
-    }
+    if (reason === 'passwordChanged') this.#renewal = undefined
     this.#renewal ??= this.#resolve('renew', this.#snapshot.epoch)
     return this.#renewal
   }
 
-  async #resolve(method: keyof SessionAdapter, epoch: number) {
+  // A foreground read always takes precedence over scheduled work.
+  maintain(request: SessionAdapter['renew']) {
+    if (this.#snapshot.state !== 'authenticated')
+      return Promise.reject(new Error('SESSION_MASKED'))
+    return this.#renewal ?? this.#resolve(request, this.#snapshot.epoch)
+  }
+
+  async #resolve(
+    method: keyof SessionAdapter | SessionAdapter['renew'],
+    epoch: number,
+  ) {
     if (!this.#adapter || this.#snapshot.epoch !== epoch) return
+    this.#pending?.dispose()
     const controller = new ResourceOwner()
     this.#pending = controller
     let principal: Principal | null
     try {
-      principal = await this.#adapter[method](controller.signal)
-    } catch {
-      if (this.#pending === controller) this.lock()
+      principal =
+        typeof method === 'string'
+          ? await this.#adapter[method](controller.signal)
+          : await method(controller.signal)
+    } catch (error) {
+      if (this.#pending === controller) {
+        if (typeof method !== 'string') throw error
+        this.lock()
+      }
       return
     } finally {
       if (this.#pending === controller) {
@@ -118,7 +138,7 @@ export class Session {
     }
     if (controller.signal.aborted || this.#snapshot.epoch !== epoch) return
     if (!principal) {
-      this.logout()
+      this.#mask('anonymous', this.#snapshot.state === 'authenticated')
       return
     }
     const current = this.#snapshot

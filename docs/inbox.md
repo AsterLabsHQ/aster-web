@@ -22,6 +22,15 @@
 
 The number of unread messages is read again every minute while the window is in front, and when a person comes back to it. If more are waiting than before, the open list is read again too. While readings are on their way the page counts itself and asks once after the last of them, even if the person has left the page.
 
+## Notification preferences
+
+Personal settings loads `@aster/inbox/preferences` on demand. The web app supplies the signed-in member’s calls and visible projects. The inbox owns the kinds of messages and explains when each arrives.
+
+- A switch changes future delivery. Earlier notifications stay in the inbox. Mentions, requests to join a space and agent questions always arrive. Muting a project also mutes its optional emails.
+- Email can be off, sent after two unread minutes, or sent as a daily summary at a selected hour and time zone. An empty email filter includes every unmuted kind. The server checks access, sends at most 100 emails a day and sends none without a verified address. The masked address is display-only.
+- Each change sends `expectedRevision`, including zero on the first save, and both mute lists. Editing email includes the complete filter and schedule. Other changes leave email settings on the server. New kinds have no names in this contract, so they stay in the lists without a switch. Clearing a picker preserves values outside its choices, including undisclosed project IDs.
+- The pending choice appears only on this page. A confirmed save updates the session cache. A refusal removes the pending edit and explains why beside the control. The page reads again after a write and leaves any retry to the member.
+
 ## Verification
 
 - **Unit tests** cover the days of the messages, every kind and followed event, both languages, undisclosed details and malformed dates.

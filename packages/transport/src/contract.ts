@@ -371,6 +371,15 @@ export interface components {
       code: string
       message: string
     }
+    ConnectionStart: {
+      /** Format: date-time */
+      expiresAt: string
+      /**
+       * Format: uri
+       * @description Open this address in the same browser.
+       */
+      url: string
+    }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
       crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
@@ -530,6 +539,37 @@ export interface components {
         | 'is_set'
       /** @description Omit for is_empty and is_set. Use exact option names for select comparisons and multi_select contains. For equality or inequality of a multi_select value use an ordered array of option names. */
       value?: components['schemas']['RelatedViewFilterValue']
+    }
+    /** @enum {string} */
+    EmailNotificationKind:
+      | 'space_access_review'
+      | 'space_access_result'
+      | 'automation_work_item'
+      | 'followed_work_item'
+      | 'comment_mention'
+      | 'metric_digest'
+      | 'review_issue'
+      | 'record_import_completed'
+      | 'node_consent_revoked'
+      | 'agent_question'
+      | 'agent_completed'
+      | 'agent_failed'
+      | 'work_item_assigned'
+      | 'work_item_node_assigned'
+      | 'work_item_due'
+    EmailNotificationPreferences: {
+      /** @description The verified address of the account, masked. Absent when there is none; no mail is sent then. */
+      address?: string
+      dailyHour: number
+      /** @description Empty for every kind that is not muted. */
+      kinds: components['schemas']['EmailNotificationKind'][]
+      /**
+       * @description instant sends a notification that is still unread after two minutes. daily sends one mail with the unread notifications since the last one. Both start with the notifications that arrive after the change.
+       * @enum {string}
+       */
+      mode: 'off' | 'instant' | 'daily'
+      /** @description IANA name, for the daily mail. */
+      timeZone: string
     }
     Error: {
       code: string
@@ -936,6 +976,16 @@ export interface components {
       /** Format: int64 */
       unreadCount: number
     }
+    MemberNotificationPreferences: {
+      email: components['schemas']['EmailNotificationPreferences']
+      mutedKinds: components['schemas']['MutableNotificationKind'][]
+      mutedProjectIds: components['schemas']['Id'][]
+      /**
+       * Format: int64
+       * @description 0 before the first change.
+       */
+      revision: number
+    }
     MemberNotificationRule: {
       id: components['schemas']['Id']
       name: string
@@ -1177,6 +1227,20 @@ export interface components {
      */
     MetricChartUpdateMode: 'live' | 'snapshot'
     MetricDigestChartRef: components['schemas']['MetricChartRef']
+    /** @enum {string} */
+    MutableNotificationKind:
+      | 'space_access_result'
+      | 'automation_work_item'
+      | 'followed_work_item'
+      | 'metric_digest'
+      | 'review_issue'
+      | 'record_import_completed'
+      | 'node_consent_revoked'
+      | 'agent_completed'
+      | 'agent_failed'
+      | 'work_item_assigned'
+      | 'work_item_node_assigned'
+      | 'work_item_due'
     /**
      * Format: password
      * @description At least ten characters and at most 256 bytes in UTF-8.
@@ -3567,6 +3631,11 @@ export interface components {
     }
     /** @enum {string} */
     SearchMatchScope: 'title' | 'description' | 'comment'
+    SignInConnection: {
+      /** Format: uuid */
+      id: string
+      name: string
+    }
     Space: {
       iconKey?: components['schemas']['SpaceIconKey']
       id: components['schemas']['Id']
@@ -3885,6 +3954,27 @@ export interface components {
       disabled: boolean
       id: components['schemas']['Id']
       name: string
+    }
+    UpdateEmailNotificationPreferences: {
+      /** @description An absent value keeps the stored one. */
+      dailyHour?: number
+      /** @description Empty for every kind that is not muted. */
+      kinds?: components['schemas']['EmailNotificationKind'][]
+      /**
+       * @description instant sends a notification that is still unread after two minutes. daily sends one mail with the unread notifications since the last one. Both start with the notifications that arrive after the change.
+       * @enum {string}
+       */
+      mode: 'off' | 'instant' | 'daily'
+      /** @description IANA name. An absent value keeps the stored one. */
+      timeZone?: string
+    }
+    UpdateMemberNotificationPreferences: {
+      /** @description An absent object keeps the stored settings. */
+      email?: components['schemas']['UpdateEmailNotificationPreferences']
+      /** Format: int64 */
+      expectedRevision: number
+      mutedKinds: components['schemas']['MutableNotificationKind'][]
+      mutedProjectIds: components['schemas']['Id'][]
     }
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
@@ -4349,6 +4439,31 @@ export interface components {
   pathItems: never
 }
 export interface operations {
+  getSignInMethods: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The available sign-in methods. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            /** @description The active sign-in services of the organization. A browser opens startConnectionSignIn for one of them. */
+            connections: components['schemas']['SignInConnection'][]
+            /** @description Whether members can use a password. Owners always can. */
+            password: boolean
+            /** @description The name of the organization at this address, for the sign-in page. */
+            tenantName: string
+          }
+        }
+      }
+    }
+  }
   completePasswordSetup: {
     parameters: {
       query?: never
@@ -4490,6 +4605,166 @@ export interface operations {
         headers: Record<string, unknown>
         content?: never
       }
+      default: components['responses']['Error']
+    }
+  }
+  renewMemberSession: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The csrfToken of the current session. A renewal keeps it. */
+        'X-CSRF-Token': string
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The extended session, with the same CSRF token. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberSession']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listOwnIdentityLinks: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The linked services. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: {
+              /** Format: uuid */
+              connectionId: string
+              connectionName: string
+              /** Format: date-time */
+              linkedAt: string
+            }[]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  startOwnIdentityLink: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          connectionId: string
+        }
+      }
+    }
+    responses: {
+      /** @description The address to open. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ConnectionStart']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  removeOwnIdentityLink: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path: {
+        connectionId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The link was removed. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getMemberNotificationPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The muted kinds and projects and the e-mail settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberNotificationPreferences']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateMemberNotificationPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMemberNotificationPreferences']
+      }
+    }
+    responses: {
+      /** @description The saved preferences with their new revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberNotificationPreferences']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -4717,6 +4992,88 @@ export interface operations {
       404: components['responses']['Error']
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listOwnSessions: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The active sessions. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: {
+              /** @description Whether this request came from the session. */
+              current: boolean
+              /** Format: date-time */
+              expiresAt: string
+              /** Format: uuid */
+              id: string
+              /** @description How the person signed in: password or password_setup. More values can follow. */
+              method: string
+              /** Format: date-time */
+              signedInAt: string
+            }[]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  endOtherOwnSessions: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The other sessions ended. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  endOwnSession: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Current CSRF token returned by GET /open/v1/auth/session for the same browser session. */
+        'X-CSRF-Token': components['parameters']['SessionCSRF']
+      }
+      path: {
+        sessionId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The session ended. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

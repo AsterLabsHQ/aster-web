@@ -7,8 +7,8 @@ export const member = {
   name: 'Maya Patel',
   login: 'maya.patel',
   tenantAdmin: false,
-  expiresAt: '2027-01-01T00:00:00Z',
-  renewableUntil: '2027-01-07T00:00:00Z',
+  expiresAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
+  renewableUntil: new Date(Date.now() + 7 * 86_400_000).toISOString(),
   csrfToken: 'token-of-maya',
 }
 // WebKit adds a content type to an empty answer that a test writes itself.

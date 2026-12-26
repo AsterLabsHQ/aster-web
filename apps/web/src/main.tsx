@@ -23,6 +23,7 @@ import {
   AssetLoadFailure,
   errorMessage,
   invitationToken,
+  providerReturn,
   reportError,
   validAddress,
 } from './policy'
@@ -79,11 +80,15 @@ function render(texts: Texts, page: ReactNode) {
 function App({
   app: { session, access, api },
   invitation,
+  provider,
 }: {
   app: Awaited<ReturnType<typeof bootstrap>>
   invitation: string | undefined
+  provider: ReturnType<typeof providerReturn>
 }) {
-  const [router] = useState(() => createShell({ session, access, api }))
+  const [router] = useState(() =>
+    createShell({ session, access, api }, provider),
+  )
   const [token, setToken] = useState(invitation)
   function leave() {
     setToken(undefined)
@@ -103,10 +108,13 @@ function App({
 }
 
 async function start() {
-  const invitation = invitationToken(address())
-  const rejected = invitation === undefined && !validAddress(address())
+  const initial = address()
+  const invitation = invitationToken(initial)
+  const provider = providerReturn(initial)
+  const rejected =
+    invitation === undefined && !provider && !validAddress(initial)
   // The token of an invitation leaves the address before anything else happens.
-  if (rejected || invitation !== undefined) clearParameters()
+  if (provider || rejected || invitation !== undefined) clearParameters()
   onFragment(() => {
     // No page has a fragment of its own. Loading again checks it and removes it.
     if (address().hash) reload()
@@ -131,7 +139,7 @@ async function start() {
     app.session.verify().catch(reportError)
   })
   render(startTexts(locale), <Loading />)
-  const page = <App app={app} invitation={invitation} />
+  const page = <App app={app} invitation={invitation} provider={provider} />
   async function open() {
     let texts
     try {

@@ -1,6 +1,7 @@
 import { useMessages } from '@aster/i18n/identity'
 import { CredentialField, EntryForm, EntryPage } from '@aster/ui'
 import { useState } from 'react'
+import { providerFailure } from './security/callback'
 import { useSubmit } from './use-submit'
 
 export type Credentials = { readonly login: string; readonly password: string }
@@ -8,6 +9,8 @@ export type Credentials = { readonly login: string; readonly password: string }
 export type SignInFailure = 'rejected' | 'noOrganization' | 'limited' | 'failed'
 
 export type SignInPageProps = {
+  readonly notice?: string | undefined
+  readonly signInError?: string | undefined
   // The name of the organization, when the address belongs to one.
   readonly organization?: string | undefined
   // Resolves with the reason when the sign-in did not work.
@@ -18,7 +21,12 @@ export type SignInPageProps = {
 
 type Missing = { readonly login: boolean; readonly password: boolean }
 
-export function SignInPage({ organization, onSignIn }: SignInPageProps) {
+export function SignInPage({
+  organization,
+  onSignIn,
+  notice,
+  signInError,
+}: SignInPageProps) {
   const t = useMessages()
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
@@ -60,6 +68,10 @@ export function SignInPage({ organization, onSignIn }: SignInPageProps) {
           ? t('signInTitle')
           : t('signInTo', { organization })
       }
+      detail={
+        signInError === undefined ? notice : providerFailure(t, signInError)
+      }
+      alert={signInError !== undefined || notice !== undefined}
       note={t('signInHelp')}
     >
       <EntryForm

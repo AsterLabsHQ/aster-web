@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { serveSecurity } from './account-flows'
 import { member, noContent, sessionPath } from './session'
 
 // WebKit can need longer for the first page of a new browser on a busy machine.
@@ -6,6 +7,10 @@ const firstPage = { timeout: 20_000 }
 
 const avatar = (page: Page) =>
   page.getByRole('button', { name: member.name, exact: true })
+const trigger = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('button', { name: 'Change password', exact: true })
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: 'Change password' })
 const currentField = (page: Page) =>
@@ -17,8 +22,7 @@ const submit = (page: Page) =>
 const toast = (page: Page) => page.locator('[data-toast]')
 
 async function openDialog(page: Page) {
-  await avatar(page).click(firstPage)
-  await page.getByRole('menuitem', { name: 'Change password' }).click()
+  await trigger(page).click(firstPage)
   await expect(currentField(page)).toBeFocused(firstPage)
 }
 
@@ -41,7 +45,12 @@ async function changes(page: Page) {
       })
   })
 
+  await serveSecurity(page)
   await page.goto('/', { waitUntil: 'commit' })
+  await avatar(page).click(firstPage)
+  await page.getByRole('menuitem', { name: 'Personal settings' }).click()
+  await page.getByRole('link', { name: 'Sign-in and security' }).click()
+  await expect(page).toHaveURL('/settings?section=security')
   await openDialog(page)
   const account = dialog(page).locator('form input[name=username]')
   await expect(account).toHaveValue(member.login)
@@ -102,7 +111,7 @@ async function changes(page: Page) {
   )
   await submit(page).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(avatar(page)).toBeFocused()
+  await expect(trigger(page)).toBeFocused()
   await expect(toast(page)).toContainText('Password changed')
   await expect(toast(page)).toContainText('Other devices have been signed out.')
   expect(seen).toEqual([
@@ -116,9 +125,9 @@ async function changes(page: Page) {
   await expect(nextField(page)).toHaveValue('')
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
-  await expect(avatar(page)).toBeFocused()
+  await expect(trigger(page)).toBeFocused()
 }
 
 export const passwordFlows = [
-  ['a member changes the password from the account menu', 'editor', changes],
+  ['a member changes the password from personal settings', 'editor', changes],
 ] as const

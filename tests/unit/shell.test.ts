@@ -6,6 +6,7 @@ import {
   errorMessage,
   invitationToken,
   reportError,
+  providerReturn,
   validateDrawer,
   validateEmpty,
   validAddress,
@@ -26,6 +27,37 @@ it('limits the initial URL to the route-specific allowlist', () => {
   const settings = { ...valid, pathname: '/s/a/p/b/settings' }
   expect(validAddress({ ...settings, search: '?section=types' })).toBe(true)
   expect(validAddress(settings)).toBe(false)
+})
+
+it('accepts a single provider result only at the root and limits settings links', () => {
+  const url = { pathname: '/', search: '?connection=link', hash: '' }
+  expect(providerReturn(url)).toEqual({ error: undefined })
+  expect(
+    providerReturn({ ...url, search: '?signInError=identity_provider_failed' }),
+  ).toEqual({ error: 'identity_provider_failed' })
+  for (const search of [
+    '?connection=test',
+    '?connection=link&next=x',
+    '?signInError=bad&signInError=bad',
+    '?signInError=bad&connection=link',
+    '?signInError=',
+    '?signInError=https%3A%2F%2Fprivate.example',
+  ])
+    expect(providerReturn({ ...url, search })).toBeUndefined()
+  expect(providerReturn({ ...url, pathname: '/inbox' })).toBeUndefined()
+  expect(providerReturn({ ...url, hash: '#token' })).toBeUndefined()
+  const settings = {
+    ...url,
+    pathname: '/settings',
+    search: '?section=security',
+  }
+  expect(validAddress(settings)).toBe(true)
+  expect(
+    validAddress({ ...settings, search: '?section=security&ticket=abc' }),
+  ).toBe(false)
+  expect(validAddress({ ...settings, search: '?section=x&section=x' })).toBe(
+    false,
+  )
 })
 
 it('reads the token only from an exact invitation link', () => {

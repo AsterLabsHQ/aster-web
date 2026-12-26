@@ -151,6 +151,7 @@ type PageHeaderProps = {
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `/`                               | The spaces of the member. It has no sidebar.                                 |
 | `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.                   |
+| `/settings`                       | [Personal settings](#personal-settings) for the current organization         |
 | `/members`                        | [The members of the organization](#members-of-the-organization). No sidebar. |
 | `/recycle-bin`                    | [Recycled spaces and projects](#recycle-bin). No sidebar.                    |
 | `/s/<space>`                      | The projects of the space                                                    |
@@ -162,12 +163,20 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                                 |
 | `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)                          |
 
-- The rail shows only what exists: [the search](search.md), the inbox with its unread messages, the spaces and the account menu with the theme, the density, "Change password" and "Sign out".
+- The rail includes [search](search.md), the inbox with its unread count, and spaces. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.
-- A 401 from any call checks the session again. When it ended, the sign-in takes the place of the frame, and nothing of the old session stays in memory.
-- The frame, the menus and the pages load after the sign-in as one part. The page of a work item is a part of its own.
+- A 401 from a guarded request triggers a [session check](entry.md#session-renewal). If the session ended, sign-in replaces the frame at the same address and explains what happened to unsaved changes.
+- The frame and menus load after sign-in. Pages such as personal settings and individual work items load on demand.
+
+## Personal settings
+
+Open "Personal settings" from the account menu. The rail stays in place. The page uses `PageSections` beside the current section, with a link for each section. The ordered list in `apps/web/src/personal.tsx` gives each section its ID, translated name, header icon and loader. The first entry opens at `/settings`. Following a link loads just the chosen section, and Back returns to the previous one.
+
+- **Notifications** (`?section=notifications`) opens by default. [Each change saves immediately](inbox.md#notification-preferences). A refused change returns to its previous value with an explanation.
+- **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. Open "Change password" here when the session confirms password sign-in or setup.
+- **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately. The deployment selects the language.
 
 ## Creating spaces and projects
 
@@ -229,6 +238,7 @@ type PageHeaderProps = {
 
 ## Stories and tests
 
+- `tests/browser/account-flows.ts` covers opening personal settings, saving and reverting a notification choice, changing appearance from both places, ending sessions, linking and unlinking services, and renewing an active session.
 - **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox. **`States`:** rail and sidebar interactions on one sheet.
 - **Browser flows:** a plain click stays in the app, a click with `Ctrl` and the middle button do not, the skip link, the scroll position of the sidebar after following a link, folding with the current item inside, the menu of an item by pointer and by keyboard, resizing, the drawer below `md` with following a link and with growing the window, a low window, a wide table that does not move the frame.
 - **Pictures** in both themes: `Workspace` at 1440 and at 700 px with the sidebar open, `Long`, every state of the rail and sidebar items on one sheet.

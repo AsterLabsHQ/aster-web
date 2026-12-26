@@ -290,7 +290,9 @@
       "^import {A} from \"./record\"",
       "^import {A} from \"@aster/work-items\"",
       "^import type {A} from \"@aster/work-items\""
-    ]
+    ],
+    "ARCH-LOADER import(\"./personal\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./personal\"": "^import \"./personal\""
   },
   "apps/web/src/search-layer.tsx": {
     "ARCH-HEAVY import type {A} from \"./search\"": "^import {A} from \"./search.js\"",
@@ -815,7 +817,9 @@
     "ARCH-HEAVY import type en from \"./en-items\"": [
       "^import en from \"./en-items\"",
       "^import zh from \"./zh-CN-settings\""
-    ]
+    ],
+    "ARCH-LOADER import(\"./en-account\")": "^import(\"./en-extra\")",
+    "ARCH-LOADER import(\"./zh-CN-account\")": "^import(\"./zh-CN-extra\")"
   },
   "packages/i18n/src/zh-CN-items.ts": {
     "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
@@ -831,5 +835,55 @@
   },
   "packages/i18n/src/texts/web/index.ts": {
     "ARCH-HEAVY import type en from \"./en.json\"": "^import en from \"./en.json\""
+  },
+  "apps/web/src/use-password.tsx": {
+    "ARCH-LOADER import(\"./password\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./password\"": "^import \"./password\""
+  },
+  "apps/web/src/composition.ts": {
+    "ARCH-LOADER import(\"./server/renewal\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./server/renewal\"": "^import \"./server/renewal\""
+  },
+  "apps/web/src/personal.tsx": {
+    "ARCH-LOADER import(\"./personal-notifications\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./personal-notifications\"": "^import \"./personal-notifications\"",
+    "ARCH-LOADER import(\"./personal-security\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./personal-security\"": "^import \"./personal-security\"",
+    "ARCH-LOADER import(\"./personal-appearance\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./personal-appearance\"": "^import \"./personal-appearance\""
+  },
+  "apps/web/src/personal-security.tsx": {
+    "ARCH-DEEP import \"@aster/identity/security\"": "^import \"@aster/identity/security/other\""
+  },
+  "apps/web/src/frame.tsx": {
+    "ARCH-DEEP import {Security} from \"@aster/identity\"": "^import \"@aster/identity/security\"",
+    "ARCH-DEEP import {Renewal} from \"@aster/identity\"": "^import \"@aster/identity/renewal\"",
+    "ARCH-DEEP import {Preferences} from \"@aster/inbox\"": "^import \"@aster/inbox/preferences\""
+  },
+  "apps/web/src/personal-notifications.tsx": {
+    "ARCH-DEEP import \"@aster/inbox/preferences\"": "^import \"@aster/inbox/preferences/other\""
+  },
+  "apps/web/src/server/renewal.ts": {
+    "ARCH-DEEP import \"@aster/identity/renewal\"": "^import \"@aster/identity/renewal/other\""
+  },
+  "apps/web/src/server/security.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/identity/security\"": "^import {A} from \"@aster/identity/security\"",
+    "ARCH-DEEP import \"@aster/transport/security\"": "^import \"@aster/transport/security/other\""
+  },
+  "apps/web/src/server/preferences.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/inbox/preferences\"": "^import {A} from \"@aster/inbox/preferences\"",
+    "ARCH-DEEP import \"@aster/transport/preferences\"": "^import \"@aster/transport/preferences/other\""
+  },
+  "domains/identity/src/security/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/identity-settings\"": "^import \"@aster/i18n/identity\""
+  },
+  "domains/identity/src/directory/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/identity-settings\"": "^import \"@aster/i18n/identity\""
+  },
+  "domains/identity/src/change-password-dialog.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/identity-settings\"": "^import \"@aster/i18n/identity\""
+  },
+  "domains/inbox/src/preferences/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/inbox-preferences\"": "^import \"@aster/i18n/inbox\""
   }
 }
