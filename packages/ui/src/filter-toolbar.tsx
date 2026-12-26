@@ -304,23 +304,23 @@ export function FilterToolbar({
         aria-hidden="true"
       >
         {/* The labels, the button for the filters without room and a short search. */}
-        <div
-          ref={limit}
-          className="flex w-max min-w-toolbar items-center gap-2 whitespace-nowrap"
-        >
-          {triggers.map((item) => (
-            <span key={item.icon} className={small}>
-              <Glyph name={item.icon} size="sm" />
-              <span>{item.label} </span>
-              {item.count !== '' && (
-                <span className="tabular-nums">{item.count}</span>
-              )}
-            </span>
-          ))}
-          {chips.length > 0 && (
-            <span className={small}>{overflowText(chips.length)}</span>
-          )}
-          <span className="w-24" />
+        <div ref={limit} className="w-max">
+          <div className="w-toolbar" />
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            {triggers.map((item) => (
+              <span key={item.icon} className={small}>
+                <Glyph name={item.icon} size="sm" />
+                <span>{item.label} </span>
+                {item.count !== '' && (
+                  <span className="tabular-nums">{item.count}</span>
+                )}
+              </span>
+            ))}
+            {chips.length > 0 && (
+              <span className={small}>{overflowText(chips.length)}</span>
+            )}
+            <span className="w-24" />
+          </div>
         </div>
       </div>
       <Popover.Root open={active !== null} onOpenChange={changeOpen}>

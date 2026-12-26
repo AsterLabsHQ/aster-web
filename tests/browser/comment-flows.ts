@@ -78,9 +78,8 @@ async function reactions(page: Page) {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   // It shows before the server answers.
-  const heart = button(comment, 'Heart')
+  const heart = button(comment, 'Heart 1')
   await pressed(heart, true)
-  await expect(heart).toHaveText('1')
   release()
   await expect
     .poll(() => state.comments[0]?.reactions[0]?.memberIds.length)
@@ -94,7 +93,7 @@ async function reactions(page: Page) {
   await button(comment, 'Add a reaction').click()
   await button(bar, 'Rocket').click()
   await expect(toast(page)).toContainText('Couldn’t save the reaction')
-  await expect(button(comment, 'Rocket')).toHaveCount(0)
+  await expect(button(comment, 'Rocket 1')).toHaveCount(0)
 }
 
 async function removes(page: Page) {

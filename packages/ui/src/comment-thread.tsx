@@ -112,13 +112,13 @@ export function ReactionList({
             closeOnClick={false}
             render={
               <Toolbar.Button
-                aria-label={name}
                 aria-pressed={pressed}
                 aria-disabled={!active}
                 onClick={() => onReact?.(id, !pressed)}
                 className={chip({ pressed, active })}
               >
                 <Glyph name={icon} size="sm" />
+                <span className="sr-only">{name} </span>
                 <span>{count}</span>
               </Toolbar.Button>
             }
