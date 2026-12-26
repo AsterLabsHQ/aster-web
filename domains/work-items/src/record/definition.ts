@@ -21,6 +21,7 @@ import type {
   RecordSnapshot,
   RecordType,
 } from './api'
+import { hueOf, statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
 import { itemAccess } from './lifecycle'
 
@@ -37,35 +38,6 @@ export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
 export const fieldPrefix = 'field/'
 function idOf(field: string | undefined) {
   return field === undefined ? undefined : fieldPrefix + field
-}
-
-// Only colors with matching tag hues can be painted.
-const optionHues: readonly WorkItemStatus['hue'][] = [
-  'gray',
-  'blue',
-  'green',
-  'orange',
-  'purple',
-  'teal',
-  'red',
-  'yellow',
-]
-const hueOf = (color: string | undefined) =>
-  optionHues.find((hue) => hue === color)
-
-// A published color wins. Pinned workflows can give only the category.
-export function statusHue(
-  color: string | undefined,
-  category: string | undefined,
-) {
-  return (
-    hueOf(color) ??
-    (category === 'done'
-      ? 'green'
-      : category === 'in_progress'
-        ? 'blue'
-        : 'gray')
-  )
 }
 
 // A number without an exponent, digit for digit as the server sent it.

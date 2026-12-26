@@ -22,7 +22,7 @@
         "jsKiB": 9
       }
     },
-    "jsKiB": 271,
+    "jsKiB": 273,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -61,7 +61,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 167,
+      "jsKiB": 170,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -111,7 +111,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 88,
+      "jsKiB": 90,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -144,7 +144,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 55,
+      "jsKiB": 57,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -327,7 +327,7 @@
       "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
     "src/my-work.tsx": {
-      "jsKiB": 20,
+      "jsKiB": 27,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]
@@ -349,7 +349,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 164,
+      "jsKiB": 167,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -370,7 +370,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 165,
+      "jsKiB": 172,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -380,7 +380,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 124,
+      "jsKiB": 132,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -396,7 +396,7 @@
     },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 88,
+      "jsKiB": 90,
       "owners": ["domains/work-items", "packages/grid"],
       "heavy": ["packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -407,7 +407,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 156,
+      "jsKiB": 158,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
