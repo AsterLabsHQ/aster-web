@@ -160,6 +160,18 @@ const closedProps = new Map([
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
   ['domains/project-settings/src/fields/options.tsx', { 'Input.size': ['md'] }],
   [
+    'domains/project-settings/src/defaults/editors.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/nodes/review-editor.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/nodes/review-rules-editor.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
     'domains/project-settings/src/workflows/statuses.tsx',
     { 'Input.size': ['md'], 'Select.size': ['md'] },
   ],

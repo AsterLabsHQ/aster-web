@@ -1,6 +1,5 @@
-import { bytes } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
-import { Input, Textarea, TextEdit } from '@aster/ui'
+import { Input, Textarea, TextEdit, bytes, isWebAddress } from '@aster/ui'
 import { PartLoader } from '../part-loader'
 import type { WorkItemFieldType } from '../types'
 import { maxTextBytes, textIn, textValue } from '../values'
@@ -13,7 +12,6 @@ import {
   type Translate,
 } from './kind'
 import { formattedText } from './formatted-part'
-import { isWebAddress } from './numbers'
 
 type TextType = Extract<WorkItemFieldType, { kind: 'text' }>
 

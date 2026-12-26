@@ -12,6 +12,7 @@ export {
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
+export { bytes, isWebAddress } from './text-checks'
 export { CopyField, type CopyFieldProps } from './copy-field'
 export { FormDialog, FormSkeleton, type FormDialogProps } from './form-dialog'
 export {
@@ -459,6 +460,7 @@ export {
 } from './text-edit'
 export {
   CredentialField,
+  KnownLogin,
   EntryForm,
   EntryPage,
   type CredentialFieldProps,

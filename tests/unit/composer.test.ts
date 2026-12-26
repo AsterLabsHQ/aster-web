@@ -8,11 +8,11 @@ import {
   textOf,
   untouched,
 } from '../../packages/editor/src/content'
-import { bytes } from '../../packages/editor/src/bytes'
 import { toDocument } from '../../packages/editor/src/document'
 import { findPeople, queryAt } from '../../packages/editor/src/mention-query'
 import { schema } from '../../packages/editor/src/schema'
 import { parse } from '../../packages/markdown/src/index'
+import { bytes } from '../../packages/ui/src/text-checks'
 
 const read = (text: string) => schema.nodeFromJSON(toDocument(parse(text)))
 const paste = (text: string) =>

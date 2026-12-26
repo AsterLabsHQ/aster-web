@@ -1,5 +1,10 @@
 import { useMessages } from '@aster/i18n/identity'
-import { CredentialField, FormDialog, type FormDialogProps } from '@aster/ui'
+import {
+  CredentialField,
+  KnownLogin,
+  FormDialog,
+  type FormDialogProps,
+} from '@aster/ui'
 import { useState } from 'react'
 import { passwordFault } from './password'
 import { useSubmit } from './use-submit'
@@ -108,17 +113,7 @@ export function ChangePasswordDialog({
         void send()
       }}
     >
-      {/* Password managers only take the login from a text field. */}
-      {login !== undefined && (
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={login}
-          readOnly
-          hidden
-        />
-      )}
+      {login !== undefined && <KnownLogin login={login} />}
       <CredentialField
         kind="password"
         label={t('passwordChangeCurrent')}

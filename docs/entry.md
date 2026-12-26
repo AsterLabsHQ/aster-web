@@ -100,4 +100,5 @@ Personal accounts change their password in the account center. A 401 checks the 
 - **`EntryPage`:** the card with the brand mark, the title, an optional line of detail and a note. With `alert` it announces the title and the detail.
 - **`EntryForm`:** a form with one alert and one submit button. `busyLabel` disables the button and keeps its focus.
 - **`CredentialField`:** `kind` sets the name and the `autocomplete` value for password managers. `reveal` adds the button that shows the text. Without `onChange` the field is read-only. Both `EntryForm` and `FormDialog` share their busy state with `CredentialField`.
+- **`KnownLogin`** gives a password manager the login of a form that does not ask for it. It is a hidden text field, because password managers skip `type="hidden"`.
 - **`AccountMenu`:** accepts an optional `triggerRef` so dialogs opened from the menu return focus to the avatar button.

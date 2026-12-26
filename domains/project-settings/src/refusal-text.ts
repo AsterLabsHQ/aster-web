@@ -8,6 +8,7 @@ const texts = {
   repreview: 'definitionRepreview',
   forbidden: 'definitionForbidden',
   gone: 'definitionGone',
+  invalidDefault: 'issueDefault',
   refused: 'definitionRefused',
   failed: 'definitionFailed',
 } as const satisfies Record<Refusal | 'missing', string>

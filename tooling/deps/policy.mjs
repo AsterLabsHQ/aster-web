@@ -168,6 +168,7 @@ const loaders = new Map([
       './navigation/section',
       './item-page/section',
       './new-items/section',
+      './defaults/section',
       './versions/section',
       './relations/section',
       './step-forms/section',

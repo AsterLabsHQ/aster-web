@@ -1004,6 +1004,93 @@ async function newItems(page: Page) {
   expect(state.draft.types[0]).not.toHaveProperty('createFormId')
 }
 
+async function defaults(page: Page) {
+  const state = await serveDefinition(page)
+  giveFields(state)
+  const options = [
+    { id: 'low', label: 'Low' },
+    { id: 'high', label: 'High' },
+  ]
+  const risk = { fieldId: 'risk', required: true }
+  const outdated = { ...risk, defaultValue: 'removed' }
+  for (const one of [state.draft, state.published]) {
+    one.fields.push({
+      id: risk.fieldId,
+      key: 'risk',
+      name: 'Risk',
+      kind: 'select',
+      options,
+    })
+    one.types[0]?.fieldBindings.push(one === state.draft ? outdated : risk)
+  }
+  await open(page)
+  await section(page, 'Default values').click()
+  await expect(page).toHaveURL('/s/design/p/apollo/settings?section=defaults')
+  const line = row(page, 'Story', 'Default values')
+  const edit = button(line, 'Edit “Story”')
+  await edit.click()
+  const dialog = page.getByRole('dialog', { name: 'Default values for Story' })
+  const goal = dialog.getByRole('textbox', { name: 'Goal', exact: true })
+  const urgent = dialog.getByRole('combobox', { name: 'Urgent', exact: true })
+  const choice = dialog.getByRole('combobox', { name: 'Risk', exact: true })
+  await expect(choice).toHaveText('Unavailable option')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Risk: An option is unavailable')
+  await button(dialog, 'Clear').click()
+  await expect(button(dialog, 'Clear')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await expect(choice).toBeFocused()
+  await expect(choice).toBeInViewport({ ratio: 1 })
+  await expect(urgent).toHaveText('No default')
+  await goal.fill('Ship a sample')
+  await choose(page, 'Risk', 'Low')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Urgent', 'No')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(edit).toBeFocused()
+  await expect(edit).toBeInViewport()
+  await expect(line).toContainText('3 defaults')
+  await expect(line).toContainText('Changed')
+  const bindings = () => state.draft.types[0]?.fieldBindings
+  expect(bindings()).toEqual([
+    { fieldId: 'size' },
+    { fieldId: 'goal', defaultValue: 'Ship a sample' },
+    { fieldId: 'urgent', defaultValue: false },
+    { ...risk, defaultValue: 'low' },
+  ])
+
+  await edit.click()
+  await expect(goal).toHaveValue('Ship a sample')
+  await expect(choice).toHaveText('Low')
+  await expect(urgent).toHaveText('No')
+  await choose(page, 'Urgent', 'No default')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(urgent).toHaveText('No default')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('2 defaults')
+  expect(bindings()).toEqual([
+    { fieldId: 'size' },
+    { fieldId: 'goal', defaultValue: 'Ship a sample' },
+    { fieldId: 'urgent' },
+    { ...risk, defaultValue: 'low' },
+  ])
+
+  await edit.click()
+  await goal.clear()
+  await choice.click()
+  await button(page, 'Clear selection').click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('0 defaults')
+  await expect(line).not.toContainText('Changed')
+  expect(bindings()).toEqual(state.published.types[0]?.fieldBindings)
+}
+
 async function itemPage(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
@@ -1143,6 +1230,11 @@ export const projectSettingsFlows = [
   ['an administrator says who may do what with items', 'admin', actions],
   ['an administrator says what a step asks for', 'admin', stepForms],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
+  [
+    'an administrator sets and clears defaults for new items',
+    'admin',
+    defaults,
+  ],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['an administrator arranges the page of an item', 'admin', itemPage],
   ['an administrator goes back to an earlier version', 'admin', versions],

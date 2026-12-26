@@ -48,6 +48,7 @@ const shell = [
   'an administrator says who may do what with items',
   'an administrator says what a step asks for',
   'an administrator chooses what a new item asks for',
+  'an administrator sets and clears defaults for new items',
   'an administrator arranges the page of an item',
   'an administrator goes back to an earlier version',
   'an administrator orders the navigation of a project',

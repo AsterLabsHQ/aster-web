@@ -88,7 +88,7 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 - **`focusRequest`** moves the caret to the end of the text, once. The caller makes a new object when a person opens the editor. The same object does nothing when the editor comes back with its tab. A correction of a comment works in the same way.
 - **`actions`** says what is around it. With `saved`, `onSave` and `onCancel` it has the buttons of a correction, and the caller shows it in the `editor` of a `TextSection`. With `error` it stands in a form: it has a label and the error of the field, and the button of the form sends it.
 
-`bytes` counts a text as the server does, without loading the editor.
+`bytes` from `@aster/ui` counts the UTF-8 bytes of the text without loading the editor.
 
 ## Loading
 

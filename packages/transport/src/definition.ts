@@ -77,7 +77,9 @@ const itemType: z.ZodMiniType<
             | 'writeRoleIds'
             | 'writeGroupIds'
           >
-        >)[]
+        > & {
+          defaultValue?: unknown
+        })[]
     }
 > = z.looseObject({
   id,
@@ -92,6 +94,7 @@ const itemType: z.ZodMiniType<
       z.looseObject({
         fieldId: id,
         required: z.exactOptional(z.boolean()),
+        defaultValue: z.exactOptional(z.unknown()),
         readRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         readGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         writeRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),

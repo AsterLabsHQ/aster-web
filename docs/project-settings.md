@@ -89,6 +89,18 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
 
+## Default values
+
+Each type can give new items a different starting value for the same field. The list shows how many defaults each type has. Publishing a change leaves existing items as they are.
+
+- **The dialog** offers text, Markdown source, links, numbers, percentages, single and multiple choices, tags, yes or no, dates and date ranges. Both “No” and zero count as values.
+- **To remove a default**, empty the text, choose “No default” for yes or no, or clear the selection in the option or date picker. Even a required field can start empty. A separate “Clear” button appears below a compound default or a saved value that no longer fits, until you change it.
+- **Numbers** use plain decimals. Trailing zeros are fine. If saving would round a number, the dialog asks for a change. Links get the same HTTP or HTTPS check as on a work item. The server makes the final check.
+- **Members, attachments and formulas** have no defaults. A compound default set elsewhere can stay or be removed here.
+- **Choices** must be available and have no suboptions. Disabling a parent also disables every option below it. Enter tags one per line, keeping spaces and commas inside a tag.
+- **Removing an option** in Fields leaves any default that uses it in the draft. The publish preview names the type and field that need attention. Open Default values and change or clear the value. The dialog also flags any other value that no longer fits its field before saving.
+- **Saving** changes only the defaults the person edited. Other defaults and the rules for each field, including whether it is required, come from the latest draft.
+
 ## Step forms
 
 An item can ask for something on its way: why it is closed, or which version it ships with. A step form says for one type which fields come up, and at which steps: a move from one status to another, or the end of a node. [Work items](work-items.md) shows it to the person who takes the step.
@@ -123,7 +135,7 @@ Whoever can open a project sees its items, and whoever can change an item change
 - **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
 - **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
 
-`type-list.tsx` lists the types for this section, for actions, for new items and for the item page. Each says only which part of a type it is about.
+`type-list.tsx` lists the types for this section, for actions, for new items, for default values and for the item page. Each says only which part of a type it is about.
 
 ## Actions
 

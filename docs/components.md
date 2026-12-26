@@ -658,6 +658,8 @@ Batch 3 contains the form parts and two containers that every workbench and draw
 
 Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors. `onEnter` takes the place of sending the form, such as going on to the next line of a list. It does not run while an input method is composing.
 
+`@aster/ui` shares two checks for text fields. `bytes(text)` counts UTF-8 bytes. `isWebAddress(text)` checks the basic shape of an HTTP or HTTPS link. The server decides whether to accept it.
+
 ### Textarea (`textarea.tsx`)
 
 ```ts
