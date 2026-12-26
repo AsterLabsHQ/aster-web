@@ -17,7 +17,10 @@ import {
   workflowOf,
 } from '../../domains/project-settings/src/workflows/form'
 import {
+  isLimited,
   leadTo,
+  letRoles,
+  limit,
   targetsOf,
   unreachable,
 } from '../../domains/project-settings/src/workflows/moves'
@@ -30,7 +33,7 @@ const status = (id: string, category: Status['category']): Status => ({
 const open = status('open', 'todo')
 const doing = status('doing', 'in_progress')
 const closed: Status = { ...status('closed', 'done'), archiveOnEnter: true }
-// The app does not know this part of a move, but it has to stay.
+// Only some people may make this move.
 const guarded = { from: 'doing', to: 'closed', roleIds: ['lead'] }
 const strict: Workflow = {
   id: 'strict',
@@ -53,7 +56,7 @@ const definition: Definition = {
   relations: [],
   fields: [],
   forms: [],
-  roles: [],
+  roles: [{ id: 'lead', key: 'lead', name: 'Lead' }],
   workflows: [strict],
   types: [
     type('story', ['strict', 'quick'], 'strict'),
@@ -204,4 +207,30 @@ it('starts a workflow of nodes with one that anybody can own', () => {
     new Set(),
   )
   expect(next.workflows).toEqual([{ ...newer, name: 'Phases' }])
+})
+
+it('leaves a move to people with a role', () => {
+  const [first] = values.moves
+  const none = limit(values.moves, ['open>doing', 'doing>closed'])
+  // Nobody is chosen yet for the new one. The other keeps its people.
+  expect(none).toEqual([{ ...first, roleIds: [] }, guarded])
+  expect(problemsOf({ ...values, moves: none })).toEqual(new Set(['limits']))
+  const some = letRoles(none, 'open>doing', ['lead'])
+  expect(some).toEqual([{ ...first, roleIds: ['lead'] }, guarded])
+  expect(problemsOf({ ...values, moves: some })).toEqual(new Set())
+  expect(limit(some, []).filter(isLimited)).toEqual([])
+})
+
+it('asks again when the role of a move is gone', () => {
+  const gone = valuesOf({ ...definition, roles: [] }, strict, [])
+  expect(gone.moves.at(1)).toEqual({ ...guarded, roleIds: [] })
+  expect(problemsOf(gone)).toEqual(new Set(['limits']))
+  // An empty list lets everybody make the move.
+  const open: Workflow = {
+    ...strict,
+    transitions: [{ from: 'open', to: 'doing', roleIds: [] }],
+  }
+  expect(valuesOf(definition, open, []).moves).toEqual([
+    { from: 'open', to: 'doing' },
+  ])
 })

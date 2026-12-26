@@ -11,12 +11,25 @@ export function fieldsOf(definition: Definition, typeId: string) {
 // Which fields the other types use stays.
 export function putType(
   definition: Definition,
-  { fieldBindings: _bindings, ...type }: ItemType,
+  { fieldBindings: _bindings, defaultWorkflowId, ...type }: ItemType,
   fieldIds: ReadonlySet<string>,
 ): Definition {
   const before = definition.types.find(({ id }) => id === type.id)
-  // The fields may have changed since the person opened the form.
-  const next = { ...type, fieldBindings: before?.fieldBindings ?? [] }
+  // The type may have got other fields, roles and workflows since the person opened the form.
+  const { workflowIds, roleIds, fieldBindings } = before ?? {
+    ...type,
+    fieldBindings: [],
+  }
+  const first = [defaultWorkflowId, before?.defaultWorkflowId].find(
+    (id) => id !== undefined && workflowIds.includes(id),
+  )
+  const next: ItemType = {
+    ...type,
+    workflowIds,
+    roleIds,
+    fieldBindings,
+    ...(first !== undefined && { defaultWorkflowId: first }),
+  }
   const typed: Definition = {
     ...definition,
     types: before

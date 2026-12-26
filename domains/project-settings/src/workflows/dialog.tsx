@@ -10,6 +10,7 @@ import { TypeChoice } from '../type-choice'
 import { putWorkflow } from './edit'
 import { movesOf, problemsOf, valuesOf, withStatuses, workflowOf } from './form'
 import { allStages, kindOf, stageText, workflowKinds } from './kinds'
+import { LimitsEditor } from './limits-editor'
 import { mostMoves, unreachable } from './moves'
 import { MovesEditor } from './moves-editor'
 import { StatusesEditor, useStatusName } from './statuses'
@@ -118,6 +119,13 @@ export function WorkflowDialog({
                 values={values}
                 disabled={pending}
                 error={tried ? movesError() : undefined}
+                onChange={setValues}
+              />
+              <LimitsEditor
+                definition={definition}
+                values={values}
+                tried={tried}
+                disabled={pending}
                 onChange={setValues}
               />
             </>

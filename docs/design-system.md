@@ -407,7 +407,7 @@ Use a single `h-control-xl` row of small controls. Filter chips use `muted` and 
 - A check marks the chosen value of `Select`, `SearchSelect` and the pickers at the end of the row, so the labels share one edge with the text above them. A menu keeps the check at the start, where its other items have an icon. The menu that moves a card is a list of places, so it follows the pickers. A disabled menu item shows its reason below its name.
   Use Switch for an immediate change and Checkbox for a choice saved with a form. RadioGroup presents two to five choices. Cards share a row only when each gets at least `radio-card` of space.
 
-Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
+Input, Select and SearchSelect share a border, label and error. When a SearchSelect takes several values, each one shows its own edge: a tag for an option with a hue, an avatar for a person, and a `muted` chip for any other name. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
 
 ### Toasts
 

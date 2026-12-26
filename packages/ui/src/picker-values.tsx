@@ -4,6 +4,9 @@ import { Probe, useMeasuredList } from './measured-list'
 import { PickerValue } from './picker-parts'
 import { labelOf, type Choice } from './picker-items'
 
+// A name without a color or a picture needs something that says where it ends.
+const plain = (item: Choice) => item.kind === 'option' && item.hue === undefined
+
 function TriggerValue({ item, last }: { item: Choice; last: boolean }) {
   return (
     <span
@@ -12,7 +15,13 @@ function TriggerValue({ item, last }: { item: Choice; last: boolean }) {
         !last && (item.kind === 'person' ? 'pr-3' : 'pr-1'),
       )}
     >
-      <PickerValue item={item} />
+      {plain(item) ? (
+        <span className="inline-flex h-control-xs items-center gap-1 rounded-xs bg-muted px-1.5">
+          <PickerValue item={item} />
+        </span>
+      ) : (
+        <PickerValue item={item} />
+      )}
     </span>
   )
 }

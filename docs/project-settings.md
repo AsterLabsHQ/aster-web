@@ -18,7 +18,7 @@ The server says what publishing would do: what is new, changed or removed, how m
 ## Types
 
 - **The list** says whether the items of a type stand on their own or belong to another item, how many fields they have, and whether people can make new ones.
-- **A new type** needs a name. It uses the workflow that every project has until it gets one of its own. Its entry in the navigation of the project is not part of the draft.
+- **A new type** needs a name. It uses the workflow that every project has until it gets one of its own. With several of its own, it says which one new items use. Its entry in the navigation of the project is not part of the draft.
 - **Item or task** stays once the type is published, because items already stand somewhere.
 - **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it. Its forms and its relations go too.
 - **Its fields** are the same choice as the types of a field, seen from the other side. `bindings.ts` changes both, with the forms.
@@ -36,7 +36,8 @@ The server says what publishing would do: what is new, changed or removed, how m
 
 A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Several types can use the same one. A type without any uses the standard workflow of the server.
 
-- **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the roles that may take it.
+- **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the form that it asks for.
+- **Moves for some people only** name the roles of the item that may make them. The other moves are for everybody who can change the item. When the role of such a move is removed, the form asks for another one, so the move never opens to everybody by accident.
 - **Before saving**, the form names a status that nothing leads to, and stops at 500 moves, because the server would refuse to publish both.
 - **A new workflow** moves items by status or by nodes. That stays, because items already stand somewhere in it.
 - **Items that exist** keep the workflow that they started with. The publish dialog offers to move the unfinished ones, and says how many move and how many stay because their status has no counterpart. The server moves them in the background.

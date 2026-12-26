@@ -222,7 +222,10 @@ const nodeFlow: z.ZodMiniType<
 const workflow: z.ZodMiniType<
   Pick<WorkflowSchema, 'id' | 'key' | 'name' | 'initialStatusId'> & {
     statuses: z.output<typeof status>[]
-    transitions: Pick<WorkflowSchema['transitions'][number], 'from' | 'to'>[]
+    transitions: Pick<
+      WorkflowSchema['transitions'][number],
+      'from' | 'to' | 'roleIds'
+    >[]
     nodeFlow?: z.output<typeof nodeFlow>
   }
 > = z.looseObject({
@@ -233,7 +236,13 @@ const workflow: z.ZodMiniType<
   initialStatusId: z.string(),
   statuses: z.array(status).check(z.maxLength(50)),
   transitions: z
-    .array(z.looseObject({ from: id, to: id }))
+    .array(
+      z.looseObject({
+        from: id,
+        to: id,
+        roleIds: z.exactOptional(z.array(id)),
+      }),
+    )
     .check(z.maxLength(500)),
   nodeFlow: z.exactOptional(nodeFlow),
 })

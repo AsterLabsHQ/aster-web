@@ -228,7 +228,13 @@ it('makes a type with fields that others use as well', () => {
   const next = putType(
     definition,
     typeOf(
-      { name: ' Bug ', kind: 'item', offered: true, fieldIds: [] },
+      {
+        name: ' Bug ',
+        kind: 'item',
+        offered: true,
+        fieldIds: [],
+        workflowId: '',
+      },
       undefined,
       () => '0198-aaaabbbb',
     ),
@@ -255,6 +261,7 @@ it('changes a type and keeps what the form does not know', () => {
     kind: 'item',
     offered: true,
     fieldIds: ['goal', 'size'],
+    workflowId: '',
   })
   const same = typeOf(values, story, () => '')
   expect(putType(definition, same, new Set(values.fieldIds))).toEqual(
@@ -281,4 +288,25 @@ it('removes a type with its forms and keeps the fields', () => {
   expect(next.types.map(({ id }) => id)).toEqual(['task'])
   expect(next.forms.some(({ typeId }) => typeId === 'story')).toBe(false)
   expect(next.fields).toEqual(definition.fields)
+})
+
+it('chooses the workflow of new items', () => {
+  const [story] = definition.types
+  if (!story) throw new Error('no type')
+  const two = { ...story, workflowIds: ['a', 'b'], defaultWorkflowId: 'a' }
+  const now = { ...definition, types: [two] }
+  const next = typeOf(
+    { ...valuesOfType(now, two), workflowId: 'b' },
+    two,
+    () => '',
+  )
+  const fields = new Set(['goal', 'size'])
+  expect(putType(now, next, fields).types).toEqual([
+    { ...two, defaultWorkflowId: 'b' },
+  ])
+  // Somebody else took it away in the meantime.
+  const fewer = { ...two, workflowIds: ['a'], roleIds: ['owner'] }
+  expect(putType({ ...now, types: [fewer] }, next, fields).types).toEqual([
+    fewer,
+  ])
 })

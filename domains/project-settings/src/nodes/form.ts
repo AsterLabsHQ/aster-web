@@ -1,12 +1,4 @@
-import type {
-  Definition,
-  Field,
-  FlowEdge,
-  FlowNode,
-  NodeFlow,
-  Role,
-} from '../api'
-import { typesWith } from '../workflows/edit'
+import type { Definition, Field, FlowEdge, FlowNode, NodeFlow } from '../api'
 import { earlier, later, stuckIn, putNode, wayFrom, wayTo } from './graph'
 import { lostWay } from './ways'
 
@@ -147,19 +139,6 @@ export function placesOf(
     before: flow.nodes.filter((node) => node.id !== id && !after.has(node.id)),
     back: flow.nodes.filter((node) => back.has(node.id)),
   }
-}
-
-// An item has these roles only when its type has them.
-export function rolesFor(
-  definition: Definition,
-  workflowId: string,
-  chosen: readonly string[],
-): readonly Role[] {
-  const types = typesWith(definition, workflowId)
-  return definition.roles.filter(
-    ({ id }) =>
-      chosen.includes(id) || types.every(({ roleIds }) => roleIds.includes(id)),
-  )
 }
 
 export type NodeProblem =

@@ -5,7 +5,9 @@ import type { Definition, Edit, FlowNode, NodeFlow } from '../api'
 import { PartChoice } from '../part-choice'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
+import { fittingRoles } from '../roles/fitting'
 import type { SectionProps } from '../section-props'
+import { typesWith } from '../workflows/edit'
 import {
   canBeMilestone,
   hasConclusion,
@@ -13,7 +15,6 @@ import {
   nodeOf,
   placesOf,
   problemOf,
-  rolesFor,
   valuesOf,
   withFlow,
 } from './form'
@@ -53,7 +54,11 @@ export function NodeDialog({
   const fields = decidersOf(definition, workflowId)
   const problem = problemOf(flow, node, values, fields)
   const { owners, roleIds, beforeIds, ways } = values
-  const roles = rolesFor(definition, workflowId, roleIds)
+  const roles = fittingRoles(
+    definition,
+    typesWith(definition, workflowId),
+    roleIds,
+  )
   const places =
     node && node.id !== flow.startNodeId
       ? placesOf(flow, node.id, beforeIds)

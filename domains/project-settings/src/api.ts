@@ -80,7 +80,12 @@ export type Status = {
   readonly archiveOnEnter?: boolean
 }
 // The server also keeps who may do it, and what it asks for.
-export type Move = { readonly from: string; readonly to: string }
+export type Move = {
+  readonly from: string
+  readonly to: string
+  // Who may make it. Without them, everybody who can change the item.
+  readonly roleIds?: readonly string[]
+}
 // A step of a workflow.
 export type FlowNode = {
   readonly id: string
