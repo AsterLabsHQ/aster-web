@@ -490,7 +490,9 @@ async function archiveDrawer(page: Page) {
   const reads = list.state.questions.length
   await choose(page, 'Archive', drawer)
   await expect(page).toHaveURL(address)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // Only the message about it is left.
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(button(toast(page), 'Undo')).toBeVisible()
   await expect.poll(() => list.state.questions.length).toBeGreaterThan(reads)
   const row = button(
     page.getByRole('grid', { name: 'Work items' }),
