@@ -474,9 +474,11 @@ async function reads(page: Page) {
   // Neither the composer nor the button that stands there until it is loaded.
   await expect(page.locator('[data-composer-start]')).toHaveCount(0)
   await expect(page.getByRole('textbox')).toHaveCount(0)
-  await page.route('/open/v1/projects/apollo/records/' + recordId, (route) =>
-    route.fulfill({ status: 404, json: { code: 'gone', message: '' } }),
-  )
+  const address = '/open/v1/projects/apollo/records/' + recordId
+  for (const gone of [address, address + '/detail-form'])
+    await page.route(gone, (route) =>
+      route.fulfill({ status: 404, json: { code: 'gone', message: '' } }),
+    )
   await page.reload()
   await expect(heading(page)).toHaveAccessibleName('Work item not available')
   await button(page, 'Go to the project').click()
