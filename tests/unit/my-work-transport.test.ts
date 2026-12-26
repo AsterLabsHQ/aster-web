@@ -4,7 +4,11 @@ import { workItems } from '../browser/my-work'
 
 const { signal } = new AbortController()
 const api = connectMyWork(() => 'csrf')
-const byDate = { sort: 'dueDate', includeCompleted: false } as const
+const byDate: Parameters<typeof api.listMyWork>[0] = {
+  sort: 'dueDate',
+  includeCompleted: false,
+  handlingStates: [],
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -15,18 +19,29 @@ it('keeps the sort, finished choice and opaque cursor and strips unused fields',
     ...workItems[0],
     statusColor: 'silver',
     statusCategory: 'paused',
-    reasons: [{ kind: 'reviewer', dueDate: workItems[0].dueDate }],
+    reasons: [
+      {
+        kind: 'reviewer',
+        handlingState: 'handed_over',
+        dueDate: workItems[0].dueDate,
+      },
+    ],
   }
   const fetch = vi.fn((_address: string) =>
     Promise.resolve(Response.json({ items: [item], nextCursor: 'next' })),
   )
   vi.stubGlobal('fetch', fetch)
   const result = await api.listMyWork(
-    { sort: 'project', includeCompleted: true, cursor: 'a+b/c=d' },
+    {
+      sort: 'project',
+      includeCompleted: true,
+      handlingStates: ['waiting_for_me', 'frozen'],
+      cursor: 'a+b/c=d',
+    },
     signal,
   )
   expect(fetch.mock.calls[0]?.[0]).toEqual(
-    '/open/v1/my-work?limit=50&sort=project&includeCompleted=true&cursor=a%2Bb%2Fc%3Dd',
+    '/open/v1/my-work?limit=50&sort=project&includeCompleted=true&handlingStates=waiting_for_me&handlingStates=frozen&cursor=a%2Bb%2Fc%3Dd',
   )
   expect(result).toMatchObject({
     items: [
@@ -53,6 +68,7 @@ it('requires totals on the first page by date only when there is work', async ()
     { items, dueDates: [{ count: 1 }] },
     { items, dueDates: [{ dueDate, count: 0 }] },
     { items, dueDates: [{ dueDate, count: 1, extra: true }] },
+    { items, dueDates: [{ dueDate, count: 1 }], summary: { frozen: 1 } },
   ]) {
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json(reply)))
     await expect(api.listMyWork(byDate, signal)).rejects.toThrow()
@@ -75,7 +91,7 @@ it('rejects invalid dates, incomplete nodes and extra fields in a reason', async
     const items = [{ ...workItems[0], ...invalid }]
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ items })))
     await expect(
-      api.listMyWork({ sort: 'project', includeCompleted: false }, signal),
+      api.listMyWork({ ...byDate, sort: 'project' }, signal),
     ).rejects.toThrow()
   }
 })

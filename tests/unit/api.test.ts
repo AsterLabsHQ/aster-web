@@ -45,7 +45,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
-import { dueDates, workItems } from '../browser/my-work'
+import { dueDates, summaryOf, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
@@ -507,7 +507,7 @@ const answers = new Map<string, unknown>([
   ['listSpaceMemberCandidates', { items: [candidate] }],
   ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
-  ['listMyWork', { items: workItems, dueDates }],
+  ['listMyWork', { items: workItems, dueDates, summary: summaryOf(workItems) }],
   [
     'getProjectWorkspace',
     {
@@ -767,6 +767,7 @@ function serve() {
                                   ['limit', '50'],
                                   ['sort', 'dueDate'],
                                   ['includeCompleted', 'false'],
+                                  ['handlingStates', 'frozen'],
                                 ]
                               : (sprintQueries.get(id) ??
                                 lifecycleRequest(id, init, body)),
@@ -987,10 +988,11 @@ it('sends every listed operation as the contract describes it', async () => {
   })
   await callSprints(api.token, signal)
   const mine = await api.listMyWork(
-    { sort: 'dueDate', includeCompleted: false },
+    { sort: 'dueDate', includeCompleted: false, handlingStates: ['frozen'] },
     signal,
   )
   expect(mine.dueDates).toEqual(dueDates)
+  expect(mine.summary).toEqual(summaryOf(workItems))
   expect(mine.items).toMatchObject(
     workItems.map(({ record: { id }, reasons }) => ({
       record: { id },

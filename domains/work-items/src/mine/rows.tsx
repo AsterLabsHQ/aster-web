@@ -12,6 +12,7 @@ import { statusHue } from '../record/hues'
 import type { RecordPlace } from '../record/api'
 import type { MyWorkItem, WorkOrder, WorkPage } from './api'
 import { byDueDate, byProject, type Period } from './groups'
+import { stateOf } from './states'
 
 type Say = ReturnType<typeof useMessages>
 const headings: Record<Period, Message> = {
@@ -58,6 +59,8 @@ type Display = {
   readonly finishedLabel: string
   // Finished work of the past is not overdue, and the totals do not tell it apart.
   readonly includeCompleted: boolean
+  // All rows have the state that the list was asked for.
+  readonly sameState: boolean
   readonly today: CalendarDate
   readonly weekStartsOn: 0 | 1
   readonly date: (day: CalendarDate) => string
@@ -81,6 +84,7 @@ export function rowsOf(
     onOpen,
     finishedLabel,
     includeCompleted,
+    sameState,
   }: Display,
 ): GroupedLinkListProps['groups'] {
   const now = formatCalendarDate(today)
@@ -113,12 +117,20 @@ export function rowsOf(
     const nodes = nodeTexts(item.reasons, t, day)
     const end = endOf(item.dueDate, finished)
     const projectName = sort === 'project' ? undefined : project.name
-    const facts = [typeName, nodes?.brief, projectName].filter(
+    const state = sameState ? undefined : stateOf(item.reasons, t)
+    const facts = [typeName, nodes?.brief, state, projectName].filter(
       (text) => text !== undefined,
     )
     const heading =
       displayCode === undefined ? title : displayCode + ' ' + title
-    const hint = [typeName, nodes?.full, statusName, projectName, end?.full]
+    const hint = [
+      typeName,
+      nodes?.full,
+      state,
+      statusName,
+      projectName,
+      end?.full,
+    ]
       .filter((text) => text !== undefined)
       .reduce(
         (value, summary) => t('timelineLinkSummary', { value, summary }),

@@ -4,7 +4,10 @@ export interface components {
     /** Format: uuid */
     AgentRunId: string
     ArchivedRecordPage: {
-      items: components['schemas']['WorkItemSnapshot'][]
+      items: (components['schemas']['WorkItemSnapshot'] & {
+        /** @description The member who archived the work item. Omitted when an automation rule or an application archived it. */
+        archivedByMemberId?: components['schemas']['Id']
+      })[]
       nextCursor?: string
     }
     AutomationAction: {
@@ -5355,6 +5358,8 @@ export interface components {
       download: components['schemas']['FileSignedRequest']
       fileName: string
       id: components['schemas']['FileUploadId']
+      /** @description Shows the original file in the browser, with a content type chosen by the server. Present for png, jpg, gif, webp, avif, bmp and pdf files by their file name. Other files, svg and html included, can only be downloaded. */
+      preview?: components['schemas']['FileSignedRequest']
       sha256: components['schemas']['FileSHA256']
       /** Format: int64 */
       sizeBytes: number

@@ -394,6 +394,7 @@ try {
         nodeId: 'draft',
         nodeName: mark('title'),
         dueDate: earlier,
+        handlingState: 'waiting_for_others',
       },
       {
         kind: 'node',
@@ -423,13 +424,20 @@ try {
   function myWorkAnswer(params) {
     if (workState === 'failed')
       return { status: 503, json: { code: 'busy', message: '' } }
-    if (workState === 'empty') return { json: { items: [] } }
+    const summary = {
+      waitingForMe: 1,
+      inProgress: 1,
+      waitingForOthers: 1,
+      pendingExecution: 1,
+      frozen: 1,
+    }
+    if (workState === 'empty') return { json: { items: [], summary } }
     const rest =
       params.get('includeCompleted') === 'true'
         ? [assignment, finished]
         : [assignment]
     if (params.get('sort') === 'project')
-      return { json: { items: [review, ...rest] } }
+      return { json: { items: [review, ...rest], summary } }
     if (params.has('cursor')) return { json: { items: rest } }
     return {
       json: {
@@ -439,6 +447,7 @@ try {
           { dueDate: earlier, count: 1 },
           { dueDate: today, count: rest.length },
         ],
+        summary,
       },
     }
   }
@@ -1493,6 +1502,9 @@ try {
     await button('drawerRetry').click()
     await main.getByRole('heading', { name: mark('mineEmpty') }).waitFor()
     await check('my work empty')
+    await button('mineStateCount').first().click()
+    await main.getByRole('heading', { name: mark('mineNoneInState') }).waitFor()
+    await check('no work in a state')
     workState = 'ready'
   }
   async function sprintStates() {

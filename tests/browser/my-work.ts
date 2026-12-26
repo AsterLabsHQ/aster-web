@@ -26,7 +26,7 @@ function story(
     },
     typeName: 'Story',
     ...when,
-    reasons: [{ kind: 'assignee', ...when }],
+    reasons: [{ kind: 'assignee', handlingState: 'in_progress', ...when }],
   }
 }
 
@@ -39,11 +39,17 @@ const plan = {
   statusColor: 'purple',
 }
 const captions = story('trailer.v2', 43, 'Check the captions', '2026-12-23')
-const node = (nodeId: string, nodeName: string, dueDate: string) => ({
+const node = (
+  nodeId: string,
+  nodeName: string,
+  dueDate: string,
+  handlingState = 'waiting_for_me',
+) => ({
   kind: 'node',
   nodeId,
   nodeName,
   dueDate,
+  handlingState,
 })
 const rest = [
   {
@@ -51,7 +57,7 @@ const rest = [
     record: { ...captions.record, assigneeIds: [], hasNodeFlow: true },
     reasons: [
       node('design', 'Design review', '2026-12-24'),
-      node('facts', 'Fact check', '2026-12-23'),
+      node('facts', 'Fact check', '2026-12-23', 'waiting_for_others'),
       node('copy', 'Copy review', '2026-12-26'),
     ],
   },
@@ -66,6 +72,27 @@ export const workItems = [plan, ...rest] as const
 export const dueDates = workItems.map(({ dueDate }) =>
   dueDate === undefined ? { count: 1 } : { dueDate, count: 1 },
 )
+
+const states = {
+  waitingForMe: 'waiting_for_me',
+  inProgress: 'in_progress',
+  waitingForOthers: 'waiting_for_others',
+  pendingExecution: 'pending_execution',
+  frozen: 'frozen',
+}
+type Work = Pick<(typeof workItems)[number], 'reasons'>
+const inState = (
+  { reasons }: { readonly reasons: readonly object[] },
+  state: string,
+) =>
+  reasons.some((one) => 'handlingState' in one && one.handlingState === state)
+export const summaryOf = (all: readonly Work[]) =>
+  Object.fromEntries(
+    Object.entries(states).map(([name, state]) => [
+      name,
+      all.filter((one) => inState(one, state)).length,
+    ]),
+  )
 
 export async function serveMyWork(page: Page) {
   const { state: detail } = await serveRecord(page)
@@ -86,7 +113,7 @@ export async function serveMyWork(page: Page) {
       return
     }
     if (state.empty) {
-      await route.fulfill({ json: { items: [] } })
+      await route.fulfill({ json: { items: [], summary: summaryOf([]) } })
       return
     }
     const byDate = params.get('sort') === 'dueDate'
@@ -115,7 +142,11 @@ export async function serveMyWork(page: Page) {
       statusCategory: 'done',
       statusColor: 'green',
     }
-    const all = done ? (include ? [closed, ...rest] : rest) : workItems
+    const every = done ? (include ? [closed, ...rest] : rest) : workItems
+    const asked = params.getAll('handlingStates')
+    const all = every.filter(
+      (one) => !asked.length || asked.some((state) => inState(one, state)),
+    )
     const ordered = byDate
       ? all
       : ['trailer.v2', 'apollo', 'voyager'].flatMap((id) =>
@@ -127,10 +158,13 @@ export async function serveMyWork(page: Page) {
         cursor === null
           ? {
               items: ordered.slice(0, 3),
-              nextCursor: next,
+              ...(ordered.length > 3 && { nextCursor: next }),
               ...(byDate && {
-                dueDates: done && !include ? dueDates.slice(1) : dueDates,
+                dueDates: all.map(({ dueDate }) =>
+                  dueDate === undefined ? { count: 1 } : { dueDate, count: 1 },
+                ),
               }),
+              summary: summaryOf(every),
             }
           : { items: ordered.slice(3) },
     })

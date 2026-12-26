@@ -5,6 +5,12 @@ import type { Server } from './guard'
 export function openMyWork({ token, guard }: Server): MyWorkApi {
   const api = connectMyWork(token)
   return {
-    list: (question, signal) => guard(api.listMyWork(question, signal)),
+    list: ({ handlingStates, ...question }, signal) =>
+      guard(
+        api.listMyWork(
+          { ...question, handlingStates: [...handlingStates] },
+          signal,
+        ),
+      ),
   }
 }

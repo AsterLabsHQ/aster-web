@@ -2,7 +2,6 @@ import { ChevronDown, Plus, TriangleAlert, User } from '@aster/ui/icons'
 import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { cva } from 'class-variance-authority'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { cn } from './cn'
 import { useRequestedFocus } from './form-control'
@@ -11,7 +10,6 @@ import type { Choice } from './picker-items'
 import { PopoverContent } from './popover'
 import { SearchList, type SearchListProps } from './search-select'
 import { TooltipPortal } from './tooltip'
-import { useClippedText } from './use-clipped-text'
 import { useMeasurements, useWidth } from './use-width'
 import { fitViews, type ViewBarItem as View } from './view-bar-fit'
 
@@ -231,82 +229,5 @@ export function ViewBar({
         {children}
       </Tabs.Panel>
     </Tabs.Root>
-  )
-}
-
-const quickChip = cva(
-  'inline-flex h-control-sm max-w-full min-w-6 shrink-0 cursor-pointer items-center rounded-sm border px-2 text-body whitespace-nowrap focus-visible:-outline-offset-2 motion-safe:transition-colors motion-safe:duration-fast',
-  {
-    variants: {
-      pressed: {
-        true: 'border-selected-foreground bg-selected text-selected-foreground hover:bg-selected-hover',
-        false:
-          'border-transparent bg-muted text-foreground hover:bg-muted-hover',
-      },
-    },
-  },
-)
-
-type QuickFilter = Pick<View, 'id' | 'name'>
-
-function QuickChip({
-  item,
-  pressed,
-  onToggle,
-}: {
-  item: QuickFilter
-  pressed: boolean
-  onToggle: (id: string) => void
-}) {
-  const { room, clipped, probe } = useClippedText(item.name)
-  function toggle() {
-    onToggle(item.id)
-  }
-  return (
-    <Tooltip.Root disabled={!clipped}>
-      <Tooltip.Trigger
-        type="button"
-        aria-pressed={pressed}
-        onClick={toggle}
-        className={quickChip({ pressed })}
-      >
-        <span ref={room} className="relative min-w-0 truncate">
-          {probe}
-          {item.name}
-        </span>
-      </Tooltip.Trigger>
-      {clipped && <TooltipPortal content={item.name} />}
-    </Tooltip.Root>
-  )
-}
-
-// APG toggle buttons. The group scrolls natively beside the search field.
-export function QuickFilterChips({
-  label,
-  items,
-  selected,
-  onToggle,
-}: {
-  readonly label: string
-  readonly items: readonly QuickFilter[]
-  readonly selected: readonly string[]
-  readonly onToggle: (id: string) => void
-}) {
-  if (!items.length) return null
-  return (
-    <fieldset
-      aria-label={label}
-      data-aster-scroll=""
-      className="flex h-control-xl max-w-1/3 min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden"
-    >
-      {items.map((item) => (
-        <QuickChip
-          key={item.id}
-          item={item}
-          pressed={selected.includes(item.id)}
-          onToggle={onToggle}
-        />
-      ))}
-    </fieldset>
   )
 }
