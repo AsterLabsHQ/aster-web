@@ -28,6 +28,7 @@ export function CommentForm({
   onSend,
   onCancel,
   focusRequest,
+  answers = false,
 }: Pick<WorkItemDetail, 'mentions'> & {
   people: WorkItemPeople
   text: string
@@ -36,8 +37,11 @@ export function CommentForm({
   onTextChange: (text: string) => void
   onSend: (message: ComposerMessage) => void
   onCancel?: () => void
-  focusRequest?: object
+  focusRequest?: object | undefined
+  // A reply to another comment.
+  answers?: boolean
 }) {
+  const labels = useComposerLabels(onCancel !== undefined, answers)
   const me = people.find(people.me)
   return (
     <CommentComposer
@@ -49,7 +53,7 @@ export function CommentForm({
       focusRequest={focusRequest}
       candidates={mentions}
       avatar={me && <PersonAvatar person={me} />}
-      labels={useComposerLabels(onCancel !== undefined)}
+      labels={labels}
     />
   )
 }

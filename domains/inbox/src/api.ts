@@ -32,6 +32,11 @@ type Subject =
       // The decision about the request for access.
       readonly status: string
     }
+  | {
+      readonly kind: 'project_access_review' | 'project_access_result'
+      readonly projectId: string
+      readonly status: string
+    }
   | { readonly kind: 'node_consent_revoked' }
   | {
       readonly kind: 'followed_work_item'
@@ -50,6 +55,7 @@ type Subject =
         | 'agent_failed'
         | 'automation_work_item'
         | 'comment_mention'
+        | 'comment_reply'
         | 'metric_digest'
         | 'review_issue'
         | 'work_item_assigned'

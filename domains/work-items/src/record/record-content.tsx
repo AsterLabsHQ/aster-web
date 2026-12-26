@@ -27,18 +27,18 @@ import {
 } from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
+import { useRecordComments } from './use-comments'
 import {
   useRecordChanges,
   useRecordHistory,
-  useRecordComments,
   type RecordQueue,
 } from './use-record'
 
 export type RecordContext = {
   readonly api: ItemApi
   readonly place: RecordPlace
-  // This person may not change anything in the project.
-  readonly readOnly: boolean
+  // What this person may do there.
+  readonly role: 'admin' | 'editor' | 'viewer'
   // The member who is signed in.
   readonly me: string
   // The item has another value now.
@@ -57,7 +57,7 @@ export function RecordContent({
   detail,
   type,
   queue,
-  context: { api, place, readOnly, me, onChanged, onLeave, flowOf, tabsOf },
+  context: { api, place, role, me, onChanged, onLeave, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -75,6 +75,7 @@ export function RecordContent({
   const locale = useLocale()
   const [today] = useState(currentDay)
   const people = peopleOf(detail.members, me)
+  const readOnly = role === 'viewer'
   const access = itemAccess(detail.record, readOnly)
   const comments = useRecordComments(api, place, me)
   const history = useRecordHistory(api, place)
@@ -121,7 +122,9 @@ export function RecordContent({
           people={people}
           text={comments.draft}
           onTextChange={comments.setDraft}
-          onSend={comments.add}
+          onSend={(message) => {
+            comments.add(message)
+          }}
         />
       </DrawerFooterBar>
     ),
@@ -148,6 +151,7 @@ export function RecordContent({
             comments,
             history,
             readOnly: !access.comments,
+            moderates: role === 'admin',
           },
           onCorrect: access.comments ? comments.correct : undefined,
         }}

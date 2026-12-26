@@ -2,15 +2,13 @@ import { useMomentTexts } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
 import type { usePages } from '@aster/platform'
 import type { CalendarDate } from '@aster/ui'
-import type { WorkItemComment, WorkItemDetail, WorkItemPeople } from '../types'
-import type { RecordComment, RecordDetail, RecordType } from './api'
+import type { WorkItemDetail, WorkItemPeople } from '../types'
+import type { RecordDetail, RecordType } from './api'
+import { useCommentTexts } from './comment-texts'
 import { mergeByTime } from './history'
 import { useHistoryLines } from './history-lines'
-import type {
-  useRecordComments,
-  useRecordHistory,
-  UnsentComment,
-} from './use-record'
+import type { RecordCommentsState } from './use-comments'
+import type { useRecordHistory } from './use-record'
 
 type Entry = NonNullable<WorkItemDetail['activity']>['entries'][number]
 type Pages = Pick<ReturnType<typeof usePages>, 'answer' | 'more'>
@@ -23,12 +21,14 @@ function readUpTo(more: Pages['more'], oldest: string | undefined) {
 
 export type RecordFeed = {
   readonly history: ReturnType<typeof useRecordHistory>
-  readonly comments: ReturnType<typeof useRecordComments>
+  readonly comments: RecordCommentsState
   readonly detail: RecordDetail
   readonly type: RecordType
   readonly people: WorkItemPeople
   readonly today: CalendarDate
   readonly readOnly: boolean
+  // This person may delete what others say.
+  readonly moderates: boolean
 }
 // Only an open comments or activity tab needs to interpret and merge events.
 export function useRecordFeed({
@@ -44,66 +44,15 @@ export function useRecordFeed({
   const moment = useMomentTexts(today)
   const lineOf = useHistoryLines({ detail, type, people, today, moment })
   const { pages, unsent } = comments
-  function person(id: string) {
-    return (
-      people.find(id) ?? {
-        kind: 'person' as const,
-        id,
-        label: t('panelUnknownValue'),
-      }
-    )
-  }
-  function toComment(comment: RecordComment): WorkItemComment {
-    const { id, body, authorMemberId, createdAt, updatedAt } = comment
-    return {
-      id,
-      author: person(authorMemberId ?? id),
-      text: body,
-      edited: createdAt !== updatedAt,
-      time: moment(new Date(createdAt)),
-    }
-  }
-  function toUnsent(one: UnsentComment): WorkItemComment {
-    const { key, message, reason } = one
-    const text =
-      reason === undefined
-        ? t('recordCommentSending')
-        : t('recordCommentUnsent')
-    return {
-      id: key,
-      author: person(people.me),
-      text: message.text,
-      edited: false,
-      time: { text, full: text },
-      delivery:
-        reason === undefined
-          ? { state: 'sending', text }
-          : {
-              state: 'failed',
-              text: reason,
-              actions: [
-                {
-                  label: t('recordCommentDiscard'),
-                  onSelect: () => {
-                    comments.discard(key)
-                  },
-                },
-                {
-                  label: t('drawerRetry'),
-                  onSelect: () => {
-                    comments.retry(one)
-                  },
-                },
-              ],
-            },
-    }
-  }
+  const { toComment, toUnsent } = useCommentTexts({ comments, people, today })
 
   const loaded =
     pages.answer.state === 'ready'
       ? pages.answer.value.flatMap(({ items }) => items)
       : []
-  const waiting = readOnly ? [] : unsent.map(toUnsent)
+  const waiting = readOnly
+    ? []
+    : unsent.filter(({ parent }) => parent === undefined).map(toUnsent)
 
   const events =
     history.answer.state === 'ready'

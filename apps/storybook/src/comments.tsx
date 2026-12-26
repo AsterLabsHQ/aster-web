@@ -46,6 +46,7 @@ export function CommentForm({
   readonly focusRequest?: object
 }) {
   const t = useMessages()
+  const labels = useComposerLabels(onCancel !== undefined)
   return (
     <CommentComposer
       text={text}
@@ -55,7 +56,7 @@ export function CommentForm({
       focusRequest={focusRequest}
       candidates={useCandidates()}
       avatar={<Avatar memberId="leo" name={t('gridPersonB')} />}
-      labels={useComposerLabels(onCancel !== undefined)}
+      labels={labels}
     />
   )
 }

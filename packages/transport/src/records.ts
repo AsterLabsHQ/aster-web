@@ -16,9 +16,11 @@ import { createTransport, type Cancellation, type Token } from './index'
 import {
   displayKind,
   id,
+  json,
   moment,
   read,
   recordId,
+  remove,
   send,
   type Body,
   type Registry,
@@ -122,6 +124,23 @@ const createForm: z.ZodMiniType<
     ),
   ),
 })
+const count = z.int().check(z.nonnegative())
+const reaction: z.ZodMiniType<Schemas['RecordCommentReaction']> = z.object({
+  key: z.enum([
+    'thumbs_up',
+    'thumbs_down',
+    'heart',
+    'laugh',
+    'celebrate',
+    'confused',
+    'eyes',
+    'rocket',
+  ]),
+  count: z.int().check(z.positive()),
+  reactedByMe: z.boolean(),
+  memberIds: z.array(id),
+})
+const reactions = z.object({ reactions: z.array(reaction) })
 const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
   id: z.uuid(),
   recordId,
@@ -131,6 +150,18 @@ const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   mentionMemberIds: z.array(id),
+  parentCommentId: z.exactOptional(z.uuid()),
+  replyCount: z.exactOptional(count),
+  deleted: z.exactOptional(z.literal(true)),
+  files: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      size: z.int().check(z.positive()),
+      contentType: z.string(),
+    }),
+  ),
+  reactions: z.array(reaction),
 })
 const commentPage = z.object({
   items: z.array(comment),
@@ -214,14 +245,23 @@ const newRecord: z.ZodMiniType<
   assigneeIds: z.exactOptional(owners),
   roleAssignments,
 })
+const commentPath = recordPath + '/comments/{commentId}'
+const reactionPath = commentPath + '/reactions/{key}'
 const commentText = {
   body: z.string().check(z.trim(), z.minLength(1)),
   mentionMemberIds: z.exactOptional(z.array(id).check(z.maxLength(20))),
 }
-const newComment: z.ZodMiniType<Body<'createRecordComment'>> =
-  z.strictObject(commentText)
+const newComment: z.ZodMiniType<Body<'createRecordComment'>> = z.strictObject({
+  ...commentText,
+  parentCommentId: z.exactOptional(z.uuid()),
+})
 const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
+
+type CommentParams = RecordParams & { commentId: string }
+type ReactionParams = CommentParams & {
+  key: Schemas['RecordCommentReactionKey']
+}
 
 const registry: Registry = [
   ['getRecord', read(recordPath)],
@@ -254,7 +294,10 @@ const registry: Registry = [
   ],
   [
     'listRecordComments',
-    { ...read(recordPath + '/comments'), query: ['cursor'] },
+    {
+      ...read(recordPath + '/comments'),
+      query: ['cursor', 'limit', 'topLevel', 'parentId'],
+    },
   ],
   [
     'createRecordComment',
@@ -267,11 +310,20 @@ const registry: Registry = [
   [
     'updateRecordComment',
     {
-      ...send('PATCH', recordPath + '/comments/{commentId}', correctedComment),
+      ...send('PATCH', commentPath, correctedComment),
       preconditions: ['commentRevision'],
       conflicts,
     },
   ],
+  [
+    'deleteRecordComment',
+    { ...remove(commentPath), query: ['revision'], conflicts },
+  ],
+  [
+    'addRecordCommentReaction',
+    { ...remove(reactionPath), ...json, method: 'PUT' },
+  ],
+  ['removeRecordCommentReaction', { ...remove(reactionPath), ...json }],
 ]
 
 export function connectRecords(token: Token) {
@@ -323,14 +375,21 @@ export function connectRecords(token: Token) {
       })
       return historyPage.parse(value)
     },
+    // The comments that start a thread, or with `parentId` what answers one of them.
     listComments: async (
       params: RecordParams,
+      parentId: string | undefined,
       cursor: string | undefined,
       signal: Cancellation,
     ) => {
       const { value } = await request('listRecordComments', {
         params,
-        query: cursor === undefined ? {} : { cursor },
+        query: {
+          ...(parentId === undefined
+            ? { topLevel: 'true' }
+            : { parentId, limit: '100' }),
+          ...(cursor !== undefined && { cursor }),
+        },
         signal,
       })
       return commentPage.parse(value)
@@ -349,11 +408,29 @@ export function connectRecords(token: Token) {
       return comment.parse(value)
     },
     correctComment: async (
-      params: RecordParams & { commentId: string },
+      params: CommentParams,
       body: Body<'updateRecordComment'>,
     ) => {
       const { value } = await request('updateRecordComment', { params, body })
       return comment.parse(value)
+    },
+    deleteComment: async (
+      params: CommentParams,
+      revision: number,
+    ): Promise<undefined> => {
+      await request('deleteRecordComment', {
+        params,
+        query: { revision: String(revision) },
+      })
+    },
+    // Both answer with all reactions of the comment.
+    addReaction: async (params: ReactionParams) => {
+      const { value } = await request('addRecordCommentReaction', { params })
+      return reactions.parse(value).reactions
+    },
+    removeReaction: async (params: ReactionParams) => {
+      const { value } = await request('removeRecordCommentReaction', { params })
+      return reactions.parse(value).reactions
     },
   }
 }

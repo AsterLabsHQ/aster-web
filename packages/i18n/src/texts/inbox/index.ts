@@ -33,6 +33,8 @@ export type Variables = {
   inboxFrozen: { item: string }
   inboxUnfrozen: { item: string }
   inboxMention: { name: string; item: string }
+  inboxReply: { name: string; item: string }
+  inboxReplyUnknown: { item: string }
   inboxMentionUnknown: { item: string }
   inboxIssue: { item: string }
   inboxAssigned: { item: string }

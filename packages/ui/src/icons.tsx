@@ -72,6 +72,14 @@ import {
   Box as LucideBox,
   Clipboard as LucideClipboard,
   FolderKanban as LucideFolderKanban,
+  Reply as LucideReply,
+  SmilePlus as LucideSmilePlus,
+  ThumbsUp as LucideThumbsUp,
+  ThumbsDown as LucideThumbsDown,
+  Heart as LucideHeart,
+  Laugh as LucideLaugh,
+  PartyPopper as LucidePartyPopper,
+  Meh as LucideMeh,
 } from 'lucide-react'
 
 const pixels = { xs: 12, sm: 14, md: 16, lg: 18 }
@@ -171,6 +179,14 @@ export const Shapes = icon(LucideShapes)
 export const Box = icon(LucideBox)
 export const Clipboard = icon(LucideClipboard)
 export const FolderKanban = icon(LucideFolderKanban)
+export const Reply = icon(LucideReply)
+export const SmilePlus = icon(LucideSmilePlus)
+export const ThumbsUp = icon(LucideThumbsUp)
+export const ThumbsDown = icon(LucideThumbsDown)
+export const Heart = icon(LucideHeart)
+export const Laugh = icon(LucideLaugh)
+export const PartyPopper = icon(LucidePartyPopper)
+export const Meh = icon(LucideMeh)
 
 export type IconName =
   | 'Inbox'
@@ -244,4 +260,12 @@ export type IconName =
   | 'Box'
   | 'Clipboard'
   | 'FolderKanban'
+  | 'Reply'
+  | 'SmilePlus'
+  | 'ThumbsUp'
+  | 'ThumbsDown'
+  | 'Heart'
+  | 'Laugh'
+  | 'PartyPopper'
+  | 'Meh'
   | 'LogOut'

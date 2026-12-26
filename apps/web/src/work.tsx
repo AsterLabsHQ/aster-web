@@ -46,7 +46,7 @@ export function WorkDrawer({ opened }: { opened: OpenedWork }) {
                   place.projectId,
                   place.recordId,
                 ).href,
-                readOnly: answer.value.role === 'viewer',
+                role: answer.value.role,
                 types: answer.value.types,
                 ...partsOf(answer.value),
               },

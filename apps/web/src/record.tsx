@@ -29,7 +29,7 @@ export function RecordRoute({
           archive={places.links.projectArchive(spaceId, projectId)}
           place={{ projectId, recordId }}
           types={workspace.types}
-          readOnly={workspace.role === 'viewer'}
+          role={workspace.role}
           me={me}
           mark={(typeId) => (
             <EntryIcon

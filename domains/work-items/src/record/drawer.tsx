@@ -26,8 +26,8 @@ export type RecordProject = {
   readonly name: string
   readonly href: string
   readonly archive: NavTarget
-  // This person may not change anything in it.
-  readonly readOnly: boolean
+  // What this person may do there.
+  readonly role: RecordContext['role']
   readonly types: readonly RecordType[]
   readonly flowOf?: RecordContext['flowOf']
   readonly tabsOf?: RecordContext['tabsOf']
@@ -160,7 +160,7 @@ export function RecordDrawer({
             api,
             place,
             me,
-            readOnly: found.readOnly,
+            role: found.role,
             onChanged,
             onLeave: onClose,
             flowOf: found.flowOf,

@@ -9,6 +9,13 @@ export {
   type ActivityEntry,
   type ActivityFeedProps,
 } from './activity-feed'
+export {
+  CommentThread,
+  ReactionList,
+  ReactionPicker,
+  ReplyList,
+  type CommentReaction,
+} from './comment-thread'
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
