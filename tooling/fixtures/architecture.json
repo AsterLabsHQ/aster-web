@@ -766,6 +766,13 @@
   "packages/ui/src/block.tsx": {
     "ARCH-NETWORK <h3/>": ["^<dl/>"]
   },
+  "packages/ui/src/progress-bar.tsx": {
+    "ARCH-NETWORK <progress aria-hidden='true' value={1} max={2}/>": [
+      "^<div max={2}/>",
+      "^<progress value={1} position={2}/>",
+      "^<meter value={1}/>"
+    ]
+  },
   "packages/ui/src/textarea.tsx": {
     "ARCH-NETWORK <textarea readOnly={true}/>": [
       "^<input readOnly={true}/>",

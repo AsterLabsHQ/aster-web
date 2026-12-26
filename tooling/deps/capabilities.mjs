@@ -58,6 +58,9 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/textarea.tsx' &&
       tag === 'textarea' &&
       name === 'onChange') ||
+    (file === 'packages/ui/src/progress-bar.tsx' &&
+      tag === 'progress' &&
+      name === 'max') ||
     (file === 'packages/ui/src/file-input.tsx' &&
       ((tag === 'input' && ['onChange', 'multiple', 'hidden'].includes(name)) ||
         (tag === 'div' &&
@@ -100,6 +103,7 @@ const formTags = new Map([
   ['packages/ui/src/action-list.tsx', ['ul', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
+  ['packages/ui/src/progress-bar.tsx', ['progress']],
   ['packages/ui/src/block.tsx', ['h3']],
   [
     'packages/ui/src/text-parts.tsx',

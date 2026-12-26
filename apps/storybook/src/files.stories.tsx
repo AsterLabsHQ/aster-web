@@ -36,35 +36,35 @@ function FilesDemo() {
     },
     {
       id: 'cover',
-      name: 'cover.png',
+      name: t('filesCover'),
       icon: 'Image',
       detail: t('fileKilobytes', { size: 88 }),
-      actions: [remove('cover', 'cover.png')],
+      actions: [remove('cover', t('filesCover'))],
     },
     {
       id: 'sending',
-      name: 'data.zip',
+      name: t('filesData'),
       icon: 'Archive',
       detail: t('fileSending', {
         sent: t('fileMegabytes', { size: 12 }),
         size: t('fileMegabytes', { size: 30 }),
       }),
       progress: 0.4,
-      actions: [remove('sending', 'data.zip')],
+      actions: [remove('sending', t('filesData'))],
     },
     {
       id: 'failed',
-      name: 'film.mp4',
+      name: t('filesFilm'),
       icon: 'Film',
       detail: t('fileFailed'),
       failed: true,
       actions: [
         {
           icon: 'RefreshCw',
-          label: t('fileRetry', { name: 'film.mp4' }),
+          label: t('fileRetry', { name: t('filesFilm') }),
           onSelect: () => undefined,
         },
-        remove('failed', 'film.mp4'),
+        remove('failed', t('filesFilm')),
       ],
     },
   ]
@@ -132,10 +132,14 @@ export const States: Story = {
   play: async ({ canvas, userEvent }) => {
     const list = within(canvas.getByRole('list', { name: /^(Files|附件)$/ }))
     await expect(list.getAllByRole('listitem')).toHaveLength(4)
-    await expect(list.getByRole('progressbar')).toHaveAccessibleName('data.zip')
-    await userEvent.click(list.getByRole('button', { name: /^cover\.png/ }))
+    await expect(list.getByText(/12 MB.*30 MB/)).toBeVisible()
+    await userEvent.click(
+      list.getByRole('button', { name: /^(cover|封面)\.png/ }),
+    )
     await expect(onOpen).toHaveBeenCalledWith('cover')
-    const remove = list.getByRole('button', { name: /(Remove|移除) cover/ })
+    const remove = list.getByRole('button', {
+      name: /(Remove|移除).*(cover|封面)/,
+    })
     await userEvent.click(remove)
     await expect(list.getAllByRole('listitem')).toHaveLength(3)
   },

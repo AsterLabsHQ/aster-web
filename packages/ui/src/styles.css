@@ -375,6 +375,24 @@
   [data-member-list] {
     container-type: inline-size;
   }
+  [data-progress-bar] {
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--aster-radius-full);
+    background: var(--muted);
+  }
+  [data-progress-bar]::-webkit-progress-bar {
+    background: var(--muted);
+  }
+  [data-progress-bar]::-webkit-progress-value {
+    border-radius: var(--aster-radius-full);
+    background: var(--primary);
+  }
+  [data-progress-bar]::-moz-progress-bar {
+    border-radius: var(--aster-radius-full);
+    background: var(--primary);
+  }
   @container (width >= theme(--container-sm)) {
     [data-member-main] {
       grid-template-columns: minmax(0, 1fr) auto;

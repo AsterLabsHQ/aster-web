@@ -52,7 +52,7 @@ async function comments(page: Page) {
   const release = files.holdParts()
   await choose(page, footer, [plan, cover])
   await expect(fileNamed(footer, 'plan.csv')).toBeVisible()
-  await expect(footer.getByRole('progressbar').first()).toBeVisible()
+  await expect(fileNamed(footer, 'plan.csv')).toContainText(' of ')
   // The comment waits for its files, also for the keyboard.
   await expect(button(footer, 'Post comment')).toBeDisabled()
   await field.click()
@@ -121,7 +121,8 @@ async function fields(page: Page) {
   await expect(named('signed.csv')).toBeVisible({ timeout: 20_000 })
   const add = 'Add files to Contracts'
   await choose(page, page, [cover], add)
-  await expect(named('cover.png').getByRole('progressbar')).toHaveCount(0)
+  await expect(named('cover.png')).toBeVisible()
+  await expect(named('cover.png')).not.toContainText(' of ')
   await expect
     .poll(() => files.filesOf(values().get('contracts') as string[]))
     .toMatchObject([{ name: 'signed.csv' }, { name: 'cover.png' }])
