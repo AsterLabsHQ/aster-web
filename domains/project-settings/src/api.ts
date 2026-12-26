@@ -119,6 +119,26 @@ export type Move = {
   // What a person fills in on the way.
   readonly formId?: string
 }
+export type ConclusionOption = {
+  readonly id: string
+  readonly name: string
+  readonly outcome: 'passed' | 'failed' | 'neutral'
+}
+
+export type Conclusion = {
+  readonly options: readonly ConclusionOption[]
+  readonly comment?: 'none' | 'optional' | 'required'
+  readonly requirePass?: boolean
+  readonly overall?: 'rule' | 'independent'
+  readonly rules?: readonly {
+    readonly optionId: string
+    readonly source?: 'personal' | 'elements'
+    // For elements these are outcomes.
+    readonly whenOptionIds: readonly string[]
+  }[]
+  readonly fallbackOptionId?: string
+}
+
 // A step of a workflow.
 export type FlowNode = {
   readonly id: string
@@ -140,7 +160,7 @@ export type FlowNode = {
   readonly requireActualWorkTime?: boolean
   readonly trackUnscheduled?: boolean
   readonly planDeliverables?: object
-  readonly conclusion?: object
+  readonly conclusion?: Conclusion
 }
 
 // The way from one node to the next. Without a condition, an item always takes it.

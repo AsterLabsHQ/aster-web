@@ -568,6 +568,54 @@ async function branches(page: Page) {
     { from: 'plan', to: 'build' },
     { from: 'plan', to: 'ship' },
   ])
+
+  await button(card, 'Edit').click()
+  await dialog.getByRole('textbox', { name: 'Duration in workdays' }).fill('3')
+  await dialog
+    .getByRole('switch', { name: 'The node ends with a review' })
+    .click()
+  await dialog.getByRole('textbox', { name: 'Name of “Passed”' }).fill('Ready')
+  await choose(page, build, 'After certain conclusions of the review')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await pick(page, 'Conclusions for the way to “build”', 'Not passed')
+  await choose(page, ship, 'When no condition holds')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(card).toContainText('build (after “Not passed”)')
+  await expect(card).toContainText('ship (otherwise)')
+  const ids = edges()?.at(0)?.conclusionIds
+  if (!Array.isArray(ids) || typeof ids[0] !== 'string')
+    throw new Error('Missing conclusion for the way to build')
+  expect(edges()).toEqual([
+    { from: 'plan', to: 'build', conclusionIds: [ids[0]] },
+    { from: 'plan', to: 'ship', otherwise: true },
+  ])
+  expect(state.draft.workflows.at(-1)?.nodeFlow).toMatchObject({
+    nodes: [
+      {
+        id: 'plan',
+        baseDurationWorkdays: 3,
+        conclusion: {
+          options: [
+            { id: expect.any(String), name: 'Ready', outcome: 'passed' },
+            { id: ids[0], name: 'Not passed', outcome: 'failed' },
+          ],
+        },
+      },
+      { id: 'build' },
+      { id: 'ship' },
+    ],
+  })
+
+  const saved = state.revision
+  await button(card, 'Edit').click()
+  await button(dialog, 'Remove “Not passed”').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Choose the condition for the way to “build” again.',
+  )
+  expect(state.revision).toBe(saved)
 }
 
 async function stepForms(page: Page) {

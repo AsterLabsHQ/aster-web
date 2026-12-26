@@ -35,7 +35,10 @@ export type Variables = {
   flowWayWhen: { name: string; field: string; value: string }
   flowWayElse: { name: string }
   flowWayLost: { name: string }
-  flowWayReview: { name: string }
+  flowWayReview: { name: string; names: string }
+  flowConclusionNumber: { number: number }
+  flowOutcome: { name: string }
+  flowConclusionsFor: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }
   flowPlaceGone: { name: string }

@@ -52,9 +52,10 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 - **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
 - **Removing** a node joins what came before it with what came after. Two ways to the same node become one. A node stays if items could not go on without it or if removing it would lose a rule about its ways.
-- **What the form does not know** stays as long as it fits, such as the review at the end of a node or how long it takes. A milestone is a day, so it takes out everything about time.
-- **Ways on** have a rule as soon as there are two: always, when a field has a value, or when no condition holds. Only fields decide that every item of the workflow has and that everybody can see. Items need a way that is open to all of them, so the form asks for one.
-- **A way after a review** keeps the conclusions that open it. The app cannot choose them yet.
+- **Duration and review** are set here for nodes with owners that keep their own settings. Duration can stay empty or be a whole number from 1 to 366 workdays. A milestone has only a due date, so making a node a milestone removes its duration.
+- **A review** starts with “Passed” and “Not passed”. Owners choose from 2 to 10 conclusions in the order set here. Each has a distinct name of up to 40 characters and means passed, failed or neutral. At least one must mean passed or neutral. Changing a name keeps the conclusion on existing items. The form can skip comments, allow them or require them. If a failed review keeps the node open, the owners can confirm again.
+- **One owner** can decide the conclusion alone. When all owners confirm, the last one decides the overall conclusion or existing rules decide it. The app cannot edit those rules yet. While the rules apply, all owners must confirm and conclusions that the rules or their fallback use must stay.
+- **Ways on** can open every time, when a field has a certain value, after one or more conclusions of a review, or when no condition holds. A field can decide only if every item of the workflow has it and everybody can see it. Every item needs a way on. If a field, value, review or conclusion goes missing, the form names the way that needs another choice.
 
 `nodes/graph.ts` holds the rules about nodes and ways and knows nothing of the page. After every change it takes out what lost its meaning, such as a way back to a node that is gone. The editor loads when somebody opens the nodes.
 

@@ -4,7 +4,7 @@ import type { NodeCardProps } from '@aster/ui'
 import type { Field, FlowEdge, FlowNode } from '../api'
 import { answersOf } from '../forms/asked'
 import { allOwners, type Owners } from './form'
-import { allRules, type Rule } from './ways'
+import { allRules, conclusionNames, type Rule } from './ways'
 
 type Translate = ReturnType<typeof useMessages>
 
@@ -74,8 +74,15 @@ export function wayText(
   { condition, conclusionIds, otherwise }: FlowEdge,
   name: string,
   fields: readonly Field[],
+  review: FlowNode['conclusion'],
+  list: Intl.ListFormat,
 ) {
-  if (conclusionIds) return t('flowWayReview', { name })
+  if (conclusionIds) {
+    const names = conclusionNames(conclusionIds, review?.options)
+    return names
+      ? t('flowWayReview', { name, names: list.format(names) })
+      : t('flowWayLost', { name })
+  }
   if (otherwise === true) return t('flowWayElse', { name })
   if (!condition) return name
   const field = fields.find(({ id }) => id === condition.fieldId)
