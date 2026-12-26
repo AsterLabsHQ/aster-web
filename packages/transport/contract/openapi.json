@@ -1743,7 +1743,7 @@
         "operationId": "listMemberNotifications",
         "tags": ["Member Identity"],
         "summary": "List the current member's inbox notifications",
-        "description": "Requires an active member identity in the current tenant. Includes space\naccess review and decision notices, automated work item reminders,\nchanges to followed work items, comment mentions and scheduled metric digests under current access permissions.\nFor event notifications, the audience at the time of the event is an upper bound.\nDelivery, retries and inbox reads apply current access checks within that audience.\nLater grants or follows cannot add recipients, even if notification fan-out runs asynchronously.\nMetric digests include a link to fetch their charts under the recipient's current permissions.\nResults are ordered by latest activity with newest first. The unread count\ncovers visible notifications matching the project and kind filters independent of pagination.\nCustomer event APIs are separate.\n",
+        "description": "Requires an active member identity in the current tenant. Includes space and project\naccess review and result notices, automated work item reminders,\nchanges to followed work items, comment mentions, replies and scheduled metric digests under current access permissions.\nAn applicant can read project_access_result after a rejection. Only current project or home-space administrators can read project_access_review.\nA new reply can notify the authors of the live root and live replies in that thread, excluding the sender.\nAn explicit mention takes precedence over comment_reply, which takes precedence over followed_work_item.\nEditing a reply cannot notify the same recipient twice for that reply.\nFor event notifications, the audience at the time of the event is an upper bound.\nDelivery, retries and inbox reads apply current access checks within that audience.\nLater grants or follows cannot add recipients, even if notification fan-out runs asynchronously.\nMetric digests include a link to fetch their charts under the recipient's current permissions.\nResults are ordered by latest activity with newest first. The unread count\ncovers visible notifications matching the project and kind filters independent of pagination.\nCustomer event APIs are separate.\n",
         "parameters": [
           { "$ref": "#/components/parameters/RecordPageLimit" },
           { "$ref": "#/components/parameters/NotificationProjectFilter" },
@@ -1783,7 +1783,7 @@
         "operationId": "countUnreadMemberNotifications",
         "tags": ["Member Identity"],
         "summary": "Count the current member's visible unread notifications",
-        "description": "Requires an active member identity. The count applies the same project, kind, and visibility filters as the inbox.",
+        "description": "Requires an active member identity. The count applies the same project, kind and visibility filters as the inbox. Use kind=comment_reply to count unread reply notices.",
         "parameters": [
           { "$ref": "#/components/parameters/NotificationProjectFilter" },
           { "$ref": "#/components/parameters/NotificationKindFilter" }
@@ -1842,8 +1842,9 @@
         "operationId": "updateMemberNotificationPreferences",
         "tags": ["Member Identity"],
         "summary": "Replace the current member's notification preferences",
-        "description": "Mutes later inbox notifications. Earlier ones stay in the inbox. Mentions, space access reviews and questions of agents are always delivered. A muted notification sends no mail either. A mail is sent only while the member can still read the notification, at most 100 a day.",
+        "description": "Mutes apply to future inbox notifications and mail. Comment mentions and replies, space and project access reviews and agent questions bypass project mutes. Including any of these in mutedKinds returns 400 invalid_notification_preferences. A revision mismatch returns 409 stale_notification_preferences.\nEmail defaults to off. With email enabled, an empty email.kinds includes every eligible kind. To receive replies with an explicit list, include comment_reply. Send up to 50 distinct kinds. The server checks the limit before sorting and removing duplicates. The member must still be able to read the notification when mail is sent. The daily limit is 100 messages.",
         "requestBody": {
+          "description": "One JSON object, up to 64 KiB.",
           "required": true,
           "content": {
             "application/json": {
@@ -1868,6 +1869,8 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -1885,8 +1888,9 @@
         "operationId": "markMemberNotificationRead",
         "tags": ["Member Identity"],
         "summary": "Mark one inbox notification as read",
-        "description": "Requires an active member identity in the current tenant and current access\nto the notification's source. Send the mergeCount returned by the inbox.\nA newer merged version stays unread when the supplied version is stale.\nA repeated mark of the same version preserves the original read time.\n",
+        "description": "Requires an active member identity in the current tenant and current access\nto the notification's source. Send the mergeCount returned by the inbox.\nFor comment_reply this is always 1. A missing or inaccessible notice returns 404 member_notification_not_found.\nA newer merged version stays unread when the supplied version is stale.\nA repeated mark of the same version preserves the original read time.\n",
         "requestBody": {
+          "description": "One JSON object, up to 64 KiB. An invalid merge count returns 400 invalid_notification_read_snapshot.",
           "required": true,
           "content": {
             "application/json": {
@@ -1918,6 +1922,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
           "415": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
@@ -1928,8 +1933,9 @@
         "operationId": "markMemberNotificationsRead",
         "tags": ["Member Identity"],
         "summary": "Mark received versions of inbox notifications as read",
-        "description": "Requires an active member identity. Supply each notification ID once,\nwith the mergeCount returned by the inbox. Only visible notifications\nwhose current version matches the supplied version are marked. Supply\nprojectId to restrict the operation to that project's notifications.\n",
+        "description": "Requires an active member identity. Supply each notification ID once,\nwith the mergeCount returned by the inbox. A duplicate ID or invalid merge count returns 400 invalid_notification_read_snapshot.\nOnly visible notifications whose current version matches the supplied version are marked, including replies with mergeCount 1.\nSupply projectId to restrict the operation to that project's notifications.\n",
         "requestBody": {
+          "description": "One JSON object, up to 64 KiB.",
           "required": true,
           "content": {
             "application/json": {
@@ -1987,6 +1993,7 @@
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
           "415": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
@@ -3256,10 +3263,22 @@
         "operationId": "listRecordComments",
         "tags": ["Records"],
         "summary": "List comments on a visible work item",
-        "description": "Project members can read comments on a visible active or archived work item. The list excludes deleted comments and orders entries by creation time and ID, newest first. Use a cursor from the same work item and caller.",
+        "description": "Project members can read comments on a visible work item, including an archived one. The default list mixes roots and replies, newest first by creation time and ID. Use topLevel=true for roots only or parentId for one root's live replies, oldest first. Both the flat and roots-only lists show a redacted placeholder for a deleted root while it has live replies.\nA malformed parentId or combining it with topLevel=true returns 400 invalid_comment_parent. Use lowercase true or false for topLevel. Repeated list parameters, an invalid boolean or a cursor over 512 bytes return 400 invalid_query. A limit outside 1 to 100 returns 400 invalid_limit. Reuse nextCursor only for the same caller, item and filter, including the parent and sort direction. An empty cursor starts the first page. A malformed or mismatched nonempty cursor returns 400 invalid_cursor.",
         "parameters": [
           { "$ref": "#/components/parameters/RecordPageLimit" },
-          { "$ref": "#/components/parameters/RecordPageCursor" }
+          { "$ref": "#/components/parameters/RecordPageCursor" },
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/RecordCommentId" },
+            "description": "List only this root's live replies, oldest first. A valid ID with no matching replies returns an empty page."
+          },
+          {
+            "name": "topLevel",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false },
+            "description": "Set to true for roots only, newest first. With parentId, omit this parameter or set it to false."
+          }
         ],
         "responses": {
           "200": {
@@ -3280,9 +3299,10 @@
       "post": {
         "operationId": "createRecordComment",
         "tags": ["Records"],
-        "summary": "Add a comment to an active work item",
-        "description": "Project editors and administrators can comment on visible active work items.\nMention recipients must be active project members. Each recipient with current\nwork item read access is notified once. A human's structured mention of a configured\nagent requests a consult run. If the agent cannot read the work item, the mention\nstays, grants no access, sends no notification and the run fails with trigger_denied.\nOther ineligible recipients and malformed lists reject the entire creation.\nCreating a comment leaves the work item revision unchanged. An archived\nwork item returns record_archived (409).\n",
+        "summary": "Add a comment or reply to a work item",
+        "description": "Project editors and administrators can comment on visible work items, including frozen and terminated items. The work item revision stays unchanged. Omit parentCommentId for a root. A reply requires a live root on this item in the same project and tenant. A malformed parent ID or a parent that is missing, deleted, itself a reply or outside this item returns 400 invalid_comment_parent.\nA reply can notify the root author and authors of live replies who still have access, excluding the sender. An explicit mention takes priority over a reply notice, which takes priority over a follow notice. Only an explicit mention by a human can request an agent consultation. If the configured agent cannot read the item, the mention stays, grants no access, sends no notice and the run fails with trigger_denied.\nText is required even with files. Invalid text, mentions or file IDs return 400 invalid_record_comment_body, invalid_record_comment_mentions or invalid_record_comment_files. The server claims uploads in the same transaction. An upload already committed by the caller in this project returns 409 upload_consumed. Other unavailable uploads, including retired ones, return 400 invalid_attachment_reference. A malformed or repeated retry key returns 400 invalid_idempotency_key. A matching retry reads the current comment. Reusing the key with different content returns 409 idempotency_conflict. Archived items and unpublished projects return 409 record_archived and 409 project_unpublished respectively.",
         "requestBody": {
+          "description": "Send one UTF-8 JSON object. A wrong shape or null, duplicate or unknown properties return 400 invalid_json. Bodies over 128 KiB return 413 body_too_large. A missing or unsupported Content-Type returns 415 unsupported_media_type.",
           "required": true,
           "content": {
             "application/json": {
@@ -3297,7 +3317,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": { "$ref": "#/components/schemas/Id" },
-            "description": "Retry the same comment body and mention set on the same work item under the current permissions. Each work item has a separate key scope."
+            "description": "Retry key scoped to the caller, project and work item. Reuse it with the same trimmed body, mention set, parent and ordered file IDs. Retries check current permissions."
           }
         ],
         "responses": {
@@ -3335,8 +3355,9 @@
         "operationId": "updateRecordComment",
         "tags": ["Records"],
         "summary": "Edit an authored comment",
-        "description": "The author needs current project write access and visibility of the active\nwork item. Use the current comment revision. A revision mismatch returns\nstale_revision (409). The same eligibility and notification rules as creation\napply to the supplied list. Only newly added mentions, including members added\nback after removal, can trigger notifications or new consult runs. Removing a\nmention cancels active runs from that mention. Omit the list to keep existing mentions.\nThe work item revision stays unchanged.\n",
+        "description": "Only the author with current project write access can edit a comment on a visible item. Another member with write access receives 403 record_comment_forbidden. Send the body and current comment revision. A missing or nonpositive revision returns 400 invalid_revision. The parent cannot change. Supplying parentCommentId returns 400 invalid_json.\nOmit mentionMemberIds or fileIds to keep that list. An array replaces the list and an empty array clears it. New mentions follow the creation rules. Removing a mention cancels its active consultations. Adding it back can start a new consultation. Editing a reply cannot send a second notice for that reply to the same recipient.\nRetained files can be reordered. New uploads follow the creation rules, including 400 invalid_record_comment_files, 400 invalid_attachment_reference and 409 upload_consumed. Changing the trimmed text, mention set or ordered file list increments only the comment revision. A no-op preserves it. Other conflicts return 409 stale_revision, record_archived or project_unpublished.",
         "requestBody": {
+          "description": "Send one UTF-8 JSON object. A wrong shape or null, duplicate or unknown properties return 400 invalid_json. Bodies over 128 KiB return 413 body_too_large. A missing or unsupported Content-Type returns 415 unsupported_media_type.",
           "required": true,
           "content": {
             "application/json": {
@@ -3364,13 +3385,102 @@
           "415": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
+      },
+      "delete": {
+        "operationId": "deleteRecordComment",
+        "tags": ["Records"],
+        "summary": "Delete a work item comment",
+        "description": "The author with current project write access or a project administrator can delete the comment on a visible work item. Other editors receive 403 record_comment_forbidden. Supply only the current positive revision in the query. An invalid query returns 400 invalid_revision and a body returns 400 unexpected_request_body. Conflicts return 409 stale_revision, record_archived or project_unpublished.\nDeletion releases files, removes reactions and cancels active consultations from mentions on this comment. The work item revision stays unchanged. A deleted reply disappears immediately. A deleted root is closed to new replies and appears only as a list placeholder until its last live reply disappears.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Revision" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": { "description": "The comment was deleted." },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/comments/{commentId}/reactions/{key}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        {
+          "name": "commentId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/RecordCommentId" },
+          "required": true
+        },
+        {
+          "name": "key",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/RecordCommentReactionKey" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "addRecordCommentReaction",
+        "tags": ["Records"],
+        "summary": "Add a reaction to a comment",
+        "description": "Requires the same member credentials, project write access and item visibility as creating a comment. The caller can add each key once to a live root or reply. Repeating the request succeeds without adding another reaction. Other keys and members are unaffected. Reactions leave revisions and timestamps unchanged and create no history, notifications or webhooks.\nSupply the case-sensitive key in the path. Send no body, query or revision. The server ignores Idempotency-Key. Malformed path segments return 400 invalid_path. After path validation, an invalid comment UUID returns 400 invalid_identifier and an unsupported key returns 400 invalid_comment_reaction. Query parameters return 400 invalid_query and a body returns 400 unexpected_request_body.\nViewers receive 403 project_read_only. An unavailable project, item or comment returns 404 project_not_found, record_not_found or record_comment_not_found respectively. Archived items and unpublished projects return 409 record_archived and 409 project_unpublished respectively.",
+        "responses": {
+          "200": {
+            "description": "All reactions on the comment after the addition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCommentReactions"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeRecordCommentReaction",
+        "tags": ["Records"],
+        "summary": "Remove a reaction from a comment",
+        "description": "Requires the same member credentials, project write access and item visibility as creating a comment. Removes only the caller's chosen key on a live root or reply. If absent, the request still succeeds. Reactions leave revisions and timestamps unchanged and create no history, notifications or webhooks.\nSupply the case-sensitive key in the path. Send no body, query or revision. The server ignores Idempotency-Key. Malformed path segments return 400 invalid_path. After path validation, an invalid comment UUID returns 400 invalid_identifier and an unsupported key returns 400 invalid_comment_reaction. Query parameters return 400 invalid_query and a body returns 400 unexpected_request_body.\nViewers receive 403 project_read_only. An unavailable project, item or comment returns 404 project_not_found, record_not_found or record_comment_not_found respectively. Archived items and unpublished projects return 409 record_archived and 409 project_unpublished respectively.",
+        "responses": {
+          "200": {
+            "description": "All remaining reactions on the comment, with an empty reactions array if none remain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCommentReactions"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
       }
     },
     "/open/v1/my-work": {
       "get": {
         "operationId": "listMyWork",
         "summary": "List work items assigned to the caller across accessible projects",
-        "description": "Includes ordinary work item assignments and records where the caller owns an active node in the current pinned workflow. Work item visibility still applies and each work item appears once.",
+        "description": "Includes ordinary assignments and active nodes the caller handles in the pinned workflow. Each visible work item appears once with its matching reasons. State and date filters apply to the same reason. The earliest matching due date determines the item's date, its position in due date order and its bucket in dueDates. The first page includes summary counts for all states before applying handlingStates. Repeat a list parameter for each value. Use a cursor only for the same member, tenant, filters and sort order.",
         "parameters": [
           {
             "name": "limit",
@@ -3403,6 +3513,69 @@
             "in": "query",
             "schema": { "type": "boolean", "default": false },
             "description": "Include work items whose status has the category done."
+          },
+          {
+            "name": "handlingStates",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "waiting_for_me",
+                  "waiting_for_others",
+                  "pending_execution",
+                  "frozen",
+                  "in_progress"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true
+            },
+            "explode": true,
+            "description": "Keep reasons in any of these states.",
+            "style": "form"
+          },
+          {
+            "name": "projectIds",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            },
+            "explode": true,
+            "description": "Only work items in these accessible projects.",
+            "style": "form"
+          },
+          {
+            "name": "dueDateFrom",
+            "in": "query",
+            "schema": { "type": "string", "format": "date" },
+            "description": "Keep reasons due on or after this date. Excludes undated reasons."
+          },
+          {
+            "name": "dueDateTo",
+            "in": "query",
+            "schema": { "type": "string", "format": "date" },
+            "description": "Keep reasons due on or before this date. Excludes undated reasons."
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            },
+            "explode": true,
+            "description": "Only work items of these types in each project.",
+            "style": "form"
           }
         ],
         "responses": {
@@ -12292,7 +12465,7 @@
           "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 },
           "unreadCount": { "type": "integer", "format": "int64", "minimum": 0 }
         },
-        "description": "An unread work item notification can absorb another event for the same\nrecipient, work item, node, and source within ten minutes of its most\nrecent event. latestAt tracks the most recent event and mergeCount starts\nat one. Comment mentions have separate notifications.\n",
+        "description": "An unread work item notification can absorb another event for the same\nrecipient, work item, node, and source within ten minutes of its most\nrecent event. latestAt tracks the most recent event and mergeCount starts\nat one. Comment mentions and replies have separate notifications.\n",
         "additionalProperties": false
       },
       "MemberNotification": {
@@ -12314,16 +12487,21 @@
           {
             "$ref": "#/components/schemas/MemberWorkItemNodeAssignedNotification"
           },
-          { "$ref": "#/components/schemas/MemberWorkItemDueNotification" }
+          { "$ref": "#/components/schemas/MemberWorkItemDueNotification" },
+          { "$ref": "#/components/schemas/MemberCommentReplyNotification" },
+          { "$ref": "#/components/schemas/MemberProjectAccessNotification" }
         ],
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
             "space_access_review": "#/components/schemas/MemberSpaceAccessNotification",
             "space_access_result": "#/components/schemas/MemberSpaceAccessNotification",
+            "project_access_review": "#/components/schemas/MemberProjectAccessNotification",
+            "project_access_result": "#/components/schemas/MemberProjectAccessNotification",
             "automation_work_item": "#/components/schemas/MemberAutomationWorkItemNotification",
             "followed_work_item": "#/components/schemas/MemberFollowedWorkItemNotification",
             "comment_mention": "#/components/schemas/MemberCommentMentionNotification",
+            "comment_reply": "#/components/schemas/MemberCommentReplyNotification",
             "review_issue": "#/components/schemas/MemberReviewIssueNotification",
             "metric_digest": "#/components/schemas/MemberMetricDigestNotification",
             "record_import_completed": "#/components/schemas/MemberRecordImportNotification",
@@ -12689,7 +12867,17 @@
           "totalRows": { "type": "integer", "minimum": 0 },
           "createdRows": { "type": "integer", "minimum": 0 },
           "failedRows": { "type": "integer", "minimum": 0 },
-          "skippedRows": { "type": "integer", "minimum": 0 }
+          "skippedRows": { "type": "integer", "minimum": 0 },
+          "updatedRows": {
+            "type": "integer",
+            "description": "Present for an import that updates items.",
+            "minimum": 0
+          },
+          "unchangedRows": {
+            "type": "integer",
+            "description": "Present for an import that updates items.",
+            "minimum": 0
+          }
         },
         "additionalProperties": false
       },
@@ -13152,6 +13340,103 @@
           { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
         ]
       },
+      "MemberCommentReplyNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "recordId",
+          "eventType",
+          "content",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": { "type": "string", "const": "comment_reply" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "eventType": {
+            "type": "string",
+            "const": "work_item.comment_created"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContent",
+            "description": "The link targets the reply on an active work item and the item itself when archived.",
+            "required": ["workItem", "link"],
+            "properties": {
+              "actions": false,
+              "node": false,
+              "link": {
+                "properties": {
+                  "nodeId": false,
+                  "nodeAttempt": false,
+                  "recycleBin": false
+                },
+                "if": { "not": { "required": ["archived"] } },
+                "then": { "required": ["commentId"] }
+              }
+            }
+          },
+          "actionable": { "type": "boolean", "const": false },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor"
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "One notice per recipient and reply. createdAt and latestAt both use the creation event time. The notice is hidden if the reply or work item is deleted or the recipient loses access.",
+        "additionalProperties": false
+      },
+      "MemberProjectAccessNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "projectId",
+          "requestId",
+          "status",
+          "actionable",
+          "createdAt",
+          "latestAt",
+          "mergeCount"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "kind": {
+            "type": "string",
+            "enum": ["project_access_review", "project_access_result"]
+          },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "requestId": { "$ref": "#/components/schemas/Id" },
+          "status": {
+            "$ref": "#/components/schemas/ProjectAccessRequestStatus"
+          },
+          "actionable": {
+            "type": "boolean",
+            "description": "Whether the caller may still decide the pending request."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "latestAt": { "type": "string", "format": "date-time" },
+          "mergeCount": { "type": "integer", "const": 1 },
+          "triggerActor": {
+            "$ref": "#/components/schemas/MemberNotificationActor",
+            "description": "The applicant, visible only on review notifications."
+          },
+          "readAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "ProjectAccessRequestStatus": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected", "withdrawn", "closed"],
+        "description": "A pending request closes without a decision if the applicant joins another way or the project becomes inactive."
+      },
       "MemberNotificationPreferences": {
         "type": "object",
         "required": ["revision", "mutedKinds", "mutedProjectIds", "email"],
@@ -13193,7 +13478,8 @@
           "agent_failed",
           "work_item_assigned",
           "work_item_node_assigned",
-          "work_item_due"
+          "work_item_due",
+          "project_access_result"
         ]
       },
       "EmailNotificationPreferences": {
@@ -13243,7 +13529,10 @@
           "agent_failed",
           "work_item_assigned",
           "work_item_node_assigned",
-          "work_item_due"
+          "work_item_due",
+          "comment_reply",
+          "project_access_review",
+          "project_access_result"
         ]
       },
       "UpdateMemberNotificationPreferences": {
@@ -14306,12 +14595,17 @@
           "revision",
           "createdAt",
           "updatedAt",
-          "mentionMemberIds"
+          "mentionMemberIds",
+          "files",
+          "reactions"
         ],
         "properties": {
           "id": { "$ref": "#/components/schemas/RecordCommentId" },
           "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "body": { "$ref": "#/components/schemas/RecordCommentBody" },
+          "body": {
+            "type": "string",
+            "description": "Markdown source. Only a deleted root has an empty body."
+          },
           "authorMemberId": { "$ref": "#/components/schemas/Id" },
           "revision": { "$ref": "#/components/schemas/Revision" },
           "createdAt": { "type": "string", "format": "date-time" },
@@ -14319,19 +14613,137 @@
           "mentionMemberIds": {
             "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
             "description": "Current mention member identifiers in ascending order. An empty list represents zero mentions."
+          },
+          "parentCommentId": {
+            "$ref": "#/components/schemas/RecordCommentId",
+            "description": "Root comment ID, present only on replies."
+          },
+          "replyCount": {
+            "type": "integer",
+            "description": "Number of live direct replies. Every root includes this count, even when it is zero.",
+            "minimum": 0
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Present only in lists for a deleted root with live replies. The author is omitted and the body, mentions, files and reactions are empty.",
+            "const": true
+          },
+          "files": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordCommentFile" },
+            "description": "Files in binding order. Field values and listRecordAttachments exclude comment files.",
+            "maxItems": 10
+          },
+          "reactions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordCommentReaction" },
+            "description": "One entry per nonempty key in ascending key order.",
+            "maxItems": 8
           }
-        }
-      },
-      "RecordCommentBody": {
-        "type": "string",
-        "minLength": 1,
-        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. The syntax and the object links are those of a rich_text field value. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. The server does not read mentions from the text, and it notifies only the listed members."
+        },
+        "if": { "required": ["parentCommentId"] },
+        "then": { "properties": { "replyCount": false, "deleted": false } },
+        "else": { "required": ["replyCount"] },
+        "allOf": [
+          {
+            "if": { "required": ["deleted"] },
+            "then": {
+              "properties": {
+                "body": { "const": "" },
+                "authorMemberId": false,
+                "replyCount": { "minimum": 1 },
+                "mentionMemberIds": { "maxItems": 0 },
+                "files": { "maxItems": 0 },
+                "reactions": { "maxItems": 0 }
+              }
+            },
+            "else": {
+              "properties": {
+                "body": { "$ref": "#/components/schemas/RecordCommentBody" }
+              }
+            }
+          }
+        ]
       },
       "RecordCommentMentionMemberIds": {
         "type": "array",
         "items": { "$ref": "#/components/schemas/Id" },
         "maxItems": 20,
         "uniqueItems": true
+      },
+      "RecordCommentFile": {
+        "type": "object",
+        "required": ["id", "name", "size", "contentType"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/FileUploadId",
+            "description": "Use this upload ID as attachmentId in getWorkItemAttachmentDownload."
+          },
+          "name": {
+            "type": "string",
+            "description": "Original single-component file name, 1 to 255 UTF-8 bytes. Uploads reject surrounding whitespace, control characters and dot segments.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size in bytes. Upload limits default to 20 GiB per file and 100 GiB per project. Multipart uploads cannot exceed 10000 GiB.",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 10737418240000
+          },
+          "contentType": {
+            "type": "string",
+            "description": "Media type inferred from the file extension, or application/octet-stream. The server does not verify the content type."
+          }
+        }
+      },
+      "FileUploadId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "RecordCommentReaction": {
+        "type": "object",
+        "required": ["key", "count", "reactedByMe", "memberIds"],
+        "properties": {
+          "key": { "$ref": "#/components/schemas/RecordCommentReactionKey" },
+          "count": {
+            "type": "integer",
+            "description": "Total members who reacted with this key, including those outside the preview.",
+            "minimum": 1
+          },
+          "reactedByMe": {
+            "type": "boolean",
+            "description": "Whether the caller reacted with this key, even if absent from memberIds."
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "First 20 members in ascending order of reaction time, then member ID.",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        }
+      },
+      "RecordCommentReactionKey": {
+        "type": "string",
+        "enum": [
+          "thumbs_up",
+          "thumbs_down",
+          "heart",
+          "laugh",
+          "celebrate",
+          "confused",
+          "eyes",
+          "rocket"
+        ]
+      },
+      "RecordCommentBody": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace, required even with files. Internal line breaks and tabs are retained. The NUL character is disallowed. The syntax and the object links are those of a rich_text field value. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. Only the list determines explicit mentions. Thread participants and followers may also receive notifications."
       },
       "CreateRecordCommentInput": {
         "type": "object",
@@ -14341,9 +14753,23 @@
           "mentionMemberIds": {
             "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
             "description": "Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions."
+          },
+          "parentCommentId": {
+            "$ref": "#/components/schemas/RecordCommentId",
+            "description": "Omit to start a thread. To reply, supply the ID of a live top-level comment on this work item."
+          },
+          "fileIds": {
+            "$ref": "#/components/schemas/RecordCommentFileIds",
+            "description": "Claim the caller's unused, verified, unexpired uploads in this project in the supplied order. Omit or send an empty array for no files."
           }
         },
         "additionalProperties": false
+      },
+      "RecordCommentFileIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/FileUploadId" },
+        "maxItems": 10,
+        "uniqueItems": true
       },
       "UpdateRecordCommentInput": {
         "type": "object",
@@ -14354,9 +14780,25 @@
           "mentionMemberIds": {
             "$ref": "#/components/schemas/RecordCommentMentionMemberIds",
             "description": "Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation."
+          },
+          "fileIds": {
+            "$ref": "#/components/schemas/RecordCommentFileIds",
+            "description": "Omit to keep the files. An array replaces them in order, and an empty array removes them all. Retained files can change position without a new claim. New uploads must meet the same requirements as on creation."
           }
         },
         "additionalProperties": false
+      },
+      "RecordCommentReactions": {
+        "type": "object",
+        "required": ["reactions"],
+        "properties": {
+          "reactions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordCommentReaction" },
+            "description": "One entry per nonempty key in ascending key order after the change. Empty if no reactions remain.",
+            "maxItems": 8
+          }
+        }
       },
       "MyWorkPage": {
         "type": "object",
@@ -14424,6 +14866,17 @@
                         "type": "string",
                         "description": "Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.",
                         "format": "date"
+                      },
+                      "handlingState": {
+                        "type": "string",
+                        "enum": [
+                          "waiting_for_me",
+                          "waiting_for_others",
+                          "pending_execution",
+                          "frozen",
+                          "in_progress"
+                        ],
+                        "description": "waiting_for_me means the node needs the caller's confirmation. waiting_for_others means the caller's submission awaits other confirmations. pending_execution means the caller's submission awaits execution. frozen takes precedence for all reasons. in_progress denotes an ordinary assignment. Node commands still check permissions and prerequisites."
                       }
                     },
                     "additionalProperties": false
@@ -14451,6 +14904,25 @@
               "additionalProperties": false
             },
             "description": "Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items."
+          },
+          "summary": {
+            "type": "object",
+            "required": [
+              "waitingForMe",
+              "waitingForOthers",
+              "pendingExecution",
+              "frozen",
+              "inProgress"
+            ],
+            "properties": {
+              "waitingForMe": { "type": "integer", "minimum": 0 },
+              "waitingForOthers": { "type": "integer", "minimum": 0 },
+              "pendingExecution": { "type": "integer", "minimum": 0 },
+              "frozen": { "type": "integer", "minimum": 0 },
+              "inProgress": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false,
+            "description": "First page only, in either order. Counts distinct work items per state across all pages using every filter except handlingStates. An item with different reasons can count in multiple states."
           }
         }
       },
@@ -14579,6 +15051,14 @@
           "sprintId": {
             "$ref": "#/components/schemas/WorkItemId",
             "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          },
+          "movedFrom": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The original in another project that this item was moved from. Present in item details when the caller can read it."
+          },
+          "movedTo": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The item in another project that continues this one. Present in item details when the caller can read it."
           }
         }
       },
@@ -14666,6 +15146,17 @@
           },
           "note": { "type": "string", "maxLength": 1000 }
         }
+      },
+      "RecordMoveReference": {
+        "type": "object",
+        "required": ["projectId", "recordId", "title"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": { "type": "string" },
+          "title": { "type": "string" }
+        },
+        "readOnly": true
       },
       "Workspace": {
         "type": "object",
@@ -15487,6 +15978,14 @@
           "sprintId": {
             "$ref": "#/components/schemas/WorkItemId",
             "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          },
+          "movedFrom": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The original in another project that this item was moved from. Present in item details when the caller can read it."
+          },
+          "movedTo": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The item in another project that continues this one. Present in item details when the caller can read it."
           }
         }
       },
@@ -15612,7 +16111,7 @@
       },
       "CreateRecord": {
         "type": "object",
-        "required": ["typeId", "title"],
+        "required": ["typeId"],
         "properties": {
           "typeId": { "$ref": "#/components/schemas/Id" },
           "businessLineId": {
@@ -15633,7 +16132,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Leading and trailing whitespace is trimmed.",
+            "description": "Leading and trailing whitespace is trimmed. Can be omitted when presetId gives one.",
             "minLength": 1,
             "maxLength": 200
           },
@@ -15706,9 +16205,14 @@
             "items": { "$ref": "#/components/schemas/Id" },
             "description": "Project members assigned to the work item.",
             "maxItems": 50
+          },
+          "presetId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Start from this preset of the same type. Values in the request win, then those of the preset, then the defaults. Values that are no longer valid or that the caller may not write are left out. For members only."
           }
         },
         "additionalProperties": false,
+        "anyOf": [{ "required": ["title"] }, { "required": ["presetId"] }],
         "dependentRequired": {
           "ownerNodeId": ["ownerId"],
           "crossSpaceRelatedView": ["expectedConfigRevision"]
@@ -16768,7 +17272,10 @@
             "agent_failed",
             "work_item_assigned",
             "work_item_node_assigned",
-            "work_item_due"
+            "work_item_due",
+            "comment_reply",
+            "project_access_review",
+            "project_access_result"
           ]
         },
         "description": "Scope notifications to one kind."

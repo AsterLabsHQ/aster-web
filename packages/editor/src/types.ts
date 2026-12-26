@@ -102,9 +102,9 @@ export type CommentComposerProps = {
   // At most once in 300 ms, and always before the composer goes away.
   readonly onTextChange: (text: string) => void
   readonly onSend: (message: ComposerMessage) => void
-  // Only while correcting a comment.
+  // While correcting a comment, or answering one.
   readonly onCancel?: (() => void) | undefined
-  // The comment as it was sent, when `text` is a draft of its correction.
+  // What the server has, when `text` is a draft. Sending the same text again only cancels.
   readonly sent?: string | undefined
   // Moves the focus to the end of the text, once. Another object asks again.
   readonly focusRequest?: object | undefined

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { member } from './session'
+import { serveTalk, type SavedComment } from './talk'
 
 export const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
 export const recordPath = '/s/design/p/apollo/r/' + recordId
@@ -144,7 +145,7 @@ export const recordForm = {
     }),
   ],
 }
-const comment = {
+const comment: SavedComment = {
   id: '6f1c2a34-0b5d-4c8e-9a71-2d3e4f5a6b7c',
   recordId,
   body: 'Finance needs **every** column.',
@@ -153,6 +154,9 @@ const comment = {
   createdAt: '2026-12-01T09:30:00Z',
   updatedAt: '2026-12-01T09:30:00Z',
   mentionMemberIds: [],
+  replyCount: 0,
+  files: [],
+  reactions: [],
 }
 export const comments = [comment]
 const oldest = {
@@ -230,6 +234,7 @@ export async function serveRecord(page: Page) {
   const state = {
     record: initial,
     comments: structuredClone(comments),
+    replies: [] as SavedComment[],
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
     // The next changes wait for it.
@@ -319,58 +324,7 @@ export async function serveRecord(page: Page) {
         : { items: history, nextCursor: 'older' },
     }),
   )
-  await page.route(base + '/comments*', async (route) => {
-    if (route.request().method() === 'GET') {
-      const older = new URL(route.request().url()).searchParams.has('cursor')
-      if (older) state.older += 1
-      await route.fulfill(
-        state.unread
-          ? { status: 503 }
-          : {
-              json: older
-                ? { items: [oldest] }
-                : { items: state.comments, nextCursor: 'older' },
-            },
-      )
-      return
-    }
-    state.keys.push(route.request().headers()['idempotency-key'])
-    if (await refused(route)) return
-    const { body } = route.request().postDataJSON() as { body: string }
-    const added = {
-      ...comment,
-      id: '7a2d3b45-1c6e-4d9f-8b82-3e4f5a6b7c8d',
-      body,
-      authorMemberId: member.memberId,
-      createdAt: '2026-12-03T09:00:00Z',
-      updatedAt: '2026-12-03T09:00:00Z',
-    }
-    state.comments.unshift(added)
-    await route.fulfill({ status: 201, json: added })
-  })
-  await page.route(base + '/comments/*', async (route) => {
-    const { body, revision: seen } = route.request().postDataJSON() as {
-      body: string
-      revision: number
-    }
-    state.corrections += 1
-    await state.hold
-    if (await refused(route)) return
-    const found = state.comments.find(({ id }) =>
-      route.request().url().endsWith(id),
-    )
-    if (!found || found.revision !== seen) {
-      await route.fulfill({
-        status: 409,
-        json: { code: 'stale_revision', message: '' },
-      })
-      return
-    }
-    found.body = body
-    found.revision += 1
-    found.updatedAt = '2026-12-03T10:00:00Z'
-    await route.fulfill({ json: found })
-  })
+  await serveTalk(page, base, state, { first: comment, oldest, refused })
   return {
     state,
     // The next changes wait until the answer comes.

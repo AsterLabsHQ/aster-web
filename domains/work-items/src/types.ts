@@ -4,6 +4,7 @@ import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
 import type {
   ActivityComment,
+  CommentReaction,
   ActivityChange,
   ActivityGroup,
   ActivityFeed,
@@ -226,6 +227,15 @@ export type WorkItemComment = {
   readonly time: { readonly text: string; readonly full: string }
   // The server does not have it yet, or refused it.
   readonly delivery?: ActivityComment['delivery']
+  // Nothing is left of it but its replies.
+  readonly deleted?: boolean
+  // The comment that it answers.
+  readonly parent?: string | undefined
+  readonly replies?: number
+  // All that a person can choose. Nobody chose one with a count of 0.
+  readonly reactions?: readonly (Omit<CommentReaction, 'count'> & {
+    readonly count: number
+  })[]
 }
 
 export type WorkItemDetail = {

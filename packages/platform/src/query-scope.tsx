@@ -158,7 +158,19 @@ export function useForget() {
 
 type Page = { readonly nextCursor?: string }
 
-// A list that the server gives in pages, the newest first.
+// The pages that the session keeps of any list, also of one that is not on the screen.
+export function useKeptPages() {
+  const { client, key } = useScope()
+  return <Value extends Page>({
+    kind,
+    name,
+  }: Pick<Reading<Value>, 'kind' | 'name'>) => {
+    const { get, change } = keptPages<Value>(client, key(kind, ...name))
+    return { get, change }
+  }
+}
+
+// A list that the server gives in pages.
 export function usePages<Value extends Page>({
   kind,
   name,

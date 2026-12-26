@@ -535,7 +535,11 @@ export function classes(
     )
       return true
     if (!basePart(part, 'Toolbar', 'Button')) return false
-    if (file === 'packages/ui/src/controls.tsx') return hint
+    if (
+      file === 'packages/ui/src/controls.tsx' ||
+      file === 'packages/ui/src/comment-thread.tsx'
+    )
+      return hint
     return (
       file === 'packages/ui/src/icon-button.tsx' &&
       (hint || basePart(receiver, 'Menu', 'Trigger'))

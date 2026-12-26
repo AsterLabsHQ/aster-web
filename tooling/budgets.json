@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 172,
+      "jsKiB": 174,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -97,9 +97,11 @@
     },
     "../../domains/work-items/src/feed-view.tsx": {
       "parent": "src/record.tsx",
-      "jsKiB": 13,
+      "jsKiB": 20,
       "owners": ["domains/work-items"],
-      "entries": {}
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
     },
     "src/links.tsx": {
       "parent": "src/record.tsx",
@@ -118,7 +120,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 94,
+      "jsKiB": 95,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -353,7 +355,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 169,
+      "jsKiB": 170,
       "owners": [
         "domains/work-items",
         "packages/editor",

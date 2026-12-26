@@ -1,13 +1,21 @@
 import type { ComposerLabels } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
 
-export function useComposerLabels(correcting: boolean): ComposerLabels {
+// A new comment, a change of a text, or an answer to a comment.
+export function useComposerLabels(
+  correcting: boolean,
+  answers = false,
+): ComposerLabels {
   const t = useMessages()
   return {
-    text: correcting ? t('composerCorrection') : t('composerText'),
-    placeholder: t('composerPlaceholder'),
+    text: answers
+      ? t('commentReply')
+      : correcting
+        ? t('composerCorrection')
+        : t('composerText'),
+    placeholder: answers ? t('commentReplyHint') : t('composerPlaceholder'),
     send: t('composerSend'),
-    save: t('composerSave'),
+    save: answers ? t('commentReply') : t('composerSave'),
     cancel: t('composerCancel'),
     loading: t('composerLoading'),
     failed: t('composerFailed'),

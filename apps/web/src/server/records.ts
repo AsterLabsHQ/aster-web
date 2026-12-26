@@ -215,13 +215,14 @@ export function openRecords(server: Server): ItemApi {
     },
     listHistory: (place, cursor, signal) =>
       guard(api.listHistory(place, cursor, signal)),
-    listComments: (place, cursor, signal) =>
-      guard(api.listComments(place, cursor, signal)),
-    addComment: (place, key, { text, mentions }) =>
+    listComments: (place, parent, cursor, signal) =>
+      guard(api.listComments(place, parent, cursor, signal)),
+    addComment: (place, key, { text, mentions }, parent) =>
       settled(
         api.addComment(place, key, {
           body: text,
           mentionMemberIds: [...mentions],
+          ...(parent !== undefined && { parentCommentId: parent }),
         }),
       ),
     correctComment: (place, { id, revision }, { text, mentions }) =>
@@ -231,5 +232,11 @@ export function openRecords(server: Server): ItemApi {
           { body: text, mentionMemberIds: [...mentions], revision },
         ),
       ),
+    deleteComment: (place, { id, revision }) =>
+      settled(api.deleteComment({ ...place, commentId: id }, revision)),
+    react: (place, commentId, key, on) => {
+      const target = { ...place, commentId, key }
+      return settled(on ? api.addReaction(target) : api.removeReaction(target))
+    },
   }
 }
