@@ -98,6 +98,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `Board` (`@aster/board`) and board parts                       | [Reading, selecting and moving cards](board.md)                                                | done   |
 | `Calendar` (`@aster/calendar`) and calendar parts              | [Items on the days of a month or a week](calendar.md)                                          | done   |
 | `CommentThread`, `ReplyList`, `ReactionList`, `ReactionPicker` | [Replies and reactions](activity.md#reactions-and-replies) of a comment                        | done   |
+| `FileList`, `FileSection`, `FileField`                         | [Files](work-items.md#files) with their size, progress and failure, in an item and in a form   | done   |
+| `FileButton`, `FileDrop`                                       | Take files from the chooser and from a drop                                                    | done   |
 | `ActivityFeed`                                                 | [Activity of a work item](activity.md) with comments, changes and groups                       | done   |
 | `MarkdownText`                                                 | [Markdown text](markdown.md) of a comment, with mentions, tables and code                      | done   |
 | `CommentComposer` (`@aster/editor`)                            | [Writes and corrects a comment](editor.md), with formats, links and mentions                   | done   |

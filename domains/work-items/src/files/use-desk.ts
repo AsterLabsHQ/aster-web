@@ -14,6 +14,9 @@ import type { FileReason, FilesApi, RecordFile } from './api'
 import { fileIcon } from './looks'
 import { useFileWords } from './words'
 
+// Trying the same file again changes nothing.
+const final: ReadonlySet<FileReason> = new Set(['tooLarge', 'name'])
+
 export type FileDesk = Uploads<FileReason>
 
 // Where the files of one item go out. They stop when the person leaves the item.
@@ -85,7 +88,7 @@ export function useCollected(
       progress: state.phase === 'sending' ? state.sent / file.size : undefined,
       failed: state.phase === 'failed',
       actions: [
-        ...(state.phase === 'failed'
+        ...(state.phase === 'failed' && !final.has(state.reason)
           ? [
               {
                 icon: 'RefreshCw' as const,

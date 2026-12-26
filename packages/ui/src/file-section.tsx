@@ -89,13 +89,15 @@ export function FileField({
           label={adding.drop}
           onDrop={busy || adding.disabled === true ? undefined : adding.onAdd}
         >
-          <div className="grid justify-items-start gap-2">
-            <FileButton
-              label={adding.label}
-              disabled={busy || adding.disabled === true}
-              focusRequest={focusRequest}
-              onChoose={adding.onAdd}
-            />
+          <div className="grid gap-2">
+            <div className="flex">
+              <FileButton
+                label={adding.label}
+                disabled={busy || adding.disabled === true}
+                focusRequest={focusRequest}
+                onChoose={adding.onAdd}
+              />
+            </div>
             <Files
               label={label}
               files={files}

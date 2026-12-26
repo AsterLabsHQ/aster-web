@@ -776,5 +776,8 @@
   "gridStart": "开始日期",
   "gridTags": "标签",
   "gridEnd": "截止日期",
-  "formDescription": "描述"
+  "formDescription": "描述",
+  "filesLongName": "第三季度合同-最终修订版（法务已确认）.csv",
+  "filesReadOnly": "不能修改的附件",
+  "filesRequired": "已签合同"
 }

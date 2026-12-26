@@ -336,6 +336,14 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const file = {
+    id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
+    fieldId: 'contracts',
+    fileName: mark('fileList'),
+    sizeBytes: 1200,
+    contentType: 'text/csv',
+    uploadedAt: moment,
+  }
   const comment = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91',
     recordId,
@@ -345,7 +353,9 @@ try {
     createdAt: moment,
     updatedAt: moment,
     mentionMemberIds: [],
-    files: [],
+    files: [
+      { id: file.id, name: file.fileName, size: 1200, contentType: 'text/csv' },
+    ],
     reactions: [
       { key: 'heart', count: 1, reactedByMe: true, memberIds: ['maya'] },
     ],
@@ -961,7 +971,7 @@ try {
       typeId: 'story',
       title: [mark('shellProjects'), mark('modules')].join(' '),
       status: 'open',
-      values: { reviewer: 'maya' },
+      values: { reviewer: 'maya', contracts: [file.id] },
       assigneeIds: [],
       roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
@@ -978,10 +988,10 @@ try {
       followerCount: 1,
       lifecycleActions: ['freeze', 'terminate', 'archive', 'delete'],
       canAssignRoles: true,
-      fields: ['reviewer', 'deputy'].map((id) => ({
+      fields: ['reviewer', 'deputy', 'contracts'].map((id) => ({
         id,
         name: mark('brand'),
-        kind: 'member',
+        kind: id === 'contracts' ? 'attachment' : 'member',
         readOnly: false,
       })),
       detailLayout: {
@@ -990,7 +1000,11 @@ try {
             id: 'plan',
             name: mark('modules'),
             groups: [
-              { id: 'who', name: mark('title'), fieldIds: ['reviewer'] },
+              {
+                id: 'who',
+                name: mark('title'),
+                fieldIds: ['reviewer', 'contracts'],
+              },
             ],
           },
           {
@@ -1012,6 +1026,9 @@ try {
       lifecycleActions: ['unarchive'],
       canAssignRoles: false,
       fields: [],
+    },
+    [recordPath.replace(/records\/.*$/, 'records:attachments')]: {
+      items: [{ recordId, attachments: [file] }],
     },
     [recordPath + '/followers']: {
       items: [{ memberId: 'maya', name: mark('brand'), followedAt: moment }],
@@ -1536,6 +1553,11 @@ try {
     await check('item followers')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('list', { name: mark('brand'), exact: true })
+      .getByRole('listitem')
+      .waitFor()
+    await check('files of an item')
     for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
       await page
         .getByRole('button', { name: mark('itemMore'), exact: true })
