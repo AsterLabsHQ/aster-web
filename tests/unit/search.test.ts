@@ -14,7 +14,7 @@ const shown = (one: ReturnType<typeof found>) =>
   )
 
 it('marks the match in the title as a person wrote it', () => {
-  expect(shown(found('Plan the LAUNCH', 'plan the launch', 9, 15))).toEqual([
+  expect(shown(found('Plan the LAUNCH', 'Plan the LAUNCH', 9, 15))).toEqual([
     'Plan the ',
     '[LAUNCH]',
   ])
@@ -25,34 +25,41 @@ it('marks the match in the title as a person wrote it', () => {
     '页面',
   ])
   // The server cuts a long title.
-  expect(shown(found('One Two Three', 'two three', 0, 3))).toEqual([
+  expect(shown(found('One Two Three', 'Two Three', 0, 3))).toEqual([
     'One ',
     '[Two]',
     ' Three',
   ])
 })
 
-it('finds the letters of a title that the server writes longer or shorter', () => {
-  expect(shown(found('Oﬃce plan', 'office plan', 7, 11))).toEqual([
+it('keeps the original letters and counts a run of spaces once in the excerpt', () => {
+  expect(shown(found('Oﬃce plan', 'Oﬃce plan', 5, 9))).toEqual([
     'Oﬃce ',
     '[plan]',
   ])
-  expect(shown(found('Oﬃce plan', 'office plan', 1, 2))).toEqual([
+  expect(shown(found('Oﬃce plan', 'Oﬃce plan', 1, 2))).toEqual([
     'O',
     '[ﬃ]',
     'ce plan',
   ])
-  // One is shorter and one is longer, so the length alone says nothing.
-  expect(shown(found('Cafe\u0301 plan™', 'caf\u00e9 plantm', 5, 9))).toEqual([
+  expect(shown(found('Cafe\u0301 plan™', 'Cafe\u0301 plan™', 6, 10))).toEqual([
     'Cafe\u0301 ',
     '[plan]',
     '™',
   ])
+  expect(shown(found('🚀  Ship\t  it now', 'Ship it', 5, 7))).toEqual([
+    '🚀  Ship\t  ',
+    '[it]',
+    ' now',
+  ])
+  expect(shown(found('Plan plan', 'plan', 0, 4))).toEqual(['Plan ', '[plan]'])
 })
 
 it('marks nothing when the places cannot be told', () => {
   expect(shown(found('Plan', '', 0, 3))).toEqual(['Plan'])
-  expect(shown(found('Plan', 'plan', 4, 9))).toEqual(['Plan'])
+  expect(shown(found('Plan', 'Plan', 4, 9))).toEqual(['Plan'])
+  expect(shown(found('Plan now', 'Plan', 2, 7))).toEqual(['Plan now'])
+  expect(shown(found('Plan', 'plan', 0, 4))).toEqual(['Plan'])
   expect(shown(found('Renamed', 'the old name', 0, 3))).toEqual(['Renamed'])
 })
 

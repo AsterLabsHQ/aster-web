@@ -20,7 +20,7 @@ export function openWorkload({ token, guard }: Server): WorkloadApi {
           spaceId,
           {
             scope: 'team',
-            memberIds: [...memberIds],
+            ...(memberIds.length > 0 && { memberIds: [...memberIds] }),
             dateRange,
             ...(search !== '' && { search }),
             includeUnscheduled: true,

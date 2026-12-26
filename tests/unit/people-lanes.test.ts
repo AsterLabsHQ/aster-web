@@ -89,9 +89,10 @@ it('puts the work of a person into one lane, over several pages', () => {
       ),
     ],
     [
-      { id: 'liam', name: 'Liam' },
-      { id: 'noor', name: 'Noor' },
+      { id: 'liam', name: 'Liam', kind: 'agent' },
+      { id: 'noor', name: 'Noor', kind: 'human' },
     ],
+    true,
   )
   expect(
     lanes.map(({ id, name, bars, waiting }) => [
@@ -106,6 +107,19 @@ it('puts the work of a person into one lane, over several pages', () => {
     ['noor', 'Noor', [], []],
   ])
   expect(lanes[2]?.summary).toBeUndefined()
+  expect(lanes.map(({ agent }) => agent)).toEqual([false, true, false])
+})
+
+it('keeps agent identities when a filter excludes people without work', () => {
+  const lanes = lanesOf(
+    [page([item('one', planned)], 'maya')],
+    [
+      { id: 'maya', name: 'Maya', kind: 'agent' },
+      { id: 'noor', name: 'Noor', kind: 'human' },
+    ],
+    false,
+  )
+  expect(lanes.map(({ id, agent }) => [id, agent])).toEqual([['maya', true]])
 })
 
 it('gives each project a color of its own while there are enough', () => {

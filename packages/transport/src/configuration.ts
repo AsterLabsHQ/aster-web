@@ -2,6 +2,7 @@ import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   id,
+  moduleIcons,
   positiveRevision,
   read,
   send,
@@ -15,9 +16,7 @@ const entry = {
   id,
   typeId: id,
   name: z.string().check(z.minLength(1), z.maxLength(120)),
-  icon: z.exactOptional(
-    z.enum(['layers', 'list', 'board', 'box', 'bookmark', 'clipboard']),
-  ),
+  icon: z.exactOptional(z.enum(moduleIcons)),
   visibleGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
   defaultViewId: z.exactOptional(id),
 }

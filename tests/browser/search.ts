@@ -32,12 +32,14 @@ const item = (
 const other = (index: number) =>
   '01981f3e-0000-7d3a-9c41-' + index.toString(16).padStart(12, '0')
 const items = [
-  item(recordId, record.title, 'apollo'),
+  {
+    ...item(recordId, record.title, 'apollo'),
+    displayCode: record.displayCode,
+  },
   item(other(1), 'Plan the launch', 'voyager', 'done'),
   item(other(2), 'Weekly numbers', 'voyager'),
 ]
-// What the server keeps besides the titles, in its own spelling.
-const notes = new Map([[other(2), 'the board reads the plan every friday']])
+const notes = new Map([[other(2), 'The board reads the Plan every Friday']])
 const catalog = projects.map(({ id, name, spaceId }) => ({
   id,
   kind: 'project',
@@ -52,25 +54,30 @@ function matched<Found extends { title: string }>(found: Found, match: Match) {
   const { scope, text, highlights } = match
   return { ...found, matchedScopes: [scope], snippet: { text, highlights } }
 }
-function search<Found extends { id: string; title: string }>(
-  all: readonly Found[],
-  query: string,
-) {
+function search<
+  Found extends { id: string; title: string; displayCode?: string },
+>(all: readonly Found[], query: string) {
   const words = query.toLowerCase()
   return all.flatMap((found) => {
+    if (found.displayCode?.toLowerCase().startsWith(words) === true)
+      return [
+        matched(found, { scope: 'title', text: found.title, highlights: [] }),
+      ]
     for (const [scope, text] of [
-      ['title', found.title.toLowerCase()],
+      ['title', found.title],
       ['description', notes.get(found.id) ?? ''],
     ] as const) {
-      const start = text.indexOf(words)
-      if (start >= 0)
+      const at = text.toLowerCase().indexOf(words)
+      if (at >= 0) {
+        const start = Array.from(text.slice(0, at)).length
         return [
           matched(found, {
             scope,
             text,
-            highlights: [{ start, end: start + words.length }],
+            highlights: [{ start, end: start + Array.from(words).length }],
           }),
         ]
+      }
     }
     return []
   })

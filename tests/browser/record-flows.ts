@@ -656,10 +656,12 @@ async function layout(page: Page) {
 
   await page.getByRole('tab', { name: 'Extra' }).click()
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['More'])
+  await expect(button(page, /^Edit Area/)).toContainText('Web')
   await button(page, /^Edit Area/).click()
   await page.getByRole('option', { name: 'App' }).click()
   await settled(page)
   expect(state.record.values.area).toBe('app')
+  await expect(button(page, /^Edit Area/)).toContainText('App')
 }
 
 export const recordFlows = [

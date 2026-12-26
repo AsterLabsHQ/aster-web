@@ -1,14 +1,38 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { member as me, noContent, spaces } from './session'
 
-type Person = { id: string; name: string; role: string }
-const maya: Person = { id: me.memberId, name: me.name, role: 'admin' }
-const liam: Person = { id: 'liam', name: 'Liam Chen', role: 'editor' }
-const noor: Person = { id: 'noor', name: 'Noor Haddad', role: 'viewer' }
+type Person = {
+  id: string
+  name: string
+  role: string
+  kind: 'human' | 'agent'
+  disabled: boolean
+}
+const maya: Person = {
+  id: me.memberId,
+  name: me.name,
+  role: 'admin',
+  kind: 'human',
+  disabled: false,
+}
+const liam: Person = {
+  id: 'liam',
+  name: 'Liam Chen',
+  role: 'editor',
+  kind: 'human',
+  disabled: false,
+}
+const noor: Person = {
+  id: 'noor',
+  name: 'Noor Haddad',
+  role: 'viewer',
+  kind: 'human',
+  disabled: true,
+}
 const others = [
-  { id: 'omar', name: 'Omar Diaz' },
-  { id: 'rosa', name: 'Rosa Lind' },
-]
+  { id: 'omar', name: 'Omar Diaz', kind: 'human' },
+  { id: 'rosa', name: 'Rosa Lind', kind: 'human' },
+] as const
 // WebKit can need longer for the first page of a new browser on a busy machine.
 const firstPage = { timeout: 20_000 }
 
@@ -60,7 +84,8 @@ async function serveMembers(page: Page, place: string, people: Person[]) {
       return
     }
     const known = [...list, ...others].find((one) => one.id === id)
-    const next = { id, name: known?.name ?? id, role }
+    if (!known) throw new Error('Unknown member')
+    const next = { disabled: false, ...known, role }
     list = list.some((one) => one.id === id)
       ? list.map((one) => (one.id === id ? next : one))
       : [...list, next]
@@ -91,6 +116,7 @@ async function manage(page: Page) {
     firstPage,
   )
   await expect(row(page, me.name)).toContainText('You')
+  await expect(row(page, noor.name)).toContainText('Access disabled')
 
   // Two changes at once. Both show at once, and go out one after the other.
   const waiting: (() => void)[] = []
@@ -117,6 +143,7 @@ async function manage(page: Page) {
     await expect(row(page, name)).toContainText(role)
   }
   expect(sent.splice(0)).toEqual(['set liam viewer', 'set noor editor'])
+  await expect(row(page, noor.name)).toContainText('Access disabled')
 
   // Somebody with open work stays, and the row says why.
   refusals.set('remove liam', { status: 409, code: 'member_has_assignments' })

@@ -1,6 +1,13 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
-import { id, recordId, send, type Body, type Registry } from './operations'
+import {
+  displayKind,
+  id,
+  recordId,
+  send,
+  type Body,
+  type Registry,
+} from './operations'
 
 // Minutes as a decimal number.
 const minutes = z.string().check(z.regex(/^\d+(?:\.\d+)?$/))
@@ -24,10 +31,10 @@ const workloadPage = z.object({
       projectName: z.string(),
       recordId,
       recordTitle: z.string(),
-      kind: z.enum(['node', 'work_item', 'subtask']),
+      kind: displayKind,
       nodeId: z.exactOptional(id),
       name: z.string(),
-      scheduleStatus: z.enum(['scheduled', 'incomplete', 'unscheduled']),
+      scheduleStatus: displayKind,
       plannedStartDate: z.exactOptional(z.iso.date()),
       plannedDueDate: z.exactOptional(z.iso.date()),
       estimatedMinutes: z.exactOptional(count),
@@ -58,7 +65,9 @@ const workloadQuery: z.ZodMiniType<
   >
 > = z.strictObject({
   scope: z.literal('team'),
-  memberIds: z.array(id).check(z.minLength(1), z.maxLength(100)),
+  memberIds: z.exactOptional(
+    z.array(id).check(z.minLength(1), z.maxLength(100)),
+  ),
   dateRange: z.strictObject({
     startDate: z.iso.date(),
     endDate: z.iso.date(),

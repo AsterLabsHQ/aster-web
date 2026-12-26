@@ -7,7 +7,7 @@ export type Found = {
   readonly id: string
   readonly spaceId: string
   readonly title: string
-  // A piece of the text that matches, in lower case.
+  // An excerpt in its original spelling, with runs of whitespace collapsed.
   readonly match?: {
     readonly place: 'title' | 'body'
     readonly text: string
@@ -15,6 +15,7 @@ export type Found = {
   }
 }
 export type FoundItem = Found & {
+  readonly displayCode?: string
   readonly projectId: string
   readonly done: boolean
 }

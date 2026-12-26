@@ -1,4 +1,5 @@
 import { useMessages } from '@aster/i18n/web'
+import type { Principal } from '@aster/platform'
 import { reload } from '@aster/platform/browser'
 import {
   AccountMenu,
@@ -36,11 +37,7 @@ async function requestSignOut(
 }
 
 export type AccountProps = {
-  person: {
-    readonly memberId: string
-    readonly name: string
-    readonly tenantAdmin: boolean
-  }
+  person: Principal
   look: Look
   onLookChange: (look: Look) => void
   onChangePassword: Access['changePassword']
@@ -134,6 +131,7 @@ export function Account({
       {password && (
         <password.ChangePasswordDialog
           open={password.open}
+          login={person.login}
           returnFocus={avatar}
           onSubmit={onChangePassword}
           onChanged={confirmPassword}

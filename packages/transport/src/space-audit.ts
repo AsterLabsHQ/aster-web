@@ -1,17 +1,27 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
-import { id, moment, read, type Registry, type Schemas } from './operations'
+import {
+  displayKind,
+  id,
+  moment,
+  read,
+  type Registry,
+  type Schemas,
+} from './operations'
 
-const spaceAuditActor: z.ZodMiniType<Schemas['SpaceAuditActor']> = z.object({
-  kind: z.enum(['member', 'system', 'cross_space']),
+const spaceAuditActor: z.ZodMiniType<
+  Pick<Schemas['SpaceAuditActor'], 'memberId' | 'name'> & { kind: string }
+> = z.object({
+  kind: displayKind,
   memberId: z.exactOptional(id),
   name: z.exactOptional(z.string()),
 })
 const spaceAuditResource: z.ZodMiniType<
-  Pick<Schemas['SpaceAuditResource'], 'type' | 'id'>
+  Pick<Schemas['SpaceAuditResource'], 'type' | 'id' | 'name'>
 > = z.object({
   type: id,
   id,
+  name: z.exactOptional(z.string()),
 })
 const spaceAuditEntryFields = {
   id,
@@ -21,8 +31,9 @@ const spaceAuditEntryFields = {
   resource: z.exactOptional(spaceAuditResource),
 }
 const spaceAuditEntry: z.ZodMiniType<
-  Omit<Schemas['SpaceAuditEntry'], 'resource'> & {
-    resource?: Pick<Schemas['SpaceAuditResource'], 'type' | 'id'>
+  Pick<Schemas['SpaceAuditEntry'], 'id' | 'type' | 'occurredAt'> & {
+    actor: z.output<typeof spaceAuditActor>
+    resource?: z.output<typeof spaceAuditResource>
   }
 > = z.object(spaceAuditEntryFields)
 const spaceAuditPage = z.object({

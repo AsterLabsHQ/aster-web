@@ -34,6 +34,19 @@ export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
 export const fieldPrefix = 'field/'
 
 const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
+// Only colors with matching tag hues can be painted.
+const optionHues: readonly WorkItemStatus['hue'][] = [
+  'gray',
+  'blue',
+  'green',
+  'orange',
+  'purple',
+  'teal',
+  'red',
+  'yellow',
+]
+const hueOf = (color: string | undefined) =>
+  optionHues.find((hue) => hue === color)
 
 // A number without an exponent, digit for digit as the server sent it.
 export function decimalText(value: number) {
@@ -123,10 +136,10 @@ function kindOf(
   value: unknown,
 ): Kind | undefined {
   const { kind } = field
-  const options = (field.options ?? []).map(({ id, label }) => ({
+  const options = (field.options ?? []).map(({ id, label, color }) => ({
     id,
     label,
-    hue: 'gray' as const,
+    hue: hueOf(color) ?? 'gray',
   }))
   switch (kind) {
     case 'text': {
@@ -228,10 +241,10 @@ function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
 }
 
 export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
-  return (workflow?.statuses ?? []).map(({ id, name, category }) => ({
+  return (workflow?.statuses ?? []).map(({ id, name, category, color }) => ({
     id,
     label: name,
-    hue: hues[category],
+    hue: hueOf(color) ?? hues[category],
     done: category === 'done',
   }))
 }

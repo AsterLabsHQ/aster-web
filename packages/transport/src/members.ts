@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
   projectMember,
   projectRole,
@@ -14,9 +15,12 @@ import {
   type Schemas,
 } from './operations'
 
-const candidate: z.ZodMiniType<Schemas['Member']> = z.object({
+const candidate: z.ZodMiniType<
+  Pick<Schemas['Member'], 'id' | 'name'> & { kind?: string }
+> = z.object({
   id,
   name: z.string(),
+  kind: z.exactOptional(displayKind),
 })
 const candidates = z.object({ items: z.array(candidate) })
 const projectRoleChange: z.ZodMiniType<Body<'setProjectMember'>> =

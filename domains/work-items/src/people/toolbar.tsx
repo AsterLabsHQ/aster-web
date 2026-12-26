@@ -113,10 +113,11 @@ export function PeopleToolbar({
 } & Parameters<typeof WaitingMenu>[0]) {
   const t = useMessages()
   const { directory } = usePickerLabels()
-  const people = members.map(({ id, name }) => ({
+  const people = members.map(({ id, name, kind }) => ({
     kind: 'person' as const,
     id,
     label: name,
+    agent: kind === 'agent',
   }))
   const display = t('chartDisplay')
   return (
@@ -127,11 +128,7 @@ export function PeopleToolbar({
           size="sm"
           label={t('timelinePeopleColumn')}
           labelHidden
-          placeholder={
-            members.length > mostPeople
-              ? t('peopleSome', { count: mostPeople, total: members.length })
-              : t('peopleAll')
-          }
+          placeholder={t('peopleAll')}
           items={people}
           labels={directory}
           value={people.filter(({ id }) => filter.people.includes(id))}

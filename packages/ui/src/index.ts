@@ -460,6 +460,7 @@ export {
 } from './text-edit'
 export {
   CredentialField,
+  KnownLogin,
   EntryForm,
   EntryPage,
   type CredentialFieldProps,

@@ -5,8 +5,10 @@ export const member = {
   tenantId: 'north',
   memberId: 'maya',
   name: 'Maya Patel',
+  login: 'maya.patel',
   tenantAdmin: false,
   expiresAt: '2027-01-01T00:00:00Z',
+  renewableUntil: '2027-01-07T00:00:00Z',
   csrfToken: 'token-of-maya',
 }
 // WebKit adds a content type to an empty answer that a test writes itself.
@@ -141,8 +143,10 @@ type CreatedProjectBody = {
 export async function servePlaces(page: Page, role = 'editor') {
   const spaceList = [...spaces]
   const projectList = [...projects]
+  const createdSpaces = new Map<string, (typeof spaces)[number]>()
   const state = {
-    spaces: [] as { name: string; key: string | undefined }[],
+    spaces: [] as { name: string; key: string }[],
+    loseSpaceReply: false,
     projects: [] as { body: CreatedProjectBody; key: string | undefined }[],
     refuse: undefined as { status: number; code: string } | undefined,
   }
@@ -154,7 +158,15 @@ export async function servePlaces(page: Page, role = 'editor') {
     }
     expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
     const { name } = request.postDataJSON() as { name: string }
-    state.spaces.push({ name, key: request.headers()['idempotency-key'] })
+    const key = request.headers()['idempotency-key']
+    if (key === undefined || key === '') throw Error('Missing space key')
+    state.spaces.push({ name, key })
+    const previous = createdSpaces.get(key)
+    if (previous) {
+      expect(previous.name).toBe(name)
+      await route.fulfill({ status: 201, json: previous })
+      return
+    }
     const { refuse } = state
     state.refuse = undefined
     if (refuse) {
@@ -170,6 +182,12 @@ export async function servePlaces(page: Page, role = 'editor') {
       role: 'admin',
     }
     spaceList.push(created)
+    createdSpaces.set(key, created)
+    if (state.loseSpaceReply) {
+      state.loseSpaceReply = false
+      await route.abort('timedout')
+      return
+    }
     await route.fulfill({ status: 201, json: created })
   })
   await page.route('/open/v1/templates', (route) =>

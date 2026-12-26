@@ -30,7 +30,7 @@ export function openSpaces({ token, guard }: Server): SpacesApi {
     listProjects: (signal) => guard(api.listProjects(signal)),
     readWorkspace: (projectId, signal) =>
       orNull(guard(api.readWorkspace(projectId, signal))),
-    createSpace: (name) => settled(api.createSpace({ name })),
+    createSpace: (key, name) => settled(api.createSpace(key, { name })),
     listTemplates: (signal) => guard(api.listProjectTemplates(signal)),
     createProject: (key, project) => settled(api.createProject(key, project)),
     newKey,

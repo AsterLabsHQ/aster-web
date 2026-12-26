@@ -31,7 +31,11 @@ export type RecordField = {
   readonly kind: RecordFieldKind
   readonly required?: boolean
   readonly readOnly: boolean
-  readonly options?: readonly { readonly id: string; readonly label: string }[]
+  readonly options?: readonly {
+    readonly id: string
+    readonly label: string
+    readonly color?: string
+  }[]
   readonly formula?: {
     readonly resultKind: 'number' | 'boolean' | 'text' | 'date'
   }
@@ -85,6 +89,7 @@ export type RecordSnapshot = {
       readonly id: string
       readonly name: string
       readonly category: 'todo' | 'in_progress' | 'done'
+      readonly color?: string
     }[]
     readonly transitions: readonly RecordTransition[]
   }
@@ -100,7 +105,11 @@ export type RecordSnapshot = {
 
 type RecordTransition = { readonly from: string; readonly to: string }
 
-export type RecordMember = { readonly id: string; readonly name: string }
+export type RecordMember = {
+  readonly id: string
+  readonly name: string
+  readonly kind: string
+}
 
 type RecordTab = {
   readonly id: string
@@ -210,7 +219,7 @@ export type RecordEvent = {
   readonly actor: {
     readonly id: string
     readonly name: string
-    readonly kind?: 'member' | 'application' | 'system'
+    readonly kind?: string
   }
   readonly data: Readonly<Record<string, unknown>>
   readonly changes?: readonly {

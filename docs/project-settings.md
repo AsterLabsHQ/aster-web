@@ -28,13 +28,13 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **The list** has the kind of each field, the types that use it, and whether it is new or changed in the draft.
 - **A new field** needs a name and a kind. The app makes its `id` and its `key`. Nobody types the key, though formulas and the public API show it.
 - **The kind** stays once the field is published, because items may hold values.
-- **Options** keep their `id`, so a new name reaches all items. Enter goes on to the next one, and empty ones are left out. The server refuses to publish without an option that items still use.
+- **Options** keep their `id`, so a new name reaches all items. Renaming or moving an option keeps its color, disabled flag and parent from the latest draft. Enter goes on to the next one, and empty ones are left out. The server refuses to publish without an option that items still use.
 - **The types** that use a field also show it on the pages of their items. A type that starts to use it gets it at the end of its page. One that stops loses it in all of its forms. A type that keeps the field keeps its forms as they are: somebody may have left the field out of one on purpose.
 - `fields/kinds.ts` holds everything these pages know about the kinds. Compound fields and formulas have parts that need an editor of their own, so nobody can make them here yet. They can get a new name, help text and types.
 
 ## Workflows
 
-A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Several types can use the same one. A type without any uses the standard workflow of the server.
+A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Editing a status keeps its configured color. Several types can use the same one. A type without any uses the standard workflow of the server.
 
 - **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the form that it asks for.
 - **Moves for some people only** name the roles of the item that may make them. The other moves are for everybody who can change the item. When the role of such a move is removed, the form asks for another one, so the move never opens to everybody by accident.
@@ -150,8 +150,8 @@ An administrator can say for each type who may make, change, batch-edit, move, a
 
 Publishing makes a version that nobody can change. The section lists them, the newest first.
 
-- **Its changes** are those since the version before. The app asks for that one by itself, because the list may end above it.
-- **Items that were to follow their workflow** do so in the background. The version says how far that is, and how many kept their workflow.
+- **Its changes** are those since the version before. New kinds and actions appear by their server names until the app has text for them. The app asks for that one by itself, because the list may end above it.
+- **Items that were to follow their workflow** do so in the background. The version says how far that is, and how many kept their workflow. If the server reports a new state, the page shows its code alongside the counts.
 - **An earlier version** can become the draft. The dialog warns when that loses unpublished changes. Only publishing changes the project, so the preview shows what going back would do.
 
 ## Navigation

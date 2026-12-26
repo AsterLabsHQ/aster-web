@@ -128,6 +128,22 @@ export type CredentialFieldProps = FieldBase &
       }
   )
 
+// Tells a password manager whose password a form changes. It only takes the
+// login from a text field, and nobody else needs to see it.
+export function KnownLogin({ login }: { login: string }) {
+  const { name, complete } = kinds.login
+  return (
+    <BaseInput
+      type="text"
+      name={name}
+      autoComplete={complete}
+      value={login}
+      readOnly
+      hidden
+    />
+  )
+}
+
 export function CredentialField({
   kind,
   label,

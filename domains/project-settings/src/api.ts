@@ -334,10 +334,10 @@ export type ChangeKind =
   | 'review_element'
 
 export type Change = {
-  readonly kind: ChangeKind
+  readonly kind: string
   readonly id: string
   readonly name: string
-  readonly action: 'added' | 'updated' | 'removed'
+  readonly action: string
 }
 
 // Why the server would refuse to publish, and what it is about.
@@ -400,7 +400,7 @@ export type VersionDetail = {
   readonly changes?: readonly Change[]
   readonly upgrade?: {
     // `superseded`: a later version went on with the items.
-    readonly state: 'pending' | 'finished' | 'superseded' | 'blocked'
+    readonly state: string
     readonly moved: number
     readonly staying: number
   }

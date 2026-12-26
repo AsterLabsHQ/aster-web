@@ -3,7 +3,11 @@ import { member as me, projects, types } from './session'
 
 type Bag = Record<string, unknown>
 type Configuration = {
-  fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
+  fields: (Bag & {
+    id: string
+    name: string
+    options?: (Bag & { id: string; label: string })[]
+  })[]
   types: (Bag & {
     id: string
     fieldBindings: { fieldId: string }[]
@@ -46,7 +50,13 @@ export const start: Configuration = {
     },
   ],
   fields: [
-    { id: 'size', key: 'size', name: 'Size', kind: 'number', unit: 'points' },
+    {
+      id: 'size',
+      key: 'size',
+      name: 'Size',
+      kind: 'number',
+      numberFormat: { unit: 'points', decimals: 1 },
+    },
     { id: 'sum', key: 'sum', name: 'Total', kind: 'formula', formula: {} },
   ],
   roles: [{ id: 'owner', key: 'owner', name: 'Owner' }],
@@ -58,7 +68,7 @@ export const start: Configuration = {
       name: 'Default',
       initialStatusId: 'open',
       statuses: [
-        { id: 'open', name: 'Open', category: 'todo' },
+        { id: 'open', name: 'Open', category: 'todo', color: 'brown' },
         { id: 'closed', name: 'Closed', category: 'done' },
       ],
       transitions: [
@@ -180,11 +190,11 @@ export async function serveDefinition(page: Page) {
     })
   })
   await page.route(root + 'definition-releases:compare', (route) => {
-    state.compared.push(route.request().postDataJSON() as Bag)
+    const comparison = route.request().postDataJSON() as Bag
+    state.compared.push(comparison)
     return route.fulfill({
       json: {
-        fromRevision: 1,
-        toRevision: 2,
+        ...comparison,
         changes: [
           {
             kind: 'field',
@@ -193,14 +203,34 @@ export async function serveDefinition(page: Page) {
             action: 'added',
             after: {},
           },
+          {
+            kind: 'calendar',
+            id: 'time',
+            name: 'Planning',
+            action: 'reordered',
+          },
         ],
       },
     })
   })
-  await page.route(root + 'definition-releases/*/workflow-upgrade?*', (route) =>
-    route.fulfill({
-      json: { state: 'finished', upgraded: 9, needsConfirmation: 2 },
-    }),
+  await page.route(
+    root + 'definition-releases/*/workflow-upgrade?*',
+    (route) => {
+      const revision = Number(
+        new URL(route.request().url()).pathname.split('/').at(-2),
+      )
+      const release = state.releases.find((one) => one.revision === revision)
+      return route.fulfill({
+        json: {
+          definitionRevision: revision,
+          state: release?.workflowUpgradeState,
+          upgraded: 9,
+          needsConfirmation: 2,
+          completed: 0,
+          items: [],
+        },
+      })
+    },
   )
   await page.route(root + 'definition-draft', async (route) => {
     const request = route.request()

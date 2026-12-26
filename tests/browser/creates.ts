@@ -33,7 +33,7 @@ export const createForms = {
       field('area', 'Area', 'select', {
         required: true,
         options: [
-          { id: 'web', label: 'Web' },
+          { id: 'web', label: 'Web', color: 'purple' },
           { id: 'api', label: 'API' },
         ],
         defaultValue: 'web',

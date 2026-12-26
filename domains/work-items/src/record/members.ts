@@ -2,8 +2,8 @@ import type { PersonChoice } from '@aster/view-query'
 import type { WorkItemPeople } from '../types'
 import type { RecordMember } from './api'
 
-export function toMention({ id, name }: RecordMember) {
-  return { id, name, kind: 'member' as const }
+export function toMention({ id, name, kind }: RecordMember) {
+  return { id, name, kind: kind === 'agent' ? 'agent' : 'member' } as const
 }
 
 function same(first: string, second: string) {
@@ -14,10 +14,11 @@ export function peopleOf(
   members: readonly RecordMember[],
   me: string,
 ): WorkItemPeople {
-  const people = members.map(({ id, name }): PersonChoice => ({
+  const people = members.map(({ id, name, kind }): PersonChoice => ({
     kind: 'person',
     id,
     label: name,
+    agent: kind === 'agent',
   }))
   return {
     me,

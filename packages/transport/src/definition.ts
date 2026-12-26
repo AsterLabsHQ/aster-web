@@ -1,6 +1,8 @@
 import * as z from 'zod/mini'
+import { fieldKind, option, optionColor, type FieldOption } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
   positiveRevision,
   read,
@@ -11,40 +13,11 @@ import {
 } from './operations'
 
 const name = z.string().check(z.minLength(1), z.maxLength(120))
-const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
-  'text',
-  'rich_text',
-  'number',
-  'select',
-  'boolean',
-  'multi_select',
-  'tags',
-  'percentage',
-  'date',
-  'date_range',
-  'url',
-  'member',
-  'multi_member',
-  'attachment',
-  'compound',
-  'formula',
-])
-const option: z.ZodMiniType<
-  Schemas['FieldOption'] & {
-    disabled?: boolean
-    parentId?: string
-  }
-> = z.looseObject({
-  id,
-  label: name,
-  disabled: z.exactOptional(z.boolean()),
-  parentId: z.exactOptional(id),
-})
 // The configuration goes back as a whole. These schemas name what the app reads or changes.
 // The rest of each object stays in it and goes back as it came.
 const field: z.ZodMiniType<
   Pick<Schemas['ProjectField'], 'id' | 'key' | 'name' | 'kind' | 'helpText'> & {
-    options?: z.output<typeof option>[]
+    options?: FieldOption[]
   }
 > = z.looseObject({
   id,
@@ -52,7 +25,9 @@ const field: z.ZodMiniType<
   name,
   kind: fieldKind,
   helpText: z.exactOptional(z.string().check(z.maxLength(500))),
-  options: z.exactOptional(z.array(option).check(z.maxLength(100))),
+  options: z.exactOptional(
+    z.array(z.looseObject(option)).check(z.maxLength(100)),
+  ),
 })
 const actionRule: z.ZodMiniType<Partial<Schemas['WorkItemActionRule']>> =
   z.looseObject({
@@ -178,7 +153,7 @@ const form: z.ZodMiniType<
         fieldId: id,
         required: z.exactOptional(z.boolean()),
         requiredWhen: z.exactOptional(
-          z.object({
+          z.looseObject({
             fieldId: id,
             equals: z.union([z.boolean(), z.string()]),
           }),
@@ -200,12 +175,13 @@ const role: z.ZodMiniType<
 type WorkflowSchema = Schemas['ProjectWorkflow']
 type StatusSchema = WorkflowSchema['statuses'][number]
 const status: z.ZodMiniType<
-  Omit<StatusSchema, 'archiveOnEnter'> &
-    Partial<Pick<StatusSchema, 'archiveOnEnter'>>
+  Pick<StatusSchema, 'id' | 'name' | 'category'> &
+    Partial<Pick<StatusSchema, 'archiveOnEnter'>> & { color?: string }
 > = z.looseObject({
   id,
   name,
   category: z.enum(['todo', 'in_progress', 'done']),
+  color: optionColor,
   archiveOnEnter: z.exactOptional(z.boolean()),
 })
 type RuleSchema = Schemas['ProjectNodeConclusionRule']
@@ -403,22 +379,17 @@ const savedDraft = z.strictObject({
   configuration,
 })
 const release = z.object({ revision: positiveRevision, configuration })
-const upgradeState = z.enum(['pending', 'finished', 'superseded', 'blocked'])
 const releaseSummary: z.ZodMiniType<
   Pick<
     Schemas['ProjectDefinitionReleaseSummary'],
-    | 'revision'
-    | 'publishedAt'
-    | 'isCurrent'
-    | 'restoredFromRevision'
-    | 'workflowUpgradeState'
-  >
+    'revision' | 'publishedAt' | 'isCurrent' | 'restoredFromRevision'
+  > & { workflowUpgradeState?: string }
 > = z.object({
   revision: positiveRevision,
   publishedAt: z.iso.datetime({ offset: true }),
   isCurrent: z.boolean(),
   restoredFromRevision: z.exactOptional(positiveRevision),
-  workflowUpgradeState: z.exactOptional(upgradeState),
+  workflowUpgradeState: z.exactOptional(displayKind),
 })
 const releases = z.object({
   items: z.array(releaseSummary),
@@ -427,10 +398,10 @@ const releases = z.object({
 const workflowUpgrade: z.ZodMiniType<
   Pick<
     Schemas['ProjectWorkflowUpgradeStatus'],
-    'state' | 'upgraded' | 'needsConfirmation'
-  >
+    'upgraded' | 'needsConfirmation'
+  > & { state: string }
 > = z.object({
-  state: upgradeState,
+  state: displayKind,
   upgraded: z.int().check(z.nonnegative()),
   needsConfirmation: z.int().check(z.nonnegative()),
 })
@@ -455,24 +426,16 @@ const restoring: z.ZodMiniType<Body<'restoreProjectDefinitionDraft'>> =
   })
 
 type Preview = Schemas['ProjectDefinitionPublishPreview']
-const change: z.ZodMiniType<Preview['changes'][number]> = z.object({
-  kind: z.enum([
-    'type',
-    'field',
-    'role',
-    'relation',
-    'workflow',
-    'form',
-    'rollup',
-    'hierarchy_tree',
-    'aggregate_field',
-    'node_resource',
-    'task_resource',
-    'review_element',
-  ]),
+const change: z.ZodMiniType<
+  Pick<Preview['changes'][number], 'id' | 'name'> & {
+    kind: string
+    action: string
+  }
+> = z.object({
+  kind: displayKind,
   id,
   name: z.string(),
-  action: z.enum(['added', 'updated', 'removed']),
+  action: displayKind,
 })
 const comparing: z.ZodMiniType<Body<'compareProjectDefinitionReleases'>> =
   z.strictObject({

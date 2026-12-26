@@ -1,12 +1,14 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
+  moduleIcons,
   placeName,
   projectRole,
   read,
   send,
-  spaceIconKey,
+  spaceRole,
   type Body,
   type Registry,
   type Schemas,
@@ -14,12 +16,12 @@ import {
 
 // The answers below hold more than the app reads.
 const space: z.ZodMiniType<
-  Pick<Schemas['Space'], 'id' | 'name' | 'role' | 'iconKey'>
+  Pick<Schemas['Space'], 'id' | 'name' | 'role'> & { iconKey?: string }
 > = z.object({
   id,
   name: z.string(),
-  role: z.enum(['admin', 'member']),
-  iconKey: z.exactOptional(spaceIconKey),
+  role: spaceRole,
+  iconKey: z.exactOptional(z.string()),
 })
 const project: z.ZodMiniType<
   Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
@@ -41,18 +43,13 @@ const spaces = z.object({ items: z.array(space) })
 const projects = z.object({ items: z.array(project) })
 const projectTemplates = z.object({ items: z.array(projectTemplate) })
 // The server leaves out a default value, which the generated type does not say.
-type Module = Pick<
-  Schemas['ProjectModule'],
-  'id' | 'typeId' | 'name' | 'icon'
-> &
-  Partial<Pick<Schemas['ProjectModule'], 'hidden'>>
+type Module = Pick<Schemas['ProjectModule'], 'id' | 'typeId' | 'name'> &
+  Partial<Pick<Schemas['ProjectModule'], 'hidden'>> & { icon?: string }
 const module: z.ZodMiniType<Module> = z.object({
   id,
   typeId: id,
   name: z.string().check(z.minLength(1)),
-  icon: z.exactOptional(
-    z.enum(['layers', 'list', 'board', 'box', 'bookmark', 'clipboard']),
-  ),
+  icon: z.exactOptional(displayKind),
   hidden: z.exactOptional(z.boolean()),
 })
 const workTimeTracking = z.enum(['disabled', 'work_item', 'node', 'all'])
@@ -120,7 +117,11 @@ const registry: Registry = [
   ['listSpaces', read('/open/v1/spaces')],
   [
     'createSpace',
-    { ...send('POST', '/open/v1/spaces', newSpace), statuses: [201] },
+    {
+      ...send('POST', '/open/v1/spaces', newSpace),
+      statuses: [201],
+      idempotency: true,
+    },
   ],
   ['listProjects', read('/open/v1/projects')],
   [
@@ -142,8 +143,8 @@ export function connectPlaces(token: Token) {
       const { value } = await request('listSpaces', { signal })
       return spaces.parse(value).items
     },
-    createSpace: async (body: Body<'createSpace'>) => {
-      const { value } = await request('createSpace', { body })
+    createSpace: async (idempotencyKey: string, body: Body<'createSpace'>) => {
+      const { value } = await request('createSpace', { idempotencyKey, body })
       return space.parse(value)
     },
     listProjects: async (signal: Cancellation) => {
@@ -172,6 +173,11 @@ export function connectPlaces(token: Token) {
       const parsed = workspace.parse(value)
       return {
         ...parsed,
+        // Only show symbols the UI knows. Settings validate the keys they write separately.
+        modules: parsed.modules.map(({ icon, ...rest }) => {
+          const key = moduleIcons.find((one) => one === icon)
+          return { ...rest, ...(key !== undefined && { icon: key }) }
+        }),
         types: parsed.types.map(({ actionPolicy, ...rest }) => ({
           ...rest,
           ...(actionPolicy?.teamWorkTime !== undefined && {

@@ -10,7 +10,7 @@ export type Space = {
   readonly id: string
   readonly name: string
   readonly role: 'admin' | 'member'
-  readonly iconKey?: SpaceIconKey
+  readonly iconKey?: string
 }
 export type Project = {
   readonly id: string
@@ -82,7 +82,10 @@ export type SpacesApi = {
     projectId: string,
     signal: CancellationSignal,
   ) => Promise<Workspace | null>
-  readonly createSpace: (name: string) => Promise<Space | PlaceRefusal>
+  readonly createSpace: (
+    key: string,
+    name: string,
+  ) => Promise<Space | PlaceRefusal>
   readonly listTemplates: (
     signal: CancellationSignal,
   ) => Promise<readonly ProjectTemplate[]>

@@ -6,20 +6,15 @@ import {
   FormSkeleton,
   RadioGroup,
   SearchSelect,
+  type Choice,
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
 import { candidatesReading, type Group } from '../data/members'
+import { personChoice } from '../places'
 import { refusalText, roleText, type Role } from './texts'
 
-type Chosen = {
-  readonly kind: 'person'
-  readonly id: string
-  readonly label: string
-}
-function toChosen({ id, label }: Pick<Chosen, 'id' | 'label'>): Chosen {
-  return { kind: 'person', id, label }
-}
+type Chosen = Extract<Choice, { kind: 'person' }>
 
 export function AddMembersDialog<Some extends Role>({
   group,
@@ -36,8 +31,7 @@ export function AddMembersDialog<Some extends Role>({
   const isOnScreen = useOnScreen()
   const candidates = useAnswer({
     ...candidatesReading(group),
-    select: (people) =>
-      people.map(({ id, name }) => toChosen({ id, label: name })),
+    select: (people) => people.map(personChoice),
   })
   const [chosen, setChosen] = useState<readonly Chosen[]>([])
   const [role, setRole] = useState(group.roles.usual)
@@ -137,7 +131,7 @@ export function AddMembersDialog<Some extends Role>({
             value={people}
             onValueChange={(next) => {
               setProblem({})
-              setChosen(next.map(toChosen))
+              setChosen(next.filter((one) => one.kind === 'person'))
             }}
             error={problem.field}
             focusRequest={problem.focus}

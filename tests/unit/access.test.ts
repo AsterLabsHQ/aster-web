@@ -6,6 +6,7 @@ import { openNodes } from '../../apps/web/src/server/nodes'
 import { openProjectSettings } from '../../apps/web/src/server/project-settings'
 import { openWorkTime } from '../../apps/web/src/server/work-time'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
+import { openSearch } from '../../apps/web/src/server/search'
 import {
   invitation,
   member as session,
@@ -16,6 +17,7 @@ import {
   types,
 } from '../browser/session'
 import { recordId } from '../browser/records'
+import { recentAnswer, searchAnswer } from '../browser/search'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -50,11 +52,12 @@ async function start(
 it('names the reason of a refused sign-in', async () => {
   for (const [answer, reason] of [
     [() => refuse(401), 'rejected'],
-    [() => refuse(403, 'member_identity_not_bound'), 'notMember'],
+    [() => refuse(401, 'invalid_login_credentials'), 'rejected'],
+    [() => refuse(401, 'unauthenticated'), 'noOrganization'],
     [() => refuse(403), 'failed'],
     [() => refuse(429), 'limited'],
     [() => refuse(500), 'failed'],
-    [() => refuse(500, 'member_identity_not_bound'), 'failed'],
+    [() => refuse(500, 'unauthenticated'), 'failed'],
   ] as const) {
     const { access, session } = await start({ 'POST session': answer })
     expect(await access.signIn({ login: 'a', password: 'b' })).toBe(reason)
@@ -207,10 +210,8 @@ it('maps password change refusals and renews on 401', async () => {
     [() => refuse(403, 'invalid_current_password'), 'rejected'],
     [() => refuse(429, 'login_temporarily_locked'), 'limited'],
     [() => refuse(429, 'other'), 'limited'],
-    [() => refuse(409, 'password_login_not_configured'), 'none'],
     [() => refuse(409, 'other'), 'failed'],
     [() => refuse(403, 'account_password_required'), 'none'],
-    [() => refuse(403, 'recent_authentication_required'), 'signInAgain'],
     [() => refuse(403, 'other'), 'failed'],
     [() => refuse(500), 'failed'],
   ] as const) {
@@ -233,6 +234,61 @@ it('maps password change refusals and renews on 401', async () => {
   expect(app.session.read().state).toBe('anonymous')
 })
 
+it('reads the new session after changing a password, even during another check', async () => {
+  const answers: Record<string, () => Response | Promise<Response>> = {
+    'GET session': () => Response.json(session),
+    'PUT me/password': done,
+    'DELETE session': done,
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  const { epoch } = app.session.read()
+  let finish!: (response: Response) => void
+  answers['GET session'] = () =>
+    new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+  const previous = app.session.renew()
+  answers['GET session'] = () =>
+    Response.json({ ...session, csrfToken: 'rotated', login: 'maya.p' })
+  expect(
+    await app.access.changePassword({
+      currentPassword: 'correct horse',
+      newPassword: 'battery staple',
+    }),
+  ).toBeUndefined()
+  finish(Response.json(session))
+  await previous
+  expect(app.session.read()).toMatchObject({
+    state: 'authenticated',
+    epoch,
+    principal: { login: 'maya.p' },
+  })
+  expect(await app.access.signOut()).toBe(true)
+  expect(tokens).toEqual([session.csrfToken, 'rotated'])
+})
+
+it('cannot reopen the session if sign-out wins the password change race', async () => {
+  let finish!: (response: Response) => void
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'PUT me/password': () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve
+      }),
+    'DELETE session': done,
+  })
+  await app.session.verify()
+  const change = app.access.changePassword({
+    currentPassword: 'correct horse',
+    newPassword: 'battery staple',
+  })
+  expect(await app.access.signOut()).toBe(true)
+  finish(done())
+  expect(await change).toBe('failed')
+  expect(app.session.read().state).toBe('anonymous')
+})
+
 it('can go on writing after another tab signed in again', async () => {
   const answers: Record<string, () => Response> = {
     'GET session': () => Response.json(session),
@@ -243,9 +299,9 @@ it('can go on writing after another tab signed in again', async () => {
   answers['GET session'] = () =>
     Response.json({ ...session, csrfToken: 'newer' })
   // Not a matter of rights.
-  expect(await app.api.spaces.createSpace('Design')).toBe('failed')
+  expect(await app.api.spaces.createSpace('key', 'Design')).toBe('failed')
   answers['POST spaces'] = () => refuse(403)
-  expect(await app.api.spaces.createSpace('Design')).toBe('forbidden')
+  expect(await app.api.spaces.createSpace('key', 'Design')).toBe('forbidden')
   expect(tokens).toEqual([session.csrfToken, 'newer'])
 })
 
@@ -449,6 +505,34 @@ it('names the reason why a link was refused', async () => {
       expected,
     )
   }
+})
+
+it('keeps the code on search and recent items without opening other kinds as records', async () => {
+  const hit = recentAnswer([recordId]).items[0]
+  const other = { ...hit, kind: 'another_resource', id: 'other' }
+  const response = searchAnswer('story-42')
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET me/recent-items': () => Response.json({ items: [other, hit] }),
+    'POST search': () =>
+      Response.json({
+        groups: [
+          { category: 'other_group', items: [other] },
+          ...response.groups.map((group) => ({
+            ...group,
+            items: [other, ...group.items],
+          })),
+        ],
+      }),
+  })
+  await app.session.verify()
+  const search = openSearch(app.api.server)
+  const item = { id: recordId, displayCode: 'STORY-42', projectId: 'apollo' }
+  expect(await search.recent(signal)).toMatchObject([item])
+  expect(await search.find('story-42', signal)).toMatchObject({
+    items: [{ ...item, match: { place: 'title', ranges: [] } }],
+    projects: [],
+  })
 })
 
 it('names the reason why a node was not completed', async () => {

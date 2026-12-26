@@ -14,11 +14,9 @@ import type { Guard } from './guard'
 
 function signInFailure(error: unknown): SignInFailure {
   if (!(error instanceof HttpError)) return 'failed'
-  if (error.status === 401) return 'rejected'
-  if (error.status === 429) return 'limited'
-  return error.status === 403 && error.code === 'member_identity_not_bound'
-    ? 'notMember'
-    : 'failed'
+  if (error.status === 401)
+    return error.code === 'unauthenticated' ? 'noOrganization' : 'rejected'
+  return error.status === 429 ? 'limited' : 'failed'
 }
 function invitationFailure(error: unknown): InvitationFailure {
   if (!(error instanceof HttpError)) return 'failed'
@@ -30,11 +28,8 @@ function passwordRefusal(error: unknown): PasswordRefusal {
   if (error.status === 403) {
     if (error.code === 'invalid_current_password') return 'rejected'
     if (error.code === 'account_password_required') return 'none'
-    if (error.code === 'recent_authentication_required') return 'signInAgain'
     return 'failed'
   }
-  if (error.status === 409 && error.code === 'password_login_not_configured')
-    return 'none'
   return error.status === 429 ? 'limited' : 'failed'
 }
 
@@ -105,6 +100,8 @@ export function createAccess(
     ): Promise<PasswordRefusal | undefined> => {
       try {
         await guard(api.changePassword(change))
+        // The server replaced the cookie. Read its CSRF token before another write.
+        await guard(session.renew('passwordChanged'))
       } catch (error) {
         return passwordRefusal(error)
       }

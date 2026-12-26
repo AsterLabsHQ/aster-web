@@ -25,6 +25,9 @@ function toItems(hits: readonly Hit[]): FoundItem[] {
     hit.kind === 'work_item' && hit.projectId !== undefined
       ? {
           ...toFound(hit),
+          ...(hit.displayCode !== undefined && {
+            displayCode: hit.displayCode,
+          }),
           projectId: hit.projectId,
           done: hit.statusCategory === 'done',
         }
@@ -51,7 +54,9 @@ export function openSearch({ token, guard }: Server): SearchApi {
         groups.find((group) => group.category === category)?.items ?? []
       return {
         items: toItems(of('work_items')),
-        projects: of('projects').map(toFound),
+        projects: of('projects')
+          .filter((hit) => hit.kind === 'project')
+          .map(toFound),
         partial: groups.some(({ nextCursor }) => nextCursor !== undefined),
       }
     },

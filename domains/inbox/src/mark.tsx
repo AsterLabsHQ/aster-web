@@ -1,18 +1,15 @@
 import { AgentAvatar, Avatar } from '@aster/ui'
-import {
-  ChartColumn,
-  CircleAlert,
-  CircleCheck,
-  Table,
-  Zap,
-  Bookmark,
-  User,
-} from '@aster/ui/icons'
 import type { Notification } from './api'
+import type { NoticeIcon } from './texts'
 
 // Who or what a message comes from. The text beside it names both.
-export function NoticeMark({ one }: { one: Notification }) {
-  const { kind, triggerActor } = one
+export function NoticeMark({
+  one: { triggerActor },
+  icon: Icon,
+}: {
+  one: Notification
+  icon: NoticeIcon
+}) {
   if (triggerActor?.kind === 'member' && triggerActor.id !== undefined)
     return (
       <Avatar
@@ -22,26 +19,9 @@ export function NoticeMark({ one }: { one: Notification }) {
         decorative
       />
     )
-  switch (kind) {
-    case 'agent_question':
-    case 'agent_completed':
-    case 'agent_failed':
-      return <AgentAvatar name="" size="md" decorative />
-    case 'space_access_review':
-    case 'space_access_result':
-      return <User />
-    case 'automation_work_item':
-      return <Zap />
-    case 'followed_work_item':
-    case 'comment_mention':
-      return <Bookmark />
-    case 'metric_digest':
-      return <ChartColumn />
-    case 'review_issue':
-      return <CircleAlert />
-    case 'record_import_completed':
-      return <Table />
-    case 'node_consent_revoked':
-      return <CircleCheck />
-  }
+  return Icon === 'agent' ? (
+    <AgentAvatar name="" size="md" decorative />
+  ) : (
+    <Icon />
+  )
 }

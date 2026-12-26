@@ -5,12 +5,30 @@ import { member, modules, relations, types } from './session'
 const other = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91'
 const third = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92'
 export const people = [
-  { id: member.memberId, name: member.name, role: 'member' },
-  { id: 'liam', name: 'Liam Chen', role: 'member' },
-  { id: 'noor', name: 'Noor Haddad', role: 'member' },
+  {
+    id: member.memberId,
+    name: member.name,
+    role: 'member',
+    kind: 'human',
+    disabled: false,
+  },
+  {
+    id: 'liam',
+    name: 'Liam Chen',
+    role: 'member',
+    kind: 'human',
+    disabled: false,
+  },
+  {
+    id: 'noor',
+    name: 'Noor Haddad',
+    role: 'member',
+    kind: 'human',
+    disabled: false,
+  },
 ]
 type Question = {
-  memberIds: string[]
+  memberIds?: string[]
   dateRange: { startDate: string; endDate: string }
   search?: string
   onlyScheduledMembers: boolean
@@ -23,6 +41,8 @@ export const crowd = Array.from({ length: 30 }, (_, index) => ({
   id: `one-of-many-${String(index)}`,
   name: `Person ${String(index + 1)}`,
   role: 'member',
+  kind: 'human',
+  disabled: false,
 }))
 const apollo = { projectId: 'apollo', projectName: 'Apollo' }
 const voyager = { projectId: 'voyager', projectName: 'Voyager' }
@@ -33,7 +53,9 @@ function summary(index: number, counts: object) {
 const item = (memberId: string, more: object) => ({
   memberId,
   status: 'open',
+  statusCategory: 'todo',
   recordTypeId: 'story',
+  recordTypeName: 'Story',
   parentRecordId: recordId,
   recordId,
   recordTitle: record.title,
@@ -75,7 +97,7 @@ export const workloadPages = [
         segments: [],
       }),
     ],
-    days: [{ date: '2026-12-21', working: true }],
+    days: [{ date: '2026-12-21', working: true, availableMinutes: 480 }],
     nextCursor: 'second',
   },
   {
@@ -94,6 +116,8 @@ export const workloadPages = [
         recordId: other,
         recordTitle: 'Plan the launch',
         kind: 'node',
+        status: 'active',
+        statusCategory: 'in_progress',
         nodeId: 'design',
         name: 'Design',
         estimatedMinutes: 480,
@@ -139,9 +163,11 @@ function dates({ startDate, endDate }: Question['dateRange']) {
     time += 86_400_000
   ) {
     const date = new Date(time)
+    const working = date.getUTCDay() % 6 !== 0
     days.push({
       date: date.toISOString().slice(0, 10),
-      working: date.getUTCDay() % 6 !== 0,
+      working,
+      availableMinutes: working ? 480 : 0,
     })
   }
   return days
@@ -174,7 +200,9 @@ export async function serveWorkload(page: Page, crowded = false) {
     }),
   )
   await page.route('/open/v1/projects/voyager/members', (route) =>
-    route.fulfill({ json: { items: people } }),
+    route.fulfill({
+      json: { items: people.map((person) => ({ ...person, role: 'editor' })) },
+    }),
   )
   // Somebody may hide an item between two answers.
   await page.route('/open/v1/projects/voyager/records/**', (route) =>
@@ -198,7 +226,8 @@ export async function serveWorkload(page: Page, crowded = false) {
         (cursor === undefined ? first : second) ?? workloadPages[0] ?? {}
       const found = (items ?? []).filter(
         ({ memberId, recordTitle }) =>
-          memberIds.includes(memberId) && recordTitle.includes(search),
+          (memberIds === undefined || memberIds.includes(memberId)) &&
+          recordTitle.includes(search),
       )
       await route.fulfill({
         json: {

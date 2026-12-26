@@ -115,7 +115,7 @@ async function serveLinks(page: Page, initial: Link[]) {
                 projectId: 'apollo',
                 spaceId: 'design',
                 matchedScopes: ['title'],
-                snippet: { text: title.toLowerCase(), highlights: [] },
+                snippet: { text: title, highlights: [] },
               })),
           },
         ],
@@ -135,7 +135,9 @@ async function choose(
   names: string[],
 ) {
   await dialog.getByRole('combobox', { name: field }).click()
-  await page.getByRole('combobox', { name: 'Search by title' }).fill('trailer')
+  await page
+    .getByRole('combobox', { name: 'Search by title or code' })
+    .fill('trailer')
   for (const name of names)
     await page.getByRole('option', { name, exact: true }).click()
 }

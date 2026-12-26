@@ -103,7 +103,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
-const candidate = { id: 'noah', name: 'Noah Kim' }
+const candidate = { id: 'bot', name: 'Reviewer', kind: 'agent' }
 const spaceSettings = {
   spaceId: 'design',
   name: 'Design',
@@ -117,7 +117,7 @@ const spaceAuditEntry = {
   type: 'space.membership_updated',
   occurredAt: '2026-12-20T10:00:00Z',
   actor: { kind: 'member' as const, memberId: 'maya', name: 'Maya Patel' },
-  resource: { type: 'space_member', id: 'liam' },
+  resource: { type: 'space_member', id: 'liam', name: 'Liam Lee' },
 }
 const spaceAuditEntryRaw = {
   ...spaceAuditEntry,
@@ -158,12 +158,30 @@ const businessLine = {
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
 const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
+const choices = [
+  { id: 'area', label: 'Area', color: 'pink' },
+  {
+    id: 'web',
+    label: 'Web',
+    color: 'brown',
+    parentId: 'area',
+    disabled: true,
+  },
+]
+const choice = {
+  id: 'platform',
+  name: 'Platform',
+  kind: 'select',
+  options: choices,
+}
 const nodeFlow = {
   nodeFlow: {
     nodes: [{ id: 'plan', name: 'Plan', completion: 'any', formId: 'effort' }],
     edges: [{ from: 'plan', to: 'build' }],
   },
-  forms: { effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }] } },
+  forms: {
+    effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }, choice] },
+  },
   nodes: [
     {
       nodeId: 'plan',
@@ -241,7 +259,17 @@ const workTimeSummaryRaw = {
 }
 // The parts that the app does not know go back as they came.
 const configuration = {
-  fields: [{ id: 'goal', key: 'goal', name: 'Goal', kind: 'text', unit: 'x' }],
+  fields: [
+    { id: 'goal', key: 'goal', name: 'Goal', kind: 'text', unit: 'x' },
+    {
+      ...choice,
+      key: choice.id,
+      options: [
+        ...choices,
+        { id: 'new', label: 'New', color: 'mint', extra: { keep: true } },
+      ],
+    },
+  ],
   types: [
     {
       id: 'story',
@@ -253,7 +281,22 @@ const configuration = {
       icon: 'book',
     },
   ],
-  forms: [],
+  forms: [
+    {
+      id: 'story',
+      key: 'story',
+      name: 'Story',
+      typeId: 'story',
+      context: 'create',
+      fields: [
+        { fieldId: choice.id },
+        {
+          fieldId: 'goal',
+          requiredWhen: { fieldId: choice.id, equals: 'new', extra: true },
+        },
+      ],
+    },
+  ],
   roles: [],
   relations: [],
   workflows: [
@@ -401,7 +444,6 @@ const answers = new Map<string, unknown>([
   ['countUnreadMemberNotifications', { unreadCount: 3 }],
   ['markMemberNotificationRead', messages[0]],
   ['markMemberNotificationsRead', { markedCount: 2 }],
-  ['globalSearch', searchAnswer('plan', true)],
   ['listRecentSearchItems', recentAnswer([recordId])],
   ['workTimeSummary', workTimeSummaryRaw],
   ['listWorkTimeEntries', { items: [workTimeEntryRaw], nextCursor: 'next' }],
@@ -452,6 +494,8 @@ function serve() {
     const { required, properties } = shapeOf(schema)
     expect(sent, id).toEqual(expect.arrayContaining(required))
     expect(properties, id).toEqual(expect.arrayContaining(sent))
+    if (id === 'saveProjectDefinitionDraft')
+      expect(body).toStrictEqual(definitionDraft)
     // Every change with the cookie of a member needs the token.
     expect(headers.has('X-CSRF-Token'), id).toBe(
       init.method !== 'GET' && operation.security?.length !== 0,
@@ -459,6 +503,8 @@ function serve() {
     expect(headers.has('Idempotency-Key'), id).toBe(
       operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
     )
+    if (id === 'createSpace')
+      expect(headers.get('Idempotency-Key')).toBe('space-key')
     expect([...searchParams], id).toEqual(
       id === 'listMemberNotifications'
         ? [
@@ -498,10 +544,14 @@ function serve() {
                       : [],
     )
     seen.push(id)
+    const answer =
+      id === 'globalSearch' && typeof body?.query === 'string'
+        ? searchAnswer(body.query, true)
+        : answers.get(id)
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
-        : Response.json(answers.get(id), {
+        : Response.json(answer, {
             status: operation.responses['201']
               ? 201
               : operation.responses['202']
@@ -547,6 +597,7 @@ it('sends every listed operation as the contract describes it', async () => {
     tenantId: 'north',
     memberId: 'maya',
     name: 'Maya Patel',
+    login: 'maya.patel',
     tenantAdmin: false,
   })
   expect(await api.inspectInvitation({ token: 'secret' }, signal)).toEqual(
@@ -583,7 +634,9 @@ it('sends every listed operation as the contract describes it', async () => {
     expiresAt: passwordSetupRaw.expiresAt,
   })
   expect(await api.listSpaces(signal)).toEqual(spaces)
-  expect(await api.createSpace({ name: 'Design' })).toEqual(spaces[0])
+  expect(await api.createSpace('space-key', { name: 'Design' })).toEqual(
+    spaces[0],
+  )
   expect(await api.readSpaceSettings('design', signal)).toEqual(spaceSettings)
   expect(
     await api.listSpaceAudit(
@@ -705,6 +758,10 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(form.fields.map(({ id }) => id)).toEqual(
     recordForm.fields.map(({ id }) => id),
   )
+  expect(form.fields.find(({ id }) => id === 'area')?.options).toEqual([
+    { id: 'web', label: 'Web', color: 'purple' },
+    { id: 'app', label: 'App', color: 'teal', disabled: false },
+  ])
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
   expect(await api.listHistory(place, 'a+b', signal)).toMatchObject({
@@ -780,7 +837,11 @@ it('sends every listed operation as the contract describes it', async () => {
     {
       category: 'work_items',
       items: [
-        { id: recordId, snippet: { highlights: [{ start: 11, end: 15 }] } },
+        {
+          id: recordId,
+          displayCode: record.displayCode,
+          snippet: { text: record.title, highlights: [{ start: 11, end: 15 }] },
+        },
         { statusCategory: 'done' },
         { matchedScopes: ['description'] },
       ],
@@ -788,7 +849,24 @@ it('sends every listed operation as the contract describes it', async () => {
     },
     { category: 'projects', items: [] },
   ])
-  expect(await api.listRecent(signal)).toMatchObject([{ id: recordId }])
+  expect(
+    await api.search({ ...question, query: 'STORY-42' }, signal),
+  ).toMatchObject([
+    {
+      items: [
+        {
+          id: recordId,
+          displayCode: 'STORY-42',
+          matchedScopes: ['title'],
+          snippet: { text: record.title, highlights: [] },
+        },
+      ],
+    },
+    { items: [] },
+  ])
+  expect(await api.listRecent(signal)).toMatchObject([
+    { id: recordId, displayCode: 'STORY-42' },
+  ])
   await api.recordVisit({
     kind: 'work_item',
     projectId: 'apollo',
@@ -798,6 +876,10 @@ it('sends every listed operation as the contract describes it', async () => {
     { projectId: 'apollo', typeId: 'story' },
     signal,
   )
+  expect(empty.fields.find(({ id }) => id === 'area')?.options).toEqual([
+    { id: 'web', label: 'Web', color: 'purple' },
+    { id: 'api', label: 'API' },
+  ])
   expect(empty).toMatchObject({
     configRevision: 7,
     conditionValues: { urgent: false },
@@ -815,12 +897,13 @@ it('sends every listed operation as the contract describes it', async () => {
     schedule: { startDate: '2027-03-05' },
   })
   expect(await api.readProjectRevision('apollo', signal)).toBe(4)
-  expect(await api.readDraft('apollo', signal)).toEqual(definitionDraft)
+  const draft = await api.readDraft('apollo', signal)
+  expect(draft).toStrictEqual(definitionDraft)
   expect(await api.readCurrentRelease('apollo', signal)).toEqual({
     revision: 3,
     configuration,
   })
-  expect(await api.saveDraft('apollo', definitionDraft)).toEqual({
+  expect(await api.saveDraft('apollo', draft)).toEqual({
     ...definitionDraft,
     revision: 1,
   })
@@ -866,6 +949,212 @@ it('sends every listed operation as the contract describes it', async () => {
   ).toEqual({ revision: 5 })
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
+})
+
+it('reads disabled agents with their effective role and rejects incomplete memberships', async () => {
+  const api = connectPeople(() => 'csrf')
+  const agent = {
+    id: 'review',
+    name: 'Review',
+    role: 'admin',
+    kind: 'agent',
+    disabled: true,
+  }
+  const reply = (member: object) => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(Response.json({ items: [member] })),
+    )
+  }
+  reply({
+    ...agent,
+    directRole: 'member',
+    departments: [{ id: 'art', name: 'Art', role: 'admin' }],
+  })
+  expect(await api.listSpaceMembers('design', signal)).toEqual([agent])
+  expect(await api.listMembers('apollo', signal)).toEqual([agent])
+  const service = { ...agent, kind: 'service' }
+  reply(service)
+  expect(await api.listSpaceMembers('design', signal)).toEqual([service])
+  expect(await api.listMembers('apollo', signal)).toEqual([service])
+  for (const invalid of [
+    { kind: undefined },
+    { kind: '' },
+    { disabled: undefined },
+    { disabled: 'true' },
+    { role: 'other' },
+  ]) {
+    reply({ ...agent, ...invalid })
+    await expect(api.listSpaceMembers('design', signal)).rejects.toThrow()
+    await expect(api.listMembers('apollo', signal)).rejects.toThrow()
+  }
+})
+
+it('keeps spaces and modules available when their decorative icons are new', async () => {
+  const api = connectPlaces(() => 'csrf')
+  const space = { ...spaces[0], iconKey: 'planet' }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ items: [space] })),
+  )
+  expect(await api.listSpaces(signal)).toEqual([space])
+  const entry = { id: 'idea', typeId: 'idea', name: 'Ideas' }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(
+      Response.json({
+        project,
+        role: 'viewer',
+        types,
+        modules: [...modules, { ...entry, icon: 'bulb' }],
+        relations,
+      }),
+    ),
+  )
+  const workspace = await api.readWorkspace('apollo', signal)
+  expect(workspace.modules).toEqual([...modules, entry])
+})
+
+it('reads new candidate kinds without assuming a membership role', async () => {
+  const person = { id: 'helper', name: 'Helper', kind: 'assistant' }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ items: [person] })),
+  )
+  const api = connectMembers(() => 'csrf')
+  expect(await api.listSpaceCandidates('design', signal)).toEqual([person])
+  expect(await api.listProjectCandidates('apollo', signal)).toEqual([person])
+})
+
+it('queries the whole space without a list and reads new workload classifications', async () => {
+  const page = workloadPages[0]
+  const item = {
+    ...page?.items[0],
+    kind: 'milestone',
+    scheduleStatus: 'paused',
+  }
+  const question = {
+    scope: 'team',
+    dateRange: { startDate: '2026-12-01', endDate: '2026-12-31' },
+    includeUnscheduled: true,
+    onlyScheduledMembers: false,
+    limit: 200,
+  } as const
+  const fetch = vi.fn((_url: string, init: RequestInit) => {
+    if (typeof init.body !== 'string') throw Error('Missing workload query')
+    expect(JSON.parse(init.body)).toEqual(question)
+    return Promise.resolve(Response.json({ ...page, items: [item] }))
+  })
+  vi.stubGlobal('fetch', fetch)
+  const api = connectWorkload(() => 'csrf')
+  expect(
+    (await api.queryWorkload('design', question, signal)).items,
+  ).toMatchObject([{ kind: item.kind, scheduleStatus: item.scheduleStatus }])
+  for (const memberIds of [
+    [],
+    Array.from({ length: 101 }, (_, i) => String(i)),
+  ]) {
+    await expect(
+      api.queryWorkload('design', { ...question, memberIds }, signal),
+    ).rejects.toThrow('TRANSPORT_BODY')
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('retains new change kinds and actions in comparisons and publish previews', async () => {
+  const api = connectDefinition(() => 'csrf')
+  const changes = [
+    { kind: 'calendar', id: 'time', name: 'Planning', action: 'reordered' },
+  ]
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ ...definitionPreview, changes })),
+  )
+  expect(
+    await api.compareReleases(
+      'apollo',
+      { fromRevision: 2, toRevision: 3 },
+      signal,
+    ),
+  ).toEqual(changes)
+  expect(
+    (
+      await api.previewDraft('apollo', {
+        revision: 1,
+        baseProjectRevision: 4,
+        autoUpgradeUnfinished: false,
+      })
+    ).changes,
+  ).toEqual(changes)
+})
+
+it('keeps history and audit pages readable for new display-only actors', async () => {
+  const actor = { id: 'clock', name: 'Timer', kind: 'scheduler' }
+  const event = {
+    ...spaceAuditEntry,
+    type: 'work_item.frozen',
+    actor,
+    data: {},
+  }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ items: [event] })),
+  )
+  const log = await connectSpaceAudit(() => 'csrf').listSpaceAudit(
+    'design',
+    {},
+    signal,
+  )
+  expect(log.items).toMatchObject([
+    {
+      actor: { name: actor.name, kind: actor.kind },
+      resource: spaceAuditEntry.resource,
+    },
+  ])
+  const changes = await connectRecords(() => 'csrf').listHistory(
+    { projectId: 'apollo', recordId },
+    undefined,
+    signal,
+  )
+  expect(changes.items).toMatchObject([{ actor, type: event.type }])
+})
+
+it('reads the counts for a new workflow upgrade state', async () => {
+  const api = connectDefinition(() => 'csrf')
+  const summary = {
+    revision: 3,
+    publishedAt: '2026-12-01T09:30:00Z',
+    isCurrent: true,
+    workflowUpgradeState: 'paused',
+  }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ items: [summary] })),
+  )
+  expect(await api.listReleases('apollo', 1, undefined, signal)).toEqual({
+    items: [summary],
+  })
+  const detail = { state: 'paused', upgraded: 2, needsConfirmation: 1 }
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json(detail)))
+  expect(await api.readWorkflowUpgrade('apollo', 3, signal)).toEqual(detail)
+})
+
+it('checks option metadata even when a field has settings added elsewhere', async () => {
+  const api = connectDefinition(() => 'csrf')
+  for (const invalid of [
+    { color: 42 },
+    { color: '' },
+    { disabled: 'false' },
+    { parentId: '../area' },
+  ]) {
+    const field = {
+      ...choice,
+      key: choice.id,
+      options: [{ id: 'web', label: 'Web', ...invalid }],
+    }
+    const body = {
+      ...definitionDraft,
+      configuration: { ...configuration, fields: [field] },
+    }
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(body)))
+    await expect(api.readDraft('apollo', signal)).rejects.toThrow()
+    await expect(api.saveDraft('apollo', body)).rejects.toThrow(
+      'TRANSPORT_BODY',
+    )
+  }
 })
 
 it('checks review comparisons and keeps settings made elsewhere', async () => {
@@ -955,6 +1244,29 @@ it('reads an empty navigation and treats an omitted hidden flag as visible', asy
   }
 })
 
+it('requires a key before sending a space creation', async () => {
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const api = connectPlaces(() => 'csrf')
+  await expect(api.createSpace('', { name: 'Design' })).rejects.toThrow(
+    'TRANSPORT_KEY',
+  )
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('keeps a session without an account login distinct from a named one', async () => {
+  const api = connectSession()
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ ...session, login: undefined })),
+  )
+  expect(await api.readSession(signal)).toStrictEqual({
+    tenantId: 'north',
+    memberId: 'maya',
+    name: 'Maya Patel',
+    tenantAdmin: false,
+  })
+})
+
 it('forgets the token of a session that ended', async () => {
   serve()
   const api = createApi()
@@ -994,6 +1306,9 @@ it('keeps the token of the newest reading', async () => {
 it('refuses an answer that is not a session', async () => {
   const api = createApi()
   for (const value of [
+    { ...session, login: null },
+    { ...session, renewableUntil: undefined },
+    { ...session, renewableUntil: 'later' },
     { ...session, memberId: '../x' },
     { ...session, csrfToken: ' ' },
     { tenantId: 'a' },

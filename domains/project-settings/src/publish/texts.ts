@@ -20,11 +20,14 @@ const parts: Readonly<Record<ChangeKind, Message>> = {
   review_element: 'partReview',
 }
 
+const partMessages = new Map<string, Message>(Object.entries(parts))
+
 export function changeLook(
   t: Translate,
   { kind, action }: Change,
 ): { readonly icon: IconName; readonly text: string } {
-  const part = t(parts[kind])
+  const message = partMessages.get(kind)
+  const part = message === undefined ? kind : t(message)
   switch (action) {
     case 'added':
       return { icon: 'Plus', text: t('changeAdded', { part }) }
@@ -33,6 +36,7 @@ export function changeLook(
     case 'removed':
       return { icon: 'X', text: t('changeRemoved', { part }) }
   }
+  return { icon: 'FileText', text: [part, action].join(' · ') }
 }
 
 // The reasons that a person can do something about.

@@ -6,7 +6,8 @@
 
 - **Newest first, below the day** of their last event: "Today", "Yesterday" and "Earlier", in the time zone of the person. `days.ts` sorts them. Events of the same item that follow each other closely arrive as one message, which says how many there were.
 - **A row** names what happened, the rest of the message, who did it, the project, and whether the item is archived or in the recycle bin. An unread message has a dot in the primary color and a title in weight 500. The mark at the start is the avatar of the member, or a symbol for the kind of the message.
-- **Who writes the texts.** The page words requests for access to a space, messages about agents and a sign-off that no longer counts, because their kind says it all. The server words the others, so those have the language of the server.
+- **Who writes the texts.** `texts.ts` pairs each kind with its mark and sentence. The page uses the reader’s language for access requests, agents and sign-offs. For mentions, review issues, assignments, deadlines and changes to followed items, it uses the item title and code and the event data the reader can see. Status changes use names when available. Import results include created, failed and skipped rows. The server supplies the title for automation rules, metric digests and events without enough detail. Paragraphs and fields stay as received.
+- **Deadlines** use the day the server gives for the space, even in another time zone. The server says whether the item or step is due soon or overdue. A step whose name is unavailable still appears as a step.
 - **A press opens the item** in the drawer beside the list, with everything that the page of one item can do. The link leads to that page, for another tab. When the drawer closes, the focus goes back to the message. A message has no link if it is about no item, if the item is in the recycle bin or if the person cannot see its project.
 
 ## Reading
@@ -23,6 +24,6 @@ The number of unread messages is read again every minute while the window is in 
 
 ## Verification
 
-- **Unit tests:** the days of the messages, and how every kind of message is read from the public API.
+- **Unit tests** cover the days of the messages, every kind and followed event, both languages, undisclosed details and malformed dates.
 - **Browser tests** of the app over a simulated server: the texts of every kind and the marks, the drawer and the way back, one message, several at once and all of them marked as read, a message with something new, readings that go on without the page, a failure, and a message that arrives while the page is open.
 - **Story `UI/NoticeList`:** the rows with and without a link.

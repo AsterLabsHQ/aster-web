@@ -8,7 +8,7 @@ const opener = (page: Page) =>
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Search' })
 const field = (page: Page) =>
   dialog(page).getByRole('combobox', {
-    name: 'Search titles, descriptions and comments',
+    name: 'Search codes, titles, descriptions and comments',
   })
 const hits = (page: Page) => dialog(page).getByRole('option')
 const chosen = (page: Page) => dialog(page).locator('[data-highlighted]')
@@ -28,9 +28,9 @@ async function finds(page: Page) {
   await expect(dialog(page)).toContainText('What you open appears here.')
   await page.keyboard.type('PLAN')
   await expect(hits(page)).toHaveText([
-    /^Export the plan as a spreadsheetApollo$/,
+    /^Export the plan as a spreadsheetSTORY-42 · Apollo$/,
     /^Plan the launchVoyager$/,
-    /^Weekly numbersthe board reads the plan every fridayVoyager$/,
+    /^Weekly numbersThe board reads the Plan every FridayVoyager$/,
   ])
   expect(state.asked).toEqual([
     {
@@ -48,6 +48,10 @@ async function finds(page: Page) {
   await page.keyboard.press('ArrowDown')
   await expect(chosen(page)).toContainText('Plan the launch')
   await page.keyboard.press('ArrowUp')
+  await expect(chosen(page)).toContainText(record.title)
+  await field(page).fill('story-42')
+  await expect(hits(page)).toHaveText([record.title + 'STORY-42 · Apollo'])
+  await expect(chosen(page)).toHaveAttribute('href', recordPath)
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(recordPath)
   await expect(dialog(page)).toHaveCount(0)
@@ -59,7 +63,7 @@ async function finds(page: Page) {
   await expect(field(page)).toHaveValue('')
   await expect(
     dialog(page).getByRole('group', { name: 'Recently opened' }),
-  ).toContainText(record.title)
+  ).toContainText(record.title + 'STORY-42 · Apollo')
 }
 
 async function returns(page: Page) {
