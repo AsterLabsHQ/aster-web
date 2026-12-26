@@ -1,8 +1,9 @@
 import type { Definition, Form, ItemType } from '../api'
+import { withoutForms } from '../bindings'
 import { askedOf, fieldOf, type Asked } from '../forms/asked'
 import { fitting } from '../forms/edit'
 import { keyOf } from '../new-key'
-import { freeSteps, giveSteps, stepsWith, withoutForms } from './steps'
+import { freeSteps, giveSteps, stepsWith } from './steps'
 
 export const stepFormIcon = 'List'
 

@@ -6,6 +6,8 @@ import type {
   FormField,
   ItemType,
 } from '../api'
+import { fieldsOf } from '../bindings'
+import { isComputed } from '../fields/kinds'
 
 export type Need = 'optional' | 'always' | 'condition'
 
@@ -22,18 +24,6 @@ const bindingOf = ({ fieldBindings }: ItemType, fieldId: string) =>
 // No item of the type goes without it, so a new one always asks for it.
 export const isNeeded = (type: ItemType, fieldId: string) =>
   bindingOf(type, fieldId)?.required === true
-
-// The fields of the type, in its order.
-export function fieldsOf({ fields }: Definition, type: ItemType) {
-  const known = new Map(fields.map((field) => [field.id, field]))
-  return type.fieldBindings.flatMap(({ fieldId }) => {
-    const field = known.get(fieldId)
-    return field ? [field] : []
-  })
-}
-
-// The server computes it, so nobody fills it in.
-export const isComputed = ({ kind }: Field) => kind === 'formula'
 
 // The fields of the type that a person can fill in.
 export const askable = (definition: Definition, type: ItemType) =>

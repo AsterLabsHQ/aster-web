@@ -64,7 +64,8 @@ const meta = {
 } satisfies Meta<typeof Example>
 export default meta
 export const Links: StoryObj<typeof meta> = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, userEvent, args }) => {
+    const zh = args.locale === 'zh-CN'
     const links = within(canvas.getByRole('navigation')).getAllByRole('link')
     await expect(links).toHaveLength(3)
     const [first, second] = links
@@ -73,6 +74,17 @@ export const Links: StoryObj<typeof meta> = {
     await userEvent.click(first)
     await expect(first).toHaveAttribute('aria-current', 'page')
     await expect(second).not.toHaveAttribute('aria-current')
-    await expect(canvas.getByTestId('shown')).toHaveTextContent('Table')
+    const shown = canvas.getByTestId('shown')
+    await expect(shown).toHaveTextContent(
+      zh ? '表格视图内容' : 'Table view content',
+    )
+    await userEvent.tab()
+    await expect(second).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect(second).toHaveAttribute('aria-current', 'page')
+    await expect(first).not.toHaveAttribute('aria-current')
+    await expect(shown).toHaveTextContent(
+      zh ? '看板视图内容' : 'Board view content',
+    )
   },
 }

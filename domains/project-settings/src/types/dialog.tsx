@@ -9,7 +9,7 @@ import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
 import { putType } from './edit'
-import { typeOf, valuesOf } from './form'
+import { fieldChoices, typeOf, valuesOf } from './form'
 import { allKinds, lookOfKind } from './kinds'
 
 // Makes a new type, or changes the one that it gets.
@@ -64,7 +64,7 @@ export function TypeDialog({
           <PartChoice
             label={t('fields')}
             placeholder={t('typeFieldsNone')}
-            parts={definition.fields.map(({ id, name, kind }) => ({
+            parts={fieldChoices(definition, type).map(({ id, name, kind }) => ({
               id,
               name,
               icon: kindOf(kind).icon,

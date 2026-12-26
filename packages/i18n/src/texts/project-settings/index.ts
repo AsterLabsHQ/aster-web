@@ -21,6 +21,9 @@ export type Variables = {
   pageNameOf: { name: string }
   pageLoose: { name: string }
   pageEmpty: { name: string }
+  pageEmptyTab: { name: string }
+  pageMostTabs: { most: number }
+  pageMostGroups: { most: number }
   flowNodes: { count: number }
   flowNodesOf: { name: string }
   flowFollows: { names: string }

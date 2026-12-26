@@ -161,7 +161,11 @@ export function openProjectSettings({
               count: type.activeRecordCount + type.archivedRecordCount,
             })),
             issues: preview.issues.map(({ code, location }) => {
-              const place = [location?.name, location?.itemName]
+              const place = [
+                location?.name,
+                location?.itemName,
+                location?.workItemTypeName,
+              ]
                 .filter(Boolean)
                 .join(' · ')
               return { code, ...(place !== '' && { place }) }

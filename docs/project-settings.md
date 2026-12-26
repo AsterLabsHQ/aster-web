@@ -5,8 +5,8 @@
 ## The draft
 
 - **Nothing changes at once.** Every change goes to a draft on the server, which all administrators of the project share. The project goes on with what is published. `NoticeBar` says that the draft differs, and offers to publish it or to give it up. The page compares the two versions itself, because the server keeps a draft after its publication.
-- **Everything else stays.** The configuration has parts that these pages do not show, such as relations between items. Its schema in `@aster/transport/definition` names only what the app reads and lets the rest through, and every change copies the object. So a save sends back what it did not know as it came.
-- **Two people at once.** Each request names the version of the draft and that of the project. If one is outdated, the page reads the configuration again and says so. The dialog keeps what the person entered, and the next try applies it to the new version. A change is therefore a function of the current definition, never a finished one.
+- **Saving.** A dialog saves only what a person can change there. It puts those changes into the newest version of the part and keeps everything else as it is there. If somebody removed the part, the dialog says so and leaves it gone.
+- **Two people at once.** Each request names the version of the draft and that of the project. If one is outdated, the page reads the configuration again and says so. The dialog keeps what the person entered for the next try.
 - **The project goes on.** Its version also counts changes that have nothing to do with the draft, such as those to its navigation. Before the preview the page saves such a draft again, so it builds on the version of today.
 
 ## Publishing
@@ -51,7 +51,7 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 - **A node after** another takes over its ways on. Ways with a condition stay with the node that decides them. **A node beside** another has the same nodes before and after it, so people work on both at the same time.
 - **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
-- **Removing** a node joins what came before it with what came after. Two ways to the same node become one, and the one that asks for less stays. A node stays when items could not go on without it.
+- **Removing** a node joins what came before it with what came after. Two ways to the same node become one. A node stays if items could not go on without it or if removing it would lose a rule about its ways.
 - **What the form does not know** stays as long as it fits, such as the review at the end of a node or how long it takes. A milestone is a day, so it takes out everything about time.
 - **Ways on** have a rule as soon as there are two: always, when a field has a value, or when no condition holds. Only fields decide that every item of the workflow has and that everybody can see. Items need a way that is open to all of them, so the form asks for one.
 - **A way after a review** keeps the conclusions that open it. The app cannot choose them yet.
@@ -80,7 +80,7 @@ A relation says how items of two types belong together. Its two types can be the
 Without a form of its own, a new item shows every field of its type. An administrator can choose instead what it asks for.
 
 - **The form** starts with the fields that a new item shows now. People take fields out, put them in order, and say when each one is required: never, always, or when another field has a certain value.
-- **A field that the type requires** stays in the form. The server computes formulas, so they are never in it.
+- **A field that the type requires** stays in the new item form and is required in every form that includes it. The server computes formulas, so a new item never asks for them.
 - **A condition** names a yes or no, or an option, of a field that is in the same form and that everybody can see. When that field or its value goes, the dialog asks to choose again.
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
@@ -102,6 +102,7 @@ Without a page of its own, a type shows every field, one after the other. An adm
 
 - **One list** holds the tabs, the groups and the fields, in the order in which people see them. A field belongs to the group above it, and a group to the tab above it. Whoever moves a line moves it on the page.
 - **Without tabs and groups** the page shows the fields one after the other. A group without a tab goes into a tab "Details", because the server wants a tab around every group.
+- **A page can have 12 tabs**, including the one for groups at the top. Each tab can have 24 groups. The dialog checks both limits again after a move or a removal.
 - **A line that the server would refuse** stops the dialog, which names it: a field above the first group, an empty group or tab, or one without a name.
 - **A tab with related items** stays where it is needed. The app cannot make one yet, so nobody can remove it here.
 - **Fields can be required** here too, in the same way as for a new item.
@@ -145,10 +146,15 @@ People find the items of a type through its entry. The entries are not part of t
 - **The version of the project** moves with every change. The app then reads the settings again, so the draft builds on the new version.
 - **The order** shows at once. If the server refuses it, the old one comes back with the reason. An entry that somebody else added meanwhile stays, at the end.
 - **Entries for some groups** keep their groups. Nothing here changes them yet.
+- **The default view** belongs to the type. Choosing another type clears that view.
 
 ## Adding a section
 
 A section is a folder in `domains/project-settings/src/` and an entry in one of the groups in `sections.ts`. `PageSections` draws the groups beside the section, or as one row above it when the page is narrow. Each section has its own address, so people can open it in another tab. `laterSection` there loads it when somebody opens it, so the page does not grow with each section; it also needs a line in `loaders` and in `tooling/budgets.json`. It gets the settings and `save`, and changes the definition with plain functions like those in `fields/edit.ts`. It needs nothing for the draft, conflicts, the address or the publication. One that lists parts of the definition, such as fields or types, gives `PartList` its look, its dialog and how to drop a part. The filter, the marks for what is new, and the removal come with it. Its dialog uses `PartDialog`, which brings the name, saving, refusals and the focus, and `TypeChoice` for the types that use the part.
+
+Use `editOf` to find the part by ID when the save runs. Give it the list to search and a function that puts the changes into the part it finds. For a new part the function gets no previous value. If an existing part has gone, the edit returns `undefined` and nothing is sent.
+
+Use `useOpening` for a dialog that can open again. Give `start` the value to edit and the button that should get focus back. Use the opening number as the dialog key so that a new opening starts fresh even while the previous one is closing.
 
 ## Verification
 

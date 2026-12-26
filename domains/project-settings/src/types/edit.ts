@@ -1,12 +1,5 @@
 import type { Definition, ItemType } from '../api'
-import { giveTo, usersOf } from '../bindings'
-import { withoutForms } from '../step-forms/steps'
-
-export function fieldsOf(definition: Definition, typeId: string) {
-  return definition.fields.filter(({ id }) =>
-    usersOf(definition, id).some((type) => type.id === typeId),
-  )
-}
+import { giveTo, usersOf, withoutForms } from '../bindings'
 
 // Adds the type or takes the place of the one with its id, and gives it these fields.
 // Which fields the other types use stays.

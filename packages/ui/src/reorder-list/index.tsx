@@ -112,8 +112,9 @@ export function ReorderList<T extends Item>({
 
   function move(from: number, to: number) {
     const item = items.at(from)
+    if (!item || item.disabled) return
     const next = moveItem(items, from, to)
-    if (!item || items === next) return
+    if (items === next) return
     setMoved({
       id: item.id,
       announcement: labels.position(item.name, to + 1, next.length),
@@ -217,6 +218,7 @@ export function ReorderList<T extends Item>({
       event.preventBaseUIHandler()
     }
     function toggle(open: boolean) {
+      if (open && disabled) return
       setMenu(open ? item.id : undefined)
     }
     function up() {
@@ -230,7 +232,9 @@ export function ReorderList<T extends Item>({
         ref={moved?.id === item.id ? grip : undefined}
         data-reorder-grip=""
         aria-label={label}
-        disabled={disabled}
+        disabled={items.length === 1}
+        aria-disabled={item.disabled || undefined}
+        data-disabled={disabled ? '' : undefined}
         className={gripButton({ dragging })}
         onPointerDown={disabled ? undefined : handleStart}
         onPointerMove={track}
@@ -269,7 +273,7 @@ export function ReorderList<T extends Item>({
               trigger={label}
               toolbarTrigger={trigger}
               label={label}
-              open={menu === item.id}
+              open={!disabled && menu === item.id}
               onOpenChange={toggle}
             >
               <MenuItem disabled={index === 0} onSelect={up}>

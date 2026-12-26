@@ -419,6 +419,7 @@ const issue = z.object({
     z.object({
       name: z.exactOptional(z.string()),
       itemName: z.exactOptional(z.string()),
+      workItemTypeName: z.exactOptional(z.string()),
     }),
   ),
 })

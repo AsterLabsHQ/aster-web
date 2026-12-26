@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import {
-  goneRoles,
   limitFields,
   openLimits,
   putAccess,
+  roleChoices,
   valuesOf,
   withLimit,
 } from '../../domains/project-settings/src/access/form'
@@ -84,12 +84,26 @@ it('leaves the fields that the type got in the meantime', () => {
   ])
 })
 
-it('names the roles that are gone instead of opening the field', () => {
+it('shows a removed role only where somebody chose it', () => {
+  const owner = { id: 'owner', name: 'Owner' }
   const limit = {
     ...group,
     id: 'price',
     read: ['owner', 'old'],
-    write: ['old'],
+    write: ['former'],
   }
-  expect(goneRoles(limit, [{ id: 'owner' }])).toEqual(['old'])
+  const read = [owner, { id: 'old', name: 'Removed' }]
+  expect(roleChoices(limit, [owner], 'Removed')).toEqual({
+    read,
+    write: [owner, { id: 'former', name: 'Removed' }],
+  })
+  expect(roleChoices({ ...limit, write: ['old'] }, [owner], 'Removed')).toEqual(
+    {
+      read,
+      write: read,
+    },
+  )
+  expect(
+    roleChoices({ ...limit, write: [] }, [owner], 'Removed').write,
+  ).toEqual([owner])
 })

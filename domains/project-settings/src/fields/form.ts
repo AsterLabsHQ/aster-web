@@ -14,6 +14,7 @@ export type FieldValues = {
 }
 
 export const longestHelp = 500
+const mostFieldsPerType = 80
 
 export function valuesOf(
   definition: Definition,
@@ -28,14 +29,15 @@ export function valuesOf(
       helpText: field.helpText ?? '',
       typeIds: usersOf(definition, field.id).map(({ id }) => id),
     }
-  const types = definition.types.filter(({ disabled }) => disabled !== true)
+  const active = definition.types.filter(({ disabled }) => disabled !== true)
+  const only = active.length === 1 && active.at(0)
   return {
     name: '',
     kind: 'text',
     options: [{ id: newId(), label: '' }],
     helpText: '',
-    // There is nothing to choose.
-    typeIds: types.length === 1 ? types.map(({ id }) => id) : [],
+    typeIds:
+      only && only.fieldBindings.length < mostFieldsPerType ? [only.id] : [],
   }
 }
 

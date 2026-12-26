@@ -1,4 +1,5 @@
 import type { Definition, FlowNode, Move, Workflow } from '../api'
+import { withForms } from '../bindings'
 import { isOwned } from '../nodes/graph'
 
 // Where a form can come up: a move from one status to another, or the end of a node.
@@ -51,28 +52,6 @@ export function freeSteps(
   })
 }
 
-type Rewrite = (
-  stepId: string,
-  formId: string | undefined,
-) => string | undefined
-
-function withForms(workflow: Workflow, rewrite: Rewrite): Workflow {
-  function change<At extends Step['at']>(at: At): At {
-    const { formId, ...rest } = at
-    const next = rewrite(stepId(workflow, at), formId)
-    if (next === formId) return at
-    return { ...rest, ...(next !== undefined && { formId: next }) } as At
-  }
-  const { nodeFlow } = workflow
-  return {
-    ...workflow,
-    transitions: workflow.transitions.map(change),
-    ...(nodeFlow && {
-      nodeFlow: { ...nodeFlow, nodes: nodeFlow.nodes.map(change) },
-    }),
-  }
-}
-
 // Exactly these steps ask for the form. One that somebody else gave a form in the meantime
 // keeps it.
 export const giveSteps = (
@@ -81,22 +60,11 @@ export const giveSteps = (
   stepIds: ReadonlySet<string>,
 ) =>
   workflows.map((workflow) =>
-    withForms(workflow, (id, before) =>
-      before === undefined || before === formId
-        ? stepIds.has(id)
+    withForms(workflow, (at) =>
+      at.formId === undefined || at.formId === formId
+        ? stepIds.has(stepId(workflow, at))
           ? formId
           : undefined
-        : before,
-    ),
-  )
-
-// No step asks for these forms any more.
-export const withoutForms = (
-  workflows: readonly Workflow[],
-  formIds: ReadonlySet<string>,
-) =>
-  workflows.map((workflow) =>
-    withForms(workflow, (_id, before) =>
-      before !== undefined && formIds.has(before) ? undefined : before,
+        : at.formId,
     ),
   )

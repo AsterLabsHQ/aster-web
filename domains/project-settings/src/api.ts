@@ -72,6 +72,8 @@ export type ItemType = {
   readonly name: string
   // Its items are the tasks of other items.
   readonly isTask?: boolean
+  // Tasks have a schedule of their own.
+  readonly overallSchedule?: object
   // Nobody makes new items of it. Those that exist stay.
   readonly disabled?: boolean
   // Who sees its items: everybody in the project, or whoever takes part in one.
@@ -273,6 +275,7 @@ export type Entry = {
   readonly typeId: string
   readonly icon?: EntryIconKey
   readonly hidden: boolean
+  readonly defaultViewId?: string
   // Only these groups and the administrators see it.
   readonly visibleGroupIds?: string[]
 }
