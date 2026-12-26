@@ -29,7 +29,7 @@ export function TimelineLoadStrip({
     >
       <div
         data-timeline-load=""
-        className="relative w-full border-y border-border-subtle bg-sunken"
+        className="relative w-full border-t border-border-subtle bg-sunken"
       >
         {children}
       </div>
