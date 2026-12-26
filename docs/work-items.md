@@ -77,12 +77,12 @@ The package also exports the hooks that turn the message catalog into the labels
 
 A comment, a reply and a field with files take them in the same way. The parts of this path know nothing about each other:
 
-| Part                                                              | Its work                                                                                            |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `packages/transport`: `send-file.ts`                              | Sends one file: starts the upload, sends its parts to the storage, checks them and finishes it      |
+| Part                                                              | Its work                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `packages/transport`: `send-file.ts`                              | Sends one file: starts the upload, sends its parts to the storage, checks them and finishes it    |
 | `packages/platform`: `createUploads`                              | The files of each place in their order, two at a time, with progress, another try and taking back |
-| `packages/ui`: `FileList`, `FileSection`, `FileField`, `FileDrop` | Shows files and takes them from the chooser or from a drop. It sends nothing                        |
-| `domains/work-items/src/files/`                                   | Puts these together for an item. `FilesScope` gives the item to the fields inside of it             |
+| `packages/ui`: `FileList`, `FileSection`, `FileField`, `FileDrop` | Shows files and takes them from the chooser or from a drop. It sends nothing                      |
+| `domains/work-items/src/files/`                                   | Puts these together for an item. `FilesScope` gives the item to the fields inside of it           |
 
 - **Files go straight to the storage**, in parts, at addresses that the server signs. A part that fails is sent again, and only that part.
 - **A field of an item** takes a file as soon as it is uploaded. The change says "one file more" or "one file less", and is worked out from the newest values of the item. So a file that somebody else added at the same time stays. A file that the server has but the field refused shows the reason, and another try does not upload it again. The last file of a required field cannot be removed.

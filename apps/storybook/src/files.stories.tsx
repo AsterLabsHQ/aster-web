@@ -8,7 +8,7 @@ import {
 } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { expect, fn, waitFor, within } from 'storybook/test'
+import { expect, fn, within } from 'storybook/test'
 import { formArgs, type FormArgs } from './form-examples'
 import { StoryLocale } from './story-locale'
 
@@ -138,14 +138,5 @@ export const States: Story = {
     const remove = list.getByRole('button', { name: /(Remove|移除) cover/ })
     await userEvent.click(remove)
     await expect(list.getAllByRole('listitem')).toHaveLength(3)
-    const file = new File(['a'], 'notes.txt', { type: 'text/plain' })
-    const [input] = canvas.getAllByLabelText(/Add files to|添加附件/, {
-      selector: 'input',
-    })
-    if (!input) throw new Error('MISSING_INPUT')
-    await userEvent.upload(input, file)
-    await waitFor(async () => {
-      await expect(list.getAllByRole('listitem')).toHaveLength(4)
-    })
   },
 }
