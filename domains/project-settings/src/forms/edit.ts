@@ -1,11 +1,11 @@
-import type { Definition, Form, ItemType } from '../api'
+import type { Definition, Form, FormContext, ItemType } from '../api'
 import { fitFields } from '../bindings'
 import { keyOf } from '../new-key'
 
 // Where a type names a form of its own. Without one, all fields of the type show.
 export type FormSlot = {
   // What the server calls the purpose of the form.
-  readonly context: string
+  readonly context: FormContext
   readonly formId: (type: ItemType) => string | undefined
   readonly withForm: (type: ItemType, formId: string | undefined) => ItemType
 }

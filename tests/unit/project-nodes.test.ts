@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type {
+  Definition,
   Field,
   FlowNode,
   NodeFlow,
@@ -18,6 +19,7 @@ import {
   nodeOf,
   placesOf,
   problemOf,
+  putValues,
   valuesOf,
 } from '../../domains/project-settings/src/nodes/form'
 import {
@@ -73,6 +75,8 @@ const flow: NodeFlow = {
 const ways = ({ edges }: NodeFlow) =>
   edges.map(({ from, to }) => from + '>' + to).sort()
 const newId = () => 'new'
+const roles = [{ id: 'owner', key: 'owner', name: 'Owner' }]
+const choices = (...fields: readonly Field[]) => ({ fields, roles })
 function never(): never {
   throw Error('missing')
 }
@@ -83,6 +87,7 @@ it('knows a flow that it can draw', () => {
   expect(isWhole({ ...flow, edges: [...flow.edges, loop] })).toBe(false)
   expect(isWhole({ ...flow, nodes: [...flow.nodes, node('lost')] })).toBe(false)
   expect(isWhole({ ...flow, startNodeId: '' })).toBe(false)
+  expect(isWhole({ ...flow, nodes: [...flow.nodes, node('ship')] })).toBe(false)
   const nowhere = { from: 'plan', to: 'gone' }
   expect(isWhole({ ...flow, edges: [...flow.edges, nowhere] })).toBe(false)
 })
@@ -236,7 +241,7 @@ it('changes nothing when somebody only opens and saves a node', () => {
     { id: 'linked', name: 'linked', completion: 'all', roleIds: ['owner'] },
   ] as const
   for (const one of nodes) {
-    const values = valuesOf(flow, one)
+    const values = valuesOf(flow, one, roles)
     expect(nodeOf(values, one, newId)).toEqual(one)
   }
 })
@@ -248,7 +253,7 @@ it('drops what no longer fits a node', () => {
     assigneeDefaults: { rules: [] },
     baseDurationWorkdays: 3,
   })
-  const values = valuesOf(flow, before)
+  const values = valuesOf(flow, before, roles)
   expect(
     nodeOf({ ...values, roleIds: ['owner'], milestone: true }, before, newId),
   ).toEqual({
@@ -266,40 +271,47 @@ it('drops what no longer fits a node', () => {
 
 it('says what stops a node', () => {
   const ship = flow.nodes[3] ?? node('ship')
-  const build = flow.nodes[1] ?? node('build')
-  const values = valuesOf(flow, ship)
-  expect(problemOf(flow, ship, values, [])).toBeUndefined()
-  expect(problemOf(flow, ship, { ...values, beforeIds: [] }, [])).toEqual({
+  const values = valuesOf(flow, ship, roles)
+  expect(problemOf(flow, { node: ship }, values, choices())).toBeUndefined()
+  expect(
+    problemOf(flow, { node: ship }, { ...values, beforeIds: [] }, choices()),
+  ).toEqual({
     kind: 'before',
   })
-  expect(problemOf(flow, ship, { ...values, owners: 'roles' }, [])).toEqual({
+  expect(
+    problemOf(flow, { node: ship }, { ...values, owners: 'roles' }, choices()),
+  ).toEqual({
     kind: 'roles',
   })
   // An item that is not urgent could not leave the plan.
   const line = {
     ...flow,
-    edges: [...flow.edges, { from: 'plan', to: 'check' }].filter(
-      ({ to }) => to !== 'build',
-    ),
-    nodes: flow.nodes.filter(({ id }) => id !== 'build'),
+    edges: [
+      { from: 'plan', to: 'ship', condition: urgent },
+      { from: 'plan', to: 'check' },
+      { from: 'ship', to: 'build' },
+    ],
   }
-  const check = line.nodes[1] ?? node('check')
+  const check = line.nodes[2] ?? node('check')
   expect(stuckIn(line)).toBeUndefined()
   expect(
     problemOf(
-      {
-        ...line,
-        nodes: [...line.nodes, build],
-        edges: [...line.edges, { from: 'ship', to: 'build' }],
-      },
-      check,
-      { ...valuesOf(line, check), beforeIds: ['build'] },
-      [],
+      line,
+      { node: check },
+      { ...valuesOf(line, check, roles), beforeIds: ['build'] },
+      choices(urgency),
     ),
   ).toEqual({ kind: 'stuck', name: 'plan' })
   // The start has nothing before it.
   const plan = flow.nodes[0] ?? node('plan')
-  expect(problemOf(flow, plan, valuesOf(flow, plan), [urgency])).toBeUndefined()
+  expect(
+    problemOf(
+      flow,
+      { node: plan },
+      valuesOf(flow, plan, roles),
+      choices(urgency),
+    ),
+  ).toBeUndefined()
 })
 
 it('changes when an item takes a way', () => {
@@ -340,14 +352,21 @@ it('changes when an item takes a way', () => {
 
 it('needs a rule for every item, and one that can still hold', () => {
   const plan = flow.nodes[0] ?? node('plan')
-  const values = valuesOf(flow, plan)
+  const values = valuesOf(flow, plan, roles)
   const [build = never(), ship = never()] = values.ways
   const stuck = [{ ...ship, to: 'build' }, ship]
-  expect(problemOf(flow, plan, { ...values, ways: stuck }, [urgency])).toEqual({
+  expect(
+    problemOf(
+      flow,
+      { node: plan },
+      { ...values, ways: stuck },
+      choices(urgency),
+    ),
+  ).toEqual({
     kind: 'stuck',
     name: 'plan',
   })
-  expect(problemOf(flow, plan, values, [])).toEqual({
+  expect(problemOf(flow, { node: plan }, values, choices())).toEqual({
     kind: 'lost',
     nodeId: 'ship',
   })
@@ -391,4 +410,154 @@ it('lets only fields decide that every item has and everybody sees', () => {
     ],
   } as const
   expect(decidersOf(definition, 'main')).toEqual([urgency])
+})
+
+it('keeps a node whose rules about the ways would be lost with it', () => {
+  // Urgent items ship at once, and so do small ones after the build.
+  const small = { fieldId: 'size', equals: 'small' }
+  const branch: NodeFlow = {
+    ...flow,
+    nodes: ['plan', 'build', 'ship', 'stop'].map((id) => node(id)),
+    edges: [
+      { from: 'plan', to: 'build', condition: small },
+      { from: 'plan', to: 'ship', condition: urgent },
+      { from: 'plan', to: 'stop', otherwise: true },
+      { from: 'build', to: 'ship' },
+    ],
+  }
+  expect(canDrop(branch, 'build')).toBe(false)
+  expect(canDrop(branch, 'ship')).toBe(true)
+  // One node cannot have two ways for everything else.
+  const wide: NodeFlow = {
+    ...branch,
+    edges: [
+      { from: 'plan', to: 'ship', condition: urgent },
+      { from: 'plan', to: 'build', otherwise: true },
+      { from: 'build', to: 'stop' },
+      { from: 'build', to: 'check' },
+    ],
+    nodes: [...branch.nodes, node('check')],
+  }
+  expect(canDrop(wide, 'build')).toBe(false)
+  // The next node would come always, whatever the rule said.
+  const rule: NodeFlow = {
+    ...flow,
+    nodes: [node('start'), ...flow.nodes],
+    edges: [{ from: 'start', to: 'plan' }, ...flow.edges],
+    startNodeId: 'start',
+  }
+  expect(canDrop(rule, 'plan')).toBe(false)
+  expect(canDrop(rule, 'check')).toBe(true)
+})
+
+it('keeps a node in the middle of too many others', () => {
+  const ids = (name: string, count: number) =>
+    Array.from({ length: count }, (_one, index) => name + String(index))
+  const first = ids('a', 17)
+  const last = ids('b', 15)
+  const hub: NodeFlow = {
+    ...flow,
+    nodes: ['plan', ...first, 'hub', ...last].map((id) => node(id)),
+    edges: [
+      ...first.map((to) => ({ from: 'plan', to })),
+      ...first.map((from) => ({ from, to: 'hub' })),
+      ...last.map((to) => ({ from: 'hub', to })),
+    ],
+  }
+  expect(isWhole(hub)).toBe(true)
+  expect(canDrop(hub, 'hub')).toBe(false)
+  expect(canDrop(hub, 'a0')).toBe(true)
+})
+
+const holding = (nodeFlow: NodeFlow, more: Partial<Definition> = {}) => ({
+  relations: [],
+  forms: [],
+  types: [],
+  fields: [urgency],
+  roles,
+  workflows: [
+    {
+      id: 'main',
+      key: 'main',
+      name: 'Main',
+      initialStatusId: 'todo',
+      statuses: [],
+      transitions: [],
+      nodeFlow,
+    },
+  ],
+  ...more,
+})
+const flowIn = (definition: Definition | undefined) =>
+  definition?.workflows.at(0)?.nodeFlow
+
+it('saves a node into what somebody else made of the nodes meanwhile', () => {
+  const build = flow.nodes[1] ?? never()
+  const values = {
+    ...valuesOf(flow, build, roles),
+    name: 'Make',
+    milestone: true,
+  }
+  const now = putNode(
+    insertAfter(flow, 'plan', node('test')),
+    { ...build, name: 'Construct', formId: 'reason' },
+    ['plan'],
+    [],
+  )
+  const next = flowIn(
+    putValues(holding(now), 'main', { node: build }, values, newId),
+  )
+  expect(next?.nodes.find(({ id }) => id === 'build')).toEqual({
+    ...build,
+    name: 'Make',
+    milestone: true,
+    formId: 'reason',
+  })
+  expect(next?.edges).toEqual(now.edges)
+  expect(next?.nodes).toHaveLength(5)
+})
+
+it('saves no node that has lost its place', () => {
+  const [plan = never(), build = never(), check = never()] = flow.nodes
+  const without = holding(dropNode(flow, 'build'))
+  const target = { side: 'after', of: build } as const
+  const fresh = { ...valuesOf(flow, undefined, roles), name: 'New' }
+  const nodeFlow = flowIn(without) ?? never()
+  expect(problemOf(nodeFlow, target, fresh, choices(urgency))).toEqual({
+    kind: 'placeGone',
+    name: 'build',
+  })
+  expect(putValues(without, 'main', target, fresh, newId)).toBeUndefined()
+
+  const values = valuesOf(flow, build, roles)
+  expect(
+    problemOf(nodeFlow, { node: build }, values, choices(urgency)),
+  ).toEqual({ kind: 'gone' })
+  expect(putValues(without, 'main', { node: build }, values, newId)).toBe(
+    undefined,
+  )
+  // Somebody else removed what came before it.
+  const after = valuesOf(flow, check, roles)
+  expect(after.beforeIds).toEqual(['build'])
+  expect(problemOf(nodeFlow, { node: check }, after, choices(urgency))).toEqual(
+    {
+      kind: 'beforeGone',
+    },
+  )
+  expect(putValues(without, 'gone', { node: plan }, values, newId)).toBe(
+    undefined,
+  )
+})
+
+it('needs another role when the one that owns a node is gone', () => {
+  const owned = node('build', {
+    assigneeMode: 'role_scope',
+    roleIds: ['owner'],
+  })
+  const values = valuesOf(flow, owned, roles)
+  expect(values.roleIds).toEqual(['owner'])
+  expect(valuesOf(flow, owned, []).roleIds).toEqual([])
+  expect(
+    problemOf(flow, { node: owned }, values, { fields: [urgency], roles: [] }),
+  ).toEqual({ kind: 'roles' })
 })

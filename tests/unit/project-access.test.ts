@@ -43,13 +43,14 @@ it('changes nothing when somebody only opens and saves', () => {
       { ...group, id: 'price', read: ['owner'] },
       { ...group, id: 'salary', writeGroups: true },
     ],
+    removed: [],
   })
   expect(openLimits(values)).toEqual([])
   expect(putAccess(definition, 'story', values)).toEqual(definition)
 })
 
 it('limits who sees the items and who changes a field', () => {
-  const chosen = limitFields(values, ['price', 'size'])
+  const chosen = limitFields(values, ['price', 'size'], story.fieldBindings)
   // Nobody is named yet for the new one.
   expect(openLimits(chosen).map(({ id }) => id)).toEqual(['size'])
   const next = withLimit(chosen, { ...group, id: 'size', write: ['owner'] })

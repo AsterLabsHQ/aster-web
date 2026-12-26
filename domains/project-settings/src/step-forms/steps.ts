@@ -1,4 +1,5 @@
 import type { Definition, FlowNode, Move, Workflow } from '../api'
+import { isOwned } from '../nodes/graph'
 
 // Where a form can come up: a move from one status to another, or the end of a node.
 export type Step = {
@@ -23,9 +24,7 @@ export function stepsOf(workflow: Workflow): readonly Step[] {
     workflow,
     at,
     formId: at.formId,
-    closed:
-      !isMove(at) &&
-      (at.completion === 'automatic' || at.resourceId !== undefined),
+    closed: !isMove(at) && !isOwned(at),
   }))
 }
 

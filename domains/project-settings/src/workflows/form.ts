@@ -10,6 +10,8 @@ export type WorkflowValues = {
   readonly name: string
   readonly typeIds: readonly string[]
   readonly statuses: readonly Status[]
+  // Those that a new workflow starts with. Whoever lets nodes move an item gets these.
+  readonly fresh: readonly Status[]
   readonly initialId: string
   // Every status can follow every other, also those that come later.
   readonly free: boolean
@@ -39,6 +41,7 @@ export function valuesOf(
       name: '',
       typeIds: [],
       statuses: fresh,
+      fresh,
       initialId: fresh.at(0)?.id ?? '',
       free: true,
       moves: [],
@@ -49,10 +52,13 @@ export function valuesOf(
     name,
     typeIds: typesWith(definition, workflow.id).map(({ id }) => id),
     statuses,
-    initialId: initialStatusId,
+    initialId: statuses.some(({ id }) => id === initialStatusId)
+      ? initialStatusId
+      : '',
     free: isFree(statuses, transitions),
     moves: transitions.map((move) => knownRoles(definition, move)),
     nodes: nodeFlow !== undefined,
+    fresh,
   }
 }
 
@@ -79,7 +85,8 @@ export function withFree(values: WorkflowValues, free: boolean) {
 export const movesOf = ({ statuses, moves, free }: WorkflowValues) =>
   free ? freeMoves(statuses, moves) : moves
 
-export type WorkflowProblem = 'status' | 'unreachable' | 'moves' | 'limits'
+export type WorkflowProblem =
+  'status' | 'initial' | 'unreachable' | 'moves' | 'limits'
 
 export function problemsOf(
   values: WorkflowValues,
@@ -88,27 +95,46 @@ export function problemsOf(
   // There is nothing about them in the form.
   if (nodes) return new Set()
   const moves = movesOf(values)
+  const hasInitial = statuses.some(({ id }) => id === initialId)
   const problems = new Set<WorkflowProblem>()
-  if (statuses.some((status) => nameProblem(status.name)))
+  if (
+    statuses.length === 0 ||
+    statuses.some((status) => nameProblem(status.name))
+  )
     problems.add('status')
+  if (!hasInitial) problems.add('initial')
   if (moves.some(({ roleIds }) => roleIds?.length === 0)) problems.add('limits')
   if (moves.length > mostMoves) problems.add('moves')
-  else if (unreachable(statuses, moves, initialId).length > 0)
+  else if (hasInitial && unreachable(statuses, moves, initialId).length > 0)
     problems.add('unreachable')
   return problems
 }
 
 // Only a status that ends the work can send items to the archive, and no item starts there.
 function statusOf(
-  { archiveOnEnter, ...status }: Status,
+  status: Status,
+  before: Status | undefined,
   initialId: string,
 ): Status {
+  const { archiveOnEnter, ...rest } = before ?? status
   return {
-    ...status,
+    ...rest,
+    id: status.id,
     name: status.name.trim(),
+    category: status.category,
     ...(archiveOnEnter !== undefined &&
       status.category === 'done' &&
       status.id !== initialId && { archiveOnEnter }),
+  }
+}
+
+function moveOf({ from, to, roleIds }: Move, before: Move | undefined): Move {
+  const { roleIds: _roles, ...rest } = before ?? { from, to }
+  return {
+    ...rest,
+    from,
+    to,
+    ...(roleIds !== undefined && { roleIds }),
   }
 }
 
@@ -125,22 +151,35 @@ export function workflowOf(
   if (before?.nodeFlow) return { ...before, name }
   const id = before?.id ?? newId()
   const start = before ?? { id, key: keyOf('workflow', id) }
-  if (values.nodes)
+  if (values.nodes) {
+    const statuses = values.fresh
     return {
       ...start,
       name,
-      initialStatusId: values.initialId,
-      statuses: values.statuses,
+      initialStatusId: statuses.at(0)?.id ?? '',
+      statuses,
       transitions: [],
-      nodeFlow: firstFlow(values.statuses, firstNode, newId),
+      nodeFlow: firstFlow(statuses, firstNode, newId),
     }
+  }
   return {
     ...start,
     name,
     initialStatusId: values.initialId,
     statuses: values.statuses.map((status) =>
-      statusOf(status, values.initialId),
+      statusOf(
+        status,
+        before?.statuses.find((one) => one.id === status.id),
+        values.initialId,
+      ),
     ),
-    transitions: movesOf(values),
+    transitions: movesOf(values).map((move) =>
+      moveOf(
+        move,
+        before?.transitions.find(
+          (one) => one.from === move.from && one.to === move.to,
+        ),
+      ),
+    ),
   }
 }

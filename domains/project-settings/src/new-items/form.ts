@@ -1,5 +1,11 @@
 import type { Definition, Form, ItemType } from '../api'
-import { askable, askedOf, fieldOf, type Asked } from '../forms/asked'
+import {
+  askable,
+  askedOf,
+  fieldOf,
+  firstAsked,
+  type Asked,
+} from '../forms/asked'
 import { formIn, newItemSlot, startForm } from '../forms/edit'
 
 // What a person enters about the form for a new item.
@@ -19,8 +25,8 @@ export function valuesOf(
     own: form !== undefined,
     // Whoever starts a form of its own starts with what a new item shows now.
     asked: form
-      ? form.fields.map(askedOf)
-      : askable(definition, type).map(({ id }) => ({ id, need: 'optional' })),
+      ? form.fields.map((one) => askedOf(one, type))
+      : askable(definition, type).map(({ id }) => firstAsked(type, id)),
     roleIds: form?.requiredRoleIds ?? [],
   }
 }
@@ -42,7 +48,7 @@ export function formOf(
   )
   return {
     ...rest,
-    fields: asked.map((one) => fieldOf(one, before)),
+    fields: asked.map((one) => fieldOf(one, before, type)),
     ...(roleIds.length > 0 && { requiredRoleIds: roleIds }),
   }
 }

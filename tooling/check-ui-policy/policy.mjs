@@ -195,11 +195,13 @@ export function scan(file, text) {
       // The API calls the form of a workflow step so.
       if (
         value === 'transition' &&
-        file.startsWith('domains/') &&
-        parent?.type === 'Property' &&
-        parent.value === n &&
-        !parent.computed &&
-        parent.key.name === 'context'
+        ((file.startsWith('packages/transport/src/') &&
+          parent?.type === 'ArrayExpression') ||
+          (file.startsWith('domains/') &&
+            parent?.type === 'Property' &&
+            parent.value === n &&
+            !parent.computed &&
+            parent.key.name === 'context'))
       )
         return
       for (const token of value.split(/\s+/)) {

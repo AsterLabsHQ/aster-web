@@ -7,9 +7,10 @@ import {
   Description,
   EmptyState,
   LoadMore,
-  MenuItem,
   PlaceSkeleton,
+  useOpening,
   useToast,
+  type ActionRow,
 } from '@aster/ui'
 import { useState } from 'react'
 import { versionsReading, type Refusal, type Version } from '../api'
@@ -30,7 +31,7 @@ export function VersionsSection({
   const { show } = useToast()
   const { answer, more } = usePages(versionsReading(api, projectId))
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set())
-  const [chosen, setChosen] = useState<{ version: Version; open: boolean }>()
+  const { start, now: chosen } = useOpening<Version>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<Refusal>()
   const changed = isChanged(published.definition, draft.definition)
@@ -38,7 +39,10 @@ export function VersionsSection({
     dateStyle: 'medium',
     timeStyle: 'short',
   })
-  async function bringBack(version: Version) {
+  async function bringBack({
+    value: version,
+    onClose,
+  }: NonNullable<typeof chosen>) {
     setPending(true)
     setRefusal(undefined)
     const result = await restore(version.revision)
@@ -47,7 +51,7 @@ export function VersionsSection({
       setRefusal(result)
       return
     }
-    setChosen({ version, open: false })
+    onClose()
     show({
       tone: 'success',
       title: t('versionRestored', { version: version.revision }),
@@ -61,7 +65,7 @@ export function VersionsSection({
       return next
     })
   }
-  function rowOf(version: Version) {
+  function rowOf(version: Version): ActionRow {
     const { revision, current, restoredFrom } = version
     const date = moment.format(new Date(version.publishedAt))
     const open = opened.has(revision)
@@ -86,16 +90,15 @@ export function VersionsSection({
         ? undefined
         : {
             label: t('versionMore', { version: revision }),
-            items: (
-              <MenuItem
-                onSelect={() => {
+            items: [
+              {
+                label: t('versionRestore'),
+                onSelect: (button) => {
                   setRefusal(undefined)
-                  setChosen({ version, open: true })
-                }}
-              >
-                {t('versionRestore')}
-              </MenuItem>
-            ),
+                  start(version, button)
+                },
+              },
+            ],
           },
     }
   }
@@ -132,13 +135,13 @@ export function VersionsSection({
           />
           {chosen && (
             <ConfirmDialog
+              key={chosen.number}
               tone={changed ? 'destructive' : 'primary'}
               open={chosen.open}
-              onOpenChange={() => {
-                setChosen({ ...chosen, open: false })
-              }}
+              returnFocus={chosen.returnFocus}
+              onOpenChange={chosen.onClose}
               title={t('versionRestoreTitle', {
-                version: chosen.version.revision,
+                version: chosen.value.revision,
               })}
               description={
                 changed ? t('versionRestoreLoses') : t('versionRestoreDetail')
@@ -148,11 +151,9 @@ export function VersionsSection({
               pending={pending ? t('memberSaving') : undefined}
               error={refusal && refusalText(t, refusal)}
               onConfirm={() => {
-                void bringBack(chosen.version)
+                void bringBack(chosen)
               }}
-              onClosed={() => {
-                setChosen(undefined)
-              }}
+              onClosed={chosen.onClosed}
             />
           )}
         </>

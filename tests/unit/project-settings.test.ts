@@ -33,7 +33,7 @@ const field = (id: string, more: Partial<Field> = {}): Field => ({
 })
 // Parts that these pages do not know have to stay, such as these.
 const required = { required: true }
-const related = { relatedViews: ['parts'] }
+const related = { relatedViews: [{ relationId: 'parts' }] }
 const plain = { key: 'type', roleIds: [], workflowIds: [] }
 const goal = field('goal')
 const size = field('size', { kind: 'number' })
@@ -132,7 +132,7 @@ it('names what happened to each field', () => {
 })
 
 it('shows a new field on the pages of its types', () => {
-  const next = putField(definition, field('risk'), new Set(['story', 'task']))
+  const next = putField(definition, field('risk'), ['story', 'task'])
   expect(ids(next.fields)).toEqual(['goal', 'size', 'risk'])
   expect(ids(usersOf(next, 'risk'))).toEqual(['story', 'task'])
   expect(shownIn(next, 'story-page')).toEqual(['goal', 'size', 'risk'])
@@ -149,11 +149,10 @@ it('shows a new field on the pages of its types', () => {
 })
 
 it('changes a field and leaves everything else alone', () => {
-  const next = putField(
-    definition,
-    field('goal', { name: 'Purpose' }),
-    new Set(['story', 'task']),
-  )
+  const next = putField(definition, field('goal', { name: 'Purpose' }), [
+    'story',
+    'task',
+  ])
   expect(next).toEqual({
     ...definition,
     fields: [field('goal', { name: 'Purpose' }), size],
@@ -161,7 +160,7 @@ it('changes a field and leaves everything else alone', () => {
 })
 
 it('takes a field out of the types that no longer use it', () => {
-  const next = putField(definition, goal, new Set(['task']))
+  const next = putField(definition, goal, ['task'])
   expect(ids(usersOf(next, 'goal'))).toEqual(['task'])
   expect(shownIn(next, 'story-page')).toEqual(['size'])
   expect(shownIn(next, 'story-new')).toEqual([])
@@ -174,7 +173,7 @@ it('leaves no empty part of a form behind', () => {
   expect(none.types.flatMap(({ fieldBindings }) => fieldBindings)).toEqual([])
   // The tab with the related items stays, and takes the next field.
   expect(groupsIn(none, 'story-page')).toEqual([[]])
-  const next = putField(none, field('risk'), new Set(['story']))
+  const next = putField(none, field('risk'), ['story'])
   expect(groupsIn(next, 'story-page')).toEqual([[['Links', 'risk']]])
 })
 
@@ -238,7 +237,7 @@ it('makes a type with fields that others use as well', () => {
       undefined,
       () => '0198-aaaabbbb',
     ),
-    new Set(['size']),
+    ['size'],
   )
   expect(next.types.at(-1)).toEqual({
     id: '0198-aaaabbbb',
@@ -264,13 +263,11 @@ it('changes a type and keeps what the form does not know', () => {
     workflowId: '',
   })
   const same = typeOf(values, story, () => '')
-  expect(putType(definition, same, new Set(values.fieldIds))).toEqual(
-    definition,
-  )
+  expect(putType(definition, same, values.fieldIds)).toEqual(definition)
   const next = putType(
     definition,
     typeOf({ ...values, offered: false }, story, () => ''),
-    new Set(['goal']),
+    ['goal'],
   )
   expect(next.types[0]).toEqual({
     ...story,
@@ -300,7 +297,7 @@ it('chooses the workflow of new items', () => {
     two,
     () => '',
   )
-  const fields = new Set(['goal', 'size'])
+  const fields = ['goal', 'size']
   expect(putType(now, next, fields).types).toEqual([
     { ...two, defaultWorkflowId: 'b' },
   ])

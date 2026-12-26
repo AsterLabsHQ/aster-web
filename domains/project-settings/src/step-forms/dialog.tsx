@@ -1,7 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Select } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, Form } from '../api'
+import type { Definition, Form } from '../api'
+import { editOf } from '../edit-of'
 import { askable, brokenConditions } from '../forms/asked'
 import { AskedFields } from '../forms/asked-fields'
 import { PartChoice } from '../part-choice'
@@ -9,7 +10,7 @@ import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
 import { useStepName } from './name'
-import { formOf, putStepForm, valuesOf } from './form'
+import { putStepValues, stepFormsOf, valuesOf } from './form'
 import { freeSteps } from './steps'
 
 // Makes a form for steps of a workflow, or changes the one that it gets.
@@ -27,16 +28,20 @@ export function StepFormDialog({
   const stepName = useStepName()
   const { item: form } = dialog
   const [values, setValues] = useState(() => valuesOf(definition, form))
-  const { typeId, asked, stepIds } = values
+  const { typeId, stepIds } = values
   const { types } = definition
   const type = types.find(({ id }) => id === typeId)
   const fields = type ? askable(definition, type) : []
+  // The type can lose a field while the dialog is open.
+  const asked = values.asked.filter((one) =>
+    fields.some((field) => field.id === one.id),
+  )
   const [broken] = type ? brokenConditions(fields, type, asked) : []
   const steps = type ? freeSteps(definition, typeId, form?.id) : []
-  function commit(): Edit {
-    const next = formOf(values, form, newId)
-    return (now) => putStepForm(now, next, new Set(stepIds))
-  }
+  const commit = () =>
+    editOf(form, stepFormsOf, (now, before) =>
+      putStepValues(now, before, values, newId),
+    )
   return (
     <PartDialog
       dialog={dialog}

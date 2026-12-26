@@ -60,7 +60,7 @@ function place(
   }
   const rest = tabs
     .map((tab) => without(tab, fieldId))
-    .filter((tab) => tab.groups.length > 0 || 'relatedViews' in tab)
+    .filter((tab) => tab.groups.length > 0 || tab.relatedViews !== undefined)
   return rest.length > 0 ? { ...layout, tabs: rest } : undefined
 }
 

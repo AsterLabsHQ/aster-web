@@ -42,7 +42,7 @@ function giveTo(
 export function putRole(
   definition: Definition,
   role: Role,
-  typeIds: ReadonlySet<string>,
+  typeIds: readonly string[],
 ): Definition {
   const { roles } = definition
   return giveTo(
@@ -53,7 +53,7 @@ export function putRole(
         : [...roles, role],
     },
     role.id,
-    typeIds,
+    new Set(typeIds),
   )
 }
 

@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Description, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, FlowNode, NodeFlow } from '../api'
+import type { Definition, FlowNode, NodeFlow } from '../api'
 import { PartChoice } from '../part-choice'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
@@ -11,27 +11,22 @@ import { typesWith } from '../workflows/edit'
 import {
   canBeMilestone,
   hasConclusion,
-  isOwned,
-  nodeOf,
   placesOf,
   problemOf,
+  putValues,
   valuesOf,
-  withFlow,
+  waysOn,
+  type NodeTarget,
 } from './form'
-import { insertAfter, insertBeside, putNode } from './graph'
+import { isOwned, mostEdges } from './graph'
 import { finishes, finishOf, ownersOf, ownersTexts } from './texts'
 import { decidersOf } from './ways'
 import { WaysEditor } from './ways-editor'
 
-export type Place = {
-  readonly side: 'after' | 'beside'
-  readonly node: FlowNode
-}
-
 // Makes a node after or beside another, or changes the one that it gets.
 export function NodeDialog({
   dialog,
-  place,
+  target,
   workflowId,
   flow,
   definition,
@@ -39,9 +34,8 @@ export function NodeDialog({
   save,
   onAdd,
 }: {
-  readonly dialog: PartDialogProps<FlowNode>
-  // Of a new node.
-  readonly place: Place | undefined
+  readonly dialog: Omit<PartDialogProps<FlowNode>, 'item'>
+  readonly target: NodeTarget
   readonly workflowId: string
   readonly flow: NodeFlow
   readonly definition: Definition
@@ -49,11 +43,16 @@ export function NodeDialog({
   readonly onAdd: (id: string) => void
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
-  const { item: node } = dialog
-  const [values, setValues] = useState(() => valuesOf(flow, node))
+  const node = 'of' in target ? undefined : target.node
+  const [values, setValues] = useState(() =>
+    valuesOf(flow, node, definition.roles),
+  )
   const fields = decidersOf(definition, workflowId)
-  const problem = problemOf(flow, node, values, fields)
-  const { owners, roleIds, beforeIds, ways } = values
+  const problem = problemOf(flow, target, values, {
+    fields,
+    roles: definition.roles,
+  })
+  const { owners, roleIds, beforeIds } = values
   const roles = fittingRoles(
     definition,
     typesWith(definition, workflowId),
@@ -63,31 +62,44 @@ export function NodeDialog({
     node && node.id !== flow.startNodeId
       ? placesOf(flow, node.id, beforeIds)
       : undefined
+  const ways = node ? waysOn(flow, node.id, values) : []
   const nameOf = (id: string) =>
     flow.nodes.find((one) => one.id === id)?.name ?? id
   function wayProblem() {
-    if (problem?.kind === 'stuck') return t('flowStuck', { name: problem.name })
-    return problem?.kind === 'lost'
-      ? t('flowLost', { name: nameOf(problem.nodeId) })
-      : undefined
+    switch (problem?.kind) {
+      case 'gone':
+        return t('partGone')
+      case 'placeGone':
+        return t('flowPlaceGone', { name: problem.name })
+      case 'beforeGone':
+        return t('flowBeforeGone')
+      case 'broken':
+        return t('flowNotWhole')
+      case 'edges':
+        return t('edgesMost', { most: mostEdges })
+      case 'stuck':
+        return t('flowStuck', { name: problem.name })
+      case 'lost':
+        return t('flowLost', { name: nameOf(problem.nodeId) })
+      case 'roles':
+      case 'before':
+      case undefined:
+        return undefined
+    }
   }
-  function commit(): Edit {
-    const next = nodeOf(values, node, newId)
-    if (!node) onAdd(next.id)
-    return (now) =>
-      withFlow(now, workflowId, (flow) => {
-        if (!place) return putNode(flow, next, beforeIds, ways)
-        const insert = place.side === 'after' ? insertAfter : insertBeside
-        return insert(flow, place.node.id, next)
-      })
+  function commit() {
+    const id = newId()
+    if (!node) onAdd(id)
+    return (now: Definition) =>
+      putValues(now, workflowId, target, values, () => id)
   }
   return (
     <PartDialog
-      dialog={dialog}
+      dialog={{ ...dialog, item: node }}
       addTitle={
-        place
-          ? t(place.side === 'after' ? 'flowNewAfter' : 'flowNewBeside', {
-              name: place.node.name,
+        'of' in target
+          ? t(target.side === 'after' ? 'flowNewAfter' : 'flowNewBeside', {
+              name: target.of.name,
             })
           : ''
       }

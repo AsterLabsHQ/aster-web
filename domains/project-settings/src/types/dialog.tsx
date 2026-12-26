@@ -1,7 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { RadioGroup, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, ItemType } from '../api'
+import type { Definition, ItemType } from '../api'
+import { editOf } from '../edit-of'
 import { kindOf } from '../fields/kinds'
 import { PartChoice } from '../part-choice'
 import { PartDialog } from '../part-dialog'
@@ -28,10 +29,13 @@ export function TypeDialog({
   const workflows = definition.workflows.filter(
     ({ id }) => type?.workflowIds.includes(id) === true,
   )
-  function commit(): Edit {
-    const next = typeOf(values, type, newId)
-    return (now) => putType(now, next, new Set(values.fieldIds))
-  }
+  const commit = () =>
+    editOf(
+      type,
+      (now: Definition) => now.types,
+      (now, before) =>
+        putType(now, typeOf(values, before, newId), values.fieldIds),
+    )
   return (
     <PartDialog
       dialog={dialog}

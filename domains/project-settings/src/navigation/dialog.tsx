@@ -11,15 +11,17 @@ import {
 import { useState } from 'react'
 import type { Entry, ItemType, Refusal } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
+import { editOf } from '../edit-of'
 import { longestName, nameProblem } from '../limits'
 import { refusalText } from '../refusal-text'
-import { putEntry } from './edit'
+import { entryOf, putEntry, type Entries } from './edit'
 import { allIcons, iconText } from './icons'
 import type { SaveNavigation } from './use-navigation'
 
 // Makes a new entry, or changes the one that it gets.
 export function EntryDialog({
   entry,
+  gone,
   type,
   types,
   newId,
@@ -31,6 +33,8 @@ export function EntryDialog({
   onClosed,
 }: {
   readonly entry: Entry | undefined
+  // Somebody else removed it while the dialog was open.
+  readonly gone: boolean
   // The one that a new entry leads to at first.
   readonly type: ItemType | undefined
   readonly types: readonly ItemType[]
@@ -49,26 +53,26 @@ export function EntryDialog({
   const [tried, setTried] = useState(false)
   const [focus, setFocus] = useState<object>()
   const [pending, setPending] = useState(false)
-  const [refusal, setRefusal] = useState<Refusal>()
+  const [refusal, setRefusal] = useState<Refusal | 'missing'>()
   const name = ownName ?? types.find(({ id }) => id === typeId)?.name ?? ''
   const problem = nameProblem(name)
   const typeChoices = types
     .filter((one) => one.disabled !== true || one.id === entry?.typeId)
     .map((one) => choiceOf(one.id, one.name))
+  const chosenType = typeChoices.find(({ id }) => id === typeId) ?? null
   const iconChoice = (one: EntryIconKey) =>
     choiceOf(one, t(iconText(one)), entryIconName(one))
-  async function send() {
-    if (typeId === undefined) return
+  async function send(to: string) {
     setPending(true)
     setRefusal(undefined)
-    const next: Entry = {
-      ...(entry ?? { id: newId() }),
-      name: name.trim(),
-      typeId,
-      icon,
-      hidden: !shown,
-    }
-    const result = await save((entries) => putEntry(entries, next))
+    const values = { name, typeId: to, icon, hidden: !shown }
+    const result = await save(
+      editOf(
+        entry,
+        (now: Entries) => now,
+        (now, before) => putEntry(now, entryOf(values, before, newId)),
+      ),
+    )
     setPending(false)
     if (result) setRefusal(result)
     else onSaved()
@@ -84,22 +88,28 @@ export function EntryDialog({
       submitLabel={t('composerSave')}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('memberSaving') : undefined}
-      error={refusal && refusalText(t, refusal)}
+      error={
+        refusal
+          ? refusalText(t, refusal)
+          : tried && gone
+            ? t('partGone')
+            : undefined
+      }
       onSubmit={() => {
         setTried(true)
-        if (problem && typeId !== undefined) setFocus({})
-        if (!problem) void send()
+        setRefusal(undefined)
+        if (gone || !chosenType) return
+        if (problem) setFocus({})
+        else void send(chosenType.id)
       }}
     >
       <SearchSelect
         label={t('partType')}
         placeholder={t('entryTypeMissing')}
         items={typeChoices}
-        value={typeChoices.find(({ id }) => id === typeId) ?? null}
+        value={chosenType}
         disabled={pending}
-        error={
-          tried && typeId === undefined ? t('entryTypeMissing') : undefined
-        }
+        error={tried && chosenType === null ? t('entryTypeMissing') : undefined}
         labels={labels}
         onValueChange={(choice) => {
           setTypeId(choice?.id)

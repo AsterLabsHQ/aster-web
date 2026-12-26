@@ -4,6 +4,7 @@ import {
   brokenConditions,
   fieldOf,
   fieldsOf,
+  firstAsked,
   type Asked,
 } from '../forms/asked'
 import { formIn, itemPageSlot, startForm } from '../forms/edit'
@@ -19,14 +20,14 @@ export type PageLine =
       readonly id: string
       readonly own: string
       readonly name: string
-      readonly before?: FormTab
+      readonly views?: true
     }
   | {
       readonly kind: 'group'
       readonly id: string
       readonly own: string
       readonly name: string
-      readonly before?: FormGroup
+      readonly tab?: string
     }
   | {
       readonly kind: 'field'
@@ -63,12 +64,13 @@ export const headingsIn = (lines: readonly PageLine[]) => ({
 
 // It shows related items. The app cannot make such a tab yet, so it stays.
 export const hasViews = (line: PageLine) =>
-  line.kind === 'tab' &&
-  line.before !== undefined &&
-  'relatedViews' in line.before
+  line.kind === 'tab' && line.views === true
 
-function linesOf({ fields, detailLayout }: Form): readonly PageLine[] {
-  const asked = new Map(fields.map((one) => [one.fieldId, askedOf(one)]))
+function linesOf(
+  { fields, detailLayout }: Form,
+  type: ItemType,
+): readonly PageLine[] {
+  const asked = new Map(fields.map((one) => [one.fieldId, askedOf(one, type)]))
   if (!detailLayout) return [...asked.values()].map(fieldLine)
   return detailLayout.tabs.flatMap((tab): readonly PageLine[] => [
     {
@@ -76,7 +78,7 @@ function linesOf({ fields, detailLayout }: Form): readonly PageLine[] {
       id: 'tab/' + tab.id,
       own: tab.id,
       name: tab.name,
-      before: tab,
+      ...(tab.relatedViews !== undefined && { views: true }),
     },
     ...tab.groups.flatMap((group): readonly PageLine[] => [
       {
@@ -84,7 +86,7 @@ function linesOf({ fields, detailLayout }: Form): readonly PageLine[] {
         id: 'group/' + tab.id + '/' + group.id,
         own: group.id,
         name: group.name,
-        before: group,
+        tab: tab.id,
       },
       ...group.fieldIds.flatMap((id) => {
         const one = asked.get(id)
@@ -99,9 +101,9 @@ export function valuesOf(definition: Definition, type: ItemType): PageValues {
   return {
     own: form !== undefined,
     lines: form
-      ? linesOf(form)
+      ? linesOf(form, type)
       : fieldsOf(definition, type).map(({ id }) =>
-          fieldLine({ id, need: 'optional' }),
+          fieldLine(firstAsked(type, id)),
         ),
   }
 }
@@ -114,8 +116,10 @@ function layoutOf(
   lines: readonly PageLine[],
   firstTab: string,
   newId: () => string,
+  beforeTabs: readonly FormTab[],
 ): readonly FormTab[] {
   const tabs: FormTab[] = []
+  const beforeGroups = beforeTabs.flatMap(({ groups }) => groups)
   // The server wants a tab around every group.
   function openTab() {
     const tab = tabs.at(-1) ?? { id: newId(), name: firstTab, groups: [] }
@@ -128,7 +132,8 @@ function layoutOf(
   for (const line of lines) {
     if (line.kind === 'tab') {
       const name = line.name.trim()
-      tabs.push({ ...line.before, id: line.own, name, groups: [] })
+      const before = beforeTabs.find(({ id }) => id === line.own)
+      tabs.push({ ...before, id: line.own, name, groups: [] })
       continue
     }
     const tab = openTab()
@@ -138,7 +143,14 @@ function layoutOf(
       const taken = groups.some(({ id }) => id === line.own)
       const id = taken ? newId() : line.own
       const name = line.name.trim()
-      put(tab, [...groups, { ...line.before, id, name, fieldIds: [] }])
+      const inTab =
+        line.tab === undefined
+          ? undefined
+          : beforeTabs.find((one) => one.id === line.tab)
+      const before =
+        inTab?.groups.find((one) => one.id === line.own) ??
+        beforeGroups.find((one) => one.id === line.own)
+      put(tab, [...groups, { ...before, id, name, fieldIds: [] }])
       continue
     }
     const last = groups.at(-1)
@@ -173,9 +185,12 @@ export function formOf(
     ...rest,
     fields: asked
       .toSorted((one, other) => placeOf(one) - placeOf(other))
-      .map((one) => fieldOf(one, before)),
+      .map((one) => fieldOf(one, before, type)),
     ...(headed && {
-      detailLayout: { ...detailLayout, tabs: layoutOf(lines, firstTab, newId) },
+      detailLayout: {
+        ...detailLayout,
+        tabs: layoutOf(lines, firstTab, newId, detailLayout?.tabs ?? []),
+      },
     }),
   }
 }

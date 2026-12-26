@@ -285,7 +285,7 @@ export function RowActionButton({
   readonly quiet?: boolean
   readonly onFocus: () => void
   readonly onBlur: () => void
-  readonly onClick: () => void
+  readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
     <BaseButton

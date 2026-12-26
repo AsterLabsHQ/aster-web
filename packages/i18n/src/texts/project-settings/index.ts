@@ -27,6 +27,7 @@ export type Variables = {
   flowStuck: { name: string }
   flowLost: { name: string }
   flowTo: { name: string }
+  flowField: { name: string }
   flowAnswer: { name: string }
   flowWayWhen: { name: string; field: string; value: string }
   flowWayElse: { name: string }
@@ -34,6 +35,8 @@ export type Variables = {
   flowWayReview: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }
+  flowPlaceGone: { name: string }
+  edgesMost: { most: number }
   accessEdit: { type: string }
   accessLimits: { who: string; count: number }
   accessRead: { name: string }

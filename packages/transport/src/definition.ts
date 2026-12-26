@@ -83,10 +83,10 @@ const itemType: z.ZodMiniType<
       z.looseObject({
         fieldId: id,
         required: z.exactOptional(z.boolean()),
-        readRoleIds: z.exactOptional(z.array(id)),
-        readGroupIds: z.exactOptional(z.array(id)),
-        writeRoleIds: z.exactOptional(z.array(id)),
-        writeGroupIds: z.exactOptional(z.array(id)),
+        readRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+        readGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+        writeRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+        writeGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
       }),
     )
     .check(z.maxLength(80)),
@@ -100,27 +100,30 @@ type Layout = Schemas['ProjectDetailLayout']
 const layout: z.ZodMiniType<{
   tabs: Pick<Layout['tabs'][number], 'id' | 'name' | 'groups'>[]
 }> = z.looseObject({
-  tabs: z.array(
-    z.looseObject({
-      id,
-      name,
-      groups: z.array(
-        z.looseObject({
-          id,
-          name,
-          fieldIds: z.array(id).check(z.minLength(1)),
-        }),
-      ),
-    }),
-  ),
+  tabs: z
+    .array(
+      z.looseObject({
+        id,
+        name,
+        groups: z
+          .array(
+            z.looseObject({
+              id,
+              name,
+              fieldIds: z.array(id).check(z.minLength(1), z.maxLength(80)),
+            }),
+          )
+          .check(z.maxLength(24)),
+      }),
+    )
+    .check(z.minLength(1), z.maxLength(12)),
 })
 type FormFieldSchema = Schemas['ProjectForm']['fields'][number]
 const form: z.ZodMiniType<
   Pick<
     Schemas['ProjectForm'],
-    'id' | 'key' | 'name' | 'typeId' | 'requiredRoleIds'
+    'id' | 'key' | 'name' | 'typeId' | 'context' | 'requiredRoleIds'
   > & {
-    context: string
     fields: (Pick<FormFieldSchema, 'fieldId' | 'requiredWhen'> &
       Partial<Pick<FormFieldSchema, 'required'>>)[]
     detailLayout?: z.output<typeof layout>
@@ -130,7 +133,7 @@ const form: z.ZodMiniType<
   key: id,
   name,
   typeId: id,
-  context: z.string(),
+  context: z.enum(['create', 'detail', 'transition']),
   requiredRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
   fields: z
     .array(
@@ -203,11 +206,11 @@ const nodeFlow: z.ZodMiniType<
         assigneeMode: z.exactOptional(
           z.enum(['', 'role_linked', 'direct', 'role_scope']),
         ),
-        roleIds: z.exactOptional(z.array(id)),
+        roleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         milestone: z.exactOptional(z.boolean()),
         formId: z.exactOptional(id),
         resourceId: z.exactOptional(id),
-        returnToNodeIds: z.exactOptional(z.array(id)),
+        returnToNodeIds: z.exactOptional(z.array(id).check(z.maxLength(50))),
       }),
     )
     .check(z.maxLength(50)),
@@ -222,7 +225,9 @@ const nodeFlow: z.ZodMiniType<
             equals: z.union([z.string(), z.boolean()]),
           }),
         ),
-        conclusionIds: z.exactOptional(z.array(id)),
+        conclusionIds: z.exactOptional(
+          z.array(id).check(z.minLength(1), z.maxLength(10)),
+        ),
         otherwise: z.exactOptional(z.boolean()),
       }),
     )
@@ -249,7 +254,7 @@ const workflow: z.ZodMiniType<
       z.looseObject({
         from: id,
         to: id,
-        roleIds: z.exactOptional(z.array(id)),
+        roleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         formId: z.exactOptional(id),
       }),
     )
@@ -282,9 +287,9 @@ const configuration = z.looseObject({
   types: z.array(itemType).check(z.maxLength(80)),
   fields: z.array(field).check(z.maxLength(320)),
   forms: z.array(form).check(z.maxLength(240)),
-  roles: z.array(role),
+  roles: z.array(role).check(z.maxLength(160)),
   relations: z.array(relation).check(z.maxLength(150)),
-  workflows: z.array(workflow),
+  workflows: z.array(workflow).check(z.maxLength(160)),
 })
 const draftRevision = z.int().check(z.nonnegative())
 const draft = z.object({

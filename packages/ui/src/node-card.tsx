@@ -17,7 +17,7 @@ import { TooltipPortal } from './tooltip'
 
 export type CardActionProps = {
   readonly label: string
-  readonly onSelect: () => void
+  readonly onSelect: (event: MouseEvent<HTMLElement>) => void
   readonly pending?: string | undefined
   readonly unavailable?: string | undefined
 }
@@ -58,7 +58,7 @@ export function CardAction({
   const disabled = inactive || busy || unavailable !== undefined
   function select(event: MouseEvent<HTMLElement>) {
     event.currentTarget.focus({ preventScroll: true })
-    onSelect()
+    onSelect(event)
   }
   return (
     <Tooltip.Root disabled={unavailable === undefined}>

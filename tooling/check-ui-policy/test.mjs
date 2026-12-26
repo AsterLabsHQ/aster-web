@@ -75,11 +75,17 @@ assert.throws(() => verifyExports(barrel.replace('./cn', './custom')), {
 const file = 'domains/alpha/src/route.tsx'
 const purpose = "const form = { context: 'transition' }"
 assert.deepEqual(scan(file, purpose).diagnostics, [])
+const purposes = "const context = ['create', 'transition']"
+assert.deepEqual(
+  scan('packages/transport/src/definition.ts', purposes).diagnostics,
+  [],
+)
 for (const [path, input] of [
   ['packages/ui/src/example.tsx', purpose],
   [file, purpose.replace('context', 'className')],
   [file, purpose.replace("'transition'", "'transition-all'")],
   [file, "const context = 'transition'"],
+  [file, purposes],
 ])
   assert.deepEqual(
     scan(path, input).diagnostics.map(({ id }) => id),

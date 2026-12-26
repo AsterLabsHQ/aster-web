@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { RadioGroup } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, ItemType } from '../api'
+import type { Definition, ItemType } from '../api'
 import { EditDialog } from '../edit-dialog'
+import { editOf } from '../edit-of'
 import { kindOf } from '../fields/kinds'
 import { fieldsOf } from '../forms/asked'
 import { PartChoice } from '../part-choice'
@@ -37,7 +38,12 @@ export function AccessDialog({
   const fields = fieldsOf(definition, type)
   const roles = fittingRoles(definition, [type], [])
   const open = openLimits(values)
-  const commit = (): Edit => (now) => putAccess(now, type.id, values)
+  const commit = () =>
+    editOf(
+      type,
+      (now: Definition) => now.types,
+      (now) => putAccess(now, type.id, values),
+    )
   function limitIn(limit: Limit, tried: boolean, pending: boolean) {
     const field = fields.find(({ id }) => id === limit.id)
     return (
@@ -91,7 +97,7 @@ export function AccessDialog({
             value={limits.map(({ id }) => id)}
             disabled={pending || fields.length === 0}
             onChange={(fieldIds) => {
-              setValues(limitFields(values, fieldIds))
+              setValues(limitFields(values, fieldIds, type.fieldBindings))
             }}
           />
           {limits.map((limit) => limitIn(limit, tried, pending))}

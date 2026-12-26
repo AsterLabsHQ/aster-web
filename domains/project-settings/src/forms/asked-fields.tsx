@@ -4,9 +4,8 @@ import { useState } from 'react'
 import type { Field, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { kindOf } from '../fields/kinds'
-import { deciders, type Asked } from './asked'
+import { deciders, firstAsked, hasNeedChoice, type Asked } from './asked'
 import { AskedRow } from './asked-row'
-import { allNeeds } from './needs'
 import { OrderedEditor } from '../ordered-editor'
 
 // The fields that a form asks for, in their order, and which of them it needs.
@@ -42,6 +41,13 @@ export function AskedFields({
       items={asked}
       nameOf={({ id }) => fields.find((field) => field.id === id)?.name ?? id}
       isFixed={({ id }) => isFixed?.(id) === true}
+      canFocusItem={({ id }) =>
+        hasNeedChoice(
+          type,
+          fields.find((field) => field.id === id),
+          id,
+        )
+      }
       onChange={onChange}
       onEmpty={() => {
         setFocus({})
@@ -70,7 +76,7 @@ export function AskedFields({
         labels={labels}
         focusRequest={focus}
         onValueChange={(choice) => {
-          if (choice) onChange([...asked, { id: choice.id, need: allNeeds[0] }])
+          if (choice) onChange([...asked, firstAsked(type, choice.id)])
         }}
       />
     </OrderedEditor>

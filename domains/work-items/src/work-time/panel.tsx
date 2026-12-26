@@ -7,11 +7,11 @@ import {
   ErrorMessage,
   Inline,
   LoadMore,
-  MenuItem,
   PlaceSkeleton,
   Stack,
   Tag,
   type ActionRow,
+  type ActionRowMenu,
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
@@ -119,6 +119,24 @@ export function WorkTimePanel({
       ? summaryData.totalMinutes
       : undefined
 
+  function menuOf(entry: WorkTimeEntry): ActionRowMenu['items'] {
+    return [
+      {
+        label: t('workTimeEdit'),
+        icon: 'Pencil',
+        onSelect: () => {
+          openDialog({ entry })
+        },
+      },
+      {
+        label: t('workTimeVoid'),
+        tone: 'destructive',
+        onSelect: () => {
+          askVoid(entry)
+        },
+      },
+    ]
+  }
   const rows: readonly ActionRow[] = items.map((entry) => ({
     id: entry.id,
     name: t('viewDate', { date: entry.workDate }),
@@ -139,26 +157,7 @@ export function WorkTimePanel({
           date: t('viewDate', { date: entry.workDate }),
           duration: formatDuration(t, entry.minutes),
         }),
-        items: (
-          <>
-            <MenuItem
-              icon="Pencil"
-              onSelect={() => {
-                openDialog({ entry })
-              }}
-            >
-              {t('workTimeEdit')}
-            </MenuItem>
-            <MenuItem
-              tone="destructive"
-              onSelect={() => {
-                askVoid(entry)
-              }}
-            >
-              {t('workTimeVoid')}
-            </MenuItem>
-          </>
-        ),
+        items: menuOf(entry),
       },
     }),
   }))
