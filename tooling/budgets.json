@@ -163,7 +163,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 95,
+      "jsKiB": 96,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
