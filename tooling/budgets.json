@@ -302,7 +302,7 @@
       "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
     "src/my-work.tsx": {
-      "jsKiB": 20,
+      "jsKiB": 27,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]

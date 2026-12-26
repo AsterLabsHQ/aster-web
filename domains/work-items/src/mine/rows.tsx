@@ -8,7 +8,7 @@ import {
   type NavTarget,
 } from '@aster/ui'
 import { Bookmark, CircleCheck } from '@aster/ui/icons'
-import { statusHue } from '../record/definition'
+import { statusHue } from '../record/hues'
 import type { RecordPlace } from '../record/api'
 import type { MyWorkItem, WorkOrder, WorkPage } from './api'
 import { byDueDate, byProject, type Period } from './groups'
