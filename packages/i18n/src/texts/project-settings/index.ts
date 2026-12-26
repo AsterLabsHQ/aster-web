@@ -69,6 +69,10 @@ export type Variables = {
   relationEnds: { from: string; to: string; reverse: string }
   newItemEdit: { type: string }
   newItemAsks: { count: number }
+  defaultCount: { count: number }
+  defaultEdit: { type: string }
+  defaultClear: { name: string }
+  defaultError: { name: string; problem: string }
   needFor: { name: string }
   conditionField: { name: string }
   conditionAnswer: { name: string }

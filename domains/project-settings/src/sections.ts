@@ -72,6 +72,13 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
         ),
       },
       {
+        id: 'defaults',
+        text: (t) => t('defaults'),
+        Content: laterSection(
+          async () => (await import('./defaults/section')).DefaultsSection,
+        ),
+      },
+      {
         id: 'item-page',
         text: (t) => t('itemPage'),
         Content: laterSection(

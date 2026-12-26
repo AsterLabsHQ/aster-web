@@ -1146,6 +1146,16 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=defaults')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('combobox', { name: mark('title') }).click()
+    await page.getByRole('option', { name: mark('brand') }).click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await check('edit default values for new items')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=access')
     await page
       .getByRole('button', { name: mark('fieldEdit'), exact: true })

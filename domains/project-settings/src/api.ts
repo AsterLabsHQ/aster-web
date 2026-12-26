@@ -19,7 +19,12 @@ export type FieldKindName =
   | 'compound'
   | 'formula'
 
-export type Option = { readonly id: string; readonly label: string }
+export type Option = {
+  readonly id: string
+  readonly label: string
+  readonly disabled?: boolean
+  readonly parentId?: string
+}
 
 export type Field = {
   readonly id: string
@@ -35,6 +40,8 @@ export type FieldBinding = {
   readonly fieldId: string
   // No item of the type goes without it.
   readonly required?: boolean
+  // Only the field can say whether this value still fits the draft.
+  readonly defaultValue?: unknown
   // Only these can see the field.
   readonly readRoleIds?: readonly string[]
   readonly readGroupIds?: readonly string[]
@@ -370,6 +377,7 @@ export type Refusal =
   | 'repreview'
   | 'forbidden'
   | 'gone'
+  | 'invalidDefault'
   // It breaks a rule of the server, or something else needs what would go.
   | 'refused'
   | 'failed'

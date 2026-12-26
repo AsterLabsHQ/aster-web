@@ -19,6 +19,9 @@ function refusalOf(error: unknown): Refusal {
   if (error.recovery === 'repreview') return 'repreview'
   switch (error.status) {
     case 400:
+      return error.code === 'invalid_project_field_default'
+        ? 'invalidDefault'
+        : 'refused'
     case 409:
       return 'refused'
     case 403:

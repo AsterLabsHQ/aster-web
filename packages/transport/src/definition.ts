@@ -29,17 +29,23 @@ const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
   'compound',
   'formula',
 ])
-const option: z.ZodMiniType<Schemas['FieldOption']> = z.strictObject({
+const option: z.ZodMiniType<
+  Schemas['FieldOption'] & {
+    disabled?: boolean
+    parentId?: string
+  }
+> = z.looseObject({
   id,
   label: name,
+  disabled: z.exactOptional(z.boolean()),
+  parentId: z.exactOptional(id),
 })
 // The configuration goes back as a whole. These schemas name what the app reads or changes.
 // The rest of each object stays in it and goes back as it came.
 const field: z.ZodMiniType<
-  Pick<
-    Schemas['ProjectField'],
-    'id' | 'key' | 'name' | 'kind' | 'helpText' | 'options'
-  >
+  Pick<Schemas['ProjectField'], 'id' | 'key' | 'name' | 'kind' | 'helpText'> & {
+    options?: z.output<typeof option>[]
+  }
 > = z.looseObject({
   id,
   key: id,
@@ -96,7 +102,9 @@ const itemType: z.ZodMiniType<
             | 'writeRoleIds'
             | 'writeGroupIds'
           >
-        >)[]
+        > & {
+          defaultValue?: unknown
+        })[]
     }
 > = z.looseObject({
   id,
@@ -111,6 +119,7 @@ const itemType: z.ZodMiniType<
       z.looseObject({
         fieldId: id,
         required: z.exactOptional(z.boolean()),
+        defaultValue: z.exactOptional(z.unknown()),
         readRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         readGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         writeRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
