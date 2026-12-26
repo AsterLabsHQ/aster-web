@@ -4,23 +4,24 @@ import type { ConclusionOption, FlowNode } from '../api'
 import { OrderedEditor, type EntryControls } from '../ordered-editor'
 import {
   comments,
-  fixedIds,
   hasFailed,
   longestConclusion,
   mostConclusions,
   newReview,
   outcomes,
   overallChoices,
-  overallOf,
   reviewChoices,
   reviewIn,
+  withOverall,
   type Review,
   type ReviewProblem,
 } from './review'
+import { ReviewRulesEditor } from './review-rules-editor'
 
 type Translate = ReturnType<typeof useMessages>
 
 function problemText(t: Translate, problem: ReviewProblem | undefined) {
+  if (typeof problem === 'object') return undefined
   switch (problem) {
     case 'count':
       return t('flowConclusionCount')
@@ -32,7 +33,6 @@ function problemText(t: Translate, problem: ReviewProblem | undefined) {
       return t('flowConclusionDuplicate')
     case 'failed':
       return t('flowConclusionFailed')
-    case 'rules':
     case undefined:
       return undefined
   }
@@ -96,8 +96,6 @@ export function ReviewEditor({
   readonly onChange: (review: Review | undefined) => void
 }) {
   const t = useMessages()
-  const fixed = fixedIds(node)
-  const overallOptions = overallChoices(node)
   return (
     <>
       <Switch
@@ -134,7 +132,6 @@ export function ReviewEditor({
             nameOf={({ name }, number) =>
               name.trim() || t('flowConclusionNumber', { number })
             }
-            isFixed={({ id }) => fixed.includes(id)}
             onChange={(options) => {
               onChange({ ...review, options })
             }}
@@ -167,12 +164,20 @@ export function ReviewEditor({
             <Select
               label={t('flowOverall')}
               disabled={disabled}
-              options={reviewChoices(t, overallOptions)}
-              value={overallOf(review, node?.conclusion)}
+              options={reviewChoices(t, overallChoices)}
+              value={review.overall}
               onValueChange={(value) => {
-                const overall = overallOptions.find((one) => one === value)
-                if (overall) onChange({ ...review, overall })
+                const overall = overallChoices.find((one) => one === value)
+                if (overall) onChange(withOverall(review, overall, newId))
               }}
+            />
+          )}
+          {all && review.overall === 'rule' && (
+            <ReviewRulesEditor
+              review={review}
+              disabled={disabled}
+              newId={newId}
+              onChange={onChange}
             />
           )}
         </>

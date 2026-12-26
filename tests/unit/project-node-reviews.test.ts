@@ -14,7 +14,6 @@ import {
   type NodeValues,
 } from '../../domains/project-settings/src/nodes/form'
 import {
-  fixedIds,
   newReview,
   reviewIn,
   type Review,
@@ -29,7 +28,14 @@ const passed = { id: 'yes', name: 'Passed', outcome: 'passed' } as const
 const failed = { id: 'no', name: 'Not passed', outcome: 'failed' } as const
 const neutral = { id: 'other', name: 'Skip', outcome: 'neutral' } as const
 const options = [passed, failed]
-const review: Review = { options, comment: 'optional', requirePass: false }
+const review: Review = {
+  options,
+  comment: 'optional',
+  requirePass: false,
+  overall: 'independent',
+  rules: [],
+  fallbackOptionId: '',
+}
 const node: FlowNode = {
   id: 'check',
   name: 'Check',
@@ -165,8 +171,12 @@ it('keeps the review exactly as it came, including omitted defaults', () => {
 })
 
 it('asks the last owner to decide only when all confirm', () => {
-  const changed = { ...review, comment: 'required', requirePass: true } as const
-  const all = nodeOf({ ...fresh, all: true, review: changed }, node, newId)
+  const changed = { options, comment: 'required', requirePass: true } as const
+  const all = nodeOf(
+    { ...fresh, all: true, review: { ...review, ...changed } },
+    node,
+    newId,
+  )
   expect(all.conclusion).toStrictEqual({ ...changed, overall: 'independent' })
   const values = valuesOf(flow, all, [])
   expect(
@@ -252,99 +262,40 @@ it('takes a way after one of the chosen conclusions and needs another way out', 
   )
 })
 
-const personal = {
-  optionId: 'no',
-  whenOptionIds: ['yes'],
-  comparison: 'veto',
-} as const
-const elements = {
-  source: 'elements',
-  optionId: 'no',
-  whenOptionIds: ['failed'],
-  comparison: 'at_least',
-  percent: 50,
-  requiredElementsOnly: true,
-} as const
-const ruled = {
-  ...node,
-  completion: 'all',
-  conclusion: {
-    options: [...options, neutral, { ...neutral, id: 'failed', name: 'Wait' }],
-    overall: 'rule',
-    rules: [personal, elements],
-    fallbackOptionId: 'other',
-  },
-} as const
-
-it('keeps the result, personal answers and fallback free from removal', () => {
-  const now = flowOf(ruled)
-  const values = valuesOf(now, ruled, [])
-  expect(nodeOf(values, ruled, newId)).toStrictEqual(ruled)
-  const fixed = fixedIds(ruled)
-  const reason = { kind: 'review', reason: 'rules' } as const
-  for (const id of ['yes', 'no', 'other']) {
-    expect(fixed).toContain(id)
-    const rest = ruled.conclusion.options.filter((item) => item.id !== id)
-    refuses(
-      now,
-      { node: ruled },
-      { ...values, review: { ...review, options: rest } },
-      reason,
-    )
-  }
-  refuses(now, { node: ruled }, { ...values, all: false }, reason)
-  // An outcome of an element can also be the id of an unrelated conclusion.
-  expect(fixed).not.toContain('failed')
-  const without = {
-    ...values,
-    review: { ...review, options: [...options, neutral] },
-  }
-  expect(problemOf(now, { node: ruled }, without, choices)).toBeUndefined()
-})
-
-it('leaves rule settings out when the last owner takes over', () => {
-  const now = flowOf(ruled)
-  const values = valuesOf(now, ruled, [])
-  const changed = {
-    ...values,
-    review: {
-      ...review,
-      options: ruled.conclusion.options,
-      overall: 'independent',
-    },
-  } as const
-  const saved = save(now, { node: ruled }, changed)
-  expect(
-    saved?.workflows.at(0)?.nodeFlow?.nodes.at(0)?.conclusion,
-  ).toStrictEqual({
-    options: ruled.conclusion.options,
-    overall: 'independent',
-  })
-})
-
-it('reads the newest rules and deliverables when another person changes the node', () => {
+it('keeps the latest rules, option details and deliverables when renaming a conclusion', () => {
   const before: FlowNode = {
     ...node,
     completion: 'all',
-    conclusion: { options: ruled.conclusion.options, overall: 'independent' },
+    conclusion: { options, overall: 'independent' },
   }
   const target = { node: before }
   const values = valuesOf(flowOf(before), before, [])
   const latest = {
-    ...ruled,
+    ...before,
     planDeliverables: { fieldIds: ['file'] },
     conclusion: {
-      ...ruled.conclusion,
-      rules: [{ ...personal, quorum: 2, extra: true }, elements],
       options: [{ ...passed, hidden: true }, failed, neutral],
+      overall: 'rule',
+      rules: [
+        {
+          comparison: 'veto',
+          whenOptionIds: ['yes'],
+          optionId: 'no',
+          quorum: 2,
+          extra: true,
+        },
+      ],
+      fallbackOptionId: 'other',
       detail: 'new',
     },
-  }
+  } as const
   const now = flowOf(latest)
+  const shown = reviewIn(values.review, latest)
+  if (!shown) throw Error('Missing review')
   const renamed = { ...passed, name: 'Approved' }
   const change = {
     ...values,
-    review: { ...review, options: [renamed, failed, neutral] },
+    review: { ...shown, options: [renamed, failed, neutral] },
   }
   const saved = save(now, target, change)?.workflows.at(0)?.nodeFlow
   expect(saved?.nodes.at(0)).toStrictEqual({
@@ -357,15 +308,9 @@ it('reads the newest rules and deliverables when another person changes the node
   refuses(
     now,
     target,
-    { ...values, review },
-    { kind: 'review', reason: 'rules' },
+    { ...values, review: { ...shown, options } },
+    { kind: 'review', reason: { kind: 'fallback' } },
   )
-  // Whoever did not touch the review keeps what the other person made of it.
-  const named = save(now, target, { ...values, name: 'Look' })
-  expect(named?.workflows.at(0)?.nodeFlow?.nodes.at(0)).toStrictEqual({
-    ...latest,
-    name: 'Look',
-  })
   const without = save(now, target, { ...values, review: undefined })
   expect(without?.workflows.at(0)?.nodeFlow?.nodes.at(0)).not.toHaveProperty(
     'conclusion',

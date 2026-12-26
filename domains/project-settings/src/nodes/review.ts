@@ -1,16 +1,23 @@
 import type { Message, useMessages } from '@aster/i18n/project-settings'
 import type { Conclusion, ConclusionOption, FlowNode } from '../api'
+import {
+  firstRules,
+  readRules,
+  rulesProblem,
+  writeRules,
+  type RuleProblem,
+  type RuleValues,
+} from './review-rules'
 
 export const mostConclusions = 10
 export const longestConclusion = 40
 
 export const outcomes = ['passed', 'failed', 'neutral'] as const
 export const comments = ['none', 'optional', 'required'] as const
+export const overallChoices = ['independent', 'rule'] as const
 const labels: Readonly<
   Record<
-    | ConclusionOption['outcome']
-    | Review['comment']
-    | NonNullable<Review['overall']>,
+    ConclusionOption['outcome'] | Review['comment'] | Review['overall'],
     Message
   >
 > = {
@@ -29,12 +36,11 @@ export const reviewChoices = (
   values: readonly (keyof typeof labels)[],
 ) => values.map((value) => ({ value, label: t(labels[value]) }))
 
-export type Review = {
+export type Review = RuleValues & {
   readonly options: readonly ConclusionOption[]
   readonly comment: NonNullable<Conclusion['comment']>
   readonly requirePass: boolean
-  // Until somebody chooses, the newest rules decide.
-  readonly overall?: NonNullable<Conclusion['overall']>
+  readonly overall: NonNullable<Conclusion['overall']>
 }
 
 function reviewOf(node: FlowNode | undefined): Review | undefined {
@@ -44,6 +50,8 @@ function reviewOf(node: FlowNode | undefined): Review | undefined {
     options: review.options,
     comment: review.comment ?? 'optional',
     requirePass: review.requirePass === true,
+    overall: review.overall ?? 'independent',
+    ...readRules(review),
   }
 }
 
@@ -64,45 +72,41 @@ export function newReview(
     ],
     comment: 'optional',
     requirePass: false,
+    overall: 'independent',
+    ...readRules(),
   }
 }
 
 export const hasFailed = ({ options }: Review) =>
   options.some(({ outcome }) => outcome === 'failed')
 
-export const hasRules = (node: FlowNode | undefined) =>
-  node?.conclusion?.rules !== undefined
-
-export const overallChoices = (
-  node: FlowNode | undefined,
-): readonly NonNullable<Review['overall']>[] =>
-  hasRules(node) ? ['independent', 'rule'] : ['independent']
-
-// An element has an outcome of its own. Only a person's answer names a conclusion.
-export function fixedIds(node: FlowNode | undefined) {
-  const { rules = [], fallbackOptionId } = node?.conclusion ?? {}
-  const ids = rules.flatMap(({ optionId, source, whenOptionIds }) =>
-    source === 'elements' ? [optionId] : [optionId, ...whenOptionIds],
-  )
-  if (fallbackOptionId !== undefined) ids.push(fallbackOptionId)
-  return ids
+export function withOverall(
+  review: Review,
+  overall: Review['overall'],
+  newId: () => string,
+): Review {
+  return {
+    ...review,
+    overall,
+    ...(overall === 'rule' &&
+      review.rules.length === 0 &&
+      firstRules(review.options, newId())),
+  }
 }
 
 export type ReviewProblem =
-  'count' | 'name' | 'long' | 'duplicate' | 'failed' | 'rules'
+  'count' | 'name' | 'long' | 'duplicate' | 'failed' | RuleProblem
 
 export function reviewProblem(
   review: Review | undefined,
   all: boolean,
-  node: FlowNode | undefined,
 ): ReviewProblem | undefined {
   if (!review) return undefined
   const { options } = review
-  if (
-    (hasRules(node) && !all) ||
-    fixedIds(node).some((id) => !options.some((option) => option.id === id))
-  )
-    return 'rules'
+  if (all && review.overall === 'rule') {
+    const problem = rulesProblem(review)
+    if (problem) return problem
+  }
   if (options.length < 2 || options.length > mostConclusions) return 'count'
   const names = options.map(({ name }) => name.trim())
   if (names.includes('')) return 'name'
@@ -114,14 +118,6 @@ export function reviewProblem(
     : undefined
 }
 
-export const overallOf = (
-  review: Review,
-  conclusion: Conclusion | undefined,
-) =>
-  conclusion?.rules !== undefined && review.overall !== 'independent'
-    ? 'rule'
-    : 'independent'
-
 export function withReview(
   { conclusion, ...node }: FlowNode,
   review: Review | undefined,
@@ -130,14 +126,12 @@ export function withReview(
   if (!review) return node
   const {
     overall: _overall,
-    rules,
-    fallbackOptionId,
+    rules: _rules,
+    fallbackOptionId: _fallback,
     requirePass,
     comment,
     ...rest
   } = conclusion ?? {}
-  const overall = overallOf(review, conclusion)
-  const byRule = all && overall === 'rule'
   return {
     ...node,
     conclusion: {
@@ -158,9 +152,8 @@ export function withReview(
         (review.requirePass || requirePass !== undefined) && {
           requirePass: review.requirePass,
         }),
-      ...(all && { overall }),
-      ...(byRule && rules && { rules }),
-      ...(byRule && fallbackOptionId !== undefined && { fallbackOptionId }),
+      ...(all && { overall: review.overall }),
+      ...(all && review.overall === 'rule' && writeRules(review)),
     },
   }
 }

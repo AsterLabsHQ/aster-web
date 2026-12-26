@@ -4,6 +4,7 @@ import type { NodeCardProps } from '@aster/ui'
 import type { Field, FlowEdge, FlowNode } from '../api'
 import { answersOf } from '../forms/asked'
 import { allOwners, type Owners } from './form'
+import type { RuleProblem } from './review-rules'
 import { allRules, conclusionNames, type Rule } from './ways'
 
 type Translate = ReturnType<typeof useMessages>
@@ -35,6 +36,19 @@ export const ruleTexts = (t: Translate, some: readonly Rule[]) =>
   some.map((value) => ({ value, label: t(rules[value]) }))
 export const ruleWith = (value: string) =>
   allRules.find((rule) => rule === value)
+
+export function ruleProblemText(t: Translate, problem: RuleProblem) {
+  switch (problem.kind) {
+    case 'count':
+      return t('flowRuleCount')
+    case 'choice':
+      return t('flowRuleMissing', { number: problem.number })
+    case 'percent':
+      return t('flowRuleLimit', { number: problem.number, most: problem.most })
+    case 'fallback':
+      return t('flowOtherwiseMissing')
+  }
+}
 
 export const listIn = (locale: string) =>
   new Intl.ListFormat(locale, { type: 'unit' })

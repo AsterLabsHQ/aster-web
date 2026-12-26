@@ -509,7 +509,8 @@ async function branches(page: Page) {
       ],
     },
   })
-  const edges = () => state.draft.workflows.at(-1)?.nodeFlow?.edges
+  const flow = () => state.draft.workflows.at(-1)?.nodeFlow
+  const edges = () => flow()?.edges
   await open(page)
   // The type has two workflows, so somebody says which one new items use.
   await button(page, 'Edit “Story”').click()
@@ -591,7 +592,7 @@ async function branches(page: Page) {
     { from: 'plan', to: 'build', conclusionIds: [ids[0]] },
     { from: 'plan', to: 'ship', otherwise: true },
   ])
-  expect(state.draft.workflows.at(-1)?.nodeFlow).toMatchObject({
+  expect(flow()).toMatchObject({
     nodes: [
       {
         id: 'plan',
@@ -608,8 +609,63 @@ async function branches(page: Page) {
     ],
   })
 
+  const ready = flow()?.nodes.at(0)?.conclusion?.options.at(0)?.id
+  if (ready === undefined) throw new Error('Missing Ready conclusion')
+  const failed = ids[0]
+  await button(card, 'Edit').click()
+  await choose(page, 'Finished when', 'All owners confirm')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Overall conclusion', 'By rules')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'When', 'At least N% of the owners')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  const percent = dialog.getByRole('textbox', { name: 'Percentage (%)' })
+  await percent.fill('60')
+  await pick(page, 'Choose', 'Not passed')
+  await pick(page, 'Choose', 'Ready')
+  await choose(page, 'Result is', 'Ready')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Add rule').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const plan = flow()?.nodes.at(0)
+  expect(plan?.completion).toBe('all')
+  expect(plan?.conclusion).toStrictEqual({
+    options: [
+      { id: ready, name: 'Ready', outcome: 'passed' },
+      { id: failed, name: 'Not passed', outcome: 'failed' },
+    ],
+    overall: 'rule',
+    rules: [
+      {
+        comparison: 'at_least',
+        percent: 60,
+        whenOptionIds: [ready],
+        optionId: ready,
+      },
+      { comparison: 'veto', whenOptionIds: [failed], optionId: failed },
+    ],
+    fallbackOptionId: ready,
+  })
+
   const saved = state.revision
   await button(card, 'Edit').click()
+  const first = dialog.getByRole('group', { name: 'Rule 1', exact: true })
+  const second = dialog.getByRole('group', { name: 'Rule 2', exact: true })
+  await expect(first.getByRole('combobox')).toHaveText([
+    'At least 60% of the owners',
+    'Ready',
+    'Ready',
+  ])
+  await expect(percent).toHaveValue('60')
+  await expect(second.getByRole('combobox')).toHaveText([
+    'Any owner',
+    'Not passed',
+    'Not passed',
+  ])
+  await expect(dialog.getByRole('combobox', { name: 'Otherwise' })).toHaveText(
+    'Ready',
+  )
   await button(dialog, 'Remove “Not passed”').click()
   await button(dialog, 'Save').click()
   await expect(dialog.getByRole('alert')).toContainText(

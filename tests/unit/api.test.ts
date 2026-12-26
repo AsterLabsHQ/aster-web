@@ -868,6 +868,71 @@ it('sends every listed operation as the contract describes it', async () => {
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
 })
 
+it('checks review comparisons and keeps settings made elsewhere', async () => {
+  const api = connectDefinition(() => 'csrf')
+  const draftWith = (rules: readonly object[]) => ({
+    ...definitionDraft,
+    configuration: {
+      ...configuration,
+      workflows: configuration.workflows.map((workflow) => ({
+        ...workflow,
+        nodeFlow: {
+          startNodeId: 'check',
+          inProgressStatusId: '',
+          completedStatusId: '',
+          nodes: [
+            {
+              id: 'check',
+              name: 'Check',
+              completion: 'all',
+              conclusion: {
+                options: [
+                  { id: 'yes', name: 'Yes', outcome: 'passed' },
+                  { id: 'no', name: 'No', outcome: 'failed' },
+                ],
+                overall: 'rule',
+                rules,
+                fallbackOptionId: 'yes',
+              },
+            },
+          ],
+          edges: [],
+        },
+      })),
+    },
+  })
+  const rule = { optionId: 'no', whenOptionIds: ['no'] }
+  const draft = draftWith([
+    { ...rule, comparison: 'veto', extra: { keep: true } },
+    { ...rule, comparison: 'unanimous', quorum: 'unknown' },
+    { ...rule, comparison: 'more_than', percent: 0 },
+    {
+      ...rule,
+      comparison: 'at_least',
+      percent: 100,
+      source: 'elements',
+      whenOptionIds: ['failed'],
+      requiredElementsOnly: null,
+    },
+  ])
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json(draft)))
+  const read = await api.readDraft('apollo', signal)
+  expect(read).toStrictEqual(draft)
+  expect(await api.saveDraft('apollo', read)).toStrictEqual(draft)
+  for (const invalid of [
+    {},
+    { comparison: 'unknown' },
+    { comparison: 'unanimous', percent: 0 },
+    { comparison: 'at_least' },
+    { comparison: 'at_least', percent: 1.5 },
+    { comparison: 'more_than', percent: 100 },
+  ]) {
+    await expect(
+      api.saveDraft('apollo', draftWith([{ ...rule, ...invalid }])),
+    ).rejects.toThrow('TRANSPORT_BODY')
+  }
+})
+
 it('reads an empty navigation and treats an omitted hidden flag as visible', async () => {
   const api = createApi()
   const empty = { revision: 1, types: [], relations: [] }

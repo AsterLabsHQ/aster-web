@@ -30,8 +30,8 @@ export type NodeValues = {
   readonly name: string
   readonly owners: Owners
   readonly roleIds: readonly string[]
-  // All of them have to say that it is done.
-  readonly all: boolean
+  // Until someone changes completion or the review, they follow the same server version.
+  readonly all: boolean | 'same'
   readonly milestone: boolean
   readonly duration: string
   readonly review: EnteredReview
@@ -70,7 +70,7 @@ export function valuesOf(
     owners: node ? nodeOwners(node) : 'people',
     // A role that is gone has to be chosen again.
     roleIds: knownIn(roles, node?.roleIds ?? []),
-    all: node?.completion === 'all',
+    all: 'same',
     milestone: node?.milestone === true,
     duration: node?.baseDurationWorkdays?.toString() ?? '',
     review: 'same',
@@ -79,6 +79,11 @@ export function valuesOf(
     ways: node ? wayFrom(flow.edges, node.id) : [],
   }
 }
+
+export const allIn = (
+  entered: NodeValues['all'],
+  node: FlowNode | undefined,
+) => (entered === 'same' ? node?.completion === 'all' : entered)
 
 // A milestone is a day. Work that belongs to the node would have no place in it.
 export const canBeMilestone = (node: FlowNode | undefined) =>
@@ -94,7 +99,7 @@ function daysOf({
 }
 
 function ownedBy(
-  { owners, roleIds, all, milestone, duration, review }: NodeValues,
+  { owners, roleIds, all: entered, milestone, duration, review }: NodeValues,
   before: FlowNode,
 ): FlowNode {
   const {
@@ -104,6 +109,7 @@ function ownedBy(
     milestone: _milestone,
     ...rest
   } = milestone ? daysOf(before) : before
+  const all = allIn(entered, before)
   const same =
     owners === nodeOwners(before) &&
     (before.roleIds ?? []).every((id) => roleIds.includes(id))
@@ -261,8 +267,8 @@ export function problemOf(
       (!/^\d+$/.test(days) || Number(days) < 1 || Number(days) > 366)
     )
       return { kind: 'duration' }
-    const reason = reviewProblem(review, values.all, before)
-    if (reason) return { kind: 'review', reason }
+    const reason = reviewProblem(review, allIn(values.all, before))
+    if (reason !== undefined) return { kind: 'review', reason }
   }
   // No node has an empty id.
   const next = changed(flow, target, values, () => '')

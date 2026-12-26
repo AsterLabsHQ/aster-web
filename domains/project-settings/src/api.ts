@@ -125,17 +125,24 @@ export type ConclusionOption = {
   readonly outcome: 'passed' | 'failed' | 'neutral'
 }
 
+export type ConclusionRule = {
+  readonly optionId: string
+  readonly source?: 'personal' | 'elements'
+  // For elements these are outcomes.
+  readonly whenOptionIds: readonly string[]
+  readonly comparison: 'veto' | 'unanimous' | 'at_least' | 'more_than'
+  readonly percent?: number
+  // Their presence alone means that the rule was made elsewhere.
+  readonly quorum?: unknown
+  readonly requiredElementsOnly?: unknown
+}
+
 export type Conclusion = {
   readonly options: readonly ConclusionOption[]
   readonly comment?: 'none' | 'optional' | 'required'
   readonly requirePass?: boolean
   readonly overall?: 'rule' | 'independent'
-  readonly rules?: readonly {
-    readonly optionId: string
-    readonly source?: 'personal' | 'elements'
-    // For elements these are outcomes.
-    readonly whenOptionIds: readonly string[]
-  }[]
+  readonly rules?: readonly ConclusionRule[]
   readonly fallbackOptionId?: string
 }
 

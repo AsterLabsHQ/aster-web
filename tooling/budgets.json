@@ -237,7 +237,7 @@
     },
     "../../domains/project-settings/src/nodes/panel.tsx": {
       "parent": "../../domains/project-settings/src/workflows/section.tsx",
-      "jsKiB": 32,
+      "jsKiB": 34,
       "owners": ["domains/project-settings", "packages/node-flow"],
       "entries": {
         "packages/ui": [

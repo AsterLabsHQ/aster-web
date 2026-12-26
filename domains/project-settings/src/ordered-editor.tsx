@@ -36,6 +36,7 @@ const none: readonly never[] = []
 // removes and moves them, and keeps the focus where the person works.
 export function OrderedEditor<Item extends Entry>({
   label,
+  tall = false,
   adds = none,
   error,
   disabled,
@@ -48,6 +49,8 @@ export function OrderedEditor<Item extends Entry>({
   picker,
 }: {
   readonly label: string
+  // A named group with controls on several lines.
+  readonly tall?: boolean
   // Enter adds one of the first kind.
   readonly adds?: readonly Add<Item>[]
   readonly error?: string | undefined
@@ -91,6 +94,7 @@ export function OrderedEditor<Item extends Entry>({
   return (
     <FormGroup label={label} error={error}>
       <ReorderList
+        tall={tall}
         items={items.map((item, index) => ({
           id: item.id,
           item,
@@ -107,38 +111,44 @@ export function OrderedEditor<Item extends Entry>({
         onReorder={(rows) => {
           onChange(rows.map(({ item }) => item))
         }}
-        renderRow={({ id, item, name }) => (
-          <>
-            {renderItem({
-              item,
-              name,
-              focusRequest:
-                focus?.id === id && canFocusItem?.(item) !== false
-                  ? focus
-                  : undefined,
-              onChange: (next) => {
-                onChange(items.map((one) => (one.id === id ? next : one)))
-              },
-              onEnter: () => {
-                if (!disabled) addAfter(indexOf(id), adds.at(0))
-              },
-            })}
+        renderRow={({ id, item, name }) => {
+          const request = focus?.id === id ? focus : undefined
+          const focusRemove =
+            request !== undefined && canFocusItem?.(item) === false
+          const content = renderItem({
+            item,
+            name,
+            focusRequest: focusRemove ? undefined : request,
+            onChange: (next) => {
+              onChange(items.map((one) => (one.id === id ? next : one)))
+            },
+            onEnter: () => {
+              if (!disabled) addAfter(indexOf(id), adds.at(0))
+            },
+          })
+          const action = (
             <IconButton
               icon="X"
               label={t('optionRemove', { name })}
               disabled={disabled || stays(item)}
               keepsFocus
-              focusRequest={
-                focus?.id === id && canFocusItem?.(item) === false
-                  ? focus
-                  : undefined
-              }
+              focusRequest={focusRemove ? request : undefined}
               onClick={() => {
                 remove(id)
               }}
             />
-          </>
-        )}
+          )
+          return tall ? (
+            <FormGroup label={name} action={action}>
+              {content}
+            </FormGroup>
+          ) : (
+            <>
+              {content}
+              {action}
+            </>
+          )
+        }}
       />
       {adds.length > 0 && (
         <div className="flex flex-wrap gap-2">

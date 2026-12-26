@@ -200,16 +200,40 @@ const status: z.ZodMiniType<
   archiveOnEnter: z.exactOptional(z.boolean()),
 })
 type RuleSchema = Schemas['ProjectNodeConclusionRule']
-type ConclusionRule = Pick<RuleSchema, 'optionId' | 'whenOptionIds'> &
-  Partial<Pick<RuleSchema, 'source'>>
+type ConclusionRule = Pick<
+  RuleSchema,
+  'optionId' | 'whenOptionIds' | 'comparison' | 'percent'
+> &
+  Partial<Pick<RuleSchema, 'source'>> & {
+    quorum?: unknown
+    requiredElementsOnly?: unknown
+  }
 const outcome = z.enum(['passed', 'failed', 'neutral'])
 const conclusionIds = z.array(id).check(z.minLength(1), z.maxLength(10))
-// The app reads which conclusions a rule uses. The rest of it goes back as it came.
-const conclusionRule: z.ZodMiniType<ConclusionRule> = z.looseObject({
+const rule = z.looseObject({
   optionId: id,
   whenOptionIds: conclusionIds,
   source: z.exactOptional(z.enum(['personal', 'elements'])),
+  quorum: z.exactOptional(z.unknown()),
+  requiredElementsOnly: z.exactOptional(z.unknown()),
 })
+const conclusionRule: z.ZodMiniType<ConclusionRule> = z.discriminatedUnion(
+  'comparison',
+  [
+    z.extend(rule, {
+      comparison: z.enum(['veto', 'unanimous']),
+      percent: z.exactOptional(z.never()),
+    }),
+    z.extend(rule, {
+      comparison: z.literal('at_least'),
+      percent: z.int().check(z.gte(0), z.lte(100)),
+    }),
+    z.extend(rule, {
+      comparison: z.literal('more_than'),
+      percent: z.int().check(z.gte(0), z.lte(99)),
+    }),
+  ],
+)
 type ConclusionSchema = Schemas['ProjectNodeConclusion']
 const conclusion: z.ZodMiniType<
   Pick<ConclusionSchema, 'options' | 'overall' | 'fallbackOptionId'> &

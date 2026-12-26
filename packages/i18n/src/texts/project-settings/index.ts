@@ -39,6 +39,11 @@ export type Variables = {
   flowWayReview: { name: string; names: string }
   flowConclusionNumber: { number: number }
   flowOutcome: { name: string }
+  flowRuleNumber: { number: number }
+  flowRuleAtLeast: { percent: string }
+  flowRuleOver: { percent: string }
+  flowRuleMissing: { number: number }
+  flowRuleLimit: { number: number; most: number }
   flowConclusionsFor: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }

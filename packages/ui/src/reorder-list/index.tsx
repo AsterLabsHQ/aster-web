@@ -19,6 +19,23 @@ const gripButton = cva(
   { variants: { dragging: { true: 'cursor-grabbing', false: 'cursor-grab' } } },
 )
 
+// The padding belongs to the measured row so the drag offsets include it.
+const rowBox = cva('flex translate-y-(--reorder-y)', {
+  variants: {
+    tall: { true: 'items-start gap-2', false: 'items-center gap-2' },
+    dragging: { true: 'rounded-sm bg-popover', false: '' },
+  },
+  compoundVariants: [
+    { tall: true, class: 'px-1 py-2' },
+    { tall: false, class: 'p-1' },
+    { dragging: true, class: 'shadow-raised' },
+    {
+      dragging: false,
+      class: 'motion-safe:transition-transform motion-safe:duration-base',
+    },
+  ],
+})
+
 type Item = {
   readonly id: string
   readonly name: string
@@ -35,6 +52,8 @@ export type ReorderLabels = {
 export type ReorderListProps<T extends Item> = {
   items: readonly T[]
   labels: ReorderLabels
+  // For items that take several lines.
+  tall?: boolean
   onReorder: (items: readonly T[]) => void
   renderRow: (item: T) => ReactNode
 }
@@ -71,6 +90,7 @@ function offset(distance: number) {
 export function ReorderList<T extends Item>({
   items,
   labels,
+  tall = false,
   renderRow,
   onReorder,
 }: ReorderListProps<T>) {
@@ -263,15 +283,19 @@ export function ReorderList<T extends Item>({
           {/* Keep the pointer offset separate so only the remaining distance settles on release. */}
           <div
             ref={offset(dragging ? (preview?.remainder ?? 0) : 0)}
-            className={
-              dragging
-                ? 'flex translate-y-(--reorder-y) items-center gap-2 rounded-sm bg-popover p-1 shadow-raised'
-                : 'flex translate-y-(--reorder-y) items-center gap-2 p-1 motion-safe:transition-transform motion-safe:duration-base'
-            }
+            className={rowBox({ tall, dragging })}
           >
             <MenuParts
               trigger={label}
-              toolbarTrigger={trigger}
+              toolbarTrigger={
+                tall ? (
+                  <div className="flex h-control-sm shrink-0 items-center">
+                    {trigger}
+                  </div>
+                ) : (
+                  trigger
+                )
+              }
               label={label}
               open={!disabled && menu === item.id}
               onOpenChange={toggle}
@@ -283,7 +307,13 @@ export function ReorderList<T extends Item>({
                 {labels.down}
               </MenuItem>
             </MenuParts>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div
+              className={
+                tall
+                  ? 'min-w-0 flex-1'
+                  : 'flex min-w-0 flex-1 items-center gap-2'
+              }
+            >
               {renderRow(item)}
             </div>
           </div>

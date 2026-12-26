@@ -15,7 +15,10 @@ type Configuration = {
     id: string
     name: string
     transitions: Bag[]
-    nodeFlow?: Bag & { edges?: Bag[] }
+    nodeFlow?: Bag & {
+      edges?: Bag[]
+      nodes: (Bag & { conclusion?: Bag & { options: { id: string }[] } })[]
+    }
   })[]
 } & Bag
 

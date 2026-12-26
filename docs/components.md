@@ -114,6 +114,8 @@ Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invali
 
 `ReorderList` takes `items` with a stable `id` and a localized `name`. It calls `renderRow` for each item and reports the new array through `onReorder`. Set `disabled` on an item to disable its grip. Supply the grip name, menu actions and position announcement through `labels`.
 
+Set `tall` for items that take several lines. The row aligns at the top. The grip sits in the center of a box as tall as a small control, so it lines up with a `FormGroup` label and its action. Each row includes 8 px of padding above and below its content. This leaves 16 px between items and includes that space in the height measured for dragging. See the `Tall` story in `UI/ReorderList`.
+
 The grip follows the APG menu button pattern. Click, Enter or Space opens Move up and Move down. ArrowUp and ArrowDown move the row directly so repeated moves keep focus on the grip. Dragging near an edge scrolls the list. Escape cancels a drag.
 
 ### DateRangePicker
@@ -177,6 +179,10 @@ Use the APG Alert Dialog pattern for a decision that must be made before work co
 The last button confirms. It gets focus for the default primary tone. For `tone="destructive"`, cancel gets focus. Tab stays inside. Escape or cancel closes the dialog. A press outside leaves it open. Use `returnFocus` for a persistent target when the opener disappears.
 
 Close in `onConfirm` for an immediate action. When the action takes the opener away, close in `onConfirm` and act in `onClosed`, because the focus is back by then and can move on with the content. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
+
+### FormGroup
+
+`FormGroup` gives related controls a shared `label` and an optional `error` below them. Pass an `action` as a React node to place a control at the right of the label. The line takes the height of the control and centers both vertically. Only the label names the group. The fields below use the full width, including the space under the action.
 
 ### FormDialog
 

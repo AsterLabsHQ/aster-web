@@ -9,6 +9,7 @@ import { fittingRoles } from '../roles/fitting'
 import type { SectionProps } from '../section-props'
 import { typesWith } from '../workflows/edit'
 import {
+  allIn,
   canBeMilestone,
   placesOf,
   problemOf,
@@ -18,9 +19,15 @@ import {
   type NodeTarget,
 } from './form'
 import { isOwned, mostEdges } from './graph'
-import { hasRules, reviewIn } from './review'
+import { reviewIn } from './review'
 import { ReviewEditor } from './review-editor'
-import { finishes, finishOf, ownersOf, ownersTexts } from './texts'
+import {
+  finishes,
+  finishOf,
+  ownersOf,
+  ownersTexts,
+  ruleProblemText,
+} from './texts'
 import { decidersOf } from './ways'
 import { WaysEditor } from './ways-editor'
 
@@ -54,6 +61,7 @@ export function NodeDialog({
     roles: definition.roles,
   })
   const { owners, roleIds, beforeIds } = values
+  const all = allIn(values.all, node)
   const review = reviewIn(values.review, node)
   const roles = fittingRoles(
     definition,
@@ -86,7 +94,9 @@ export function NodeDialog({
       case 'milestone':
         return t('flowMilestoneWork')
       case 'review':
-        return problem.reason === 'rules' ? t('flowRulesChanged') : undefined
+        return typeof problem.reason === 'object'
+          ? ruleProblemText(t, problem.reason)
+          : undefined
       case 'duration':
       case 'roles':
       case 'before':
@@ -151,9 +161,9 @@ export function NodeDialog({
               )}
               <Select
                 label={t('flowFinish')}
-                disabled={pending || hasRules(node)}
+                disabled={pending}
                 options={finishes(t)}
-                value={finishOf(values.all)}
+                value={finishOf(all)}
                 onValueChange={(next) => {
                   setValues({ ...values, all: next === finishOf(true) })
                 }}
@@ -187,7 +197,7 @@ export function NodeDialog({
               <ReviewEditor
                 node={node}
                 review={review}
-                all={values.all}
+                all={all}
                 disabled={pending}
                 newId={newId}
                 problem={
@@ -196,7 +206,7 @@ export function NodeDialog({
                     : undefined
                 }
                 onChange={(next) => {
-                  setValues({ ...values, review: next })
+                  setValues({ ...values, all, review: next })
                 }}
               />
             </>
