@@ -318,6 +318,15 @@ export interface components {
     }
     /** Format: int64 */
     BusinessLineDirectoryRevision: number
+    /** @description A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line. */
+    BusinessLineFilter: {
+      /** @default false */
+      includeDescendants: boolean
+      /** @default false */
+      includeUnassigned: boolean
+      lineIds?: components['schemas']['Id'][]
+      routingKeys?: components['schemas']['Id'][]
+    }
     CompareProjectDefinitionReleases: {
       fromRevision: components['schemas']['Revision']
       toRevision: components['schemas']['Revision']
@@ -1241,6 +1250,67 @@ export interface components {
       | 'work_item_assigned'
       | 'work_item_node_assigned'
       | 'work_item_due'
+    MyWorkPage: {
+      /** @description Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items. */
+      dueDates?: {
+        count: number
+        /**
+         * Format: date
+         * @description Absent for the work items without a due date.
+         */
+        dueDate?: string
+      }[]
+      items: {
+        /**
+         * Format: date
+         * @description The earliest due date of the reasons. Absent when none has one.
+         */
+        dueDate?: string
+        project: components['schemas']['Project']
+        /** @description Why the work item waits for the caller. */
+        reasons: {
+          /**
+           * Format: date
+           * @description Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.
+           */
+          dueDate?: string
+          /**
+           * @description assignee when the caller is assigned to the work item, node when the caller handles one of its active workflow nodes.
+           * @enum {string}
+           */
+          kind: 'assignee' | 'node'
+          /** @description Present for a node. */
+          nodeId?: components['schemas']['Id']
+          /** @description Present for a node. */
+          nodeName?: string
+        }[]
+        record: components['schemas']['WorkItemSnapshot']
+        /**
+         * @description Category of the status in that workflow.
+         * @enum {string}
+         */
+        statusCategory?: 'todo' | 'in_progress' | 'done'
+        /**
+         * @description Named color of the status in the published workflow. Absent when no color was chosen.
+         * @enum {string}
+         */
+        statusColor?:
+          | 'gray'
+          | 'red'
+          | 'orange'
+          | 'yellow'
+          | 'green'
+          | 'teal'
+          | 'blue'
+          | 'purple'
+          | 'pink'
+          | 'brown'
+        /** @description Name of the status in the workflow that the work item uses. */
+        statusName?: string
+        typeName: string
+      }[]
+      nextCursor?: string
+    }
     /**
      * Format: password
      * @description At least ten characters and at most 256 bytes in UTF-8.
@@ -2592,6 +2662,8 @@ export interface components {
       rootSort?: components['schemas']['RecordTreeSort']
       treeId: components['schemas']['Id']
     }
+    /** @description Opaque revision of the caller's readable view settings and active fixed members. */
+    ProjectViewReadRevision: string
     ProjectWorkflow: {
       id: components['schemas']['Id']
       /** @description May be empty while editing. Publication requires an initial status. */
@@ -2801,6 +2873,70 @@ export interface components {
     RecentSearchItemsResult: {
       items: components['schemas']['RecentSearchItem'][]
     }
+    RecordBatchFieldError: {
+      code: string
+      fieldId?: components['schemas']['Id']
+      message: string
+      /** @enum {string} */
+      property?: 'title' | 'assignees' | 'schedule'
+    }
+    RecordBatchTransitionInput: {
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['RecordBatchTransitionItem'][]
+      /** @description Also moves the items, in the order given here, to this place in the project's saved order. The status and the order change together or not at all. */
+      placement?: components['schemas']['RecordPlacement']
+      previewHash?: string
+    }
+    RecordBatchTransitionItem: {
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+      status: components['schemas']['RecordStatus']
+      /** @description Field values for this item's pinned transition form. */
+      transitionValues?: Record<
+        string,
+        components['schemas']['NullableFieldValue']
+      >
+    }
+    RecordBatchUpdateInput: {
+      /** @description Replace assignees on each record. An empty array clears assignees. Applications may not change assignees. */
+      assigneeIds?: components['schemas']['Id'][]
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each record ID may occur only once. */
+      items: components['schemas']['RecordBatchUpdateItem'][]
+      previewHash?: string
+      /** @description Replace the schedule on each record. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description Shared field assignments. A null field value clears an optional field. Attachment updates can only clear existing attachments. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchUpdateItem: {
+      /** @description Replace the assignees. An empty array clears them. Applications may not change assignees. */
+      assigneeIds?: components['schemas']['Id'][]
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+      /** @description Replace the schedule. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description 1 to 200 characters after trimming. The preview reports an invalid title on this item. */
+      title?: string
+      /** @description Field assignments of this item. A null field value clears an optional field. Attachment updates can only clear existing attachments. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchUpdatePreview: {
+      canApply: boolean
+      configRevision: components['schemas']['Revision']
+      items: {
+        allowed: boolean
+        code?: string
+        /** @description The rejected changes of this item that fail on their own. Absent when the item is rejected as a whole, for example because it changed or is not writable, or when only a combination of changes fails. */
+        fieldErrors?: components['schemas']['RecordBatchFieldError'][]
+        id: components['schemas']['WorkItemId']
+        message?: string
+        /** @description Present when an allowed status transition will archive the work item on entry. */
+        willArchive?: boolean
+      }[]
+      previewHash?: string
+    }
     /** @description Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory. */
     RecordBusinessLineCreateForm: {
       /** @enum {string} */
@@ -2821,6 +2957,37 @@ export interface components {
       /** @description Effectively active lines available for explicit selection. Empty in hidden mode. */
       options: components['schemas']['BusinessLine'][]
       requiredWhen?: components['schemas']['ProjectFormCondition']
+    }
+    RecordCapabilities: {
+      configRevision: components['schemas']['Revision']
+      /** @description One entry for each requested ID, in request order. */
+      items: components['schemas']['RecordCapabilityItem'][]
+    }
+    RecordCapabilitiesInput: {
+      recordIds: components['schemas']['WorkItemId'][]
+    }
+    RecordCapabilityItem: {
+      /** @description What the caller may do with the item. An item with a node workflow never lists transition, because node commands move it. */
+      actions: (
+        | 'update'
+        | 'batchUpdate'
+        | 'transition'
+        | 'archive'
+        | 'delete'
+        | 'export'
+        | 'unarchive'
+        | 'changeType'
+        | 'terminate'
+        | 'resume'
+        | 'freeze'
+        | 'unfreeze'
+      )[]
+      /** @description Present as record_not_found when the item does not exist or is not visible. */
+      code?: string
+      id: components['schemas']['WorkItemId']
+      message?: string
+      /** @description Custom fields that the caller may change on this item, in the order of its type. Empty when update is not listed. */
+      writableFieldIds: components['schemas']['Id'][]
     }
     RecordComment: {
       authorMemberId?: components['schemas']['Id']
@@ -3254,6 +3421,10 @@ export interface components {
       expiresAt?: string
       id: components['schemas']['WorkItemId']
     }
+    RecordNodeReference: {
+      id: components['schemas']['Id']
+      name: string
+    }
     /** @description Opaque revision scoped to the caller, the pinned work item and one operation on the current node round. */
     RecordNodeRevision: string
     RecordNodeSubmission: {
@@ -3267,6 +3438,32 @@ export interface components {
       /** Format: date-time */
       submittedAt: string
     }
+    RecordNodeTarget: {
+      /** @enum {string} */
+      action: 'confirm' | 'return'
+      allowed: boolean
+      attempt: number
+      /** @description Why the action is not allowed, or what it waits for. */
+      code?: string
+      /** @description The node has a completion form. */
+      hasForm?: boolean
+      message?: string
+      node: components['schemas']['RecordNodeReference']
+      /** @description The nodes that become active. The values of the form can still change the branch. */
+      opens?: components['schemas']['RecordNodeReference'][]
+      /** @description The confirmation needs a conclusion, so it cannot be part of a batch. */
+      requiresConclusion?: boolean
+      /** @description The node completes only with form values that the item does not hold yet. */
+      requiresForm?: boolean
+      /** @description The node that a return opens again. */
+      returnTo?: components['schemas']['RecordNodeReference']
+      /** @description Send it with the action. Absent when the action is not allowed. */
+      revision?: components['schemas']['RecordNodeRevision']
+      /** @description The status of the work item after the action. Absent when the action is not allowed or the result depends on the conclusion. */
+      status?: components['schemas']['RecordStatus']
+      /** @description The service accepts the action, but it takes effect only when the condition in code is met, for example when the other assignees have confirmed. */
+      waits?: boolean
+    }
     RecordNumberSeries: {
       id: components['schemas']['Id']
       /**
@@ -3275,6 +3472,38 @@ export interface components {
        */
       prefix: string
       typeIds: components['schemas']['Id'][]
+    }
+    /** @description A place next to another work item in the project's saved order. The order covers all items of the project, so the anchor can be in another status or outside the current filter. */
+    RecordPlacement: {
+      afterId?: components['schemas']['WorkItemId']
+      beforeId?: components['schemas']['WorkItemId']
+    }
+    /**
+     * @description One sort key: a custom field or a built-in property. Custom fields need one
+     *     effective work item type and a text, url, number, percentage, date, date_range,
+     *     boolean, select or member kind. Formula fields use formulaSort. Options follow
+     *     their configured order, members their display name, date ranges their start and
+     *     then their end, and false comes before true. Text is lowercased and compared by
+     *     the byte order of its first 128 characters. A value that is missing, empty or not
+     *     readable by the caller sorts last in both directions.
+     */
+    RecordQueryFieldSort: {
+      /** @enum {string} */
+      direction: 'asc' | 'desc'
+      fieldId?: components['schemas']['Id']
+      /**
+       * @description number is the project-local work item number. status follows todo, in_progress and done, then the order in the work item's workflow. start_date and due_date are the planned dates. manual is the project's saved order, which rankRecords changes; new items come last in it.
+       * @enum {string}
+       */
+      property?:
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'created_at'
+        | 'updated_at'
+        | 'start_date'
+        | 'due_date'
+        | 'manual'
     }
     /**
      * @description One leaf or one nonempty logical group. At most four levels and 64 nodes.
@@ -3351,6 +3580,126 @@ export interface components {
       fieldId: components['schemas']['Id']
     }
     /**
+     * @description Formula predicates and formulaSort require a single effective type, which
+     *     can come from the query or the selected saved view. When using a formula
+     *     predicate or formulaSort, the service computes values for at most 2000
+     *     visible candidates after applying eligible stored-field filters. Encoded
+     *     formula operands are limited to 16 MiB in total. Exceeding either limit
+     *     returns formula_query_limit with HTTP 400. Use ordinary criteria such as
+     *     dates, status, title, or other stored fields to narrow the query.
+     */
+    RecordQueryInput: {
+      assigneeId?: components['schemas']['Id']
+      /** @description Intersects any exact businessLineId and saved-view filters. */
+      businessLineFilter?: components['schemas']['BusinessLineFilter']
+      /** @description Exact business line ID, including retired lines. */
+      businessLineId?: components['schemas']['Id']
+      /** @description Use the same filters and sort as the previous page. Changes to the project configuration or saved view return stale_query_cursor. A business line directory revision change also expires cursors for routing-key or descendant filters. Changes to the ordered formula result set may also make a cursor stale. */
+      cursor?: string
+      /** @description Exact, case-sensitive match for an active work item in this project. Combined with the other filters and current visibility. */
+      displayCode?: components['schemas']['RecordDisplayCode']
+      /** @description Optional field projection, including an empty list. Omission uses the view's columns if present, or all readable fields. */
+      fieldIds?: components['schemas']['Id'][]
+      /** @description Sort by up to three keys. The first key decides first. Equal keys use descending creation time and work item ID. */
+      fieldSorts?: components['schemas']['RecordQueryFieldSort'][]
+      filter?: components['schemas']['RecordQueryFilter']
+      /** @description Explicit sort by a formula field for this query. */
+      formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      /** @description Filter by whether the work item's pinned workflow differs from the current published definition. Omit to include both. */
+      hasNewWorkflowVersion?: boolean
+      /**
+       * @description Also count every work item that matches this query. The count can take longer than the page, so request it separately when the first page must be fast.
+       * @default false
+       */
+      includeTotal: boolean
+      /** @default 50 */
+      limit: number
+      /** @description Start at this position of the result, counted from 0, for a list that scrolls to any row. The page has no nextCursor. Rows can shift between two requests when others change the project; a cursor has no such gaps. */
+      offset?: number
+      /** @description Also return the position of this work item in the result. The page starts at offset, or at 0 without one, and has no nextCursor. */
+      positionOf?: components['schemas']['WorkItemId']
+      /** @description Quick filters of the view in viewId to switch on. An item has to match all of them. An unknown ID returns 400 view_quick_filter_not_found. */
+      quickFilterIds?: components['schemas']['Id'][]
+      search?: string
+      /** @description When there is no explicit sort, use the saved view's ordering or created_desc. */
+      sort?: components['schemas']['RecordQuerySort']
+      statusIds?: components['schemas']['Id'][]
+      typeIds?: components['schemas']['Id'][]
+      /**
+       * @description Only work items without assignees.
+       * @constant
+       */
+      unassigned?: true
+      /** @description Member-only saved view. For fixed scope, query and query export include only current active, readable work items in the saved membership. Explicit filters narrow the saved view further. */
+      viewId?: components['schemas']['Id']
+    }
+    RecordQueryItemFields: {
+      assigneeIds: components['schemas']['Id'][]
+      /** @description Assigned business line ID, when present. */
+      businessLineId?: components['schemas']['Id']
+      /** @description The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands. */
+      canEdit: boolean
+      /**
+       * Format: int64
+       * @description Number of active direct children visible to the caller. Present in project and cross-project work item queries.
+       */
+      readonly childCount?: number
+      /** Format: date-time */
+      createdAt: string
+      /** @description Assigned project-local work item code, when available in this projection. */
+      readonly displayCode?: components['schemas']['RecordDisplayCode']
+      /** @description Present while the work item is frozen. It cannot be changed until it is unfrozen. */
+      freeze?: components['schemas']['RecordFreeze']
+      /** @description Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition. */
+      readonly hasNewWorkflowVersion?: boolean
+      id: components['schemas']['WorkItemId']
+      parent?: components['schemas']['RecordHierarchyParent']
+      /** @description The planned dates and effort of the work item itself, independent of fieldIds. Present in project and cross-project work item queries and in view rows when at least one of them is set. */
+      schedule?: components['schemas']['Schedule']
+      /** @description The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes. */
+      sprintId?: components['schemas']['WorkItemId']
+      status: components['schemas']['RecordStatus']
+      /**
+       * @description Category of the status in that workflow. Present together with statusName.
+       * @enum {string}
+       */
+      readonly statusCategory?: 'todo' | 'in_progress' | 'done'
+      /**
+       * @description Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen.
+       * @enum {string}
+       */
+      readonly statusColor?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
+      /** @description Name of the status in the workflow that the work item uses, which can be an earlier version than the published one. Present in project and cross-project work item queries and in view rows. */
+      readonly statusName?: string
+      /** @description Present while the work item is terminated. It cannot be changed until it is resumed. */
+      termination?: components['schemas']['RecordTermination']
+      title: string
+      typeId: components['schemas']['Id']
+      values: components['schemas']['Values']
+    }
+    RecordQueryPage: {
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemQuerySnapshot'][]
+      nextCursor?: string
+      /** @description Where the item named by positionOf stands in the whole result, counted from 0 in the same snapshot as items. Absent when the item does not match the query or the caller cannot see it. */
+      position?: number
+      /** @description Present when includeTotal is true. The number of matching work items visible to the caller across all pages, counted in the same snapshot as items. */
+      total?: number
+      viewRevision?: components['schemas']['ProjectViewReadRevision']
+    }
+    /** @enum {string} */
+    RecordQuerySort: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
+    /**
      * @description One logical column condition or one nonempty group, up to four levels and 32 nodes. A condition
      *     can only match a readable mapped value. The is_empty operator also matches a readable but
      *     empty mapped cell. Supply option names for single and multiple choice values. Explicit query
@@ -3414,6 +3763,40 @@ export interface components {
       fields: components['schemas']['Field'][]
       id: components['schemas']['Id']
       name: string
+    }
+    RecordTransitionTarget: {
+      allowed: boolean
+      /** @description Why the item cannot move to this status now. */
+      code?: string
+      /** @description The transition has a form. */
+      hasForm?: boolean
+      message?: string
+      /** @description The transition is allowed only with form values that the item does not hold yet. The preview checks them together with the conditions that depend on them. */
+      requiresForm?: boolean
+      status: components['schemas']['RecordStatus']
+      /** @description Entering this status archives the item. */
+      willArchive?: boolean
+    }
+    RecordTransitionTargetItem: {
+      /** @description The caller may include this item in a batch command. Without it, the item can still move on its own. */
+      batchAllowed: boolean
+      code?: string
+      id: components['schemas']['WorkItemId']
+      message?: string
+      /** @description For an item with a node workflow: the confirmation and the possible returns of each active node. */
+      nodeTargets?: components['schemas']['RecordNodeTarget'][]
+      /** @description The current status. Absent when the item is not visible. */
+      status?: components['schemas']['RecordStatus']
+      /** @description Statuses that a transition connects to the current one. No other status can be reached directly. */
+      targets: components['schemas']['RecordTransitionTarget'][]
+    }
+    RecordTransitionTargets: {
+      configRevision: components['schemas']['Revision']
+      /** @description One entry for each requested ID, in request order. */
+      items: components['schemas']['RecordTransitionTargetItem'][]
+    }
+    RecordTransitionTargetsInput: {
+      recordIds: components['schemas']['WorkItemId'][]
     }
     /** @enum {string} */
     RecordTreeSort: 'created_asc' | 'created_desc' | 'title_asc' | 'title_desc'
@@ -4127,6 +4510,14 @@ export interface components {
       /** @description Allow members assigned any of these roles on the record. The roles must be bound to the type. */
       roleIds?: components['schemas']['Id'][]
     }
+    WorkItemBatchItem: {
+      id: components['schemas']['WorkItemId']
+      revision: components['schemas']['WorkItemRevision']
+    }
+    WorkItemBatchResult: {
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemBatchItem'][]
+    }
     /**
      * Format: uuid
      * @description Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks.
@@ -4153,6 +4544,9 @@ export interface components {
       estimateFieldId: components['schemas']['Id']
       /** @description Bound roles whose active assignees are eligible for this schedule. */
       roleIds: components['schemas']['Id'][]
+    }
+    WorkItemQuerySnapshot: components['schemas']['RecordQueryItemFields'] & {
+      revision: components['schemas']['WorkItemRevision']
     }
     WorkItemRelatedParticipant: {
       /**
@@ -4375,6 +4769,13 @@ export interface components {
       }
       content: {
         'application/json': components['schemas']['RecordNodeIntentReceipt']
+      }
+    }
+    /** @description Permission-projected work items and a cursor scoped to the caller and query. */
+    RecordQueryResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['RecordQueryPage']
       }
     }
     /** @description The bearer credential is required or invalid. */
@@ -5074,6 +5475,35 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listMyWork: {
+    parameters: {
+      query?: {
+        /** @description Opaque continuation value from the previous page, for the same sort and includeCompleted. */
+        cursor?: string
+        /** @description Include work items whose status has the category done. */
+        includeCompleted?: boolean
+        limit?: number
+        /** @description Orders the work items by project, or by due date with items without a date last. */
+        sort?: 'project' | 'dueDate'
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of assigned work items */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MyWorkPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }
   }
@@ -5875,6 +6305,55 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordCapabilities: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordCapabilitiesInput']
+      }
+    }
+    responses: {
+      /** @description The capabilities of the caller for each requested item. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordCapabilities']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  queryRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordQueryInput']
+      }
+    }
+    responses: {
+      200: components['responses']['RecordQueryResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getRecord: {
     parameters: {
       query?: never
@@ -6325,6 +6804,169 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchTransition: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch and receive its original result if still authorized. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchTransitionInput']
+      }
+    }
+    responses: {
+      /** @description Resulting revisions for the selected items. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkItemBatchResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or item revision, an idempotency conflict, or a transition conflict. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchTransition: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchTransitionInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions, archive-on-enter effects when applicable, and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordTransitionTargets: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTransitionTargetsInput']
+      }
+    }
+    responses: {
+      /** @description The direct transitions of each requested item. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordTransitionTargets']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchUpdate: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch without applying it again. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchUpdateInput']
+      }
+    }
+    responses: {
+      /** @description Committed revisions of the selected records. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['WorkItemBatchResult']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchUpdate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchUpdateInput']
+      }
+    }
+    responses: {
+      /** @description Per-record decisions and a confirmation digest when every record passed. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
       default: components['responses']['Error']
     }
   }

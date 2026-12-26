@@ -1,17 +1,12 @@
 import type { PlaceAt } from './addresses'
 import { useMessages } from '@aster/i18n/web'
-import {
-  ProjectPage,
-  SpacePage,
-  SpacesPage,
-  type Workspace,
-} from '@aster/spaces'
+import { ProjectPage, SpacePage, SpacesPage } from '@aster/spaces'
 import { Button, IconButton, Menu, MenuItem, type MenuProps } from '@aster/ui'
 import { useState } from 'react'
 import { NewItem } from './new-item'
 import { NewProject, NewSpace } from './new-place'
 import { part } from './part'
-import { useFrame, type Surroundings } from './surroundings'
+import { useFrame, type Project, type Surroundings } from './surroundings'
 
 const RecycleProject = part(
   async () => (await import('./recycle-bin')).RecycleProjectDialog,
@@ -70,7 +65,7 @@ function ProjectMore({
   places,
   api,
   workspace: { project, role },
-}: Pick<Surroundings, 'places' | 'api'> & { workspace: Workspace }) {
+}: Pick<Surroundings, 'places' | 'api'> & { workspace: Project }) {
   const t = useMessages()
   const [trigger] = useState<NonNullable<MenuProps['triggerRef']>>({
     current: null,

@@ -294,12 +294,97 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const workflow = {
+    initialStatusId: 'open',
+    statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+    transitions: [],
+  }
   const otherId = recordId.replace(/.$/, '1')
   // The day of the app is that of the person, not that of UTC.
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const earlier = moment.slice(0, 10)
+  const assignment = {
+    project,
+    record: {
+      id: otherId,
+      typeId: 'story',
+      title: mark('modules'),
+      status: 'open',
+      values: {},
+      assigneeIds: ['maya'],
+      hasNewWorkflowVersion: false,
+      revision: '1'.repeat(64),
+    },
+    typeName: mark('title'),
+    reasons: [{ kind: 'assignee', dueDate: today }],
+    dueDate: today,
+  }
+  const review = {
+    ...assignment,
+    record: {
+      ...assignment.record,
+      id: recordId,
+      title: mark('project'),
+      assigneeIds: [],
+      hasNodeFlow: true,
+    },
+    reasons: [
+      {
+        kind: 'node',
+        nodeId: 'draft',
+        nodeName: mark('title'),
+        dueDate: earlier,
+      },
+      {
+        kind: 'node',
+        nodeId: 'review',
+        nodeName: mark('brand'),
+        dueDate: today,
+      },
+      { kind: 'node', nodeId: 'copy', nodeName: mark('modules') },
+    ],
+    statusName: mark('brand'),
+    statusCategory: 'in_progress',
+    statusColor: 'purple',
+    dueDate: earlier,
+  }
+  const finished = {
+    ...assignment,
+    record: {
+      ...assignment.record,
+      id: recordId.replace(/.$/, '2'),
+      status: 'closed',
+    },
+    statusCategory: 'done',
+    statusName: mark('mineFinished'),
+  }
+  let workState = 'ready'
+  let waitForWork
+  function myWorkAnswer(params) {
+    if (workState === 'failed')
+      return { status: 503, json: { code: 'busy', message: '' } }
+    if (workState === 'empty') return { json: { items: [] } }
+    const rest =
+      params.get('includeCompleted') === 'true'
+        ? [assignment, finished]
+        : [assignment]
+    if (params.get('sort') === 'project')
+      return { json: { items: [review, ...rest] } }
+    if (params.has('cursor')) return { json: { items: rest } }
+    return {
+      json: {
+        items: [review],
+        nextCursor: 'next',
+        dueDates: [
+          { dueDate: earlier, count: 1 },
+          { dueDate: today, count: rest.length },
+        ],
+      },
+    }
+  }
   const notice = {
     actionable: false,
     mergeCount: 1,
@@ -599,9 +684,15 @@ try {
           name: mark('modules'),
           isTask: false,
           actionPolicy: { teamWorkTime: { projectEditors: true } },
+          fields: [
+            { id: 'reviewer', name: mark('brand'), kind: 'member' },
+            { id: 'effort', name: mark('space'), kind: 'number' },
+            { id: 'urgent', name: mark('project'), kind: 'boolean' },
+          ],
+          workflow,
         },
       ],
-      modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+      modules: [{ id: 'story', typeId: 'story', name: mark('requirement') }],
       relations: ['modules', 'shellProjects'].map((name) => ({
         id: name,
         name: mark(name),
@@ -609,6 +700,37 @@ try {
         sourceTypeId: 'story',
         targetTypeId: 'story',
       })),
+    },
+    '/open/v1/projects/test/records:query': {
+      items: [
+        {
+          id: recordId,
+          typeId: 'story',
+          title: mark('modules'),
+          status: 'open',
+          statusName: mark('title'),
+          statusCategory: 'todo',
+          createdAt: '2026-12-01T00:00:00Z',
+          childCount: 0,
+          hasNewWorkflowVersion: false,
+          values: { reviewer: 'maya', urgent: true },
+          assigneeIds: [],
+          canEdit: true,
+          revision: '1'.repeat(64),
+        },
+      ],
+      total: 1,
+      configRevision: 1,
+    },
+    '/open/v1/projects/test/records:capabilities': {
+      configRevision: 1,
+      items: [
+        {
+          id: recordId,
+          actions: ['update'],
+          writableFieldIds: ['reviewer', 'urgent', 'effort'],
+        },
+      ],
     },
     '/open/v1/projects/test/members': {
       items: [
@@ -773,19 +895,15 @@ try {
     },
     [recordPath]: {
       id: recordId,
-      displayCode: mark('shellProjects'),
+      hasNewWorkflowVersion: false,
       typeId: 'story',
-      title: mark('modules'),
+      title: [mark('shellProjects'), mark('modules')].join(' '),
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
       roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
-      workflow: {
-        initialStatusId: 'open',
-        statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
-        transitions: [],
-      },
+      workflow,
       revision: '1'.repeat(64),
     },
     [recordPath + '/detail-form']: {
@@ -882,7 +1000,7 @@ try {
       ],
     },
   }
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/runtime-config.json')
@@ -942,6 +1060,10 @@ try {
           expiresAt: moment,
         },
       })
+    if (url.pathname === '/open/v1/my-work') {
+      await waitForWork
+      return route.fulfill(myWorkAnswer(url.searchParams))
+    }
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1039,6 +1161,7 @@ try {
     '/member/': ['/', 'shellSpaces'],
     '/member/settings': ['/settings', 'personalSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
+    '/member/my-work': ['/my-work', 'shellWork'],
     '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
@@ -1055,6 +1178,10 @@ try {
       'settingsOf',
     ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
+    '/member/s/$spaceId/p/$projectId/m/$moduleId': [
+      '/s/demo/p/test/m/story',
+      'requirement',
+    ],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
       'shellProjects',
@@ -1073,6 +1200,52 @@ try {
     // The gate of the member routes has no address of its own.
     [...Object.keys(routes), '/member'].sort(),
   )
+  async function myWorkStates() {
+    const main = page.getByRole('main')
+    const button = (key) => main.getByRole('button', { name: mark(key) })
+    const showFinished = main.getByRole('switch', {
+      name: mark('mineShowFinished'),
+    })
+    await button('inboxMore').waitFor()
+    await main.getByRole('link').hover()
+    await page
+      .getByRole('tooltip')
+      .filter({ hasText: mark('timelineLinkSummary') })
+      .waitFor()
+    await check('my work by due date and node dates')
+    workState = 'failed'
+    await button('inboxMore').click()
+    await button('inboxMoreFailed').waitFor()
+    await check('my work next page failed')
+    workState = 'ready'
+    await button('inboxMoreFailed').click()
+    await main.getByText(mark('inboxMoreAll')).waitFor()
+    await check('my work all shown')
+    await main.getByRole('tab', { name: mark('mineByProject') }).click()
+    await main.getByRole('heading', { name: mark('shellProjects') }).waitFor()
+    await check('my work by project')
+    await showFinished.click()
+    await main.getByText(mark('mineFinished'), { exact: true }).waitFor()
+    await check('my work with finished items')
+    const pending = Promise.withResolvers()
+    waitForWork = pending.promise
+    try {
+      await showFinished.click()
+      await main.getByText(mark('placesLoading')).waitFor({ state: 'attached' })
+      await check('my work loading')
+    } finally {
+      workState = 'failed'
+      pending.resolve()
+      waitForWork = undefined
+    }
+    await button('drawerRetry').waitFor()
+    await check('my work failed')
+    workState = 'empty'
+    await button('drawerRetry').click()
+    await main.getByRole('heading', { name: mark('mineEmpty') }).waitFor()
+    await check('my work empty')
+    workState = 'ready'
+  }
   async function dialogs(path) {
     const triggers = page.getByRole('button', {
       name: mark('about'),
@@ -1115,6 +1288,11 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('requirement')) {
+        await page
+          .getByRole('grid')
+          .getByRole('button', { name: mark('modules'), exact: true })
+          .waitFor()
       } else if (keys.includes('timelinePeopleTitle')) {
         await page
           .getByRole('grid')
@@ -1127,6 +1305,8 @@ try {
           .getByRole('switch', { name: mark('preferenceAssigned') })
           .waitFor()
         await page.getByRole('radiogroup').waitFor()
+      } else if (keys.includes('shellWork')) {
+        await myWorkStates()
       } else if (path.endsWith('/test/settings')) {
         await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {

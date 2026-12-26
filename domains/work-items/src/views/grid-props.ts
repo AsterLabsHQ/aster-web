@@ -8,12 +8,23 @@ function ignore() {
 }
 
 // What the table and the table beside the Gantt chart share.
-export function useGridProps({ rows, schema, onBulkChange }: ViewContext) {
+export function useGridProps({
+  rows,
+  schema,
+  onBulkChange,
+  rules,
+}: ViewContext) {
   const t = useMessages()
-  const selected = useSelection(rows.key, rows.itemCount, {
-    schema,
-    onBulkChange,
-  })
+  const selected = useSelection(
+    rows.key,
+    rows.itemCount,
+    {
+      schema,
+      onBulkChange,
+      rules,
+    },
+    rows.revision,
+  )
   return {
     ...selected,
     label: t('gridItemsTitle'),

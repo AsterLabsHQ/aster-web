@@ -111,7 +111,14 @@ export function optionsKind({
         type: {
           kind: 'options',
           multiple,
-          options: options.map((choice) => ({ kind: 'option', ...choice })),
+          // Filters can still find retired values and whole branches by their parent.
+          options: options.map(({ id, label, hue, variant }) => ({
+            kind: 'option',
+            id,
+            label,
+            hue,
+            variant,
+          })),
         },
       },
     ],

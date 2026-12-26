@@ -46,8 +46,9 @@ export function usePassword() {
       detail: t('passwordChangeDoneDetail'),
     })
   }
-  const dialog = password && (
-    <password.Dialog
+  const Dialog = password?.Dialog
+  const dialog = Dialog && (
+    <Dialog
       open={password.open}
       login={login}
       returnFocus={password.target}

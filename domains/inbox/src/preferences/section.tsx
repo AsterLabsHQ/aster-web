@@ -9,7 +9,7 @@ import {
   Spinner,
   Switch,
 } from '@aster/ui'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   usePreferences,
   type PreferenceChange,
@@ -88,33 +88,35 @@ export function NotificationPreferences({
         >
           <div className="grid gap-3">
             {topics.map(([kind, label, detail]) => (
-              <div key={kind}>
-                {locked ? (
-                  <Switch
-                    label={t(label)}
-                    description={t(detail)}
-                    checked
-                    unavailable={t('preferenceLocked')}
-                    onCheckedChange={() => undefined}
-                  />
-                ) : (
-                  <Switch
-                    label={t(label)}
-                    description={t(detail)}
-                    checked={!muted.includes(kind)}
-                    disabled={busy && pending.field !== kind}
-                    pending={
-                      pending?.field === kind ? t('memberSaving') : undefined
-                    }
-                    onCheckedChange={(checked) => {
-                      change(kind, {
-                        mutedKinds: toggleKind(muted, kind, checked),
-                      })
-                    }}
-                  />
-                )}
-                {result?.field === kind && <Feedback result={result} />}
-              </div>
+              <Fragment key={kind}>
+                <div>
+                  {locked ? (
+                    <Switch
+                      label={t(label)}
+                      description={t(detail)}
+                      checked
+                      unavailable={t('preferenceLocked')}
+                      onCheckedChange={() => undefined}
+                    />
+                  ) : (
+                    <Switch
+                      label={t(label)}
+                      description={t(detail)}
+                      checked={!muted.includes(kind)}
+                      disabled={busy && pending.field !== kind}
+                      pending={
+                        pending?.field === kind ? t('memberSaving') : undefined
+                      }
+                      onCheckedChange={(checked) => {
+                        change(kind, {
+                          mutedKinds: toggleKind(muted, kind, checked),
+                        })
+                      }}
+                    />
+                  )}
+                  {result?.field === kind && <Feedback result={result} />}
+                </div>
+              </Fragment>
             ))}
           </div>
         </Block>

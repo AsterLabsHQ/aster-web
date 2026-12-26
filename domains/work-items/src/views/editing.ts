@@ -82,8 +82,9 @@ function savedField({ rowId, columnId }: GridCellCommit) {
 
 export function useEditing({
   schema,
+  rules,
   saves: { save, state },
-}: Pick<ViewContext, 'schema' | 'saves'>) {
+}: Pick<ViewContext, 'schema' | 'rules' | 'saves'>) {
   const t = useMessages()
   const { show } = useToast()
   const { labels, directory } = usePickerLabels()
@@ -112,7 +113,8 @@ export function useEditing({
   return {
     // A cell of one line would lose the breaks of a longer text.
     canEdit: (row: WorkItem, columnId: string) =>
-      row.readOnly !== true && !/[\r\n]/.test(textOf(row, columnId)),
+      (rules ? rules.canEdit(row, columnId) : row.readOnly !== true) &&
+      !/[\r\n]/.test(textOf(row, columnId)),
     onCommit: async ({ cells }: GridCommit) => {
       const [first, ...others] = await send(cells)
       if (first) history.record([first, ...others])

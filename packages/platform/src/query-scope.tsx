@@ -41,7 +41,7 @@ export type Answer<Value> =
   | { readonly state: 'failed'; readonly onRetry: () => void }
   | { readonly state: 'ready'; readonly value: Value }
 
-function useScope() {
+export function useScope() {
   const queries = useContext(Scope)
   if (!queries) throw new Error('QUERY_SCOPE')
   return queries
@@ -141,12 +141,10 @@ export function useRefresh() {
 
 // Reads one answer again, and those whose name goes on from there. The rest stays as it is,
 // with what is on its way.
-export function useRefreshOf({
-  kind,
-  name,
-}: Pick<Reading<unknown>, 'kind' | 'name'>) {
+export function useRefreshOf() {
   const { client, key } = useScope()
-  return () => client.invalidateQueries({ queryKey: key(kind, ...name) })
+  return ({ kind, name }: Pick<Reading<unknown>, 'kind' | 'name'>) =>
+    client.invalidateQueries({ queryKey: key(kind, ...name) })
 }
 
 // Drops what is not on the screen. The page that shows it next waits for a new answer

@@ -21,6 +21,7 @@ export type Variables = {
   createMissing: { fields: string }
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
+  itemsNoStep: { title: string }
   activityLatest: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }
@@ -84,6 +85,13 @@ export type Variables = {
   timelineStatEstimate: { hours: number }
   timelineStatUnscheduled: { count: number }
   peopleWaitingCount: { count: number }
+  mineCount: { count: number }
+  mineNode: { names: string }
+  mineNodes: { names: string }
+  mineMore: { names: string; count: number }
+  mineNodeDate: { name: string; date: string }
+  minePastDue: { date: string }
+  mineDueToday: { date: string }
   timelineNoDates: { title: string }
   timelineBarName: { title: string; start: string; end: string }
   timelineClusterTitle: { count: number }

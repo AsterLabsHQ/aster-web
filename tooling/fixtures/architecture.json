@@ -283,11 +283,17 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/pages.tsx": {
+    "ARCH-LOADER import(\"./my-work\")": "^import(\"./rail\")",
+    "ARCH-HEAVY import type {A} from \"./my-work\"": [
+      "^import {A} from \"./my-work\"",
+      "^import {A} from \"@aster/work-items/mine\""
+    ],
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
     "ARCH-HEAVY import type {A} from \"./inbox\"": "^import {A} from \"./inbox\"",
     "ARCH-HEAVY import type {A} from \"./record\"": [
       "^import {A} from \"./record\"",
+      "^import {A} from \"./list\"",
       "^import {A} from \"@aster/work-items\"",
       "^import type {A} from \"@aster/work-items\""
     ],
@@ -702,9 +708,20 @@
   "apps/web/src/inbox.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
   },
+  "apps/web/src/my-work.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
+    "ARCH-HEAVY import {A} from \"@aster/work-items/mine\"": "^import {A} from \"./work\""
+  },
+  "apps/web/src/server/my-work.ts": {
+    "ARCH-HEAVY import type {A} from \"@aster/work-items/mine\"": "^import {A} from \"@aster/work-items/mine\""
+  },
   "apps/web/src/schedule.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-HEAVY import type {A} from \"./work\"": "^import {A} from \"./work\""
+  },
+  "apps/web/src/list.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./schedule\")",
+    "ARCH-HEAVY import {A} from \"@aster/work-items\"": "^import {A} from \"./work\""
   },
   "domains/work-items/src/page.tsx": {
     "ARCH-LOADER import {TableView} from \"./view-list\"": "^import(\"./views/table-view\")"
@@ -844,7 +861,7 @@
     "ARCH-LOADER import(\"./server/renewal\")": "^import(\"./frame\")",
     "ARCH-HEAVY import type {A} from \"./server/renewal\"": "^import \"./server/renewal\""
   },
-  "apps/web/src/personal.tsx": {
+  "apps/web/src/personal-sections.ts": {
     "ARCH-LOADER import(\"./personal-notifications\")": "^import(\"./frame\")",
     "ARCH-HEAVY import type {A} from \"./personal-notifications\"": "^import \"./personal-notifications\"",
     "ARCH-LOADER import(\"./personal-security\")": "^import(\"./frame\")",

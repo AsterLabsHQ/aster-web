@@ -3,11 +3,13 @@ import { expect, test, type Page, type Request } from '@playwright/test'
 import { accountFlows } from './account-flows'
 import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
+import { listFlows } from './list-flows'
 import { directoryFlows } from './directory-flows'
 import { linkFlows } from './link-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
+import { myWorkFlows } from './my-work-flows'
 import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
@@ -172,7 +174,8 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
   page,
 }) => {
   await prepare(page, { signedOut: true })
-  const address = '/s/design/p/apollo/v/c?record=001'
+  const address =
+    '/s/design/p/apollo/v/c?record=01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   await open(page, address)
   await expect(heading(page)).toHaveAccessibleName('Sign in to Aster')
   await expect(page).toHaveTitle('Sign in to Aster')
@@ -268,6 +271,7 @@ for (const [name, role, run] of [
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,
+  ...listFlows,
   ...placeFlows,
   ...memberFlows,
   ...settingsFlows,
@@ -278,6 +282,7 @@ for (const [name, role, run] of [
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,
+  ...myWorkFlows,
   ...searchFlows,
   ...passwordFlows,
   ...accountFlows,

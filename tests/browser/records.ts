@@ -45,9 +45,9 @@ export const record = {
   workflow: {
     initialStatusId: 'open',
     statuses: [
-      { id: 'open', name: 'Open', category: 'todo' },
-      { id: 'doing', name: 'In progress', category: 'in_progress' },
-      { id: 'closed', name: 'Closed', category: 'done' },
+      { id: 'open', name: 'Open', category: 'todo' as const },
+      { id: 'doing', name: 'In progress', category: 'in_progress' as const },
+      { id: 'closed', name: 'Closed', category: 'done' as const },
     ],
     transitions: [
       { from: 'open', to: 'doing' },
@@ -117,14 +117,19 @@ export const recordForm = {
     field('notes', 'Notes', 'rich_text'),
     field('score', 'Score', 'formula', {
       readOnly: true,
-      formula: { resultKind: 'number', expression: { op: 'literal' } },
+      formula: {
+        resultKind: 'number',
+        expression: { op: 'literal', kind: 'number', value: '12.50' },
+      },
     }),
     field('link', 'Link', 'url'),
     field('reviewers', 'Reviewers', 'multi_member', { required: true }),
     field('goal', 'Goal', 'text'),
     field('labels', 'Labels', 'tags'),
     // The page has nothing for this kind yet.
-    field('parts', 'Parts', 'compound'),
+    field('parts', 'Parts', 'compound', {
+      children: [{ id: 'count', name: 'Count', kind: 'number' }],
+    }),
   ],
 }
 const comment = {

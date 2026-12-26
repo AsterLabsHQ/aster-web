@@ -8,19 +8,38 @@ import { orNull, settle, type Server } from './guard'
 const incomplete = new Set([
   'required_field',
   'transition_required_field',
+  'detail_form_required_field',
   'create_form_required_field',
   'create_form_required_role',
   'business_line_required',
 ])
-function recordRefusal(error: unknown): RecordRefusal {
+export function itemRefusal(code: string): RecordRefusal | undefined {
+  if (incomplete.has(code)) return 'incomplete'
+  switch (code) {
+    case 'record_archived':
+    case 'record_not_found':
+    case 'not_found':
+      return 'gone'
+    case 'forbidden':
+    case 'field_write_forbidden':
+    case 'record_action_forbidden':
+    case 'record_frozen':
+    case 'record_terminated':
+    case 'record_lifecycle_topology_authority_required':
+      return 'forbidden'
+    default:
+      return undefined
+  }
+}
+export function recordRefusal(error: unknown): RecordRefusal {
   if (!(error instanceof HttpError))
     // The contract does not allow it, so it was not even sent.
     return error instanceof Error && error.message === 'TRANSPORT_BODY'
       ? 'invalid'
       : 'failed'
   if (error.recovery === 'diff') return 'stale'
-  if (incomplete.has(error.code)) return 'incomplete'
-  if (error.code === 'record_archived') return 'gone'
+  const refusal = itemRefusal(error.code)
+  if (refusal !== undefined) return refusal
   switch (error.status) {
     case 400:
       return 'invalid'

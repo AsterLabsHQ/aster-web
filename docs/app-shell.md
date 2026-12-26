@@ -141,29 +141,33 @@ type PageHeaderProps = {
 
 - 52 px, `card`, with a `border-subtle` line below. The mark in a 20 px slot, the title in `text-title`, the tabs, then the actions at the end.
 - The title takes the width of its text. The tabs follow after 12 px. A long title shrinks to 6 rem before the tabs scroll sideways. A shorter title keeps its own width. The actions never shrink.
+- Below `md`, a header with tabs and a labelled switch keeps the title and switch together and puts the tabs on a second line.
 - A clipped title takes Tab focus to show its full text. When it fits again, it keeps focus but leaves the tab order.
 
 ## In the product
 
 `apps/web/src/frame.tsx` builds the frame, and `pages.tsx` lists what each address shows. See [how to add a page](architecture.md#adding-to-the-app).
 
-| Address                           | Page                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------- |
-| `/`                               | The spaces of the member. It has no sidebar.                                 |
-| `/inbox`                          | [The messages of the member](inbox.md). It has no sidebar.                   |
-| `/settings`                       | [Personal settings](#personal-settings) for the current organization         |
-| `/members`                        | [The members of the organization](#members-of-the-organization). No sidebar. |
-| `/recycle-bin`                    | [Recycled spaces and projects](#recycle-bin). No sidebar.                    |
-| `/s/<space>`                      | The projects of the space                                                    |
-| `/s/<space>/p/<project>`          | The work item types of the project, without the hidden ones                  |
-| `/s/<space>/p/<project>/members`  | [The members of the project](#members)                                       |
-| `/s/<space>/members`              | [The members of the space](#members)                                         |
-| `/s/<space>/settings`             | [The settings of the space](#space-settings)                                 |
-| `/s/<space>/audit`                | [The log of a space](#the-log-of-a-space)                                    |
-| `/s/<space>/p/<project>/v/…`      | The same page until the pages of views exist                                 |
-| `/s/<space>/p/<project>/r/<item>` | [One work item](work-items.md#the-page-of-one-item)                          |
+| Address                             | Page                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `/`                                 | The spaces of the member. It has no sidebar.                                                           |
+| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                             |
+| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                                   |
+| `/settings`                         | [Personal settings](#personal-settings) for the current organization                                   |
+| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                           |
+| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                              |
+| `/s/<space>`                        | The projects of the space                                                                              |
+| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                            |
+| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                                 |
+| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                                     |
+| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project), with an optional `?record=<item>` drawer |
+| `/s/<space>/members`                | [The members of the space](#members)                                                                   |
+| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                           |
+| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                              |
+| `/s/<space>/p/<project>/v/…`        | The same page until the pages of views exist                                                           |
+| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                                    |
 
-- The rail includes [search](search.md), the inbox with its unread count, and spaces. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out".
+- The rail starts with [search](search.md), the inbox with its unread count, My work and Spaces, in that order. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.

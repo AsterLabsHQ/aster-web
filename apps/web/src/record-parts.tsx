@@ -1,10 +1,9 @@
 import { useMessages } from '@aster/i18n/web'
-import type { Workspace } from '@aster/spaces'
 import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
 import type { RecordDetail, RecordType } from '@aster/work-items'
 import type { ComponentType, ReactNode } from 'react'
 import { later } from './later'
-import { useFrame, type OpenedRecord } from './surroundings'
+import { useFrame, type OpenedRecord, type Project } from './surroundings'
 
 const LaterNodes = later(async () => (await import('./nodes')).NodesPart)
 
@@ -52,7 +51,7 @@ const tabs: readonly Tab[] = [
 export function useRecordParts(recordId: string) {
   const t = useMessages()
   const { api, me } = useFrame()
-  return (workspace: Workspace) => ({
+  return (workspace: Project) => ({
     flowOf: (detail: RecordDetail, type: RecordType) => (
       <LaterNodes waiting={<FlowSkeleton label={t('placesLoading')} />}>
         {(NodesPart) => (

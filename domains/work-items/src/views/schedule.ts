@@ -8,7 +8,8 @@ import type { ViewContext } from '../view-props'
 export function scheduleOf({
   schema,
   saves,
-}: Pick<ViewContext, 'schema' | 'saves'>) {
+  rules,
+}: Pick<ViewContext, 'schema' | 'saves' | 'rules'>) {
   const { schedule } = schema.roles
   const field = fieldOf(schema, schedule)
   const allowed = field !== undefined && field.readOnly !== true
@@ -27,7 +28,9 @@ export function scheduleOf({
         : 'impossible'
     },
     editable: (item: WorkItem) =>
-      allowed && item.readOnly !== true && !pending(item),
+      allowed &&
+      (rules ? rules.canEdit(item, field.id) : item.readOnly !== true) &&
+      !pending(item),
     save: (id: string, start: CalendarDate, end: CalendarDate) => {
       if (!field) return
       const values = new Map([[field.id, datesValue({ start, end })]])

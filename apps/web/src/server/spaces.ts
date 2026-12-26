@@ -2,6 +2,7 @@ import { newKey } from '@aster/platform/browser'
 import type { PlaceRefusal, SpacesApi } from '@aster/spaces'
 import { HttpError } from '@aster/transport'
 import { connectPlaces } from '@aster/transport/places'
+import type { RecordType } from '@aster/work-items'
 import { orNull, settle, type Server } from './guard'
 
 function placeRefusal(error: unknown): PlaceRefusal {
@@ -22,7 +23,13 @@ function placeRefusal(error: unknown): PlaceRefusal {
   }
 }
 
-export function openSpaces({ token, guard }: Server): SpacesApi {
+// A type of a project, with everything that its pages need.
+export type ProjectType = RecordType & {
+  readonly workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
+  readonly teamWorkTime?: boolean
+}
+
+export function openSpaces({ token, guard }: Server): SpacesApi<ProjectType> {
   const api = connectPlaces(token)
   const settled = settle(guard, placeRefusal)
   return {

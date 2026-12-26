@@ -153,37 +153,39 @@ function RemovalDialog({
 }) {
   const t = useMessages()
   const text = questionText(t, action)
-  const [state, setState] = useState<'open' | 'sending' | 'done' | 'cancel'>(
-    'open',
-  )
+  const [open, setOpen] = useState(true)
+  const [pending, setPending] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState<SecurityRefusal>()
   async function confirm() {
-    if (state !== 'open') return
+    if (!open || pending) return
     setError(undefined)
-    setState('sending')
+    setPending(true)
     const reason = await remove(action)
     setError(reason)
-    setState(reason === undefined ? 'done' : 'open')
+    setPending(false)
+    setConfirmed(reason === undefined)
+    setOpen(reason !== undefined)
   }
   return (
     <ConfirmDialog
       tone="destructive"
       returnFocus={action.trigger}
-      open={state === 'open' || state === 'sending'}
+      open={open}
       title={text.title}
       description={text.description}
       confirmLabel={text.confirm}
       cancelLabel={t('stepCancel')}
-      pending={state === 'sending' ? t('memberSaving') : undefined}
+      pending={pending ? t('memberSaving') : undefined}
       error={error === undefined ? undefined : refusalText(t, error)}
       onOpenChange={() => {
-        setState('cancel')
+        setOpen(false)
       }}
       onConfirm={() => {
         void confirm()
       }}
       onClosed={() => {
-        onClosed(state === 'done')
+        onClosed(confirmed)
       }}
     />
   )

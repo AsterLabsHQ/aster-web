@@ -6,14 +6,15 @@ import { connectSession } from '@aster/transport/session'
 import { connectUnread } from '@aster/transport/unread'
 import { createAccess } from './server/access'
 import { createGuard, type Server } from './server/guard'
-import { openSpaces } from './server/spaces'
+import { openSpaces, type ProjectType } from './server/spaces'
 import { reportError } from './policy'
 
 export type { Access } from './server/access'
+export type { ProjectType } from './server/spaces'
 // What the frame needs. Each part that loads later opens its own calls to the server.
 export type Api = {
   readonly server: Server
-  readonly spaces: SpacesApi
+  readonly spaces: SpacesApi<ProjectType>
   readonly unread: UnreadApi
   readonly maintain: (warning: (expiring: boolean) => void) => () => void
 }

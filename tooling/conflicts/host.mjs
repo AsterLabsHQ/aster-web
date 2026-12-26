@@ -146,7 +146,7 @@ const MOTION_MEMBERS = new Set([
 const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
-    'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Window.removeEventListener KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.repeat KeyboardEvent.code KeyboardEvent.isComposing Event.defaultPrevented Event.preventDefault ParentNode.querySelector Element.closest PageTransitionEvent.persisted Console.error Crypto.randomUUID Navigator.clipboard Clipboard.writeText',
+    'Document.getElementById HTMLElement.lang Document.documentElement Document.title Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Window.removeEventListener KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.repeat KeyboardEvent.code KeyboardEvent.isComposing Event.defaultPrevented Event.preventDefault ParentNode.querySelector Element.closest PageTransitionEvent.persisted Console.error Crypto.randomUUID Navigator.clipboard Clipboard.writeText Navigator.locks LockManager.request',
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
   'packages/grid/src/window.ts': 'HTMLElement.offsetHeight',

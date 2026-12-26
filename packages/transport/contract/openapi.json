@@ -2776,6 +2776,272 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/batch-update:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchUpdate",
+        "tags": ["Records"],
+        "summary": "Preflight edits to selected work items",
+        "description": "A read-only check of revisions, visibility, the ordinary edit and batch edit grants, and the requested data. All items take the same changes, or each item brings its own. A blocked item prevents the batch from being confirmed and names the changes that fail on their own.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchUpdateInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-record decisions and a confirmation digest when every record passed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-update:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchUpdate",
+        "tags": ["Records"],
+        "summary": "Confirm and commit a batch edit",
+        "description": "Uses the same input and its previewHash. The project transaction rechecks permissions and revisions. Any rejected item rolls back the whole batch and its events.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read", "work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchUpdateInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch without applying it again."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Committed revisions of the selected records.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemBatchResult" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-transition:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchTransition",
+        "tags": ["Records"],
+        "summary": "Preview status transitions for selected work items",
+        "description": "Checks each item against the project's current configuration and the original state of the work items and their dependencies. Each item requires visibility, BatchUpdate permission, and permission for the requested transition on its pinned status workflow. Each transition must change the item's status through a configured edge. Node workflows use their own node commands. The preview checks any transition form and upload references, including archive-on-enter permissions and dependencies where applicable. A transition into an automatic archive status also needs the archive permission. One upload cannot be used on multiple items in the same request. The preview makes no changes, claims no uploads, and returns no form answers. The confirmation hash is available when every item passes. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchTransitionInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions, archive-on-enter effects when applicable, and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-transition:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchTransition",
+        "tags": ["Records"],
+        "summary": "Confirm and commit a batch of status transitions",
+        "description": "Send the same work item IDs, revisions, target statuses, and transition form answers as the preview, along with the returned hash. The order of items does not affect confirmation or idempotent retries. The project transaction rechecks the transitions, including the archive permission for automatic archive, and commits their changes, upload claims, and events together. Any failure rolls back the batch. The result contains the resulting item revisions and no form answers. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchTransitionInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch and receive its original result if still authorized."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resulting revisions for the selected items.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkItemBatchResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or item revision, an idempotency conflict, or a transition conflict.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-transition:targets": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "listRecordTransitionTargets",
+        "tags": ["Records"],
+        "summary": "List the statuses that selected work items can move to",
+        "description": "Checks every direct transition of each item with the rules of a single status change, without form values. A board can call this when a drag starts, to mark the columns that accept the cards. The answer changes nothing and reserves nothing; the preview and the apply command check again. Items with a node workflow return the code record_uses_node_flow, because node commands move them. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTransitionTargetsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The direct transitions of each requested item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordTransitionTargets"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records:capabilities": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "listRecordCapabilities",
+        "tags": ["Records"],
+        "summary": "List what the caller may do with work items",
+        "description": "Answers for up to 100 items which actions the caller may use and which custom fields they may change, with the rules of the commands themselves. A table can call this for the rows that it shows, to open only editable cells. The answer changes nothing and reserves nothing. A command checks again, and it can still refuse because of values, workflow conditions or newer changes. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCapabilitiesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The capabilities of the caller for each requested item.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordCapabilities" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/comments": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -2895,6 +3161,60 @@
         }
       }
     },
+    "/open/v1/my-work": {
+      "get": {
+        "operationId": "listMyWork",
+        "summary": "List work items assigned to the caller across accessible projects",
+        "description": "Includes ordinary work item assignments and records where the caller owns an active node in the current pinned workflow. Work item visibility still applies and each work item appears once.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 512 },
+            "description": "Opaque continuation value from the previous page, for the same sort and includeCompleted."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["project", "dueDate"],
+              "default": "project"
+            },
+            "description": "Orders the work items by project, or by due date with items without a date last."
+          },
+          {
+            "name": "includeCompleted",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false },
+            "description": "Include work items whose status has the category done."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of assigned work items",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MyWorkPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/workspace": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -2943,6 +3263,37 @@
         ],
         "responses": {
           "200": { "$ref": "#/components/responses/RecordFormResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records:query": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "queryRecords",
+        "tags": ["Records"],
+        "summary": "Query active work items by filters or a saved view",
+        "description": "Row and field access are checked before pagination. An exact displayCode filter matches an active work item within this project. Members can query a saved view they can access. An explicit filter narrows the stored settings by intersection, and an explicit sort or formulaSort overrides the saved formula order. Formula predicates and sorting apply to one effective work item type. When using a member session cookie, send its CSRF header.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordQueryInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/RecordQueryResult" },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
@@ -12244,6 +12595,448 @@
           }
         }
       },
+      "RecordBatchUpdateInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordBatchUpdateItem" },
+            "description": "Each record ID may occur only once.",
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Shared field assignments. A null field value clears an optional field. Attachment updates can only clear existing attachments.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace assignees on each record. An empty array clears assignees. Applications may not change assignees."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule on each record. An empty object clears it."
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false,
+        "if": {
+          "anyOf": [
+            {
+              "required": ["values"],
+              "properties": { "values": { "minProperties": 1 } }
+            },
+            { "required": ["assigneeIds"] },
+            { "required": ["schedule"] }
+          ]
+        },
+        "then": {
+          "properties": {
+            "items": {
+              "items": {
+                "properties": {
+                  "title": false,
+                  "values": { "maxProperties": 0 },
+                  "assigneeIds": false,
+                  "schedule": false
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  { "required": ["title"] },
+                  {
+                    "required": ["values"],
+                    "properties": { "values": { "minProperties": 1 } }
+                  },
+                  { "required": ["assigneeIds"] },
+                  { "required": ["schedule"] }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "RecordBatchUpdateItem": {
+        "type": "object",
+        "required": ["id", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "title": {
+            "type": "string",
+            "description": "1 to 200 characters after trimming. The preview reports an invalid title on this item."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field assignments of this item. A null field value clears an optional field. Attachment updates can only clear existing attachments.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the assignees. An empty array clears them. Applications may not change assignees."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule. An empty object clears it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "RecordBatchUpdatePreview": {
+        "type": "object",
+        "required": ["configRevision", "canApply", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "canApply": { "type": "boolean" },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "allowed"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/WorkItemId" },
+                "allowed": { "type": "boolean" },
+                "willArchive": {
+                  "type": "boolean",
+                  "description": "Present when an allowed status transition will archive the work item on entry."
+                },
+                "code": { "type": "string" },
+                "message": { "type": "string" },
+                "fieldErrors": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordBatchFieldError"
+                  },
+                  "description": "The rejected changes of this item that fail on their own. Absent when the item is rejected as a whole, for example because it changed or is not writable, or when only a combination of changes fails."
+                }
+              }
+            }
+          }
+        },
+        "if": { "properties": { "canApply": { "const": true } } },
+        "then": { "required": ["previewHash"] }
+      },
+      "RecordBatchFieldError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": ["title", "assignees", "schedule"]
+          },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "WorkItemBatchResult": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" }
+          }
+        }
+      },
+      "WorkItemBatchItem": {
+        "type": "object",
+        "required": ["id", "revision"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchTransitionInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchTransitionItem"
+            },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "placement": {
+            "$ref": "#/components/schemas/RecordPlacement",
+            "description": "Also moves the items, in the order given here, to this place in the project's saved order. The status and the order change together or not at all."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchTransitionItem": {
+        "type": "object",
+        "required": ["id", "revision", "status"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for this item's pinned transition form.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordPlacement": {
+        "type": "object",
+        "properties": {
+          "beforeId": { "$ref": "#/components/schemas/WorkItemId" },
+          "afterId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "description": "A place next to another work item in the project's saved order. The order covers all items of the project, so the anchor can be in another status or outside the current filter.",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["beforeId"] }, { "required": ["afterId"] }]
+      },
+      "RecordTransitionTargetsInput": {
+        "type": "object",
+        "required": ["recordIds"],
+        "properties": {
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordTransitionTargets": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTransitionTargetItem"
+            },
+            "description": "One entry for each requested ID, in request order."
+          }
+        }
+      },
+      "RecordTransitionTargetItem": {
+        "type": "object",
+        "required": ["id", "targets", "batchAllowed"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "status": {
+            "$ref": "#/components/schemas/RecordStatus",
+            "description": "The current status. Absent when the item is not visible."
+          },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "batchAllowed": {
+            "type": "boolean",
+            "description": "The caller may include this item in a batch command. Without it, the item can still move on its own."
+          },
+          "targets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordTransitionTarget" },
+            "description": "Statuses that a transition connects to the current one. No other status can be reached directly."
+          },
+          "nodeTargets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordNodeTarget" },
+            "description": "For an item with a node workflow: the confirmation and the possible returns of each active node."
+          }
+        }
+      },
+      "RecordTransitionTarget": {
+        "type": "object",
+        "required": ["status", "allowed"],
+        "properties": {
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "allowed": { "type": "boolean" },
+          "hasForm": {
+            "type": "boolean",
+            "description": "The transition has a form."
+          },
+          "requiresForm": {
+            "type": "boolean",
+            "description": "The transition is allowed only with form values that the item does not hold yet. The preview checks them together with the conditions that depend on them."
+          },
+          "willArchive": {
+            "type": "boolean",
+            "description": "Entering this status archives the item."
+          },
+          "code": {
+            "type": "string",
+            "description": "Why the item cannot move to this status now."
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "RecordNodeTarget": {
+        "type": "object",
+        "required": ["node", "attempt", "action", "allowed"],
+        "properties": {
+          "node": { "$ref": "#/components/schemas/RecordNodeReference" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "revision": {
+            "$ref": "#/components/schemas/RecordNodeRevision",
+            "description": "Send it with the action. Absent when the action is not allowed."
+          },
+          "action": { "type": "string", "enum": ["confirm", "return"] },
+          "returnTo": {
+            "$ref": "#/components/schemas/RecordNodeReference",
+            "description": "The node that a return opens again."
+          },
+          "allowed": { "type": "boolean" },
+          "waits": {
+            "type": "boolean",
+            "description": "The service accepts the action, but it takes effect only when the condition in code is met, for example when the other assignees have confirmed."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecordStatus",
+            "description": "The status of the work item after the action. Absent when the action is not allowed or the result depends on the conclusion."
+          },
+          "opens": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordNodeReference" },
+            "description": "The nodes that become active. The values of the form can still change the branch."
+          },
+          "hasForm": {
+            "type": "boolean",
+            "description": "The node has a completion form."
+          },
+          "requiresForm": {
+            "type": "boolean",
+            "description": "The node completes only with form values that the item does not hold yet."
+          },
+          "requiresConclusion": {
+            "type": "boolean",
+            "description": "The confirmation needs a conclusion, so it cannot be part of a batch."
+          },
+          "code": {
+            "type": "string",
+            "description": "Why the action is not allowed, or what it waits for."
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "RecordNodeReference": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        }
+      },
+      "RecordCapabilitiesInput": {
+        "type": "object",
+        "required": ["recordIds"],
+        "properties": {
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordCapabilities": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordCapabilityItem" },
+            "description": "One entry for each requested ID, in request order."
+          }
+        }
+      },
+      "RecordCapabilityItem": {
+        "type": "object",
+        "required": ["id", "actions", "writableFieldIds"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "code": {
+            "type": "string",
+            "description": "Present as record_not_found when the item does not exist or is not visible."
+          },
+          "message": { "type": "string" },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "update",
+                "batchUpdate",
+                "transition",
+                "archive",
+                "delete",
+                "export",
+                "unarchive",
+                "changeType",
+                "terminate",
+                "resume",
+                "freeze",
+                "unfreeze"
+              ]
+            },
+            "description": "What the caller may do with the item. An item with a node workflow never lists transition, because node commands move it.",
+            "uniqueItems": true
+          },
+          "writableFieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Custom fields that the caller may change on this item, in the order of its type. Empty when update is not listed."
+          }
+        }
+      },
       "RecordCommentPage": {
         "type": "object",
         "required": ["items"],
@@ -12316,6 +13109,315 @@
           }
         },
         "additionalProperties": false
+      },
+      "MyWorkPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["project", "record", "typeName", "reasons"],
+              "properties": {
+                "project": { "$ref": "#/components/schemas/Project" },
+                "record": { "$ref": "#/components/schemas/WorkItemSnapshot" },
+                "typeName": { "type": "string" },
+                "statusName": {
+                  "type": "string",
+                  "description": "Name of the status in the workflow that the work item uses."
+                },
+                "statusCategory": {
+                  "type": "string",
+                  "enum": ["todo", "in_progress", "done"],
+                  "description": "Category of the status in that workflow."
+                },
+                "statusColor": {
+                  "type": "string",
+                  "enum": [
+                    "gray",
+                    "red",
+                    "orange",
+                    "yellow",
+                    "green",
+                    "teal",
+                    "blue",
+                    "purple",
+                    "pink",
+                    "brown"
+                  ],
+                  "description": "Named color of the status in the published workflow. Absent when no color was chosen."
+                },
+                "dueDate": {
+                  "type": "string",
+                  "description": "The earliest due date of the reasons. Absent when none has one.",
+                  "format": "date"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["kind"],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["assignee", "node"],
+                        "description": "assignee when the caller is assigned to the work item, node when the caller handles one of its active workflow nodes."
+                      },
+                      "nodeId": {
+                        "$ref": "#/components/schemas/Id",
+                        "description": "Present for a node."
+                      },
+                      "nodeName": {
+                        "type": "string",
+                        "description": "Present for a node."
+                      },
+                      "dueDate": {
+                        "type": "string",
+                        "description": "Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.",
+                        "format": "date"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "description": "Why the work item waits for the caller.",
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "nextCursor": { "type": "string" },
+          "dueDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["count"],
+              "properties": {
+                "dueDate": {
+                  "type": "string",
+                  "description": "Absent for the work items without a due date.",
+                  "format": "date"
+                },
+                "count": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
+            "description": "Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items."
+          }
+        }
+      },
+      "WorkItemSnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "hasNewWorkflowVersion"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
+          },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "archivedAt": {
+            "type": "string",
+            "description": "Present while the work item is archived.",
+            "format": "date-time"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The task owner when visible to the caller."
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "predecessorIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Visible work items that precede this task."
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/Workflow",
+            "description": "The workflow pinned to this record at creation or most recent workflow migration."
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Selected workflow from the record's pinned definitions, when applicable."
+          },
+          "hasNodeFlow": {
+            "type": "boolean",
+            "description": "The work item uses node commands to advance its workflow."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments"
+          },
+          "roleDefinitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
+            "description": "Roles active on this work item."
+          },
+          "flowTransitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
+          },
+          "taskTemplateApplication": {
+            "type": "object",
+            "required": ["templateId", "taskIds"],
+            "properties": {
+              "templateId": { "$ref": "#/components/schemas/Id" },
+              "taskIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/WorkItemId" },
+                "description": "Generated IDs in template item order.",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "termination": {
+            "$ref": "#/components/schemas/RecordTermination",
+            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/RecordFreeze",
+            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
+          },
+          "sprintId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          }
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
+      "RecordRoleAssignments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Id" },
+          "maxItems": 50
+        },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Project member IDs keyed by an applicable workflow role ID."
+      },
+      "RecordFlowTransition": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "$ref": "#/components/schemas/Id" },
+          "to": { "$ref": "#/components/schemas/Id" },
+          "roleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "An actor must have at least one listed role when present."
+          },
+          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
+        }
+      },
+      "RecordTransitionForm": {
+        "type": "object",
+        "required": ["id", "name", "fields"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Field" }
+          }
+        }
+      },
+      "RecordTermination": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "reasonId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A termination reason of the type at that time."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "RecordFreeze": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
       },
       "Workspace": {
         "type": "object",
@@ -12758,6 +13860,337 @@
           }
         ]
       },
+      "RecordQueryInput": {
+        "type": "object",
+        "properties": {
+          "typeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 80
+          },
+          "statusIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 80
+          },
+          "search": { "type": "string", "maxLength": 200 },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Exact, case-sensitive match for an active work item in this project. Combined with the other filters and current visibility."
+          },
+          "assigneeId": { "$ref": "#/components/schemas/Id" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Exact business line ID, including retired lines."
+          },
+          "businessLineFilter": {
+            "$ref": "#/components/schemas/BusinessLineFilter",
+            "description": "Intersects any exact businessLineId and saved-view filters."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "Filter by whether the work item's pinned workflow differs from the current published definition. Omit to include both."
+          },
+          "viewId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Member-only saved view. For fixed scope, query and query export include only current active, readable work items in the saved membership. Explicit filters narrow the saved view further."
+          },
+          "filter": { "$ref": "#/components/schemas/RecordQueryFilter" },
+          "fieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Optional field projection, including an empty list. Omission uses the view's columns if present, or all readable fields.",
+            "maxItems": 84
+          },
+          "sort": {
+            "$ref": "#/components/schemas/RecordQuerySort",
+            "description": "When there is no explicit sort, use the saved view's ordering or created_desc."
+          },
+          "formulaSort": {
+            "$ref": "#/components/schemas/RecordQueryFormulaSort",
+            "description": "Explicit sort by a formula field for this query."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Use the same filters and sort as the previous page. Changes to the project configuration or saved view return stale_query_cursor. A business line directory revision change also expires cursors for routing-key or descendant filters. Changes to the ordered formula result set may also make a cursor stale.",
+            "maxLength": 4096
+          },
+          "fieldSorts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordQueryFieldSort" },
+            "description": "Sort by up to three keys. The first key decides first. Equal keys use descending creation time and work item ID.",
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "includeTotal": {
+            "type": "boolean",
+            "description": "Also count every work item that matches this query. The count can take longer than the page, so request it separately when the first page must be fast.",
+            "default": false
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Start at this position of the result, counted from 0, for a list that scrolls to any row. The page has no nextCursor. Rows can shift between two requests when others change the project; a cursor has no such gaps.",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "positionOf": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "Also return the position of this work item in the result. The page starts at offset, or at 0 without one, and has no nextCursor."
+          },
+          "unassigned": {
+            "type": "boolean",
+            "description": "Only work items without assignees.",
+            "const": true
+          },
+          "quickFilterIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Quick filters of the view in viewId to switch on. An item has to match all of them. An unknown ID returns 400 view_quick_filter_not_found.",
+            "maxItems": 10,
+            "uniqueItems": true
+          }
+        },
+        "description": "Formula predicates and formulaSort require a single effective type, which\ncan come from the query or the selected saved view. When using a formula\npredicate or formulaSort, the service computes values for at most 2000\nvisible candidates after applying eligible stored-field filters. Encoded\nformula operands are limited to 16 MiB in total. Exceeding either limit\nreturns formula_query_limit with HTTP 400. Use ordinary criteria such as\ndates, status, title, or other stored fields to narrow the query.\n",
+        "additionalProperties": false,
+        "not": {
+          "anyOf": [
+            { "required": ["sort", "formulaSort"] },
+            { "required": ["sort", "fieldSorts"] },
+            { "required": ["formulaSort", "fieldSorts"] },
+            { "required": ["cursor", "offset"] },
+            { "required": ["cursor", "positionOf"] },
+            { "required": ["assigneeId", "unassigned"] }
+          ]
+        }
+      },
+      "BusinessLineFilter": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 40
+          },
+          "routingKeys": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 40
+          },
+          "includeDescendants": { "type": "boolean", "default": false },
+          "includeUnassigned": { "type": "boolean", "default": false }
+        },
+        "description": "A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line.\n",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["lineIds"],
+            "properties": { "lineIds": { "minItems": 1 } }
+          },
+          {
+            "required": ["routingKeys"],
+            "properties": { "routingKeys": { "minItems": 1 } }
+          },
+          {
+            "required": ["includeUnassigned"],
+            "properties": { "includeUnassigned": { "const": true } }
+          }
+        ],
+        "not": {
+          "required": ["lineIds", "routingKeys"],
+          "properties": {
+            "lineIds": { "minItems": 1 },
+            "routingKeys": { "minItems": 1 }
+          }
+        },
+        "if": {
+          "required": ["includeDescendants"],
+          "properties": { "includeDescendants": { "const": true } }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": ["lineIds"],
+              "properties": { "lineIds": { "minItems": 1 } }
+            },
+            {
+              "required": ["routingKeys"],
+              "properties": { "routingKeys": { "minItems": 1 } }
+            }
+          ]
+        }
+      },
+      "RecordQuerySort": {
+        "type": "string",
+        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
+      },
+      "RecordQueryFieldSort": {
+        "type": "object",
+        "required": ["direction"],
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": [
+              "title",
+              "number",
+              "status",
+              "created_at",
+              "updated_at",
+              "start_date",
+              "due_date",
+              "manual"
+            ],
+            "description": "number is the project-local work item number. status follows todo, in_progress and done, then the order in the work item's workflow. start_date and due_date are the planned dates. manual is the project's saved order, which rankRecords changes; new items come last in it."
+          },
+          "direction": { "type": "string", "enum": ["asc", "desc"] }
+        },
+        "description": "One sort key: a custom field or a built-in property. Custom fields need one\neffective work item type and a text, url, number, percentage, date, date_range,\nboolean, select or member kind. Formula fields use formulaSort. Options follow\ntheir configured order, members their display name, date ranges their start and\nthen their end, and false comes before true. Text is lowercased and compared by\nthe byte order of its first 128 characters. A value that is missing, empty or not\nreadable by the caller sorts last in both directions.\n",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "RecordQueryPage": {
+        "type": "object",
+        "required": ["configRevision", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "viewRevision": {
+            "$ref": "#/components/schemas/ProjectViewReadRevision"
+          },
+          "nextCursor": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemQuerySnapshot" }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Present when includeTotal is true. The number of matching work items visible to the caller across all pages, counted in the same snapshot as items.",
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "description": "Where the item named by positionOf stands in the whole result, counted from 0 in the same snapshot as items. Absent when the item does not match the query or the caller cannot see it.",
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectViewReadRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision of the caller's readable view settings and active fixed members."
+      },
+      "WorkItemQuerySnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordQueryItemFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordQueryItemFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "createdAt",
+          "canEdit"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code, when available in this projection.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": { "$ref": "#/components/schemas/Values" },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in project and cross-project work item queries.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "The planned dates and effort of the work item itself, independent of fieldIds. Present in project and cross-project work item queries and in view rows when at least one of them is set."
+          },
+          "statusName": {
+            "type": "string",
+            "description": "Name of the status in the workflow that the work item uses, which can be an earlier version than the published one. Present in project and cross-project work item queries and in view rows.",
+            "readOnly": true
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done"],
+            "description": "Category of the status in that workflow. Present together with statusName.",
+            "readOnly": true
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen.",
+            "readOnly": true
+          },
+          "termination": {
+            "$ref": "#/components/schemas/RecordTermination",
+            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/RecordFreeze",
+            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
+          },
+          "sprintId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          }
+        }
+      },
       "CreateRecord": {
         "type": "object",
         "required": ["typeId", "title"],
@@ -12905,37 +14338,12 @@
         },
         "additionalProperties": false
       },
-      "RecordRoleAssignments": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "array",
-          "items": { "$ref": "#/components/schemas/Id" },
-          "maxItems": 50
-        },
-        "maxProperties": 80,
-        "propertyNames": { "$ref": "#/components/schemas/Id" },
-        "description": "Project member IDs keyed by an applicable workflow role ID."
-      },
       "RoleAppearanceOverrides": {
         "type": "object",
         "additionalProperties": { "type": "boolean" },
         "maxProperties": 80,
         "propertyNames": { "$ref": "#/components/schemas/Id" },
         "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
-      },
-      "Schedule": {
-        "type": "object",
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "dueDate": { "type": "string", "format": "date" },
-          "estimateMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 525600
-          }
-        },
-        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
-        "additionalProperties": false
       },
       "CreateRecordTaskTemplate": {
         "type": "object",
@@ -13078,208 +14486,6 @@
             }
           }
         ]
-      },
-      "WorkItemSnapshot": {
-        "allOf": [
-          { "$ref": "#/components/schemas/RecordFields" },
-          {
-            "type": "object",
-            "required": ["revision"],
-            "properties": {
-              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
-            }
-          }
-        ]
-      },
-      "RecordFields": {
-        "type": "object",
-        "required": [
-          "id",
-          "typeId",
-          "title",
-          "status",
-          "values",
-          "assigneeIds",
-          "hasNewWorkflowVersion"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "displayCode": {
-            "$ref": "#/components/schemas/RecordDisplayCode",
-            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
-            "readOnly": true
-          },
-          "typeId": { "$ref": "#/components/schemas/Id" },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "status": { "$ref": "#/components/schemas/RecordStatus" },
-          "businessLineId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Assigned business line ID, when present."
-          },
-          "values": {
-            "$ref": "#/components/schemas/Values",
-            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
-          },
-          "schedule": { "$ref": "#/components/schemas/Schedule" },
-          "archivedAt": {
-            "type": "string",
-            "description": "Present while the work item is archived.",
-            "format": "date-time"
-          },
-          "ownerId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The task owner when visible to the caller."
-          },
-          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
-          "childCount": {
-            "type": "integer",
-            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
-            "format": "int64",
-            "minimum": 0,
-            "readOnly": true
-          },
-          "predecessorIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/WorkItemId" },
-            "description": "Visible work items that precede this task."
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/Workflow",
-            "description": "The workflow pinned to this record at creation or most recent workflow migration."
-          },
-          "workflowId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Selected workflow from the record's pinned definitions, when applicable."
-          },
-          "hasNodeFlow": {
-            "type": "boolean",
-            "description": "The work item uses node commands to advance its workflow."
-          },
-          "hasNewWorkflowVersion": {
-            "type": "boolean",
-            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
-            "readOnly": true
-          },
-          "roleAssignments": {
-            "$ref": "#/components/schemas/RecordRoleAssignments"
-          },
-          "roleDefinitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
-            "description": "Roles active on this work item."
-          },
-          "flowTransitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
-          },
-          "taskTemplateApplication": {
-            "type": "object",
-            "required": ["templateId", "taskIds"],
-            "properties": {
-              "templateId": { "$ref": "#/components/schemas/Id" },
-              "taskIds": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/WorkItemId" },
-                "description": "Generated IDs in template item order.",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true
-              }
-            },
-            "additionalProperties": false,
-            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
-          },
-          "assigneeIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" }
-          },
-          "termination": {
-            "$ref": "#/components/schemas/RecordTermination",
-            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
-          },
-          "freeze": {
-            "$ref": "#/components/schemas/RecordFreeze",
-            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
-          },
-          "sprintId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
-          }
-        }
-      },
-      "RecordDisplayCode": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 32,
-        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
-        "examples": ["REQ-1042"],
-        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
-      },
-      "RecordHierarchyParent": {
-        "type": "object",
-        "required": ["id", "title", "relationId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "title": { "type": "string" },
-          "relationId": { "$ref": "#/components/schemas/Id" }
-        },
-        "description": "The visible and active parent linked by a hierarchy relation, when present.",
-        "readOnly": true,
-        "additionalProperties": false
-      },
-      "RecordFlowTransition": {
-        "type": "object",
-        "required": ["from", "to"],
-        "properties": {
-          "from": { "$ref": "#/components/schemas/Id" },
-          "to": { "$ref": "#/components/schemas/Id" },
-          "roleIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" },
-            "description": "An actor must have at least one listed role when present."
-          },
-          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
-        }
-      },
-      "RecordTransitionForm": {
-        "type": "object",
-        "required": ["id", "name", "fields"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "fields": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Field" }
-          }
-        }
-      },
-      "RecordTermination": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "reasonId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "A termination reason of the type at that time."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
-      },
-      "RecordFreeze": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
       },
       "UpdateRecord": {
         "type": "object",
@@ -13943,6 +15149,14 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/RecordForm" }
+          }
+        }
+      },
+      "RecordQueryResult": {
+        "description": "Permission-projected work items and a cursor scoped to the caller and query.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordQueryPage" }
           }
         }
       },

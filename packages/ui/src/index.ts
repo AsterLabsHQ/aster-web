@@ -63,6 +63,11 @@ export {
   type NoticeProps,
 } from './notice-list'
 export {
+  GroupedLinkList,
+  type GroupedLinkListProps,
+  type GroupedLinkRow,
+} from './grouped-link-list'
+export {
   MemberList,
   type MemberListProps,
   type MemberRow,

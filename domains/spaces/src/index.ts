@@ -7,7 +7,12 @@ export {
 } from './pages'
 export { PlacePage, ready } from './place-page'
 export { SpaceSidebar, type SpaceMenuItem } from './sidebar'
-export { useAllProjects, useSpaces, useWorkspace } from './data/places'
+export {
+  useAllProjects,
+  useSpaces,
+  useWorkspace,
+  useWorkspaceRefresh,
+} from './data/places'
 export type { Places } from './places'
 export type { SpaceAuditApi } from './data/audit'
 export type { MemberRefusal, Membership, MembersApi } from './data/members'

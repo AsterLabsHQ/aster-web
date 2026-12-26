@@ -7,19 +7,21 @@ import {
 } from '@aster/platform/browser'
 
 const id = z.string().check(z.regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/))
-const drawer = z.strictObject({ record: z.optional(id) })
+const recordId = z.optional(z.uuidv7())
+const drawer = z.strictObject({ record: recordId })
 const place = z.strictObject({
   spaceId: z.optional(id),
   projectId: z.optional(id),
+  moduleId: z.optional(id),
   viewId: z.optional(id),
-  recordId: z.optional(z.uuidv7()),
+  recordId,
 })
 const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
   [/^\/settings\/?$/, section],
-  [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, drawer],
+  [/^\/s\/[^/]+\/p\/[^/]+\/[mv]\/[^/]+\/?$/, drawer],
   [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],
 ] as const
 
@@ -68,7 +70,8 @@ export function invitationToken({
   return name === 'password-setup' && token.trim() ? token : undefined
 }
 
-export class BadSection extends Error {}
+class BadSection extends Error {}
+export const badSection = new BadSection()
 export class AssetLoadFailure extends Error {}
 export function errorMessage(error: unknown) {
   if (error instanceof AssetLoadFailure) return 'loadFailure'

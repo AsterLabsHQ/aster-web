@@ -28,7 +28,7 @@ export type NoticeProps = {
 // Messages to a person, in groups below each other.
 export function NoticeList({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-240 flex-col items-stretch gap-6 p-4">
+    <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col items-stretch gap-6 p-4">
       {children}
     </div>
   )
@@ -39,7 +39,10 @@ export function NoticeGroup({ title, children }: NoticeGroupProps) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="px-1 text-caption text-muted-foreground">
+      <h2
+        id={id}
+        className="px-1 text-caption wrap-anywhere text-muted-foreground tabular-nums"
+      >
         {title}
       </h2>
       <ul className="flex flex-col gap-px overflow-hidden rounded-md border border-border bg-border text-card-foreground">
@@ -47,6 +50,10 @@ export function NoticeGroup({ title, children }: NoticeGroupProps) {
       </ul>
     </section>
   )
+}
+
+export function ListRow({ children }: { children: ReactNode }) {
+  return <li className="flex items-stretch bg-card">{children}</li>
 }
 
 export function Notice({
@@ -105,7 +112,7 @@ export function Notice({
     </>
   )
   return (
-    <li className="flex items-stretch bg-card">
+    <ListRow>
       {to ? (
         <a
           ref={focusRef}
@@ -135,6 +142,6 @@ export function Notice({
           />
         )}
       </span>
-    </li>
+    </ListRow>
   )
 }

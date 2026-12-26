@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useViewFields } from '../fields/query'
 import { kindOf, useFieldReading, type FieldKind } from '../fields'
 import type { WorkItem, WorkItemField } from '../types'
-import type { ViewContext } from '../view-props'
+import { currentStatus, type ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
 
 type Column = GridColumn<WorkItem>
@@ -12,13 +12,14 @@ type Content = Pick<Column, 'cell' | 'edit' | 'copyText' | 'align'>
 
 export function useColumns({
   schema,
+  rules,
   today,
   query,
   onQueryChange,
   onOpen,
 }: Pick<
   ViewContext,
-  'schema' | 'today' | 'query' | 'onQueryChange' | 'onOpen'
+  'schema' | 'rules' | 'today' | 'query' | 'onQueryChange' | 'onOpen'
 >) {
   const t = useMessages()
   const { statuses, fields, roles, people } = schema
@@ -102,10 +103,10 @@ export function useColumns({
   }
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => {
-      const options = statuses.filter(({ id }) => id === row.status)
-      return options.length === 0
-        ? { kind: 'empty' }
-        : cellOf({ kind: 'options', options })
+      const current = currentStatus(row, { schema, rules })
+      return current
+        ? cellOf({ kind: 'options', options: [current] })
+        : { kind: 'empty' }
     },
     // One status alone is no choice.
     ...(statuses.length > 1 && {

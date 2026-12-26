@@ -17,17 +17,19 @@ export function useLookChoices() {
     {
       name: 'dark',
       checked: look.theme === 'dark',
-      change: (dark: boolean) =>
-        onLookChange({ ...look, theme: dark ? 'dark' : 'light' }),
+      change: (dark: boolean) => {
+        onLookChange({ ...look, theme: dark ? 'dark' : 'light' })
+      },
     },
     {
       name: 'compact',
       checked: look.density === 'compact',
-      change: (compact: boolean) =>
+      change: (compact: boolean) => {
         onLookChange({
           ...look,
           density: compact ? 'compact' : 'comfortable',
-        }),
+        })
+      },
     },
   ] as const
 }

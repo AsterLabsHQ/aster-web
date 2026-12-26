@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
+import { connectMyWork } from '@aster/transport/my-work'
 import { connectNodes } from '@aster/transport/nodes'
 import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
@@ -10,6 +11,7 @@ import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
 import { connectPreferences } from '@aster/transport/preferences'
+import { connectRecordList } from '@aster/transport/record-list'
 import { connectRecords } from '@aster/transport/records'
 import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
@@ -39,6 +41,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
+import { dueDates, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
@@ -114,6 +117,24 @@ const email = {
   dailyHour: 9,
 }
 const preferences = { mutedKinds: [], mutedProjectIds: ['apollo'], email }
+const saved = { id: recordId, revision: record.revision }
+const capability = {
+  id: recordId,
+  actions: ['update', 'transition', 'batchUpdate'],
+  writableFieldIds: ['effort'],
+}
+const target = {
+  id: recordId,
+  status: 'open',
+  batchAllowed: true,
+  targets: [{ status: 'doing', allowed: true }],
+}
+const allowed = {
+  configRevision: 1,
+  canApply: true,
+  previewHash: 'a'.repeat(64),
+  items: [{ id: recordId, allowed: true }],
+}
 const candidate = { id: 'bot', name: 'Reviewer', kind: 'agent' }
 const spaceSettings = {
   spaceId: 'design',
@@ -417,6 +438,7 @@ const answers = new Map<string, unknown>([
   ['listSpaceMemberCandidates', { items: [candidate] }],
   ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
+  ['listMyWork', { items: workItems, dueDates }],
   [
     'getProjectWorkspace',
     {
@@ -465,6 +487,37 @@ const answers = new Map<string, unknown>([
   ],
   ['getProjectDefinitionRelease', { revision: 3, configuration }],
   ['listProjectMembers', { items: members }],
+  [
+    'queryRecords',
+    {
+      configRevision: 1,
+      items: [
+        {
+          ...saved,
+          typeId: 'story',
+          title: record.title,
+          displayCode: record.displayCode,
+          status: 'open',
+          statusName: 'Open',
+          statusCategory: 'todo',
+          statusColor: 'teal',
+          values: record.values,
+          assigneeIds: [],
+          canEdit: true,
+          createdAt: '2026-12-01T09:30:00Z',
+          hasNewWorkflowVersion: false,
+          childCount: 0,
+        },
+      ],
+      total: 1,
+    },
+  ],
+  ['listRecordCapabilities', { configRevision: 1, items: [capability] }],
+  ['listRecordTransitionTargets', { configRevision: 1, items: [target] }],
+  ['previewRecordBatchUpdate', allowed],
+  ['applyRecordBatchUpdate', { configRevision: 1, items: [saved] }],
+  ['previewRecordBatchTransition', allowed],
+  ['applyRecordBatchTransition', { configRevision: 1, items: [saved] }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
   ['getRecord', record],
@@ -546,6 +599,16 @@ function serve() {
     expect(properties, id).toEqual(expect.arrayContaining(sent))
     if (id === 'saveProjectDefinitionDraft')
       expect(body).toStrictEqual(definitionDraft)
+    if (id === 'listRecordCapabilities' || id === 'listRecordTransitionTargets')
+      expect(body).toStrictEqual({ recordIds: [recordId] })
+    if (id === 'previewRecordBatchUpdate' || id === 'applyRecordBatchUpdate')
+      expect(body).toStrictEqual({
+        expectedConfigRevision: 1,
+        items: [{ ...saved, title: 'New', values: { effort: null } }],
+        ...(id === 'applyRecordBatchUpdate' && {
+          previewHash: allowed.previewHash,
+        }),
+      })
     // Every change with the cookie of a member needs the token.
     expect(headers.has('X-CSRF-Token'), id).toBe(
       init.method !== 'GET' && operation.security?.length !== 0,
@@ -591,7 +654,13 @@ function serve() {
                       ]
                     : id === 'listRecordComments' || id === 'listRecordHistory'
                       ? [['cursor', 'a+b']]
-                      : [],
+                      : id === 'listMyWork'
+                        ? [
+                            ['limit', '50'],
+                            ['sort', 'dueDate'],
+                            ['includeCompleted', 'false'],
+                          ]
+                        : [],
     )
     seen.push(id)
     const answer =
@@ -622,6 +691,7 @@ function createApi() {
     ...connectDirectory(token),
     ...connectInbox(token),
     ...connectLinks(token),
+    ...connectMyWork(token),
     ...connectNodes(token),
     ...connectConfiguration(token),
     ...connectDefinition(token),
@@ -629,6 +699,7 @@ function createApi() {
     ...connectPeople(token),
     ...connectPlaces(token),
     ...connectPreferences(token),
+    ...connectRecordList(token),
     ...connectRecords(token),
     ...connectRecycleBin(token),
     ...connectSearch(token),
@@ -801,8 +872,20 @@ it('sends every listed operation as the contract describes it', async () => {
     items: [{ recordId }, {}, { segments: [] }],
     nextCursor: 'second',
   })
+  const mine = await api.listMyWork(
+    { sort: 'dueDate', includeCompleted: false },
+    signal,
+  )
+  expect(mine.dueDates).toEqual(dueDates)
+  expect(mine.items).toMatchObject(
+    workItems.map(({ record: { id }, reasons }) => ({
+      record: { id },
+      reasons,
+    })),
+  )
   expect(await api.readWorkspace('apollo', signal)).toEqual({
     project,
+    configRevision: 4,
     role: 'editor',
     types,
     modules,
@@ -829,6 +912,48 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
     members[0],
   )
+  const list = await api.queryRecords(
+    'apollo',
+    {
+      typeIds: ['story'],
+      search: 'plan',
+      filter: {
+        any: [
+          { fieldId: 'area', operator: 'any_of', value: ['web'] },
+          { all: [{ fieldId: 'goal', operator: 'is_empty' }] },
+        ],
+      },
+      fieldSorts: [{ property: 'title', direction: 'asc' }],
+      offset: 0,
+      limit: 100,
+      includeTotal: true,
+    },
+    signal,
+  )
+  expect(list).toMatchObject({
+    items: [
+      {
+        id: recordId,
+        canEdit: true,
+        statusName: 'Open',
+        statusCategory: 'todo',
+        statusColor: 'teal',
+      },
+    ],
+    total: 1,
+  })
+  expect(
+    await api.listRecordCapabilities('apollo', [recordId], signal),
+  ).toEqual({
+    configRevision: 1,
+    items: [capability],
+  })
+  expect(
+    await api.listRecordTransitionTargets('apollo', [recordId], signal),
+  ).toEqual({
+    configRevision: 1,
+    items: [target],
+  })
   await api.removeProjectMember(inProject)
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
@@ -844,6 +969,19 @@ it('sends every listed operation as the contract describes it', async () => {
   ])
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
+  const batch = { expectedConfigRevision: 1 }
+  expect(
+    await api.changeRecords('apollo', 'key', {
+      ...batch,
+      items: [{ ...saved, title: 'New', values: { effort: null } }],
+    }),
+  ).toEqual({ changed: [saved] })
+  expect(
+    await api.moveRecords('apollo', 'key', {
+      ...batch,
+      items: [{ ...saved, status: 'doing' }],
+    }),
+  ).toEqual({ changed: [saved] })
   expect(await api.listHistory(place, 'a+b', signal)).toMatchObject({
     items: history.map(({ id }) => ({ id })),
     nextCursor: 'next',
@@ -1421,6 +1559,7 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
             name: 'Story',
             isTask: false,
             workTimeTracking: 'work_item',
+            fields: [],
             actionPolicy: { teamWorkTime: { projectEditors: true } },
           },
           {
@@ -1428,6 +1567,7 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
             name: 'Task',
             isTask: true,
             workTimeTracking: 'disabled',
+            fields: [],
             actionPolicy: { edit: { projectEditors: true } },
           },
         ],
@@ -1446,6 +1586,7 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
         name: 'Story',
         isTask: false,
         workTimeTracking: 'work_item',
+        fields: [],
         teamWorkTime: true,
       },
       {
@@ -1453,6 +1594,7 @@ it('reads workTimeTracking and teamWorkTime presence from workspace types', asyn
         name: 'Task',
         isTask: true,
         workTimeTracking: 'disabled',
+        fields: [],
       },
     ],
     modules,

@@ -9,8 +9,10 @@ export function createRow() {
       if (waiting === 0) revision = seen
       waiting += 1
     },
+    // How many saves still wait.
     leave: () => {
       waiting -= 1
+      return waiting
     },
     read: () => revision,
     // `undefined` ends the row: its other saves belong to a state that is gone.

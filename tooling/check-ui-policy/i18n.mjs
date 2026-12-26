@@ -117,6 +117,10 @@ const privateProps = new Map([
 ])
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
+  [
+    'domains/identity/src/security/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
   [
@@ -395,9 +399,12 @@ const shownKeys = new Set('label text detail description'.split(' '))
 const codeNames = new Map([
   ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   ['apps/web/src/work.tsx', ['ready']],
+  ['apps/web/src/personal.tsx', ['personal']],
+  ['domains/identity/src/security/page.tsx', ['Link', 'CircleCheck']],
   ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/item-views.tsx', ['table']],
+  ['domains/work-items/src/records/page.tsx', ['metadata', 'members']],
   ['packages/view-query/src/view-toolbar.tsx', ['Rows3']],
   ['domains/work-items/src/people/page.tsx', ['metadata', 'space-members']],
   ['domains/work-items/src/people/toolbar.tsx', ['person']],

@@ -194,9 +194,7 @@ it('keeps connected services when the organization no longer offers them', () =>
 
 async function messages(locale: Locale) {
   const texts = await loadTexts(locale, () => Error('offline'))
-  await Promise.all(
-    Array.from(texts.later.values(), (read) => read()?.arriving),
-  )
+  for (const read of texts.later.values()) await read()?.arriving
   return speak<Message, Shared & Identity & Variables>(texts.instance.t)
 }
 
