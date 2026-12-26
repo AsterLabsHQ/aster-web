@@ -158,6 +158,12 @@ const grants = {
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString',
   'packages/transport/src/session.ts': 'AbortSignal.aborted',
+  'packages/transport/src/send-file.ts': 'AbortSignal.aborted',
+  'packages/transport/src/bytes.ts':
+    'Blob Blob.arrayBuffer Blob.slice Blob.size Crypto.subtle SubtleCrypto.digest AbortSignal.any AbortSignal.timeout AbortSignal.throwIfAborted AbortSignal.addEventListener AbortSignal.removeEventListener XMLHttpRequest.abort XMLHttpRequest.open XMLHttpRequest.setRequestHeader XMLHttpRequest.upload XMLHttpRequestUpload.addEventListener XMLHttpRequest.addEventListener XMLHttpRequest.status XMLHttpRequest.send ProgressEvent.loaded',
+  'packages/ui/src/file-input.tsx': 'HTMLElement.click',
+  'packages/ui/src/file-transfer.ts':
+    'Blob.size HTMLInputElement.files DataTransfer.types DataTransfer.files',
   'packages/editor/src/dom.ts':
     'Element.closest Element.getBoundingClientRect DOMRectReadOnly.top DOMRectReadOnly.bottom DOMRectReadOnly.left DOMRect.width Element.ownerDocument Document.addEventListener Document.removeEventListener MouseEvent.button KeyboardEvent KeyboardEvent.key KeyboardEvent.code KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.isComposing Event.stopPropagation Event.preventDefault Element.textContent Element.getAttribute ParentNode.querySelector ParentNode.querySelectorAll DragEvent.dataTransfer DataTransfer.types',
   'packages/ui/src/composer-parts.tsx':

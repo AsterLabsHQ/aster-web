@@ -66,6 +66,8 @@ import {
   Heading as LucideHeading,
   Building2 as LucideBuilding2,
   Film as LucideFilm,
+  Image as LucideImage,
+  Download as LucideDownload,
   Layers as LucideLayers,
   Rocket as LucideRocket,
   Shapes as LucideShapes,
@@ -173,6 +175,8 @@ export const SquareCode = icon(LucideSquareCode)
 export const Heading = icon(LucideHeading)
 export const Building2 = icon(LucideBuilding2)
 export const Film = icon(LucideFilm)
+export const Image = icon(LucideImage)
+export const Download = icon(LucideDownload)
 export const Layers = icon(LucideLayers)
 export const Rocket = icon(LucideRocket)
 export const Shapes = icon(LucideShapes)
@@ -254,6 +258,8 @@ export type IconName =
   | 'Heading'
   | 'Building2'
   | 'Film'
+  | 'Image'
+  | 'Download'
   | 'Layers'
   | 'Rocket'
   | 'Shapes'

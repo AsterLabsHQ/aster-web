@@ -24,6 +24,11 @@ const adapters = new Map([
     ),
   ],
 
+  // The bytes of a file go to the storage, and people see how many are out.
+  [
+    'packages/transport/src/bytes.ts',
+    ['crypto', 'Uint8Array', 'AbortSignal', 'XMLHttpRequest', 'Blob'],
+  ],
   ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/resource-owner.ts', ['AbortController']],
@@ -53,6 +58,12 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/textarea.tsx' &&
       tag === 'textarea' &&
       name === 'onChange') ||
+    (file === 'packages/ui/src/file-input.tsx' &&
+      ((tag === 'input' && ['onChange', 'multiple', 'hidden'].includes(name)) ||
+        (tag === 'div' &&
+          ['onDragEnter', 'onDragLeave', 'onDragOver', 'onDrop'].includes(
+            name,
+          )))) ||
     (file === 'packages/ui/src/entry-parts.tsx' &&
       tag === 'form' &&
       ['onSubmit', 'method'].includes(name)) ||
@@ -81,6 +92,7 @@ export function formHandler(file, tag, name) {
 const formTags = new Map([
   ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
   ['packages/ui/src/comment-thread.tsx', ['article', 'ol', 'li']],
+  ['packages/ui/src/file-list.tsx', ['ul', 'li']],
   ['packages/ui/src/place-list.tsx', ['ul', 'li']],
   ['packages/ui/src/page-sections.tsx', ['ul', 'li']],
   ['packages/ui/src/notice-list.tsx', ['ul', 'li']],

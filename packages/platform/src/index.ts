@@ -16,4 +16,12 @@ export {
   type Reading,
 } from './query-scope'
 export { useSendKey } from './send-key'
+export {
+  createUploads,
+  useUploads,
+  type LocalFile,
+  type UploadApi,
+  type Uploading,
+  type Uploads,
+} from './uploads'
 export { useWindows } from './windows'

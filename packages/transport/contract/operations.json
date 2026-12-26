@@ -116,5 +116,12 @@
   "getProjectWorkflowUpgrade",
   "restoreProjectDefinitionDraft",
   "getProjectConfiguration",
-  "publishProjectConfiguration"
+  "publishProjectConfiguration",
+  "createFileUpload",
+  "getFileUpload",
+  "signFileUploadParts",
+  "completeFileUpload",
+  "cancelFileUpload",
+  "getWorkItemAttachmentDownload",
+  "listRecordAttachments"
 ]

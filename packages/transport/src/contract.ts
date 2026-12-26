@@ -702,8 +702,72 @@ export interface components {
     FieldValue:
       | components['schemas']['ScalarFieldValue']
       | components['schemas']['CompoundFieldValue']
+    FileCompletionInput: {
+      parts: {
+        etag: string
+        number: number
+      }[]
+    }
+    FilePartSigningInput: {
+      parts: {
+        number: number
+        sha256: components['schemas']['FileSHA256']
+      }[]
+    }
+    FileSHA256: string
+    FileSignedRequest: {
+      /** Format: date-time */
+      expiresAt: string
+      /** @description Exact signed headers to send. Browsers derive Content-Length from the file body. */
+      headers?: Record<string, string>
+      /** Format: uri */
+      url: string
+    }
+    FileUpload: {
+      /** Format: date-time */
+      expiresAt: string
+      failureCode?: string
+      fileName: string
+      id: components['schemas']['FileUploadId']
+      /** @description Unsent part numbers during upload. May be omitted when all parts are present. */
+      missingParts?: number[]
+      /** Format: int64 */
+      partBytes: number
+      parts?: {
+        etag: string
+        number: number
+        sha256: components['schemas']['FileSHA256']
+        /** Format: int64 */
+        sizeBytes: number
+      }[]
+      /** @description Missing until verification when the request left it out. */
+      sha256?: components['schemas']['FileSHA256']
+      /** Format: int64 */
+      sizeBytes: number
+      /** @enum {string} */
+      state:
+        | 'opening'
+        | 'uploading'
+        | 'sealing'
+        | 'verifying'
+        | 'verified'
+        | 'committed'
+        | 'discarding'
+        | 'discarded'
+    }
     /** Format: uuid */
     FileUploadId: string
+    FileUploadInput: {
+      /** @description Single file name of up to 255 UTF-8 bytes. */
+      fileName: string
+      /** @description The digest of the whole file. Optional: the digests of the parts protect the transfer, and the server computes this one during verification. */
+      sha256?: components['schemas']['FileSHA256']
+      /**
+       * Format: int64
+       * @description Subject to deployment limits and remaining project quota.
+       */
+      sizeBytes: number
+    }
     FormulaExpression: {
       args?: components['schemas']['FormulaExpression'][]
       fieldId?: components['schemas']['Id']
@@ -3035,6 +3099,25 @@ export interface components {
     RecentSearchItemsResult: {
       items: components['schemas']['RecentSearchItem'][]
     }
+    RecordAttachment: {
+      /** @description The usual media type of the file name, for an icon or a viewer. It was not checked against the content. */
+      contentType: string
+      fieldId: components['schemas']['Id']
+      fileName: string
+      id: components['schemas']['FileUploadId']
+      /** Format: int64 */
+      sizeBytes: number
+      /** Format: date-time */
+      uploadedAt: string
+    }
+    RecordAttachments: {
+      /** @description In upload order. The value of the field has the order that people see. */
+      attachments: components['schemas']['RecordAttachment'][]
+      recordId: components['schemas']['WorkItemId']
+    }
+    RecordAttachmentsInput: {
+      recordIds: components['schemas']['WorkItemId'][]
+    }
     RecordBatchFieldError: {
       code: string
       fieldId?: components['schemas']['Id']
@@ -4483,6 +4566,12 @@ export interface components {
     }
     /** @enum {string} */
     SearchMatchScope: 'title' | 'description' | 'comment'
+    SignedFileParts: {
+      parts: {
+        number: number
+        upload: components['schemas']['FileSignedRequest']
+      }[]
+    }
     SignInConnection: {
       /** Format: uuid */
       id: string
@@ -5018,6 +5107,14 @@ export interface components {
       projectEditors: boolean
       /** @description Allow members assigned any of these roles on the record. The roles must be bound to the type. */
       roleIds?: components['schemas']['Id'][]
+    }
+    WorkItemAttachmentDownload: {
+      download: components['schemas']['FileSignedRequest']
+      fileName: string
+      id: components['schemas']['FileUploadId']
+      sha256: components['schemas']['FileSHA256']
+      /** Format: int64 */
+      sizeBytes: number
     }
     WorkItemBatchItem: {
       id: components['schemas']['WorkItemId']
@@ -6594,6 +6691,167 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createFileUpload: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FileUploadInput']
+      }
+    }
+    responses: {
+      /** @description Accepted for asynchronous processing. */
+      202: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileUpload']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getFileUpload: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        uploadId: components['schemas']['FileUploadId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current upload result. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileUpload']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  cancelFileUpload: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        uploadId: components['schemas']['FileUploadId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Cancellation accepted. */
+      204: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  completeFileUpload: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        uploadId: components['schemas']['FileUploadId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FileCompletionInput']
+      }
+    }
+    responses: {
+      /** @description Accepted for asynchronous processing. */
+      202: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileUpload']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  signFileUploadParts: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        uploadId: components['schemas']['FileUploadId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FilePartSigningInput']
+      }
+    }
+    responses: {
+      /** @description Current upload result. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SignedFileParts']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getProjectLifecycle: {
     parameters: {
       query?: never
@@ -6947,6 +7205,34 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordAttachments: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordAttachmentsInput']
+      }
+    }
+    responses: {
+      /** @description The files of the requested items. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            /** @description Items in request order. An item without readable files, or that the caller cannot see, is left out. */
+            items: components['schemas']['RecordAttachments'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   listRecordCapabilities: {
     parameters: {
       query?: never
@@ -7278,6 +7564,39 @@ export interface operations {
       409: components['responses']['Error']
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkItemAttachmentDownload: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attachmentId: components['schemas']['FileUploadId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['schemas']['WorkItemId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Attachment metadata and a short-lived direct GET capability. Do not cache or log the capability. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkItemAttachmentDownload']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
