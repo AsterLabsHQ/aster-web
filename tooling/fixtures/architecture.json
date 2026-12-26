@@ -766,6 +766,13 @@
   "packages/ui/src/block.tsx": {
     "ARCH-NETWORK <h3/>": ["^<dl/>"]
   },
+  "packages/ui/src/progress-bar.tsx": {
+    "ARCH-NETWORK <progress aria-hidden='true' value={1} max={2}/>": [
+      "^<div max={2}/>",
+      "^<progress value={1} position={2}/>",
+      "^<meter value={1}/>"
+    ]
+  },
   "packages/ui/src/textarea.tsx": {
     "ARCH-NETWORK <textarea readOnly={true}/>": [
       "^<input readOnly={true}/>",
@@ -833,6 +840,10 @@
   "domains/work-items/src/fields/formatted-part.ts": {
     "ARCH-LOADER import(\"../views/formatted-text\")": "^import(\"../views/table-view\")",
     "ARCH-HEAVY import type {A} from \"../views/formatted-text\"": "^import {A} from \"../views/formatted-text\""
+  },
+  "domains/work-items/src/fields/files-part.ts": {
+    "ARCH-LOADER import(\"../views/files-control\")": "^import(\"../views/table-view\")",
+    "ARCH-HEAVY import type {A} from \"../views/files-control\"": "^import {A} from \"../views/files-control\""
   },
   "packages/i18n/src/en.ts": {
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""

@@ -11,10 +11,10 @@ function keyOf(id: string, field: string) {
 export type SavedField = { readonly id: string; readonly field: string }
 
 function touches({ patch }: WorkItemChange, field: string) {
-  const { title, status, values } = patch
+  const { title, status, values, files } = patch
   if (field === 'title') return title !== undefined
   if (field === 'status') return status !== undefined
-  return values?.has(field) === true
+  return values?.has(field) === true || files?.field === field
 }
 
 type Saved = { readonly status: NonNullable<GridCellStatus> }

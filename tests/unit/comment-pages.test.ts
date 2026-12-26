@@ -14,6 +14,7 @@ const comment = {
   updatedAt: '2026-12-01T09:30:00Z',
   replyCount: 1,
   reactions: [],
+  files: [],
 }
 const page = { items: [comment, { ...comment, id: 'other', replyCount: 0 }] }
 
@@ -28,6 +29,7 @@ test('a deleted comment stays until its last reply is gone', () => {
     updatedAt: comment.updatedAt,
     replyCount: 1,
     reactions: [],
+    files: [],
   })
   expect(withReplies(deleted, 'root', 1).items[0]?.replyCount).toBe(2)
   expect(withReplies(deleted, 'root', -1).items.map(({ id }) => id)).toEqual([

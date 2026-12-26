@@ -65,6 +65,7 @@ function toRow(item: WorkItem): Row {
         other.set(id, value.text)
         break
       case 'ids':
+      case 'files':
         other.set(id, value.ids)
         break
       case 'flag':

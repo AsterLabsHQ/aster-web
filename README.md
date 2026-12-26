@@ -39,3 +39,5 @@ Follow the [design system](docs/design-system.md). Edit the DTCG inputs under `p
 ## Build output
 
 `pnpm run build` writes static files to `apps/web/dist`. The host must serve these files at the origin root and return `index.html` as the SPA fallback for navigation to client routes. At startup the app fetches `/runtime-config.json` from the same origin. Return HTTP 200 with `Content-Type: application/json`, a `deployment` of `cloud` or `private` and a `locale` of `en` or `zh-CN`. Keep secrets out of this file.
+
+Files go straight from the browser to the object storage, at addresses that the server signs. When the host sends a content security policy, its `connect-src` must name the origin of the storage. The storage must allow `PUT` from the origin of the app.

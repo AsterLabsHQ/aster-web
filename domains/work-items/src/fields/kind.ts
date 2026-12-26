@@ -77,8 +77,8 @@ export type FieldControlProps = {
 export type FieldKind = {
   readonly icon: IconName
   // Where the drawer shows it: beside another field, in a row of its own, as several
-  // lines, or in a section of its own.
-  readonly place: 'short' | 'row' | 'lines' | 'section'
+  // lines, or in a section of its own as a longer text or as files.
+  readonly place: 'short' | 'row' | 'lines' | 'section' | 'files'
   // A press on the value follows it, so another button opens the editor.
   readonly follows?: true
   // Somebody wrote it, so nobody replaces a newer one without knowing.

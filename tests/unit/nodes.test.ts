@@ -46,13 +46,13 @@ const flowOf = (
       },
     ],
     [
-      'files',
+      'parts',
       {
         fields: [
           {
             id: 'contract',
             name: 'Contract',
-            kind: 'attachment',
+            kind: 'compound',
             required: true,
           },
         ],
@@ -223,7 +223,7 @@ it('asks only for what the server takes', () => {
     nothing: false,
   })
 
-  expect(ask('confirm', { formId: 'files' })).toMatchObject({
+  expect(ask('confirm', { formId: 'parts' })).toMatchObject({
     fields: [],
     lacking: ['Contract'],
     nothing: false,

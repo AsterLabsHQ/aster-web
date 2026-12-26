@@ -1,4 +1,5 @@
 import { focusManager, timeoutManager } from '@tanstack/react-query'
+import type { CancellationSignal } from './resource-owner'
 
 export function mount<Options, Root>(
   factory: (element: HTMLElement, options: Options) => Root,
@@ -107,6 +108,26 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// Waits, unless somebody gives up meanwhile.
+export function pause(ms: number, signal: CancellationSignal) {
+  return new Promise<void>((resolve, reject) => {
+    function stop() {
+      timeoutManager.clearTimeout(timer)
+      reject(new Error('ABORTED'))
+    }
+    const timer = timeoutManager.setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', stop, { once: true })
+  })
+}
+
+// The address answers with a file to save, so the page stays.
+export function download(url: string) {
+  location.assign(url)
 }
 
 // Share Query's visibility source and timer provider with session maintenance.

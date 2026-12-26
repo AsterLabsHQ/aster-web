@@ -220,6 +220,7 @@ const loaders = new Map([
     'domains/work-items/src/fields/formatted-part.ts',
     ['../views/formatted-text'],
   ],
+  ['domains/work-items/src/fields/files-part.ts', ['../views/files-control']],
 ])
 const moduleEnd = /\.[cm]?[jt]sx?$/
 // Whatever loads later stays out of every static import.

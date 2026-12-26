@@ -5,7 +5,7 @@ import { EntryIcon } from '@aster/ui'
 import { RecordPage } from '@aster/work-items'
 import { useState } from 'react'
 import { useRecordParts } from './record-parts'
-import { openRecords } from './server/records'
+import { openItem } from './server/item'
 import { openSearch } from './server/search'
 import { useFrame } from './surroundings'
 
@@ -16,7 +16,7 @@ export function RecordRoute({
   place: PlaceAt<'/s/$spaceId/p/$projectId/r/$recordId'>
 }) {
   const { places, api, me } = useFrame()
-  const [records] = useState(() => openRecords(api.server))
+  const [records] = useState(() => openItem(api.server))
   const [search] = useState(() => openSearch(api.server))
   useVisit(search, { projectId, recordId })
   const partsOf = useRecordParts(recordId)

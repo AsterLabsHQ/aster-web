@@ -77,6 +77,10 @@ With `onCancel` the composer corrects a comment: it has no avatar, starts with t
 - The server takes 16,000 bytes. The note shows how many are left once fewer than 1,000 are, and how many are too much. Near the limit it follows every key. Then the button is off and explains why.
 - `Escape` cancels a correction only when nothing has changed. Otherwise it does nothing, and Cancel has to be pressed.
 
+## Files
+
+Without `files` the composer takes none. With it there is a paperclip beside "Send", and a person can paste files into the text or drop them anywhere on the composer. The composer only passes them on: `onAdd` gets them, and `list` is what it shows below the text. While `waiting` has a text, a comment cannot be sent, and the text says why.
+
 ## Text of a field
 
 `TextEditor` writes a longer text of an item, such as a description. It is the same editor with other rules:

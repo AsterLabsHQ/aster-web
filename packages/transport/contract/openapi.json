@@ -3201,6 +3201,49 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:attachments": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "listRecordAttachments",
+        "tags": ["Records"],
+        "summary": "Describe the files of work items",
+        "description": "Names the files in the attachment fields that the caller may read, for up to 100 items, without a download address. Request the address of one file with getWorkItemAttachmentDownload when somebody opens it. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAttachmentsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The files of the requested items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RecordAttachments"
+                      },
+                      "description": "Items in request order. An item without readable files, or that the caller cannot see, is left out."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records:rank": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "post": {
@@ -3472,6 +3515,282 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/file-uploads": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "createFileUpload",
+        "tags": ["Records"],
+        "summary": "Reserve a private multipart upload",
+        "description": "Requires current project write access. Supply a display name without a path, and byte count. The whole-file SHA-256 is optional. Reuse the same key and input to recover this session. The server sets a fixed expiresAt at creation (default 24 hours, maximum 7 days). Finish verification and bind the file before that deadline. Poll until uploading before requesting part URLs.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FileUploadInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted for asynchronous processing.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileUpload" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/file-uploads/{uploadId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "uploadId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/FileUploadId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getFileUpload",
+        "tags": ["Records"],
+        "summary": "Read upload progress and accepted parts",
+        "description": "Only the original uploader with current project write access can manage this upload. Installations must retain the same project grant.\nAgent member tokens receive 403 agent_token_read_only on all file upload operations, including this status check.\nWhile uploading, missingParts lists the numbers still needed.\n",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current upload result.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileUpload" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "cancelFileUpload",
+        "tags": ["Records"],
+        "summary": "Discard an unconsumed upload",
+        "description": "Stops further uploads. Quota is released after storage cleanup. Consumed files cannot be canceled.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancellation accepted.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/file-uploads/{uploadId}:sign-parts": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "uploadId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/FileUploadId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "signFileUploadParts",
+        "tags": ["Records"],
+        "summary": "Issue short-lived direct PUT URLs for individual parts",
+        "description": "Send the signed headers and exact part bytes to the object store. Only the final part may be shorter than partBytes. A part checksum is fixed at first signing. URLs expire within 15 minutes. Do not cache or log them.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FilePartSigningInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current upload result.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignedFileParts" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/file-uploads/{uploadId}:complete": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "uploadId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/FileUploadId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "completeFileUpload",
+        "tags": ["Records"],
+        "summary": "Seal the ordered manifest and start verification",
+        "description": "Submit contiguous part numbers with their returned ETags. Retrying the same manifest is safe. Poll until verified before binding the ID to an attachment field. A different manifest conflicts.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FileCompletionInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted for asynchronous processing.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileUpload" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/attachments/{attachmentId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "recordId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "attachmentId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/FileUploadId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getWorkItemAttachmentDownload",
+        "tags": ["Records"],
+        "summary": "Issue a direct download URL for a readable attachment",
+        "description": "A field attachment must still appear in a readable field of a visible active work item. For a comment file, use the file's id as attachmentId. A member who can read the active or archived item can download a file still attached to a live comment or reply. Agent member tokens follow the same rules. Applications can download field attachments only.\nA malformed path ID returns 400 invalid_path. Any query parameter returns 400 invalid_query and a request body returns 400 unexpected_request_body. A missing or inaccessible file returns 404 attachment_not_found. A project without a published configuration returns 409 project_unpublished. If signing fails, the server returns 503 multipart_unavailable.\nThe signed URL expires after at most 60 seconds. A transfer started before expiration can finish. Request a new URL to start or resume a transfer after expiration.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attachment metadata and a short-lived direct GET capability. Do not cache or log the capability.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemAttachmentDownload"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -14535,6 +14854,59 @@
           }
         }
       },
+      "RecordAttachmentsInput": {
+        "type": "object",
+        "required": ["recordIds"],
+        "properties": {
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordAttachments": {
+        "type": "object",
+        "required": ["recordId", "attachments"],
+        "properties": {
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "attachments": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordAttachment" },
+            "description": "In upload order. The value of the field has the order that people see."
+          }
+        }
+      },
+      "RecordAttachment": {
+        "type": "object",
+        "required": [
+          "id",
+          "fieldId",
+          "fileName",
+          "sizeBytes",
+          "contentType",
+          "uploadedAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/FileUploadId" },
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "fileName": { "type": "string" },
+          "sizeBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "contentType": {
+            "type": "string",
+            "description": "The usual media type of the file name, for an icon or a viewer. It was not checked against the content."
+          },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "FileUploadId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
       "RecordRankInput": {
         "type": "object",
         "required": ["recordIds", "placement"],
@@ -14698,11 +15070,6 @@
           }
         }
       },
-      "FileUploadId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-      },
       "RecordCommentReaction": {
         "type": "object",
         "required": ["key", "count", "reactedByMe", "memberIds"],
@@ -14799,6 +15166,174 @@
             "maxItems": 8
           }
         }
+      },
+      "FileUploadInput": {
+        "type": "object",
+        "required": ["fileName", "sizeBytes"],
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "Single file name of up to 255 UTF-8 bytes.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "Subject to deployment limits and remaining project quota.",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/FileSHA256",
+            "description": "The digest of the whole file. Optional: the digests of the parts protect the transfer, and the server computes this one during verification."
+          }
+        },
+        "additionalProperties": false
+      },
+      "FileSHA256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+      "FileUpload": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "fileName",
+          "sizeBytes",
+          "partBytes",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/FileUploadId" },
+          "state": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "uploading",
+              "sealing",
+              "verifying",
+              "verified",
+              "committed",
+              "discarding",
+              "discarded"
+            ]
+          },
+          "fileName": { "type": "string" },
+          "sizeBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "sha256": {
+            "$ref": "#/components/schemas/FileSHA256",
+            "description": "Missing until verification when the request left it out."
+          },
+          "partBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "failureCode": { "type": "string" },
+          "missingParts": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1, "maximum": 10000 },
+            "description": "Unsent part numbers during upload. May be omitted when all parts are present."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["number", "sizeBytes", "sha256", "etag"],
+              "properties": {
+                "number": { "type": "integer", "minimum": 1 },
+                "sizeBytes": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                },
+                "sha256": { "$ref": "#/components/schemas/FileSHA256" },
+                "etag": { "type": "string" }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "FilePartSigningInput": {
+        "type": "object",
+        "required": ["parts"],
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["number", "sha256"],
+              "properties": {
+                "number": { "type": "integer", "minimum": 1, "maximum": 10000 },
+                "sha256": { "$ref": "#/components/schemas/FileSHA256" }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 16
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignedFileParts": {
+        "type": "object",
+        "required": ["parts"],
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["number", "upload"],
+              "properties": {
+                "number": { "type": "integer", "minimum": 1 },
+                "upload": { "$ref": "#/components/schemas/FileSignedRequest" }
+              }
+            }
+          }
+        }
+      },
+      "FileSignedRequest": {
+        "type": "object",
+        "required": ["url", "expiresAt"],
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Exact signed headers to send. Browsers derive Content-Length from the file body."
+          },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "FileCompletionInput": {
+        "type": "object",
+        "required": ["parts"],
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["number", "etag"],
+              "properties": {
+                "number": { "type": "integer", "minimum": 1, "maximum": 10000 },
+                "etag": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 10000
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkItemAttachmentDownload": {
+        "type": "object",
+        "required": ["id", "fileName", "sizeBytes", "sha256", "download"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/FileUploadId" },
+          "fileName": { "type": "string" },
+          "sizeBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "sha256": { "$ref": "#/components/schemas/FileSHA256" },
+          "download": { "$ref": "#/components/schemas/FileSignedRequest" }
+        },
+        "additionalProperties": false
       },
       "MyWorkPage": {
         "type": "object",

@@ -89,6 +89,13 @@ export function bringsOnlyFiles({ dataTransfer }: DragEvent) {
   )
 }
 
+export type PasteEvent = ClipboardEvent
+// A program can put a picture of a text beside the text, and people want the text.
+export function pastedFiles({ clipboardData }: PasteEvent) {
+  if (!clipboardData || clipboardData.types.includes('text/plain')) return []
+  return Array.from(clipboardData.files)
+}
+
 export function mentionedBy(element: HTMLElement) {
   return element.getAttribute('data-mention') ?? ''
 }

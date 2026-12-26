@@ -26,10 +26,11 @@ const urgent = (on: boolean) =>
 type Field = RecordCreateForm['fields'][number]
 // Most projects ask for no roles.
 const noRoles = { canAssignRoles: false, requiredRoleIds: [] }
-const files = (more: Partial<Field>): Field => ({
-  id: 'files',
-  name: 'Files',
-  kind: 'attachment',
+// The page has nothing for this kind yet.
+const parts = (more: Partial<Field>): Field => ({
+  id: 'parts',
+  name: 'Parts',
+  kind: 'compound',
   readOnly: false,
   ...more,
 })
@@ -40,7 +41,7 @@ it('shows what a person can fill in, with what the project suggests', () => {
     story,
     names,
   )
-  // The server computes the score, and nobody can add files here.
+  // The server computes the score.
   expect(fieldsFor(suggested).map(({ name }) => name)).toEqual([
     'Area',
     'Urgent',
@@ -48,6 +49,7 @@ it('shows what a person can fill in, with what the project suggests', () => {
     'Period',
     'Effort',
     'Notes',
+    'Files',
   ])
   expect(Object.fromEntries(suggested)).toEqual({
     'field/area': { kind: 'ids', ids: ['web'] },
@@ -113,16 +115,16 @@ it('says what the project asks for and the form cannot take', () => {
       ...(lacksBusinessLine(values) ? ['line'] : []),
     ]
   }
-  expect(lacks({ fields: [files({ required: true })] })).toEqual(['Files'])
+  expect(lacks({ fields: [parts({ required: true })] })).toEqual(['Parts'])
   const [, field] = form.fields
-  const when = files({ requiredWhen: { fieldId: 'urgent', equals: true } })
+  const when = parts({ requiredWhen: { fieldId: 'urgent', equals: true } })
   const fields = field ? [field, when] : []
   expect(lacks({ fields })).toEqual([])
-  expect(lacks({ fields }, urgent(true))).toEqual(['Files'])
+  expect(lacks({ fields }, urgent(true))).toEqual(['Parts'])
   // Nobody may write it here, but the project fills it in.
   const closed = { kind: 'text', readOnly: true, required: true } as const
-  expect(lacks({ fields: [files(closed)] })).toEqual(['Files'])
-  expect(lacks({ fields: [files({ ...closed, defaultValue: 'a' })] })).toEqual(
+  expect(lacks({ fields: [parts(closed)] })).toEqual(['Parts'])
+  expect(lacks({ fields: [parts({ ...closed, defaultValue: 'a' })] })).toEqual(
     [],
   )
   expect(

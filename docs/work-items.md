@@ -62,14 +62,34 @@ The package also exports the hooks that turn the message catalog into the labels
 | `dateRange`                          | `dates`                     | Both dates                       | Two fields: `<id>.start`, `<id>.end` |
 | `flag`                               | `flag`                      | Yes or no                        | Options `on` and `off`               |
 | `tags`                               | `ids`, the words themselves | Tags, read only                  | None                                 |
+| `files`                              | `ids`, in their order       | How many there are               | None                                 |
 
 - **`required`** takes the way to empty a field from its editor. **`readOnly`** takes the editor itself: the server computes the value, or this person may not change it.
 - **A formatted text** has a section of its own below the fields, over the whole width and with the name of the field as its title. Its headings belong to the outline of the page. [The editor](editor.md#text-of-a-field) opens in its place. The new text shows at once, and a refused one stays there with the reason and "Discard", "Edit" and "Try again". The text of an open editor stays when the person looks at another tab. When somebody else has changed the same text since it was opened, saving says so first, and only "Try again" replaces it. When the field becomes read-only, the page keeps the draft and shows the saved text until editing is allowed again.
 - **Tags** are any words. The editor adds what somebody types, and takes a tag away. The server allows 50 tags of up to 64 signs. Upper and lower case are not the same.
+- **Files** have a section below the fields, like a formatted text. [Files](#files) says how they get there.
 - **`roles`** names the fields that the page uses for more than showing them. `owner` stands on a card, on a bar and in the workflow, and allows "Assign to me". `schedule`, a `dateRange`, gives the bars and the due date. `estimate` stands beside a bar, and `priority` in the corner of a card. A type can do without each of them. Without a schedule the page offers no Gantt chart.
 - **`card`** lists the other fields that a card shows.
 - A change names only the fields that change, in `patch.values`. `undefined` clears one.
 - The caller leaves out a field of a kind that this list does not have.
+
+## Files
+
+A comment, a reply and a field with files take them in the same way. The parts of this path know nothing about each other:
+
+| Part                                                              | Its work                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `packages/transport`: `send-file.ts`                              | Sends one file: starts the upload, sends its parts to the storage, checks them and finishes it    |
+| `packages/platform`: `createUploads`                              | The files of each place in their order, two at a time, with progress, another try and taking back |
+| `packages/ui`: `FileList`, `FileSection`, `FileField`, `FileDrop` | Shows files and takes them from the chooser or from a drop. It sends nothing                      |
+| `domains/work-items/src/files/`                                   | Puts these together for an item. `FilesScope` gives the item to the fields inside of it           |
+
+- **Files go straight to the storage**, in parts, at addresses that the server signs. A part that fails is sent again, and only that part.
+- **A field of an item** takes a file as soon as it is uploaded. The change says "one file more" or "one file less", and is worked out from the newest values of the item. So a file that somebody else added at the same time stays. A file that the server has but the field refused shows the reason, and another try does not upload it again. The last file of a required field cannot be removed.
+- **A form** sends its files with everything else. Until they are all there it says so and cannot be sent. What a person chose stays while the dialog is closed.
+- **A comment** can have up to 10 files and a field up to 20. The page says so before it sends one too many.
+- **Leaving the page** ends what is on its way. The server throws away files that nothing uses.
+- **A press on a file** downloads it. The server gives an address for this one time, and it never shows a file inside the page.
 
 ## Views
 
@@ -248,7 +268,8 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 - The list of a project groups by one field and has no lanes. A column of a status has no "New item", because the server chooses the first status. A saved view keeps the grouping only on a board by status or a single-choice field, and the group panel says so for others. A cell cannot choose a status that asks for fields. Only the saved settings and the quick filters in the address survive leaving the page.
 - The grid shares its status choices across the column. A row with no allowed inline transition stays read-only in that column. For other rows the menu can include unavailable targets. The list checks the target against the row before sending a change and explains any refusal.
 - The list uses the record revision for changes to a task's schedule. Editing a plan activity and its dependencies is a separate operation that needs the plan's schedule revision.
-- Attachments and groups of fields have no kind yet. The page of one item leaves them out.
+- Groups of fields have no kind yet. The page of one item leaves them out.
+- Pictures have no preview. The files of a comment cannot change after it was sent, and no filter asks for files.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
@@ -257,6 +278,7 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 ## Stories and tests
 
+- **File browser flows** cover a comment that waits for its files, dropping, another try and removing, a field that keeps a file which somebody else added, and a new item with a required file.
 - **Board browser flows** read long columns in windows, move a card from the keyboard and by dragging, return a refused one, fill in the form of a step, confirm a move that archives, start an item with the value of its column, fold and edit in a grouped table, order rows by hand, and show a board that a viewer cannot change.
 - **Lifecycle browser flows** cover following, refused changes, follower pages, freezing, termination and resumption, archive and Undo, stale Undo, reopening archived links in place, denied restoration on a project row, deletion with and without recovery rights, and recovery from the project bin.
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".

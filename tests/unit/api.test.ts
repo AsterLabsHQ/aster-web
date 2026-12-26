@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
+import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
 import { connectMyWork } from '@aster/transport/my-work'
@@ -53,6 +54,7 @@ import {
   lifecycleAnswers,
   lifecycleRequest,
 } from './lifecycle-requests'
+import { callFiles, fileAnswers, uploadId } from './file-requests'
 
 type Schema = {
   $ref?: string
@@ -61,6 +63,8 @@ type Schema = {
   allOf?: Schema[]
 }
 type RequestBody = { content: { 'application/json': { schema: Schema } } }
+const methods = ['get', 'post', 'put', 'patch', 'delete'] as const
+type Method = (typeof methods)[number]
 type Described = {
   operationId: string
   security?: unknown[]
@@ -74,7 +78,13 @@ const {
 } = JSON.parse(
   readFileSync('packages/transport/contract/openapi.json', 'utf8'),
 ) as {
-  paths: Record<string, Record<string, Described>>
+  paths: Record<
+    string,
+    Partial<Record<Method, Described>> & {
+      // They are for all methods of the path.
+      parameters?: Described['parameters']
+    }
+  >
   components: {
     schemas: Record<string, Schema>
     requestBodies: Record<string, RequestBody>
@@ -88,15 +98,20 @@ const reaction = {
 }
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
-    Object.entries(item)
-      .filter(([method]) => method !== 'parameters')
-      .map(
-        ([method, operation]) =>
-          [
-            operation.operationId,
-            { path, method: method.toUpperCase(), operation },
-          ] as const,
-      ),
+    methods.flatMap((method) => {
+      const operation = item[method]
+      if (!operation) return []
+      const parameters = [
+        ...(item.parameters ?? []),
+        ...(operation.parameters ?? []),
+      ]
+      return [
+        [
+          operation.operationId,
+          { path, method: method.toUpperCase(), operation, parameters },
+        ] as const,
+      ]
+    }),
   ),
 )
 
@@ -399,6 +414,7 @@ const definitionPreview = {
 }
 const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
+  ...fileAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -637,6 +653,7 @@ function serve() {
           .replace('{sessionId}', sessionId)
           .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
+          .replace(/\{(?:uploadId|attachmentId)\}/, uploadId)
           .replace('{key}', 'heart')
           .replace('{entryId}', workTimeEntryId)
           .replace('{eventId}', 'e1')
@@ -647,7 +664,7 @@ function serve() {
         item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
-    const [id, { operation }] = found
+    const [id, { operation, parameters }] = found
     const headers = new Headers(init.headers)
     const request = operation.requestBody
     const definition =
@@ -680,7 +697,7 @@ function serve() {
       init.method !== 'GET' && operation.security?.length !== 0,
     )
     expect(headers.has('Idempotency-Key'), id).toBe(
-      operation.parameters?.some((p) => p.name === 'Idempotency-Key') === true,
+      parameters.some((p) => p.name === 'Idempotency-Key'),
     )
     if (id === 'createSpace')
       expect(headers.get('Idempotency-Key')).toBe('space-key')
@@ -1285,6 +1302,7 @@ it('sends every listed operation as the contract describes it', async () => {
       autoUpgradeUnfinished: true,
     }),
   ).toEqual({ revision: 5 })
+  await callFiles(connectFiles(api.token), signal)
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
 })

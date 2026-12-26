@@ -18,6 +18,7 @@ import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
 import type { ViewSchedule } from './records/view-types'
 import type { RecordPlacement } from './record/api'
+import type { RecordFile } from './files/api'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
@@ -34,6 +35,14 @@ export type WorkItemValue =
       readonly end?: CalendarDate | undefined
     }
   | { readonly kind: 'flag'; readonly on: boolean }
+  // The ids of files, in their order. While a form is open, `added` has the ones that
+  // it sent, and `unsent` says that some are still on their way or failed.
+  | {
+      readonly kind: 'files'
+      readonly ids: readonly string[]
+      readonly added?: readonly string[]
+      readonly unsent?: true
+    }
 
 export type WorkItemFieldType =
   | {
@@ -56,6 +65,14 @@ export type WorkItemFieldType =
   // `open`: one of the two days is enough.
   | { readonly kind: 'dateRange'; readonly open?: boolean | undefined }
   | { readonly kind: 'flag' }
+  | { readonly kind: 'files' }
+
+// One file more or less, whatever else the field has by then.
+export type FileChange = {
+  readonly field: string
+  readonly change: 'add' | 'remove'
+  readonly id: string
+}
 
 export type WorkItemField = {
   readonly id: string
@@ -88,6 +105,7 @@ export type WorkItemChange = {
     readonly from?: string
     // Only the fields that change. `undefined` clears one.
     readonly values?: ReadonlyMap<string, WorkItemValue | undefined>
+    readonly files?: FileChange
   }
 }
 
@@ -232,6 +250,7 @@ export type WorkItemComment = {
   // The comment that it answers.
   readonly parent?: string | undefined
   readonly replies?: number
+  readonly files?: readonly RecordFile[]
   // All that a person can choose. Nobody chose one with a count of 0.
   readonly reactions?: readonly (Omit<CommentReaction, 'count'> & {
     readonly count: number

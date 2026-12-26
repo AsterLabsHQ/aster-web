@@ -32,6 +32,7 @@ export function ComposerLayout({
   status,
   note,
   actions,
+  attached,
   children,
 }: {
   readonly avatar?: ReactNode
@@ -41,6 +42,8 @@ export function ComposerLayout({
   readonly status?: string | undefined
   readonly note?: ReactNode
   readonly actions?: ReactNode
+  // The files that go with the text.
+  readonly attached?: ReactNode
   readonly children: ReactNode
 }) {
   return (
@@ -50,6 +53,7 @@ export function ComposerLayout({
       )}
       <div className="min-w-0 flex-1">
         {children}
+        {attached !== undefined && <div className="pt-2">{attached}</div>}
         <output className="sr-only">{status}</output>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="min-w-0 flex-1">{note}</div>
@@ -185,7 +189,7 @@ export function ComposerStart({
           <Placeholder>{placeholder}</Placeholder>
         )}
         {(busy || action !== undefined) && (
-          <div className="ml-auto flex size-8 shrink-0 items-center justify-center pr-1 text-muted-foreground">
+          <div className="ml-auto flex h-8 min-w-8 shrink-0 items-center justify-center pr-1 text-muted-foreground">
             {busy ? <SpinnerArc size="sm" /> : action}
           </div>
         )}

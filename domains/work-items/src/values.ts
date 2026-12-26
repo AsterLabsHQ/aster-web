@@ -1,5 +1,5 @@
 import { compareDates, type CalendarDate } from '@aster/ui'
-import type { WorkItemValue } from './types'
+import type { FileChange, WorkItemValue } from './types'
 
 // What the server keeps of a formatted text.
 export const maxTextBytes = 32_768
@@ -10,6 +10,10 @@ export function textValue(text: string): WorkItemValue | undefined {
 
 export function idsValue(ids: readonly string[]): WorkItemValue | undefined {
   return ids.length === 0 ? undefined : { kind: 'ids', ids }
+}
+
+export function filesValue(ids: readonly string[]): WorkItemValue | undefined {
+  return ids.length === 0 ? undefined : { kind: 'files', ids }
 }
 
 export type FieldValues = ReadonlyMap<string, WorkItemValue | undefined>
@@ -24,7 +28,11 @@ type Value = WorkItemValue | undefined
 export const textIn = (value: Value) =>
   value?.kind === 'text' ? value.text : ''
 export const idsIn = (value: Value): readonly string[] =>
-  value?.kind === 'ids' ? value.ids : []
+  value?.kind === 'ids' || value?.kind === 'files' ? value.ids : []
+export function withFile(value: Value, { change, id }: FileChange) {
+  const others = idsIn(value).filter((one) => one !== id)
+  return filesValue(change === 'add' ? [...others, id] : others)
+}
 export const datesIn = (value: Value): Dates =>
   value?.kind === 'dates' ? { start: value.start, end: value.end } : {}
 
@@ -61,6 +69,13 @@ export function sameValue(
         b.kind === 'ids' &&
         a.ids.length === b.ids.length &&
         a.ids.every((id) => b.ids.includes(id))
+      )
+    case 'files':
+      return (
+        b.kind === 'files' &&
+        a.unsent === b.unsent &&
+        a.ids.join(' ') === b.ids.join(' ') &&
+        a.added?.join(' ') === b.added?.join(' ')
       )
     case 'flag':
       return b.kind === 'flag' && a.on === b.on

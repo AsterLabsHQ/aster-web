@@ -1,4 +1,5 @@
 import type { MarkdownTextProps } from '@aster/markdown'
+import type { ChosenFile } from '@aster/ui'
 import type { ReactNode } from 'react'
 
 export type MentionCandidate = {
@@ -96,6 +97,17 @@ export type TextEditorProps = Pick<
       | { readonly error: string | undefined }
   }
 
+// Files that go with a comment. The caller sends them and shows them.
+export type ComposerFiles = {
+  readonly attach: string
+  // Shown while somebody holds files above the text.
+  readonly drop: string
+  readonly onAdd: (files: readonly ChosenFile[]) => void
+  readonly list?: ReactNode
+  // Why the comment cannot go out yet.
+  readonly waiting?: string | undefined
+}
+
 export type CommentComposerProps = {
   // Read once. Another text needs another `key`.
   readonly text: string
@@ -110,5 +122,6 @@ export type CommentComposerProps = {
   readonly focusRequest?: object | undefined
   readonly candidates: readonly MentionCandidate[]
   readonly avatar?: ReactNode
+  readonly files?: ComposerFiles | undefined
   readonly labels: ComposerLabels
 }

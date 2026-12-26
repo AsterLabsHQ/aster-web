@@ -254,6 +254,7 @@ const commentText = {
 const newComment: z.ZodMiniType<Body<'createRecordComment'>> = z.strictObject({
   ...commentText,
   parentCommentId: z.exactOptional(z.uuid()),
+  fileIds: z.exactOptional(z.array(z.uuid()).check(z.maxLength(10))),
 })
 const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })

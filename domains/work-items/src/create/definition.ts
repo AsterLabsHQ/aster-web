@@ -37,6 +37,7 @@ function conditionValue(value: WorkItemValue | undefined) {
       return value.ids[0]
     case 'text':
     case 'dates':
+    case 'files':
     case undefined:
       return undefined
   }

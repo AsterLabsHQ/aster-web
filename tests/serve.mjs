@@ -3,7 +3,7 @@ import { production } from '../tooling/chunks.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 const headers = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; style-src 'self'; frame-src 'none'; media-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; connect-src 'self' https://files.test; img-src 'self'; font-src 'self'; style-src 'self'; frame-src 'none'; media-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
 }
 export default async function serve() {
   mkdirSync('artifacts', { recursive: true })
@@ -17,6 +17,15 @@ export default async function serve() {
         configurePreviewServer({ middlewares }) {
           middlewares.use('/no-content', (_, response) => {
             response.writeHead(204).end()
+          })
+          // WebKit saves no file that a test answers itself.
+          middlewares.use('/saved-file', (_, response) => {
+            response
+              .writeHead(200, {
+                'Content-Type': 'text/csv',
+                'Content-Disposition': 'attachment; filename="plan.csv"',
+              })
+              .end('a,b,c')
           })
         },
       },

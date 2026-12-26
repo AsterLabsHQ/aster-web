@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { openArchive } from '../../apps/web/src/server/archive'
-import { openRecords } from '../../apps/web/src/server/records'
+import { openItem } from '../../apps/web/src/server/item'
 import { members, record, recordId, recordForm } from '../browser/records'
 import { member } from '../browser/session'
 
@@ -40,7 +40,7 @@ function serve(...answers: Response[]) {
     guard: <Value>(answer: Promise<Value>) => answer,
     checkRights: () => Promise.resolve(),
   }
-  return { api: openArchive(server), records: openRecords(server), sent }
+  return { api: openArchive(server), records: openItem(server), sent }
 }
 
 const place = { projectId: 'apollo', recordId }

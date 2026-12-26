@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import { kindOf, type EditorPage } from './fields'
+import { useFormFiles } from './files/use-saved'
 import { FormField } from './form-fields'
 import type {
   WorkItemDetail,
@@ -42,6 +43,7 @@ export function StepDialog({
   onClose: () => void
 }) {
   const t = useMessages()
+  const files = useFormFiles(form.fields)
   const entry = useFieldForm(before, () => form.fields)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<string>()
@@ -73,15 +75,22 @@ export function StepDialog({
     setRefusal(undefined)
     const reason = await onSubmit(changed)
     setPending(false)
-    if (reason === undefined) onClose()
-    else setRefusal(reason)
+    if (reason !== undefined) {
+      setRefusal(reason)
+      return
+    }
+    files.take()
+    onClose()
   }
   const problem = moved ? t('stepMoved') : refusal
   return (
     <FormDialog
       open
       returnFocus={returnFocus}
-      onOpenChange={onClose}
+      onOpenChange={() => {
+        files.clear()
+        onClose()
+      }}
       title={form.name}
       description={t('stepDetail', { status: status.label })}
       submitLabel={t('stepSubmit')}

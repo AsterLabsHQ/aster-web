@@ -98,6 +98,7 @@ type ActivityFeedProps = {
 - The body in `text-body-lg` with 12 px at the sides and below. Long words and addresses wrap. A wide block, such as code, scrolls by itself, and the text around it stays. The one who renders the body takes care of that.
 - The menu button shows on hover, on focus inside the comment, while its menu is open, and always on devices without hover. The header does not move when it appears.
 - **Sending:** the text of `delivery` with a small `Spinner` replaces the time. The body keeps its color, because it is already said. There is no menu.
+- **Files:** `files` stands below the body, usually a `FileList`.
 - **Failed:** below the body, a row with `CircleAlert` and the reason in `destructive-text`, and the actions as small ghost buttons at its end. The row wraps in a narrow frame. A comment that failed keeps its text and its place. The reason is announced once.
 
 - **Deleted:** a comment that others answered keeps its place. Its actor is `nobody`, its name says that it was deleted, and it has neither a body nor a menu.

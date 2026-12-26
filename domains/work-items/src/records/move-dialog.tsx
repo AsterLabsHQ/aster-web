@@ -7,6 +7,9 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import type { EditorPage } from '../fields/kind'
+import type { FilesApi } from '../files/api'
+import { FilesScope } from '../files/scope'
+import { useFileDesk } from '../files/use-desk'
 import type {
   RecordChange,
   RecordMember,
@@ -35,7 +38,7 @@ export type MovePrompt =
     }
 export type MoveContext = {
   readonly prompt: MovePrompt
-  readonly api: Pick<RecordsApi, 'readStep'>
+  readonly api: Pick<RecordsApi, 'readStep'> & { readonly files: FilesApi }
   readonly page: EditorPage
   readonly people: WorkItemPeople
   readonly members: readonly RecordMember[]
@@ -54,6 +57,7 @@ function PinnedStep({
   const t = useMessages()
   const { place, revision, to, answer } = prompt
   const { api, type, page, people, members, returnFocus } = context
+  const desk = useFileDesk(api.files, place.projectId)
   const detail = useAnswer({
     kind: 'detail',
     name: ['step', place.projectId, place.recordId, revision],
@@ -89,28 +93,30 @@ function PinnedStep({
       </FormDialog>
     )
   return (
-    <StepDialog
-      status={status}
-      form={form}
-      before={form.values}
-      moved={record.revision !== revision || record.hasNodeFlow === true}
-      returnFocus={returnFocus}
-      page={page}
-      people={people}
-      mentions={members.map(toMention)}
-      onClose={close}
-      onSubmit={(values) => {
-        const change = toRecordChange({ record, fields: type.fields }, type, {
-          status: to,
-          from: form.from,
-          values,
-        })
-        if (change === 'moved') return Promise.resolve(t('stepMoved'))
-        if (!change) return Promise.resolve(t('itemsBothDates'))
-        answer(change)
-        return Promise.resolve(undefined)
-      }}
-    />
+    <FilesScope scope={{ api: api.files, desk, ...place }}>
+      <StepDialog
+        status={status}
+        form={form}
+        before={form.values}
+        moved={record.revision !== revision || record.hasNodeFlow === true}
+        returnFocus={returnFocus}
+        page={page}
+        people={people}
+        mentions={members.map(toMention)}
+        onClose={close}
+        onSubmit={(values) => {
+          const change = toRecordChange({ record, fields: type.fields }, type, {
+            status: to,
+            from: form.from,
+            values,
+          })
+          if (change === 'moved') return Promise.resolve(t('stepMoved'))
+          if (!change) return Promise.resolve(t('itemsBothDates'))
+          answer(change)
+          return Promise.resolve(undefined)
+        }}
+      />
+    </FilesScope>
   )
 }
 

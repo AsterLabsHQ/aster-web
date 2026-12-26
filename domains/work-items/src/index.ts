@@ -27,6 +27,7 @@ export type {
   RecordListApi,
   RecordsApi,
 } from './record/api'
+export type { FileRefusal, FilesApi, RecordFile } from './files/api'
 export { useViewLabels } from './view-labels'
 export { useReorderLabels } from './reorder-labels'
 export { usePickerLabels } from './picker-labels'

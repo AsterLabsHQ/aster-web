@@ -14,6 +14,9 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import { kindOf } from '../fields'
+import type { FilesApi } from '../files/api'
+import { FilesScope } from '../files/scope'
+import { formPlace, useFileDesk } from '../files/use-desk'
 import { FormField } from '../form-fields'
 import type {
   RecordCreateForm,
@@ -29,11 +32,14 @@ import { datesValue, textOf, textValue } from '../values'
 import type { WorkItemDays, WorkItemPreset } from '../types'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
+// Items that come one after the other differ in their texts and files.
+const ownPlaces: ReadonlySet<string> = new Set(['section', 'files'])
+
 export type NewItemProps = {
   readonly api: Pick<
     RecordsApi,
     'members' | 'readCreateForm' | 'create' | 'newKey'
-  >
+  > & { readonly files: FilesApi }
   readonly projectId: string
   // The types that this person can choose from, at least one.
   readonly types: readonly [RecordType, ...RecordType[]]
@@ -130,6 +136,7 @@ export function NewItemDialog({
     title,
     ...(described?.fieldsFor(values) ?? []),
   ])
+  const desk = useFileDesk(api.files, projectId)
   const [request, setRequest] = useState<
     'idle' | 'pending' | 'done' | { readonly refusal: string }
   >('idle')
@@ -204,12 +211,12 @@ export function NewItemDialog({
       setRequest({ refusal: refusalText(result) })
       return
     }
+    for (const { id } of entry.fields) desk.take(formPlace(id))
     onCreated(result, another)
     if (another) {
       setMade([result.displayCode, result.title].filter(Boolean).join(' '))
-      // Items that come one after the other differ in their texts.
       entry.next(
-        ({ id, type }) => id !== title.id && kindOf(type).place !== 'section',
+        ({ id, type }) => id !== title.id && !ownPlaces.has(kindOf(type).place),
         title.id,
       )
       forget()
@@ -223,89 +230,91 @@ export function NewItemDialog({
   const people = peopleOf(needed?.members ?? [], me)
   const page = { locale, today, calendar: { isNonWorking: isWeekend } }
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={() => {
-        // A draft keeps what the person wrote. The day or the column is the one
-        // where they ask for it the next time.
-        setCanStart(true)
-        forgetRefusal()
-        setMade(undefined)
-        onClose()
-      }}
-      returnFocus={returnFocus}
-      title={t('createTitle', { type: type.name })}
-      description={t('createDetail')}
-      submitLabel={t('createSubmit')}
-      cancelLabel={t('stepCancel')}
-      beside={
-        <Checkbox
-          label={t('createAnother')}
-          checked={another}
-          onCheckedChange={setAnother}
-          disabled={request === 'pending'}
-        />
-      }
-      pending={request === 'pending' ? t('createPending') : undefined}
-      blocked={!needed || unfit !== undefined}
-      error={request === 'pending' ? undefined : problem}
-      done={made === undefined ? undefined : t('createDone', { item: made })}
-      onSubmit={() => {
-        if (needed) void submit(needed.form)
-      }}
-    >
-      <Input
-        size="md"
-        label={title.name}
-        value={textOf(entry, title.id)}
-        onChange={(text) => {
-          entry.change(title.id, textValue(text))
+    <FilesScope scope={{ api: api.files, desk, projectId }}>
+      <FormDialog
+        open={open}
+        onOpenChange={() => {
+          // A draft keeps what the person wrote. The day or the column is the one
+          // where they ask for it the next time.
+          setCanStart(true)
+          forgetRefusal()
+          setMade(undefined)
+          onClose()
         }}
-        error={entry.errorOf(title)}
-        focusRequest={entry.focusOf(title)}
-      />
-      {types.length > 1 && (
-        <Select
-          label={t('createType')}
-          options={types.map(({ id, name }) => ({ value: id, label: name }))}
-          value={type.id}
-          disabled={request === 'pending'}
-          onValueChange={(next) => {
-            // What was wrong belongs to the other type. What the person wrote stays.
-            forgetRefusal()
-            entry.restart()
-            setTypeId(next)
+        returnFocus={returnFocus}
+        title={t('createTitle', { type: type.name })}
+        description={t('createDetail')}
+        submitLabel={t('createSubmit')}
+        cancelLabel={t('stepCancel')}
+        beside={
+          <Checkbox
+            label={t('createAnother')}
+            checked={another}
+            onCheckedChange={setAnother}
+            disabled={request === 'pending'}
+          />
+        }
+        pending={request === 'pending' ? t('createPending') : undefined}
+        blocked={!needed || unfit !== undefined}
+        error={request === 'pending' ? undefined : problem}
+        done={made === undefined ? undefined : t('createDone', { item: made })}
+        onSubmit={() => {
+          if (needed) void submit(needed.form)
+        }}
+      >
+        <Input
+          size="md"
+          label={title.name}
+          value={textOf(entry, title.id)}
+          onChange={(text) => {
+            entry.change(title.id, textValue(text))
           }}
+          error={entry.errorOf(title)}
+          focusRequest={entry.focusOf(title)}
         />
-      )}
-      {answer.state === 'failed' ? (
-        <EmptyState
-          icon="CircleAlert"
-          alert
-          title={t('createNotLoaded')}
-          action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
-        />
-      ) : needed ? (
-        entry.fields
-          .filter(({ id }) => id !== title.id)
-          .map((field) => (
-            <FormField
-              key={field.id}
-              field={field}
-              value={entry.values.get(field.id)}
-              error={entry.errorOf(field)}
-              focusRequest={entry.focusOf(field)}
-              page={page}
-              people={people}
-              mentions={needed.members.map(toMention)}
-              onChange={(value) => {
-                entry.change(field.id, value)
-              }}
-            />
-          ))
-      ) : (
-        <FormSkeleton label={t('createLoading')} />
-      )}
-    </FormDialog>
+        {types.length > 1 && (
+          <Select
+            label={t('createType')}
+            options={types.map(({ id, name }) => ({ value: id, label: name }))}
+            value={type.id}
+            disabled={request === 'pending'}
+            onValueChange={(next) => {
+              // What was wrong belongs to the other type. What the person wrote stays.
+              forgetRefusal()
+              entry.restart()
+              setTypeId(next)
+            }}
+          />
+        )}
+        {answer.state === 'failed' ? (
+          <EmptyState
+            icon="CircleAlert"
+            alert
+            title={t('createNotLoaded')}
+            action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
+          />
+        ) : needed ? (
+          entry.fields
+            .filter(({ id }) => id !== title.id)
+            .map((field) => (
+              <FormField
+                key={field.id}
+                field={field}
+                value={entry.values.get(field.id)}
+                error={entry.errorOf(field)}
+                focusRequest={entry.focusOf(field)}
+                page={page}
+                people={people}
+                mentions={needed.members.map(toMention)}
+                onChange={(value) => {
+                  entry.change(field.id, value)
+                }}
+              />
+            ))
+        ) : (
+          <FormSkeleton label={t('createLoading')} />
+        )}
+      </FormDialog>
+    </FilesScope>
   )
 }

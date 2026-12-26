@@ -7,6 +7,7 @@ import {
   type Talk,
 } from '../comment-entry'
 import { CommentForm } from '../comments'
+import { useComposerFiles } from '../files/comment-files'
 import type { WorkItemComment } from '../types'
 import type { RecordComments } from './api'
 import { useCommentTexts } from './comment-texts'
@@ -59,7 +60,8 @@ function Replies({ root, source, context, talk }: ThreadProps) {
 
 export function RecordThread({ root, source, context, talk }: ThreadProps) {
   const t = useMessages()
-  const { threads, unsent, add } = source.comments
+  const { threads, unsent, desk, add } = source.comments
+  const files = useComposerFiles(desk, root.id)
   const { open, draft, focusRequest } = threads.of(root.id)
   const count = root.replies ?? 0
   const answered = count > 0 || unsent.some(({ parent }) => parent === root.id)
@@ -84,6 +86,7 @@ export function RecordThread({ root, source, context, talk }: ThreadProps) {
           )}
           people={context.people}
           text={draft}
+          files={files}
           focusRequest={focusRequest}
           onTextChange={(next) => {
             threads.write(root.id, next)
@@ -92,6 +95,7 @@ export function RecordThread({ root, source, context, talk }: ThreadProps) {
             add(message, root.id)
           }}
           onCancel={() => {
+            desk.clear(root.id)
             threads.end(root.id)
           }}
         />

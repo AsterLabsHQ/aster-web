@@ -1,0 +1,144 @@
+import type { IconName } from '@aster/ui/icons'
+import { Tooltip } from '@base-ui/react/tooltip'
+import { cva } from 'class-variance-authority'
+import { Fragment } from 'react'
+import { Glyph } from './glyph'
+import { IconButton } from './icon-button'
+import { ProgressBar } from './progress-bar'
+import { TooltipPortal } from './tooltip'
+import { useClippedText } from './use-clipped-text'
+
+export type FileAction = {
+  readonly icon: IconName
+  readonly label: string
+  readonly onSelect: () => void
+}
+
+export type FileItem = {
+  readonly id: string
+  readonly name: string
+  // Tells what kind of file it is.
+  readonly icon: IconName
+  // Its size, or what happens to it at the moment.
+  readonly detail: string
+  // From 0 to 1, while the file is on its way. The detail says it in words.
+  readonly progress?: number | undefined
+  // The detail says what went wrong.
+  readonly failed?: boolean | undefined
+  readonly actions: readonly FileAction[]
+}
+
+const card = cva(
+  'relative flex h-12 min-w-0 items-center overflow-hidden rounded-md border bg-card pr-1',
+  {
+    variants: {
+      failed: { true: 'border-destructive', false: 'border-border-subtle' },
+    },
+  },
+)
+const detailText = cva('truncate text-caption', {
+  variants: {
+    failed: { true: 'text-destructive-text', false: 'text-muted-foreground' },
+  },
+})
+
+type FileProps = {
+  readonly file: FileItem
+  readonly onOpen: ((id: string) => void) | undefined
+}
+
+function FileFace({
+  file: { id, name, icon, detail, failed = false },
+  onOpen,
+}: FileProps) {
+  const { room, clipped, probe } = useClippedText(name)
+  function open() {
+    onOpen?.(id)
+  }
+  const face = (
+    <>
+      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
+        <Glyph name={icon} size="md" />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span
+          ref={room}
+          className="relative truncate text-body font-medium text-foreground"
+        >
+          {probe}
+          {name}
+        </span>
+        <span className={detailText({ failed })}>{detail}</span>
+      </span>
+    </>
+  )
+  if (!onOpen)
+    return (
+      <div className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
+        {face}
+      </div>
+    )
+  return (
+    <Tooltip.Root disabled={!clipped}>
+      <Tooltip.Trigger
+        type="button"
+        onClick={open}
+        className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm pl-2 text-left hover:bg-accent focus-visible:-outline-offset-2 motion-safe:transition-colors motion-safe:duration-fast"
+      >
+        {face}
+      </Tooltip.Trigger>
+      {clipped && <TooltipPortal content={name} />}
+    </Tooltip.Root>
+  )
+}
+
+function FileCard({ file, onOpen }: FileProps) {
+  const { progress, failed = false, actions } = file
+  return (
+    <div className={card({ failed })}>
+      <FileFace file={file} onOpen={onOpen} />
+      {actions.length > 0 && (
+        <div className="flex shrink-0 pl-1">
+          {actions.map(({ icon: glyph, label, onSelect }) => (
+            <IconButton
+              key={label}
+              icon={glyph}
+              label={label}
+              onClick={onSelect}
+            />
+          ))}
+        </div>
+      )}
+      {progress !== undefined && (
+        <div className="absolute inset-x-0 bottom-0">
+          <ProgressBar value={progress} max={1} size="xs" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Files as cards, as many beside each other as fit.
+export function FileList({
+  label,
+  files,
+  onOpen,
+}: {
+  readonly label: string
+  readonly files: readonly FileItem[]
+  // Brings a file to the person. Without it, its name is only a text.
+  readonly onOpen?: ((id: string) => void) | undefined
+}) {
+  if (files.length === 0) return null
+  return (
+    <ul aria-label={label} className="flex min-w-0 flex-wrap gap-2">
+      {files.map((file) => (
+        <Fragment key={file.id}>
+          <li className="w-60 max-w-full min-w-0">
+            <FileCard file={file} onOpen={onOpen} />
+          </li>
+        </Fragment>
+      ))}
+    </ul>
+  )
+}

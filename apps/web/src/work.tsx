@@ -3,7 +3,7 @@ import { useSpaces, useWorkspace } from '@aster/spaces'
 import { RecordDrawer, type OpenedWork } from '@aster/work-items'
 import { useState } from 'react'
 import { useRecordParts } from './record-parts'
-import { openRecords } from './server/records'
+import { openItem } from './server/item'
 import { openSearch } from './server/search'
 import { useFrame } from './surroundings'
 
@@ -11,7 +11,7 @@ import { useFrame } from './surroundings'
 export function WorkDrawer({ opened }: { opened: OpenedWork }) {
   const { places, api, me } = useFrame()
   const { place } = opened
-  const [records] = useState(() => openRecords(api.server))
+  const [records] = useState(() => openItem(api.server))
   const [search] = useState(() => openSearch(api.server))
   useVisit(search, opened.open ? place : undefined)
   const partsOf = useRecordParts(place.recordId)

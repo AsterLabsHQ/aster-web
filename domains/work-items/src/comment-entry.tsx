@@ -11,6 +11,7 @@ import {
 } from '@aster/ui'
 import type { ReactNode } from 'react'
 import { CommentForm, type useCorrections } from './comments'
+import { CommentFiles } from './files/comment-files'
 import { useComposerLabels } from './composer-labels'
 import type { WorkItemComment, WorkItemDetail, WorkItemPeople } from './types'
 
@@ -20,6 +21,7 @@ export type Talk = {
   readonly onReact?:
     ((comment: string, reaction: string, on: boolean) => void) | undefined
   readonly onAnswer?: ((comment: string) => void) | undefined
+  readonly onOpenFile: (id: string) => void
   readonly onDelete: (comment: WorkItemComment) => (() => void) | undefined
   readonly thread?: ((comment: WorkItemComment) => ReactNode) | undefined
 }
@@ -100,7 +102,7 @@ export function useCommentEntry(
     return person && { name: person.name, agent: person.kind === 'agent' }
   }
   return (comment: WorkItemComment): ActivityComment => {
-    const { id, author, text, time, deleted = false } = comment
+    const { id, author, text, time, files = [], deleted = false } = comment
     if (deleted)
       return {
         kind: 'comment',
@@ -167,6 +169,13 @@ export function useCommentEntry(
           talk={talk}
           onEdit={onEdit}
           onDelete={onDelete}
+        />
+      ),
+      files: files.length > 0 && (
+        <CommentFiles
+          files={files}
+          // The server has none of them before it has the comment.
+          onOpen={comment.delivery ? undefined : talk?.onOpenFile}
         />
       ),
       reactions: chosen.length > 0 && (

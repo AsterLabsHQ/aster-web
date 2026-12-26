@@ -485,14 +485,28 @@ pair(
 )
 const composerDom = 'packages/editor/src/dom.ts'
 const composerDomOk =
-  "function f(el:HTMLElement,e:DragEvent){return [el.closest('p'),el.querySelectorAll('tr'),el.textContent,el.getAttribute('a'),e.dataTransfer?.types]}"
+  "function f(el:HTMLElement,e:DragEvent){return [el.closest('p'),el.querySelectorAll('tr'),el.textContent,el.getAttribute('a'),e.dataTransfer?.types,e.dataTransfer?.files]}"
 for (const bad of [
   'function f(el:HTMLElement){return ^el.innerText}',
   'function f(el:HTMLElement){^el.focus()}',
   'function f(el:HTMLElement){^el.setAttribute("a","b")}',
-  'function f(e:DragEvent){return ^e.dataTransfer?.files}',
+  'function f(e:DragEvent){return ^e.dataTransfer?.items}',
 ])
   pair(composerDom, composerDomOk, bad)
+const files = 'packages/ui/src/file-transfer.ts'
+const filesOk =
+  'function f(el:HTMLInputElement,data:DataTransfer){return [el.files,data.files,data.types]}'
+for (const bad of [
+  'function f(el:HTMLInputElement){^el.click()}',
+  'function f(file:File){return ^file.arrayBuffer()}',
+  'function f(data:DataTransfer){return ^data.items}',
+])
+  pair(files, filesOk, bad)
+pair(
+  'packages/ui/src/file-input.tsx',
+  'function f(el:HTMLInputElement){el.click()}',
+  'function f(el:HTMLInputElement){return ^el.files}',
+)
 const composerParts = 'packages/ui/src/composer-parts.tsx'
 const composerPartsOk =
   "function f(el:HTMLElement){el.scrollIntoView({block:'nearest'});return el.contains(el.ownerDocument.activeElement)}"

@@ -6,6 +6,8 @@ import {
   ComposerLinkField,
   ComposerNote,
   ComposerPeople,
+  FileButton,
+  FileDrop,
   IconButton,
   afterPause,
   bytes,
@@ -55,6 +57,8 @@ import {
   keepKey,
   type KeyPress,
   onRelease,
+  type PasteEvent,
+  pastedFiles,
   readKey,
   refuse,
 } from './dom'
@@ -210,8 +214,16 @@ function Surface({
   // The comment that a correction changes, as the editor writes it.
   readonly sent: string
 }) {
-  const { onTextChange, onSend, onCancel, candidates, avatar, labels, rules } =
-    composer
+  const {
+    onTextChange,
+    onSend,
+    onCancel,
+    candidates,
+    avatar,
+    files,
+    labels,
+    rules,
+  } = composer
   const headings = rules !== undefined
   const limit = rules?.maxBytes ?? maxBytes
   const names = namesOf(candidates)
@@ -392,7 +404,9 @@ function Surface({
   // Sending
   const over = size - limit
   const needed = rules?.required !== false
-  const blocked = (needed && !now.sendable) || over > 0 || crowded
+  const waiting = files?.waiting
+  const blocked =
+    (needed && !now.sendable) || over > 0 || crowded || waiting !== undefined
   function linkLast() {
     editor.commands.command(({ state, tr }) => {
       linkAddress(state, tr)
@@ -407,7 +421,8 @@ function Surface({
     // An empty list is nothing either.
     const text = filled ? textOf(doc, names) : ''
     const mentions = peopleIn(doc).filter((id) => names.has(id))
-    if ((needed && !filled) || bytes(text) > limit || crowded) {
+    const late = waiting !== undefined
+    if ((needed && !filled) || bytes(text) > limit || crowded || late) {
       publish()
       return
     }
@@ -513,7 +528,7 @@ function Surface({
       : agents.length > 0
         ? labels.agentNote(agents.map(({ name }) => name))
         : undefined
-  const note = problem ?? hint
+  const note = problem ?? waiting ?? hint
 
   // Said once, not with every key like the bytes that are left.
   const status =
@@ -554,6 +569,12 @@ function Surface({
   }
   const pressKey = useEffectEvent(key)
   const pasteSlice = useEffectEvent(paste)
+  const pasteFiles = useEffectEvent((event: PasteEvent) => {
+    const pasted = pastedFiles(event)
+    if (!files || pasted.length === 0) return false
+    files.onAdd(pasted)
+    return true
+  })
   const changed = useEffectEvent(() => {
     setDirty(true)
     // Near the limit the button and the note cannot wait.
@@ -564,7 +585,8 @@ function Surface({
     editor.setOptions({
       editorProps: {
         handleKeyDown: (_view, event) => pressKey(event),
-        handlePaste: (_view, _event, slice) => pasteSlice(slice),
+        handlePaste: (_view, event, slice) =>
+          pasteFiles(event) || pasteSlice(slice),
         // The browser would open the file in place of the page.
         handleDrop: (_view, event) => bringsOnlyFiles(event),
         clipboardTextParser(text, $context, plain, { state }) {
@@ -609,9 +631,13 @@ function Surface({
     editor.view.focus()
   }, [editor, focusRequest])
 
+  const attach = files && (
+    <FileButton compact label={files.attach} onChoose={files.onAdd} />
+  )
   return (
     <ComposerLayout
       reveal={reveal}
+      attached={files?.list}
       avatar={onCancel ? undefined : avatar}
       status={status}
       note={
@@ -635,22 +661,29 @@ function Surface({
         )
       }
     >
-      <ComposerFrame
-        placeholder={now.untouched ? labels.placeholder : undefined}
-        tall={headings}
-        action={
-          onCancel || rules ? undefined : (
-            <IconButton
-              icon="ArrowUp"
-              label={labels.send}
-              disabled={blocked}
-              onClick={send}
-            />
-          )
-        }
-      >
-        <EditorContent editor={editor} />
-      </ComposerFrame>
+      <FileDrop label={files?.drop ?? ''} onDrop={files?.onAdd}>
+        <ComposerFrame
+          placeholder={now.untouched ? labels.placeholder : undefined}
+          tall={headings}
+          action={
+            onCancel || rules ? (
+              attach
+            ) : (
+              <>
+                {attach}
+                <IconButton
+                  icon="ArrowUp"
+                  label={labels.send}
+                  disabled={blocked}
+                  onClick={send}
+                />
+              </>
+            )
+          }
+        >
+          <EditorContent editor={editor} />
+        </ComposerFrame>
+      </FileDrop>
       {listed && (
         <ComposerPeople
           anchor={anchorAt(editor.view, query.from, query.from)}

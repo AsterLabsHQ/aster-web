@@ -11,7 +11,15 @@ import type {
 } from '../types'
 import { hoursOf } from '../fields/numbers'
 import type { ItemLayout } from '../layout'
-import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
+import {
+  datesOf,
+  datesValue,
+  filesValue,
+  idsOf,
+  idsValue,
+  textValue,
+  withFile,
+} from '../values'
 import type {
   RecordChange,
   RecordDetail,
@@ -133,6 +141,7 @@ const read = {
     typeof raw === 'boolean' ? { kind: 'flag', on: raw } : wrong(),
   id: (raw) => (typeof raw === 'string' ? idsValue([raw]) : wrong()),
   ids: (raw) => (isIds(raw) ? idsValue(raw) : wrong()),
+  files: (raw) => (isIds(raw) ? filesValue(raw) : wrong()),
 } as const satisfies Record<string, Kind['read']>
 
 // Without a result the server hides what the formula depends on.
@@ -203,6 +212,7 @@ function kindOf(
     case 'tags':
       return { type: { kind }, read: read.ids }
     case 'attachment':
+      return { type: { kind: 'files' }, read: read.files }
     case 'compound':
       return undefined
   }
@@ -414,12 +424,18 @@ export function fieldReader(field: RecordField, type: RecordType) {
 
 export function applyPatch(
   item: RecordItem,
-  { title, status, values }: WorkItemChange['patch'],
+  { title, status, values, files }: WorkItemChange['patch'],
 ): RecordItem {
   const next = new Map(item.values)
   for (const [id, value] of values ?? [])
     if (value) next.set(id, value)
     else next.delete(id)
+  // A new file is among those on their way until the server has it.
+  if (files?.change === 'remove') {
+    const rest = withFile(next.get(files.field), files)
+    if (rest) next.set(files.field, rest)
+    else next.delete(files.field)
+  }
   return {
     ...item,
     title: title ?? item.title,
@@ -524,6 +540,8 @@ function rawValue(
       return field.kind === 'select' || field.kind === 'member'
         ? (value.ids[0] ?? null)
         : [...value.ids]
+    case 'files':
+      return [...value.ids]
     case 'flag':
       return value.on
     case 'dates': {
@@ -554,13 +572,20 @@ export function toRecordChange(
       | 'flowTransitions'
       | 'roleDefinitions'
       | 'roleAssignments'
-    >
+    > &
+      Partial<Pick<RecordSnapshot, 'values'>>
     readonly fields: readonly StepField[]
   },
   type: RecordType,
-  { title, status, from, values = new Map() }: WorkItemChange['patch'],
+  { title, status, from, values: written, files }: WorkItemChange['patch'],
 ): RecordChange | 'moved' | undefined {
   const change: RecordChange = {}
+  const values = new Map(written)
+  if (files) {
+    const now = new Map(Object.entries(record.values ?? {}))
+    const ids = now.get(files.field.slice(fieldPrefix.length)) ?? []
+    values.set(files.field, withFile(read.files(ids), files))
+  }
   if (title !== undefined) change.title = title
   if (status !== undefined) change.status = status
   const form =

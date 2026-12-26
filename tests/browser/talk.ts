@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import type { SavedFile, SavedFiles } from './files'
 import { member, noContent } from './session'
 
 type Reaction = {
@@ -16,7 +17,7 @@ export type SavedComment = {
   createdAt: string
   updatedAt: string
   mentionMemberIds: string[]
-  files: []
+  files: SavedFile[]
   reactions: Reaction[]
   replyCount?: number
   parentCommentId?: string
@@ -43,10 +44,12 @@ export async function serveTalk(
     first,
     oldest,
     refused,
+    files,
   }: {
     first: SavedComment
     oldest: SavedComment
     refused: (route: Route) => Promise<boolean>
+    files: SavedFiles
   },
 ) {
   let count = 0
@@ -82,9 +85,14 @@ export async function serveTalk(
     state.keys.push(route.request().headers()['idempotency-key'])
     await state.hold
     if (await refused(route)) return
-    const { body, parentCommentId } = route.request().postDataJSON() as {
+    const {
+      body,
+      parentCommentId,
+      fileIds = [],
+    } = route.request().postDataJSON() as {
       body: string
       parentCommentId?: string
+      fileIds?: string[]
     }
     const { replyCount: _, ...plain } = first
     count += 1
@@ -93,6 +101,7 @@ export async function serveTalk(
       id: `7a2d3b45-1c6e-4d9f-8b82-3e4f5a6b7c${String(count).padStart(2, '0')}`,
       body,
       authorMemberId: member.memberId,
+      files: files.filesOf(fileIds),
       reactions: [],
       createdAt: '2026-12-03T09:00:00Z',
       updatedAt: '2026-12-03T09:00:00Z',
@@ -145,7 +154,12 @@ export async function serveTalk(
       state.comments = state.comments.filter((one) => one !== root)
     if ((found.replyCount ?? 0) > 0) {
       delete found.authorMemberId
-      Object.assign(found, { body: '', deleted: true, reactions: [] })
+      Object.assign(found, {
+        body: '',
+        deleted: true,
+        reactions: [],
+        files: [],
+      })
     } else state.comments = state.comments.filter((one) => one !== found)
     await noContent(route)
   }

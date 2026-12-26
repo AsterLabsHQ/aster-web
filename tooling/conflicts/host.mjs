@@ -146,7 +146,7 @@ const MOTION_MEMBERS = new Set([
 const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
-    'Document.getElementById HTMLElement.lang Document.documentElement Document.title NavigatorLocks.locks Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.reload Window.addEventListener Window.removeEventListener KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.repeat KeyboardEvent.code KeyboardEvent.isComposing Event.defaultPrevented Event.preventDefault ParentNode.querySelector Element.closest PageTransitionEvent.persisted Console.error Crypto.randomUUID Navigator.clipboard Clipboard.writeText Navigator.locks LockManager.request',
+    'Document.getElementById HTMLElement.lang Document.documentElement Document.title NavigatorLocks.locks Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.assign Location.reload Window.addEventListener Window.removeEventListener KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.repeat KeyboardEvent.code KeyboardEvent.isComposing Event.defaultPrevented Event.preventDefault ParentNode.querySelector Element.closest PageTransitionEvent.persisted Console.error Crypto.randomUUID Navigator.clipboard Clipboard.writeText Navigator.locks LockManager.request',
   'packages/grid/src/paste-job.ts':
     'ImportMeta.url Worker.addEventListener Worker.terminate Worker.postMessage MessageEvent.data',
   'packages/grid/src/window.ts': 'HTMLElement.offsetHeight',
@@ -158,8 +158,14 @@ const grants = {
   'packages/transport/src/index.ts':
     'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString',
   'packages/transport/src/session.ts': 'AbortSignal.aborted',
+  'packages/transport/src/send-file.ts': 'AbortSignal.aborted',
+  'packages/transport/src/bytes.ts':
+    'Blob Blob.arrayBuffer Blob.slice Blob.size Crypto.subtle SubtleCrypto.digest AbortSignal.any AbortSignal.timeout AbortSignal.throwIfAborted AbortSignal.addEventListener AbortSignal.removeEventListener XMLHttpRequest.abort XMLHttpRequest.open XMLHttpRequest.setRequestHeader XMLHttpRequest.upload XMLHttpRequestUpload.addEventListener XMLHttpRequest.addEventListener XMLHttpRequest.status XMLHttpRequest.send ProgressEvent.loaded',
+  'packages/ui/src/file-input.tsx': 'HTMLElement.click',
+  'packages/ui/src/file-transfer.ts':
+    'Blob.size HTMLInputElement.files DataTransfer.types DataTransfer.files',
   'packages/editor/src/dom.ts':
-    'Element.closest Element.getBoundingClientRect DOMRectReadOnly.top DOMRectReadOnly.bottom DOMRectReadOnly.left DOMRect.width Element.ownerDocument Document.addEventListener Document.removeEventListener MouseEvent.button KeyboardEvent KeyboardEvent.key KeyboardEvent.code KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.isComposing Event.stopPropagation Event.preventDefault Element.textContent Element.getAttribute ParentNode.querySelector ParentNode.querySelectorAll DragEvent.dataTransfer DataTransfer.types',
+    'Element.closest Element.getBoundingClientRect DOMRectReadOnly.top DOMRectReadOnly.bottom DOMRectReadOnly.left DOMRect.width Element.ownerDocument Document.addEventListener Document.removeEventListener MouseEvent.button KeyboardEvent KeyboardEvent.key KeyboardEvent.code KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.isComposing Event.stopPropagation Event.preventDefault Element.textContent Element.getAttribute ParentNode.querySelector ParentNode.querySelectorAll DragEvent.dataTransfer DataTransfer.types DataTransfer.files ClipboardEvent.clipboardData',
   'packages/ui/src/composer-parts.tsx':
     'Element.ownerDocument DocumentOrShadowRoot.activeElement Element.scrollIntoView Node.contains HTMLInputElement.value',
   'packages/ui/src/field.tsx': 'HTMLOrSVGElement.focus Element.matches',

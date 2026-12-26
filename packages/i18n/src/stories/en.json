@@ -776,5 +776,11 @@
   "gridStart": "Start date",
   "gridTags": "Labels",
   "gridEnd": "Due date",
-  "formDescription": "Description"
+  "formDescription": "Description",
+  "filesCover": "cover.png",
+  "filesData": "data.zip",
+  "filesFilm": "film.mp4",
+  "filesLongName": "Contract for the third quarter, final version.csv",
+  "filesReadOnly": "Files that nobody can change",
+  "filesRequired": "Signed contract"
 }

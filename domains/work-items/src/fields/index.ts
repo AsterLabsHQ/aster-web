@@ -11,6 +11,7 @@ import type {
 } from '../types'
 import { sameValue, type FieldValues } from '../values'
 import { datesKind } from './dates'
+import { filesKind } from './files'
 import { flagKind } from './flag'
 import type { FieldDisplay, FieldKind, FieldReading } from './kind'
 import { numberKind } from './number'
@@ -41,6 +42,8 @@ export function kindOf(type: WorkItemFieldType): FieldKind {
       return datesKind(type)
     case 'flag':
       return flagKind()
+    case 'files':
+      return filesKind()
   }
 }
 
