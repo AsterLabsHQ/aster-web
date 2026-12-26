@@ -35,6 +35,7 @@ assert.deepEqual(
     "'../../tokens/src'",
     "'../../../apps/web/src'",
     "'../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'",
+    "not inline('transition')",
   ],
 )
 assert.deepEqual(
