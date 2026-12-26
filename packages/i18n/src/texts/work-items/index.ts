@@ -10,6 +10,7 @@ export type Variables = {
   savedShareTitle: { name: string }
   savedQuickRemove: { name: string }
   itemFollowers: { count: number }
+  itemArchivedOn: { date: string }
   itemFrozenBy: { name: string; date: string }
   itemTerminatedBy: { name: string; date: string }
   itemsChanged: { count: number }

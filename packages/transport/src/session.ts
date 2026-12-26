@@ -21,6 +21,7 @@ const memberSession: z.ZodMiniType<Schemas['MemberSession']> = z.object({
   memberId: id,
   name: z.string(),
   login: z.exactOptional(z.string()),
+  canChangePassword: z.exactOptional(z.boolean()),
   tenantAdmin: z.boolean(),
   expiresAt: moment,
   renewableUntil: moment,

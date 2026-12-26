@@ -203,11 +203,11 @@ export function CommentThread({
   onOpenChange,
   children,
 }: {
-  // Says how many replies there are. Without it, there are none yet.
+  // Says how many replies there are, when they are not all here. A person opens them with it.
   readonly label?: string | undefined
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
-  // `ReplyList` and the composer for another one. It mounts when the thread opens.
+  // `ReplyList` with all replies or only the newest, and the composer for another one.
   readonly children: ReactNode
 }) {
   const contentId = useId()
@@ -223,7 +223,7 @@ export function CommentThread({
         <BaseButton
           type="button"
           aria-expanded={open}
-          aria-controls={open ? contentId : undefined}
+          aria-controls={contentId}
           onClick={toggle}
           className="inline-flex min-h-control-sm max-w-full cursor-pointer items-center gap-1 rounded-sm pr-1.5 text-left text-caption font-medium text-muted-foreground hover:bg-accent hover:text-foreground motion-safe:transition-colors motion-safe:duration-fast"
         >
@@ -240,11 +240,9 @@ export function CommentThread({
           {label}
         </BaseButton>
       )}
-      {(open || label === undefined) && (
-        <div id={contentId} className="flex min-w-0 flex-col gap-2 pt-1">
-          {children}
-        </div>
-      )}
+      <div id={contentId} className="flex min-w-0 flex-col gap-2 pt-1">
+        {children}
+      </div>
     </div>
   )
 }

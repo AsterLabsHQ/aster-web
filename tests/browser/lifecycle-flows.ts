@@ -250,11 +250,7 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
     (url) => url.pathname === path,
     async (route) => {
       if (route.request().method() === 'GET') {
-        await route.fulfill(
-          state.deleted || item.archivedAt !== undefined
-            ? missing
-            : { json: item },
-        )
+        await route.fulfill(state.deleted ? missing : { json: item })
         return
       }
       const request = checkWrite(route, 'DELETE')
@@ -433,7 +429,9 @@ async function freezes(page: Page) {
 
 const projectAddress = '/s/design/p/apollo'
 const archiveAddress = projectAddress + '/archive'
-const noticeTitle = 'This item is in the archive'
+// An archived item says so, and offers what is left to do with it.
+const archivedBar = (scope: Page | Locator) =>
+  scope.getByRole('region').filter({ hasText: 'Archived on' })
 
 async function archives(page: Page) {
   const { state } = await open(page)
@@ -456,16 +454,24 @@ async function archivedItem(page: Page) {
   advance()
   const revision = state.item.revision
   await page.goto(recordPath, { waitUntil: 'commit' })
-  const notice = main(page)
-  await expect(
-    notice.getByRole('heading', { name: noticeTitle, level: 2 }),
-  ).toBeVisible(firstPage)
-  await expect(button(notice, 'Follow')).toHaveCount(0)
-  await expect(
-    notice.getByRole('link', { name: 'Archive and recycle bin' }),
-  ).toHaveAttribute('href', archiveAddress)
+  const notice = archivedBar(main(page))
+  await expect(notice).toBeVisible(firstPage)
+  // Everything is there to read, and nothing to change.
+  await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(
+    record.title,
+  )
+  await expect(button(page, 'Edit title')).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Comment' })).toHaveCount(0)
+  await button(main(page), 'More').click()
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Copy link',
+    'Restore',
+    'Move to recycle bin',
+  ])
+  await page.keyboard.press('Escape')
   await button(notice, 'Restore').click()
-  await expect(button(notice, 'Edit title')).toBeEnabled()
+  await expect(button(main(page), 'Edit title')).toBeEnabled()
+  await expect(notice).toHaveCount(0)
   await expect(page).toHaveURL(recordPath)
   expect(state.restoreRevisions).toEqual([revision])
   expect(state.archiveReads).toBe(0)
@@ -479,11 +485,10 @@ async function archiveDrawer(page: Page) {
   const address = projectAddress + '/m/story'
   const shared = address + '?record=' + recordId
   await page.goto(shared, { waitUntil: 'commit' })
-  const notice = page.getByRole('dialog', { name: noticeTitle })
-  await button(notice, 'Restore').click(firstPage)
   const drawer = page.getByRole('dialog', {
     name: record.displayCode + ' ' + record.title,
   })
+  await button(archivedBar(drawer), 'Restore').click(firstPage)
   await expect(button(drawer, 'Edit title')).toBeEnabled()
   await expect(page).toHaveURL(shared)
   expect(state.archiveReads).toBe(0)
@@ -610,15 +615,10 @@ async function reads(page: Page) {
   await expect(button(page, 'Follow')).toBeEnabled()
   state.item.archivedAt = at
   await page.goto(recordPath, { waitUntil: 'commit' })
-  await expect(
-    main(page).getByRole('heading', { name: noticeTitle, level: 2 }),
-  ).toBeVisible()
+  await expect(archivedBar(main(page))).toBeVisible()
   await expect(button(main(page), 'Restore')).toHaveCount(0)
   expect(state.archiveReads).toBe(0)
-  await main(page)
-    .getByRole('link', { name: 'Archive and recycle bin' })
-    .click()
-  await expect(page).toHaveURL(archiveAddress)
+  await page.goto(archiveAddress, { waitUntil: 'commit' })
   const entry = main(page)
     .getByRole('listitem')
     .filter({ hasText: record.title })
@@ -685,11 +685,7 @@ export const lifecycleFlows = [
   ],
   ['a frozen item allows comments and can be unfrozen', 'editor', freezes],
   ['an archive can be undone with the new revision', 'admin', archives],
-  [
-    'an archived item restores in place from its detail form',
-    'admin',
-    archivedItem,
-  ],
+  ['an archived item can be read and restored in place', 'admin', archivedItem],
   [
     'an archived drawer restores in place and closes on archive',
     'admin',

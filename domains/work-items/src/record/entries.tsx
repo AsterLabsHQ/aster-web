@@ -31,13 +31,13 @@ export function RecordEntries({
   const t = useMessages()
   const lines = useRecordFeed(source)
   const [removal, setRemoval] = useState<Removal>()
-  const { comments, people, readOnly, moderates } = source
+  const { comments, readOnly } = source
   function react(comment: string, reaction: string, on: boolean) {
     if (isReaction(reaction)) comments.react(comment, reaction, on)
   }
   function removerOf(comment: WorkItemComment) {
-    const allowed = moderates || comment.author.id === people.me
-    if (readOnly || !allowed || comment.delivery) return
+    const allowed = comment.actions?.includes('delete') ?? false
+    if (readOnly || !allowed) return
     return () => {
       setRemoval({ comment, open: true })
     }

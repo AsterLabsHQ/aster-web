@@ -8,8 +8,9 @@ const pressed = (locator: Locator, on: boolean) =>
   expect(locator).toHaveAttribute('aria-pressed', String(on))
 
 // The comment of Liam, with the tools that show while the pointer is on it.
-async function open(page: Page) {
+async function open(page: Page, moderates = false) {
   const server = await serveRecord(page)
+  server.state.moderates = moderates
   await page.goto(recordPath, { waitUntil: 'commit' })
   await page.getByRole('tab', { name: 'Comments' }).click({ timeout: 20_000 })
   const feed = page.getByRole('tabpanel', { name: 'Comments' })
@@ -42,9 +43,10 @@ async function replies(page: Page) {
   await expect(list).toContainText('All of them')
   await expect(list.getByText('Sending…').first()).toBeVisible()
   release()
-  const thread = button(comment, '1 reply')
-  await expect(thread).toHaveAttribute('aria-expanded', 'true')
   await expect(list.getByRole('listitem')).toHaveCount(1)
+  await expect(list.getByText('Sending…')).toHaveCount(0)
+  // Everything shows, so there is nothing to open.
+  await expect(button(comment, '1 reply')).toHaveCount(0)
   // A refused answer keeps its text and its place.
   state.refuse = { status: 500, code: 'internal' }
   await button(comment, 'Reply').last().click()
@@ -52,7 +54,6 @@ async function replies(page: Page) {
   await send(page)
   await expect(list.getByRole('alert')).toBeVisible()
   await button(list, 'Try again').click()
-  await expect(button(comment, '2 replies')).toBeVisible()
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(list.getByRole('alert')).toHaveCount(0)
   expect(state.replies.map(({ body }) => body)).toEqual([
@@ -60,12 +61,65 @@ async function replies(page: Page) {
     'Except the notes',
   ])
   expect(state.keys[1]).toBe(state.keys[2])
-  // The replies load again when somebody opens the thread.
-  await button(comment, '2 replies').click()
-  await expect(list).toHaveCount(0)
-  await expect(button(comment, '2 replies')).toBeFocused()
-  await button(comment, '2 replies').click()
-  await expect(list.getByRole('listitem')).toHaveCount(2)
+}
+
+async function threads(page: Page) {
+  const { state } = await serveRecord(page)
+  const root = state.comments[0]
+  if (!root) throw Error('Missing comment')
+  const { replyCount: _, ...plain } = root
+  root.replyCount = 5
+  state.replies = ['One', 'Two', 'Three', 'Four', 'Five'].map(
+    (body, index) => ({
+      ...plain,
+      id: `7a2d3b45-1c6e-4d9f-8b82-3e4f5a6b7d0${String(index)}`,
+      body,
+      authorMemberId: index === 4 ? 'maya' : 'liam',
+      parentCommentId: root.id,
+    }),
+  )
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await page.getByRole('tab', { name: 'Comments' }).click({ timeout: 20_000 })
+  const comment = page
+    .getByRole('tabpanel', { name: 'Comments' })
+    .getByRole('article', { name: 'Liam Chen' })
+    .first()
+  const list = comment.getByRole('list', { name: 'Replies' })
+  const replies = list.getByRole('listitem')
+  // The newest ones come with the comment.
+  await expect(replies).toHaveText([/Three/, /Four/, /Five/])
+  const toggle = button(comment, '5 replies')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(replies).toHaveCount(5)
+  await expect(toggle).toBeFocused()
+  // The server says who may do what.
+  const own = replies.filter({ hasText: 'Five' })
+  await replies.filter({ hasText: 'Four' }).hover()
+  await expect(
+    button(replies.filter({ hasText: 'Four' }), 'Comment actions'),
+  ).toHaveCount(0)
+  await own.hover()
+  await button(own, 'Comment actions').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const field = own.getByRole('textbox')
+  await expect(field).toBeFocused()
+  await field.press('End')
+  await field.pressSequentially(' and a half')
+  await page.keyboard.press('Control+Enter')
+  await expect(own).toContainText('Edited')
+  await toggle.click()
+  await expect(replies).toHaveText([/Three/, /Four/, /Five and a half/])
+  // An older one moves up when one of them goes.
+  await own.hover()
+  await button(own, 'Comment actions').click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this comment?' })
+  await button(dialog, 'Delete').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(comment, '4 replies')).toBeVisible()
+  await expect(replies).toHaveText([/Two/, /Three/, /Four/])
 }
 
 async function reactions(page: Page) {
@@ -97,11 +151,11 @@ async function reactions(page: Page) {
 }
 
 async function removes(page: Page) {
-  const { state, feed, comment } = await open(page)
+  const { state, feed, comment } = await open(page, true)
   await button(comment, 'Reply').click()
   await answer(comment, 'All of them')
   await send(page)
-  await expect(button(comment, '1 reply')).toBeVisible()
+  await expect(comment.getByRole('listitem')).toHaveCount(1)
   await comment.hover()
   await button(comment, 'Comment actions').first().click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
@@ -141,6 +195,7 @@ async function reads(page: Page) {
 
 export const commentFlows = [
   ['a comment takes replies', 'editor', replies],
+  ['a long thread shows its newest replies first', 'editor', threads],
   ['a reaction shows at once and goes back when refused', 'editor', reactions],
   ['a deleted comment stays while it has replies', 'admin', removes],
   ['a viewer only reads comments', 'viewer', reads],

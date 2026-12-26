@@ -258,6 +258,8 @@ export async function serveRecord(page: Page) {
     // How often the older comments were asked for.
     older: 0,
     corrections: 0,
+    // This person may delete what others say.
+    moderates: false,
     // Answers the next change with this error.
     refuse: undefined as { status: number; code: string } | undefined,
   }

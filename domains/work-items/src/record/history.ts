@@ -7,7 +7,7 @@ import type {
   RecordSchedule,
   RecordType,
 } from './api'
-import { fieldReader, scheduleValues, statusOptions } from './definition'
+import { fieldReader, scheduleValues, statusesIn } from './definition'
 import { lifecycle } from './lifecycle'
 import { idsValue, textValue } from '../values'
 
@@ -182,7 +182,7 @@ export function stepsOf(
         {
           kind: 'options',
           multiple: false,
-          options: statusOptions(detail.record),
+          options: statusesIn(detail.record, type),
         },
         idIn(data.previousStatus),
         idIn(data.status),

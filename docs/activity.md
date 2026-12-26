@@ -107,8 +107,8 @@ type ActivityFeedProps = {
 
 - **Tools stand in the header**, before the menu, and show with it: `ReactionPicker` and a button that starts an answer. A comment that nobody answered or reacted to is as quiet as before.
 - **Reactions** are glyphs of the icon set, so they look the same on every system. `ReactionList` shows the ones that somebody chose, each with its count. The person's own have the colors of a selection. The tooltip names the people. The list and the picker are toolbars: one stop for the Tab key, arrows between the reactions.
-- **A thread** stands below a line at the end of the frame. A disclosure says how many replies there are. The replies have avatars of 20 px and the text size of a form, and no frame of their own. There is one level: an answer to a reply joins the same thread.
-- The caller loads the replies when the thread opens, and keeps the draft of an answer while the person looks elsewhere.
+- **A thread** stands below a line at the end of the frame. Its newest replies show at once. A disclosure says how many there are when some are missing, and opens all of them. The replies have avatars of 20 px and the text size of a form, and no frame of their own. There is one level: an answer to a reply joins the same thread.
+- The caller loads all replies when a person opens the thread, and keeps the draft of an answer while the person looks elsewhere.
 
 ### A change
 

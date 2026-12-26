@@ -1063,6 +1063,17 @@ try {
         ],
       },
     },
+    [archivedPath]: {
+      id: archivedId,
+      typeId: 'story',
+      title: mark('modules'),
+      status: 'open',
+      archivedAt: moment,
+      values: {},
+      assigneeIds: [],
+      workflow,
+      revision: '2'.repeat(64),
+    },
     [archivedPath + '/detail-form']: {
       typeId: 'story',
       context: 'detail',
@@ -1109,7 +1120,12 @@ try {
           replyCount: 2,
           deleted: true,
         },
-        { ...comment, replyCount: 1 },
+        {
+          ...comment,
+          replyCount: 2,
+          actions: ['update', 'delete'],
+          latestReplies: [{ ...comment, parentCommentId: comment.id }],
+        },
       ],
     },
     [recordPath + '/history']: { items: [] },
@@ -1205,6 +1221,7 @@ try {
                 memberId: 'maya',
                 name: mark('brand'),
                 login: 'maya.patel',
+                canChangePassword: true,
                 tenantAdmin: true,
                 expiresAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
                 renewableUntil: new Date(
@@ -1249,11 +1266,6 @@ try {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
     }
-    if (url.pathname === archivedPath)
-      return route.fulfill({
-        status: 404,
-        json: { code: 'record_not_found', message: 'Missing' },
-      })
     if (url.searchParams.get('parentId') === comment.id)
       return route.fulfill({
         json: {
@@ -1621,9 +1633,7 @@ try {
     await page
       .getByRole('button', { name: mark('itemUnarchive'), exact: true })
       .waitFor()
-    await page
-      .getByRole('link', { name: mark('projectArchive'), exact: true })
-      .waitFor()
+    await page.getByText(mark('itemArchivedDetail'), { exact: true }).waitFor()
     await check('archived item')
     await visit('/s/demo/p/test/r/' + recordId)
     await page

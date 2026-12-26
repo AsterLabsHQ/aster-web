@@ -4,6 +4,7 @@ import {
   useKeptPages,
   usePages,
   useQueue,
+  useRefreshOf,
   type CancellationSignal,
 } from '@aster/platform'
 import { useState } from 'react'
@@ -13,14 +14,16 @@ import { useDownload } from '../files/use-saved'
 import { useRefusalToast } from '../use-saves'
 import type {
   ReactionKey,
+  RecordComment,
   RecordComments,
   RecordPlace,
   RecordsApi,
 } from './api'
 import {
-  withComment,
-  withoutComment,
-  withReplies,
+  deletedComment,
+  withChanged,
+  withoutReply,
+  withReply,
   type Wishes,
 } from './comment-pages'
 import { useRefusals } from './use-record'
@@ -59,7 +62,7 @@ function commentPages(
   }
 }
 
-// Everything that people say about one item. Replies load when somebody opens a thread.
+// Everything that people say about one item. All replies of a thread load when somebody opens it.
 export function useRecordComments(
   api: RecordsApi & { readonly files: FilesApi },
   place: RecordPlace,
@@ -78,25 +81,37 @@ export function useRecordComments(
   const enqueue = useQueue()
   const enqueueReaction = useQueue()
   const keptPages = useKeptPages()
+  const refreshOf = useRefreshOf()
   const pages = usePages(commentPages(api, place, undefined))
   const repliesOf = (root: string) => commentPages(api, place, root)
   const keptReplies = (root: string) =>
     keptPages<RecordComments>(repliesOf(root))
 
-  // A comment, and the list that it stands in.
+  // A thread shows its newest replies, and all of them once somebody opens it.
   function find(id: string) {
     const roots = pages.get().flatMap(({ items }) => items)
-    const root = roots.find((one) => one.id === id)
-    if (root) return { comment: root, change: pages.change }
-    for (const one of roots) {
-      const list = keptReplies(one.id)
-      const reply = list
+    const replies = roots.flatMap((root) => [
+      ...(root.latestReplies ?? []),
+      ...keptReplies(root.id)
         .get()
-        .flatMap(({ items }) => items)
-        .find((other) => other.id === id)
-      if (reply) return { comment: reply, change: list.change }
-    }
-    return undefined
+        .flatMap(({ items }) => items),
+    ])
+    return [...roots, ...replies].find((one) => one.id === id)
+  }
+  function change(
+    { id, parentCommentId }: RecordComment,
+    update: (comment: RecordComment) => RecordComment | undefined,
+  ) {
+    pages.change((page) => withChanged(page, id, update))
+    if (parentCommentId !== undefined)
+      keptReplies(parentCommentId).change((page) =>
+        withChanged(page, id, update),
+      )
+  }
+  // An answer to a change does not say what this person may do with the comment.
+  function refresh(parent: string | undefined) {
+    if (parent !== undefined) void refreshOf(repliesOf(parent))
+    return pages.refresh()
   }
   function mark(key: string, change: Partial<UnsentComment>) {
     setUnsent((current) =>
@@ -139,56 +154,51 @@ export function useRecordComments(
             }
           : page,
       )
-      pages.change((page) => withReplies(page, parent, 1))
+      pages.change((page) => withReply(page, parent, result))
     }
     forget(key)
-    void pages.refresh()
+    void refresh(parent)
     return
   }
   // Somebody else changed the comment first.
-  async function overtaken() {
-    await pages.refresh()
+  async function overtaken({ parentCommentId }: RecordComment) {
+    await refresh(parentCommentId)
     return t('recordCommentStale')
   }
   async function replace(id: string, message: ComposerMessage) {
     const found = find(id)
     if (!found) return t('placeGone')
     // The same text again, such as a second press.
-    if (found.comment.body === message.text) return
-    const result = await api.correctComment(
-      place,
-      found.comment,
-      others(message),
-    )
+    if (found.body === message.text) return
+    const result = await api.correctComment(place, found, others(message))
     if (typeof result === 'string')
-      return result === 'stale' ? overtaken() : refusalText(result)
-    found.change((page) => withComment(page, result))
+      return result === 'stale' ? overtaken(found) : refusalText(result)
+    change(found, (one) => ({ ...one, ...result }))
     return
   }
   async function drop(id: string) {
     const found = find(id)
     if (!found) return
-    const { parentCommentId } = found.comment
-    const refusal = await api.deleteComment(place, found.comment)
+    const { parentCommentId } = found
+    const refusal = await api.deleteComment(place, found)
     // Somebody else deleted it first.
     if (refusal !== undefined && refusal !== 'gone')
-      return refusal === 'stale' ? overtaken() : refusalText(refusal)
-    found.change((page) => withoutComment(page, id))
-    if (parentCommentId !== undefined)
-      pages.change((page) => withReplies(page, parentCommentId, -1))
-    void pages.refresh()
+      return refusal === 'stale' ? overtaken(found) : refusalText(refusal)
+    if (parentCommentId === undefined) change(found, deletedComment)
+    else {
+      pages.change((page) => withoutReply(page, parentCommentId, id))
+      keptReplies(parentCommentId).change((page) =>
+        withChanged(page, id, () => undefined),
+      )
+    }
+    void refresh(parentCommentId)
     return
   }
   async function react({ comment: id, key, on }: Pressed) {
     const result = await api.react(place, id, key, on)
     if (typeof result === 'string') return refusalText(result)
     const found = find(id)
-    found?.change((page) => ({
-      ...page,
-      items: page.items.map((one) =>
-        one.id === id ? { ...one, reactions: result } : one,
-      ),
-    }))
+    if (found) change(found, (one) => ({ ...one, reactions: result }))
     return
   }
   // In the order of writing. The same key never adds a second comment.

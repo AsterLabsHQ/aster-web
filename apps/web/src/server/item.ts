@@ -18,18 +18,10 @@ export function openItem(server: Server): ItemApi {
       orNull(
         guard(
           Promise.all([
-            orNull(api.readRecord(place, signal)),
+            api.readRecord(place, signal),
             api.readRecordForm(place, signal),
-          ]).then(async ([record, form]) => {
-            // A member can see an archived form even though only active
-            // items have a record at this address.
-            if (record === null)
-              return {
-                archived: true as const,
-                revision: form.recordRevision,
-                lifecycleActions: form.lifecycleActions,
-              }
-            const members = await edits.members(place.projectId, signal)
+            edits.members(place.projectId, signal),
+          ]).then(([record, form, members]) => {
             const {
               fields,
               conditionValues,

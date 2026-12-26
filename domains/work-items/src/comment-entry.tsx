@@ -123,7 +123,10 @@ export function useCommentEntry(
     function react(reaction: string, on: boolean) {
       onReact?.(id, reaction, on)
     }
-    const onEdit = onCorrect && author.id === people.me ? edit : undefined
+    const onEdit =
+      onCorrect && comment.actions?.includes('update') === true
+        ? edit
+        : undefined
     const onDelete = talk?.onDelete(comment)
     const actions = talk?.onReact ?? talk?.onAnswer ?? onEdit ?? onDelete
     return {

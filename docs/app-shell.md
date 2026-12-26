@@ -182,7 +182,7 @@ type PageHeaderProps = {
 Open "Personal settings" from the account menu. The rail stays in place. The page uses `PageSections` beside the current section, with a link for each section. The ordered list in `apps/web/src/personal.tsx` gives each section its ID, translated name, header icon and loader. The first entry opens at `/settings`. Following a link loads just the chosen section, and Back returns to the previous one.
 
 - **Notifications** (`?section=notifications`) opens by default. [Each change saves immediately](inbox.md#notification-preferences). A refused change returns to its previous value with an explanation.
-- **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. Open "Change password" here when the session confirms password sign-in or setup.
+- **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. "Change password" is there when the session says that this account can change its password here. Personal accounts use the account center.
 - **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately. The deployment selects the language.
 
 ## Creating spaces and projects

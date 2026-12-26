@@ -12,6 +12,8 @@ export type Principal = {
   readonly memberId: string
   readonly name: string
   readonly login?: string
+  // Personal accounts change their password in the account center.
+  readonly canChangePassword?: boolean
   readonly tenantAdmin: boolean
 }
 

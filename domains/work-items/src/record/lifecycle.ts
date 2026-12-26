@@ -190,10 +190,10 @@ export function availableReasons(reasons: readonly TerminationReason[]) {
 }
 
 export function itemAccess(
-  record: Pick<RecordSnapshot, 'freeze' | 'termination'>,
+  record: Pick<RecordSnapshot, 'freeze' | 'termination' | 'archivedAt'>,
   viewer: boolean,
 ) {
-  const comments = !viewer
+  const comments = !viewer && record.archivedAt === undefined
   return {
     comments,
     edit:

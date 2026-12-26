@@ -257,6 +257,9 @@ async function services(page: Page) {
 
 async function lastMethod(page: Page) {
   await serveSecurity(page)
+  await page.route(sessionPath, (route) =>
+    route.fulfill({ json: { ...member, canChangePassword: false } }),
+  )
   await page.route(devicesPath, (route) =>
     route.fulfill({
       json: { items: [{ ...current, method: 'connection' }] },

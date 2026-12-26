@@ -155,7 +155,7 @@ export function RecordBars({
   const t = useMessages()
   const moment = useMomentTexts(today)
   const {
-    record: { freeze, termination, typeId },
+    record: { archivedAt, freeze, termination, typeId },
     members,
     lifecycleActions,
   } = detail
@@ -237,6 +237,13 @@ export function RecordBars({
   }
   return (
     <>
+      {archivedAt !== undefined &&
+        bar(
+          lifecycle.archive,
+          lifecycle.unarchive,
+          t('itemArchivedOn', { date: date(archivedAt) }),
+          t('itemArchivedDetail'),
+        )}
       {notice(lifecycle.unfreeze)}
       {notice(lifecycle.resume)}
     </>

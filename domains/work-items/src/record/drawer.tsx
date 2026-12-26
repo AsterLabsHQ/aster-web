@@ -8,13 +8,11 @@ import {
   ItemBody,
   ItemSkeleton,
   type DetailDrawerProps,
-  type NavTarget,
 } from '@aster/ui'
 import { useState } from 'react'
 import { RecordActions } from './actions'
 import type { ItemApi, RecordRead, RecordPlace, RecordType } from './api'
 import {
-  RecordArchived,
   RecordContent,
   RecordFailed,
   RecordGone,
@@ -25,7 +23,6 @@ import { recordReading, useRecordQueue } from './use-record'
 export type RecordProject = {
   readonly name: string
   readonly href: string
-  readonly archive: NavTarget
   // What this person may do there.
   readonly role: RecordContext['role']
   readonly types: readonly RecordType[]
@@ -77,8 +74,7 @@ export function RecordDrawer({
   })
   const found = project.state === 'ready' ? project.value : undefined
   const value = answer.state === 'ready' ? answer.value : undefined
-  const detail = value && 'record' in value ? value : undefined
-  const archived = found && value && 'archived' in value ? value : undefined
+  const detail = value ?? undefined
   const type = found?.types.find(({ id }) => id === detail?.record.typeId)
   const failed = [project, answer].filter(({ state }) => state === 'failed')
   const loading =
@@ -97,9 +93,7 @@ export function RecordDrawer({
         ? t('recordNotLoaded')
         : loading
           ? t('placesLoading')
-          : archived
-            ? t('recordInArchive')
-            : t('recordGone')
+          : t('recordGone')
   const title =
     detail && type
       ? [detail.record.displayCode, detail.record.title]
@@ -179,13 +173,6 @@ export function RecordDrawer({
             <ItemBody>
               <ItemSkeleton label={heading} workflow={false} />
             </ItemBody>
-          ) : found && archived ? (
-            <RecordArchived
-              key={place.recordId}
-              item={{ api, place, queue, onChanged }}
-              record={archived}
-              archive={found.archive}
-            />
           ) : (
             <RecordGone />
           )}

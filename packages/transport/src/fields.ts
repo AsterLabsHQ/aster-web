@@ -129,6 +129,21 @@ export const recordFields = {
     z.object({ ...stopped, reasonId: z.exactOptional(id) }),
   ),
 }
+// The published color of a status, also when the item keeps an older workflow.
+export const statusColor = z.exactOptional(
+  z.enum([
+    'gray',
+    'red',
+    'orange',
+    'yellow',
+    'green',
+    'teal',
+    'blue',
+    'purple',
+    'pink',
+    'brown',
+  ]),
+)
 export const statusCategory = z.enum(['todo', 'in_progress', 'done'])
 export const transition = { from: id, to: id }
 export type Workflow = {

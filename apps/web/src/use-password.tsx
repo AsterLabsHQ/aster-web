@@ -47,7 +47,7 @@ export function usePassword() {
     })
   }
   const Dialog = password?.Dialog
-  const dialog = Dialog && (
+  const dialog = Dialog && changePassword && (
     <Dialog
       open={password.open}
       login={login}
@@ -62,5 +62,5 @@ export function usePassword() {
       }}
     />
   )
-  return { openPassword, dialog }
+  return { openPassword: changePassword && openPassword, dialog }
 }

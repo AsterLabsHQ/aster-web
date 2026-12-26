@@ -182,6 +182,7 @@ it('locks title, status, task fields, roles, plain and formatted text independen
   check({ termination: { at } }, false, false, true)
   check({ freeze: { at }, termination: { at } }, false, false, true)
   check({ freeze: { at } }, true, false, false)
+  check({ archivedAt: at }, false, false, false)
   check({ termination: { at }, freeze: { at } }, true, false, false)
 })
 

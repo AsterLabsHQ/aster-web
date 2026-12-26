@@ -13,7 +13,8 @@ export type Surroundings = {
   readonly api: Api
   readonly me: string
   readonly login: string | undefined
-  readonly changePassword: Access['changePassword']
+  // Missing where the account has no password that it could change here.
+  readonly changePassword: Access['changePassword'] | undefined
   readonly signInError: string | undefined
   readonly tenantAdmin: boolean
 }

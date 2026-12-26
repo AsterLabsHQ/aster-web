@@ -879,7 +879,7 @@ export interface components {
       includeCompleted: boolean
       /** @default 20 */
       limit: number
-      /** @description An omitted or empty selection uses title, description and comment where applicable. The title scope includes work item codes: a keyword such as STORY-42 finds the item with this code first, then items whose codes start with it. */
+      /** @description An omitted or empty selection uses title, description and comment where applicable. The title scope includes work item codes: a keyword such as STORY-42 finds the item with this code first, then items whose codes start with it. The names of attached files belong to the description scope, for files of comments to the comment scope. */
       matchScopes?: components['schemas']['SearchMatchScope'][]
       participantIds?: components['schemas']['SearchFilterIds']
       /** @description Limits results to resources owned by one of these projects. */
@@ -2937,6 +2937,8 @@ export interface components {
     ProjectViewScheduleSettings: {
       /** @description Omit to place work items by their schedule dates. An update without replaceCriteria keeps the saved calendar if this is omitted. A response omits it if the caller cannot read one of the fields. */
       calendar?: components['schemas']['ProjectViewCalendarSettings']
+      /** @description What the color of a bar stands for: a built-in property, or a select field of the view's work item type. An update without replaceCriteria keeps the saved setting if this is omitted. A response omits it if the caller cannot read the field. */
+      colorBy?: components['schemas']['ViewGroupBy']
       /** @description Schedule-specific display columns. Omission uses the default eligible columns and an empty array displays title only. */
       columns?: components['schemas']['Id'][]
       /**
@@ -2952,6 +2954,11 @@ export interface components {
       showDependencies: boolean
       /** @default false */
       showTasks: boolean
+      /**
+       * @description Time scale that opens first in the gantt and calendar layouts. An update without replaceCriteria keeps the saved scale if this is omitted.
+       * @enum {string}
+       */
+      zoom?: 'day' | 'week' | 'month' | 'quarter' | 'year'
     }
     ProjectViewSettings: components['schemas']['SavedViewMetadata'] & {
       /** @description The caller can add to this fixed view under the complete authority required by its capacity limit. */
@@ -4547,6 +4554,8 @@ export interface components {
       fieldSorts?: components['schemas']['RecordQueryFieldSort'][]
       filter?: components['schemas']['RecordQueryFilter']
       formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      /** @description Omitted if the caller cannot read the field. */
+      groupBy?: components['schemas']['ViewGroupBy']
       groupFieldId?: components['schemas']['Id']
       id: components['schemas']['Id']
       /** @enum {string} */
@@ -4590,6 +4599,8 @@ export interface components {
       filter?: components['schemas']['RecordQueryFilter']
       /** @description Saved formula ordering for the selected work item type. An explicit sort or formulaSort in a query or query export takes precedence. */
       formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      /** @description What the client groups by when the view opens, for list and board views. Pass it to groupRecords. A field has the kind select, multi_select, member, multi_member, boolean or tags. Not combined with groupFieldId. A board with lanes or limits groups by status only. Omission on update follows the rules of groupFieldId. */
+      groupBy?: components['schemas']['ViewGroupBy']
       /** @description Optional select field to group the board of a single work item type. */
       groupFieldId?: components['schemas']['Id']
       /** @enum {string} */
@@ -5220,6 +5231,12 @@ export interface components {
       /** @description Optional permission group grants at creation. Omission starts with an empty array. */
       groupGrants?: components['schemas']['ViewAccessGroupGrants']
       mode: components['schemas']['ViewAccessMode']
+    }
+    /** @description A custom field or a built-in property. A custom field requires typeId on the view. */
+    ViewGroupBy: {
+      fieldId?: components['schemas']['Id']
+      /** @enum {string} */
+      property?: 'status' | 'type' | 'assignee'
     }
     ViewQuickFilter: {
       filter: components['schemas']['RecordQueryFilter']
