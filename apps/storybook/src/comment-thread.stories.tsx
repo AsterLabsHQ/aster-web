@@ -23,13 +23,17 @@ import { StoryLocale } from './story-locale'
 function useReactions() {
   const t = useMessages()
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set(['heart']))
-  const of = (id: string, others: number) => ({
-    id,
-    count: String(others + (mine.has(id) ? 1 : 0)),
-    pressed: mine.has(id),
-    people: t('gridPersonA'),
-  })
-  const all: readonly CommentReaction[] = [
+  function of(id: string, others: number) {
+    const value = others + (mine.has(id) ? 1 : 0)
+    return {
+      id,
+      count: t('metricNumber', { value }),
+      pressed: mine.has(id),
+      people: t('gridPersonA'),
+      value,
+    }
+  }
+  const all: readonly (CommentReaction & { readonly value: number })[] = [
     { ...of('thumbs', 2), icon: 'ThumbsUp', label: t('reactionThumbsUp') },
     { ...of('down', 0), icon: 'ThumbsDown', label: t('reactionThumbsDown') },
     { ...of('heart', 0), icon: 'Heart', label: t('reactionHeart') },
@@ -45,7 +49,7 @@ function useReactions() {
     else next.delete(id)
     setMine(next)
   }
-  return { all, chosen: all.filter(({ count }) => count !== '0'), react }
+  return { all, chosen: all.filter(({ value }) => value > 0), react }
 }
 
 // Every state of a comment that people answer.

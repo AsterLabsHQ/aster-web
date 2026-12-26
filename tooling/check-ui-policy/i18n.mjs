@@ -124,6 +124,7 @@ const closedProps = new Map([
   ['packages/ui/src/trend-chart.tsx', { 'Key.tone': ['guide'] }],
   ['packages/ui/src/plain-table.tsx', { 'th.scope': ['col', 'row'] }],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
+  ['packages/ui/src/file-list.tsx', { 'ProgressBar.size': ['xs'] }],
   [
     'packages/ui/src/file-input.tsx',
     {

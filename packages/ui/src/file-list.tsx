@@ -1,10 +1,10 @@
 import type { IconName } from '@aster/ui/icons'
-import { Progress } from '@base-ui/react/progress'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
 import { Fragment } from 'react'
 import { Glyph } from './glyph'
 import { IconButton } from './icon-button'
+import { ProgressBar } from './progress-bar'
 import { TooltipPortal } from './tooltip'
 import { useClippedText } from './use-clipped-text'
 
@@ -21,7 +21,7 @@ export type FileItem = {
   readonly icon: IconName
   // Its size, or what happens to it at the moment.
   readonly detail: string
-  // From 0 to 1, while the file is on its way.
+  // From 0 to 1, while the file is on its way. The detail says it in words.
   readonly progress?: number | undefined
   // The detail says what went wrong.
   readonly failed?: boolean | undefined
@@ -93,7 +93,7 @@ function FileFace({
 }
 
 function FileCard({ file, onOpen }: FileProps) {
-  const { name, progress, failed = false, actions } = file
+  const { progress, failed = false, actions } = file
   return (
     <div className={card({ failed })}>
       <FileFace file={file} onOpen={onOpen} />
@@ -110,17 +110,9 @@ function FileCard({ file, onOpen }: FileProps) {
         </div>
       )}
       {progress !== undefined && (
-        <Progress.Root
-          value={progress}
-          min={0}
-          max={1}
-          aria-label={name}
-          className="absolute inset-x-0 bottom-0"
-        >
-          <Progress.Track className="h-0.5 bg-muted">
-            <Progress.Indicator className="bg-primary" />
-          </Progress.Track>
-        </Progress.Root>
+        <div className="absolute inset-x-0 bottom-0">
+          <ProgressBar value={progress} max={1} size="xs" />
+        </div>
       )}
     </div>
   )
