@@ -929,6 +929,25 @@
 }
 
 @layer utilities {
+  /* Keep the tabs reachable when the title and a labelled switch take the first line. */
+  @media (width < theme(--breakpoint-md)) {
+    [data-page-header]:has([data-header-tabs]):has([data-switch-track]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      height: auto;
+      row-gap: calc(2 * var(--spacing));
+      padding-block: calc(3 * var(--spacing));
+
+      [data-header-views] {
+        display: contents;
+      }
+      [data-header-tabs] {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+    }
+  }
+
   [data-checkbox-glyph] > svg {
     stroke-width: 3;
   }

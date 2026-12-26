@@ -386,6 +386,10 @@ Use the APG toolbar pattern with one tab stop. Center the bar on the whole frame
 - The subtle variant is the default. Use the solid variant only for terminal states.
 - A duration after a status tag, such as "6 天", is `muted-foreground` text next to the tag, not inside it.
 
+### Grouped links
+
+Use `GroupedLinkList` for groups of destinations with a short summary each. Follow the inbox layout with a quiet caption above each list on `card`. A row has one focus outline, around the whole link. Keep the title first in the space available, with short facts below it. Let the tag and end text move together to a new line on narrow screens. Keep the full summary in a hint on the link. Use tabular figures for the count, code and date.
+
 ### Metrics
 
 - A metric card is `card` with a `border`, `rounded-md` and 12 × 16 padding.

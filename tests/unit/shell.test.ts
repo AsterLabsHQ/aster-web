@@ -1,6 +1,7 @@
 import { parseSearch } from '@aster/platform/browser'
 import { afterEach, expect, it, vi } from 'vitest'
 import { bootstrap } from '../../apps/web/src/composition'
+import { pageAt } from '../../apps/web/src/pages'
 import {
   AssetLoadFailure,
   errorMessage,
@@ -16,6 +17,15 @@ import { recordId } from '../browser/records'
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('gives My work its own organization page without shareable list settings', () => {
+  const mine = pageAt('/my-work')
+  expect(mine.rail).toEqual({ entry: 'myWork' })
+  expect(mine.Page).not.toBe(pageAt('/inbox').Page)
+  const address = { pathname: '/my-work', search: '', hash: '' }
+  expect(validAddress(address)).toBe(true)
+  expect(validAddress({ ...address, search: '?cursor=next' })).toBe(false)
 })
 
 it('limits the initial URL to the route-specific allowlist', () => {

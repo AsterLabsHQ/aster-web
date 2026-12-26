@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
+import { connectMyWork } from '@aster/transport/my-work'
 import { connectNodes } from '@aster/transport/nodes'
 import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
@@ -38,6 +39,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
+import { dueDates, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
@@ -388,6 +390,7 @@ const answers = new Map<string, unknown>([
   ['listSpaceMemberCandidates', { items: [candidate] }],
   ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
+  ['listMyWork', { items: workItems, dueDates }],
   [
     'getProjectWorkspace',
     {
@@ -601,7 +604,13 @@ function serve() {
                       ]
                     : id === 'listRecordComments' || id === 'listRecordHistory'
                       ? [['cursor', 'a+b']]
-                      : [],
+                      : id === 'listMyWork'
+                        ? [
+                            ['limit', '50'],
+                            ['sort', 'dueDate'],
+                            ['includeCompleted', 'false'],
+                          ]
+                        : [],
     )
     seen.push(id)
     const answer =
@@ -632,6 +641,7 @@ function createApi() {
     ...connectDirectory(token),
     ...connectInbox(token),
     ...connectLinks(token),
+    ...connectMyWork(token),
     ...connectNodes(token),
     ...connectConfiguration(token),
     ...connectDefinition(token),
@@ -782,6 +792,17 @@ it('sends every listed operation as the contract describes it', async () => {
     items: [{ recordId }, {}, { segments: [] }],
     nextCursor: 'second',
   })
+  const mine = await api.listMyWork(
+    { sort: 'dueDate', includeCompleted: false },
+    signal,
+  )
+  expect(mine.dueDates).toEqual(dueDates)
+  expect(mine.items).toMatchObject(
+    workItems.map(({ record: { id }, reasons }) => ({
+      record: { id },
+      reasons,
+    })),
+  )
   expect(await api.readWorkspace('apollo', signal)).toEqual({
     project,
     configRevision: 4,

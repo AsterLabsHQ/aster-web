@@ -144,6 +144,7 @@ const settings = createRoute({
 const pages = member.addChildren([
   page('/'),
   page('/inbox'),
+  page('/my-work'),
   page('/members'),
   page('/recycle-bin'),
   page('/s/$spaceId'),

@@ -21,6 +21,7 @@ import type {
   RecordSnapshot,
   RecordType,
 } from './api'
+import { hueOf, statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
 
 export type RecordItem = Omit<WorkItem, 'type'>
@@ -37,21 +38,6 @@ export const fieldPrefix = 'field/'
 function idOf(field: string | undefined) {
   return field === undefined ? undefined : fieldPrefix + field
 }
-
-const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
-// Only colors with matching tag hues can be painted.
-const optionHues: readonly WorkItemStatus['hue'][] = [
-  'gray',
-  'blue',
-  'green',
-  'orange',
-  'purple',
-  'teal',
-  'red',
-  'yellow',
-]
-const hueOf = (color: string | undefined) =>
-  optionHues.find((hue) => hue === color)
 
 // A number without an exponent, digit for digit as the server sent it.
 export function decimalText(value: number) {
@@ -277,7 +263,7 @@ export function statusOptions({
   return (workflow?.statuses ?? []).map(({ id, name, category, color }) => ({
     id,
     label: name,
-    hue: hueOf(color) ?? hues[category],
+    hue: statusHue(color, category),
     done: category === 'done',
   }))
 }
@@ -481,7 +467,7 @@ export function rowStatus(row: RecordRow): WorkItemStatus {
   return {
     id: row.status,
     label: row.statusName,
-    hue: hueOf(row.statusColor) ?? hues[row.statusCategory],
+    hue: statusHue(row.statusColor, row.statusCategory),
     done: row.statusCategory === 'done',
   }
 }

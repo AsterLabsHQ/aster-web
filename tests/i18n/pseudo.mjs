@@ -305,6 +305,86 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const earlier = moment.slice(0, 10)
+  const assignment = {
+    project,
+    record: {
+      id: otherId,
+      typeId: 'story',
+      title: mark('modules'),
+      status: 'open',
+      values: {},
+      assigneeIds: ['maya'],
+      hasNewWorkflowVersion: false,
+      revision: '1'.repeat(64),
+    },
+    typeName: mark('title'),
+    reasons: [{ kind: 'assignee', dueDate: today }],
+    dueDate: today,
+  }
+  const review = {
+    ...assignment,
+    record: {
+      ...assignment.record,
+      id: recordId,
+      title: mark('project'),
+      assigneeIds: [],
+      hasNodeFlow: true,
+    },
+    reasons: [
+      {
+        kind: 'node',
+        nodeId: 'draft',
+        nodeName: mark('title'),
+        dueDate: earlier,
+      },
+      {
+        kind: 'node',
+        nodeId: 'review',
+        nodeName: mark('brand'),
+        dueDate: today,
+      },
+      { kind: 'node', nodeId: 'copy', nodeName: mark('modules') },
+    ],
+    statusName: mark('brand'),
+    statusCategory: 'in_progress',
+    statusColor: 'purple',
+    dueDate: earlier,
+  }
+  const finished = {
+    ...assignment,
+    record: {
+      ...assignment.record,
+      id: recordId.replace(/.$/, '2'),
+      status: 'closed',
+    },
+    statusCategory: 'done',
+    statusName: mark('mineFinished'),
+  }
+  let workState = 'ready'
+  let waitForWork
+  function myWorkAnswer(params) {
+    if (workState === 'failed')
+      return { status: 503, json: { code: 'busy', message: '' } }
+    if (workState === 'empty') return { json: { items: [] } }
+    const rest =
+      params.get('includeCompleted') === 'true'
+        ? [assignment, finished]
+        : [assignment]
+    if (params.get('sort') === 'project')
+      return { json: { items: [review, ...rest] } }
+    if (params.has('cursor')) return { json: { items: rest } }
+    return {
+      json: {
+        items: [review],
+        nextCursor: 'next',
+        dueDates: [
+          { dueDate: earlier, count: 1 },
+          { dueDate: today, count: rest.length },
+        ],
+      },
+    }
+  }
   const notice = {
     actionable: false,
     mergeCount: 1,
@@ -891,7 +971,7 @@ try {
       ],
     },
   }
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/runtime-config.json')
@@ -949,6 +1029,10 @@ try {
           expiresAt: moment,
         },
       })
+    if (url.pathname === '/open/v1/my-work') {
+      await waitForWork
+      return route.fulfill(myWorkAnswer(url.searchParams))
+    }
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1045,6 +1129,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/inbox': ['/inbox', 'inbox'],
+    '/member/my-work': ['/my-work', 'shellWork'],
     '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
@@ -1083,6 +1168,52 @@ try {
     // The gate of the member routes has no address of its own.
     [...Object.keys(routes), '/member'].sort(),
   )
+  async function myWorkStates() {
+    const main = page.getByRole('main')
+    const button = (key) => main.getByRole('button', { name: mark(key) })
+    const showFinished = main.getByRole('switch', {
+      name: mark('mineShowFinished'),
+    })
+    await button('inboxMore').waitFor()
+    await main.getByRole('link').hover()
+    await page
+      .getByRole('tooltip')
+      .filter({ hasText: mark('timelineLinkSummary') })
+      .waitFor()
+    await check('my work by due date and node dates')
+    workState = 'failed'
+    await button('inboxMore').click()
+    await button('inboxMoreFailed').waitFor()
+    await check('my work next page failed')
+    workState = 'ready'
+    await button('inboxMoreFailed').click()
+    await main.getByText(mark('inboxMoreAll')).waitFor()
+    await check('my work all shown')
+    await main.getByRole('tab', { name: mark('mineByProject') }).click()
+    await main.getByRole('heading', { name: mark('shellProjects') }).waitFor()
+    await check('my work by project')
+    await showFinished.click()
+    await main.getByText(mark('mineFinished'), { exact: true }).waitFor()
+    await check('my work with finished items')
+    const pending = Promise.withResolvers()
+    waitForWork = pending.promise
+    try {
+      await showFinished.click()
+      await main.getByText(mark('placesLoading')).waitFor({ state: 'attached' })
+      await check('my work loading')
+    } finally {
+      workState = 'failed'
+      pending.resolve()
+      waitForWork = undefined
+    }
+    await button('drawerRetry').waitFor()
+    await check('my work failed')
+    workState = 'empty'
+    await button('drawerRetry').click()
+    await main.getByRole('heading', { name: mark('mineEmpty') }).waitFor()
+    await check('my work empty')
+    workState = 'ready'
+  }
   async function dialogs(path) {
     const triggers = page.getByRole('button', {
       name: mark('about'),
@@ -1137,6 +1268,8 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('shellWork')) {
+        await myWorkStates()
       } else if (path.endsWith('/test/settings')) {
         await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {

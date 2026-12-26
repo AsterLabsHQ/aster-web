@@ -1186,6 +1186,67 @@ export interface components {
      */
     MetricChartUpdateMode: 'live' | 'snapshot'
     MetricDigestChartRef: components['schemas']['MetricChartRef']
+    MyWorkPage: {
+      /** @description Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items. */
+      dueDates?: {
+        count: number
+        /**
+         * Format: date
+         * @description Absent for the work items without a due date.
+         */
+        dueDate?: string
+      }[]
+      items: {
+        /**
+         * Format: date
+         * @description The earliest due date of the reasons. Absent when none has one.
+         */
+        dueDate?: string
+        project: components['schemas']['Project']
+        /** @description Why the work item waits for the caller. */
+        reasons: {
+          /**
+           * Format: date
+           * @description Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.
+           */
+          dueDate?: string
+          /**
+           * @description assignee when the caller is assigned to the work item, node when the caller handles one of its active workflow nodes.
+           * @enum {string}
+           */
+          kind: 'assignee' | 'node'
+          /** @description Present for a node. */
+          nodeId?: components['schemas']['Id']
+          /** @description Present for a node. */
+          nodeName?: string
+        }[]
+        record: components['schemas']['WorkItemSnapshot']
+        /**
+         * @description Category of the status in that workflow.
+         * @enum {string}
+         */
+        statusCategory?: 'todo' | 'in_progress' | 'done'
+        /**
+         * @description Named color of the status in the published workflow. Absent when no color was chosen.
+         * @enum {string}
+         */
+        statusColor?:
+          | 'gray'
+          | 'red'
+          | 'orange'
+          | 'yellow'
+          | 'green'
+          | 'teal'
+          | 'blue'
+          | 'purple'
+          | 'pink'
+          | 'brown'
+        /** @description Name of the status in the workflow that the work item uses. */
+        statusName?: string
+        typeName: string
+      }[]
+      nextCursor?: string
+    }
     /**
      * Format: password
      * @description At least ten characters and at most 256 bytes in UTF-8.
@@ -5057,6 +5118,35 @@ export interface operations {
       404: components['responses']['Error']
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listMyWork: {
+    parameters: {
+      query?: {
+        /** @description Opaque continuation value from the previous page, for the same sort and includeCompleted. */
+        cursor?: string
+        /** @description Include work items whose status has the category done. */
+        includeCompleted?: boolean
+        limit?: number
+        /** @description Orders the work items by project, or by due date with items without a date last. */
+        sort?: 'project' | 'dueDate'
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of assigned work items */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MyWorkPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }
   }

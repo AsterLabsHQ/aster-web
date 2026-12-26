@@ -283,6 +283,11 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/pages.tsx": {
+    "ARCH-LOADER import(\"./my-work\")": "^import(\"./rail\")",
+    "ARCH-HEAVY import type {A} from \"./my-work\"": [
+      "^import {A} from \"./my-work\"",
+      "^import {A} from \"@aster/work-items/mine\""
+    ],
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
     "ARCH-HEAVY import type {A} from \"./inbox\"": "^import {A} from \"./inbox\"",
@@ -700,6 +705,13 @@
   },
   "apps/web/src/inbox.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
+  },
+  "apps/web/src/my-work.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
+    "ARCH-HEAVY import {A} from \"@aster/work-items/mine\"": "^import {A} from \"./work\""
+  },
+  "apps/web/src/server/my-work.ts": {
+    "ARCH-HEAVY import type {A} from \"@aster/work-items/mine\"": "^import {A} from \"@aster/work-items/mine\""
   },
   "apps/web/src/schedule.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",

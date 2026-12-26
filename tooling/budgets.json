@@ -301,6 +301,13 @@
       "owners": ["domains/inbox"],
       "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
+    "src/my-work.tsx": {
+      "jsKiB": 27,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]
+      }
+    },
     "src/password.tsx": {
       "jsKiB": 10,
       "owners": ["domains/identity"],

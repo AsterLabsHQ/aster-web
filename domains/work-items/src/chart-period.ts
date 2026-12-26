@@ -34,7 +34,7 @@ function months(date: CalendarDate, count: number): ChartPeriod {
   return { start, end: addDays(monthsLater(start, count), -1) }
 }
 
-function startOfWeek(date: CalendarDate, weekStartsOn: 0 | 1) {
+export function startOfWeek(date: CalendarDate, weekStartsOn: 0 | 1) {
   return addDays(date, -((dayOfWeek(date) + 7 - weekStartsOn) % 7))
 }
 
