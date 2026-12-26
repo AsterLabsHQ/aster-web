@@ -34,6 +34,7 @@ export function OrderedEditor<Item extends Entry>({
   items,
   nameOf,
   isFixed,
+  canFocusItem,
   onChange,
   onEmpty,
   renderItem,
@@ -49,6 +50,8 @@ export function OrderedEditor<Item extends Entry>({
   readonly nameOf: (item: Item, number: number) => string
   // Nobody can remove it. Without this, the last entry stays.
   readonly isFixed?: (item: Item) => boolean
+  // Whether `renderItem` has an enabled control that can take the focus.
+  readonly canFocusItem?: (item: Item) => boolean
   readonly onChange: (items: readonly Item[]) => void
   // The last entry went, so the focus needs another place.
   readonly onEmpty?: () => void
@@ -96,7 +99,10 @@ export function OrderedEditor<Item extends Entry>({
             {renderItem({
               item,
               name,
-              focusRequest: focus?.id === id ? focus : undefined,
+              focusRequest:
+                focus?.id === id && canFocusItem?.(item) !== false
+                  ? focus
+                  : undefined,
               onChange: (next) => {
                 onChange(items.map((one) => (one.id === id ? next : one)))
               },
@@ -109,6 +115,11 @@ export function OrderedEditor<Item extends Entry>({
               label={t('optionRemove', { name })}
               disabled={disabled || stays(item)}
               keepsFocus
+              focusRequest={
+                focus?.id === id && canFocusItem?.(item) === false
+                  ? focus
+                  : undefined
+              }
               onClick={() => {
                 remove(id)
               }}

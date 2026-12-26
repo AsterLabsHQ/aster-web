@@ -3,13 +3,15 @@ import {
   ActionList,
   Button,
   EmptyState,
-  MenuItem,
   SearchField,
   ViewFilters,
+  useOpening,
+  type ActionRow,
   type FormDialogProps,
+  type ReturnFocus,
 } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { changesOf } from './changes'
 import type { SectionProps } from './section-props'
 import { useRemoval, type Removal } from './use-removal'
@@ -19,6 +21,8 @@ type Part = { readonly id: string; readonly name: string }
 // What a dialog needs to change one part, or to make a new one.
 export type PartDialogProps<Item> = {
   readonly item: Item | undefined
+  // Somebody else removed it while the dialog was open.
+  readonly gone: boolean
   // The project uses it already, so some of it stays.
   readonly published: boolean
   readonly onClose: () => void
@@ -30,10 +34,6 @@ type Inside = {
   // The name of the button, which stays when the row opens.
   readonly label: string
   readonly content: ReactNode
-}
-
-type Opened<Item> = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
-  readonly item: Item | undefined
 }
 
 // The parts of the definition of one sort, such as its fields. It adds, changes and removes
@@ -70,8 +70,10 @@ export function PartList<Item extends Part>({
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<Opened<Item>>()
+  const { start, now: dialog } = useOpening<Item | undefined>()
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const shown = dialog?.value
+  const current = items.find(({ id }) => id === shown?.id)
   const changes = changesOf(published, items)
   const part = query.trim().toLocaleLowerCase()
   const found = items.filter(({ name }) =>
@@ -85,16 +87,20 @@ export function PartList<Item extends Part>({
       return next
     })
   }
-  function rowOf(item: Item) {
+  function rowOf(item: Item): ActionRow {
     const { id, name } = item
     const { icon, kind, detail } = lookOf(item)
     const change = changes.get(id)
     const inside = insideOf?.(item)
     const open = opened.has(id)
-    function edit() {
-      setDialog({ open: true, item })
-    }
-    return {
+    const remove = {
+      label: t('panelRemoveItem'),
+      tone: 'destructive',
+      onSelect: (button: ReturnFocus) => {
+        ask(item, button)
+      },
+    } as const
+    const row = {
       id,
       name,
       icon,
@@ -103,38 +109,39 @@ export function PartList<Item extends Part>({
           ? kind
           : t(change === 'added' ? 'fieldAdded' : 'fieldUpdated', { kind }),
       detail,
-      ...(inside
-        ? {
-            actionLabel: open ? inside.hide : inside.show,
-            actionAriaLabel: inside.label,
-            actionExpanded: open,
-            onAction: () => {
-              toggle(id)
-            },
-            panel: open && inside.content,
-          }
-        : {
-            actionLabel: t('fieldChange'),
-            actionAriaLabel: t('fieldEdit', { name }),
-            onAction: edit,
-          }),
-      menu: {
-        label: t('fieldMore', { name }),
-        items: (
-          <>
-            {inside && <MenuItem onSelect={edit}>{t('fieldChange')}</MenuItem>}
-            <MenuItem
-              tone="destructive"
-              onSelect={() => {
-                ask(item)
-              }}
-            >
-              {t('panelRemoveItem')}
-            </MenuItem>
-          </>
-        ),
-      },
     }
+    return inside
+      ? {
+          ...row,
+          actionLabel: open ? inside.hide : inside.show,
+          actionAriaLabel: inside.label,
+          actionExpanded: open,
+          onAction: () => {
+            toggle(id)
+          },
+          panel: open && inside.content,
+          menu: {
+            label: t('fieldMore', { name }),
+            items: [
+              {
+                label: t('fieldChange'),
+                onSelect: (button) => {
+                  start(item, button)
+                },
+              },
+              remove,
+            ],
+          },
+        }
+      : {
+          ...row,
+          actionLabel: t('fieldChange'),
+          actionAriaLabel: t('fieldEdit', { name }),
+          onAction: ({ currentTarget }) => {
+            start(item, { current: currentTarget })
+          },
+          menu: { label: t('fieldMore', { name }), items: [remove] },
+        }
   }
   return (
     <>
@@ -150,11 +157,7 @@ export function PartList<Item extends Part>({
           icon="Plus"
           variant="secondary"
           onClick={({ currentTarget }) => {
-            setDialog({
-              open: true,
-              item: undefined,
-              returnFocus: { current: currentTarget },
-            })
+            start(undefined, { current: currentTarget })
           }}
         >
           {addLabel}
@@ -171,20 +174,20 @@ export function PartList<Item extends Part>({
           />
         }
       />
-      {dialog &&
-        renderDialog({
-          item: dialog.item,
-          published: published.some(({ id }) => id === dialog.item?.id),
-          open: dialog.open,
-          returnFocus: dialog.returnFocus,
-          onClose: () => {
-            setDialog({ ...dialog, open: false })
-          },
-          // The next opening starts anew.
-          onClosed: () => {
-            setDialog(undefined)
-          },
-        })}
+      {dialog && (
+        <Fragment key={dialog.number}>
+          {renderDialog({
+            // Its last look stays while somebody still reads the dialog.
+            item: current ?? shown,
+            gone: shown !== undefined && current === undefined,
+            published: published.some(({ id }) => id === shown?.id),
+            open: dialog.open,
+            returnFocus: dialog.returnFocus,
+            onClose: dialog.onClose,
+            onClosed: dialog.onClosed,
+          })}
+        </Fragment>
+      )}
       {asking}
     </>
   )

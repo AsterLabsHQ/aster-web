@@ -1,6 +1,26 @@
+import type { EntryIconKey } from '@aster/ui'
 import type { Definition, Entry, ItemType } from '../api'
 
 export type Entries = readonly Entry[]
+
+export function entryOf(
+  values: {
+    readonly name: string
+    readonly typeId: string
+    readonly icon: EntryIconKey
+    readonly hidden: boolean
+  },
+  before: Entry | undefined,
+  newId: () => string,
+): Entry {
+  return {
+    ...(before ?? { id: newId() }),
+    name: values.name.trim(),
+    typeId: values.typeId,
+    icon: values.icon,
+    hidden: values.hidden,
+  }
+}
 
 // Adds the entry at the end, or takes the place of the one with its id.
 export function putEntry(entries: Entries, entry: Entry): Entries {

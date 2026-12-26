@@ -132,6 +132,13 @@ export type FlowNode = {
   // The project keeps everything but its name in one place for several nodes.
   readonly resourceId?: string
   readonly returnToNodeIds?: readonly string[]
+  readonly assigneeDefaults?: object
+  readonly baseDurationWorkdays?: number
+  readonly defaultScheduleMode?: string
+  readonly requireActualWorkTime?: boolean
+  readonly trackUnscheduled?: boolean
+  readonly planDeliverables?: object
+  readonly conclusion?: object
 }
 
 // The way from one node to the next. Without a condition, an item always takes it.
@@ -151,6 +158,15 @@ export type NodeFlow = {
   readonly completedStatusId: string
   readonly nodes: readonly FlowNode[]
   readonly edges: readonly FlowEdge[]
+  readonly activityDependencies?: readonly {
+    readonly targetNodeId: string
+    readonly predecessorNodeId: string
+  }[]
+  readonly scheduleRules?: readonly {
+    readonly sourceNodeId: string
+    readonly targetNodeId: string
+  }[]
+  readonly crossProjectDateRulePresets?: readonly { readonly nodeId: string }[]
 }
 
 export type Workflow = {
@@ -173,6 +189,7 @@ export type FormTab = {
   readonly id: string
   readonly name: string
   readonly groups: readonly FormGroup[]
+  readonly relatedViews?: readonly object[]
 }
 // Another field asks for this one when it has the value: a yes or no, or an option.
 export type Condition = {
@@ -184,6 +201,7 @@ export type FormField = {
   readonly required?: boolean
   readonly requiredWhen?: Condition
 }
+export type FormContext = 'create' | 'detail' | 'transition'
 export type Form = {
   readonly id: string
   readonly key: string
@@ -191,7 +209,7 @@ export type Form = {
   readonly typeId: string
   // `detail` is the form of the page of an item, `create` that of a new one, and
   // `transition` one for a step of a workflow.
-  readonly context: string
+  readonly context: FormContext
   // A new item needs somebody for each of them.
   readonly requiredRoleIds?: readonly string[]
   readonly fields: readonly FormField[]
@@ -206,6 +224,8 @@ export type Relation = {
   readonly reverseName: string
   readonly sourceTypeId: string
   readonly targetTypeId: string
+  readonly targetFieldId?: string
+  readonly targetOptionId?: string
   // How many items of the other type one item can have. Without it, any number.
   readonly sourceMax?: number
   readonly targetMax?: number
@@ -224,8 +244,9 @@ export type Definition = {
   readonly workflows: readonly Workflow[]
 }
 
-// A change that also works for a newer definition than the person saw.
-export type Edit = (definition: Definition) => Definition
+// A change that also works for a newer definition than the person saw. `undefined` when
+// what the person edited is no longer there.
+export type Edit = (definition: Definition) => Definition | undefined
 
 export type Draft = {
   // 0: nobody has changed anything yet.

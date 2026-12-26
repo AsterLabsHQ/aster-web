@@ -4,9 +4,8 @@ import { useState } from 'react'
 import type { Field, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { kindOf } from '../fields/kinds'
-import { deciders } from '../forms/asked'
+import { deciders, firstAsked, hasNeedChoice } from '../forms/asked'
 import { AskedRow } from '../forms/asked-row'
-import { allNeeds } from '../forms/needs'
 import { OrderedEditor } from '../ordered-editor'
 import {
   askedIn,
@@ -71,6 +70,14 @@ export function PageLines({
       items={lines}
       nameOf={nameOf}
       isFixed={hasViews}
+      canFocusItem={(line) =>
+        line.kind !== 'field' ||
+        hasNeedChoice(
+          type,
+          fields.find((one) => one.id === line.asked.id),
+          line.asked.id,
+        )
+      }
       onChange={onChange}
       onEmpty={() => {
         setFocus({})
@@ -124,10 +131,7 @@ export function PageLines({
         focusRequest={focus}
         onValueChange={(choice) => {
           if (choice)
-            onChange([
-              ...lines,
-              fieldLine({ id: choice.id, need: allNeeds[0] }),
-            ])
+            onChange([...lines, fieldLine(firstAsked(type, choice.id))])
         }}
       />
     </OrderedEditor>

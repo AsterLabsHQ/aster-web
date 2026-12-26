@@ -1,6 +1,18 @@
 import type { Definition, Field, FlowEdge, FlowNode, NodeFlow } from '../api'
-import { earlier, later, stuckIn, putNode, wayFrom, wayTo } from './graph'
-import { lostWay } from './ways'
+import {
+  earlier,
+  insertAfter,
+  insertBeside,
+  isOwned,
+  isWhole,
+  later,
+  mostEdges,
+  putNode,
+  stuckIn,
+  wayFrom,
+  wayTo,
+} from './graph'
+import { decidersOf, lostWay } from './ways'
 
 // Where the owners of a node come from.
 export const allOwners = ['roles', 'scope', 'people'] as const
@@ -21,7 +33,7 @@ export type NodeValues = {
   readonly ways: readonly FlowEdge[]
 }
 
-const ownersOf = ({ assigneeMode }: FlowNode): Owners => {
+export const nodeOwners = ({ assigneeMode }: FlowNode): Owners => {
   switch (assigneeMode ?? '') {
     case 'direct':
       return 'people'
@@ -33,15 +45,22 @@ const ownersOf = ({ assigneeMode }: FlowNode): Owners => {
   }
 }
 
+type Roles = readonly { readonly id: string }[]
+
+const knownIn = (all: Roles, ids: readonly string[]) =>
+  ids.filter((id) => all.some((one) => one.id === id))
+
 export function valuesOf(
   flow: NodeFlow,
   node: FlowNode | undefined,
+  roles: Roles,
 ): NodeValues {
   return {
     name: node?.name ?? '',
     // Nobody has to make a role before the first node.
-    owners: node ? ownersOf(node) : 'people',
-    roleIds: node?.roleIds ?? [],
+    owners: node ? nodeOwners(node) : 'people',
+    // A role that is gone has to be chosen again.
+    roleIds: knownIn(roles, node?.roleIds ?? []),
     all: node?.completion === 'all',
     milestone: node?.milestone === true,
     beforeIds: node ? wayTo(flow.edges, node.id).map(({ from }) => from) : [],
@@ -50,27 +69,12 @@ export function valuesOf(
   }
 }
 
-// Nobody owns such a node, or the project says it for several nodes at once.
-export const isOwned = (node: FlowNode | undefined) =>
-  node?.completion !== 'automatic' && node?.resourceId === undefined
-
-// What the server keeps for a node beside what the form knows.
-type Kept = FlowNode & {
-  readonly assigneeDefaults?: object
-  readonly baseDurationWorkdays?: number
-  readonly defaultScheduleMode?: string
-  readonly requireActualWorkTime?: boolean
-  readonly trackUnscheduled?: boolean
-  readonly planDeliverables?: object
-  readonly conclusion?: object
-}
-
 // A milestone is a day. Work that belongs to the node would have no place in it.
-export const canBeMilestone = (node: Kept | undefined) =>
+export const canBeMilestone = (node: FlowNode | undefined) =>
   node?.planDeliverables === undefined
 
 // How the owners of a review come to a conclusion depends on how many of them there are.
-export const hasConclusion = (node: Kept | undefined) =>
+export const hasConclusion = (node: FlowNode | undefined) =>
   node?.conclusion !== undefined
 
 function daysOf({
@@ -79,14 +83,14 @@ function daysOf({
   requireActualWorkTime: _time,
   trackUnscheduled: _track,
   ...node
-}: Kept): Kept {
+}: FlowNode): FlowNode {
   return node
 }
 
 function ownedBy(
   { owners, roleIds, all, milestone }: NodeValues,
-  before: Kept,
-): Kept {
+  before: FlowNode,
+): FlowNode {
   const {
     assigneeMode: _assigneeMode,
     assigneeDefaults,
@@ -94,7 +98,7 @@ function ownedBy(
     ...rest
   } = milestone ? daysOf(before) : before
   const same =
-    owners === ownersOf(before) &&
+    owners === nodeOwners(before) &&
     (before.roleIds ?? []).every((id) => roleIds.includes(id))
   return {
     ...rest,
@@ -116,7 +120,7 @@ export function nodeOf(
   before: FlowNode | undefined,
   newId: () => string,
 ): FlowNode {
-  const { returnToNodeIds: _returns, ...node }: Kept = {
+  const { returnToNodeIds: _returns, ...node }: FlowNode = {
     ...(before ?? { id: newId() }),
     name: values.name.trim(),
   }
@@ -141,37 +145,122 @@ export function placesOf(
   }
 }
 
+// The node that somebody changes, or the place where a new one goes.
+export type NodeTarget =
+  | { readonly node: FlowNode }
+  | { readonly side: 'after' | 'beside'; readonly of: FlowNode }
+
+// The ways on, each with the rule that somebody chose. One that somebody else made in the
+// meantime keeps its own.
+export const waysOn = (flow: NodeFlow, id: string, { ways }: NodeValues) =>
+  wayFrom(flow.edges, id).map(
+    (edge) => ways.find(({ to }) => to === edge.to) ?? edge,
+  )
+
+function changed(
+  flow: NodeFlow,
+  target: NodeTarget,
+  values: NodeValues,
+  newId: () => string,
+): NodeFlow {
+  if ('of' in target) {
+    const insert = target.side === 'after' ? insertAfter : insertBeside
+    return insert(flow, target.of.id, nodeOf(values, undefined, newId))
+  }
+  const { id } = target.node
+  return putNode(
+    flow,
+    nodeOf(
+      values,
+      flow.nodes.find((one) => one.id === id),
+      newId,
+    ),
+    id === flow.startNodeId ? [] : values.beforeIds,
+    waysOn(flow, id, values),
+  )
+}
+
 export type NodeProblem =
-  | { readonly kind: 'roles' | 'before' }
+  | {
+      readonly kind:
+        'roles' | 'before' | 'beforeGone' | 'broken' | 'edges' | 'gone'
+    }
+  | { readonly kind: 'placeGone'; readonly name: string }
   // An item could not leave this node any more.
   | { readonly kind: 'stuck'; readonly name: string }
   // What decides about the way to this node is gone.
   | { readonly kind: 'lost'; readonly nodeId: string }
 
+// What the newest definition says about the choices in the form.
+export type NodeChoices = {
+  // Those that can decide about a way.
+  readonly fields: readonly Field[]
+  readonly roles: Roles
+}
+
+// Nobody can own a node through a role that is gone.
+const known = (values: NodeValues, { roles }: NodeChoices): NodeValues => ({
+  ...values,
+  roleIds: knownIn(roles, values.roleIds),
+})
+
 export function problemOf(
   flow: NodeFlow,
-  node: FlowNode | undefined,
-  values: NodeValues,
-  // Those that can decide about a way.
-  fields: readonly Field[],
+  target: NodeTarget,
+  entered: NodeValues,
+  choices: NodeChoices,
 ): NodeProblem | undefined {
+  const values = known(entered, choices)
+  const isNew = 'of' in target
+  const { id, name } = isNew ? target.of : target.node
+  const node = flow.nodes.find((one) => one.id === id)
+  if (!node) return isNew ? { kind: 'placeGone', name } : { kind: 'gone' }
   if (
-    isOwned(node) &&
+    (isNew || isOwned(node)) &&
     values.owners !== 'people' &&
     values.roleIds.length === 0
   )
     return { kind: 'roles' }
-  if (!node) return undefined
-  if (node.id !== flow.startNodeId && values.beforeIds.length === 0)
-    return { kind: 'before' }
-  const lost = lostWay(values.ways, fields)
+  if (!isNew && id !== flow.startNodeId) {
+    if (values.beforeIds.length === 0) return { kind: 'before' }
+    const places = placesOf(flow, id, values.beforeIds).before
+    if (knownIn(places, values.beforeIds).length < values.beforeIds.length)
+      return { kind: 'beforeGone' }
+  }
+  const lost = isNew
+    ? undefined
+    : lostWay(waysOn(flow, id, values), choices.fields)
   if (lost) return { kind: 'lost', nodeId: lost.to }
-  const next = putNode(flow, node, values.beforeIds, values.ways)
+  // No node has an empty id.
+  const next = changed(flow, target, values, () => '')
+  if (!isWhole(next)) return { kind: 'broken' }
+  if (next.edges.length > mostEdges) return { kind: 'edges' }
   const stuck = stuckIn(next)
   // Whoever did not make it cannot be asked to change it here.
   return stuck && !stuckIn(flow)
     ? { kind: 'stuck', name: stuck.name }
     : undefined
+}
+
+// Puts what somebody entered into the newest nodes. `undefined`: it no longer fits there.
+export function putValues(
+  definition: Definition,
+  workflowId: string,
+  target: NodeTarget,
+  values: NodeValues,
+  newId: () => string,
+): Definition | undefined {
+  const flow = definition.workflows.find(
+    ({ id }) => id === workflowId,
+  )?.nodeFlow
+  const choices = {
+    fields: decidersOf(definition, workflowId),
+    roles: definition.roles,
+  }
+  if (!flow || problemOf(flow, target, values, choices)) return undefined
+  return withFlow(definition, workflowId, () =>
+    changed(flow, target, known(values, choices), newId),
+  )
 }
 
 // Changes the nodes of one workflow in the newest definition.

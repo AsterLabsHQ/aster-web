@@ -104,7 +104,7 @@ it('starts a workflow with free moves and gives it to types', () => {
       { from: 'closed', to: 'open' },
     ],
   })
-  const next = putWorkflow(definition, made, new Set(['story', 'task']))
+  const next = putWorkflow(definition, made, ['story', 'task'])
   expect(typesWith(next, 'new').map(({ id }) => id)).toEqual(['story', 'task'])
   // Whoever had one keeps it for new items.
   expect(next.types.map((one) => one.defaultWorkflowId)).toEqual([
@@ -203,8 +203,8 @@ it('starts a workflow of nodes with one that anybody can own', () => {
   }
   const next = putWorkflow(
     { ...definition, workflows: [newer] },
-    { ...made, name: 'Phases' },
-    new Set(),
+    workflowOf({ ...values, name: 'Phases' }, newer, ids.newId, 'Start'),
+    [],
   )
   expect(next.workflows).toEqual([{ ...newer, name: 'Phases' }])
 })

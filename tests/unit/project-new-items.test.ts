@@ -188,7 +188,9 @@ it('finds a condition that nobody can meet any more', () => {
   expect(
     broken([
       { id: 'size', need: 'optional' },
+      { id: 'urgent', need: 'condition', condition: gone },
+      // Every item needs this one, whatever the condition says.
       { id: 'goal', need: 'condition', condition: gone },
     ]),
-  ).toEqual(['goal'])
+  ).toEqual(['urgent'])
 })

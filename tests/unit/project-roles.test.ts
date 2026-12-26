@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import type { Definition, Role } from '../../domains/project-settings/src/api'
+import type {
+  Definition,
+  Form,
+  Role,
+} from '../../domains/project-settings/src/api'
 import {
   dropRole,
   putRole,
@@ -24,7 +28,7 @@ const type = (id: string, roleIds: string[]) => ({
   roleIds,
   workflowIds: [],
 })
-const form = (typeId: string, requiredRoleIds?: string[]) => ({
+const form = (typeId: string, requiredRoleIds?: string[]): Form => ({
   id: typeId + '-new',
   key: typeId + '-new',
   name: typeId,
@@ -48,9 +52,7 @@ it('changes nothing when somebody only opens and saves a role', () => {
     const values = valuesOf(definition, role)
     const next = roleOf(values, role, newId)
     expect(next).toEqual(role)
-    expect(putRole(definition, next, new Set(values.typeIds))).toEqual(
-      definition,
-    )
+    expect(putRole(definition, next, values.typeIds)).toEqual(definition)
   }
 })
 
@@ -62,7 +64,7 @@ it('adds a role for the types that somebody chose', () => {
     key: 'role_abcdefgh',
     name: 'Reviewer',
   })
-  const next = putRole(definition, role, new Set(values.typeIds))
+  const next = putRole(definition, role, values.typeIds)
   expect(next.roles.at(-1)).toBe(role)
   expect(typesWith(next, role.id).map(({ id }) => id)).toEqual(['bug'])
   expect(next.types[0]).toBe(definition.types[0])
@@ -70,7 +72,7 @@ it('adds a role for the types that somebody chose', () => {
 })
 
 it('takes a role away from a type and from what a new item needs', () => {
-  const next = putRole(definition, owner, new Set(['bug']))
+  const next = putRole(definition, owner, ['bug'])
   expect(next.types.map(({ roleIds }) => roleIds)).toEqual([
     ['tester'],
     ['owner'],

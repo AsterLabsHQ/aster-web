@@ -46,7 +46,7 @@ export function AskedRow({
                 label: t(needText(one)),
               }))}
               value={always ? needOf(true) : need}
-              focusRequest={focusRequest}
+              focusRequest={always ? undefined : focusRequest}
               onValueChange={(value) => {
                 const next = allNeeds.find((one) => one === value)
                 if (next)
@@ -61,7 +61,7 @@ export function AskedRow({
           </div>
         )}
       </div>
-      {need === 'condition' && (
+      {!always && need === 'condition' && (
         <ConditionEditor
           name={name}
           condition={condition}

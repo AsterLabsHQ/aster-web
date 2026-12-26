@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Description, Input, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, Relation } from '../api'
+import type { Definition, Relation } from '../api'
 import { longestName, nameProblem } from '../limits'
+import { editOf } from '../edit-of'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
@@ -33,10 +34,12 @@ export function RelationDialog({
     types
       .filter(({ id, disabled }) => disabled !== true || id === typeId)
       .map(({ id, name }) => ({ value: id, label: name }))
-  function commit(): Edit {
-    const next = relationOf(values, relation, newId)
-    return (now) => putRelation(now, next)
-  }
+  const commit = () =>
+    editOf(
+      relation,
+      (now: Definition) => now.relations,
+      (now, before) => putRelation(now, relationOf(values, before, newId)),
+    )
   return (
     <PartDialog
       dialog={dialog}
@@ -44,7 +47,9 @@ export function RelationDialog({
       nameLabel={t('relationName')}
       values={values}
       onChange={setValues}
-      invalid={!isComplete(values)}
+      invalid={
+        !isComplete(values) || source === undefined || target === undefined
+      }
       commit={commit}
       save={save}
     >
@@ -54,10 +59,10 @@ export function RelationDialog({
             label={t('relationFrom')}
             placeholder={t('relationTypeNone')}
             options={choicesFor(sourceTypeId)}
-            value={sourceTypeId}
+            value={source === undefined ? '' : sourceTypeId}
             disabled={pending}
             error={
-              tried && sourceTypeId === ''
+              tried && source === undefined
                 ? t('relationTypeMissing')
                 : undefined
             }
@@ -69,10 +74,10 @@ export function RelationDialog({
             label={t('relationTo')}
             placeholder={t('relationTypeNone')}
             options={choicesFor(targetTypeId)}
-            value={targetTypeId}
+            value={target === undefined ? '' : targetTypeId}
             disabled={pending}
             error={
-              tried && targetTypeId === ''
+              tried && target === undefined
                 ? t('relationTypeMissing')
                 : undefined
             }

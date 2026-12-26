@@ -1,7 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, Role } from '../api'
+import type { Definition, Role } from '../api'
+import { editOf } from '../edit-of'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
@@ -23,10 +24,13 @@ export function RoleDialog({
   const t = useMessages()
   const { item: role } = dialog
   const [values, setValues] = useState(() => valuesOf(definition, role))
-  function commit(): Edit {
-    const next = roleOf(values, role, newId)
-    return (now) => putRole(now, next, new Set(values.typeIds))
-  }
+  const commit = () =>
+    editOf(
+      role,
+      (now: Definition) => now.roles,
+      (now, before) =>
+        putRole(now, roleOf(values, before, newId), values.typeIds),
+    )
   return (
     <PartDialog
       dialog={dialog}

@@ -8,16 +8,25 @@ import {
   Menu,
   MenuItem,
   NodeCard,
+  useOpening,
   type MenuProps,
 } from '@aster/ui'
 import { useRef, useState } from 'react'
-import type { Definition, FlowNode, Workflow } from '../api'
+import type { Definition, Workflow } from '../api'
 import type { SectionProps } from '../section-props'
 import { useRemoval } from '../use-removal'
-import { NodeDialog, type Place } from './dialog'
-import { isOwned, withFlow } from './form'
-import { canDrop, dropNode, isWhole, mostNodes, wayFrom } from './graph'
+import { NodeDialog } from './dialog'
+import { nodeOwners, withFlow, type NodeTarget } from './form'
+import {
+  canDrop,
+  dropNode,
+  isOwned,
+  isWhole,
+  mostNodes,
+  wayFrom,
+} from './graph'
 import { cardStateOf, listIn, markOf, wayText } from './texts'
+import { decidersOf } from './ways'
 
 type Text = { readonly id: string; readonly text: string }
 
@@ -53,21 +62,23 @@ export function NodesPanel({
   const menu = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   // A new node is the selected one as soon as it is there.
   const [chosen, setChosen] = useState<readonly string[]>([])
-  const [dialog, setDialog] = useState<{
-    readonly item: FlowNode | undefined
-    readonly place: Place | undefined
-    readonly open: boolean
-  }>()
+  const { start, now: dialog } = useOpening<NodeTarget>()
   const { ask, dialog: asking } = useRemoval(
     {
       drop: (now, id) => withFlow(now, workflowId, (one) => dropNode(one, id)),
       detail: t('flowRemoveDetail'),
-      refused: t('fieldStillUsed'),
+      refused: t('nodeStillUsed'),
     },
     save,
   )
   const nodeOf = (id: string | undefined) =>
     flow?.nodes.find((one) => one.id === id)
+  // The dialog shows a node as it is now. The last look of one that is gone stays.
+  function latest(target: NodeTarget): NodeTarget {
+    return 'of' in target
+      ? { ...target, of: nodeOf(target.of.id) ?? target.of }
+      : { node: nodeOf(target.node.id) ?? target.node }
+  }
   const node =
     nodeOf(chosen.findLast((id) => nodeOf(id))) ?? nodeOf(flow?.startNodeId)
   if (!flow || !node || !isWhole(flow))
@@ -82,16 +93,22 @@ export function NodesPanel({
     ids && ids.length > 0
       ? list.format(ids.map((id) => nodeOf(id)?.name ?? id))
       : undefined
-  const roles = definition.roles.filter(
-    ({ id }) => node.roleIds?.includes(id) === true,
-  )
+  const owners =
+    nodeOwners(node) === 'people'
+      ? []
+      : (node.roleIds ?? []).map(
+          (id) =>
+            definition.roles.find((role) => role.id === id)?.name ??
+            t('accessRoleGone'),
+        )
+  const deciders = decidersOf(definition, workflowId)
   const next = wayFrom(flow.edges, node.id).map((edge) => ({
     id: edge.to,
-    text: wayText(t, edge, nodeOf(edge.to)?.name ?? edge.to, definition.fields),
+    text: wayText(t, edge, nodeOf(edge.to)?.name ?? edge.to, deciders),
   }))
   const full = flow.nodes.length >= mostNodes
-  function add(side: Place['side']) {
-    if (node) setDialog({ item: undefined, place: { side, node }, open: true })
+  function add(side: 'after' | 'beside') {
+    if (node) start({ side, of: node }, menu)
   }
   return (
     <>
@@ -112,8 +129,8 @@ export function NodesPanel({
           note={node.id === flow.startNodeId ? t('flowStart') : undefined}
           action={{
             label: t('fieldChange'),
-            onSelect: () => {
-              setDialog({ item: node, place: undefined, open: true })
+            onSelect: ({ currentTarget }) => {
+              start({ node }, { current: currentTarget })
             },
           }}
           menu={
@@ -147,7 +164,7 @@ export function NodesPanel({
                 tone="destructive"
                 disabled={!canDrop(flow, node.id)}
                 onSelect={() => {
-                  ask(node)
+                  ask(node, menu)
                 }}
               >
                 {t('panelRemoveItem')}
@@ -158,9 +175,7 @@ export function NodesPanel({
           <FieldList>
             {isOwned(node) && (
               <Field label={t('flowOwners')} emptyText={t('flowOwnersPeople')}>
-                {roles.length > 0
-                  ? list.format(roles.map((role) => role.name))
-                  : undefined}
+                {owners.length > 0 ? list.format(owners) : undefined}
               </Field>
             )}
             <Field label={t('flowNext')} emptyText={t('flowNextNone')}>
@@ -174,20 +189,17 @@ export function NodesPanel({
       </NodeFlow>
       {dialog && (
         <NodeDialog
+          key={dialog.number}
           dialog={{
-            item: dialog.item,
+            // The form itself says when the node is gone.
+            gone: false,
             published: false,
             open: dialog.open,
-            // The item of the menu is gone. The button keeps its own focus.
-            returnFocus: dialog.item ? undefined : menu,
-            onClose: () => {
-              setDialog({ ...dialog, open: false })
-            },
-            onClosed: () => {
-              setDialog(undefined)
-            },
+            returnFocus: dialog.returnFocus,
+            onClose: dialog.onClose,
+            onClosed: dialog.onClosed,
           }}
-          place={dialog.place}
+          target={latest(dialog.value)}
           workflowId={workflowId}
           flow={flow}
           definition={definition}

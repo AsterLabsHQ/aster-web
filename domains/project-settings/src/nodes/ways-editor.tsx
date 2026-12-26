@@ -42,6 +42,7 @@ function Way({
           name={name}
           condition={way.condition}
           fields={fields}
+          fieldLabel={t('flowField', { name })}
           answerLabel={t('flowAnswer', { name })}
           answersOf={(field) => answersOf(field, flags)}
           disabled={disabled}

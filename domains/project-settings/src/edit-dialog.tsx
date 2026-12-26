@@ -15,7 +15,7 @@ export type EditForm = {
 // The form of one change to the draft. It saves, says what the server refuses, and keeps
 // what the person entered.
 export function EditDialog({
-  dialog: { open, returnFocus, onClose, onClosed },
+  dialog: { open, gone, returnFocus, onClose, onClosed },
   title,
   values,
   invalid = false,
@@ -43,7 +43,11 @@ export function EditDialog({
   const [tried, setTried] = useState(false)
   const [pending, setPending] = useState(false)
   // It is about these values, so it goes with the next change.
-  const [refused, setRefused] = useState<{ values: object; reason: Refusal }>()
+  const [refused, setRefused] = useState<{
+    values: object
+    reason: Refusal | 'missing'
+  }>()
+  const whole = gone ? t('partGone') : problem
   async function send() {
     setPending(true)
     setRefused(undefined)
@@ -67,11 +71,13 @@ export function EditDialog({
         refused?.values === values
           ? refusalText(t, refused.reason)
           : tried
-            ? problem
+            ? whole
             : undefined
       }
       onSubmit={() => {
         setTried(true)
+        setRefused(undefined)
+        if (gone) return
         onTry?.()
         if (!invalid && problem === undefined) void send()
       }}

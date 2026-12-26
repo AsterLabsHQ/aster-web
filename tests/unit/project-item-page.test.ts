@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type {
   Definition,
   Field,
+  Form,
   ItemType,
 } from '../../domains/project-settings/src/api'
 import {
@@ -46,7 +47,13 @@ const money = {
   fieldIds: ['cost', 'sum'],
   look: 'bold',
 }
-const page = {
+const plan = {
+  id: 'plan',
+  name: 'Plan',
+  look: 'wide',
+  groups: [money, { id: 'b', name: 'Why', fieldIds: ['goal'] }],
+}
+const page: Form = {
   id: 'page',
   key: 'page',
   name: 'Page',
@@ -58,15 +65,7 @@ const page = {
     { fieldId: 'sum' },
   ],
   detailLayout: {
-    tabs: [
-      views,
-      {
-        id: 'plan',
-        name: 'Plan',
-        look: 'wide',
-        groups: [money, { id: 'b', name: 'Why', fieldIds: ['goal'] }],
-      },
-    ],
+    tabs: [views, plan],
   },
 }
 const definition: Definition = {

@@ -60,7 +60,7 @@ export function WorkflowsSection({
       removal={{
         drop: dropWorkflow,
         detail: t('workflowRemoveDetail'),
-        refused: t('fieldStillUsed'),
+        refused: t('workflowStillUsed'),
       }}
       save={save}
       renderDialog={(dialog) => (

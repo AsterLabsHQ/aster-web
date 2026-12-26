@@ -2,15 +2,9 @@ import { useMessages } from '@aster/i18n/project-settings'
 import { Input, Select } from '@aster/ui'
 import type { Status } from '../api'
 import { OrderedEditor, type EntryControls } from '../ordered-editor'
-import { allStages, stageOf, stageText } from './kinds'
+import { allStages, stageOf, stageText, statusNameAt } from './kinds'
 
 const mostStatuses = 50
-
-export function useStatusName() {
-  const t = useMessages()
-  return ({ name }: Status, number: number) =>
-    name.trim() || t('statusNumber', { number })
-}
 
 // The statuses of a workflow, in the order in which people see them. Items keep the id of a
 // status, so a new name reaches all of them.
@@ -28,7 +22,6 @@ export function StatusesEditor({
   readonly onChange: (statuses: readonly Status[]) => void
 }) {
   const t = useMessages()
-  const nameOf = useStatusName()
   return (
     <OrderedEditor
       label={t('statuses')}
@@ -42,7 +35,7 @@ export function StatusesEditor({
       error={error}
       disabled={disabled}
       items={statuses}
-      nameOf={nameOf}
+      nameOf={(status, number) => statusNameAt(t, status, number)}
       onChange={onChange}
       renderItem={(controls) => (
         <StatusRow controls={controls} disabled={disabled} />

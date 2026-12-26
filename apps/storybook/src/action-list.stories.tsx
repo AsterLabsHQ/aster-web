@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/stories'
-import { ActionList, Button, MenuItem, Stack, type ActionRow } from '@aster/ui'
+import { ActionList, Button, Stack, type ActionRow } from '@aster/ui'
 import { FolderKanban, Layers } from '@aster/ui/icons'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
@@ -173,16 +173,15 @@ function MenuAndBodyDemo() {
     },
     menu: {
       label: t('actionListActionsOf', { name: item.name }),
-      items: (
-        <MenuItem
-          tone="destructive"
-          onSelect={() => {
+      items: [
+        {
+          label: t('actionListRemove'),
+          tone: 'destructive',
+          onSelect: () => {
             setItems((prev) => prev.filter((one) => one.id !== item.id))
-          }}
-        >
-          {t('actionListRemove')}
-        </MenuItem>
-      ),
+          },
+        },
+      ],
     },
   }))
   return (
