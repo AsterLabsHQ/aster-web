@@ -115,9 +115,9 @@ export function useViewTools(
   const draft = edit?.draft ?? openView(type, base)
   const dirty = base !== undefined && changedView(type, base, draft)
   const conflict = failure === 'stale' || base?.revision !== current?.revision
-  const fixed = base?.scope === 'fixed'
   const canStoreGroup = canSaveGrouping(type, draft)
   const groupHint = canStoreGroup ? undefined : t('savedGroupUnsupported')
+  const editable = base?.scope !== 'fixed'
   const canSave =
     current !== undefined &&
     base !== undefined &&
@@ -128,7 +128,7 @@ export function useViewTools(
     canStoreGroup && base !== undefined && canCopyView(base, draft)
   const showMenu =
     current !== undefined &&
-    !fixed &&
+    editable &&
     !conflict &&
     (current.canEdit ||
       (current.canDelete && current.lifecycleRevision !== undefined) ||
