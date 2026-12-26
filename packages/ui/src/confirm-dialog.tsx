@@ -15,6 +15,7 @@ export type ConfirmDialogProps = {
   // It is gone, and the focus is back.
   readonly onClosed?: (() => void) | undefined
   readonly pending?: string | undefined
+  readonly blocked?: boolean
   readonly error?: string | undefined
   readonly returnFocus?: RefObject<HTMLElement | null> | undefined
 }
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   onConfirm,
   onClosed,
   pending,
+  blocked = false,
   error,
   returnFocus,
 }: ConfirmDialogProps) {
@@ -45,7 +47,7 @@ export function ConfirmDialog({
     if (open) onOpenChange(false)
   }
   function accept() {
-    if (open) onConfirm()
+    if (open && !blocked && !busy) onConfirm()
   }
   function settle(shown: boolean) {
     if (!shown) onClosed?.()
@@ -75,7 +77,7 @@ export function ConfirmDialog({
             target={confirm}
             variant={tone}
             label={confirmLabel}
-            disabled={busy}
+            disabled={busy || blocked}
             pending={pending}
             onClick={accept}
           />

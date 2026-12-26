@@ -19,7 +19,7 @@ import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
 import { openRecordList, openSavedViews } from './server/record-list'
-import { openRecords } from './server/records'
+import { openEdits } from './server/records'
 import { useFrame, type Project } from './surroundings'
 
 type ListPlace = PlaceAt<typeof moduleAddress> | PlaceAt<typeof viewAddress>
@@ -119,7 +119,7 @@ function useListAddress(place: ListPlace) {
 export function ListRoute({ place }: { place: ListPlace }) {
   const { places, api } = useFrame()
   const [records] = useState(() => ({
-    ...openRecords(api.server),
+    ...openEdits(api.server),
     ...openRecordList(api.server),
     ...openSavedViews(api.server),
   }))

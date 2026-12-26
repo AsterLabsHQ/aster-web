@@ -65,8 +65,8 @@ function FormattedText({
   const t = useMessages()
   const labels = useComposerLabels(true)
   const saved = textOf(item, id)
-  const text = corrections.sentOf(id) ?? saved
-  const draft = corrections.draftOf(id)
+  const text = readOnly === true ? saved : (corrections.sentOf(id) ?? saved)
+  const draft = readOnly === true ? undefined : corrections.draftOf(id)
   function mention(memberId: string) {
     const person = mentions.find((one) => one.id === memberId)
     return person && { name: person.name, agent: person.kind === 'agent' }
@@ -85,7 +85,7 @@ function FormattedText({
               },
             }
       }
-      delivery={corrections.deliveryOf(id)}
+      delivery={readOnly === true ? undefined : corrections.deliveryOf(id)}
       editor={
         draft === undefined ? undefined : (
           <TextEditor

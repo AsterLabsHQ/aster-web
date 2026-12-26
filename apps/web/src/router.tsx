@@ -160,6 +160,7 @@ const pages = member.addChildren([
   page('/s/$spaceId/settings'),
   page('/s/$spaceId/audit'),
   page('/s/$spaceId/p/$projectId'),
+  page('/s/$spaceId/p/$projectId/archive'),
   page('/s/$spaceId/p/$projectId/members'),
   settings,
   moduleList,

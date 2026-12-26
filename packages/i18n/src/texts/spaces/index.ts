@@ -18,6 +18,9 @@ export type Variables = {
   recycleMoved: { name: string }
   recycleMoveFailed: { name: string }
   recycleRestoreOne: { name: string }
+  archiveReturned: { name: string }
+  archiveWhen: { date: string }
+  archiveDeletedWhen: { actor: string; date: string }
   recycleRestored: { name: string }
   recycleRestoreFailed: { name: string }
   recycleDeletedOn: { date: string }

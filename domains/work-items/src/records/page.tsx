@@ -29,7 +29,9 @@ import type { SavedViewsApi } from './view-types'
 import { isCalendar } from '../view-looks'
 
 export type RecordListPageProps = {
-  readonly api: RecordsApi & RecordListApi & SavedViewsApi
+  readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey'> &
+    RecordListApi &
+    SavedViewsApi
   readonly views: ViewSelection
   readonly projectId: string
   readonly type: RecordType

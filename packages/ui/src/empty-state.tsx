@@ -2,6 +2,8 @@ import type { IconName } from '@aster/ui/icons'
 import { SectionTitle } from './block'
 import { Button, type ButtonProps } from './controls'
 import { Glyph } from './glyph'
+import type { NavTarget } from './nav-target'
+import { PlaceLink } from './place-list'
 
 export type EmptyStateProps = {
   icon: IconName
@@ -10,11 +12,13 @@ export type EmptyStateProps = {
   description?: string | undefined
   // It replaced what a person waited for, so it is announced.
   alert?: boolean
+  link?: { readonly to: NavTarget; readonly label: string }
   action?:
     | {
         readonly label: string
         readonly icon?: IconName
         readonly onClick: NonNullable<ButtonProps['onClick']>
+        readonly pending?: string | undefined
         // Each new object brings the focus here.
         readonly focusRequest?: object | undefined
       }
@@ -28,6 +32,7 @@ export function EmptyState({
   description,
   alert = false,
   action,
+  link,
 }: EmptyStateProps) {
   return (
     <div className="flex min-h-full grow flex-col items-center justify-center gap-2 px-4 py-6 text-center wrap-anywhere">
@@ -50,12 +55,15 @@ export function EmptyState({
           <Button
             icon={action.icon}
             focusRequest={action.focusRequest}
+            disabled={action.pending !== undefined}
+            keepsFocus
             onClick={action.onClick}
           >
-            {action.label}
+            {action.pending ?? action.label}
           </Button>
         </div>
       )}
+      {link && <PlaceLink to={link.to}>{link.label}</PlaceLink>}
     </div>
   )
 }

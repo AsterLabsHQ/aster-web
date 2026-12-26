@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StoryLocale } from './story-locale'
 import { useMessages } from '@aster/i18n/stories'
-import { Button, Inline, Scope, Stack } from '@aster/ui'
+import { Button, CountedToggle, Inline, Scope, Stack } from '@aster/ui'
 import { Panel, ThemePair } from '@aster/ui/foundations'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect } from 'storybook/test'
@@ -15,6 +15,9 @@ function ButtonExamples({
 }) {
   const t = useMessages()
   const [action, setAction] = useState('')
+  const [following, setFollowing] = useState(false)
+  const count = following ? 2 : 1
+  const followers = t('itemFollowers', { count })
   const title = t('foundationPanel', {
     section: t('buttons'),
     theme: t(theme),
@@ -82,6 +85,22 @@ function ButtonExamples({
               {t('buttonDisabled')}
             </Button>
           </Inline>
+          <Inline className="items-center gap-2">
+            <CountedToggle
+              icon="Star"
+              label={following ? t('itemFollowing') : t('itemFollow')}
+              pressed={following}
+              disabled={false}
+              count={t('badgeCount', { count })}
+              countLabel={followers}
+              onToggle={() => {
+                setFollowing((current) => !current)
+              }}
+              onCount={() => {
+                setAction(followers)
+              }}
+            />
+          </Inline>
           <output>
             {action.length > 0
               ? t('buttonLastAction', { action })
@@ -130,6 +149,35 @@ export const All: StoryObj<typeof meta> = {
 
       const submitButton = canvas.getByRole('button', { name: submit })
       await expect(submitButton).toHaveAttribute('type', 'submit')
+    }
+    for (const [follow, following, one, two, action] of [
+      [
+        'Follow',
+        'Following',
+        '1 follower',
+        '2 followers',
+        'Last action: 2 followers',
+      ],
+      ['关注', '已关注', '1 人关注', '2 人关注', '最近操作：2 人关注'],
+    ] as const) {
+      const toggle = canvas.getByRole('button', {
+        name: follow,
+        pressed: false,
+      })
+      const count = canvas.getByRole('button', { name: one })
+      await userEvent.click(toggle)
+      await expect(toggle).toHaveAccessibleName(following)
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await expect(count).toHaveAccessibleName(two)
+      await userEvent.tab()
+      await expect(count).toHaveFocus()
+      await userEvent.keyboard('{Enter}')
+      await expect(canvas.getByText(action)).toBeVisible()
+      await expect(toggle).toHaveAccessibleName(following)
+      await userEvent.tab({ shift: true })
+      await userEvent.keyboard(' ')
+      await expect(count).toHaveAccessibleName(one)
+      await expect(toggle).toHaveAccessibleName(follow)
     }
   },
 }

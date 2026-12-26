@@ -9,6 +9,9 @@ export type Variables = {
   savedDeleteTitle: { name: string }
   savedShareTitle: { name: string }
   savedQuickRemove: { name: string }
+  itemFollowers: { count: number }
+  itemFrozenBy: { name: string; date: string }
+  itemTerminatedBy: { name: string; date: string }
   itemsChanged: { count: number }
   calendarJoined: { first: string; second: string }
   calendarMore: { count: number }

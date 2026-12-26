@@ -1,5 +1,6 @@
 import * as z from 'zod/mini'
 import { fieldKind, option, optionColor, type FieldOption } from './fields'
+import { terminationReasons } from './termination-reasons'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   displayKind,
@@ -67,6 +68,7 @@ const itemType: z.ZodMiniType<
       >
     > & {
       actionPolicy?: z.output<typeof actionPolicy>
+      terminationReasons?: NonNullable<z.output<typeof terminationReasons>>
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
         Partial<
           Pick<
@@ -89,6 +91,7 @@ const itemType: z.ZodMiniType<
   disabled: z.exactOptional(z.boolean()),
   visibility: z.exactOptional(z.enum(['project', 'participants'])),
   actionPolicy: z.exactOptional(actionPolicy),
+  terminationReasons,
   fieldBindings: z
     .array(
       z.looseObject({

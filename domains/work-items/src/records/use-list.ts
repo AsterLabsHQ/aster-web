@@ -27,7 +27,7 @@ import {
   type RecordItem,
 } from '../record/definition'
 import { createRow } from '../record/row'
-import { historyName, recordReading, useRefusals } from '../record/use-record'
+import { historyName, recordKey, useRefusals } from '../record/use-record'
 import type { ListRules } from '../view-props'
 import { canMove, denied, unfinished, writable } from './rights'
 import { forDays, type CalendarRange } from './question'
@@ -114,7 +114,7 @@ export function useRecordList({
   calendar,
   calendarFields,
 }: {
-  api: RecordsApi & RecordListApi
+  api: Pick<RecordsApi, 'change'> & RecordListApi
   projectId: string
   type: RecordType
   question: RecordQuestion
@@ -225,7 +225,7 @@ export function useRecordList({
   async function reread(ids: readonly string[]) {
     for (const recordId of ids) {
       const place = { projectId, recordId }
-      void refreshAnswer(recordReading(api, place))
+      void refreshAnswer(recordKey(place))
       void refreshAnswer({ kind: 'detail', name: historyName(place) })
     }
     await list.refresh()

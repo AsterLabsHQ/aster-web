@@ -30,7 +30,10 @@ import type { WorkItemDays } from '../types'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
 export type NewItemProps = {
-  readonly api: RecordsApi
+  readonly api: Pick<
+    RecordsApi,
+    'members' | 'readCreateForm' | 'create' | 'newKey'
+  >
   readonly projectId: string
   // The types that this person can choose from, at least one.
   readonly types: readonly [RecordType, ...RecordType[]]
@@ -52,7 +55,7 @@ type Needed = {
 }
 
 function formReading(
-  { readCreateForm, members }: RecordsApi,
+  { readCreateForm, members }: NewItemProps['api'],
   projectId: string,
   typeId: string,
 ): Reading<Needed> {
