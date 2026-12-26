@@ -29,7 +29,9 @@ it('ignores an answer after closing and a late refusal after reopening', async (
 
   let refuse!: () => void
   const answer = new Promise<'stale'>((resolve) => {
-    refuse = () => resolve('stale')
+    refuse = () => {
+      resolve('stale')
+    }
   })
   const old = previews.show(answer, show)
   previews.forget()

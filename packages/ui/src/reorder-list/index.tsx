@@ -112,7 +112,7 @@ export function ReorderList<T extends Item>({
 
   function move(from: number, to: number) {
     const item = items.at(from)
-    if (!item || item.disabled) return
+    if (!item || item.disabled === true) return
     const next = moveItem(items, from, to)
     if (items === next) return
     setMoved({
@@ -233,7 +233,7 @@ export function ReorderList<T extends Item>({
         data-reorder-grip=""
         aria-label={label}
         disabled={items.length === 1}
-        aria-disabled={item.disabled || undefined}
+        aria-disabled={item.disabled === true ? true : undefined}
         data-disabled={disabled ? '' : undefined}
         className={gripButton({ dragging })}
         onPointerDown={disabled ? undefined : handleStart}

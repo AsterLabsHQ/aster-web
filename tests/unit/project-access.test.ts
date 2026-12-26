@@ -3,10 +3,10 @@ import {
   limitFields,
   openLimits,
   putAccess,
-  roleChoices,
   valuesOf,
   withLimit,
 } from '../../domains/project-settings/src/access/form'
+import { roleChoices } from '../../domains/project-settings/src/roles/fitting'
 import type {
   Definition,
   ItemType,
@@ -86,24 +86,11 @@ it('leaves the fields that the type got in the meantime', () => {
 
 it('shows a removed role only where somebody chose it', () => {
   const owner = { id: 'owner', name: 'Owner' }
-  const limit = {
-    ...group,
-    id: 'price',
-    read: ['owner', 'old'],
-    write: ['former'],
-  }
-  const read = [owner, { id: 'old', name: 'Removed' }]
-  expect(roleChoices(limit, [owner], 'Removed')).toEqual({
-    read,
-    write: [owner, { id: 'former', name: 'Removed' }],
-  })
-  expect(roleChoices({ ...limit, write: ['old'] }, [owner], 'Removed')).toEqual(
-    {
-      read,
-      write: read,
-    },
-  )
-  expect(
-    roleChoices({ ...limit, write: [] }, [owner], 'Removed').write,
-  ).toEqual([owner])
+  const old = { id: 'old', name: 'Removed' }
+  expect(roleChoices([owner], ['owner', 'old'], 'Removed')).toEqual([
+    owner,
+    old,
+  ])
+  expect(roleChoices([owner], ['owner'], 'Removed')).toEqual([owner])
+  expect(roleChoices([owner], [], 'Removed')).toEqual([owner])
 })
