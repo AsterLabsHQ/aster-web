@@ -258,7 +258,7 @@ export type WorkItemStart = Partial<BoardList> & {
 export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
 
 // The server took some of the changes before it refused the next ones.
-type WorkItemRefusal = {
+export type WorkItemRefusal = {
   readonly reason: string
   readonly saved: readonly WorkItemChange[]
 }

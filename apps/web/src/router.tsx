@@ -124,13 +124,16 @@ function page<const Path extends string>(path: Path) {
     component: Page,
   })
 }
-const view = createRoute({
-  getParentRoute: () => member,
-  errorComponent: PageFailure,
-  path: '/s/$spaceId/p/$projectId/v/$viewId',
-  validateSearch: validateDrawer,
-  component: Page,
-})
+// A page that can show an item beside it.
+function pageWithDrawer<const Path extends string>(path: Path) {
+  return createRoute({
+    getParentRoute: () => member,
+    errorComponent: PageFailure,
+    path,
+    validateSearch: validateDrawer,
+    component: Page,
+  })
+}
 const settings = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -152,7 +155,8 @@ const pages = member.addChildren([
   page('/s/$spaceId/p/$projectId'),
   page('/s/$spaceId/p/$projectId/members'),
   settings,
-  view,
+  pageWithDrawer('/s/$spaceId/p/$projectId/m/$moduleId'),
+  pageWithDrawer('/s/$spaceId/p/$projectId/v/$viewId'),
   page('/s/$spaceId/p/$projectId/r/$recordId'),
 ])
 
@@ -173,5 +177,9 @@ export function createShell(context: Context) {
 declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof createShell>
+  }
+  interface HistoryState {
+    // The entry before this one is the list without an item.
+    listBehind?: boolean
   }
 }

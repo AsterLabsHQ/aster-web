@@ -174,7 +174,7 @@ it('asks only for what the server takes', () => {
       state: node('b', { submitFieldIds: ['effort', 'contract'], ...state }),
     }
     const flow = flowOf([{ id: 'a', name: 'A' }, step.definition], [step.state])
-    const type = { id: 'story', name: 'Story', isTask: false }
+    const type = { id: 'story', name: 'Story', isTask: false, fields: [] }
     const needs = needsOf(kind, flow, step, 'maya', detail, type)
     return {
       questions: needs.questions.map(({ id }) => id),

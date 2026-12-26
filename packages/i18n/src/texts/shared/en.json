@@ -86,6 +86,7 @@
   "inboxMoreFailed": "Couldn’t load more. Try again",
   "search": "Search",
   "searchFailed": "Couldn’t search",
+  "recordProject": "Go to the project",
   "createDone": "“{{item}}” created",
   "reorderMove": "Move {{name}}",
   "reorderPosition": "{{name}}, position {{position, number}} of {{total, number}}",

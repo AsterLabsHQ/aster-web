@@ -397,6 +397,7 @@ const codeNames = new Map([
   ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/item-views.tsx', ['table']],
+  ['domains/work-items/src/records/page.tsx', ['metadata', 'members']],
   ['packages/view-query/src/view-toolbar.tsx', ['Rows3']],
   ['domains/work-items/src/people/page.tsx', ['metadata', 'space-members']],
   ['domains/work-items/src/people/toolbar.tsx', ['person']],

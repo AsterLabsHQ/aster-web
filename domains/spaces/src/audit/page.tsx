@@ -75,10 +75,10 @@ function AuditContent({
   const [cleared, setCleared] = useState<object>()
   // Somebody took the rights away since the page opened.
   const [lost, setLost] = useState(false)
-  const refreshSpaces = useRefreshOf(spacesReading(places.api))
+  const refreshOf = useRefreshOf()
   function lose() {
     setLost(true)
-    void refreshSpaces()
+    void refreshOf(spacesReading(places.api))
   }
 
   const membersAnswer = useAnswer({

@@ -86,6 +86,7 @@
   "inboxMoreFailed": "加载失败，点此重试",
   "search": "搜索",
   "searchFailed": "搜索失败",
+  "recordProject": "前往项目",
   "createDone": "已创建“{{item}}”",
   "reorderMove": "移动{{name}}",
   "reorderPosition": "{{name}}，第 {{position, number}} 项，共 {{total, number}} 项",

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { keptPages } from '../../packages/platform/src/pages'
+import { changeKept, type Window } from '../../packages/platform/src/windows'
 import { queryScope } from '@aster/platform'
 
 type Page = { readonly items: readonly string[] }
@@ -89,4 +90,42 @@ it('changes nothing after the session has ended', async () => {
   await kept.settled()
   expect(kept.get()).toEqual([])
   expect(kept.shown()).toBe(false)
+})
+
+it('drops an answer that is older than the change of a list', async () => {
+  type Item = { readonly id: string; readonly title: string }
+  const { client, key } = queryScope(person, 1)
+  const all = key('window', 'records')
+  const windows = [...all, 'part']
+  const queryKey = [...windows, 0]
+  const old = { items: [{ id: 'a', title: 'old' }], total: 1 }
+  client.setQueryData<Window<Item>>(queryKey, old)
+  // A window without the item does not become newer than it is.
+  const other = { items: [{ id: 'b', title: 'other' }], total: 1 }
+  client.setQueryData<Window<Item>>([...windows, 1], other, { updatedAt: 7 })
+  // A place in the list is no window.
+  client.setQueryData([...all, 'place'], 4)
+  const answers: ((window: Window<Item>) => void)[] = []
+  const reading = client.query({
+    queryKey,
+    queryFn: () =>
+      new Promise<Window<Item>>((resolve) => {
+        answers.push(resolve)
+      }),
+  })
+  void changeKept<Item>(client, { all, windows }, (item) =>
+    item.id === 'a' ? { ...item, title: 'new' } : item,
+  )
+  answers[0]?.(old)
+  await reading.catch(() => undefined)
+  expect(client.getQueryData(queryKey)).toEqual({
+    items: [{ id: 'a', title: 'new' }],
+    total: 1,
+  })
+  expect(client.getQueryState([...windows, 1])).toMatchObject({
+    data: other,
+    dataUpdatedAt: 7,
+  })
+  expect(client.getQueryData([...all, 'place'])).toBe(4)
+  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true)
 })

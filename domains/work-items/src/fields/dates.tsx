@@ -24,7 +24,7 @@ import {
 type DatesType = Extract<WorkItemFieldType, { kind: 'date' | 'dateRange' }>
 
 // A query names each end of a range on its own.
-function rangeFields(id: string) {
+export function rangeFields(id: string) {
   return { start: id + '.start', end: id + '.end' }
 }
 

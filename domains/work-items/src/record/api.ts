@@ -35,6 +35,8 @@ export type RecordField = {
     readonly id: string
     readonly label: string
     readonly color?: string
+    readonly disabled?: boolean
+    readonly parentId?: string
   }[]
   readonly formula?: {
     readonly resultKind: 'number' | 'boolean' | 'text' | 'date'
@@ -51,6 +53,18 @@ export type RecordType = {
     // In minutes.
     readonly estimateFieldId: string
   }
+  readonly fields: readonly Omit<RecordField, 'readOnly'>[]
+  readonly workflow?: RecordWorkflow
+}
+
+type RecordWorkflow = {
+  readonly statuses: readonly {
+    readonly id: string
+    readonly name: string
+    readonly category: 'todo' | 'in_progress' | 'done'
+    readonly color?: string
+  }[]
+  readonly transitions: readonly RecordTransition[]
 }
 
 // Who somebody is for an item, such as its reviewer.
@@ -70,6 +84,12 @@ export type RecordSchedule = {
   readonly estimateMinutes?: number
 }
 
+type RecordPause = {
+  readonly at: string
+  readonly memberId?: string
+  readonly note?: string
+}
+
 export type RecordSnapshot = {
   readonly id: string
   readonly displayCode?: string
@@ -79,20 +99,15 @@ export type RecordSnapshot = {
   // By field. A field without a value, or one that this person may not see, has none.
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
+  readonly sprintId?: string
+  readonly freeze?: RecordPause
+  readonly termination?: RecordPause & { readonly reasonId?: string }
   readonly assigneeIds: readonly string[]
   readonly roleDefinitions?: readonly RecordRole[]
   readonly roleAssignments?: RoleAssignments
   // Its nodes move the status forward.
   readonly hasNodeFlow?: boolean
-  readonly workflow?: {
-    readonly statuses: readonly {
-      readonly id: string
-      readonly name: string
-      readonly category: 'todo' | 'in_progress' | 'done'
-      readonly color?: string
-    }[]
-    readonly transitions: readonly RecordTransition[]
-  }
+  readonly workflow?: RecordWorkflow
   // The same steps, with what a person fills in on the way.
   readonly flowTransitions?: readonly (RecordTransition & {
     readonly form?: {
@@ -104,6 +119,121 @@ export type RecordSnapshot = {
 }
 
 type RecordTransition = { readonly from: string; readonly to: string }
+
+// An item as a list shows it.
+export type RecordRow = Pick<
+  RecordSnapshot,
+  | 'id'
+  | 'displayCode'
+  | 'typeId'
+  | 'title'
+  | 'status'
+  | 'schedule'
+  | 'sprintId'
+  | 'freeze'
+  | 'termination'
+  | 'values'
+  | 'assigneeIds'
+  | 'revision'
+> & {
+  readonly canEdit: boolean
+  readonly createdAt: string
+  readonly statusName: string
+  readonly statusCategory: RecordWorkflow['statuses'][number]['category']
+  readonly statusColor?: string
+  readonly actions: {
+    readonly update: boolean
+    readonly batchUpdate: boolean
+    readonly transition: boolean
+  }
+  readonly writableFieldIds: readonly string[]
+  readonly batchAllowed: boolean
+  readonly targets: readonly {
+    readonly status: string
+    readonly allowed: boolean
+    readonly hasForm?: boolean
+    readonly requiresForm?: boolean
+    readonly willArchive?: boolean
+  }[]
+  // The workflow of its type is another one by now. It keeps its own.
+  readonly hasNewWorkflowVersion?: boolean
+}
+
+export type RecordSelector =
+  | { readonly fieldId: string; readonly part?: 'start' | 'end' }
+  | {
+      readonly property:
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'assignee'
+        | 'start_date'
+        | 'due_date'
+        | 'estimate_minutes'
+    }
+
+export type RecordCondition = RecordSelector & {
+  readonly operator:
+    | 'eq'
+    | 'ne'
+    | 'lt'
+    | 'lte'
+    | 'gt'
+    | 'gte'
+    | 'contains'
+    | 'not_contains'
+    | 'is_empty'
+    | 'is_set'
+    | 'any_of'
+    | 'none_of'
+    | 'all_of'
+    | 'within'
+  readonly value?: string | number | boolean | string[] | Days
+  // Whoever asks belongs to the list of people.
+  readonly includeCurrentMember?: true
+  // Whole days, weeks or months, counted from today.
+  readonly relativeDate?: {
+    readonly unit: 'day' | 'week' | 'month'
+    readonly from: number
+    readonly to: number
+  }
+}
+export type RecordFilter =
+  { all: RecordFilter[] } | { any: RecordFilter[] } | RecordCondition
+
+export type RecordSortKey =
+  | { readonly fieldId: string }
+  | {
+      readonly property:
+        'title' | 'number' | 'status' | 'start_date' | 'due_date'
+    }
+type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
+
+// The items of a type that a list shows, and their order.
+export type RecordQuestion = {
+  readonly projectId: string
+  readonly typeId: string
+  // `''`: every item.
+  readonly search: string
+  readonly filter: RecordFilter | undefined
+  // Up to three. Without one the newest item comes first.
+  readonly sorts: RecordSort[]
+}
+
+export type RecordPart = {
+  readonly items: readonly RecordRow[]
+  // How many items the whole answer has.
+  readonly total: number
+  // The version of the project's types that the answer knows.
+  readonly configRevision: number
+}
+
+// What a list changes in one of several items.
+export type RecordEdit = {
+  readonly recordId: string
+  readonly revision: string
+  readonly change: Omit<RecordChange, 'transitionValues' | 'roleAssignments'>
+}
 
 export type RecordMember = {
   readonly id: string
@@ -244,6 +374,31 @@ export type RecordRefusal =
   | 'invalid'
   | 'gone'
   | 'failed'
+
+// What the list of a project asks for besides.
+export type RecordListApi = {
+  // A part of a long answer, from the item at `offset`.
+  readonly query: (
+    question: RecordQuestion,
+    window: { readonly offset: number; readonly limit: number },
+    signal: CancellationSignal,
+  ) => Promise<RecordPart>
+  // Where the item stands in the answer, from 0. `null`: it does not belong to it.
+  readonly locate: (
+    question: RecordQuestion,
+    recordId: string,
+    signal: CancellationSignal,
+  ) => Promise<number | null>
+  // Changes all of them or none. The answer has the new revisions.
+  readonly changeAll: (
+    projectId: string,
+    configRevision: number,
+    edits: readonly RecordEdit[],
+  ) => Promise<
+    | readonly { readonly id: string; readonly revision: string }[]
+    | RecordRefusal
+  >
+}
 
 export type RecordsApi = {
   readonly members: (

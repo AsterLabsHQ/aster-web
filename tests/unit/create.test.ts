@@ -13,7 +13,12 @@ import { changedValues } from '../../domains/work-items/src/fields'
 import { createForms } from '../browser/creates'
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
-const story: RecordType = { id: 'story', name: 'Story', isTask: false }
+const story: RecordType = {
+  id: 'story',
+  name: 'Story',
+  isTask: false,
+  fields: [],
+}
 const form = createForms.story as unknown as RecordCreateForm
 const text = (value: string): WorkItemValue => ({ kind: 'text', text: value })
 const urgent = (on: boolean) =>
@@ -218,6 +223,44 @@ it('sends only what differs from the suggestions', () => {
   expect(
     toNewRecord(form, story, new Map([['field/period', start]])),
   ).toBeUndefined()
+})
+
+it('starts a new item on the chosen day when its form allows it', () => {
+  const day = { year: 2027, month: 3, day: 5 }
+  const date = '2027-03-05'
+  const scheduled = {
+    ...story,
+    overallSchedule: { dateRangeFieldId: 'period', estimateFieldId: 'effort' },
+  }
+  const period: Field = {
+    id: 'period',
+    name: 'Period',
+    kind: 'date_range',
+    readOnly: false,
+  }
+  function start(type: RecordType, fields: readonly Field[]) {
+    const asked = { ...form, fields }
+    const { startOn, fieldsFor, suggested } = describeCreateForm(
+      asked,
+      type,
+      names,
+    )
+    const dates = startOn(day)
+    if (!dates) return
+    const edits = new Map([[dates.id, dates.value]])
+    const changed = changedValues(fieldsFor(suggested), suggested, edits)
+    return toNewRecord(asked, type, changed)?.change
+  }
+  expect(start({ ...story, id: 'task', isTask: true }, [])).toEqual({
+    schedule: { startDate: date, dueDate: date },
+  })
+  const range = { startDate: date, endDate: date }
+  expect(start(scheduled, [period])).toEqual({ values: { period: range } })
+  // A day the project already suggests needs no edit.
+  expect(start(scheduled, [{ ...period, defaultValue: range }])).toEqual({})
+  expect(start(scheduled, [{ ...period, readOnly: true }])).toBeUndefined()
+  expect(start(scheduled, [])).toBeUndefined()
+  expect(start(story, [period])).toBeUndefined()
 })
 
 it('asks an administrator for the people of a role', () => {

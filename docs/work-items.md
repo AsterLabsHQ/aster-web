@@ -120,6 +120,24 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
 
+## The list of a project
+
+`RecordListPage` shows the items of one type at `/s/<space>/p/<project>/m/<module>`. The page of a project leads there. `ItemViews` holds the views, the toolbar and the tabs, for this page and for the stories. `records/use-list.ts` is the source of its rows.
+
+- **The answer comes in windows** of 100 items. The table asks for the windows around what a person sees, so the far end opens without what lies between. `useWindows` in `packages/platform` keeps up to 20 windows or the whole visible range if it is larger. Only windows in view refresh. The calendar includes every window of the visible period and keeps earlier results if a later window needs a retry.
+- **A new question** leaves the old rows on the screen until its first window is here. Then the table starts at the top.
+- **The query goes to the server.** `records/question.ts` sends built-in properties for the title, item number, status, task owners, dates and estimate. The two dates of a custom range use the same field ID with different parts. Relative periods follow the space's calendar. An item without a value differs from every value, so "is not" also finds the empty ones. A condition on a removed field drops out. The server orders the result by up to three keys.
+- **The item supplies its status.** The table, Gantt bars and calendar use the name and category from the item's pinned workflow. Status and option colors use the same palette as the page of one item.
+- **Choice fields** keep the names and colors of values that can no longer be chosen. The editor only offers enabled leaves with enabled ancestors for new selections. Filters can still refer to a parent or a retired value.
+- **Dates and hours.** A task carries its own schedule. Other scheduled types name a date range and an estimate field. A change to a task's dates keeps its estimate, and a change to its hours keeps both dates, including when only one date is set. The calendar asks for windows that overlap the visible days, in the order of the current query.
+- **The server decides what can be changed.** Each window asks `records:capabilities` for its rows. An ordinary edit needs `update` and a custom field also needs its ID in `writableFieldIds`. Frozen and terminated items stay read-only. A transition needs `transition` and an allowed target from `batch-transition:targets`, which the page requests for up to 50 items at a time. Steps needing more values belong in the drawer. The list does not trigger automatic archiving.
+- **Cells save one after the other** with the revision of the row. Plain edits appear while saving. After a save or refusal the page reads the visible windows, rights and targets again. A refusal shows the reason and leaves the latest server value in place. A text with several lines is only read here, because a cell has one line.
+- **Several items change together.** Selection actions require the batch rights of the selected rows. The list checks the whole change before sending anything. An edit batch holds up to 500 items with their own IDs, revisions and changes. A separate transition batch holds up to 50 and requires permission to move each item in a batch. The server previews each request. Apply sends those same items with the preview hash and an idempotency key. A refusal changes none of that request's rows. Earlier accepted batches stay, and only the refused cells show the reason.
+- **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer, and closing it goes back. If the address was opened directly, closing stays on the list.
+- **When the first answer fails,** a message stands in place of the rows and offers another try. Later the rows stay, and the toolbar offers the try.
+- **A viewer** sees no editors and no actions for a selection. The same is true for a single item that the person may not change.
+- **When somebody changes the types of the project,** the next answer has a newer version of them, and the page reads the project again.
+
 ## The nodes of an item
 
 An item whose workflow has nodes shows them above its tabs, with a card of the selected one. `@aster/work-items/nodes` loads only for such an item. `apps/web/src/record-parts.tsx` puts it there through `flowOf`. When it does not load, the item stays and its place offers another try.
@@ -155,7 +173,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## A new item
 
-`NewItemDialog` asks for a new item on the page of a project, with "New item" at the top. The app loads it as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.
+`NewItemDialog` asks for a new item on the page of a project and in its lists, with "New item" at the top. A list offers only its own type. The app loads the dialog as `apps/web/src/create.tsx` after the page is there. A viewer has no button, and neither has a project without a type that has a visible module, because nobody would find the item later.
 
 - **The title comes first.** A person can start to write while the fields of the type load. Another type changes the fields and keeps the title, and values of the fields that both have. A message about the other type goes away.
 - **The project defines the fields** in the form for creating, in its order, with the values that it suggests. A field can be required because of what another one holds, such as a reason for an urgent item. That changes while a person writes. The value of a field that nobody can change here comes from the project.
@@ -165,7 +183,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 - **There are never two of an item.** Another try after a failure has the key of the first one, as long as the content is the same.
 - **Roles** appear for an administrator. A role that only some items have is left out, because it depends on values that are not there yet. If the type needs somebody for a role and the project has no rule that finds them, nobody else can make the item, and the dialog says so.
 - **Several in a row.** With "Create another" the dialog stays. The next item has the type and the values of the last one, without its title and its longer texts. The dialog names each item that it made, because a toast could cover it.
-- **After creating** a toast names the item and offers to open it. The focus goes back to the button that opened the dialog.
+- **After creating** a toast names the item and offers to open it, in a list in the drawer. The list asks again at once. The focus goes back to the button that opened the dialog.
 
 `create/definition.ts` turns the form of the server into fields and what a person wrote into a request.
 
@@ -197,6 +215,9 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 ## Limits
 
+- The list of a project has no groups and no board yet. A status that asks for fields can only be chosen in the drawer. It does not keep the query after the page is left.
+- The grid shares its status choices across the column. A row with no allowed inline transition stays read-only in that column. For other rows the menu can include unavailable targets. The list checks the target against the row before sending a change and explains any refusal.
+- The list uses the record revision for changes to a task's schedule. Editing a plan activity and its dependencies is a separate operation that needs the plan's schedule revision.
 - Attachments and groups of fields have no kind yet. The page of one item leaves them out.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
@@ -207,5 +228,5 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 ## Stories and tests
 
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
-- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the form for a new item, and the lanes of the people.
-- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off.
+- **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, the form for a new item, and the lanes of the people.
+- **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The project list opens at its end, filters and sorts, opens a drawer, saves a cell, handles a lost permission, changes several items together and preserves task dates when hours change.

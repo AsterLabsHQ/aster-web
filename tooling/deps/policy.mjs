@@ -145,6 +145,7 @@ const loaders = new Map([
       './audit',
       './directory',
       './inbox',
+      './list',
       './members',
       './my-work',
       './project-settings',
@@ -156,6 +157,7 @@ const loaders = new Map([
   ],
   ['apps/web/src/account.tsx', ['./password']],
   ['apps/web/src/inbox.tsx', ['./work']],
+  ['apps/web/src/list.tsx', ['./work']],
   ['apps/web/src/my-work.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
@@ -304,7 +306,7 @@ export function edge(file, spec, dynamic = false, types = false) {
       ? undefined
       : 'ARCH-HEAVY'
   if (owner === 'web' && spec === '@aster/work-items')
-    return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
+    return /^apps\/web\/src\/(?:create|list|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
       (types &&

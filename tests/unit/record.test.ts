@@ -45,7 +45,12 @@ it('distinguishes agents in work item pickers, names and mentions', async () => 
 })
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
-const story: RecordType = { id: 'story', name: 'Story', isTask: false }
+const story: RecordType = {
+  id: 'story',
+  name: 'Story',
+  isTask: false,
+  fields: [],
+}
 const detail = {
   record,
   members,
@@ -441,7 +446,7 @@ it('keeps every minute of an estimate in hours', () => {
 })
 
 it('sends the schedule of a task as a whole', () => {
-  const task = { id: 'task', name: 'Task', isTask: true }
+  const task = { id: 'task', name: 'Task', isTask: true, fields: [] }
   const planned = {
     ...detail,
     fields: [],

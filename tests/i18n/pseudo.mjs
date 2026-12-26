@@ -294,6 +294,11 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const workflow = {
+    initialStatusId: 'open',
+    statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+    transitions: [],
+  }
   const otherId = recordId.replace(/.$/, '1')
   // The day of the app is that of the person, not that of UTC.
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -650,9 +655,15 @@ try {
           name: mark('modules'),
           isTask: false,
           actionPolicy: { teamWorkTime: { projectEditors: true } },
+          fields: [
+            { id: 'reviewer', name: mark('brand'), kind: 'member' },
+            { id: 'effort', name: mark('space'), kind: 'number' },
+            { id: 'urgent', name: mark('project'), kind: 'boolean' },
+          ],
+          workflow,
         },
       ],
-      modules: [{ id: 'story', typeId: 'story', name: mark('modules') }],
+      modules: [{ id: 'story', typeId: 'story', name: mark('requirement') }],
       relations: ['modules', 'shellProjects'].map((name) => ({
         id: name,
         name: mark(name),
@@ -660,6 +671,37 @@ try {
         sourceTypeId: 'story',
         targetTypeId: 'story',
       })),
+    },
+    '/open/v1/projects/test/records:query': {
+      items: [
+        {
+          id: recordId,
+          typeId: 'story',
+          title: mark('modules'),
+          status: 'open',
+          statusName: mark('title'),
+          statusCategory: 'todo',
+          createdAt: '2026-12-01T00:00:00Z',
+          childCount: 0,
+          hasNewWorkflowVersion: false,
+          values: { reviewer: 'maya', urgent: true },
+          assigneeIds: [],
+          canEdit: true,
+          revision: '1'.repeat(64),
+        },
+      ],
+      total: 1,
+      configRevision: 1,
+    },
+    '/open/v1/projects/test/records:capabilities': {
+      configRevision: 1,
+      items: [
+        {
+          id: recordId,
+          actions: ['update'],
+          writableFieldIds: ['reviewer', 'urgent', 'effort'],
+        },
+      ],
     },
     '/open/v1/projects/test/members': {
       items: [
@@ -824,19 +866,15 @@ try {
     },
     [recordPath]: {
       id: recordId,
-      displayCode: mark('shellProjects'),
+      hasNewWorkflowVersion: false,
       typeId: 'story',
-      title: mark('modules'),
+      title: [mark('shellProjects'), mark('modules')].join(' '),
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
       roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
-      workflow: {
-        initialStatusId: 'open',
-        statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
-        transitions: [],
-      },
+      workflow,
       revision: '1'.repeat(64),
     },
     [recordPath + '/detail-form']: {
@@ -1108,6 +1146,10 @@ try {
       'settingsOf',
     ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
+    '/member/s/$spaceId/p/$projectId/m/$moduleId': [
+      '/s/demo/p/test/m/story',
+      'requirement',
+    ],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
       'shellProjects',
@@ -1214,6 +1256,11 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('requirement')) {
+        await page
+          .getByRole('grid')
+          .getByRole('button', { name: mark('modules'), exact: true })
+          .waitFor()
       } else if (keys.includes('timelinePeopleTitle')) {
         await page
           .getByRole('grid')

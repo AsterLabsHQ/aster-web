@@ -1,10 +1,12 @@
 import * as z from 'zod/mini'
+import { field, workflow, type FormField, type Workflow } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   displayKind,
   id,
   moduleIcons,
   placeName,
+  positiveRevision,
   projectRole,
   read,
   send,
@@ -59,6 +61,8 @@ const recordType: z.ZodMiniType<
     'id' | 'name' | 'isTask' | 'overallSchedule' | 'workTimeTracking'
   > & {
     actionPolicy?: { teamWorkTime?: Record<string, unknown> }
+    fields: FormField[]
+    workflow?: Workflow
   }
 > = z.object({
   id,
@@ -77,6 +81,8 @@ const recordType: z.ZodMiniType<
       roleIds: z.array(id),
     }),
   ),
+  fields: z.array(field),
+  workflow: z.exactOptional(workflow),
 })
 const relation: z.ZodMiniType<
   Pick<
@@ -92,6 +98,7 @@ const relation: z.ZodMiniType<
 })
 const workspace = z.object({
   project,
+  configRevision: z.exactOptional(positiveRevision),
   role: projectRole,
   types: z.array(recordType),
   modules: z.array(module),
