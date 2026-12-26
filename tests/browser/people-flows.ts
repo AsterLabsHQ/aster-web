@@ -31,11 +31,27 @@ async function open(page: Page, crowded = false) {
 async function shows(page: Page) {
   const { state } = await open(page)
   // The next people follow by themselves while there is room for them.
-  await expect(sums(page, '2 scheduled 20.5h 1 unscheduled')).toBeVisible()
+  await expect(
+    sums(page, '2 scheduled 20.5h 1 day over 1 unscheduled'),
+  ).toBeVisible()
   await expect(sums(page, '1 scheduled 8.01h')).toBeVisible()
   // Whoever has no work comes last.
   await expect(people(page)).toHaveCount(3)
   await expect(people(page).last()).toHaveAccessibleName('Noor Haddad')
+  const load = page.locator('[data-timeline-load]')
+  // The week has 20.5 hours of work. The mark stands on the one day with too much.
+  await expect(load.getByText('20.5h', { exact: true })).toBeVisible()
+  await expect(load.locator('[data-timeline-overload]')).toHaveCount(1)
+  await button(page, 'Zoom in').click()
+  await expect(load.getByText('10h', { exact: true })).toBeVisible()
+  await expect(load.getByText('4h', { exact: true })).toBeVisible()
+  await chart(page).focus()
+  await button(page, 'Active assignee details').click()
+  const details = page.getByRole('dialog')
+  await expect(details).toContainText('More work than fits: Dec 22')
+  await page.keyboard.press('Escape')
+  await expect(details).toHaveCount(0)
+  await button(page, 'Zoom out').click()
   // The later answers leave room for both bars of the first person.
   const [first, second] = [people(page).first(), people(page).nth(1)]
   await expect

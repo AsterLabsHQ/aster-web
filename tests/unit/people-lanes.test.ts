@@ -133,8 +133,8 @@ it('gives each project a color of its own while there are enough', () => {
 
 it('takes the working days of the server', () => {
   const { isNonWorking } = calendarOf([
-    { date: '2026-12-25', working: false },
-    { date: '2026-12-26', working: true },
+    { date: '2026-12-25', working: false, availableMinutes: 0 },
+    { date: '2026-12-26', working: true, availableMinutes: 480 },
   ])
   const days = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
   expect(days.map((day) => isNonWorking(parseCalendarDate(day)))).toEqual([
@@ -143,4 +143,49 @@ it('takes the working days of the server', () => {
     false,
     true,
   ])
+})
+
+it('compares the work of each day with the time of a person', () => {
+  const days = ['2026-12-03', '2026-12-04', '2026-12-05'].map(
+    (date, index) => ({
+      date,
+      working: index < 2,
+      availableMinutes: index < 2 ? 480 : 0,
+    }),
+  )
+  const person = {
+    memberId: 'maya',
+    name: 'Maya',
+    scheduledCount: 1,
+    incompleteCount: 0,
+    unscheduledCount: 0,
+  }
+  const dailyMinutes = [480, 500, 30]
+  const [maya, liam, noor] = lanesOf(
+    [
+      {
+        days,
+        members: [
+          { ...person, dailyMinutes },
+          {
+            ...person,
+            memberId: 'liam',
+            dailyMinutes,
+            availableMinutes: [240, 600, 600],
+          },
+          { ...person, memberId: 'noor' },
+        ],
+        items: [],
+      },
+    ],
+    [],
+    false,
+  )
+  expect(maya?.load).toEqual({
+    start: { year: 2026, month: 12, day: 3 },
+    planned: dailyMinutes,
+    available: [480, 480, 0],
+  })
+  expect(liam?.load?.available).toEqual([240, 600, 600])
+  expect(noor?.load).toBeUndefined()
 })

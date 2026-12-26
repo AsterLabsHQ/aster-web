@@ -579,18 +579,21 @@ describe('interval packing, measured layout and bar density tiers', () => {
       gap: 4,
       padY: 6,
       minHeight: 54,
+      footer: 0,
     }
     const compact: MeasuredLaneMetrics = {
       barHeight: 24,
       gap: 4,
       padY: 4,
       minHeight: 52,
+      footer: 0,
     }
     const scaled20px: MeasuredLaneMetrics = {
       barHeight: 35,
       gap: 5,
       padY: 8,
       minHeight: 68,
+      footer: 0,
     }
     expect(laneRowHeight(0, comfortable)).toBe(54)
     expect(laneRowHeight(1, comfortable)).toBe(54)

@@ -2865,6 +2865,7 @@ async function checkTimeline(
 for (const story of [
   'plan-gantt',
   'people-schedule',
+  'load',
   'scales',
   'scales-year',
   'loading',

@@ -187,6 +187,7 @@ export function buildInventory(data) {
     timelineGroup: dimension('component.timeline-group'),
     timelinePaneMin: dimension('component.timeline-pane-min'),
     timelineStripMin: dimension('component.timeline-strip-min'),
+    timelineLoad: dimension('component.timeline-load'),
     timelineBar: densityGroup('component.timeline-bar'),
     timelineBarGap: densityGroup('component.timeline-bar-gap'),
     timelineLanePad: densityGroup('component.timeline-lane-pad'),

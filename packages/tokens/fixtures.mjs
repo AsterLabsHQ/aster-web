@@ -201,6 +201,13 @@ export function fixtures(palette, themes) {
       }),
     /TOKEN_FORMAT component\.timeline-strip-min supply a positive dimension/,
   )
+  assert.throws(
+    () =>
+      mutateComponent((component) => {
+        component['timeline-load'].$value.value = 0
+      }),
+    /TOKEN_FORMAT component\.timeline-load supply a positive dimension/,
+  )
   const mutateSemantic = (mutate) =>
     buildInventory(
       resolveThemes(read('theme.resolver.json'), (file) => {

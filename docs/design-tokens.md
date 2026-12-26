@@ -278,6 +278,7 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | Timeline group row                  | 44px   | 2.75rem   |
 | Timeline pane minimum               | 96px   | 6rem      |
 | Timeline strip minimum              | 8px    | 0.5rem    |
+| Timeline load strip                 | 20px   | 1.25rem   |
 | Timeline bar height (comfortable)   | 28px   | 1.75rem   |
 | Timeline bar height (compact)       | 24px   | 1.5rem    |
 | Timeline bar gap (comfortable)      | 4px    | 0.25rem   |

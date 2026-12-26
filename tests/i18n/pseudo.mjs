@@ -747,6 +747,7 @@ try {
           incompleteCount: 0,
           unscheduledCount: 1,
           allocatedMinutes: '90',
+          dailyMinutes: [600],
         },
       ],
       items: [[{ startDate: today, dueDate: today }], []].map((segments) => ({

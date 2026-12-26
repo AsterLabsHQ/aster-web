@@ -51,6 +51,7 @@ export function TimelineFrame({
   diamondProbeRef,
   gapProbeRef,
   padProbeRef,
+  loadProbeRef,
   paneMinProbeRef,
   dividerProbeRef,
   laneHeaderProbeRef,
@@ -82,6 +83,7 @@ export function TimelineFrame({
   barProbeRef: Ref<HTMLDivElement>
   gapProbeRef: Ref<HTMLDivElement>
   padProbeRef: Ref<HTMLDivElement>
+  loadProbeRef: Ref<HTMLDivElement>
   paneMinProbeRef: Ref<HTMLDivElement>
   dividerProbeRef: Ref<HTMLDivElement>
   laneHeaderProbeRef: Ref<HTMLDivElement>
@@ -356,6 +358,7 @@ export function TimelineFrame({
         <div ref={barProbeRef} data-timeline-bar-face="" />
         <div ref={gapProbeRef} data-timeline-probe="gap" />
         <div ref={padProbeRef} data-timeline-probe="pad" />
+        <div ref={loadProbeRef} data-timeline-load="" />
         <div ref={paneMinProbeRef} data-timeline-probe="pane-min" />
         <div ref={dividerProbeRef} className="w-6" />
         <div

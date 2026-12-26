@@ -731,6 +731,7 @@ const grid = existsSync('packages/grid/package.json')
 const timelineStories = [
   'plan-gantt',
   'people-schedule',
+  'load',
   'scales',
   'scales-year',
   'loading',

@@ -170,6 +170,7 @@ Type steps are named for the role the text plays. Each step carries its own line
 | `--timeline-bar-gap`   | 4           | 4       | Vertical gap between stacked sub-lanes            |
 | `--timeline-lane-pad`  | 6           | 4       | Top and bottom lane padding inside packed lanes   |
 | `--timeline-strip-min` | 8           | 8       | Minimum height floor for horizontal scroll strips |
+| `--timeline-load-h`    | 20          | 20      | Hours of the days at the bottom of a lane         |
 
 **Radius:**
 

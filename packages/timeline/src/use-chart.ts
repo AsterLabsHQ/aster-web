@@ -72,7 +72,12 @@ export function useChart<Row>(
   const density = useDensity()
   const showsDays = mode !== 'table'
   const grid = props.rowKind === 'item' ? props.grid : undefined
-  const measures = useMeasures({ mode, rowKind, bulkHeight })
+  const measures = useMeasures({
+    mode,
+    rowKind,
+    bulkHeight,
+    loaded: props.rowKind === 'lane' && props.formatLoad !== undefined,
+  })
   const { ready: measured, visibleHeight, rowHeight, lane } = measures
   const [collapsed, setCollapsed] = useState(false)
   const [tableLayout, setTableLayout] = useState<GridHorizontalLayout | null>(

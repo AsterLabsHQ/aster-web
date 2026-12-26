@@ -1411,6 +1411,13 @@ async function composed(page, styles) {
                 timelineMetrics.timelineStripMin,
                 'minHeight',
               ],
+              [
+                'timeline-load',
+                'data-timeline-load',
+                '',
+                timelineMetrics.timelineLoad,
+                'height',
+              ],
             ]) {
               const el = document.createElement('div')
               el.setAttribute(attr, attrValue)
@@ -1453,6 +1460,7 @@ async function composed(page, styles) {
             timelineGroup: inventory.timelineGroup,
             timelinePaneMin: inventory.timelinePaneMin,
             timelineStripMin: inventory.timelineStripMin,
+            timelineLoad: inventory.timelineLoad,
             timelineBar: inventory.timelineBar,
             timelineBarGap: inventory.timelineBarGap,
             timelineLanePad: inventory.timelineLanePad,
