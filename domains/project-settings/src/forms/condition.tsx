@@ -9,6 +9,7 @@ export function ConditionEditor({
   name,
   condition,
   fields,
+  fieldLabel,
   answerLabel,
   answersOf,
   disabled,
@@ -17,7 +18,8 @@ export function ConditionEditor({
   readonly name: string
   readonly condition: Condition | undefined
   readonly fields: readonly Field[]
-  // Where the answer decides about something else.
+  // Where the field or answer decides about something else.
+  readonly fieldLabel?: string
   readonly answerLabel?: string
   readonly answersOf: (field: Field) => ReturnType<typeof answers>
   readonly disabled: boolean
@@ -35,7 +37,7 @@ export function ConditionEditor({
     <div className="flex w-full min-w-0 gap-2">
       <div className="w-full min-w-0">
         <Select
-          label={t('conditionField', { name })}
+          label={fieldLabel ?? t('conditionField', { name })}
           labelHidden
           size="md"
           placeholder={t('conditionFieldNone')}

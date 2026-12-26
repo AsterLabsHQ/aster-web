@@ -1,6 +1,12 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { ActionList, Description, EmptyState } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
+import {
+  ActionList,
+  Description,
+  EmptyState,
+  useOpening,
+  type ActionRow,
+} from '@aster/ui'
+import { Fragment, type ReactNode } from 'react'
 import type { Definition, ItemType } from './api'
 import { same } from './changes'
 import type { PartDialogProps } from './part-list'
@@ -26,8 +32,11 @@ export function TypeList<Part>({
   readonly renderDialog: (type: ItemType, dialog: TypeDialog) => ReactNode
 } & Pick<SectionProps, 'settings'>) {
   const t = useMessages()
-  const [dialog, setDialog] = useState<{ type: ItemType; open: boolean }>()
-  function rowOf(type: ItemType) {
+  const { start, now: dialog } = useOpening<ItemType>()
+  const current = draft.definition.types.find(
+    ({ id }) => id === dialog?.value.id,
+  )
+  function rowOf(type: ItemType): ActionRow {
     const { id, name } = type
     const { icon, name: kindName } = lookOfKind(kindOfType(type))
     const part = partOf(draft.definition, type)
@@ -43,8 +52,8 @@ export function TypeList<Part>({
       detail: detailOf(part),
       actionLabel: t('fieldChange'),
       actionAriaLabel: t('fieldEdit', { name }),
-      onAction: () => {
-        setDialog({ type, open: true })
+      onAction: ({ currentTarget }) => {
+        start(type, { current: currentTarget })
       },
     }
   }
@@ -56,16 +65,17 @@ export function TypeList<Part>({
         rows={draft.definition.types.map(rowOf)}
         empty={<EmptyState level={2} icon="List" title={t('typesNone')} />}
       />
-      {dialog &&
-        renderDialog(dialog.type, {
-          open: dialog.open,
-          onClose: () => {
-            setDialog({ ...dialog, open: false })
-          },
-          onClosed: () => {
-            setDialog(undefined)
-          },
-        })}
+      {dialog && (
+        <Fragment key={dialog.number}>
+          {renderDialog(current ?? dialog.value, {
+            gone: current === undefined,
+            open: dialog.open,
+            returnFocus: dialog.returnFocus,
+            onClose: dialog.onClose,
+            onClosed: dialog.onClosed,
+          })}
+        </Fragment>
+      )}
     </>
   )
 }

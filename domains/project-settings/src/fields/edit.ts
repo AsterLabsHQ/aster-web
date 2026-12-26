@@ -5,7 +5,7 @@ import { giveTo } from '../bindings'
 export function putField(
   definition: Definition,
   field: Field,
-  typeIds: ReadonlySet<string>,
+  typeIds: readonly string[],
 ): Definition {
   const known = definition.fields.some(({ id }) => id === field.id)
   return giveTo(
@@ -16,7 +16,7 @@ export function putField(
         : [...definition.fields, field],
     },
     field.id,
-    typeIds,
+    new Set(typeIds),
   )
 }
 

@@ -1,27 +1,22 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Input, SearchSelect, Tag } from '@aster/ui'
-import { useState } from 'react'
+import { Input, Tag } from '@aster/ui'
 import type { Field, ItemType } from '../api'
-import { choiceOf, useSelectLabels } from '../choices'
-import { kindOf } from '../fields/kinds'
-import { deciders } from '../forms/asked'
+import { remainingFields } from '../choices'
+import { deciders, firstAsked, hasNeedChoice } from '../forms/asked'
 import { AskedRow } from '../forms/asked-row'
-import { allNeeds } from '../forms/needs'
 import { OrderedEditor } from '../ordered-editor'
 import {
   askedIn,
   fieldLine,
   hasViews,
   headingsIn,
+  mostGroups,
+  mostTabs,
   newGroup,
   newTab,
   type PageLine,
 } from './form'
 import { headingText, namelessHeading } from './texts'
-
-// The server takes no more in one page and in one tab.
-const mostTabs = 12
-const mostGroups = 24
 
 // The tabs, groups and fields of the page, one below the other as people see them.
 export function PageLines({
@@ -40,12 +35,7 @@ export function PageLines({
   readonly onChange: (lines: readonly PageLine[]) => void
 }) {
   const t = useMessages()
-  const labels = useSelectLabels()
-  const [focus, setFocus] = useState<object>()
   const asked = askedIn(lines)
-  const rest = fields.filter(
-    (field) => !asked.some(({ id }) => id === field.id),
-  )
   const { tabs, groups } = headingsIn(lines)
   function nameOf(line: PageLine, number: number) {
     if (line.kind === 'field')
@@ -71,9 +61,19 @@ export function PageLines({
       items={lines}
       nameOf={nameOf}
       isFixed={hasViews}
+      canFocusItem={(line) =>
+        line.kind !== 'field' ||
+        hasNeedChoice(
+          type,
+          fields.find((one) => one.id === line.asked.id),
+          line.asked.id,
+        )
+      }
       onChange={onChange}
-      onEmpty={() => {
-        setFocus({})
+      picker={{
+        label: t('askedAdd'),
+        choices: remainingFields(fields, asked),
+        newItem: (id) => fieldLine(firstAsked(type, id)),
       }}
       renderItem={({ item, name, focusRequest, onChange: change, onEnter }) =>
         item.kind === 'field' ? (
@@ -110,26 +110,6 @@ export function PageLines({
           </div>
         )
       }
-    >
-      <SearchSelect
-        label={t('askedAdd')}
-        labelHidden
-        placeholder={t('askedAdd')}
-        items={rest.map(({ id, name, kind }) =>
-          choiceOf(id, name, kindOf(kind).icon),
-        )}
-        value={null}
-        disabled={disabled || rest.length === 0}
-        labels={labels}
-        focusRequest={focus}
-        onValueChange={(choice) => {
-          if (choice)
-            onChange([
-              ...lines,
-              fieldLine({ id: choice.id, need: allNeeds[0] }),
-            ])
-        }}
-      />
-    </OrderedEditor>
+    />
   )
 }

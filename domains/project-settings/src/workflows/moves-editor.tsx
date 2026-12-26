@@ -2,8 +2,8 @@ import { useMessages } from '@aster/i18n/project-settings'
 import { FormGroup, SearchSelect, Switch } from '@aster/ui'
 import { choiceOf, useSelectLabels } from '../choices'
 import { withFree, type WorkflowValues } from './form'
+import { statusNameAt } from './kinds'
 import { leadTo, targetsOf } from './moves'
-import { useStatusName } from './statuses'
 
 // From which status an item can go to which. Most workflows leave that open.
 export function MovesEditor({
@@ -19,10 +19,9 @@ export function MovesEditor({
 }) {
   const t = useMessages()
   const labels = useSelectLabels()
-  const nameOf = useStatusName()
   const { statuses, moves, free } = values
   const choices = statuses.map((status, index) =>
-    choiceOf(status.id, nameOf(status, index + 1)),
+    choiceOf(status.id, statusNameAt(t, status, index + 1)),
   )
   return (
     <FormGroup label={t('moves')} error={error}>

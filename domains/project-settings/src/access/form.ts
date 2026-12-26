@@ -15,6 +15,8 @@ export type AccessValues = {
   // Only whoever takes part in an item sees it.
   readonly participants: boolean
   readonly limits: readonly Limit[]
+  // Fields that the person took off the list. Those that somebody else put there stay.
+  readonly removed: readonly string[]
 }
 
 function limitOf({
@@ -42,16 +44,23 @@ export const valuesOf = ({
 }: ItemType): AccessValues => ({
   participants: visibility === 'participants',
   limits: fieldBindings.map(limitOf).filter((limit) => !isOpen(limit)),
+  removed: [],
 })
 
-// Limits exactly these fields. For whom comes next.
+// Limits exactly these fields. For whom comes next, or it is what the type says now.
 export const limitFields = (
-  { limits, ...rest }: AccessValues,
+  { limits, removed, ...rest }: AccessValues,
   fieldIds: readonly string[],
+  bindings: readonly FieldBinding[],
 ): AccessValues => ({
   ...rest,
   limits: fieldIds.map(
-    (id) => limits.find((limit) => limit.id === id) ?? limitOf({ fieldId: id }),
+    (fieldId) =>
+      limits.find(({ id }) => id === fieldId) ??
+      limitOf(bindings.find((one) => one.fieldId === fieldId) ?? { fieldId }),
+  ),
+  removed: [...removed, ...limits.map(({ id }) => id)].filter(
+    (id) => !fieldIds.includes(id),
   ),
 })
 
@@ -65,16 +74,6 @@ export const withLimit = (
 
 // Fields that stand in the list, though anybody could see and change them.
 export const openLimits = ({ limits }: AccessValues) => limits.filter(isOpen)
-
-// Roles of the limit that the type no longer has. Without them, the field would open to
-// everybody once somebody saves.
-export const goneRoles = (
-  { read, write }: Limit,
-  roles: readonly { readonly id: string }[],
-) =>
-  [...new Set([...read, ...write])].filter(
-    (id) => !roles.some((role) => role.id === id),
-  )
 
 function bindingWith(
   binding: FieldBinding,
@@ -99,7 +98,7 @@ function bindingWith(
 
 function withAccess(
   { visibility, ...type }: ItemType,
-  { participants, limits }: AccessValues,
+  { participants, limits, removed }: AccessValues,
 ): ItemType {
   // The server may name what holds without a word. Then so does this, and nothing looks
   // changed.
@@ -107,12 +106,12 @@ function withAccess(
   return {
     ...type,
     ...(next && { visibility: next }),
-    fieldBindings: type.fieldBindings.map((binding) =>
-      bindingWith(
-        binding,
-        limits.find(({ id }) => id === binding.fieldId),
-      ),
-    ),
+    fieldBindings: type.fieldBindings.map((binding) => {
+      const limit = limits.find(({ id }) => id === binding.fieldId)
+      return limit || removed.includes(binding.fieldId)
+        ? bindingWith(binding, limit)
+        : binding
+    }),
   }
 }
 

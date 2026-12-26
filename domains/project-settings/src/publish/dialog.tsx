@@ -40,6 +40,7 @@ function Changes({
       title={t('changes')}
       level={3}
       rows={changes.map(rowOf)}
+      empty={t('versionSame')}
     />
   )
 }
@@ -78,7 +79,7 @@ function Upgrade({
             : t('upgradeItemsDetail')
         }
         checked={upgrade}
-        disabled={step === 'publishing'}
+        disabled={step !== 'idle'}
         onCheckedChange={onUpgrade}
       />
       {counts && counts.staying > 0 && (

@@ -1,20 +1,13 @@
 import type { FlowEdge, FlowNode, NodeFlow } from '../api'
+import { same } from '../changes'
 
 // The server refuses more.
 export const mostNodes = 50
+export const mostEdges = 250
 
-// The app does not show these yet, but they name nodes.
-type Known = NodeFlow & {
-  readonly activityDependencies?: readonly {
-    readonly targetNodeId: string
-    readonly predecessorNodeId: string
-  }[]
-  readonly scheduleRules?: readonly {
-    readonly sourceNodeId: string
-    readonly targetNodeId: string
-  }[]
-  readonly crossProjectDateRulePresets?: readonly { readonly nodeId: string }[]
-}
+// Nobody owns such a node, or the project says it for several nodes at once.
+export const isOwned = (node: FlowNode | undefined) =>
+  node?.completion !== 'automatic' && node?.resourceId === undefined
 
 const isPlain = ({ condition, conclusionIds, otherwise }: FlowEdge) =>
   condition === undefined && conclusionIds === undefined && otherwise !== true
@@ -54,6 +47,7 @@ export function isWhole(flow: NodeFlow) {
   const ids = new Set(nodes.map(({ id }) => id))
   const reached = later(flow, startNodeId)
   return (
+    ids.size === nodes.length &&
     ids.has(startNodeId) &&
     edges.every(({ from, to }) => ids.has(from) && ids.has(to)) &&
     nodes.every(
@@ -79,7 +73,7 @@ function returnsTo(
 }
 
 // Takes out what a change left without a meaning.
-function tidy(flow: Known): NodeFlow {
+function tidy(flow: NodeFlow): NodeFlow {
   const {
     nodes,
     activityDependencies,
@@ -197,37 +191,61 @@ export function putNode(
   })
 }
 
+const isSame = (one: FlowEdge) => (other: FlowEdge) =>
+  one.from === other.from && one.to === other.to
+
+// The ways that take the place of those to a node and from it.
+const joinedAt = ({ edges }: NodeFlow, id: string) =>
+  wayTo(edges, id).flatMap((edge) =>
+    wayFrom(edges, id).map(({ to }) => ({ ...edge, to })),
+  )
+
 // The start can go when one node follows it, which then is the start. A node stays when
-// an item could not go on without it.
+// an item could not go on without it, or when a rule about the ways would be lost with it.
 export function canDrop(flow: NodeFlow, id: string) {
   const { nodes, edges, startNodeId } = flow
+  const next = wayFrom(edges, id)
+  if (nodes.length <= 1 || (id === startNodeId && next.length !== 1))
+    return false
+  const rest = dropNode(flow, id)
   return (
-    nodes.length > 1 &&
-    (id !== startNodeId || wayFrom(edges, id).length === 1) &&
-    (stuckIn(dropNode(flow, id)) === undefined || stuckIn(flow) !== undefined)
+    next.every(isPlain) &&
+    // Two ways to the same node become one. That has to say what both of them said.
+    joinedAt(flow, id).every((joined) => {
+      const direct = edges.find(isSame(joined))
+      const left = rest.edges.find(isSame(joined))
+      return (
+        !direct || same(direct, joined) || (left !== undefined && isPlain(left))
+      )
+    }) &&
+    rest.nodes.every(
+      (node) =>
+        wayFrom(rest.edges, node.id).filter(
+          ({ otherwise }) => otherwise === true,
+        ).length < 2,
+    ) &&
+    rest.edges.length <= mostEdges &&
+    (stuckIn(rest) === undefined || stuckIn(flow) !== undefined)
   )
 }
 
 // What came before the node goes on to what came after it.
 export function dropNode(flow: NodeFlow, id: string): NodeFlow {
   const { edges, startNodeId } = flow
-  const next = wayFrom(edges, id)
-  const joined = wayTo(edges, id).flatMap((edge) =>
-    next.map(({ to }) => ({ ...edge, to })),
-  )
-  const isSame = (one: FlowEdge) => (other: FlowEdge) =>
-    one.from === other.from && one.to === other.to
+  const joined = joinedAt(flow, id)
   // Two ways to the same node become one. The one that asks for less stays.
   const rest = edges.filter(
     (edge) =>
       edge.from !== id &&
       edge.to !== id &&
+      !joined.filter(isSame(edge)).some(isPlain) &&
       (!isConditional(edge) ||
         !joined.filter(isSame(edge)).some((one) => !isConditional(one))),
   )
   return tidy({
     ...flow,
-    startNodeId: id === startNodeId ? (next.at(0)?.to ?? '') : startNodeId,
+    startNodeId:
+      id === startNodeId ? (wayFrom(edges, id).at(0)?.to ?? '') : startNodeId,
     nodes: flow.nodes.filter((node) => node.id !== id),
     edges: [...rest, ...joined.filter((edge) => !rest.some(isSame(edge)))],
   })

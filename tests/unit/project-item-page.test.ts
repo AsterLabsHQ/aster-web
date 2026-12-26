@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type {
   Definition,
   Field,
+  Form,
   ItemType,
 } from '../../domains/project-settings/src/api'
 import {
@@ -11,6 +12,7 @@ import {
 import {
   fieldLine,
   formOf,
+  headingsIn,
   newGroup,
   newTab,
   problemOf,
@@ -46,7 +48,13 @@ const money = {
   fieldIds: ['cost', 'sum'],
   look: 'bold',
 }
-const page = {
+const plan = {
+  id: 'plan',
+  name: 'Plan',
+  look: 'wide',
+  groups: [money, { id: 'b', name: 'Why', fieldIds: ['goal'] }],
+}
+const page: Form = {
   id: 'page',
   key: 'page',
   name: 'Page',
@@ -58,15 +66,7 @@ const page = {
     { fieldId: 'sum' },
   ],
   detailLayout: {
-    tabs: [
-      views,
-      {
-        id: 'plan',
-        name: 'Plan',
-        look: 'wide',
-        groups: [money, { id: 'b', name: 'Why', fieldIds: ['goal'] }],
-      },
-    ],
+    tabs: [views, plan],
   },
 }
 const definition: Definition = {
@@ -164,6 +164,41 @@ it('puts a tab around groups that have none, and tells groups apart', () => {
   expect(tabs?.[0]).toMatchObject({ name: 'Details' })
   const ids = tabs?.[0]?.groups.map(({ id }) => id)
   expect(new Set(ids).size).toBe(2)
+})
+
+it('counts the tab around leading groups even after a move', () => {
+  const tabs = Array.from({ length: 12 }, (_, index) => [
+    named('tab', 'Tab ' + String(index)),
+    named('group', 'Group ' + String(index)),
+    fieldLine({ id: String(index), need: 'optional' }),
+  ]).flat()
+  expect(problem(tabs)).toBeUndefined()
+  const first = [named('group', 'Why'), goal]
+  const full = [...first, ...tabs.slice(3)]
+  expect(headingsIn(full).tabs).toBe(12)
+  expect(problem(full)).toBeUndefined()
+  expect(build({ own: true, lines: full })?.detailLayout?.tabs).toHaveLength(12)
+  expect(problem([...first, ...tabs])).toEqual({
+    kind: 'excess',
+    line: tabs.at(-3),
+  })
+})
+
+it('counts groups per tab and checks them again when two tabs become one', () => {
+  const groups = Array.from({ length: 24 }, (_, index) => [
+    named('group', 'Group ' + String(index)),
+    fieldLine({ id: String(index), need: 'optional' }),
+  ]).flat()
+  const last = named('group', 'Why')
+  const two = [...groups, named('tab', 'More'), last, goal]
+  expect(problem(groups)).toBeUndefined()
+  expect(headingsIn(groups).groups).toBe(24)
+  expect(problem(two)).toBeUndefined()
+  expect(headingsIn(two).groups).toBe(1)
+  expect(problem([...groups, last, goal])).toEqual({
+    kind: 'excess',
+    line: last,
+  })
 })
 
 it('says what the server would refuse', () => {

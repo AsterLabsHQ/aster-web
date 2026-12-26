@@ -37,17 +37,11 @@ export const isComplete = ({
   sourceTypeId !== '' &&
   targetTypeId !== ''
 
-// Only some values of a field allow the relation. The app does not show that yet.
-type Limited = Relation & {
-  readonly targetFieldId?: string
-  readonly targetOptionId?: string
-}
-
 // The relation as it goes into the configuration. What this form does not know stays, as
 // long as it still fits.
 export function relationOf(
   values: RelationValues,
-  before: Limited | undefined,
+  before: Relation | undefined,
   newId: () => string,
 ): Relation {
   const { sourceTypeId, targetTypeId, hierarchy, sourceMax, targetMax } = values
@@ -58,7 +52,7 @@ export function relationOf(
     targetMax: _targetMax,
     hierarchy: _hierarchy,
     ...rest
-  }: Partial<Limited> = before ?? {}
+  }: Partial<Relation> = before ?? {}
   // The field belongs to the type. A parent takes every child of the other type.
   const limited = !hierarchy && before?.targetTypeId === targetTypeId
   return {

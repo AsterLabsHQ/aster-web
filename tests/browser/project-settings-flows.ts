@@ -121,7 +121,9 @@ async function recover(page: Page) {
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Cost')
   await button(dialog, 'Save').click()
-  await expect(dialog.getByRole('alert')).toContainText('Somebody else')
+  await expect(dialog.getByRole('alert')).toContainText(
+    'apply your change to the latest version',
+  )
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
   // Nothing of theirs is lost.
@@ -251,7 +253,7 @@ async function navigation(page: Page) {
     },
   ])
 
-  // What the section does not know stays when an entry changes or moves.
+  // The view stays when the entry is hidden or moved.
   await button(page, 'Edit “Stories”').click()
   await dialog.getByRole('switch', { name: 'Shown' }).click()
   await button(dialog, 'Save').click()
@@ -266,16 +268,31 @@ async function navigation(page: Page) {
   const move = entries.getByRole('button', { name: 'Move Tasks' })
   await expect(move).toBeEnabled()
   state.project += 1
+  const incident = {
+    id: 'incident',
+    key: 'incident',
+    name: 'Incident',
+    fieldBindings: [],
+    roleIds: [],
+    workflowIds: [],
+  }
+  state.published.types.push(incident)
+  state.draft.types.push(incident)
   await move.focus()
   await page.keyboard.press('ArrowDown')
-  await expect(entries.getByRole('alert')).toContainText('Somebody else')
+  await expect(entries.getByRole('alert')).toContainText(
+    'Somebody else changed the configuration',
+  )
   expect(names()).toEqual(['Tasks', 'Stories'])
+  await expect(button(page, 'Add an entry for “Incident”')).toBeVisible()
+  await expect(move).toBeFocused()
 
   await button(page, 'Remove “Tasks”').click()
   await button(page.getByRole('alertdialog'), 'Remove').click()
   await expect(button(page, 'Edit “Tasks”')).toHaveCount(0)
   await expect(button(page, 'New entry')).toBeFocused()
   await expect(page.getByText('Types without an entry')).toBeVisible()
+  await expect(button(page, 'Add an entry for “Task”')).toBeVisible()
 
   // The draft builds on the new version of the project, so nothing is outdated.
   await section(page, 'Types').click()
@@ -316,13 +333,33 @@ async function workflows(page: Page) {
   await button(dialog, 'Save').click()
   await expect(dialog).toContainText('Choose a role, or take the move off')
   await pick(page, 'Who can move an item from “Closed” to “Open”', 'Owner')
+  // Another administrator adds a step form while the workflow is open.
+  const close = state.draft.workflows[0]?.transitions[0]
+  if (!close) throw new Error('Missing move')
+  close.formId = 'closing'
+  state.draft.types[0]?.fieldBindings.push({ fieldId: 'size' })
+  state.draft.forms.push({
+    id: 'closing',
+    key: 'closing',
+    name: 'Size at closing',
+    typeId: 'story',
+    context: 'transition',
+    fields: [{ fieldId: 'size' }],
+  })
+  state.revision += 1
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Somebody else changed the configuration',
+  )
+  expect(state.revision).toBe(1)
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
+  expect(state.revision).toBe(2)
   await expect(line).toContainText('Changed')
   await expect(line).toContainText('3 statuses')
   expect(state.draft.workflows[0]).toMatchObject({
     transitions: [
-      { from: 'open', to: 'closed', roleIds: ['owner'] },
+      { from: 'open', to: 'closed', roleIds: ['owner'], formId: 'closing' },
       { from: 'closed', to: 'open', roleIds: ['owner'] },
       { from: expect.any(String), to: 'open' },
       { from: expect.any(String), to: 'closed' },
@@ -427,6 +464,12 @@ async function nodes(page: Page) {
   await button(page.getByRole('alertdialog'), 'Remove').click()
   await expect(build).toHaveCount(0)
   await expect(line).toContainText('2 nodes')
+  await expect(
+    graph.getByRole('tab', { selected: true, name: 'Start' }),
+  ).toBeInViewport()
+  const menu = button(line, 'More for “Start”')
+  await expect(menu).toBeFocused()
+  await expect(menu).toBeInViewport()
   expect(flow()).toMatchObject({
     nodes: [{ name: 'Start' }, { name: 'Check' }],
     edges: [{ to: expect.any(String) }],
@@ -591,6 +634,24 @@ async function access(page: Page) {
   if (!before || !after) throw new Error('No link')
   expect(after.y).toBe(before.y)
   expect(after.x).toBeGreaterThanOrEqual(before.x + before.width)
+  // Back changes the current section without a click to reveal its link.
+  const versions = section(page, 'Versions')
+  const link = await versions.elementHandle()
+  await versions.click()
+  await expect(versions).toHaveAttribute('aria-current', 'page')
+  await section(page, 'Types').click()
+  await expect(section(page, 'Types')).toHaveAttribute('aria-current', 'page')
+  // The strip scrolls by whole pixels, so a sliver of the link may stay outside.
+  await expect(versions).not.toBeInViewport({ ratio: 0.95 })
+  await page.goBack()
+  await expect(versions).toHaveAttribute('aria-current', 'page')
+  await expect(versions).toBeInViewport({ ratio: 0.95 })
+  expect(
+    await versions.evaluate(
+      (el, before) => before.isConnected && before === el,
+      link,
+    ),
+  ).toBe(true)
   await section(page, 'Access').click()
   const line = row(page, 'Story', 'Access')
   await expect(line).toContainText('Everybody in the project')
@@ -665,7 +726,9 @@ async function relations(page: Page) {
   await section(page, 'Types').click()
   await button(page, 'More for “Task”').click()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
-  await expect(page.getByRole('alertdialog')).toContainText('its relations go')
+  await expect(page.getByRole('alertdialog')).toContainText(
+    'new item form, step forms, item page and relations',
+  )
   await button(page.getByRole('alertdialog'), 'Remove').click()
   await expect(row(page, 'Task', 'Types')).toHaveCount(0)
   expect(state.draft.relations).toEqual([])
@@ -701,6 +764,7 @@ async function roles(page: Page) {
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await button(page.getByRole('alertdialog'), 'Remove').click()
   await expect(line).toHaveCount(0)
+  state.noChanges = true
   state.issues = [
     {
       code: 'invalid_project_transition_role',
@@ -711,6 +775,9 @@ async function roles(page: Page) {
   await button(page, 'Review and publish').click()
   const review = page.getByRole('dialog', { name: 'Publish changes' })
   await expect(review).toContainText('A move is meant for a role')
+  await expect(review.getByRole('region', { name: 'What changes' })).toHaveText(
+    'Nothing here changed.',
+  )
   await expect(button(review, 'Publish')).toBeDisabled()
 }
 
@@ -739,6 +806,11 @@ async function newItems(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'New items of “Story”' })
   const own = dialog.getByRole('switch', { name: 'Choose what to ask for' })
   await own.click()
+  await button(dialog, 'Remove “Size”').click()
+  await choose(page, 'Add a field', 'Size')
+  const size = dialog.getByRole('combobox', { name: 'When “Size” is required' })
+  await expect(size).toBeFocused()
+  await expect(size).toBeInViewport({ ratio: 1 })
   await button(dialog, 'Remove “Size”').click()
   await choose(page, 'When “Goal” is required', 'Required if…')
   await expect(
@@ -776,8 +848,25 @@ async function newItems(page: Page) {
 async function itemPage(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
+  for (const one of [state.draft, state.published])
+    one.types[1]?.fieldBindings.push({ fieldId: 'sum' })
   await open(page)
   await section(page, 'Item page').click()
+  await button(page, 'Edit “Task”').click()
+  const task = page.getByRole('dialog', { name: 'Page of “Task”' })
+  await task.getByRole('switch').click()
+  await button(task, 'Remove “Size”').click()
+  // The server computes Total, so it has no control for when it is required.
+  const total = button(task, 'Remove “Total”')
+  await expect(total).toBeFocused()
+  await expect(total).toBeInViewport({ ratio: 1 })
+  await total.click()
+  await choose(page, 'Add a field', 'Size')
+  await choose(page, 'Add a field', 'Total')
+  await expect(total).toBeFocused()
+  await expect(total).toBeInViewport({ ratio: 1 })
+  await button(task, 'Cancel').click()
+  await expect(task).toHaveCount(0)
   const line = row(page, 'Story', 'Item page')
   await expect(line).toContainText('Shows every field of the type')
 
@@ -798,7 +887,9 @@ async function itemPage(page: Page) {
   await dialog.getByRole('textbox').last().fill('Later')
   await button(dialog, 'Save').click()
   await expect(dialog.getByRole('alert')).toBeInViewport()
-  await expect(dialog.getByRole('alert')).toContainText('“Later” is empty')
+  await expect(dialog.getByRole('alert')).toContainText(
+    '“Later” is empty. Put a group below it',
+  )
   // The form is higher than the window now. It scrolls, and nothing in it gets smaller.
   expect(
     await dialog

@@ -1,6 +1,6 @@
 import type { Definition, ItemType } from '../api'
+import { fieldsOf } from '../bindings'
 import { keyOf } from '../new-key'
-import { fieldsOf } from './edit'
 import { kindOfType, type TypeKind } from './kinds'
 
 // What a person enters about a type.
@@ -14,6 +14,19 @@ export type TypeValues = {
   readonly workflowId: string
 }
 
+// The picker shows the fields in the order of its choices.
+export function fieldChoices(
+  definition: Definition,
+  type: ItemType | undefined,
+) {
+  if (!type) return definition.fields
+  const chosen = fieldsOf(definition, type)
+  return [
+    ...chosen,
+    ...definition.fields.filter((field) => !chosen.includes(field)),
+  ]
+}
+
 export function valuesOf(
   definition: Definition,
   type: ItemType | undefined,
@@ -23,7 +36,7 @@ export function valuesOf(
         name: type.name,
         kind: kindOfType(type),
         offered: type.disabled !== true,
-        fieldIds: fieldsOf(definition, type.id).map(({ id }) => id),
+        fieldIds: fieldsOf(definition, type).map(({ id }) => id),
         workflowId: type.defaultWorkflowId ?? '',
       }
     : { name: '', kind: 'item', offered: true, fieldIds: [], workflowId: '' }
@@ -38,6 +51,7 @@ export function typeOf(
   const id = before?.id ?? newId()
   const {
     isTask: _isTask,
+    overallSchedule,
     disabled: _disabled,
     defaultWorkflowId: _workflow,
     ...rest
@@ -53,6 +67,7 @@ export function typeOf(
     ...rest,
     name: name.trim(),
     ...(kind === 'task' && { isTask: true }),
+    ...(kind === 'item' && overallSchedule && { overallSchedule }),
     ...(!offered && { disabled: true }),
     ...(workflowId !== '' && { defaultWorkflowId: workflowId }),
   }

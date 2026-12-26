@@ -37,7 +37,7 @@ export function RolesSection({
       removal={{
         drop: dropRole,
         detail: t('roleRemoveDetail'),
-        refused: t('fieldStillUsed'),
+        refused: t('roleStillUsed'),
       }}
       save={save}
       renderDialog={(dialog) => (

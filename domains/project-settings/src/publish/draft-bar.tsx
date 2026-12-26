@@ -1,10 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import {
-  Button,
-  ConfirmDialog,
-  NoticeBar,
-  type FormDialogProps,
-} from '@aster/ui'
+import { Button, ConfirmDialog, NoticeBar, useOpening } from '@aster/ui'
 import { useState } from 'react'
 import type { ProjectSettings, Refusal } from '../api'
 import { isChanged } from '../changes'
@@ -12,8 +7,6 @@ import { refusalText } from '../refusal-text'
 import type { SettingsActions } from '../use-settings'
 import { PublishDialog } from './dialog'
 import { usePublication } from './use-publication'
-
-type Opened = Pick<FormDialogProps, 'open' | 'returnFocus'>
 
 // Says that the draft differs from what the project uses, and lets a person publish it or
 // give it up.
@@ -26,18 +19,18 @@ export function DraftBar({
 }) {
   const t = useMessages()
   const publication = usePublication(actions)
-  const [publishing, setPublishing] = useState<Opened>()
-  const [discarding, setDiscarding] = useState<Opened>()
+  const { start: publish, now: publishing } = useOpening<undefined>()
+  const { start: askDiscard, now: discarding } = useOpening<undefined>()
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<Refusal>()
   const changed = isChanged(published.definition, draft.definition)
-  async function discard() {
+  async function discard(close: () => void) {
     setPending(true)
     setRefusal(undefined)
     const result = await actions.restore(published.revision)
     setPending(false)
     if (typeof result === 'string') setRefusal(result)
-    else setDiscarding((now) => now && { ...now, open: false })
+    else close()
   }
   return (
     <>
@@ -52,10 +45,7 @@ export function DraftBar({
             variant="ghost"
             onClick={({ currentTarget }) => {
               setRefusal(undefined)
-              setDiscarding({
-                open: true,
-                returnFocus: { current: currentTarget },
-              })
+              askDiscard(undefined, { current: currentTarget })
             }}
           >
             {t('draftDiscard')}
@@ -63,10 +53,7 @@ export function DraftBar({
           <Button
             variant="primary"
             onClick={({ currentTarget }) => {
-              setPublishing({
-                open: true,
-                returnFocus: { current: currentTarget },
-              })
+              publish(undefined, { current: currentTarget })
               void publication.look()
             }}
           >
@@ -76,25 +63,24 @@ export function DraftBar({
       )}
       {publishing && (
         <PublishDialog
+          key={publishing.number}
           publication={publication}
           open={publishing.open}
           returnFocus={publishing.returnFocus}
           onClose={() => {
-            setPublishing({ ...publishing, open: false })
+            publication.forget()
+            publishing.onClose()
           }}
-          onClosed={() => {
-            setPublishing(undefined)
-          }}
+          onClosed={publishing.onClosed}
         />
       )}
       {discarding && (
         <ConfirmDialog
+          key={discarding.number}
           tone="destructive"
           open={discarding.open}
           returnFocus={discarding.returnFocus}
-          onOpenChange={() => {
-            setDiscarding({ ...discarding, open: false })
-          }}
+          onOpenChange={discarding.onClose}
           title={t('draftDiscardTitle')}
           description={t('draftDiscardDetail')}
           confirmLabel={t('draftDiscard')}
@@ -102,11 +88,9 @@ export function DraftBar({
           pending={pending ? t('memberSaving') : undefined}
           error={refusal && refusalText(t, refusal)}
           onConfirm={() => {
-            void discard()
+            void discard(discarding.onClose)
           }}
-          onClosed={() => {
-            setDiscarding(undefined)
-          }}
+          onClosed={discarding.onClosed}
         />
       )}
     </>

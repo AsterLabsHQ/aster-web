@@ -1,14 +1,22 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, ItemType } from '../api'
+import type { Definition, ItemType } from '../api'
+import { editOf } from '../edit-of'
 import { EditDialog } from '../edit-dialog'
-import { fieldsOf } from '../forms/asked'
+import { fieldsOf } from '../bindings'
 import { itemPageSlot, putForm } from '../forms/edit'
 import { longestName } from '../limits'
 import type { SectionProps } from '../section-props'
 import type { TypeDialog } from '../type-list'
-import { formOf, problemOf, valuesOf, type PageProblem } from './form'
+import {
+  formOf,
+  mostGroups,
+  mostTabs,
+  problemOf,
+  valuesOf,
+  type PageProblem,
+} from './form'
 import { PageLines } from './lines'
 
 // What the page of an item of a type shows, and where.
@@ -43,15 +51,30 @@ export function ItemPageDialog({
       case 'loose':
         return t('pageLoose', { name: nameOf(line) })
       case 'empty':
-        return t('pageEmpty', { name: nameOf(line) })
+        return line.kind === 'tab'
+          ? t('pageEmptyTab', { name: nameOf(line) })
+          : t('pageEmpty', { name: nameOf(line) })
+      case 'excess':
+        return line.kind === 'tab'
+          ? t('pageMostTabs', { most: mostTabs })
+          : t('pageMostGroups', { most: mostGroups })
       case 'condition':
         return t('conditionBroken', { name: nameOf(line) })
     }
   }
-  function commit(): Edit {
-    const next = formOf(values, definition, type, t('pageFirstTab'), newId)
-    return (now) => putForm(now, type.id, itemPageSlot, next)
-  }
+  const commit = () =>
+    editOf(
+      type,
+      (now: Definition) => now.types,
+      (now, before) =>
+        before &&
+        putForm(
+          now,
+          before.id,
+          itemPageSlot,
+          formOf(values, now, before, t('pageFirstTab'), newId),
+        ),
+    )
   return (
     <EditDialog
       dialog={dialog}

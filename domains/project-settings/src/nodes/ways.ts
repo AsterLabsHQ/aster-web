@@ -1,5 +1,5 @@
 import type { Definition, Field, FlowEdge } from '../api'
-import { answersOf } from '../forms/asked'
+import { conditionHolds, openDeciders } from '../forms/asked'
 import { conditionOn } from '../forms/needs'
 import { typesWith } from '../workflows/edit'
 
@@ -76,33 +76,15 @@ export function withRule(
 
 // The fields that can decide about a way: every item of the workflow has them, and
 // everybody can see them.
-export function decidersOf(
+export const decidersOf = (
   definition: Definition,
   workflowId: string,
-): readonly Field[] {
-  const types = typesWith(definition, workflowId)
-  return definition.fields.filter(
-    (field) =>
-      answersOf(field, { yes: '', no: '' }).length > 0 &&
-      types.every(({ fieldBindings }) =>
-        fieldBindings.some(
-          ({ fieldId, readRoleIds = [], readGroupIds = [] }) =>
-            fieldId === field.id &&
-            readRoleIds.length + readGroupIds.length === 0,
-        ),
-      ),
-  )
-}
+): readonly Field[] =>
+  openDeciders(definition.fields, typesWith(definition, workflowId))
 
 // The first way whose field or value is gone.
 export const lostWay = (ways: readonly FlowEdge[], fields: readonly Field[]) =>
-  ways.find(({ condition }) => {
-    if (!condition) return false
-    const field = fields.find(({ id }) => id === condition.fieldId)
-    return (
-      !field ||
-      answersOf(field, { yes: '', no: '' }).every(
-        ({ equals }) => equals !== condition.equals,
-      )
-    )
-  })
+  ways.find(
+    ({ condition }) =>
+      condition !== undefined && !conditionHolds(condition, fields),
+  )

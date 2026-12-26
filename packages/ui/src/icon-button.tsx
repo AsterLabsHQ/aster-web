@@ -5,7 +5,7 @@ import type { IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
-import type { KeyboardEvent, Ref } from 'react'
+import type { KeyboardEvent, MouseEvent, Ref } from 'react'
 import { Glyph } from './glyph'
 import { useRequestedFocus } from './form-control'
 import type { IconButtonSize, IconButtonVariant } from './overlay-types'
@@ -21,7 +21,7 @@ export type IconButtonProps = {
   disabled?: boolean
   // Its own press can disable it. The focus stays on it then.
   keepsFocus?: boolean
-  onClick?: (() => void) | undefined
+  onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   tooltip?: boolean
 }
 

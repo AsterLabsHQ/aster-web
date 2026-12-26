@@ -34,7 +34,7 @@ export function RelationsSection({
       removal={{
         drop: dropRelation,
         detail: t('relationRemoveDetail'),
-        refused: t('fieldStillUsed'),
+        refused: t('relationStillUsed'),
       }}
       save={save}
       renderDialog={(dialog) => (

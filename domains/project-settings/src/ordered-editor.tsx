@@ -1,6 +1,14 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Button, FormGroup, IconButton, ReorderList } from '@aster/ui'
+import {
+  Button,
+  FormGroup,
+  IconButton,
+  ReorderList,
+  SearchSelect,
+  type Choice,
+} from '@aster/ui'
 import { useState, type ReactNode } from 'react'
+import { useSelectLabels } from './choices'
 
 type Entry = { readonly id: string }
 
@@ -34,14 +42,13 @@ export function OrderedEditor<Item extends Entry>({
   items,
   nameOf,
   isFixed,
+  canFocusItem,
   onChange,
-  onEmpty,
   renderItem,
-  children,
+  picker,
 }: {
   readonly label: string
-  // Enter adds one of the first kind. Without any, people choose what to add from
-  // `children` below the entries.
+  // Enter adds one of the first kind.
   readonly adds?: readonly Add<Item>[]
   readonly error?: string | undefined
   readonly disabled: boolean
@@ -49,28 +56,37 @@ export function OrderedEditor<Item extends Entry>({
   readonly nameOf: (item: Item, number: number) => string
   // Nobody can remove it. Without this, the last entry stays.
   readonly isFixed?: (item: Item) => boolean
+  // Whether `renderItem` has an enabled control that can take the focus.
+  readonly canFocusItem?: (item: Item) => boolean
   readonly onChange: (items: readonly Item[]) => void
-  // The last entry went, so the focus needs another place.
-  readonly onEmpty?: () => void
   readonly renderItem: (controls: EntryControls<Item>) => ReactNode
-  readonly children?: ReactNode
+  readonly picker?: {
+    readonly label: string
+    readonly choices: readonly Choice[]
+    readonly newItem: (id: string) => Item
+    readonly error?: string | undefined
+  }
 }) {
   const t = useMessages()
-  const [focus, setFocus] = useState<Entry>()
+  const labels = useSelectLabels()
+  // Without an entry left, focus goes to the picker or the first add button.
+  const [focus, setFocus] = useState<{ readonly id?: string }>()
+  const empty = focus?.id === undefined ? focus : undefined
+  const canPick = picker !== undefined && picker.choices.length > 0
   const indexOf = (id: string) => items.findIndex((item) => item.id === id)
   const stays = (item: Item) => (isFixed ? isFixed(item) : items.length === 1)
-  function addAfter(index: number, add: Add<Item> | undefined) {
-    if (!add || add.full) return
-    const item = add.newItem()
+  function insert(index: number, item: Item) {
     onChange(items.toSpliced(index + 1, 0, item))
     setFocus({ id: item.id })
+  }
+  function addAfter(index: number, add: Add<Item> | undefined) {
+    if (add && !add.full) insert(index, add.newItem())
   }
   function remove(id: string) {
     const index = indexOf(id)
     const next = items.at(index + 1) ?? items.at(index - 1)
     onChange(items.filter((item) => item.id !== id))
-    if (next && next.id !== id) setFocus({ id: next.id })
-    else onEmpty?.()
+    setFocus(next && next.id !== id ? { id: next.id } : {})
   }
   return (
     <FormGroup label={label} error={error}>
@@ -96,7 +112,10 @@ export function OrderedEditor<Item extends Entry>({
             {renderItem({
               item,
               name,
-              focusRequest: focus?.id === id ? focus : undefined,
+              focusRequest:
+                focus?.id === id && canFocusItem?.(item) !== false
+                  ? focus
+                  : undefined,
               onChange: (next) => {
                 onChange(items.map((one) => (one.id === id ? next : one)))
               },
@@ -109,6 +128,11 @@ export function OrderedEditor<Item extends Entry>({
               label={t('optionRemove', { name })}
               disabled={disabled || stays(item)}
               keepsFocus
+              focusRequest={
+                focus?.id === id && canFocusItem?.(item) === false
+                  ? focus
+                  : undefined
+              }
               onClick={() => {
                 remove(id)
               }}
@@ -118,13 +142,14 @@ export function OrderedEditor<Item extends Entry>({
       />
       {adds.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {adds.map((add) => (
+          {adds.map((add, index) => (
             <Button
               key={add.label}
               icon="Plus"
               size="sm"
               disabled={disabled || add.full}
               keepsFocus
+              focusRequest={!canPick && index === 0 ? empty : undefined}
               onClick={() => {
                 addAfter(items.length - 1, add)
               }}
@@ -134,7 +159,23 @@ export function OrderedEditor<Item extends Entry>({
           ))}
         </div>
       )}
-      {children}
+      {picker && (
+        <SearchSelect
+          label={picker.label}
+          labelHidden
+          placeholder={picker.label}
+          items={picker.choices}
+          value={null}
+          disabled={disabled || !canPick}
+          error={picker.error}
+          labels={labels}
+          focusRequest={canPick ? empty : undefined}
+          restoreFocus={canPick}
+          onValueChange={(choice) => {
+            if (choice) insert(items.length - 1, picker.newItem(choice.id))
+          }}
+        />
+      )}
     </FormGroup>
   )
 }

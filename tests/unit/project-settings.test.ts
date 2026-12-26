@@ -15,6 +15,7 @@ import {
   putType,
 } from '../../domains/project-settings/src/types/edit'
 import {
+  fieldChoices,
   typeOf,
   valuesOf as valuesOfType,
 } from '../../domains/project-settings/src/types/form'
@@ -23,6 +24,7 @@ import {
   problemsOf,
   valuesOf,
 } from '../../domains/project-settings/src/fields/form'
+import { isComputed } from '../../domains/project-settings/src/fields/kinds'
 
 const field = (id: string, more: Partial<Field> = {}): Field => ({
   id,
@@ -33,7 +35,7 @@ const field = (id: string, more: Partial<Field> = {}): Field => ({
 })
 // Parts that these pages do not know have to stay, such as these.
 const required = { required: true }
-const related = { relatedViews: ['parts'] }
+const related = { relatedViews: [{ relationId: 'parts' }] }
 const plain = { key: 'type', roleIds: [], workflowIds: [] }
 const goal = field('goal')
 const size = field('size', { kind: 'number' })
@@ -132,7 +134,7 @@ it('names what happened to each field', () => {
 })
 
 it('shows a new field on the pages of its types', () => {
-  const next = putField(definition, field('risk'), new Set(['story', 'task']))
+  const next = putField(definition, field('risk'), ['story', 'task'])
   expect(ids(next.fields)).toEqual(['goal', 'size', 'risk'])
   expect(ids(usersOf(next, 'risk'))).toEqual(['story', 'task'])
   expect(shownIn(next, 'story-page')).toEqual(['goal', 'size', 'risk'])
@@ -149,11 +151,10 @@ it('shows a new field on the pages of its types', () => {
 })
 
 it('changes a field and leaves everything else alone', () => {
-  const next = putField(
-    definition,
-    field('goal', { name: 'Purpose' }),
-    new Set(['story', 'task']),
-  )
+  const next = putField(definition, field('goal', { name: 'Purpose' }), [
+    'story',
+    'task',
+  ])
   expect(next).toEqual({
     ...definition,
     fields: [field('goal', { name: 'Purpose' }), size],
@@ -161,7 +162,7 @@ it('changes a field and leaves everything else alone', () => {
 })
 
 it('takes a field out of the types that no longer use it', () => {
-  const next = putField(definition, goal, new Set(['task']))
+  const next = putField(definition, goal, ['task'])
   expect(ids(usersOf(next, 'goal'))).toEqual(['task'])
   expect(shownIn(next, 'story-page')).toEqual(['size'])
   expect(shownIn(next, 'story-new')).toEqual([])
@@ -174,8 +175,31 @@ it('leaves no empty part of a form behind', () => {
   expect(none.types.flatMap(({ fieldBindings }) => fieldBindings)).toEqual([])
   // The tab with the related items stays, and takes the next field.
   expect(groupsIn(none, 'story-page')).toEqual([[]])
-  const next = putField(none, field('risk'), new Set(['story']))
+  const next = putField(none, field('risk'), ['story'])
   expect(groupsIn(next, 'story-page')).toEqual([[['Links', 'risk']]])
+})
+
+it('chooses the only active type for a new field only while it has room', () => {
+  const fields = Array.from({ length: 80 }, (_, index) => field(String(index)))
+  const full = {
+    ...plain,
+    id: 'story',
+    name: 'Story',
+    fieldBindings: fields.map(({ id }) => ({ fieldId: id })),
+  }
+  const now = { ...definition, fields, types: [full] }
+  expect(valuesOf(now, undefined, newId).typeIds).toEqual([])
+  expect(valuesOf(now, fields.at(0), newId).typeIds).toEqual(['story'])
+  const room = { ...full, fieldBindings: full.fieldBindings.slice(1) }
+  const retired = { ...full, id: 'old', disabled: true }
+  expect(
+    valuesOf({ ...now, types: [room, retired] }, undefined, newId).typeIds,
+  ).toEqual(['story'])
+})
+
+it('distinguishes a computed value from a number that somebody enters', () => {
+  expect(isComputed(field('sum', { kind: 'formula' }))).toBe(true)
+  expect(isComputed(size)).toBe(false)
 })
 
 it('makes a field from what a person enters', () => {
@@ -238,7 +262,7 @@ it('makes a type with fields that others use as well', () => {
       undefined,
       () => '0198-aaaabbbb',
     ),
-    new Set(['size']),
+    ['size'],
   )
   expect(next.types.at(-1)).toEqual({
     id: '0198-aaaabbbb',
@@ -250,6 +274,39 @@ it('makes a type with fields that others use as well', () => {
   })
   expect(next.types.slice(0, -1)).toEqual(definition.types)
   expect(next.forms).toEqual(definition.forms)
+})
+
+it('lists the fields in the order of the type before the other choices', () => {
+  const risk = field('risk')
+  const now = { ...definition, fields: [goal, risk, size] }
+  const type = {
+    ...plain,
+    id: 'story',
+    name: 'Story',
+    fieldBindings: [{ fieldId: 'size' }, { fieldId: 'goal' }],
+  }
+  expect(valuesOfType(now, type).fieldIds).toEqual(['size', 'goal'])
+  expect(fieldChoices(now, type)).toEqual([size, goal, risk])
+  expect(fieldChoices(now, undefined)).toEqual(now.fields)
+})
+
+it('drops the overall schedule only when the type becomes a task', () => {
+  const [story] = definition.types
+  if (!story) throw new Error('no type')
+  const scheduled = {
+    ...story,
+    overallSchedule: {
+      dateRangeFieldId: 'dates',
+      estimateFieldId: 'size',
+      roleIds: ['owner'],
+    },
+  }
+  const values = valuesOfType(definition, scheduled)
+  expect(typeOf(values, scheduled, newId)).toEqual(scheduled)
+  expect(typeOf({ ...values, kind: 'task' }, scheduled, newId)).toEqual({
+    ...story,
+    isTask: true,
+  })
 })
 
 it('changes a type and keeps what the form does not know', () => {
@@ -264,13 +321,11 @@ it('changes a type and keeps what the form does not know', () => {
     workflowId: '',
   })
   const same = typeOf(values, story, () => '')
-  expect(putType(definition, same, new Set(values.fieldIds))).toEqual(
-    definition,
-  )
+  expect(putType(definition, same, values.fieldIds)).toEqual(definition)
   const next = putType(
     definition,
     typeOf({ ...values, offered: false }, story, () => ''),
-    new Set(['goal']),
+    ['goal'],
   )
   expect(next.types[0]).toEqual({
     ...story,
@@ -300,7 +355,7 @@ it('chooses the workflow of new items', () => {
     two,
     () => '',
   )
-  const fields = new Set(['goal', 'size'])
+  const fields = ['goal', 'size']
   expect(putType(now, next, fields).types).toEqual([
     { ...two, defaultWorkflowId: 'b' },
   ])

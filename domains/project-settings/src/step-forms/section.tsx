@@ -37,7 +37,7 @@ export function StepFormsSection({
       removal={{
         drop: dropStepForm,
         detail: t('stepFormRemoveDetail'),
-        refused: t('fieldStillUsed'),
+        refused: t('stepFormStillUsed'),
       }}
       save={save}
       renderDialog={(dialog) => (

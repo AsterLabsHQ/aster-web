@@ -1,13 +1,14 @@
-import type { Definition, Form } from '../api'
+import type { Definition, Form, ItemType } from '../api'
+import { withoutForms } from '../bindings'
 import { askedOf, fieldOf, type Asked } from '../forms/asked'
 import { fitting } from '../forms/edit'
 import { keyOf } from '../new-key'
-import { giveSteps, stepsWith, withoutForms } from './steps'
+import { freeSteps, giveSteps, stepsWith } from './steps'
 
 export const stepFormIcon = 'List'
 
 // What the server calls the purpose of a form for a step.
-const purpose = { context: 'transition' }
+const purpose: Pick<Form, 'context'> = { context: 'transition' }
 
 export const stepFormsOf = ({ forms }: Definition) =>
   forms.filter((form) => form.context === purpose.context)
@@ -20,23 +21,25 @@ export type StepFormValues = {
   readonly stepIds: readonly string[]
 }
 
-export const valuesOf = (
+export function valuesOf(
   definition: Definition,
   form: Form | undefined,
-): StepFormValues =>
-  form
-    ? {
-        name: form.name,
-        typeId: form.typeId,
-        asked: form.fields.map(askedOf),
-        stepIds: stepsWith(definition, form.id).map(({ id }) => id),
-      }
-    : { name: '', typeId: '', asked: [], stepIds: [] }
+): StepFormValues {
+  const type = definition.types.find(({ id }) => id === form?.typeId)
+  if (!form || !type) return { name: '', typeId: '', asked: [], stepIds: [] }
+  return {
+    name: form.name,
+    typeId: form.typeId,
+    asked: form.fields.map((one) => askedOf(one, type)),
+    stepIds: stepsWith(definition, form.id).map(({ id }) => id),
+  }
+}
 
 // The form as it goes into the configuration. What this dialog does not know stays.
 export function formOf(
   { name, typeId, asked }: StepFormValues,
   before: Form | undefined,
+  type: ItemType,
   newId: () => string,
 ): Form {
   const id = before?.id ?? newId()
@@ -44,26 +47,44 @@ export function formOf(
     ...(before ?? { id, key: keyOf('form', id), ...purpose }),
     name: name.trim(),
     typeId,
-    fields: asked.map((one) => fieldOf(one, before)),
+    fields: asked.map((one) => fieldOf(one, before, type)),
   }
 }
 
-// Adds the form or takes the place of the one with its id, for exactly these steps.
+// Puts what somebody entered into the newest form of its type.
+export function putStepValues(
+  definition: Definition,
+  before: Form | undefined,
+  values: StepFormValues,
+  newId: () => string,
+): Definition | undefined {
+  const type = definition.types.find(({ id }) => id === values.typeId)
+  return (
+    type &&
+    putStepForm(definition, formOf(values, before, type, newId), values.stepIds)
+  )
+}
+
+// Adds the form or takes the place of the one with its id, for those of the steps that are
+// free. `undefined`: the type has none of its fields any more.
 export function putStepForm(
   definition: Definition,
   form: Form,
-  stepIds: ReadonlySet<string>,
-): Definition {
+  stepIds: readonly string[],
+): Definition | undefined {
   const type = definition.types.find(({ id }) => id === form.typeId)
-  if (!type) return definition
-  const next = fitting(form, type)
+  const next = type && fitting(form, type)
+  if (!next || next.fields.length === 0) return undefined
+  const free = freeSteps(definition, form.typeId, form.id)
+    .map(({ id }) => id)
+    .filter((id) => stepIds.includes(id))
   const { forms, workflows } = definition
   return {
     ...definition,
     forms: forms.some(({ id }) => id === next.id)
       ? forms.map((one) => (one.id === next.id ? next : one))
       : [...forms, next],
-    workflows: giveSteps(workflows, next.id, stepIds),
+    workflows: giveSteps(workflows, next.id, new Set(free)),
   }
 }
 

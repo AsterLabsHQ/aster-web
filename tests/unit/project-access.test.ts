@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
 import {
-  goneRoles,
   limitFields,
   openLimits,
   putAccess,
   valuesOf,
   withLimit,
 } from '../../domains/project-settings/src/access/form'
+import { roleChoices } from '../../domains/project-settings/src/roles/fitting'
 import type {
   Definition,
   ItemType,
@@ -43,13 +43,14 @@ it('changes nothing when somebody only opens and saves', () => {
       { ...group, id: 'price', read: ['owner'] },
       { ...group, id: 'salary', writeGroups: true },
     ],
+    removed: [],
   })
   expect(openLimits(values)).toEqual([])
   expect(putAccess(definition, 'story', values)).toEqual(definition)
 })
 
 it('limits who sees the items and who changes a field', () => {
-  const chosen = limitFields(values, ['price', 'size'])
+  const chosen = limitFields(values, ['price', 'size'], story.fieldBindings)
   // Nobody is named yet for the new one.
   expect(openLimits(chosen).map(({ id }) => id)).toEqual(['size'])
   const next = withLimit(chosen, { ...group, id: 'size', write: ['owner'] })
@@ -83,12 +84,13 @@ it('leaves the fields that the type got in the meantime', () => {
   ])
 })
 
-it('names the roles that are gone instead of opening the field', () => {
-  const limit = {
-    ...group,
-    id: 'price',
-    read: ['owner', 'old'],
-    write: ['old'],
-  }
-  expect(goneRoles(limit, [{ id: 'owner' }])).toEqual(['old'])
+it('shows a removed role only where somebody chose it', () => {
+  const owner = { id: 'owner', name: 'Owner' }
+  const old = { id: 'old', name: 'Removed' }
+  expect(roleChoices([owner], ['owner', 'old'], 'Removed')).toEqual([
+    owner,
+    old,
+  ])
+  expect(roleChoices([owner], ['owner'], 'Removed')).toEqual([owner])
+  expect(roleChoices([owner], [], 'Removed')).toEqual([owner])
 })

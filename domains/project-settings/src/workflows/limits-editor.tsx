@@ -3,8 +3,8 @@ import type { Definition, Move } from '../api'
 import { PartChoice } from '../part-choice'
 import { fittingRoles } from '../roles/fitting'
 import { movesOf, type WorkflowValues } from './form'
+import { statusNameIn } from './kinds'
 import { isLimited, keyOfMove, letRoles, limit } from './moves'
-import { useStatusName } from './statuses'
 
 type LimitsProps = {
   readonly definition: Definition
@@ -52,16 +52,10 @@ function Limit({
 export function LimitsEditor(props: LimitsProps) {
   const { definition, values, tried, disabled, onChange } = props
   const t = useMessages()
-  const nameOf = useStatusName()
   const moves = movesOf(values)
-  function statusName(id: string) {
-    const index = values.statuses.findIndex((status) => status.id === id)
-    const status = values.statuses.at(index)
-    return status ? nameOf(status, index + 1) : id
-  }
   const endsOf = ({ from, to }: Move): Ends => ({
-    from: statusName(from),
-    to: statusName(to),
+    from: statusNameIn(t, values.statuses, from),
+    to: statusNameIn(t, values.statuses, to),
   })
   const limited = moves.filter(isLimited)
   return (

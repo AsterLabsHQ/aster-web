@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { SearchSelect, Switch } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, ItemType } from '../api'
+import type { Definition, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
+import { editOf } from '../edit-of'
 import { EditDialog } from '../edit-dialog'
 import { askable, brokenConditions, isNeeded } from '../forms/asked'
 import { AskedFields } from '../forms/asked-fields'
@@ -33,10 +34,19 @@ export function NewItemDialog({
   const roles = definition.roles
     .filter(({ id }) => type.roleIds.includes(id))
     .map(({ id, name }) => choiceOf(id, name))
-  function commit(): Edit {
-    const next = formOf(values, definition, type, newId)
-    return (now) => putForm(now, type.id, newItemSlot, next)
-  }
+  const commit = () =>
+    editOf(
+      type,
+      (now: Definition) => now.types,
+      (now, before) =>
+        before &&
+        putForm(
+          now,
+          before.id,
+          newItemSlot,
+          formOf(values, now, before, newId),
+        ),
+    )
   return (
     <EditDialog
       dialog={dialog}

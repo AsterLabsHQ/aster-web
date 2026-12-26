@@ -1,6 +1,23 @@
-import type { Definition, Form, FormTab, ItemType } from './api'
+import type {
+  Definition,
+  FlowNode,
+  Form,
+  FormTab,
+  ItemType,
+  Move,
+  Workflow,
+} from './api'
 
 type Layout = NonNullable<Form['detailLayout']>
+
+// The fields of the type, in its order.
+export function fieldsOf({ fields }: Definition, type: ItemType) {
+  const known = new Map(fields.map((field) => [field.id, field]))
+  return type.fieldBindings.flatMap(({ fieldId }) => {
+    const field = known.get(fieldId)
+    return field ? [field] : []
+  })
+}
 
 export function usersOf({ types }: Definition, fieldId: string) {
   return types.filter(({ fieldBindings }) =>
@@ -60,7 +77,7 @@ function place(
   }
   const rest = tabs
     .map((tab) => without(tab, fieldId))
-    .filter((tab) => tab.groups.length > 0 || 'relatedViews' in tab)
+    .filter((tab) => tab.groups.length > 0 || tab.relatedViews !== undefined)
   return rest.length > 0 ? { ...layout, tabs: rest } : undefined
 }
 
@@ -109,3 +126,35 @@ export function giveTo(
     }),
   }
 }
+
+// A form can belong to a move or to the end of a node.
+export function withForms(
+  workflow: Workflow,
+  rewrite: (at: Move | FlowNode) => string | undefined,
+): Workflow {
+  function change<At extends Move | FlowNode>(at: At): At {
+    const { formId, ...rest } = at
+    const next = rewrite(at)
+    if (next === formId) return at
+    return { ...rest, ...(next !== undefined && { formId: next }) } as At
+  }
+  const { nodeFlow } = workflow
+  return {
+    ...workflow,
+    transitions: workflow.transitions.map(change),
+    ...(nodeFlow && {
+      nodeFlow: { ...nodeFlow, nodes: nodeFlow.nodes.map(change) },
+    }),
+  }
+}
+
+// No step asks for these forms any more.
+export const withoutForms = (
+  workflows: readonly Workflow[],
+  formIds: ReadonlySet<string>,
+) =>
+  workflows.map((workflow) =>
+    withForms(workflow, ({ formId }) =>
+      formId !== undefined && formIds.has(formId) ? undefined : formId,
+    ),
+  )

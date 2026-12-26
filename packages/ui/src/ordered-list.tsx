@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import type { IconName } from './icons'
 import { RowActionButton } from './controls'
 import { Glyph } from './glyph'
@@ -12,9 +13,9 @@ export type OrderedRow = {
   readonly details: readonly string[]
   readonly actionLabel: string
   readonly actionAriaLabel: string
-  readonly onAction: () => void
+  readonly onAction: (event: MouseEvent<HTMLButtonElement>) => void
   readonly removeLabel: string
-  readonly onRemove: () => void
+  readonly onRemove: (event: MouseEvent<HTMLButtonElement>) => void
 }
 
 export type OrderedListProps = {

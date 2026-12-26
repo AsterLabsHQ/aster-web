@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Select } from '@aster/ui'
 import type { Field, ItemType } from '../api'
+import { isComputed } from '../fields/kinds'
 import type { EntryControls } from '../ordered-editor'
-import { answersOf, isComputed, isNeeded, type Asked } from './asked'
+import { answersOf, isNeeded, type Asked } from './asked'
 import { ConditionEditor } from './condition'
 import { allNeeds, firstCondition, needOf, needText } from './needs'
 
@@ -46,7 +47,7 @@ export function AskedRow({
                 label: t(needText(one)),
               }))}
               value={always ? needOf(true) : need}
-              focusRequest={focusRequest}
+              focusRequest={always ? undefined : focusRequest}
               onValueChange={(value) => {
                 const next = allNeeds.find((one) => one === value)
                 if (next)
@@ -61,7 +62,7 @@ export function AskedRow({
           </div>
         )}
       </div>
-      {need === 'condition' && (
+      {!always && need === 'condition' && (
         <ConditionEditor
           name={name}
           condition={condition}

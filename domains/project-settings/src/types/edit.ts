@@ -1,19 +1,12 @@
 import type { Definition, ItemType } from '../api'
-import { giveTo, usersOf } from '../bindings'
-import { withoutForms } from '../step-forms/steps'
-
-export function fieldsOf(definition: Definition, typeId: string) {
-  return definition.fields.filter(({ id }) =>
-    usersOf(definition, id).some((type) => type.id === typeId),
-  )
-}
+import { giveTo, usersOf, withoutForms } from '../bindings'
 
 // Adds the type or takes the place of the one with its id, and gives it these fields.
 // Which fields the other types use stays.
 export function putType(
   definition: Definition,
   { fieldBindings: _bindings, defaultWorkflowId, ...type }: ItemType,
-  fieldIds: ReadonlySet<string>,
+  fieldIds: readonly string[],
 ): Definition {
   const before = definition.types.find(({ id }) => id === type.id)
   // The type may have got other fields, roles and workflows since the person opened the form.
@@ -39,8 +32,8 @@ export function putType(
   }
   return definition.fields.reduce((now, { id }) => {
     const users = new Set(usersOf(now, id).map((one) => one.id))
-    if (users.has(type.id) === fieldIds.has(id)) return now
-    if (fieldIds.has(id)) users.add(type.id)
+    if (users.has(type.id) === fieldIds.includes(id)) return now
+    if (fieldIds.includes(id)) users.add(type.id)
     else users.delete(type.id)
     return giveTo(now, id, users)
   }, typed)

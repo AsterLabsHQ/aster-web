@@ -1,12 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { SearchSelect } from '@aster/ui'
-import { useState } from 'react'
 import type { Field, ItemType } from '../api'
-import { choiceOf, useSelectLabels } from '../choices'
-import { kindOf } from '../fields/kinds'
-import { deciders, type Asked } from './asked'
+import { remainingFields } from '../choices'
+import { deciders, firstAsked, hasNeedChoice, type Asked } from './asked'
 import { AskedRow } from './asked-row'
-import { allNeeds } from './needs'
 import { OrderedEditor } from '../ordered-editor'
 
 // The fields that a form asks for, in their order, and which of them it needs.
@@ -30,11 +26,6 @@ export function AskedFields({
   readonly onChange: (asked: readonly Asked[]) => void
 }) {
   const t = useMessages()
-  const labels = useSelectLabels()
-  const [focus, setFocus] = useState<object>()
-  const rest = fields.filter(
-    (field) => !asked.some(({ id }) => id === field.id),
-  )
   return (
     <OrderedEditor
       label={t('askedFields')}
@@ -42,9 +33,19 @@ export function AskedFields({
       items={asked}
       nameOf={({ id }) => fields.find((field) => field.id === id)?.name ?? id}
       isFixed={({ id }) => isFixed?.(id) === true}
+      canFocusItem={({ id }) =>
+        hasNeedChoice(
+          type,
+          fields.find((field) => field.id === id),
+          id,
+        )
+      }
       onChange={onChange}
-      onEmpty={() => {
-        setFocus({})
+      picker={{
+        label: t('askedAdd'),
+        choices: remainingFields(fields, asked),
+        newItem: (id) => firstAsked(type, id),
+        error,
       }}
       renderItem={(controls) => (
         <AskedRow
@@ -56,23 +57,6 @@ export function AskedFields({
           disabled={disabled}
         />
       )}
-    >
-      <SearchSelect
-        label={t('askedAdd')}
-        labelHidden
-        placeholder={t('askedAdd')}
-        items={rest.map(({ id, name, kind }) =>
-          choiceOf(id, name, kindOf(kind).icon),
-        )}
-        value={null}
-        disabled={disabled || rest.length === 0}
-        error={error}
-        labels={labels}
-        focusRequest={focus}
-        onValueChange={(choice) => {
-          if (choice) onChange([...asked, { id: choice.id, need: allNeeds[0] }])
-        }}
-      />
-    </OrderedEditor>
+    />
   )
 }

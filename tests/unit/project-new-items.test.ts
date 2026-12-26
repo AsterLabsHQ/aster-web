@@ -5,11 +5,13 @@ import type {
   Form,
   ItemType,
 } from '../../domains/project-settings/src/api'
+import { remainingFields } from '../../domains/project-settings/src/choices'
 import {
   answersOf,
   askable,
   brokenConditions,
   deciders,
+  hasNeedChoice,
   type Asked,
 } from '../../domains/project-settings/src/forms/asked'
 import {
@@ -133,6 +135,17 @@ it('starts a form with every field that a person can fill in', () => {
   ])
 })
 
+it('leaves only missing fields to add and skips controls that cannot take focus', () => {
+  const fields = [size, field('sum', 'formula'), field('goal', 'text')]
+  const asked = [{ id: 'sum' }, { id: 'goal' }]
+  expect(remainingFields(fields, asked).map(({ id }) => id)).toEqual(['size'])
+  expect(remainingFields(fields, [...asked, size])).toEqual([])
+  expect(hasNeedChoice(story, size, 'size')).toBe(true)
+  expect(hasNeedChoice(story, fields[1], 'sum')).toBe(false)
+  expect(hasNeedChoice(story, fields[2], 'goal')).toBe(false)
+  expect(hasNeedChoice(story, undefined, 'gone')).toBe(false)
+})
+
 it('shows every field again without a form', () => {
   const next = put({ ...valuesOf(definition, story), own: false }, story)
   expect(next.forms).toEqual([])
@@ -188,7 +201,9 @@ it('finds a condition that nobody can meet any more', () => {
   expect(
     broken([
       { id: 'size', need: 'optional' },
+      { id: 'urgent', need: 'condition', condition: gone },
+      // Every item needs this one, whatever the condition says.
       { id: 'goal', need: 'condition', condition: gone },
     ]),
-  ).toEqual(['goal'])
+  ).toEqual(['urgent'])
 })

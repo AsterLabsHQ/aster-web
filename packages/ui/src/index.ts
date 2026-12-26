@@ -73,6 +73,7 @@ export {
   type ActionRow,
   type ActionRowBody,
   type ActionRowMenu,
+  type ActionRowMenuItem,
 } from './action-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
@@ -148,6 +149,7 @@ export {
   type ReorderLabels,
   type ReorderListProps,
 } from './reorder-list'
+export { useOpening, type ReturnFocus } from './opening'
 export {
   OrderedList,
   type OrderedListProps,

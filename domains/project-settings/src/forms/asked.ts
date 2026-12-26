@@ -6,6 +6,8 @@ import type {
   FormField,
   ItemType,
 } from '../api'
+import { fieldsOf } from '../bindings'
+import { isComputed } from '../fields/kinds'
 
 export type Need = 'optional' | 'always' | 'condition'
 
@@ -23,21 +25,21 @@ const bindingOf = ({ fieldBindings }: ItemType, fieldId: string) =>
 export const isNeeded = (type: ItemType, fieldId: string) =>
   bindingOf(type, fieldId)?.required === true
 
-// The fields of the type, in its order.
-export function fieldsOf({ fields }: Definition, type: ItemType) {
-  const known = new Map(fields.map((field) => [field.id, field]))
-  return type.fieldBindings.flatMap(({ fieldId }) => {
-    const field = known.get(fieldId)
-    return field ? [field] : []
-  })
-}
-
-// The server computes it, so nobody fills it in.
-export const isComputed = ({ kind }: Field) => kind === 'formula'
-
 // The fields of the type that a person can fill in.
 export const askable = (definition: Definition, type: ItemType) =>
   fieldsOf(definition, type).filter((field) => !isComputed(field))
+
+// A field that its type always needs is needed in every form.
+export const firstAsked = (type: ItemType, id: string): Asked => ({
+  id,
+  need: isNeeded(type, id) ? 'always' : 'optional',
+})
+
+export const hasNeedChoice = (
+  type: ItemType,
+  field: Field | undefined,
+  fieldId: string,
+) => !isNeeded(type, fieldId) && field !== undefined && !isComputed(field)
 
 // What a condition can compare this field with. Nothing: it cannot name the field.
 export function answersOf(
@@ -53,6 +55,39 @@ export function answersOf(
   return options.map(({ id, label }) => ({ equals: id, label }))
 }
 
+// Fields with fixed values that every item of the types has and everybody can see.
+export function openDeciders(
+  fields: readonly Field[],
+  types: readonly ItemType[],
+): readonly Field[] {
+  const flags = { yes: '', no: '' }
+  return fields.filter(
+    (field) =>
+      answersOf(field, flags).length > 0 &&
+      types.every(({ fieldBindings }) =>
+        fieldBindings.some(
+          ({ fieldId, readRoleIds = [], readGroupIds = [] }) =>
+            fieldId === field.id &&
+            readRoleIds.length + readGroupIds.length === 0,
+        ),
+      ),
+  )
+}
+
+export function conditionHolds(
+  condition: Condition | undefined,
+  fields: readonly Field[],
+) {
+  if (!condition) return false
+  const field = fields.find(({ id }) => id === condition.fieldId)
+  return (
+    field !== undefined &&
+    answersOf(field, { yes: '', no: '' }).some(
+      ({ equals }) => equals === condition.equals,
+    )
+  )
+}
+
 // The fields that can decide whether another one is required. Whoever fills in the form has
 // to see them, so a field that only some people can read does not count.
 export function deciders(
@@ -61,21 +96,21 @@ export function deciders(
   asked: readonly Asked[],
   fieldId: string,
 ) {
-  const flags = { yes: '', no: '' }
-  return fields.filter((field) => {
-    const { readRoleIds = [], readGroupIds = [] } =
-      bindingOf(type, field.id) ?? {}
-    return (
-      field.id !== fieldId &&
-      asked.some(({ id }) => id === field.id) &&
-      readRoleIds.length + readGroupIds.length === 0 &&
-      answersOf(field, flags).length > 0
-    )
-  })
+  return openDeciders(
+    fields.filter(
+      (field) =>
+        field.id !== fieldId && asked.some(({ id }) => id === field.id),
+    ),
+    [type],
+  )
 }
 
-export function askedOf({ fieldId, required, requiredWhen }: FormField): Asked {
-  if (required === true) return { id: fieldId, need: 'always' }
+export function askedOf(
+  { fieldId, required, requiredWhen }: FormField,
+  type: ItemType,
+): Asked {
+  if (required === true || isNeeded(type, fieldId))
+    return { id: fieldId, need: 'always' }
   return requiredWhen
     ? { id: fieldId, need: 'condition', condition: requiredWhen }
     : { id: fieldId, need: 'optional' }
@@ -84,17 +119,21 @@ export function askedOf({ fieldId, required, requiredWhen }: FormField): Asked {
 export function fieldOf(
   { id, need, condition }: Asked,
   before: Form | undefined,
+  type: ItemType,
 ): FormField {
   const {
     required: _required,
     requiredWhen: _when,
     ...rest
   } = before?.fields.find(({ fieldId }) => fieldId === id) ?? { fieldId: id }
+  const always = need === 'always' || isNeeded(type, id)
   // The server leaves out what does not hold. So does this, and nothing looks changed.
   return {
     ...rest,
-    ...(need === 'always' && { required: true }),
-    ...(need === 'condition' && condition && { requiredWhen: condition }),
+    ...(always && { required: true }),
+    ...(!always &&
+      need === 'condition' &&
+      condition && { requiredWhen: condition }),
   }
 }
 
@@ -104,16 +143,10 @@ export function brokenConditions(
   type: ItemType,
   asked: readonly Asked[],
 ): readonly Asked[] {
-  return asked.filter(({ id, need, condition }) => {
-    if (need !== 'condition') return false
-    const field = deciders(fields, type, asked, id).find(
-      (one) => one.id === condition?.fieldId,
-    )
-    return (
-      !field ||
-      !answersOf(field, { yes: '', no: '' }).some(
-        ({ equals }) => equals === condition?.equals,
-      )
-    )
-  })
+  return asked.filter(
+    ({ id, need, condition }) =>
+      need === 'condition' &&
+      !isNeeded(type, id) &&
+      !conditionHolds(condition, deciders(fields, type, asked, id)),
+  )
 }

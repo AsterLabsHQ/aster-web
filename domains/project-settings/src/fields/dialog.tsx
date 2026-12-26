@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { SearchSelect, Textarea } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, Field, FieldKindName } from '../api'
+import type { Definition, Field, FieldKindName } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
+import { editOf } from '../edit-of'
 import { longestName } from '../limits'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
@@ -41,10 +42,13 @@ export function FieldDialog({
       ? t('textMost', { most: longestName })
       : undefined
   }
-  function commit(): Edit {
-    const next = fieldOf(values, field, newId)
-    return (now) => putField(now, next, new Set(values.typeIds))
-  }
+  const commit = () =>
+    editOf(
+      field,
+      (now: Definition) => now.fields,
+      (now, before) =>
+        putField(now, fieldOf(values, before, newId), values.typeIds),
+    )
   return (
     <PartDialog
       dialog={dialog}
