@@ -110,7 +110,7 @@ export const lifecycle: Registry = {
   },
   terminate: {
     kind: 'terminate',
-    icon: 'X',
+    icon: 'Ban',
     tone: 'default',
     text: 'itemTerminate',
     order: 3,
@@ -134,7 +134,7 @@ export const lifecycle: Registry = {
   },
   archive: {
     kind: 'archive',
-    icon: 'Box',
+    icon: 'Archive',
     tone: 'default',
     text: 'itemArchive',
     order: 4,
@@ -152,7 +152,7 @@ export const lifecycle: Registry = {
   },
   delete: {
     kind: 'delete',
-    icon: 'Minus',
+    icon: 'Trash',
     tone: 'destructive',
     text: 'recycleMove',
     order: 5,

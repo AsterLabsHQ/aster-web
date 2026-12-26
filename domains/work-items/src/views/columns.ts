@@ -3,6 +3,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
 import { useViewFields } from '../fields/query'
 import { kindOf, useFieldReading, type FieldKind } from '../fields'
+import { lifecycle } from '../record/lifecycle'
 import type { WorkItem, WorkItemField } from '../types'
 import { currentStatus, type ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
@@ -104,29 +105,21 @@ export function useColumns({
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => {
       const current = currentStatus(row, { schema, rules })
-      const options = [
-        ...(row.frozen === true
-          ? [
-              {
-                id: 'state/frozen',
-                label: t('itemFrozen'),
-                hue: 'blue' as const,
-              },
-            ]
-          : []),
-        ...(row.terminated === true
-          ? [
-              {
-                id: 'state/terminated',
-                label: t('itemTerminated'),
-                hue: 'gray' as const,
-              },
-            ]
-          : []),
-        ...(current ? [current] : []),
-      ]
-      return options.length > 0
-        ? cellOf({ kind: 'options', options })
+      const marks = [
+        row.frozen === true && {
+          icon: lifecycle.freeze.icon,
+          label: t('itemFrozen'),
+        },
+        row.terminated === true && {
+          icon: lifecycle.terminate.icon,
+          label: t('itemTerminated'),
+        },
+      ].filter((mark) => mark !== false)
+      return current || marks.length > 0
+        ? {
+            ...cellOf({ kind: 'options', options: current ? [current] : [] }),
+            marks,
+          }
         : { kind: 'empty' }
     },
     // One status alone is no choice.
