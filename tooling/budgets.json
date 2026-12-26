@@ -7,10 +7,21 @@
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "later": {
-      "en": "../../packages/i18n/src/en-later.ts",
-      "zh-CN": "../../packages/i18n/src/zh-CN-later.ts"
+      "items": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-items.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
+        },
+        "jsKiB": 9
+      },
+      "settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
+        },
+        "jsKiB": 9
+      }
     },
-    "laterKiB": 14,
     "jsKiB": 271,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,

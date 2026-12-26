@@ -4,13 +4,16 @@ import {
   createTexts,
   useLocale,
   type Locale,
+  type Texts as Catalog,
 } from './catalog'
 import { currentDay, momentTexts } from './moments'
 import startEn from './start/en.json'
 import startZh from './start/zh-CN.json'
 
 export { LocaleProvider, useLocale } from './catalog'
-export type { Locale, Texts } from './catalog'
+export type { Locale } from './catalog'
+type Groups = Awaited<ReturnType<typeof loadTexts>>['later']
+export type Texts = Catalog<Parameters<Groups['get']>[0]>
 
 const start = { en: startEn, 'zh-CN': startZh }
 const english = createTexts('en', start.en)
@@ -19,32 +22,44 @@ const chinese = createTexts('zh-CN', start['zh-CN'])
 export const startTexts = (locale: Locale) =>
   locale === 'en' ? english : chinese
 
-// Everything else. A person loads only their own language, in two files at once: what the
-// first page and its frame need, and the texts of the parts that load when somebody goes
-// there. Nobody waits for the second one before.
-const files = {
-  en: {
-    first: async () => (await import('./en')).default,
-    later: async () => (await import('./en-later')).default,
-  },
-  'zh-CN': {
-    first: async () => (await import('./zh-CN')).default,
-    later: async () => (await import('./zh-CN-later')).default,
-  },
+type ReadFile = () => Promise<{ default: Readonly<Record<string, string>> }>
+const first = {
+  en: () => import('./en'),
+  'zh-CN': () => import('./zh-CN'),
 }
+
 // `failed`: what a part of the app throws when its texts do not come.
 export async function loadTexts(locale: Locale, failed: () => Error) {
-  const { first, later } = files[locale]
   const texts = createTexts(locale, start[locale])
-  const arriving = bringLater(texts, async () => {
-    try {
-      return await later()
-    } catch {
-      throw failed()
-    }
-  })
-  addTexts(texts, await first())
-  return { ...texts, later: arriving }
+  function group(when: 'now' | 'on-demand', read: ReadFile) {
+    return bringLater(
+      texts,
+      async () => {
+        try {
+          return (await read()).default
+        } catch {
+          throw failed()
+        }
+      },
+      when,
+    )
+  }
+  const later = new Map([
+    [
+      'items',
+      group('now', () =>
+        locale === 'en' ? import('./en-items') : import('./zh-CN-items'),
+      ),
+    ],
+    [
+      'settings',
+      group('on-demand', () =>
+        locale === 'en' ? import('./en-settings') : import('./zh-CN-settings'),
+      ),
+    ],
+  ] as const)
+  addTexts(texts, (await first[locale]()).default)
+  return { ...texts, later }
 }
 
 export { currentDay }

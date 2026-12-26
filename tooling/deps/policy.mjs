@@ -2,6 +2,7 @@ import { capabilities } from './capabilities.mjs'
 import { posix } from 'node:path'
 import { key } from '../conflicts/scope.mjs'
 import { parse, visit } from './source.mjs'
+import { languageFiles } from '../texts.mjs'
 
 const ui = [
   '@aster/ui',
@@ -179,7 +180,10 @@ const loaders = new Map([
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
   [
     'packages/i18n/src/index.ts',
-    ['./en', './zh-CN', './en-later', './zh-CN-later'],
+    Array.from(
+      languageFiles.keys(),
+      (file) => './' + posix.basename(file, '.ts'),
+    ),
   ],
   [
     'domains/work-items/src/view-list.tsx',
@@ -205,10 +209,6 @@ const deferred = new Set(
     ),
   ),
 )
-// The examples show the texts of every language at once.
-const isDeferred = (path, file) =>
-  file !== 'packages/i18n/src/stories.ts' &&
-  deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -270,16 +270,13 @@ export function edge(file, spec, dynamic = false, types = false) {
     const language = to.match(
       /^packages\/i18n\/src\/texts\/.*\/(.+)\.json$/,
     )?.[1]
-    if (
-      language &&
-      !types &&
-      file.replace(/(?:-later)?\.ts$/, '') !== 'packages/i18n/src/' + language
-    )
+    if (language && !types && languageFiles.get(file) !== language)
       return 'ARCH-HEAVY'
     if (
       !dynamic &&
       !types &&
-      (isDeferred(to, file) || (owner !== 'view' && layer(to) === 'view'))
+      (deferred.has(to.replace(moduleEnd, '')) ||
+        (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)

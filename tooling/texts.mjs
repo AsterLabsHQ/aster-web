@@ -1,11 +1,24 @@
 import { readdirSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
+import { parseSync } from 'oxc-parser'
 import { json, read } from './run.mjs'
 
 const root = 'packages/i18n/src/'
 export const areas = readdirSync(root + 'texts')
-export const languages = Object.keys(
-  json('tooling/budgets.json').shell.languages,
-)
+const { shell } = json('tooling/budgets.json')
+export const languages = Object.keys(shell.languages)
+const groups = Object.keys(shell.later)
+const fileOf = (language, group) =>
+  language + (group ? '-' + group : '') + '.ts'
+export const languageFiles = new Map()
+for (const language of languages)
+  for (const group of [undefined, ...groups]) {
+    const file = root + fileOf(language, group)
+    const files = group ? shell.later[group].languages : shell.languages
+    if (files[language] !== '../../' + file)
+      throw Error('CHUNK_CONFIG expected ' + file + ' in tooling/budgets.json')
+    languageFiles.set(file, language)
+  }
 // The folders with texts. Each holds one file for each language.
 export const textFolders = [
   'start',
@@ -18,33 +31,107 @@ export const isTextFile = (id) =>
     languages.some((name) => id.endsWith('/' + folder + name + '.json')),
   )
 
-// The folders that a file joins.
-const joinedIn = (text, ending) =>
-  Array.from(text.matchAll(/ from '([^']+)'/g), ([, spec]) => spec)
-    .filter((spec) => spec.startsWith('./texts/') && spec.endsWith(ending))
-    .map((spec) => spec.slice('./texts/'.length, spec.length - ending.length))
-// Those whose texts load beside the first page. `apps/web` shows them only in parts that
-// load by themselves.
-export const laterAreas = joinedIn(read(root + 'en-later.ts'), '/en.json')
+const bodyOf = (textOf, file) => parseSync(file, textOf(file)).program.body
+const same = (a, b) => isDeepStrictEqual(a.toSorted(), b.toSorted())
+
+// Each import must reach the default export once, on its own or as a spread.
+function joinedIn(textOf, file, language) {
+  const body = bodyOf(textOf, file)
+  const ending = language ? '/' + language + '.json' : ''
+  const imports = body
+    .filter(
+      (n) =>
+        n.type === 'ImportDeclaration' &&
+        (!language || n.importKind !== 'type'),
+    )
+    .filter(
+      (n) =>
+        n.source.value.startsWith('./texts/') &&
+        n.source.value.endsWith(ending),
+    )
+  if (language) {
+    const exported = body.find(
+      (n) => n.type === 'ExportDefaultDeclaration',
+    )?.declaration
+    const value =
+      exported?.type === 'TSSatisfiesExpression'
+        ? exported.expression
+        : exported
+    const names =
+      value?.type === 'ObjectExpression'
+        ? value.properties.map(
+            (p) => p.type === 'SpreadElement' && p.argument.name,
+          )
+        : [value?.name]
+    if (
+      !names.every(Boolean) ||
+      !same(
+        names,
+        imports.map((n) => n.specifiers[0]?.local.name),
+      )
+    )
+      return []
+  }
+  return imports.map(({ source: { value } }) =>
+    value.slice('./texts/'.length, value.length - ending.length),
+  )
+}
+function grouped(textOf, language) {
+  return Object.fromEntries(
+    groups.map((group) => [
+      group,
+      joinedIn(textOf, fileOf(language, group), language),
+    ]),
+  )
+}
+export const laterAreas = grouped((file) => read(root + file), 'en')
+
+function waitsFor(textOf, area, group) {
+  const file = 'texts/' + area + '/index.ts'
+  const body = bodyOf(textOf, file)
+  const factory = body
+    .find(
+      (n) => n.type === 'ImportDeclaration' && n.source.value === '../../later',
+    )
+    ?.specifiers.find((s) => s.imported?.name === 'createLaterMessages')
+    ?.local.name
+  const hook = body
+    .filter(
+      (n) =>
+        n.type === 'ExportNamedDeclaration' &&
+        n.declaration?.type === 'VariableDeclaration',
+    )
+    .flatMap((n) => n.declaration.declarations)
+    .find((n) => n.id.name === 'useMessages')?.init
+  if (group === undefined)
+    return !factory && hook?.callee?.name !== 'createLaterMessages'
+  return (
+    factory &&
+    hook?.callee?.name === factory &&
+    hook.arguments[0]?.value === group
+  )
+}
 
 // What is wrong with the way the folders are joined. A folder that is not joined would show
 // the names of its texts, and so would one that does not wait for its file.
 export function wrongJoins(textOf) {
   const wrong = []
   const check = (ok, message) => ok || wrong.push(message)
-  const same = (a, b) => a.toSorted().join() === b.toSorted().join()
+  const expected = grouped(textOf, 'en')
   for (const name of languages) {
-    const first = joinedIn(textOf(name + '.ts'), '/' + name + '.json')
-    const later = joinedIn(textOf(name + '-later.ts'), '/' + name + '.json')
-    check(same([...first, ...later], areas), name)
-    check(same(later, laterAreas), name + '-later')
+    const first = joinedIn(textOf, fileOf(name), name)
+    const later = name === 'en' ? expected : grouped(textOf, name)
+    check(same([...first, ...Object.values(later).flat()], areas), name)
+    for (const group of groups)
+      check(
+        later[group].length && same(later[group], expected[group]),
+        name + '-' + group,
+      )
   }
-  check(same(joinedIn(textOf('stories.ts'), ''), areas), 'stories')
+  check(same(joinedIn(textOf, 'stories.ts'), areas), 'stories')
   for (const area of areas) {
-    const waits = textOf('texts/' + area + '/index.ts').includes(
-      'createLaterMessages<',
-    )
-    check(waits === laterAreas.includes(area), area)
+    const group = groups.find((name) => expected[name].includes(area))
+    check(waitsFor(textOf, area, group), area)
   }
   return wrong
 }

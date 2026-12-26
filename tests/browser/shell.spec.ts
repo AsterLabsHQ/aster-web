@@ -568,9 +568,9 @@ test('a page waits for its texts, and the ones before do not', async ({
   const { later } = JSON.parse(
     readFileSync('artifacts/shell.json', 'utf8'),
   ) as {
-    later: { en: string }
+    later: { items: { en: string } }
   }
-  const texts = '**/' + later.en
+  const texts = '**/' + later.items.en
   let answer!: () => void
   const held = new Promise<void>((resolve) => {
     answer = resolve

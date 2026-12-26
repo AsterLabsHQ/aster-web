@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { build, normalizePath } from 'vite'
 import { posix, relative, resolve } from 'node:path'
 import { json as load } from './run.mjs'
-import { laterAreas } from './texts.mjs'
+import { areas, laterAreas } from './texts.mjs'
 import { isDeepStrictEqual } from 'node:util'
 
 const dist = 'apps/web/dist/'
@@ -22,9 +22,21 @@ const fields = new Set(
     ' ',
   ),
 )
-const laterTexts = laterAreas.map(
-  (area) => 'packages/i18n/src/texts/' + area + '/index.ts',
-)
+const textPath = (area, file) =>
+  '../../packages/i18n/src/texts/' + area + '/' + file
+const grouped = Object.values(laterAreas).flat()
+const firstAreas = areas.filter((area) => !grouped.includes(area))
+const laterTexts = new Set([
+  ...Object.values(shell.later).flatMap(({ languages }) =>
+    Object.values(languages),
+  ),
+  ...grouped.flatMap((area) => [
+    textPath(area, 'index.ts'),
+    ...Object.keys(shell.languages).map((name) =>
+      textPath(area, name + '.json'),
+    ),
+  ]),
+])
 const virtual = new Set([
   '\0rolldown/runtime.js',
   '\0vite/modulepreload-polyfill.js',
@@ -185,19 +197,35 @@ export function inspect(
       strings(budget.onReady) &&
       budget.onReady.length > 0 &&
       record(budget.languages) &&
+      Object.keys(budget.languages).length > 0 &&
       strings(Object.values(budget.languages)) &&
       record(budget.later) &&
+      Object.keys(budget.later).length > 0 &&
       isDeepStrictEqual(
-        Object.keys(budget.later),
-        Object.keys(budget.languages),
-      ) &&
-      strings(Object.values(budget.later)),
+        Object.keys(budget.later).sort(),
+        Object.keys(laterAreas).sort(),
+      ),
     'CHUNK_CONFIG tooling/budgets.json',
   )
+  for (const [group, part] of Object.entries(budget.later))
+    assert(
+      record(part) &&
+        record(part.languages) &&
+        isDeepStrictEqual(
+          Object.keys(part.languages).sort(),
+          Object.keys(budget.languages).sort(),
+        ) &&
+        strings(Object.values(part.languages)) &&
+        Number.isSafeInteger(part.jsKiB) &&
+        part.jsKiB >= 0,
+      'CHUNK_CONFIG later.' + group,
+    )
   const later = new Set([
     ...budget.onReady,
     ...Object.values(budget.languages),
-    ...Object.values(budget.later),
+    ...Object.values(budget.later).flatMap(({ languages }) =>
+      Object.values(languages),
+    ),
     ...Object.keys(budget.parts),
   ])
   const visited = new Set(),
@@ -280,27 +308,41 @@ export function inspect(
     visit(key)
   }
   const shellFiles = [...files]
-  // The frame cannot wait for the texts of a part.
-  for (const file of shellFiles)
+  // Neither the frame nor the first page can wait for the texts of a part.
+  function checkFirst(file) {
     for (const id of owners[file] ?? [])
-      assert(
-        !laterTexts.some((path) => id.endsWith(path)),
-        'LATER_TEXTS ' + file + ' ' + id,
-      )
+      assert(!laterTexts.has(id), 'LATER_TEXTS ' + file + ' ' + id)
+  }
+  shellFiles.forEach(checkFirst)
   // A person loads the files of one language. Each brings nothing else.
-  function textFiles(keys) {
+  function textFiles(keys, group) {
+    const folders = group === undefined ? firstAreas : laterAreas[group]
     const found = {}
     for (const [name, key] of Object.entries(keys)) {
       assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
-      const before = files.size
       visit(key)
-      found[name] = manifest[key].file
-      assert(files.size === before + 1, 'LANGUAGE_FILE ' + key)
+      const item = manifest[key]
+      if (group === undefined) checkFirst(item.file)
+      const expected = [
+        key,
+        ...folders.map((area) => textPath(area, name + '.json')),
+      ]
+      assert(
+        !item.imports?.length &&
+          !item.dynamicImports?.length &&
+          !item.css?.length &&
+          !item.assets?.length &&
+          isDeepStrictEqual(new Set(owners[item.file]), new Set(expected)),
+        'LANGUAGE_FILE ' + key,
+      )
+      found[name] = item.file
     }
     return found
   }
   const languages = textFiles(budget.languages)
-  const laterFiles = textFiles(budget.later)
+  const laterFiles = {}
+  for (const [group, part] of Object.entries(budget.later))
+    laterFiles[group] = textFiles(part.languages, group)
   // What is there already when a part starts to load.
   const loaded = new Map([[undefined, new Set(seen)]])
   const sizes = {}
@@ -391,8 +433,14 @@ export function inspect(
     largest(languages)
   const css = gzipped(shellFiles.filter((file) => file.endsWith('.css')))
   assert(js > 0 && js <= budget.jsKiB * 1024, 'JS_BUDGET ' + js)
-  const texts = largest(laterFiles)
-  assert(texts <= budget.laterKiB * 1024, 'TEXTS_BUDGET ' + texts)
+  const texts = {}
+  for (const [group, files] of Object.entries(laterFiles)) {
+    texts[group] = largest(files)
+    assert(
+      texts[group] <= budget.later[group].jsKiB * 1024,
+      'TEXTS_BUDGET ' + group + ' ' + texts[group],
+    )
+  }
   assert(css > 0 && css <= budget.cssKiB * 1024, 'CSS_BUDGET ' + css)
   return {
     initial,
@@ -553,16 +601,51 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // A language stays out of the first load, and brings nothing but its texts.
   const [language] = Object.values(shell.languages)
   bad('ASYNC_ENTRY ' + language, withEntry({ imports: [language] }))
-  const early = '../../packages/i18n/src/texts/' + laterAreas[0] + '/index.ts'
-  bad(
-    'LATER_TEXTS ' + entry.file + ' ' + early,
-    m,
-    withModules([...modules, early]),
-  )
   bad('LANGUAGE_FILE ' + language, {
     ...m,
     [language]: { ...m[language], css: entry.css.map(() => 'assets/x.css') },
   })
+  for (const [group, part] of Object.entries(shell.later)) {
+    const change = (patch) => ({
+      ...complete,
+      later: { ...shell.later, [group]: { ...part, ...patch } },
+    })
+    bad('CHUNK_CONFIG later.' + group, m, o, change({ languages: {} }))
+    const area = laterAreas[group][0]
+    for (const file of [entry.file, route.file, m[language].file])
+      for (const early of [
+        textPath(area, 'index.ts'),
+        textPath(area, 'en.json'),
+      ])
+        bad('LATER_TEXTS ' + file + ' ' + early, m, {
+          ...o,
+          [file]: [...o[file], early],
+        })
+    for (const key of Object.values(part.languages)) {
+      const { file } = m[key]
+      bad(
+        'LATER_TEXTS ' + file + ' ' + o[file][0],
+        withEntry({ imports: [key] }),
+      )
+      bad('LANGUAGE_FILE ' + key, {
+        ...m,
+        [key]: { ...m[key], css: ['assets/x.css'] },
+      })
+      bad('LANGUAGE_FILE ' + key, {
+        ...m,
+        [key]: { ...m[key], imports: [language] },
+      })
+      bad('LANGUAGE_FILE ' + key, m, {
+        ...o,
+        [file]: [...o[file], '../../packages/i18n/src/catalog.tsx'],
+      })
+    }
+    const bytes = Math.max(
+      ...Object.values(part.languages).map((key) => gzipped([m[key].file])),
+    )
+    assert.equal(result.texts[group], bytes)
+    bad('TEXTS_BUDGET ' + group + ' ' + bytes, m, o, change({ jsKiB: 0 }))
+  }
   for (const file of [
     'assets/worker.js',
     'assets/opaque.wasm',
@@ -583,7 +666,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     withEntry({ dynamicImports: [...entry.dynamicImports, 'designer.ts'] }),
   )
   bad('JS_BUDGET ' + result.js, m, o, { ...complete, jsKiB: 0 })
-  bad('TEXTS_BUDGET ' + result.texts, m, o, { ...complete, laterKiB: 0 })
   bad('CSS_BUDGET ' + result.css, m, o, { ...complete, cssKiB: 0 })
   for (const [key, part] of Object.entries(parts))
     bad('PART_BUDGET ' + key, m, o, {

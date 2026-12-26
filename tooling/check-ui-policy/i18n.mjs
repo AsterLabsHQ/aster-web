@@ -1157,13 +1157,27 @@ assert.deepEqual(
   'I18N-OWNER Move the text to the part that uses it, or delete it',
 )
 const joinText = (file) => read('packages/i18n/src/' + file)
-assert.deepEqual(wrongJoins(joinText), [], 'I18N-JOIN')
+assert.deepEqual(
+  wrongJoins(joinText),
+  [],
+  'I18N-JOIN Join each area once in both languages and wait for its group',
+)
 for (const [file, from, to, found] of [
   ['en.ts', './texts/web/', './web/', ['en']],
-  ['zh-CN-later.ts', './texts/search/', './search/', ['zh-CN', 'zh-CN-later']],
+  ['en.ts', '...web,', '', ['en']],
+  ['zh-CN-items.ts', './texts/search/', './search/', ['zh-CN', 'zh-CN-items']],
+  ['zh-CN-items.ts', '...search,', '...inbox,', ['zh-CN', 'zh-CN-items']],
+  ['en.ts', '...web,', '...web, ...web,', ['en']],
+  [
+    'en.ts',
+    'export default {',
+    "import extra from './texts/inbox/en.json'\nexport default { ...extra,",
+    ['en'],
+  ],
   ['stories.ts', './texts/inbox', './inbox', ['stories']],
   ['texts/inbox/index.ts', 'createLaterMessages<', 'other<', ['inbox']],
   ['texts/web/index.ts', 'createMessages<', 'createLaterMessages<', ['web']],
+  ['texts/inbox/index.ts', "'items'", "'settings'", ['inbox']],
 ])
   assert.deepEqual(
     wrongJoins((name) =>
@@ -1171,6 +1185,18 @@ for (const [file, from, to, found] of [
     ),
     found,
   )
+// Every folder is still joined once, but two are in the wrong file.
+assert.deepEqual(
+  wrongJoins((file) => {
+    const text = joinText(file)
+    if (file === 'zh-CN-items.ts')
+      return text.replace('./texts/search/', './texts/project-settings/')
+    if (file === 'zh-CN-settings.ts')
+      return text.replace('./texts/project-settings/', './texts/search/')
+    return text
+  }),
+  ['zh-CN-items', 'zh-CN-settings'],
+)
 
 // The names in a type such as `Variables`, as valuesOf writes them.
 function declared(file, name, text) {
