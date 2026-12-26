@@ -18,6 +18,15 @@ export default async function serve() {
           middlewares.use('/no-content', (_, response) => {
             response.writeHead(204).end()
           })
+          // WebKit saves no file that a test answers itself.
+          middlewares.use('/saved-file', (_, response) => {
+            response
+              .writeHead(200, {
+                'Content-Type': 'text/csv',
+                'Content-Disposition': 'attachment; filename="plan.csv"',
+              })
+              .end('a,b,c')
+          })
         },
       },
     ],

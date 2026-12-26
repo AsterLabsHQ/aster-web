@@ -22,7 +22,7 @@ import {
   task,
 } from '../record/definition'
 import type { WorkItemFieldType } from '../types'
-import { sortKey } from './question'
+import { canFilter, sortKey } from './question'
 import type { SavedView } from './view-types'
 
 // The way back of question.ts: from the words of the server to the rows of the panel.
@@ -46,10 +46,10 @@ function fieldOf(
     const field = type.fields.find(({ id }) => id === key.fieldId)
     if (!field) return
     const shown = describeField(field, type, { values: {} })?.shown
-    if (!shown || shown.type.kind === 'tags') return
+    if (!shown) return
     const part = 'part' in key ? key.part : undefined
     if (shown.type.kind !== 'dateRange')
-      return part === undefined ? shown : undefined
+      return part === undefined && canFilter(type, shown.id) ? shown : undefined
     const end = 'direction' in key ? 'start' : part
     if (end === undefined) return
     const range = rangeFields(shown.id)

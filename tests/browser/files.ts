@@ -128,14 +128,6 @@ export async function serveFiles(page: Page) {
   })
   await page.route(storage + '**', async (route) => {
     const request = route.request()
-    if (request.method() === 'GET') {
-      await route.fulfill({
-        headers: { 'content-disposition': 'attachment; filename="plan.csv"' },
-        contentType: 'text/csv',
-        body: 'a,b,c',
-      })
-      return
-    }
     await state.hold
     if (state.lose > 0) {
       state.lose -= 1
@@ -146,9 +138,12 @@ export async function serveFiles(page: Page) {
       .slice(1)
       .split('/')
     state.parts += 1
-    state.uploads.get(id)?.parts.push({
+    const upload = state.uploads.get(id)
+    const before = (Number(number) - 1) * partBytes
+    upload?.parts.push({
       number: Number(number),
-      sizeBytes: request.postDataBuffer()?.length ?? 0,
+      // WebKit does not tell a test what is in the body of such a request.
+      sizeBytes: Math.min(partBytes, upload.sizeBytes - before),
       sha256,
       etag: `"${sha256.slice(0, 8)}"`,
     })
@@ -170,7 +165,10 @@ export async function serveFiles(page: Page) {
       }),
     downloadOf: (id: string) => ({
       attachment: { id },
-      download: { url: storage + id, expiresAt },
+      download: {
+        url: new URL('/saved-file/' + id, page.url()).href,
+        expiresAt,
+      },
     }),
     holdParts: () => {
       const release: (() => void)[] = []
