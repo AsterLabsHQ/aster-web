@@ -368,6 +368,7 @@ async function opens(page: Page) {
     state.questions.find(({ positionOf }) => positionOf === far.id),
   ).toEqual({
     typeIds: ['story'],
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
     limit: 1,
     includeTotal: false,
     positionOf: far.id,
