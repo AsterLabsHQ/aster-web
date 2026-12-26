@@ -1,8 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import type { Field, Role } from '../api'
-import { isComputed } from '../forms/asked'
+import { isComputed } from '../fields/kinds'
 import { PartChoice } from '../part-choice'
-import { goneRoles, type Limit } from './form'
+import { roleChoices, type Limit } from './form'
 
 // Who sees one field, and who changes it.
 export function LimitEditor({
@@ -24,16 +24,13 @@ export function LimitEditor({
   const t = useMessages()
   const { name } = field
   const { read, write, readGroups, writeGroups } = limit
-  const parts = [
-    ...roles,
-    ...goneRoles(limit, roles).map((id) => ({ id, name: t('accessRoleGone') })),
-  ]
+  const parts = roleChoices(limit, roles, t('accessRoleGone'))
   return (
     <>
       <PartChoice
         label={t('accessRead', { name })}
         placeholder={t(readGroups ? 'accessGroups' : 'accessReadAll')}
-        parts={parts}
+        parts={parts.read}
         value={read}
         disabled={disabled}
         error={error}
@@ -46,7 +43,7 @@ export function LimitEditor({
         <PartChoice
           label={t('accessWrite', { name })}
           placeholder={t(writeGroups ? 'accessGroups' : 'accessWriteAll')}
-          parts={parts}
+          parts={parts.write}
           value={write}
           disabled={disabled}
           onChange={(next) => {

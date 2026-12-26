@@ -59,7 +59,6 @@ export const start: Configuration = {
         { id: 'closed', name: 'Closed', category: 'done' },
       ],
       transitions: [
-        // The app does not know who may do it.
         { from: 'open', to: 'closed', roleIds: ['owner'] },
         { from: 'closed', to: 'open' },
       ],
@@ -82,7 +81,6 @@ export const stories = {
   typeId: 'story',
   name: 'Stories',
   hidden: false,
-  // The app does not know it.
   defaultViewId: 'main',
 }
 
@@ -100,6 +98,7 @@ export async function serveDefinition(page: Page) {
     draft: structuredClone(start),
     published: structuredClone(start),
     issues: [] as Bag[],
+    noChanges: false,
     hash: 'first-look',
     restored: [] as (string | undefined)[],
     compared: [] as Bag[],
@@ -230,15 +229,24 @@ export async function serveDefinition(page: Page) {
         draftRevision: state.revision,
         baseProjectRevision: state.base,
         canPublish: state.issues.length === 0,
-        changes: state.draft.fields
-          .filter(({ id }) => state.published.fields.every((o) => o.id !== id))
-          .map(({ id, name }) => ({ kind: 'field', id, name, action: 'added' }))
-          .concat({
-            kind: 'type',
-            id: 'story',
-            name: 'Story',
-            action: 'updated',
-          }),
+        changes: state.noChanges
+          ? []
+          : state.draft.fields
+              .filter(({ id }) =>
+                state.published.fields.every((o) => o.id !== id),
+              )
+              .map(({ id, name }) => ({
+                kind: 'field',
+                id,
+                name,
+                action: 'added',
+              }))
+              .concat({
+                kind: 'type',
+                id: 'story',
+                name: 'Story',
+                action: 'updated',
+              }),
         affectedTypes: [
           { typeId: 'story', activeRecordCount: 11, archivedRecordCount: 1 },
         ],

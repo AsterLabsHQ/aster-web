@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { cn } from './cn'
 import { currentPage, followLink, type NavTarget } from './nav-target'
 
 export type PageSection = {
@@ -18,23 +19,25 @@ export type PageSectionsProps = {
   readonly children: ReactNode
 }
 
+// The same ref stays attached until another link becomes current.
+function reveal(link: HTMLAnchorElement | null) {
+  link?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+}
+
 function SectionLink({ to, text }: { to: NavTarget; text: string }) {
   const current = currentPage(to.current)
-  // On a narrow page the links scroll, and the current one may lie outside.
-  const [start, setStart] = useState(current !== undefined)
-  function reveal(link: HTMLAnchorElement | null) {
-    link?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-    if (link) setStart(false)
-  }
   return (
     <li className="shrink-0">
       <a
-        ref={start ? reveal : undefined}
+        ref={current !== undefined ? reveal : undefined}
         href={to.href}
         onClick={followLink(to, null)}
         aria-current={current}
         data-current={current === undefined ? undefined : ''}
-        className="flex h-control-md items-center rounded-sm px-2 text-muted-foreground hover:bg-accent hover:text-foreground data-current:bg-selected data-current:font-medium data-current:text-selected-foreground motion-safe:transition-colors motion-safe:duration-fast"
+        className={cn(
+          'flex h-control-md items-center rounded-sm px-2 text-muted-foreground data-current:bg-selected data-current:font-medium data-current:text-selected-foreground motion-safe:transition-colors motion-safe:duration-fast',
+          current === undefined && 'hover:bg-accent hover:text-foreground',
+        )}
       >
         {text}
       </a>

@@ -67,7 +67,10 @@ export function DraftBar({
           publication={publication}
           open={publishing.open}
           returnFocus={publishing.returnFocus}
-          onClose={publishing.onClose}
+          onClose={() => {
+            publication.forget()
+            publishing.onClose()
+          }}
           onClosed={publishing.onClosed}
         />
       )}

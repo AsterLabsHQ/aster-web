@@ -35,7 +35,7 @@ export function TypesSection({
       removal={{
         drop: dropType,
         detail: t('typeRemoveDetail'),
-        refused: t('fieldStillUsed'),
+        refused: t('typeStillUsed'),
       }}
       save={save}
       renderDialog={(dialog) => (

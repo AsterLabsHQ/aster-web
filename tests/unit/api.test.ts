@@ -273,7 +273,6 @@ const navigation = [
     typeId: 'story',
     name: 'Stories',
     hidden: false,
-    // The app does not know it.
     defaultViewId: 'main',
   },
 ]
@@ -867,6 +866,28 @@ it('sends every listed operation as the contract describes it', async () => {
   ).toEqual({ revision: 5 })
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
+})
+
+it('reads an empty navigation and treats an omitted hidden flag as visible', async () => {
+  const api = createApi()
+  const empty = { revision: 1, types: [], relations: [] }
+  const story = { id: 'stories', typeId: 'story', name: 'Stories' }
+  const hidden = { ...story, id: 'private', hidden: true }
+  const read = (answer: object) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)))
+    return api.readModules('apollo', signal)
+  }
+  expect(await read(empty)).toEqual({ revision: 1, modules: [] })
+  expect(await read({ ...empty, modules: [story, hidden] })).toEqual({
+    revision: 1,
+    modules: [{ ...story, hidden: false }, hidden],
+  })
+  await expect(read({ ...empty, modules: null })).rejects.toThrow()
+  for (const invalid of [{ hidden: 'false' }, { defaultViewId: 1 }]) {
+    await expect(
+      read({ ...empty, modules: [{ ...story, ...invalid }] }),
+    ).rejects.toThrow()
+  }
 })
 
 it('forgets the token of a session that ended', async () => {

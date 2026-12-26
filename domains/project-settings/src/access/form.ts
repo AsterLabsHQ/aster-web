@@ -1,4 +1,4 @@
-import type { Definition, FieldBinding, ItemType } from '../api'
+import type { Definition, FieldBinding, ItemType, Role } from '../api'
 
 // Who sees one field, and who changes it. Nobody named: whoever may do so with the item.
 export type Limit = {
@@ -75,15 +75,20 @@ export const withLimit = (
 // Fields that stand in the list, though anybody could see and change them.
 export const openLimits = ({ limits }: AccessValues) => limits.filter(isOpen)
 
-// Roles of the limit that the type no longer has. Without them, the field would open to
-// everybody once somebody saves.
-export const goneRoles = (
+// A role that is gone stays where it was chosen, so a save cannot open the field.
+export function roleChoices(
   { read, write }: Limit,
-  roles: readonly { readonly id: string }[],
-) =>
-  [...new Set([...read, ...write])].filter(
-    (id) => !roles.some((role) => role.id === id),
-  )
+  roles: readonly Pick<Role, 'id' | 'name'>[],
+  removed: string,
+) {
+  const choices = (ids: readonly string[]) => [
+    ...roles,
+    ...ids
+      .filter((id) => !roles.some((role) => role.id === id))
+      .map((id) => ({ id, name: removed })),
+  ]
+  return { read: choices(read), write: choices(write) }
+}
 
 function bindingWith(
   binding: FieldBinding,

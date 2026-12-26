@@ -3,6 +3,7 @@ import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
 import { openLinks } from '../../apps/web/src/server/links'
 import { openNodes } from '../../apps/web/src/server/nodes'
+import { openProjectSettings } from '../../apps/web/src/server/project-settings'
 import { openWorkTime } from '../../apps/web/src/server/work-time'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
 import {
@@ -376,6 +377,51 @@ it('does not finish a move for the person who signed in meanwhile', async () => 
     await openRecycleBin(app.api.server).recycleSpace('design', 'Design'),
   ).toBe('failed')
   expect(tokens).toEqual([])
+})
+
+it('names the type that cannot use a workflow when publishing', async () => {
+  const code = 'invalid_project_node_role'
+  const location = {
+    section: 'workflows',
+    id: 'delivery',
+    name: 'Delivery',
+    itemName: 'QA',
+    workItemTypeName: 'Bug',
+  }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'POST projects/apollo/definition-draft:preview': () =>
+      Response.json({
+        changes: [],
+        affectedTypes: [],
+        issues: [{ code, location }, { code: 'blocked' }],
+      }),
+  })
+  await app.session.verify()
+  const definition = {
+    types: [],
+    fields: [],
+    forms: [],
+    workflows: [],
+    roles: [],
+    relations: [],
+  }
+  const settings = {
+    projectRevision: 2,
+    draft: { revision: 1, projectRevision: 2, definition },
+    published: { revision: 1, definition },
+  }
+  expect(
+    await openProjectSettings(app.api.server).preview(
+      'apollo',
+      settings,
+      false,
+    ),
+  ).toEqual({
+    changes: [],
+    affectedTypes: [],
+    issues: [{ code, place: 'Delivery · QA · Bug' }, { code: 'blocked' }],
+  })
 })
 
 it('names the reason why a link was refused', async () => {

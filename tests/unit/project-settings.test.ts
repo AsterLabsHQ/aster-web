@@ -15,6 +15,7 @@ import {
   putType,
 } from '../../domains/project-settings/src/types/edit'
 import {
+  fieldChoices,
   typeOf,
   valuesOf as valuesOfType,
 } from '../../domains/project-settings/src/types/form'
@@ -23,6 +24,7 @@ import {
   problemsOf,
   valuesOf,
 } from '../../domains/project-settings/src/fields/form'
+import { isComputed } from '../../domains/project-settings/src/fields/kinds'
 
 const field = (id: string, more: Partial<Field> = {}): Field => ({
   id,
@@ -177,6 +179,29 @@ it('leaves no empty part of a form behind', () => {
   expect(groupsIn(next, 'story-page')).toEqual([[['Links', 'risk']]])
 })
 
+it('chooses the only active type for a new field only while it has room', () => {
+  const fields = Array.from({ length: 80 }, (_, index) => field(String(index)))
+  const full = {
+    ...plain,
+    id: 'story',
+    name: 'Story',
+    fieldBindings: fields.map(({ id }) => ({ fieldId: id })),
+  }
+  const now = { ...definition, fields, types: [full] }
+  expect(valuesOf(now, undefined, newId).typeIds).toEqual([])
+  expect(valuesOf(now, fields.at(0), newId).typeIds).toEqual(['story'])
+  const room = { ...full, fieldBindings: full.fieldBindings.slice(1) }
+  const retired = { ...full, id: 'old', disabled: true }
+  expect(
+    valuesOf({ ...now, types: [room, retired] }, undefined, newId).typeIds,
+  ).toEqual(['story'])
+})
+
+it('distinguishes a computed value from a number that somebody enters', () => {
+  expect(isComputed(field('sum', { kind: 'formula' }))).toBe(true)
+  expect(isComputed(size)).toBe(false)
+})
+
 it('makes a field from what a person enters', () => {
   const values = {
     ...valuesOf(definition, undefined, newId),
@@ -249,6 +274,39 @@ it('makes a type with fields that others use as well', () => {
   })
   expect(next.types.slice(0, -1)).toEqual(definition.types)
   expect(next.forms).toEqual(definition.forms)
+})
+
+it('lists the fields in the order of the type before the other choices', () => {
+  const risk = field('risk')
+  const now = { ...definition, fields: [goal, risk, size] }
+  const type = {
+    ...plain,
+    id: 'story',
+    name: 'Story',
+    fieldBindings: [{ fieldId: 'size' }, { fieldId: 'goal' }],
+  }
+  expect(valuesOfType(now, type).fieldIds).toEqual(['size', 'goal'])
+  expect(fieldChoices(now, type)).toEqual([size, goal, risk])
+  expect(fieldChoices(now, undefined)).toEqual(now.fields)
+})
+
+it('drops the overall schedule only when the type becomes a task', () => {
+  const [story] = definition.types
+  if (!story) throw new Error('no type')
+  const scheduled = {
+    ...story,
+    overallSchedule: {
+      dateRangeFieldId: 'dates',
+      estimateFieldId: 'size',
+      roleIds: ['owner'],
+    },
+  }
+  const values = valuesOfType(definition, scheduled)
+  expect(typeOf(values, scheduled, newId)).toEqual(scheduled)
+  expect(typeOf({ ...values, kind: 'task' }, scheduled, newId)).toEqual({
+    ...story,
+    isTask: true,
+  })
 })
 
 it('changes a type and keeps what the form does not know', () => {

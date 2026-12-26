@@ -1,9 +1,9 @@
 import type { Definition, Form, FormTab, ItemType } from '../api'
+import { fieldsOf } from '../bindings'
 import {
   askedOf,
   brokenConditions,
   fieldOf,
-  fieldsOf,
   firstAsked,
   type Asked,
 } from '../forms/asked'
@@ -56,11 +56,27 @@ const heading = (kind: 'tab' | 'group', own: string): PageLine => ({
 export const newTab = (own: string) => heading('tab', own)
 export const newGroup = (own: string) => heading('group', own)
 
-// How many of the lines are tabs, and how many are groups.
-export const headingsIn = (lines: readonly PageLine[]) => ({
-  tabs: lines.filter(({ kind }) => kind === 'tab').length,
-  groups: lines.filter(({ kind }) => kind === 'group').length,
-})
+export const mostTabs = 12
+export const mostGroups = 24
+
+// A new group goes in the last tab. A group before the first tab gets a tab of its own.
+export function headingsIn(lines: readonly PageLine[]) {
+  let tabs = 0
+  let groups = 0
+  let excess: PageLine | undefined
+  for (const line of lines) {
+    if (line.kind === 'field') continue
+    if (line.kind === 'tab') {
+      tabs += 1
+      groups = 0
+    } else {
+      if (tabs === 0) tabs = 1
+      groups += 1
+    }
+    if (tabs > mostTabs || groups > mostGroups) excess ??= line
+  }
+  return { tabs, groups, excess }
+}
 
 // It shows related items. The app cannot make such a tab yet, so it stays.
 export const hasViews = (line: PageLine) =>
@@ -196,7 +212,7 @@ export function formOf(
 }
 
 export type PageProblem = {
-  readonly kind: 'loose' | 'empty' | 'unnamed' | 'long' | 'condition'
+  readonly kind: 'loose' | 'empty' | 'unnamed' | 'long' | 'condition' | 'excess'
   readonly line: PageLine
 }
 
@@ -207,13 +223,14 @@ export function problemOf(
   { own, lines }: PageValues,
 ): PageProblem | undefined {
   if (!own) return undefined
-  const headed = lines.some(isHeading)
+  const { tabs, excess } = headingsIn(lines)
   for (const [index, line] of lines.entries()) {
+    if (line === excess) return { kind: 'excess', line }
     const next = lines.at(index + 1)
     if (line.kind === 'field') {
       // The nearest heading above it.
       const above = lines.slice(0, index).findLast(isHeading)
-      if (headed && above?.kind !== 'group') return { kind: 'loose', line }
+      if (tabs > 0 && above?.kind !== 'group') return { kind: 'loose', line }
       continue
     }
     const problem = nameProblem(line.name)

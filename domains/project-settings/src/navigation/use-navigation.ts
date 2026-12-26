@@ -1,23 +1,32 @@
-import {
-  useAnswer,
-  useKept,
-  useQueue,
-  useRefresh,
-  useRefreshOf,
-} from '@aster/platform'
+import { useAnswer, useKept, useQueue, useRefresh } from '@aster/platform'
 import {
   navigationReading,
+  type Navigation,
   type ProjectSettingsApi,
   type Refusal,
 } from '../api'
 import type { Entries } from './edit'
+
+// Whoever changed the project may have published other types too.
+export async function afterSave(
+  result: Navigation | Refusal,
+  change: (update: (current: Navigation) => Navigation) => void,
+  refresh: () => Promise<void>,
+) {
+  if (typeof result === 'string') {
+    if (result === 'stale') await refresh()
+    return result
+  }
+  change((current) => (current.revision > result.revision ? current : result))
+  await refresh()
+  return undefined
+}
 
 // The navigation of a project. A change applies to everybody at once.
 export function useNavigation(api: ProjectSettingsApi, projectId: string) {
   const reading = navigationReading(api, projectId)
   const answer = useAnswer({ ...reading, select: ({ entries }) => entries })
   const kept = useKept(reading)
-  const readAgain = useRefreshOf(reading)
   const refresh = useRefresh()
   const enqueue = useQueue()
   return {
@@ -34,15 +43,7 @@ export function useNavigation(api: ProjectSettingsApi, projectId: string) {
           ...now,
           entries,
         })
-        if (result === 'stale') await readAgain()
-        if (typeof result === 'string') return result
-        kept.change((current) =>
-          current.revision > result.revision ? current : result,
-        )
-        // The project has a new version now. The draft builds on it, and the pages of the
-        // project show the entries.
-        await refresh()
-        return undefined
+        return afterSave(result, kept.change, refresh)
       }),
   }
 }

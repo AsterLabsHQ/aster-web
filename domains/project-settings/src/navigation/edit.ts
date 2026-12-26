@@ -13,12 +13,19 @@ export function entryOf(
   before: Entry | undefined,
   newId: () => string,
 ): Entry {
+  const { defaultViewId, ...rest }: Partial<Entry> = before ?? {}
   return {
-    ...(before ?? { id: newId() }),
+    ...rest,
+    id: before?.id ?? newId(),
     name: values.name.trim(),
     typeId: values.typeId,
     icon: values.icon,
     hidden: values.hidden,
+    // The view belongs to the type.
+    ...(before?.typeId === values.typeId &&
+      defaultViewId !== undefined && {
+        defaultViewId,
+      }),
   }
 }
 
