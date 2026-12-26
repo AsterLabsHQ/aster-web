@@ -77,7 +77,7 @@ export function ReactionPicker({
 }
 
 const chip = cva(
-  'inline-flex h-control-xs shrink-0 items-center gap-1 rounded-full border px-2 text-caption tabular-nums motion-safe:transition-colors motion-safe:duration-fast',
+  'inline-flex h-control-xs shrink-0 items-center gap-1 rounded-sm border px-2 text-caption tabular-nums motion-safe:transition-colors motion-safe:duration-fast',
   {
     variants: {
       pressed: {

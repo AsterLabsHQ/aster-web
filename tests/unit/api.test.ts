@@ -637,6 +637,7 @@ function serve() {
           .replace('{sessionId}', sessionId)
           .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
+          .replace('{key}', 'heart')
           .replace('{entryId}', workTimeEntryId)
           .replace('{eventId}', 'e1')
           .replace('{nodeId}', 'plan')
