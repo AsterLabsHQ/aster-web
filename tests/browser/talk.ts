@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import { member } from './session'
+import { member, noContent } from './session'
 
 type Reaction = {
   key: string
@@ -147,7 +147,7 @@ export async function serveTalk(
       delete found.authorMemberId
       Object.assign(found, { body: '', deleted: true, reactions: [] })
     } else state.comments = state.comments.filter((one) => one !== found)
-    await route.fulfill({ status: 204 })
+    await noContent(route)
   }
   await page.route(base + '/comments/*', async (route) => {
     if (route.request().method() === 'DELETE') {
